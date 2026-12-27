@@ -5,7 +5,11 @@ import {
     applyAllowlist,
     findKitFindings,
     isScanned,
+    listScannedFiles,
 } from './check-kit-controls.mjs';
+import { testTrackedPaths } from './tracked-paths.test-helper.mjs';
+
+testTrackedPaths(listScannedFiles);
 
 const rules = (file, template) =>
     findKitFindings(file, template).map(({ line, rule }) => ({ line, rule }));

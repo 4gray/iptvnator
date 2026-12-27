@@ -1,6 +1,13 @@
 import { playbackValues, settingsForm } from './settings-form';
 import type { PhoneSettingsDefaults } from '@iptvnator/tv/util';
 import './theme.css';
+
+interface PhoneSetupState {
+    status: string;
+    purpose?: string;
+    defaults?: PhoneSettingsDefaults;
+}
+
 /** Phone-only setup UI; the capability stays in this page’s memory. */
 export function phoneClient() {
     window.addEventListener('hashchange', () => {
@@ -40,11 +47,7 @@ export function phoneClient() {
                     data.message || 'Could not reach the TV. Try again.'
                 );
             }
-            return data as {
-                status: string;
-                purpose?: string;
-                defaults?: PhoneSettingsDefaults;
-            };
+            return data as PhoneSetupState;
         } finally {
             clearTimeout(timer);
         }
@@ -76,15 +79,14 @@ export function phoneClient() {
     }
     provider.onchange = fields;
     fields();
-    function render(response: {
-        status: string;
-        purpose?: string;
-        defaults?: PhoneSettingsDefaults;
-    }) {
+    function render(response: PhoneSetupState) {
         const state = response.status;
         if (!configured && response.purpose) {
             configured = true;
             settings = response.purpose === 'settings';
+            const title = settings ? 'Change TV settings' : 'Add a TV source';
+            document.title = `${title} · IPTVnator TV`;
+            document.querySelector('h1')!.textContent = title;
             if (settings && response.defaults) {
                 settingsForm(form, response.defaults);
                 submit = form.querySelector<HTMLButtonElement>(

@@ -30,6 +30,7 @@ test('one TV bundle leaves native modern browser capabilities and Grid untouched
                 scroll: Element.prototype.scrollTo === w.originalScrollTo,
                 padStart: String.prototype.padStart === w.originalPadStart,
                 fetch: window.fetch === w.originalFetch,
+                legacyFetch: w.__IPTVNATOR_LEGACY_FETCH__ === true,
                 legacyFocus:
                     document.documentElement.classList.contains(
                         'tv-legacy-focus'
@@ -44,6 +45,7 @@ test('one TV bundle leaves native modern browser capabilities and Grid untouched
         scroll: true,
         padStart: true,
         fetch: true,
+        legacyFetch: false,
         legacyFocus: false,
     });
     await addSource(page, 'xtream', { username: 'large', password: 'large' });
@@ -103,6 +105,9 @@ test('the same bundle supplies only missing capabilities and keeps the legacy ra
                 .catch((e) => e.message);
             return {
                 events,
+                legacyFetch:
+                    (window as unknown as Record<string, unknown>)
+                        .__IPTVNATOR_LEGACY_FETCH__ === true,
                 aborted: controller.signal.aborted,
                 value,
                 rejection,
@@ -122,6 +127,7 @@ test('the same bundle supplies only missing capabilities and keeps the legacy ra
         })
     ).toEqual({
         events: 1,
+        legacyFetch: true,
         aborted: true,
         value: 42,
         rejection: 'original',

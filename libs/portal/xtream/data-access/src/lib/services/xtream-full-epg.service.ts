@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { EPG_RUNTIME_BACKEND, RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
     buildXtreamEpgMappingKey,
     EpgItem,
@@ -15,6 +15,7 @@ import { XtreamXmltvFallbackService } from './xtream-xmltv-fallback.service';
 export class XtreamFullEpgService {
     private readonly api = inject(XtreamApiService);
     private readonly xmltv = inject(XtreamXmltvFallbackService);
+    private readonly backend = inject(EPG_RUNTIME_BACKEND);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settings = inject(SettingsStore);
 
@@ -34,7 +35,7 @@ export class XtreamFullEpgService {
         let manualEpgMapping = false;
         if (this.runtime.supportsEpgMapping && id) {
             try {
-                const mapping = await window.electron?.getEpgMapping?.(
+                const mapping = await this.backend()?.getEpgMapping?.(
                     buildXtreamEpgMappingKey(id, streamId)
                 );
                 const mappedId = mapping?.epgChannelId?.trim();

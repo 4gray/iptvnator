@@ -156,7 +156,18 @@ export class VodSourcesMenuComponent {
      * Sources collapsed per playlist. One playlist often lists the same film
      * several times; flat they are indistinguishable rows.
      */
-    readonly groups = computed(() => groupVodSources(this.visibleSources()));
+    readonly groups = computed(() => {
+        const groups = groupVodSources(this.visibleSources());
+        return [
+            ...groups.filter((group) => !group.unreachable),
+            ...groups.filter((group) => group.unreachable),
+        ];
+    });
+
+    /** Playlists that do not answer close the list, under their own heading. */
+    readonly firstUnreachableKey = computed(
+        () => this.groups().find((group) => group.unreachable)?.key ?? null
+    );
 
     /** Groups flipped away from their default, see `isExpanded`. */
     private readonly toggled = signal<ReadonlySet<string>>(new Set());

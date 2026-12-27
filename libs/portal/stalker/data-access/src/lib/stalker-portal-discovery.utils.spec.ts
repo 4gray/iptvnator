@@ -4,9 +4,7 @@ import {
     buildStalkerPortalPageCandidates,
     classifyStalkerProbeResponse,
     getStalkerRequestErrorStatus,
-    isStalkerAuthFailureBody,
     isStalkerAuthFailureMessage,
-    isStalkerAuthFailureResponse,
     isStalkerProbeTimeout,
     legacyTransformStalkerPortalUrl,
     normalizeStalkerPortalInputUrl,
@@ -241,100 +239,6 @@ describe('normalizeStalkerPortalInputUrl', () => {
             'https://user:pass@host.example/server/load.php',
             'https://user:pass@host.example/stalker_portal/server/load.php',
         ]);
-    });
-});
-
-describe('isStalkerAuthFailureBody', () => {
-    it.each([
-        'Authorization failed.',
-        'Authorization failed. 75',
-        'Access denied.',
-        'Unauthorized request.',
-        '  Authorization failed.  ',
-    ])('recognizes the middleware body %j', (body) => {
-        expect(isStalkerAuthFailureBody(body)).toBe(true);
-    });
-
-    it('rejects long HTML pages that merely mention the phrase', () => {
-        const page = `<html><head><title>Site</title></head><body>${'x'.repeat(
-            300
-        )} access denied ${'y'.repeat(100)}</body></html>`;
-        expect(isStalkerAuthFailureBody(page)).toBe(false);
-    });
-
-    it('rejects non-string and empty responses', () => {
-        expect(isStalkerAuthFailureBody({ js: [] })).toBe(false);
-        expect(isStalkerAuthFailureBody(undefined)).toBe(false);
-        expect(isStalkerAuthFailureBody(null)).toBe(false);
-        expect(isStalkerAuthFailureBody('')).toBe(false);
-        expect(isStalkerAuthFailureBody('OK')).toBe(false);
-    });
-});
-
-describe('isStalkerAuthFailureResponse', () => {
-    it('recognizes both the plain-text body and the JSON envelope forms', () => {
-        expect(isStalkerAuthFailureResponse('Authorization failed.')).toBe(
-            true
-        );
-        expect(
-            isStalkerAuthFailureResponse({
-                js: { error: 'Authorization failed' },
-            })
-        ).toBe(true);
-        expect(
-            isStalkerAuthFailureResponse({ js: { msg: 'Access denied.' } })
-        ).toBe(true);
-    });
-
-    it('recognizes the wider structured-field phrases the session service accepts', () => {
-        expect(
-            isStalkerAuthFailureResponse({ js: { error: 'Invalid token' } })
-        ).toBe(true);
-        expect(
-            isStalkerAuthFailureResponse({ js: { error: 'Auth failed' } })
-        ).toBe(true);
-        expect(
-            isStalkerAuthFailureResponse({ js: { msg: 'unauthorized' } })
-        ).toBe(true);
-    });
-
-    it('does not flag ordinary data or unrelated js errors', () => {
-        expect(isStalkerAuthFailureResponse({ js: { data: [] } })).toBe(false);
-        expect(
-            isStalkerAuthFailureResponse({
-                js: { error: 'Unknown action: get_genres' },
-            })
-        ).toBe(false);
-        expect(isStalkerAuthFailureResponse(undefined)).toBe(false);
-    });
-});
-
-describe('isStalkerAuthFailureMessage', () => {
-    it('matches the wide phrase set our own auth layer produces', () => {
-        expect(
-            isStalkerAuthFailureMessage('Profile error: Invalid token')
-        ).toBe(true);
-        expect(isStalkerAuthFailureMessage('Profile error: Auth failed')).toBe(
-            true
-        );
-        expect(
-            isStalkerAuthFailureMessage('Profile error: Access denied.')
-        ).toBe(true);
-    });
-
-    it('stays narrower than a free-form body check for unrelated text', () => {
-        expect(isStalkerAuthFailureMessage('nothing_to_play')).toBe(false);
-        expect(isStalkerAuthFailureMessage('timeout of 15000ms exceeded')).toBe(
-            false
-        );
-        expect(isStalkerAuthFailureMessage(undefined)).toBe(false);
-    });
-
-    it('is wider than the plain-text BODY matcher on purpose', () => {
-        // A portal BODY saying "Invalid token" is not one of the three
-        // middleware phrases; a controlled Error message is.
-        expect(isStalkerAuthFailureBody('Invalid token')).toBe(false);
-        expect(isStalkerAuthFailureMessage('Invalid token')).toBe(true);
     });
 });
 

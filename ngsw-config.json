@@ -24,6 +24,7 @@
                     "/index.html",
                     "/manifest.webmanifest",
                     "/assets/i18n/en.json",
+                    "/assets/images/mascot/profiles-offline.webp",
                     "/*.css",
                     "/*.js"
                 ]

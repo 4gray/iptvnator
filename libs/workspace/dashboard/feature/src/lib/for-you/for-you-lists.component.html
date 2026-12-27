@@ -1,0 +1,165 @@
+<div
+    class="lists__switch"
+    role="group"
+    [attr.aria-label]="'FOR_YOU.LISTS' | translate"
+>
+    <button
+        type="button"
+        class="lists__chip"
+        [class.is-active]="!active()"
+        [attr.aria-pressed]="!active()"
+        data-test-id="for-you-list-mine"
+        (click)="select(null)"
+    >
+        {{ 'FOR_YOU.LIST_MINE' | translate }}
+    </button>
+    @for (list of lists.lists(); track list.id) {
+        <button
+            type="button"
+            class="lists__chip"
+            [class.is-active]="active()?.id === list.id"
+            [attr.aria-pressed]="active()?.id === list.id"
+            data-test-id="for-you-list"
+            (click)="select(list.id)"
+        >
+            {{ list.name || ('FOR_YOU.LIST_NEW' | translate) }}
+        </button>
+    }
+    @if (lists.canCreate()) {
+        <button
+            type="button"
+            class="lists__chip lists__chip--add"
+            data-test-id="for-you-list-new"
+            (click)="create()"
+        >
+            <mat-icon aria-hidden="true">add</mat-icon>
+            {{ 'FOR_YOU.LIST_NEW' | translate }}
+        </button>
+    }
+</div>
+
+@if (active(); as list) {
+    @if (renaming() === list.id) {
+        <form class="lists__name" (ngSubmit)="saveName()">
+            <app-field [label]="'FOR_YOU.LIST_NAME' | translate">
+                <input
+                    appImeInput
+                    appFieldControl
+                    type="text"
+                    name="listName"
+                    maxlength="40"
+                    autocomplete="off"
+                    data-test-id="for-you-list-name"
+                    [ngModel]="draftName()"
+                    (ngModelChange)="draftName.set($event)"
+                />
+            </app-field>
+            <button
+                mat-flat-button
+                type="submit"
+                data-test-id="for-you-list-save"
+            >
+                {{ 'FOR_YOU.LIST_SAVE' | translate }}
+            </button>
+        </form>
+    } @else {
+        <div class="lists__actions">
+            <button
+                mat-button
+                type="button"
+                data-test-id="for-you-list-rename"
+                (click)="startRename()"
+            >
+                <mat-icon>edit</mat-icon>
+                {{ 'FOR_YOU.LIST_RENAME' | translate }}
+            </button>
+            <button
+                mat-button
+                type="button"
+                data-test-id="for-you-list-delete"
+                (click)="remove(list.id)"
+            >
+                <mat-icon>delete</mat-icon>
+                {{ 'FOR_YOU.LIST_DELETE' | translate }}
+            </button>
+        </div>
+    }
+
+    @if (full()) {
+        <p class="lists__hint">
+            {{ 'FOR_YOU.LIST_FULL' | translate: { count: maxTitles } }}
+        </p>
+    } @else {
+        <app-field [label]="'FOR_YOU.SEARCH' | translate">
+            <mat-icon appFieldPrefix aria-hidden="true">search</mat-icon>
+            <input
+                appImeInput
+                appFieldControl
+                type="text"
+                autocomplete="off"
+                data-test-id="for-you-search"
+                [ngModel]="query()"
+                (ngModelChange)="setQuery($event)"
+            />
+        </app-field>
+        @if (query().trim().length < 2) {
+            <p class="lists__hint">{{ 'FOR_YOU.SEARCH_HINT' | translate }}</p>
+        } @else if (searched() && !searching() && results().length === 0) {
+            <p class="lists__hint" role="status">
+                {{ 'FOR_YOU.SEARCH_EMPTY' | translate }}
+            </p>
+        }
+        @if (results().length > 0) {
+            <ul class="lists__results" [attr.aria-busy]="searching()">
+                @for (pick of results(); track pick.mediaType + pick.tmdbId) {
+                    <li>
+                        <button
+                            type="button"
+                            class="lists__result"
+                            data-test-id="for-you-search-result"
+                            (click)="add(pick)"
+                        >
+                            @if (
+                                pick.posterUrl &&
+                                !failedPosters()[pick.posterUrl]
+                            ) {
+                                <img
+                                    class="lists__thumb"
+                                    [src]="pick.posterUrl"
+                                    alt=""
+                                    (error)="markPosterFailed(pick.posterUrl)"
+                                    loading="lazy"
+                                />
+                            } @else {
+                                <span class="lists__thumb lists__thumb--icon">
+                                    <mat-icon aria-hidden="true">{{
+                                        pick.mediaType === 'movie'
+                                            ? 'movie'
+                                            : 'video_library'
+                                    }}</mat-icon>
+                                </span>
+                            }
+                            <span class="lists__result-text">
+                                <span class="lists__result-name">{{
+                                    pick.title
+                                }}</span>
+                                <span class="lists__result-note">
+                                    {{
+                                        (pick.mediaType === 'movie'
+                                            ? 'WORKSPACE.DASHBOARD.TYPE_MOVIE'
+                                            : 'WORKSPACE.DASHBOARD.TYPE_SERIES'
+                                        ) | translate
+                                    }}
+                                    @if (pick.year) {
+                                        · {{ pick.year }}
+                                    }
+                                </span>
+                            </span>
+                            <mat-icon aria-hidden="true">add</mat-icon>
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+    }
+}
