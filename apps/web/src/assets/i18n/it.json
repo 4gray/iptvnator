@@ -83,6 +83,9 @@
     },
     "MINI_PLAYER": {
         "LABEL": "Mini lettore",
+        "SETTINGS_DESCRIPTION": "Continua a guardare il video in una piccola finestra quando cambi pagina. Premi I per ridurre il lettore o tornare alla pagina. Funziona con HTML5, Video.js, ArtPlayer e MPV integrato (frame-copy).",
+        "MINIMIZE": "Riduci a mini lettore (I)",
+        "RESIZE_TOP_LEFT": "Ridimensiona dall’angolo in alto a sinistra o con le frecce.",
         "RETURN": "Torna al player",
         "CLOSE": "Chiudi mini player",
         "MUTE": "Disattiva audio",
@@ -1055,8 +1058,6 @@
             "DESCRIPTION": "Funzioni che stiamo ancora provando. Restano spente finché non le attivi e possono cambiare o sparire.",
             "EXPLORE": "Esplora",
             "EXPLORE_DESCRIPTION": "Una mappa di come film, serie e persone sono collegati, con ciò che hanno le tue fonti. Parti da un titolo qualsiasi e segui attori, registi e titoli simili.",
-            "MINI_PLAYER": "Mini lettore",
-            "MINI_PLAYER_DESCRIPTION": "Quando lasci una pagina mentre è in riproduzione un canale, un film o un episodio, il player si riduce a una piccola finestra e continua la riproduzione. Fai clic per tornare dove eri.",
             "EXPERIMENTAL": "Sperimentale",
             "OPEN_EXPLORE": "Apri Esplora",
             "OPTIONS": "Opzioni",

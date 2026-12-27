@@ -83,6 +83,9 @@
     },
     "MINI_PLAYER": {
         "LABEL": "迷你播放器",
+        "SETTINGS_DESCRIPTION": "离开页面时，在小窗口中继续观看。按 I 键可最小化或返回。支持 HTML5、Video.js、ArtPlayer 和嵌入式 MPV（frame-copy）。",
+        "MINIMIZE": "最小化到迷你播放器 (I)",
+        "RESIZE_TOP_LEFT": "拖动左上角或使用方向键调整大小。",
         "RETURN": "返回播放器",
         "CLOSE": "关闭迷你播放器",
         "MUTE": "静音",
@@ -1055,8 +1058,6 @@
             "DESCRIPTION": "我们仍在试验的功能。在你开启之前保持关闭，之后可能会变化或移除。",
             "EXPLORE": "探索",
             "EXPLORE_DESCRIPTION": "一张展示电影、剧集与人物之间关联的地图，并标出你的来源中已有的内容。从任意作品出发，沿着演员、导演和相似作品继续浏览。",
-            "MINI_PLAYER": "迷你播放器",
-            "MINI_PLAYER_DESCRIPTION": "在播放频道、电影或剧集时离开页面，播放器会缩小为一个小窗口并继续播放。点击它即可回到原来的位置。",
             "EXPERIMENTAL": "实验性",
             "OPEN_EXPLORE": "打开探索",
             "OPTIONS": "选项",

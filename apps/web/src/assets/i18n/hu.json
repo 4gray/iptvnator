@@ -83,6 +83,9 @@
     },
     "MINI_PLAYER": {
         "LABEL": "Minilejátszó",
+        "SETTINGS_DESCRIPTION": "Oldalváltáskor a lejátszás kis ablakban folytatódik. Az I billentyűvel kicsinyítheti le a lejátszót vagy térhet vissza. HTML5, Video.js, ArtPlayer és beágyazott MPV (frame-copy) esetén működik.",
+        "MINIMIZE": "Váltás minilejátszóra (I)",
+        "RESIZE_TOP_LEFT": "A kis nézet méretét a bal felső sarok húzásával vagy a nyílbillentyűkkel állíthatja.",
         "RETURN": "Vissza a lejátszóhoz",
         "CLOSE": "Minilejátszó bezárása",
         "MUTE": "Némítás",
@@ -1055,8 +1058,6 @@
             "DESCRIPTION": "Funkciók, amelyeket még kipróbálunk. Kikapcsolva maradnak, amíg be nem kapcsolod őket, és változhatnak vagy megszűnhetnek.",
             "EXPLORE": "Felfedezés",
             "EXPLORE_DESCRIPTION": "Térkép arról, hogyan kapcsolódnak a filmek, sorozatok és emberek, megjelölve, mi van meg a forrásaidban. Indulj bármelyik címből, és kövesd a színészeket, rendezőket és hasonló címeket.",
-            "MINI_PLAYER": "Minilejátszó",
-            "MINI_PLAYER_DESCRIPTION": "Ha lejátszás közben elhagyod az oldalt, a lejátszó kis ablakká zsugorodik, és tovább játszik. Kattints rá, hogy visszatérj oda, ahol voltál.",
             "EXPERIMENTAL": "Kísérleti",
             "OPEN_EXPLORE": "Felfedezés megnyitása",
             "OPTIONS": "Beállítások",

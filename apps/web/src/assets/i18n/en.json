@@ -83,6 +83,9 @@
     },
     "MINI_PLAYER": {
         "LABEL": "Mini player",
+        "SETTINGS_DESCRIPTION": "Keep watching in a small window when you leave the page. Press I to minimize or return. Works with HTML5, Video.js, ArtPlayer and Embedded MPV (frame-copy).",
+        "MINIMIZE": "Minimize to mini player (I)",
+        "RESIZE_TOP_LEFT": "Resize from the upper-left corner. Arrow keys adjust size.",
         "RETURN": "Back to the player",
         "CLOSE": "Close mini player",
         "MUTE": "Mute",
@@ -1055,8 +1058,6 @@
             "DESCRIPTION": "Features we are still trying out. They are off until you turn them on, and they may change or go away.",
             "EXPLORE": "Explore",
             "EXPLORE_DESCRIPTION": "A map of how movies, series and people connect, marked with what your sources have. Start from any title and follow actors, directors and similar titles.",
-            "MINI_PLAYER": "Mini player",
-            "MINI_PLAYER_DESCRIPTION": "When you leave a page while a channel, movie or episode is playing, the player shrinks into a small window and keeps playing. Click it to go back to where you were.",
             "EXPERIMENTAL": "Experimental",
             "OPEN_EXPLORE": "Open Explore",
             "OPTIONS": "Options",

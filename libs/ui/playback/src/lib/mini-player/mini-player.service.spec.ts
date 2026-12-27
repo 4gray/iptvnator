@@ -4,6 +4,7 @@ import {
     runInInjectionContext,
     signal,
 } from '@angular/core';
+import { withStreamRenewal } from '@iptvnator/playback/data-access';
 import { TestBed } from '@angular/core/testing';
 import {
     NavigationCancel,
@@ -17,6 +18,7 @@ import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import { ParentalLockService, SettingsStore } from '@iptvnator/services';
 import {
     type ResolvedPortalPlayback,
+    type EmbeddedMpvSession,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { Subject } from 'rxjs';
@@ -39,21 +41,41 @@ const offer: MiniPlayerOffer = {
 const moviePage = '/workspace/xtreams/p1/vod/3/55';
 
 describe('MiniPlayerService', () => {
-    function setup(labOn = true) {
+    it('does not float a Stalker search result when leaving for the dashboard', async () => {
+        const { service, router, leave } = setup();
+        router.url = '/workspace/stalker/p1/search?q=example';
+        const ready = () => true;
+        service.pageStreamOpened(
+            offer.playback.streamUrl,
+            VideoPlayer.VideoJs,
+            ready
+        );
+        await leave('/workspace/dashboard', offer, ready);
+        expect(service.session()).toBeNull();
+    });
+
+    function setup(enabled = true) {
         const events = new Subject<RouterEvent>();
         const router = {
             events,
             url: moviePage,
             navigateByUrl: vi.fn(async () => true),
         };
-        const labs = signal<unknown>({ miniPlayer: labOn });
+        const miniPlayerEnabled = signal(enabled);
+        const seriesAutoplay = signal(true);
         const locked = signal(false);
         const external = signal<unknown>(null);
-        const nextEpisode = { next: vi.fn(async () => null as unknown) };
+        const nextEpisode = {
+            next: vi.fn(async () => null as unknown),
+            renew: vi.fn<() => Promise<ResolvedPortalPlayback>>(),
+        };
         TestBed.configureTestingModule({
             providers: [
                 { provide: Router, useValue: router },
-                { provide: SettingsStore, useValue: { labs } },
+                {
+                    provide: SettingsStore,
+                    useValue: { miniPlayerEnabled, seriesAutoplay },
+                },
                 { provide: ParentalLockService, useValue: { active: locked } },
                 {
                     provide: PORTAL_EXTERNAL_PLAYBACK,
@@ -64,9 +86,13 @@ describe('MiniPlayerService', () => {
         const service = TestBed.inject(MiniPlayerService);
         service.loadNextEpisode = async () => nextEpisode as never;
         /** Leaves `router.url` for `to`, offering `leftWith` on the way. */
-        const leave = async (to: string, leftWith: MiniPlayerOffer | null) => {
+        const leave = async (
+            to: string,
+            leftWith: MiniPlayerOffer | null,
+            ready?: () => boolean
+        ) => {
             events.next(new NavigationStart(1, to));
-            service.pageStreamClosed(leftWith);
+            service.pageStreamClosed(leftWith, ready);
             router.url = to;
             events.next(new NavigationEnd(1, to, to));
             await Promise.resolve();
@@ -76,13 +102,126 @@ describe('MiniPlayerService', () => {
             service,
             router,
             events,
-            labs,
+            miniPlayerEnabled,
+            seriesAutoplay,
             locked,
             external,
             leave,
             nextEpisode,
         };
     }
+
+    it('rejects a web player that stalled after its last playing report', async () => {
+        const { service, events } = setup();
+        const dashboard = '/workspace/dashboard';
+        const ready = () => false;
+        service.pageStreamOpened(
+            offer.playback.streamUrl,
+            VideoPlayer.VideoJs,
+            ready
+        );
+        events.next(new NavigationStart(1, dashboard));
+        service.pageStreamClosed(offer, ready);
+        events.next(new NavigationEnd(1, dashboard, dashboard));
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(service.session()).toBeNull();
+    });
+
+    it('renews a single-use link with the current position and fresh headers', async () => {
+        const { service, leave, nextEpisode } = setup();
+        const fresh = {
+            streamUrl: 'https://new.example.test/movie',
+            title: 'New',
+        };
+        nextEpisode.renew.mockResolvedValue(fresh);
+        await leave('/workspace/dashboard', {
+            ...offer,
+            player: VideoPlayer.VideoJs,
+            playback: withStreamRenewal(
+                {
+                    ...offer.playback,
+                    requiresFreshStreamUrl: true,
+                    headers: { Origin: 'https://old.example.test' },
+                },
+                nextEpisode.renew
+            ),
+        });
+        await vi.waitFor(() =>
+            expect(service.session()?.playback.streamUrl).toBe(fresh.streamUrl)
+        );
+        expect(service.session()?.playback.headers).toBeUndefined();
+        expect(service.session()?.playback.startTime).toBe(offer.position);
+        expect(service.session()?.player).toBe(VideoPlayer.VideoJs);
+    });
+
+    it('drops a late link renewal after another page has taken ownership', async () => {
+        const { service, leave, nextEpisode } = setup();
+        let finish!: (value: ResolvedPortalPlayback) => void;
+        const later = new Promise<ResolvedPortalPlayback>((resolve) => {
+            finish = resolve;
+        });
+        nextEpisode.renew.mockReturnValue(later);
+        await leave('/workspace/dashboard', {
+            ...offer,
+            playback: withStreamRenewal(
+                { ...offer.playback, requiresFreshStreamUrl: true },
+                nextEpisode.renew
+            ),
+        });
+        await vi.waitFor(() =>
+            expect(nextEpisode.renew).toHaveBeenCalledOnce()
+        );
+        service.pageStreamOpened(
+            'https://media.example.test/another',
+            VideoPlayer.VideoJs
+        );
+        service.pageStreamClosed(null);
+        finish(offer.playback);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(service.session()).toBeNull();
+    });
+
+    it('requires explicit frame-copy support for MPV, even on bridge failure', async () => {
+        const { service } = setup();
+        const getEmbeddedMpvSupport = vi.fn();
+        vi.stubGlobal('electron', { getEmbeddedMpvSupport });
+        try {
+            for (const support of [
+                undefined,
+                { supported: false, engine: 'frame-copy' },
+                { supported: true, engine: 'native' },
+            ]) {
+                getEmbeddedMpvSupport.mockResolvedValueOnce(support);
+                await expect(
+                    service.canFloat(VideoPlayer.EmbeddedMpv)
+                ).resolves.toBe(false);
+            }
+            getEmbeddedMpvSupport.mockRejectedValueOnce(
+                new Error('unavailable')
+            );
+            await expect(
+                service.canFloat(VideoPlayer.EmbeddedMpv)
+            ).resolves.toBe(false);
+            getEmbeddedMpvSupport.mockResolvedValueOnce({
+                supported: true,
+                engine: 'frame-copy',
+            });
+            await expect(
+                service.canFloat(VideoPlayer.EmbeddedMpv)
+            ).resolves.toBe(true);
+            for (const player of [VideoPlayer.MPV, VideoPlayer.VLC])
+                await expect(service.canFloat(player)).resolves.toBe(false);
+            for (const player of [
+                VideoPlayer.Html5Player,
+                VideoPlayer.VideoJs,
+                VideoPlayer.ArtPlayer,
+            ])
+                await expect(service.canFloat(player)).resolves.toBe(true);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
 
     it('takes the stream of a page that is left while it plays', async () => {
         const { service, leave } = setup();
@@ -101,12 +240,12 @@ describe('MiniPlayerService', () => {
         );
     });
 
-    it('stays away while the lab is off', async () => {
-        const { service, leave, labs } = setup(false);
+    it('stays away while the setting is off', async () => {
+        const { service, leave, miniPlayerEnabled } = setup(false);
         service.pageStreamOpened();
 
         await leave('/workspace/dashboard', offer);
-        labs.set({ miniPlayer: true });
+        miniPlayerEnabled.set(true);
 
         expect(service.session()).toBeNull();
     });
@@ -148,8 +287,8 @@ describe('MiniPlayerService', () => {
         expect(service.session()).toBeNull();
     });
 
-    it('ends with its profile and with the lab, and is not kept for later', async () => {
-        const { service, leave, labs } = setup();
+    it('ends with its profile and with the setting, and is not kept for later', async () => {
+        const { service, leave, miniPlayerEnabled } = setup();
         service.pageStreamOpened();
         await leave('/workspace/dashboard', offer);
         await service.expand();
@@ -161,9 +300,9 @@ describe('MiniPlayerService', () => {
         service.pageStreamOpened();
         await leave('/workspace/settings', offer);
         expect(service.session()).not.toBeNull();
-        labs.set({ miniPlayer: false });
+        miniPlayerEnabled.set(false);
         TestBed.tick();
-        labs.set({ miniPlayer: true });
+        miniPlayerEnabled.set(true);
         TestBed.tick();
         expect(service.session()).toBeNull();
     });
@@ -372,11 +511,18 @@ describe('MiniPlayerService', () => {
             const { service, router } = setup();
             const item = { id: '7' };
             service.offerReturnState(() => ({ openStalkerItem: item }));
-            service.pageStreamOpened();
+            const ready = signal(false);
+            service.pageStreamOpened(
+                offer.playback.streamUrl,
+                VideoPlayer.Html5Player,
+                ready
+            );
+            expect(service.pagePlaying).toBe(false);
+            ready.set(true);
             expect(service.pagePlaying).toBe(true);
 
             service.closingInPlace();
-            service.pageStreamClosed(offer);
+            service.pageStreamClosed(offer, ready);
             await Promise.resolve();
             await Promise.resolve();
 
@@ -421,8 +567,8 @@ describe('MiniPlayerService', () => {
             expect(service.session()).not.toBeNull();
         });
 
-        it('does nothing for a paused player, a page without one, or the lab off', async () => {
-            const { service, labs } = setup();
+        it('does nothing for a paused player, a page without one, or the setting off', async () => {
+            const { service, miniPlayerEnabled } = setup();
             service.offerReturnState(() => ({ openStalkerItem: { id: '7' } }));
             service.closingInPlace();
             service.pageStreamClosed(offer);
@@ -436,7 +582,7 @@ describe('MiniPlayerService', () => {
             await Promise.resolve();
             expect(service.session()).toBeNull();
 
-            labs.set({ miniPlayer: false });
+            miniPlayerEnabled.set(false);
             service.pageStreamOpened();
             service.closingInPlace();
             service.pageStreamClosed(offer);
@@ -489,6 +635,17 @@ describe('MiniPlayerService', () => {
             title: 'Episode 2',
             startTime: 40,
         } as ResolvedPortalPlayback;
+
+        it('respects disabled autoplay and still lets the user choose Next', async () => {
+            const { service, leave, nextEpisode, seriesAutoplay } = setup();
+            seriesAutoplay.set(false);
+            service.pageStreamOpened();
+            await leave('/workspace/dashboard', episode);
+            nextEpisode.next.mockResolvedValue(following);
+            await expect(service.advance(true)).resolves.toBe(false);
+            expect(nextEpisode.next).not.toHaveBeenCalled();
+            await expect(service.advance()).resolves.toBe(true);
+        });
 
         it('replaces the stream of the window', async () => {
             const { service, leave, nextEpisode } = setup();
@@ -598,6 +755,28 @@ describe('MiniPlayerService', () => {
             expect(endParked).toHaveBeenCalled();
         });
 
+        it('moves only a parked MPV session and skips the bridge probe', async () => {
+            const { service, leave } = setup();
+            const handover = TestBed.inject(EmbeddedMpvSessionHandover);
+            const check = vi.spyOn(service, 'canFloat');
+            const mpv = { ...offer, player: VideoPlayer.EmbeddedMpv };
+            service.pageStreamOpened();
+            await leave('/workspace/dashboard', mpv);
+            expect(service.session()).toBeNull();
+
+            service.pageStreamOpened();
+            handover.park(offer.playback.streamUrl, {
+                id: 'test-mpv',
+                status: 'playing',
+            } as EmbeddedMpvSession);
+            await leave('/workspace/sources', mpv);
+            expect(service.session()?.player).toBe(VideoPlayer.EmbeddedMpv);
+            expect(handover.claim(offer.playback.streamUrl)?.id).toBe(
+                'test-mpv'
+            );
+            expect(check).not.toHaveBeenCalled();
+        });
+
         it('is kept for the window that opens', async () => {
             const { service, leave } = setup();
             const handover = TestBed.inject(EmbeddedMpvSessionHandover);
@@ -622,7 +801,7 @@ describe('MiniPlayerService', () => {
             expect(endParked).toHaveBeenCalled();
         });
 
-        it('is not expected while the lab is off', () => {
+        it('is not expected while the setting is off', () => {
             const { events } = setup(false);
             const handover = TestBed.inject(EmbeddedMpvSessionHandover);
 
