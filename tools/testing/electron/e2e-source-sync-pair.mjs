@@ -1,11 +1,5 @@
 import { spawn, execFileSync } from 'node:child_process';
-import {
-    mkdirSync,
-    mkdtempSync,
-    readFileSync,
-    writeFileSync,
-    existsSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
@@ -13,6 +7,10 @@ import { availableParallelism, totalmem } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { planPair, validateWipContext } from './e2e-parallel-experiment.mjs';
+import {
+    assertDisplayVacant,
+    waitForDisplayRelease,
+} from './e2e-display-release.mjs';
 import {
     countFinalFailures,
     failureLimit,
@@ -137,14 +135,6 @@ function proveContext() {
     );
 }
 
-function assertDisplayFree(display) {
-    if (
-        existsSync('/tmp/.X' + display + '-lock') ||
-        existsSync('/tmp/.X11-unix/X' + display)
-    )
-        throw new Error('Source-sync pair display is already occupied');
-}
-
 async function assertFree(port) {
     const server = createServer();
     await new Promise((done, fail) => {
@@ -236,7 +226,7 @@ async function run() {
     discoveryFile(cli, ['--config=' + ordinaryConfig], process.env, full);
     const manifests = [];
     for (const lane of lanes) {
-        assertDisplayFree(lane.display);
+        assertDisplayVacant(lane.display);
         for (const path of [
             lane.home,
             lane.tmp,
@@ -365,7 +355,7 @@ async function run() {
                 'ms'
         );
         for (const lane of lanes) {
-            assertDisplayFree(lane.display);
+            await waitForDisplayRelease(lane.display);
             for (const port of [
                 lane.env.MOCK_PORT,
                 lane.env.XTREAM_MOCK_PORT,
