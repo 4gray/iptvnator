@@ -159,6 +159,30 @@ describe('Cloudflare discovery response validation', () => {
         expect(routes([ingress], [application, null])).toHaveLength(1);
     });
 
+    it('returns distinct protected routes with their own audience and rejects unmatched aliases', () => {
+        const otherHost = 'second.example.test';
+        const otherAudience = 'b'.repeat(64);
+        expect(
+            routes(
+                [
+                    ingress,
+                    { ...ingress, hostname: otherHost },
+                    { ...ingress, hostname: 'unmatched.example.test' },
+                ],
+                [
+                    application,
+                    { ...application, domain: otherHost, aud: otherAudience },
+                ]
+            )
+        ).toEqual([
+            { origin: 'https://' + hostname, team: 'team', audience },
+            {
+                origin: 'https://' + otherHost,
+                team: 'team',
+                audience: otherAudience,
+            },
+        ]);
+    });
     it('does not accept malformed or unbounded credentials', () => {
         for (const token of [
             null,

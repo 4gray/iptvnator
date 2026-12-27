@@ -6,7 +6,12 @@ import {
     signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router } from '@angular/router';
+import {
+    NavigationEnd,
+    NavigationSkipped,
+    NavigationSkippedCode,
+    Router,
+} from '@angular/router';
 import { filter } from 'rxjs';
 import { getAndroidShellControls } from '@iptvnator/services/android-shell-controls';
 import {
@@ -64,18 +69,29 @@ export class WorkspaceShellContextDrawerService {
         this.updateSettingsRoute(this.router.url);
         // Selections that navigate (Xtream VOD/series/live categories,
         // Stalker VOD/series, the settings back button) close the drawer
-        // here rather than through per-call-site hooks.
+        // here rather than through per-call-site hooks. Same-URL settings
+        // commands can be skipped by Angular while the index hides the
+        // already active section, so treat those as a detail selection too.
         this.router.events
             .pipe(
                 filter(
-                    (event): event is NavigationEnd =>
-                        event instanceof NavigationEnd
+                    (event): event is NavigationEnd | NavigationSkipped =>
+                        event instanceof NavigationEnd ||
+                        (event instanceof NavigationSkipped &&
+                            this.settingsIndexOpen() &&
+                            event.code ===
+                                NavigationSkippedCode.IgnoredSameUrlNavigation)
                 ),
                 takeUntilDestroyed(this.destroyRef)
             )
             .subscribe((event) => {
                 this.openState.set(false);
-                this.updateSettingsRoute(event.urlAfterRedirects);
+                this.updateSettingsRoute(
+                    event instanceof NavigationEnd
+                        ? event.urlAfterRedirects
+                        : event.url,
+                    true
+                );
             });
 
         // A drawer left open while the viewport grows past the phone
@@ -96,7 +112,10 @@ export class WorkspaceShellContextDrawerService {
         }
     }
 
-    private updateSettingsRoute(url: string | undefined): void {
+    private updateSettingsRoute(
+        url: string | undefined,
+        navigationCompleted = false
+    ): void {
         if (!this.handheld || !url) return;
         const path = url.split('?')[0];
         const settings = /^\/workspace\/settings(?:\/|$)/.test(path);
@@ -105,6 +124,12 @@ export class WorkspaceShellContextDrawerService {
                 path === '/workspace/settings/general' ||
                     path === '/workspace/settings'
             );
+        else if (
+            settings &&
+            navigationCompleted &&
+            path !== '/workspace/settings'
+        )
+            this.settingsIndex.set(false);
         if (!settings || /[?&]q=[^&]/.test(url)) this.settingsIndex.set(false);
         this.settingsRoute.set(settings);
     }

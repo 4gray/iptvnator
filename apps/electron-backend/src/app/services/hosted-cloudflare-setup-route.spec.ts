@@ -1,5 +1,8 @@
 import { resolve } from 'node:path';
-import { validateTlsFiles } from './hosted-cloudflare-setup-route';
+import {
+    requestRouteToken,
+    validateTlsFiles,
+} from './hosted-cloudflare-setup-route';
 
 const certificatePath = resolve(
     'apps/web-backend/src/app/testing/provider-test.pem'
@@ -64,5 +67,36 @@ describe('TLS identity check for a selected protected route', () => {
         expect(() =>
             validateTlsFiles(route, 'different.example', owned)
         ).toThrow('Invalid TLS files');
+    });
+});
+
+describe('protected route credentials', () => {
+    it('returns cancellation rather than a token command error when an in-flight request is aborted', async () => {
+        const abort = new AbortController();
+        const mark = jest.fn();
+        const request = jest.fn(async () => {
+            abort.abort();
+            throw new Error('synthetic interrupted transport');
+        });
+        const active = {
+            cli: {
+                authorize: jest.fn(async () => undefined),
+                request,
+                dispose: jest.fn(async () => undefined),
+            },
+            abort,
+            account: 'synthetic-account',
+            tunnel: 'synthetic-tunnel',
+            routes: [route],
+        };
+        await expect(requestRouteToken(active, mark)).resolves.toEqual({
+            result: { stage: 'cancelled' },
+        });
+        expect(request).toHaveBeenCalledWith(
+            ['tunnels', 'token', 'get', active.tunnel],
+            abort.signal,
+            active.account
+        );
+        expect(mark).toHaveBeenCalledWith('credential-request');
     });
 });
