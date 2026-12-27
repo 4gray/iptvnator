@@ -83,6 +83,9 @@
     },
     "MINI_PLAYER": {
         "LABEL": "Minispeler",
+        "SETTINGS_DESCRIPTION": "Kijk verder in een klein venster als je de pagina verlaat. Druk op I om te verkleinen of terug te keren. Werkt met HTML5, Video.js, ArtPlayer en ingebedde MPV (frame-copy).",
+        "MINIMIZE": "Verkleinen naar minispeler (I)",
+        "RESIZE_TOP_LEFT": "Pas het formaat aan linksboven of gebruik de pijltjestoetsen.",
         "RETURN": "Terug naar de speler",
         "CLOSE": "Minispeler sluiten",
         "MUTE": "Dempen",
@@ -1054,8 +1057,6 @@
             "DESCRIPTION": "Functies die we nog uitproberen. Ze staan uit tot je ze aanzet en kunnen veranderen of verdwijnen.",
             "EXPLORE": "Verkennen",
             "EXPLORE_DESCRIPTION": "Een kaart van hoe films, series en mensen samenhangen, met wat je bronnen hebben. Begin bij een titel en volg acteurs, regisseurs en vergelijkbare titels.",
-            "MINI_PLAYER": "Minispeler",
-            "MINI_PLAYER_DESCRIPTION": "Als je een pagina verlaat terwijl een zender, film of aflevering speelt, krimpt de speler tot een klein venster en speelt hij door. Klik erop om terug te gaan naar waar je was.",
             "EXPERIMENTAL": "Experimenteel",
             "OPEN_EXPLORE": "Verkennen openen",
             "OPTIONS": "Opties",
