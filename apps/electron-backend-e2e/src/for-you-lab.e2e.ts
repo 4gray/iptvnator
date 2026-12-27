@@ -17,6 +17,8 @@ import {
     xtreamMockServer,
 } from './electron-test-fixtures';
 import { fetchXtreamVodFixture, getXtreamTitle } from './portal-mock-fixtures';
+import { favoriteSelectedMovie } from './support/for-you-favorite';
+import { readSavedFavorites } from './support/xtream-favorites-catalog';
 
 const TMDB_ID_BASE = 910000;
 
@@ -33,26 +35,16 @@ async function enableForYou(page: Page) {
     );
 }
 
-async function favoriteMovie(page: Page, category: string, title: string) {
+async function favoriteMovie(
+    page: Page,
+    category: string,
+    title: string,
+    streamId: string
+) {
     await page.getByRole('link', { name: 'Movies', exact: true }).click();
     await clickCategoryByNameExact(page, category);
     await clickGridListCardByTitle(page, title);
-    // The hero re-renders when the TMDB answer lands, so a click can be lost.
-    await expect(async () => {
-        const add = page.getByRole('button', {
-            name: 'Add to favorites',
-            exact: true,
-        });
-        if (await add.isVisible()) {
-            await add.click();
-        }
-        await expect(
-            page.getByRole('button', {
-                name: 'Remove from favorites',
-                exact: true,
-            })
-        ).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 20_000 });
+    await favoriteSelectedMovie(page, title, streamId);
 }
 
 /**
@@ -139,8 +131,22 @@ test('@for-you @electron @tmdb the For you lab groups suggestions by the title b
         await goToDashboard(page);
         await addXtreamPortal(page, credentials);
         await waitForXtreamWorkspaceReady(page);
-        await favoriteMovie(page, fixture.categoryName, first);
-        await favoriteMovie(page, fixture.categoryName, second);
+        const streamIds = fixture.items
+            .slice(0, 2)
+            .map((item) => String(item.stream_id));
+        await favoriteMovie(page, fixture.categoryName, first, streamIds[0]);
+        await favoriteMovie(page, fixture.categoryName, second, streamIds[1]);
+        const routeParts = new URL(page.url()).pathname.split('/');
+        expect(routeParts[routeParts.length - 5]).toBe('xtreams');
+        const playlistId = routeParts[routeParts.length - 4];
+        expect(playlistId).toBeTruthy();
+        await expect
+            .poll(async () =>
+                (await readSavedFavorites(page, playlistId))
+                    .map((row) => String(row.xtream_id))
+                    .sort()
+            )
+            .toEqual([...streamIds].sort());
 
         await openSettings(page);
         await openSettingsSection(page, 'labs');
