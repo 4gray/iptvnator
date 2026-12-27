@@ -5,6 +5,7 @@
  * as a fact. Every metadata field therefore carries WHERE its value came from,
  * and consumers branch on that provenance instead of on the value alone.
  */
+import type { SourceStatus } from './source-reachability';
 
 /**
  * Where a metadata value came from, in descending order of trust.
@@ -161,6 +162,21 @@ export interface VodSourceDescriptor extends VodSourceCandidate {
     /** Already attempted this session — failover must not retry it. */
     isTried: boolean;
     probe: VodSourceProbeResult;
+    /** What the Sources page knows about the playlist; absent when nothing. */
+    playlistStatus?: SourceStatus;
+}
+
+/**
+ * Whether the playlist behind a copy is known not to answer. A copy that was
+ * itself reached, or the one in use, is the better evidence.
+ */
+export function isVodSourceUnreachable(source: VodSourceDescriptor): boolean {
+    const state = source.playlistStatus?.reachability;
+    return (
+        (state === 'bad' || state === 'expired') &&
+        source.probe.status !== 'ok' &&
+        !source.isActive
+    );
 }
 
 /**

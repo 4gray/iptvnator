@@ -54,6 +54,7 @@ function readStoredRows(
         .select({
             id: schema.content.id,
             categoryId: schema.content.categoryId,
+            rawCategoryId: schema.content.rawCategoryId,
             xtreamId: schema.content.xtreamId,
             title: schema.content.title,
             rating: schema.content.rating,
@@ -87,6 +88,7 @@ function readStoredRows(
 function providerColumns({ value, titleChanged }: ContentMergeUpdate) {
     return {
         title: value.title,
+        rawCategoryId: value.rawCategoryId ?? null,
         rating: value.rating,
         added: value.added,
         catalogAdded: value.catalogAdded ?? null,

@@ -190,9 +190,9 @@
                 </div>
             }
 
-            @if (guideOpen()) {
-                <app-epg-guide class="epg-guide-host" (close)="closeGuide()" />
-            } @else if (supportsEpg && activeChannel.radio !== 'true') {
+            @if (
+                !guideOpen() && supportsEpg && activeChannel.radio !== 'true'
+            ) {
                 @let canCollapseEpgPanel =
                     shouldShowInlinePlayer(activeChannel);
                 <div
@@ -246,6 +246,18 @@
                 </div>
             </div>
         }
+    } @else if (guideOpen()) {
+        @let usesExternalPlayer = isExternalPlayer(playerSettings().player);
+        <div
+            class="video-player"
+            [class.guide-dock--external]="usesExternalPlayer"
+        >
+            <app-epg-guide-now-playing
+                [idle]="true"
+                [collapsed]="usesExternalPlayer || guideDockCollapsed()"
+                (closeRequested)="closeGuide()"
+            />
+        </div>
     } @else if (isSidebarCollapsed()) {
         <app-channel-list-hidden-state (restore)="toggleSidebar()" />
     } @else {
@@ -253,6 +265,11 @@
             [heading]="'CHANNELS.SELECT_CHANNEL_TITLE' | translate"
             [description]="'CHANNELS.SELECT_CHANNEL_HINT' | translate"
         />
+    }
+    @if (guideOpen()) {
+        <!-- One instance for every state above: the first channel picked here
+             starts the player without resetting the grid. -->
+        <app-epg-guide class="epg-guide-host" (close)="closeGuide()" />
     }
 </div>
 

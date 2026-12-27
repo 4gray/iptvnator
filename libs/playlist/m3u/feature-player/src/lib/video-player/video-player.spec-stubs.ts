@@ -161,6 +161,7 @@ export class StubEpgGuideNowPlayingComponent {
     readonly offsetMinutes = input(0);
     readonly collapsed = input(false);
     readonly collapsible = input(true);
+    readonly idle = input(false);
     readonly closeRequested = output<void>();
     readonly collapsedChange = output<boolean>();
 }

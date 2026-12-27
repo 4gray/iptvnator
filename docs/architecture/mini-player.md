@@ -78,7 +78,10 @@ Sports uses it: Play tries a channel out, the next Play switches the window.
 - `open(channel, target)` takes the playlist and the source's own channel id,
   never an address. `MiniPlayerChannelService` (loaded on the first request)
   finds the row, checks the parental lock and resolves the stream with
-  `StreamResolverService`. It reads one channel, not the source's catalog.
+  `StreamResolverService`. For Xtream it reads one channel, not the source's
+  catalog. For M3U it reads the stored playlist once; the resolver reads it
+  again only when it cannot trust the found row
+  ([M3U contracts](m3u-playlist-module.md#starting-an-m3u-channel-from-favorites-or-recently-viewed)).
 - It answers `false` when the window cannot play the channel: MPV or VLC is
   the player, Embedded MPV draws in a native view, or the channel is gone.
   The caller then opens `target`, the channel's page. A request overtaken by
@@ -239,7 +242,8 @@ eagerly. The window and its player come from
 ## Tests
 
 - `mini-player-preview.service.spec.ts`,
-  `mini-player-channel.service.spec.ts`: a channel started from a list; the
+  `mini-player-channel.service.spec.ts`,
+  `mini-player-channel-reads.spec.ts`: a channel started from a list; the
   whole way is in `apps/electron-backend-e2e/src/sports-lab.e2e.ts`.
 - `mini-player.service.spec.ts`, `mini-player-source.spec.ts`,
   `mini-player-return.spec.ts`, `mini-player-placement.spec.ts`.

@@ -6,11 +6,16 @@ import { effect, inject, Signal, signal, untracked } from '@angular/core';
 import { StreamResolverService } from '@iptvnator/portal/shared/data-access';
 import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
+import { createUnifiedLiveEpgLoadState } from './unified-live-epg-refresh';
 
 export interface UnifiedLiveEpgMap {
     /** What is on now, per collection row, for the channel rail. */
     readonly programs: Signal<Map<string, EpgProgram | null>>;
     load(items: UnifiedCollectionItem[]): void;
+    /** Load unless these are the rows just loaded in another order. */
+    loadChanged(items: UnifiedCollectionItem[]): void;
+    /** Load only when the last answer is too old to still trust. */
+    refreshStale(items: UnifiedCollectionItem[]): void;
     clear(): void;
 }
 
@@ -27,6 +32,7 @@ export function createUnifiedLiveEpgMap(options: {
     const streamResolver = inject(StreamResolverService);
     const preferences = inject(EpgPreferencesService);
     const programs = signal<Map<string, EpgProgram | null>>(new Map());
+    const loadState = createUnifiedLiveEpgLoadState();
     let requestId = 0;
 
     const load = (items: UnifiedCollectionItem[]): void => {
@@ -38,6 +44,7 @@ export function createUnifiedLiveEpgMap(options: {
             programs.set(new Map());
             return;
         }
+        loadState.mark(items);
         void streamResolver.loadEpgForItems(items).then((epgMap) => {
             if (preferences.enabled() && currentRequestId === requestId) {
                 programs.set(epgMap);
@@ -71,8 +78,17 @@ export function createUnifiedLiveEpgMap(options: {
     return {
         programs: programs.asReadonly(),
         load,
+        loadChanged(items): void {
+            if (!loadState.isFresh() || !loadState.isReorder(items)) {
+                load(items);
+            }
+        },
+        refreshStale(items): void {
+            if (!loadState.isFresh()) load(items);
+        },
         clear(): void {
             requestId += 1;
+            loadState.reset();
             programs.set(new Map());
         },
     };

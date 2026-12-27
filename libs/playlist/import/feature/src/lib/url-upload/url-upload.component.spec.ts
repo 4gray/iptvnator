@@ -41,10 +41,6 @@ describe('UrlUploadComponent', () => {
         fixture.detectChanges();
     });
 
-    it('should create', () => {
-        expect(component).toBeTruthy();
-    });
-
     it('shows the CORS note only when Electron is unavailable', () => {
         expect(
             (fixture.nativeElement as HTMLElement).querySelector('.cors-note')
