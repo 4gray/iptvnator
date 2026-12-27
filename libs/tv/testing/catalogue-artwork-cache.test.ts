@@ -133,7 +133,8 @@ test('catalogue artwork kill switch preserves incoming posters and stops request
         document: dom.window.document,
         window: dom.window,
     });
-    const root = document.getElementById('root')!;
+    const root = document.getElementById('root');
+    assert.ok(root);
     const cache = createCatalogueArtworkCache();
     const target = item('1');
     const withPoster = {
