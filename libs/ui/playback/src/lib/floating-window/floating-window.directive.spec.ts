@@ -12,6 +12,10 @@ import { FLOATING_WINDOW, FloatingWindowPosition } from './index';
                 appFloatingWindowResize="left"
                 [floatingWindowPosition]="position"
             ></div>
+            <div
+                appFloatingWindowResize="top-left"
+                [floatingWindowPosition]="position"
+            ></div>
         </div>
     `,
 })
@@ -74,6 +78,43 @@ describe('floating window directives', () => {
             pointer('pointerdown', { clientX: 400, clientY: 200 })
         );
         expect(position.dragging()).toBe(false);
+    });
+
+    it('keeps upper-left resize clicks off the surface and reports its anchored keyboard range', () => {
+        const { fixture, position, windowElement } = setup();
+        position.point.set({ x: 0.25, y: 0.5 });
+        fixture.detectChanges();
+        const grip = windowElement.querySelector<HTMLElement>(
+            '[data-floating-window-resize="top-left"]'
+        );
+        if (!grip) throw new Error('missing upper-left grip');
+        const expand = vi.fn();
+        windowElement.addEventListener('click', expand);
+        grip.click();
+        expect(expand).not.toHaveBeenCalled();
+        expect(grip.tabIndex).toBe(0);
+        expect(grip.getAttribute('role')).toBe('slider');
+        expect(grip.getAttribute('aria-valuemax')).toBe('436');
+
+        const before = position.geometry();
+        for (const [key, width] of [
+            ['ArrowUp', '336'],
+            ['Home', '240'],
+            ['End', '436'],
+        ]) {
+            grip.dispatchEvent(
+                new KeyboardEvent('keydown', { key, bubbles: true })
+            );
+            fixture.detectChanges();
+            const after = position.geometry();
+            expect(grip.getAttribute('aria-valuenow')).toBe(width);
+            expect(after.left + after.width).toBeCloseTo(
+                before.left + before.width
+            );
+            expect(after.top + after.height).toBeCloseTo(
+                before.top + before.height
+            );
+        }
     });
 
     it('resizes from a corner and exposes it as a slider', () => {

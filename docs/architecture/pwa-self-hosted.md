@@ -1079,10 +1079,10 @@ these limitations explicit in UI, troubleshooting, and release notes:
   not wait for provider EPG; the guide hydrates afterwards under the current
   selection's ownership. Collection and dashboard guides use source- and
   playlist-scoped channel keys, and failed background Stalker EPG requests
-  remain silent in both runtimes. Xtream catch-up from the EPG panel
-  is desktop-only for now (`supportsProviderCatchUp`); the PWA timeline shows
-  past programmes without archive actions until a manual check shows that the
-  browser players play the provider's archive URL.
+  remain silent in both runtimes. [Xtream catch-up](xtream-portal-compatibility.md#provider-epg)
+  is experimental on the web. `ProviderCatchUpService` checks the saved
+  `webXtreamCatchUp` setting (off by default) separately from Electron's
+  native capability. Enabling it leaves download support unchanged.
 - The PWA does not use the Electron SQLite database or DB worker. Playlist
   metadata uses `PlaylistsService` with IndexedDB (a profile-specific local
   projection when connected to a source server); Xtream

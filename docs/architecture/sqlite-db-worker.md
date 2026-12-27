@@ -1,7 +1,7 @@
 # SQLite DB Worker
 
-This document records the current non-EPG SQLite worker implementation in the
-Electron app.
+This document covers Electron's writable database worker and the read-only
+EPG workers that reuse its bundle.
 
 Related:
 
@@ -10,9 +10,9 @@ Related:
 
 ## Summary
 
-- Heavy non-EPG SQLite work no longer runs on Electron's main thread. The
-  explicitly lightweight download and EPG-specific SQLite handlers remain in
-  main.
+- Main retains lightweight download handlers and EPG coordination. Programme
+  search and current-programme batches run on separate read-only workers.
+  The XMLTV parser/import worker has its own bundle.
 - A dedicated long-lived database worker now handles the slow Xtream and
   playlist database operations that were freezing the UI.
 - Renderer APIs stay stable. The main change is that progress and long-running
@@ -86,7 +86,7 @@ Keep SQL-heavy logic here so the worker entry remains a thin dispatcher:
 5. `apps/electron-backend/src/app/database/operations/favorites.operations.ts`
 6. `apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts`
 7. `apps/electron-backend/src/app/database/operations/playback-position.operations.ts`
-8. `apps/electron-backend/src/app/database/operations/content-backdrop.operations.ts`
+8. `apps/electron-backend/src/app/database/operations/content-metadata.operations.ts`
 9. `apps/electron-backend/src/app/database/operations/title-match.operations.ts`
 10. `apps/electron-backend/src/app/database/operations/tmdb.operations.ts`
 11. `apps/electron-backend/src/app/database/operations/epg-mapping.operations.ts`

@@ -83,6 +83,9 @@
     },
     "MINI_PLAYER": {
         "LABEL": "Miniodtwarzacz",
+        "SETTINGS_DESCRIPTION": "Oglądaj dalej w małym oknie po zmianie strony. Naciśnij I, aby zminimalizować odtwarzacz lub wrócić. Obsługuje HTML5, Video.js, ArtPlayer i wbudowany MPV (frame-copy).",
+        "MINIMIZE": "Przełącz na miniodtwarzacz (I)",
+        "RESIZE_TOP_LEFT": "Zmień rozmiar lewym górnym rogiem lub klawiszami strzałek.",
         "RETURN": "Wróć do odtwarzacza",
         "CLOSE": "Zamknij miniodtwarzacz",
         "MUTE": "Wycisz",
@@ -1054,8 +1057,6 @@
             "DESCRIPTION": "Funkcje, które wciąż testujemy. Są wyłączone, dopóki ich nie włączysz, i mogą się zmienić lub zniknąć.",
             "EXPLORE": "Odkrywaj",
             "EXPLORE_DESCRIPTION": "Mapa powiązań między filmami, serialami i ludźmi, z zaznaczeniem tego, co mają twoje źródła. Zacznij od dowolnego tytułu i podążaj za aktorami, reżyserami i podobnymi tytułami.",
-            "MINI_PLAYER": "Miniodtwarzacz",
-            "MINI_PLAYER_DESCRIPTION": "Gdy opuszczasz stronę podczas odtwarzania kanału, filmu lub odcinka, odtwarzacz zmniejsza się do małego okna i gra dalej. Kliknij je, aby wrócić w to samo miejsce.",
             "EXPERIMENTAL": "Eksperymentalne",
             "OPEN_EXPLORE": "Otwórz Odkrywaj",
             "OPTIONS": "Opcje",
