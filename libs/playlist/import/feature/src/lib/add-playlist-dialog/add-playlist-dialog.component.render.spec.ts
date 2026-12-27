@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { Store } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
 import {
     DataService,
@@ -12,6 +11,7 @@ import {
 } from '@iptvnator/services';
 import { StalkerPortalDiscoveryService } from '@iptvnator/portal/stalker/data-access';
 import { AddPlaylistDialogComponent } from './add-playlist-dialog.component';
+import { provideImportStore } from './import-store.stub';
 
 /**
  * The dialog is OnPush and its Add button reads `form.valid` of the real URL
@@ -39,7 +39,7 @@ describe('AddPlaylistDialogComponent with the real URL form', () => {
                     provide: MatDialogRef,
                     useValue: { close: jest.fn(), beforeClosed: () => EMPTY },
                 },
-                { provide: Store, useValue: { dispatch: jest.fn() } },
+                ...provideImportStore(),
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
                 // Opened straight on the link form, as a deep link does.
                 { provide: MAT_DIALOG_DATA, useValue: { type: 'url' } },

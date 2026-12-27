@@ -1,9 +1,12 @@
 import {
+    afterNextRender,
     ChangeDetectionStrategy,
     Component,
     computed,
     effect,
     ElementRef,
+    inject,
+    Injector,
     input,
     OnInit,
     output,
@@ -31,6 +34,8 @@ import {
     RadioOptionDirective,
 } from '@iptvnator/ui/components/radio-group';
 import { DragDropFileUploadDirective } from '../file-upload/drag-drop-file-upload.directive';
+import type { SourceListAdd } from '../source-list/source-list-add';
+import { SourceListComponent } from '../source-list/source-list.component';
 import { maskUrlPasswords } from './mask-url-passwords';
 
 interface CandidateSummaryRow {
@@ -50,6 +55,9 @@ export interface AutoImportStatus {
     /** The source can be stored although its check failed. */
     canAddAnyway?: boolean;
 }
+
+/** Far more than the longest list; a larger file is not one. */
+const MAX_TEXT_FILE_BYTES = 1024 * 1024;
 
 const KIND_ICONS: Record<ProviderImportKind, string> = {
     xtream: SOURCE_TYPE_ICONS.xtream,
@@ -82,7 +90,8 @@ const MANUAL_KINDS: { value: ManualSourceKind; labelKey: string }[] = [
  * The add-source dialog's first view: one field that takes a link, a
  * provider's message or playlist text and runs it through the deterministic
  * `detectProviderImportCandidates` on every edit. A recognized source renders
- * as a card with its name; several render as a choice of one.
+ * as a card with its name; one source offered in several forms renders as a
+ * choice of one, and a list of sources as a checklist (`source-list/`).
  *
  * Detection is local and adds nothing. The dialog's Add button hands the
  * picked candidate to the matching import form, which checks and stores it,
@@ -103,6 +112,7 @@ const MANUAL_KINDS: { value: ManualSourceKind; labelKey: string }[] = [
         RadioGroupDirective,
         RadioOptionDirective,
         ReactiveFormsModule,
+        SourceListComponent,
         TranslatePipe,
     ],
 })
@@ -125,8 +135,11 @@ export class AutoImportComponent implements OnInit {
     readonly initialText = input('');
     readonly textChanged = output<string>();
     readonly status = input<AutoImportStatus | null>(null);
+    /** Set while the paste holds several sources to go through as a list. */
+    readonly list = input<SourceListAdd | null>(null);
 
     readonly manualKinds = MANUAL_KINDS;
+    private readonly injector = inject(Injector);
     readonly textControl = new FormControl('', { nonNullable: true });
     readonly dragging = signal(false);
     private readonly textArea =
@@ -163,7 +176,10 @@ export class AutoImportComponent implements OnInit {
     readonly picked = computed(() =>
         Math.min(this.pickedIndex(), Math.max(this.candidates().length - 1, 0))
     );
-    readonly busy = computed(() => this.status()?.state === 'running');
+    readonly busy = computed(
+        () => this.status()?.state === 'running' || !!this.list()?.busy()
+    );
+    readonly listDone = computed(() => this.list()?.phase() === 'done');
 
     /** The candidate Add would store, under the name shown on its card. */
     readonly current = computed<ProviderImportCandidate | null>(() => {
@@ -203,6 +219,23 @@ export class AutoImportComponent implements OnInit {
         if (initial) {
             this.textControl.setValue(initial);
         }
+    }
+
+    /** A text file holds what would be pasted; a playlist has its own form. */
+    async onFilesDropped(files: FileList): Promise<void> {
+        if (this.busy()) return;
+        const file = files[0];
+        if (!/\.txt$/i.test(file.name) || file.size > MAX_TEXT_FILE_BYTES) {
+            this.filesDropped.emit(files);
+            return;
+        }
+        this.textControl.setValue(await file.text());
+    }
+
+    /** Empties the field for the next paste. */
+    clear(): void {
+        this.textControl.setValue('');
+        afterNextRender(() => this.focus(), { injector: this.injector });
     }
 
     focus(): void {

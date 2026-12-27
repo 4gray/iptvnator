@@ -30,6 +30,11 @@
     gap: var(--app-space-2);
 }
 
+// The list is dealt with; the text comes back empty with "Add more".
+.auto-import__field--done {
+    display: none;
+}
+
 // A recognized source: a filled surface, no frame.
 .auto-import__candidate {
     display: flex;

@@ -1,0 +1,209 @@
+// Global (no encapsulation), so every rule stays under the component's tag.
+app-source-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-2);
+    container-type: inline-size;
+
+    .source-list__title {
+        margin: 0;
+        font-size: var(--app-text-md);
+        font-weight: 600;
+        color: var(--app-heading-color);
+        outline: none;
+    }
+
+    .source-list__note {
+        margin: 0;
+        font-size: var(--app-text-sm);
+        line-height: 1.45;
+        color: var(--app-muted-color);
+    }
+
+    .source-list__summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: var(--app-space-2-5);
+        min-height: 32px;
+        font-size: var(--app-text-sm);
+        color: var(--app-heading-color);
+
+        strong {
+            font-weight: 600;
+        }
+    }
+
+    .source-list__kinds {
+        color: var(--app-muted-color);
+    }
+
+    .source-list__again {
+        margin-inline-start: auto;
+    }
+
+    .source-list__copy {
+        align-self: flex-start;
+    }
+
+    // Keeps its place while idle, so the rows stay put when a check starts.
+    .source-list__progress--idle {
+        visibility: hidden;
+    }
+
+    .source-list__rows,
+    .source-list__result {
+        margin: 0;
+        padding: var(--app-space-1);
+        list-style: none;
+        border-radius: var(--app-radius-md);
+        background: var(--app-widget-header-bg);
+    }
+
+    .source-list__result li {
+        display: flex;
+        align-items: center;
+        gap: var(--app-space-2-5);
+        min-height: 40px;
+        padding-inline: var(--app-space-2);
+    }
+
+    // A long list: rows out of view are not laid out.
+    .source-list__row {
+        content-visibility: auto;
+        contain-intrinsic-size: auto 48px;
+    }
+
+    // The checkbox's own label holds the row, so all of it is the target.
+    mat-checkbox,
+    mat-checkbox .mdc-form-field {
+        display: flex;
+        width: 100%;
+    }
+
+    mat-checkbox .mdc-label {
+        flex: 1;
+        min-width: 0;
+        padding: 0;
+        cursor: pointer;
+    }
+
+    .mat-mdc-checkbox-disabled .mdc-label {
+        cursor: default;
+    }
+
+    .source-list__cells {
+        display: flex;
+        align-items: center;
+        gap: var(--app-space-2-5);
+        min-height: 48px;
+        padding-inline-end: var(--app-space-2-5);
+    }
+
+    // In line with the rows that do have a checkbox.
+    .source-list__row--known .source-list__cells {
+        padding-inline-start: 40px;
+        opacity: 0.7;
+    }
+
+    .source-list__type {
+        flex: 0 0 48px;
+        font-size: var(--app-text-xs);
+        color: var(--app-muted-color);
+    }
+
+    .source-list__name {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        font-size: var(--app-text-sm);
+        line-height: 1.35;
+        color: var(--app-heading-color);
+
+        bdi {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        small {
+            font-size: var(--app-text-xs);
+            color: var(--app-muted-color);
+        }
+    }
+
+    .source-list__state {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--app-space-1);
+        flex: 0 1 auto;
+        max-width: 45%;
+        font-size: var(--app-text-xs);
+        text-align: end;
+        color: var(--app-muted-color);
+    }
+
+    .source-list__spinner {
+        flex-shrink: 0;
+        width: 12px;
+        height: 12px;
+        border: 2px solid var(--app-widget-header-border);
+        border-block-start-color: var(--app-selection-color);
+        border-radius: 50%;
+        animation: source-list-spin 0.8s linear infinite;
+
+        @media (prefers-reduced-motion: reduce) {
+            animation: none;
+        }
+    }
+
+    .source-list__state--ok {
+        color: var(--app-status-success);
+    }
+    .source-list__state--warn {
+        color: var(--app-status-warning);
+    }
+    .source-list__state--fail {
+        color: var(--app-danger-text);
+    }
+
+    .source-list__skipped {
+        font-size: var(--app-text-sm);
+        color: var(--app-muted-color);
+
+        summary {
+            cursor: pointer;
+        }
+        code {
+            display: block;
+            padding-block: var(--app-space-1) 0;
+            padding-inline-start: var(--app-space-4);
+            overflow-wrap: anywhere;
+        }
+    }
+
+    // A phone: the status goes under the name.
+    @container (max-width: 420px) {
+        .source-list__cells,
+        .source-list__result li {
+            flex-wrap: wrap;
+            row-gap: 0;
+            padding-block: var(--app-space-1-5);
+        }
+        .source-list__name {
+            flex-basis: calc(100% - 48px - var(--app-space-2-5));
+        }
+        .source-list__state {
+            max-width: none;
+            margin-inline-start: calc(48px + var(--app-space-2-5));
+            text-align: start;
+        }
+    }
+}
+
+@keyframes source-list-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}

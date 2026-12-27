@@ -25,7 +25,16 @@ export const PlaylistActions = createActionGroup({
             authoritative?: boolean;
         }>(),
         'Load Playlists Failure': emptyProps(),
-        'Add Playlist': props<{ playlist: Playlist }>(),
+        'Add Playlist': props<{
+            playlist: Playlist;
+            /** One of several: stored without opening it, then reported by
+             * `addPlaylistSettled`. */
+            inBackground?: boolean;
+        }>(),
+        'Add Playlist Settled': props<{
+            playlistId: string;
+            saved: boolean;
+        }>(),
         'Add Many Playlists': props<{ playlists: Playlist[] }>(),
         'Playlist Removal Committed': props<{ playlistId: string }>(),
         'Xtream Startup Refresh Committed': props<{

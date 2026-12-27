@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { Store } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
 import { DataService, RuntimeCapabilitiesService } from '@iptvnator/services';
 import { XtreamConnectionTestService } from '@iptvnator/services/xtream-connection-test';
@@ -12,6 +11,7 @@ import {
     StalkerSessionService,
 } from '@iptvnator/portal/stalker/data-access';
 import { AddPlaylistDialogComponent } from './add-playlist-dialog.component';
+import { provideImportStore } from './import-store.stub';
 
 const XTREAM_MESSAGE =
     'Server: http://iptv.example.test:8080\nUsername: demo\nPassword: secret';
@@ -61,7 +61,7 @@ describe('AddPlaylistDialogComponent with pasted text', () => {
                 },
                 { provide: DataService, useValue: data },
                 { provide: MatDialogRef, useValue: dialogRef },
-                { provide: Store, useValue: store },
+                ...provideImportStore(store),
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
                 { provide: MAT_DIALOG_DATA, useValue: { paste } },
                 {
@@ -287,23 +287,59 @@ describe('AddPlaylistDialogComponent with pasted text', () => {
         expect(dialog.pasteView()).toBe(true);
     });
 
-    it('adds the one picked among several sources', async () => {
-        await open(
-            [
-                'https://one.example.test/a.m3u',
-                'https://two.example.test/b.m3u',
-            ].join('\n')
-        );
+    it('adds the form picked of a link that can be read in two ways', async () => {
+        const link =
+            'http://iptv.example.test/get.php?username=demo&password=secret';
+        await open(link);
         data.fetchPlaylistDefinition.mockResolvedValue({ _id: 'playlist-2' });
         expect(dialog.autoImport()?.candidates()).toHaveLength(2);
+        expect(dialog.listView()).toBe(false);
 
         root().querySelectorAll<HTMLButtonElement>('[role="radio"]')[1].click();
         await settle();
         await pressAdd();
 
-        expect(data.fetchPlaylistDefinition.mock.calls[0][0]).toBe(
-            'https://two.example.test/b.m3u'
+        expect(data.fetchPlaylistDefinition.mock.calls[0][0]).toBe(link);
+    });
+
+    it('shows several sources as a checklist and leaves it on another text', async () => {
+        await open(
+            [
+                'https://one.example.test/a.m3u',
+                'http://two.example.test/get.php?username=demo&password=secret',
+            ].join('\n')
         );
+
+        expect(dialog.listView()).toBe(true);
+        expect(root().querySelectorAll('mat-checkbox')).toHaveLength(3);
+        expect(root().textContent).not.toContain('secret');
+        expect(
+            root().querySelector('[data-test-id="add-source-recognized"]')
+        ).toBeNull();
+        expect(dialog.showsEpgOption()).toBe(true);
+
+        dialog.autoImport()?.textControl.setValue(XTREAM_MESSAGE);
+        await settle();
+
+        expect(dialog.listView()).toBe(false);
+        expect(
+            root().querySelector('[data-test-id="add-source-recognized"]')
+        ).not.toBeNull();
+    });
+
+    it('reads a dropped text file as a paste', async () => {
+        await open('');
+        const file = Object.assign(new File([], 'sources.txt'), {
+            text: () => Promise.resolve(XTREAM_MESSAGE),
+        });
+
+        await dialog
+            .autoImport()
+            ?.onFilesDropped([file] as unknown as FileList);
+        await settle();
+
+        expect(dialog.method()).toBe('auto');
+        expect(dialog.autoImport()?.current()?.kind).toBe('xtream');
     });
 
     it('keeps the paste in place when nothing is recognized', async () => {

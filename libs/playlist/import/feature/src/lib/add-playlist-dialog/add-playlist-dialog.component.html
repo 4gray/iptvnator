@@ -8,7 +8,8 @@
             <app-auto-import
                 [initialText]="autoDetectText()"
                 [status]="quickStatus()"
-                (textChanged)="autoDetectText.set($event)"
+                [list]="sourceList.active() ? sourceList : null"
+                (textChanged)="onPasteChanged($event)"
                 (selectionChanged)="leaveQuickAdd()"
                 (candidateSelected)="onCandidateSelected($event)"
                 (manualRequested)="openManual($event)"
@@ -29,6 +30,7 @@
                         [disabled]="
                             urlImport.pending() ||
                             quickBusy() ||
+                            sourceList.busy() ||
                             !!fileUpload()?.isImporting()
                         "
                         aria-describedby="apd-epg-option-hint"
@@ -193,10 +195,21 @@
             }
         </div>
         <div appDialogFooter>
-            <button mat-button type="button" (click)="closeDialog()">
-                {{ 'CANCEL' | translate }}
-            </button>
-            @switch (pasteView() ? 'auto' : playlistType()) {
+            @if (!listView()) {
+                <button mat-button type="button" (click)="closeDialog()">
+                    {{ 'CANCEL' | translate }}
+                </button>
+            }
+            @switch (
+                listView() ? 'list' : pasteView() ? 'auto' : playlistType()
+            ) {
+                @case ('list') {
+                    <app-source-list-actions
+                        [model]="sourceList"
+                        (closed)="closeDialog()"
+                        (moreRequested)="autoImport()?.clear()"
+                    />
+                }
                 @case ('auto') {
                     <button
                         mat-flat-button

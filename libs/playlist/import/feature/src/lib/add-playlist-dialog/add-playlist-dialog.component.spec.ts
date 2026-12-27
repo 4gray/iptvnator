@@ -2,7 +2,6 @@ import { EMPTY } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import { StalkerPortalDiscoveryService } from '@iptvnator/portal/stalker/data-access';
@@ -10,6 +9,7 @@ import { DataService, RuntimeCapabilitiesService } from '@iptvnator/services';
 import { ProviderImportCandidate } from '@iptvnator/shared/interfaces';
 import { PlaylistType } from '@iptvnator/playlist/shared/ui';
 import { AddPlaylistDialogComponent } from './add-playlist-dialog.component';
+import { provideImportStore } from './import-store.stub';
 
 type ChildSignalKey =
     | 'urlUpload'
@@ -61,10 +61,7 @@ describe('AddPlaylistDialogComponent', () => {
                     provide: MatDialogRef,
                     useValue: dialogRef,
                 },
-                {
-                    provide: Store,
-                    useValue: store,
-                },
+                ...provideImportStore(store),
                 {
                     provide: MatSnackBar,
                     useValue: {
@@ -206,7 +203,7 @@ describe('AddPlaylistDialogComponent', () => {
                 providers: [
                     { provide: DataService, useValue: dataService },
                     { provide: MatDialogRef, useValue: dialogRef },
-                    { provide: Store, useValue: store },
+                    ...provideImportStore(store),
                     { provide: MatSnackBar, useValue: { open: jest.fn() } },
                     {
                         provide: TranslateService,
@@ -404,7 +401,7 @@ describe('AddPlaylistDialogComponent actions', () => {
                     provide: MatDialogRef,
                     useValue: { close: jest.fn(), beforeClosed: () => EMPTY },
                 },
-                { provide: Store, useValue: { dispatch: jest.fn() } },
+                ...provideImportStore(),
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
                 { provide: MAT_DIALOG_DATA, useValue: { type } },
                 {

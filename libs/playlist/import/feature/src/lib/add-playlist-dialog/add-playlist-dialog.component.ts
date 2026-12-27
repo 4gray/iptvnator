@@ -57,6 +57,8 @@ import {
     prefillFromCandidate,
 } from './candidate-prefill';
 import { createQuickAdd } from './quick-add';
+import { createSourceListAdd } from '../source-list/source-list-add';
+import { SourceListActionsComponent } from '../source-list/source-list-actions.component';
 
 /** The source types the manual view offers side by side. */
 type SourceKind = ManualSourceKind;
@@ -97,6 +99,7 @@ interface AddPlaylistDialogData {
         MatDialogModule,
         MatIcon,
         NgTemplateOutlet,
+        SourceListActionsComponent,
         StalkerPortalImportComponent,
         TextImportComponent,
         TranslateModule,
@@ -169,12 +172,22 @@ export class AddPlaylistDialogComponent {
     readonly pasteView = computed(
         () => this.method() === 'auto' || this.quick.kind() !== null
     );
-    /** The EPG option applies to whatever is about to be added. */
-    readonly showsEpgOption = computed(() =>
-        this.pasteView()
-            ? !!this.autoImport()?.current()?.kind.startsWith('m3u')
-            : this.isM3uImport()
+    /** Several sources in one paste are checked and added as a list. */
+    readonly listView = computed(
+        () => this.pasteView() && this.sourceList.active()
     );
+    /** The EPG option applies to whatever is about to be added. */
+    readonly showsEpgOption = computed(() => {
+        if (!this.pasteView()) return this.isM3uImport();
+        if (!this.sourceList.active())
+            return !!this.autoImport()?.current()?.kind.startsWith('m3u');
+        return (
+            this.sourceList.phase() !== 'done' &&
+            this.sourceList
+                .ticked()
+                .some((row) => row.candidate.kind === 'm3u-url')
+        );
+    });
     readonly otherM3uWays = computed(() =>
         M3U_WAYS.filter((way) => way.value !== this.method())
     );
@@ -202,6 +215,10 @@ export class AddPlaylistDialogComponent {
      * returning to it after inspecting a prefilled form keeps the paste.
      */
     readonly autoDetectText = signal('');
+    readonly sourceList = createSourceListAdd({
+        text: this.autoDetectText,
+        autoImportEpg: this.autoImportEpg,
+    });
 
     /**
      * Backwards-compatible alias. The template's @switch and the action
@@ -256,6 +273,7 @@ export class AddPlaylistDialogComponent {
                 if (
                     event instanceof NavigationStart &&
                     (this.urlImport.pending() ||
+                        this.sourceList.busy() ||
                         this.stalkerImport()?.isLoading())
                 ) {
                     this.closeDialog();
@@ -319,8 +337,14 @@ export class AddPlaylistDialogComponent {
      * playlist link: the paste view opens on it and names what it found.
      */
     openWithPaste(text: string): void {
-        this.autoDetectText.set(text);
+        this.onPasteChanged(text);
         this.switchForm('auto');
+    }
+
+    onPasteChanged(text: string): void {
+        if (text === this.autoDetectText()) return;
+        this.sourceList.reset();
+        this.autoDetectText.set(text);
     }
 
     openManual(kind: SourceKind): void {

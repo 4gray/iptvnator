@@ -1,0 +1,201 @@
+@if (model().phase() === 'done') {
+    <h3
+        #resultHeading
+        class="source-list__title"
+        tabindex="-1"
+        data-test-id="source-list-added"
+    >
+        @switch (model().added().length) {
+            @case (0) {
+                {{ 'HOME.SOURCE_LIST.ADDED_NONE' | translate }}
+            }
+            @case (1) {
+                {{ 'HOME.SOURCE_LIST.ADDED_ONE' | translate }}
+            }
+            @default {
+                {{
+                    'HOME.SOURCE_LIST.ADDED'
+                        | translate: { count: model().added().length }
+                }}
+            }
+        }
+    </h3>
+    @if (model().added().length > 0) {
+        @if (hasCatalogues()) {
+            <p class="source-list__note">
+                {{ 'HOME.SOURCE_LIST.ADDED_HINT' | translate }}
+            </p>
+        }
+        <ul class="source-list__result">
+            @for (row of model().added(); track row.key) {
+                <li>
+                    <ng-container
+                        [ngTemplateOutlet]="name"
+                        [ngTemplateOutletContext]="{ $implicit: row }"
+                    />
+                </li>
+            }
+        </ul>
+    }
+    @if (model().notAdded().length > 0) {
+        <h3 class="source-list__title">
+            {{
+                'HOME.SOURCE_LIST.NOT_ADDED'
+                    | translate: { count: model().notAdded().length }
+            }}
+        </h3>
+        <ul class="source-list__result" data-test-id="source-list-not-added">
+            @for (row of model().notAdded(); track row.key) {
+                <li>
+                    <ng-container
+                        [ngTemplateOutlet]="name"
+                        [ngTemplateOutletContext]="{ $implicit: row }"
+                    />
+                    <ng-container
+                        [ngTemplateOutlet]="state"
+                        [ngTemplateOutletContext]="{ $implicit: row }"
+                    />
+                </li>
+            }
+        </ul>
+        <button
+            type="button"
+            class="apd-link source-list__copy"
+            data-test-id="source-list-copy"
+            (click)="copyNotAdded()"
+        >
+            {{
+                (copied() ? 'HOME.SOURCE_LIST.COPIED' : 'HOME.SOURCE_LIST.COPY')
+                    | translate
+            }}
+        </button>
+    }
+} @else {
+    <div class="source-list__summary">
+        <strong role="status" data-test-id="source-list-summary">
+            @switch (model().phase()) {
+                @case ('checking') {
+                    {{ 'HOME.SOURCE_LIST.CHECKING' | translate }}
+                }
+                @case ('adding') {
+                    {{ 'HOME.SOURCE_LIST.ADDING' | translate }}
+                }
+                @case ('checked') {
+                    {{ 'HOME.SOURCE_LIST.WORKING' | translate: working() }}
+                }
+                @default {
+                    {{
+                        'HOME.SOURCE_LIST.FOUND'
+                            | translate: { count: model().rows().length }
+                    }}
+                }
+            }
+        </strong>
+        @if (model().phase() === 'found') {
+            <span class="source-list__kinds">{{ kinds() }}</span>
+        }
+        @if (model().phase() === 'checked' && canCheckAgain()) {
+            <button
+                type="button"
+                class="apd-link source-list__again"
+                data-test-id="source-list-check-again"
+                (click)="model().check()"
+            >
+                {{ 'HOME.SOURCE_LIST.CHECK_AGAIN' | translate }}
+            </button>
+        }
+    </div>
+    <mat-progress-bar
+        class="source-list__progress"
+        [class.source-list__progress--idle]="!model().busy()"
+        mode="determinate"
+        [value]="percent()"
+        [attr.aria-label]="'HOME.SOURCE_LIST.CHECKING' | translate"
+    />
+    <ul class="source-list__rows">
+        @for (row of model().rows(); track row.key) {
+            <li
+                class="source-list__row"
+                [class.source-list__row--known]="row.known"
+                data-test-id="source-list-row"
+            >
+                @if (row.known) {
+                    <span class="source-list__cells">
+                        <ng-container
+                            [ngTemplateOutlet]="name"
+                            [ngTemplateOutletContext]="{ $implicit: row }"
+                        />
+                        <span class="source-list__state">
+                            {{ 'HOME.SOURCE_LIST.STATUS.KNOWN' | translate }}
+                        </span>
+                    </span>
+                } @else {
+                    <mat-checkbox
+                        [checked]="row.ticked"
+                        [disabled]="!row.selectable || model().busy()"
+                        (change)="model().tick(row.key, $event.checked)"
+                    >
+                        <span class="source-list__cells">
+                            <ng-container
+                                [ngTemplateOutlet]="name"
+                                [ngTemplateOutletContext]="{ $implicit: row }"
+                            />
+                            <ng-container
+                                [ngTemplateOutlet]="state"
+                                [ngTemplateOutletContext]="{ $implicit: row }"
+                            />
+                        </span>
+                    </mat-checkbox>
+                }
+            </li>
+        }
+    </ul>
+    @if (model().omitted() > 0) {
+        <p class="source-list__note" data-test-id="source-list-omitted">
+            {{
+                'HOME.SOURCE_LIST.OMITTED'
+                    | translate
+                        : { limit: model().limit, count: model().omitted() }
+            }}
+        </p>
+    }
+    @if (model().skipped().length > 0) {
+        <details class="source-list__skipped">
+            <summary data-test-id="source-list-skipped">
+                {{
+                    'HOME.SOURCE_LIST.SKIPPED'
+                        | translate: { count: model().skipped().length }
+                }}
+            </summary>
+            @for (line of model().skipped(); track $index) {
+                <code>{{ line }}</code>
+            }
+        </details>
+    }
+}
+
+<ng-template #name let-row>
+    <span class="source-list__type">{{ typeLabel(row) }}</span>
+    <span class="source-list__name">
+        <bdi>{{ row.candidate.suggestedTitle }}</bdi>
+        <small
+            ><bdi>{{ detail(row) }}</bdi></small
+        >
+    </span>
+</ng-template>
+
+<ng-template #state let-row>
+    @if (row.running) {
+        <span class="source-list__state">
+            <span class="source-list__spinner" aria-hidden="true"></span>
+            {{ 'HOME.AUTO_DETECT.CHECKING' | translate }}
+        </span>
+    } @else if (row.check; as check) {
+        <span
+            class="source-list__state"
+            [class]="'source-list__state--' + check.verdict"
+        >
+            {{ check.messageKey | translate: paramsOf(check) }}
+        </span>
+    }
+</ng-template>

@@ -65,6 +65,44 @@ the quick path and the manual forms share one check, one cancellation and one
 save. A candidate whose values the form rejects reveals the form instead of
 submitting.
 
+### Adding a list of sources
+
+`detectProviderImportList()` (`provider-import-list.util.ts` in
+`libs/shared/interfaces`) runs before the single-source detector. It cuts the
+paste into blocks (a line that names a whole source, or the lines that build one
+up), runs the single-source detector on each block and drops repeats. A MAC
+without a portal of its own belongs to the portal above it. It returns `null` for
+fewer than two sources, for playlist text, and for one subscription offered in
+several forms (one host, each source type once); those keep the single-source
+view. One paste holds up to 200 sources.
+
+`createSourceListAdd()` (`source-list/` in the import feature) owns the state.
+Unlike the quick path it mounts no form, because it works on many sources at
+once: `createSourceChecks()` calls the services behind the forms
+(`XtreamConnectionTestService`, `StalkerPortalDiscoveryService`,
+`fetchPlaylistDefinition()`), and `stalkerImportFields()` builds the Stalker
+fields for both paths.
+
+- Nothing is sent before a button is pressed. A check asks three servers at a
+  time and each server for one account at a time: providers block addresses that
+  log in to many accounts at once. The budget is 10 s for an Xtream account and
+  30 s for a portal or a playlist. A server that stays silent once is not asked
+  about its other accounts in that run.
+- Only a source that passed stays ticked. An Xtream account or an unreachable
+  portal can be ticked again; a portal's refusal and a link without a playlist
+  cannot, because neither may be stored.
+- "Check again" asks only about what has not passed. Stop keeps the answers
+  already received.
+- Adding reuses what the check obtained (the downloaded playlist, the portal
+  session). "Add without checking" downloads the playlists only, and stores a
+  portal under the endpoint its address suggests; portal repair probes it on the
+  first failure.
+- Sources are stored through `addPlaylist` with `inBackground: true`: the effect
+  skips navigation and answers with `addPlaylistSettled`, so a refused write is
+  reported as not added.
+- A source counts as already added by server and login, portal host and MAC, or
+  playlist URL.
+
 ## Desktop upgrades from legacy profiles
 
 v0.19.0 stores the complete source list in IndexedDB database `iptvnator`,

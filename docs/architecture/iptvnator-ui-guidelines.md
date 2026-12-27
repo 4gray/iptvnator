@@ -1898,14 +1898,27 @@ can be edited in place. Nothing is sent while the user types or pastes.
   `role="alert"` line, with "Edit details" (the form, prefilled) and, for an
   Xtream account only, "Add anyway". The quick path never falls back from
   HTTPS to HTTP on its own; that choice lives in the Xtream form.
-- **Several sources** in one paste are a radio group of cards
+- **One source in several forms** is a radio group of cards
   (`appRadioGroup`); the picked card is filled, the others are dimmed, and
   only the picked one is added. An Xtream playlist link is one source the
   detector offers twice (the account and the plain playlist), so its note
   reads "This link can be added in two ways" and carries no confidence badge.
+- **A list of sources** (`app-source-list`) is a checklist below the field.
+  A row holds a checkbox, the source type, the name it will be stored under
+  and the account or address; a password never shows. The main button is
+  "Check N sources", the secondary one "Add without checking". The verdict
+  stands at the end of the row in the status colour and always in words, and
+  under the name in a narrow dialog. Rows that did not pass lose their tick,
+  "Add N sources" takes the rest, and the dialog stays open on the result:
+  what was added, what was not and why, "Copy these lines", "Add more",
+  "Done". Sources the user already has are dimmed rows without a checkbox.
+  No source is opened. The footer (`app-source-list-actions`) hands the focus
+  to the button that replaces the pressed one. Rules of the check itself are in
+  the [M3U module](m3u-playlist-module.md#adding-a-list-of-sources).
 - **Other ways in** sit under the field as text links: "Choose or drop a
   playlist file" and "Fill in by hand" with the three source types. A file
-  dropped anywhere on the paste view goes to the file form.
+  dropped anywhere on the paste view goes to the file form; a `.txt` file is
+  read into the field like a paste.
 - **The manual view** has a back link to the paste field ("Paste a link or
   message instead", the paste is kept) and the three source types as one
   segmented row of radios (`.apd-kinds`): M3U playlist, Xtream account,
