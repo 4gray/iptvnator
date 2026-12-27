@@ -12,12 +12,14 @@
  * The first `will-quit` is held while hosted setup releases its temporary
  * authorization and the database worker drains outstanding writes (including
  * the renderer's `pagehide` flush). The windows are already closed, so the
- * resumed quit goes straight through. `QUIT_TEARDOWN_TIMEOUT_MS` caps the
- * wait even if a teardown never settles.
+ * resumed quit goes straight through. Both tasks run with independent
+ * deadlines so a slow database drain cannot consume the CLI cleanup budget.
  */
 
-/** Outer cap; the worker client's own budgets normally end sooner. */
+/** The database worker's own budgets normally end sooner. */
 const QUIT_TEARDOWN_TIMEOUT_MS = 4000;
+/** Allow browser launch (10 s), profile deletion (15 s) and file retries. */
+const HOSTED_SETUP_TIMEOUT_MS = 30_000;
 
 type QuitEvent = { preventDefault(): void };
 
@@ -58,10 +60,11 @@ export function registerQuitTeardown(
 
         state = 'draining';
         event.preventDefault();
-        void settleWithin(
-            Promise.allSettled([hosted, drain]),
-            hooks.timeoutMs ?? QUIT_TEARDOWN_TIMEOUT_MS
-        ).then(() => {
+        const drainTimeout = hooks.timeoutMs ?? QUIT_TEARDOWN_TIMEOUT_MS;
+        void Promise.allSettled([
+            hosted && settleWithin(hosted, HOSTED_SETUP_TIMEOUT_MS),
+            drain && settleWithin(drain, drainTimeout),
+        ]).then(() => {
             state = 'done';
             app.quit();
         });
@@ -69,7 +72,7 @@ export function registerQuitTeardown(
 }
 
 async function settleWithin(
-    work: Promise<unknown>,
+    work: Promise<void>,
     timeoutMs: number
 ): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;

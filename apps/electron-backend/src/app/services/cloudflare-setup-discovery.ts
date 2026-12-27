@@ -222,18 +222,77 @@ export function requireTunnelToken(raw: unknown): string {
     return raw;
 }
 
-export async function discoverCloudflareSetupRoutes(active: {
+type DiscoverySession = {
     cli: CloudflareSetupCli;
     abort: AbortController;
     account?: string;
     tunnel?: string;
-}): Promise<CloudflareSetupRoute[]> {
+};
+
+const PAGE_SIZE = 20;
+const MAX_RESULTS = 1000;
+
+async function listAll(
+    { cli, abort }: DiscoverySession,
+    args: string[],
+    account?: string
+): Promise<unknown[]> {
+    // cf 1.0.0 writes only the raw array to stdout. Only a short page proves
+    // completion, so an exact multiple needs one more request, even at the cap.
+    const results: unknown[] = [];
+    for (let page = 1; ; page++) {
+        abort.signal.throwIfAborted();
+        const batch = await cli.request(
+            [...args, '--page', String(page), '--per-page', String(PAGE_SIZE)],
+            abort.signal,
+            account
+        );
+        abort.signal.throwIfAborted();
+        if (!Array.isArray(batch) || batch.length > PAGE_SIZE)
+            throw new Error('Invalid Cloudflare list');
+        if (results.length + batch.length > MAX_RESULTS)
+            throw new Error('Cloudflare list too large');
+        results.push(...batch);
+        if (batch.length < PAGE_SIZE) return results;
+    }
+}
+
+export async function discoverCloudflareChoices(
+    active: DiscoverySession,
+    kind: 'accounts' | 'tunnels'
+): Promise<CloudflareSetupChoice[]> {
+    if (kind === 'accounts')
+        return parseCloudflareChoices(
+            await listAll(active, ['accounts', 'list']),
+            kind
+        );
+    if (!active.account) throw new Error('Unselected account');
+    const list = async (filters: string[]) =>
+        parseCloudflareChoices(
+            await listAll(
+                active,
+                ['tunnels', 'list', ...filters, '--is-deleted', 'false'],
+                active.account
+            ),
+            kind
+        );
+    const tunnels = await list(['--tun-types', 'cfd_tunnel']);
+    return tunnels.length ? tunnels : list([]);
+}
+
+export async function discoverCloudflareSetupRoutes(
+    active: DiscoverySession
+): Promise<CloudflareSetupRoute[]> {
     if (!active.account || !active.tunnel) throw new Error('Unselected tunnel');
     const get = (args: string[]) =>
         active.cli.request(args, active.abort.signal, active.account);
     // Do not run requests concurrently: the CLI may refresh its scoped session.
     const config = await get(['tunnels', 'config', 'get', active.tunnel]);
-    const apps = await get(['zero-trust', 'access', 'applications', 'list']);
+    const apps = await listAll(
+        active,
+        ['zero-trust', 'access', 'applications', 'list'],
+        active.account
+    );
     const organization = await get(['zero-trust', 'organization', 'get']);
     return findCloudflareSetupRoutes(config, apps, organization);
 }

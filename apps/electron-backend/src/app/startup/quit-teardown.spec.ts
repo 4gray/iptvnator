@@ -81,6 +81,49 @@ describe('registerQuitTeardown', () => {
         expect(app.quit).toHaveBeenCalledTimes(1);
     });
 
+    it('allows browser shutdown and profile deletion past the database deadline', async () => {
+        jest.useFakeTimers();
+        try {
+            const app = new FakeApp();
+            const cleanup = deferred();
+            registerQuitTeardown(app, {
+                stopNow: () => cleanup.promise,
+                drain: () => deferred().promise,
+            });
+
+            expect(app.fireWillQuit()).toBe(false);
+            await jest.advanceTimersByTimeAsync(25_000);
+            expect(app.quit).not.toHaveBeenCalled();
+            cleanup.resolve();
+            await jest.advanceTimersByTimeAsync(0);
+            expect(app.quit).toHaveBeenCalledTimes(1);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it.each([
+        ['finished', true, 4000],
+        ['stalled', false, 30_000],
+    ] as const)('bounds quit if cleanup %s', async (_, ready, limit) => {
+        jest.useFakeTimers();
+        try {
+            const app = new FakeApp();
+            registerQuitTeardown(app, {
+                stopNow: () => (ready ? Promise.resolve() : deferred().promise),
+                drain: () => deferred().promise,
+            });
+
+            expect(app.fireWillQuit()).toBe(false);
+            await jest.advanceTimersByTimeAsync(limit - 1);
+            expect(app.quit).not.toHaveBeenCalled();
+            await jest.advanceTimersByTimeAsync(1);
+            expect(app.quit).toHaveBeenCalledTimes(1);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     it('waits for hosted cleanup even if deferred services never loaded', async () => {
         const app = new FakeApp();
         const cleanup = deferred();

@@ -15,7 +15,7 @@ import {
 } from './cloudflare-setup-cli';
 import {
     discoverCloudflareSetupRoutes,
-    parseCloudflareChoices,
+    discoverCloudflareChoices,
 } from './cloudflare-setup-discovery';
 
 import {
@@ -263,10 +263,7 @@ export class HostedCloudflareSetupBroker {
         this.deadline.unref();
         await active.cli.authorize(active.abort.signal);
         this.mark('accounts');
-        active.accounts = parseCloudflareChoices(
-            await active.cli.request(['accounts', 'list'], active.abort.signal),
-            'accounts'
-        );
+        active.accounts = await discoverCloudflareChoices(active, 'accounts');
         this.requireActive();
         if (active.accounts.length === 1)
             return this.chooseAccount(active.accounts[0].id);
@@ -280,31 +277,7 @@ export class HostedCloudflareSetupBroker {
         this.mark('tunnels');
         active.tunnel = undefined;
         active.routes = [];
-        active.tunnels = parseCloudflareChoices(
-            await active.cli.request(
-                [
-                    'tunnels',
-                    'list',
-                    '--tun-types',
-                    'cfd_tunnel',
-                    '--is-deleted',
-                    'false',
-                ],
-                active.abort.signal,
-                id
-            ),
-            'tunnels'
-        );
-        if (!active.tunnels.length) {
-            active.tunnels = parseCloudflareChoices(
-                await active.cli.request(
-                    ['tunnels', 'list', '--is-deleted', 'false'],
-                    active.abort.signal,
-                    id
-                ),
-                'tunnels'
-            );
-        }
+        active.tunnels = await discoverCloudflareChoices(active, 'tunnels');
         this.requireActive();
         if (active.tunnels.length === 1)
             return this.chooseTunnel(active.tunnels[0].id);

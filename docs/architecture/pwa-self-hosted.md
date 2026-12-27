@@ -92,8 +92,13 @@ paste its token or a supported `cloudflared service install` or
 never executes the pasted command. Confirm that Access protects the hostname.
 
 On builds that include the setup CLI, **Sign in to Cloudflare** lets you
-select an existing remotely managed tunnel. The temporary session reads
-account and Access configuration and requests cloudflared write permission
+select an existing remotely managed tunnel. On Linux this requires
+`secret-tool` in a system directory and a working Secret Service in your
+desktop session. If the helper is missing, use the manual form. The wizard
+reads all pages of accounts, tunnels and Access applications before offering
+choices. Each list supports up to 1,000 entries. For longer lists use manual
+setup. The temporary session reads account and Access configuration and
+requests cloudflared write permission
 to [retrieve the tunnel token](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/remote-tunnel-permissions/).
 IPTVnator does not provision resources. Check the hostname before starting.
 The app checks the selected route again, closes the temporary CLI profile

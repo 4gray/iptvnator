@@ -1,10 +1,10 @@
+import { isolatedCloudflareEnvironment } from './cloudflare-setup-environment';
 import { resolve } from 'node:path';
 import type { CloudflareSetupDiagnostic } from '@iptvnator/shared/interfaces';
 import { HostedCloudflareSetupBroker } from './hosted-cloudflare-setup-broker';
 import {
     CloudflareCliFailure,
     CloudflareCleanupFailure,
-    isolatedCloudflareEnvironment,
     type CloudflareSetupCli,
 } from './cloudflare-setup-cli';
 
@@ -20,7 +20,7 @@ function fixture(
 ) {
     const req = jest.fn(async (args: readonly string[]): Promise<unknown> => {
         const cmd = args.join(' ');
-        if (cmd === 'accounts list')
+        if (cmd === 'accounts list --page 1 --per-page 20')
             return [{ id: account, name: 'Synthetic account' }];
         if (cmd.startsWith('tunnels list'))
             return [
@@ -46,7 +46,9 @@ function fixture(
                     ],
                 },
             };
-        if (cmd === 'zero-trust access applications list')
+        if (
+            cmd === 'zero-trust access applications list --page 1 --per-page 20'
+        )
             return [
                 {
                     type: 'self_hosted',
@@ -130,7 +132,7 @@ describe('browser Cloudflare setup broker', () => {
         const otherAccount = 'b'.repeat(32);
         const otherTunnel = '33333333-3333-4333-8333-333333333333';
         f.req.mockImplementation(async (args) => {
-            if (args.join(' ') === 'accounts list')
+            if (args.join(' ') === 'accounts list --page 1 --per-page 20')
                 return [
                     { id: account, name: 'A' },
                     { id: otherAccount, name: 'B' },
