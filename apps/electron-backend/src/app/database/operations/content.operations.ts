@@ -1,3 +1,4 @@
+import { rawCategoryEvidence } from './xtream-raw-category-evidence';
 import {
     selectedXtreamCategoryCondition,
     compileSearchCategoryPolicy,
@@ -247,7 +248,7 @@ function buildRawContentTitleSearchSql(searchTerm: string): SQL[] {
  * Contains-mode LIKE conditions for the non-compound words of the term,
  * applied on top of the compound FTS lookup so `A&E HD` only surfaces
  * candidates that also contain `hd` (the FTS phrase can only express the
- * compound word — trigram tokens need >= 3 chars).
+ * compound word â€” trigram tokens need >= 3 chars).
  */
 function buildCompoundResidualTitleSql(searchTerm: string): SQL[] {
     return getCompoundResidualTokenGroups(searchTerm).map(
@@ -285,9 +286,15 @@ function visibleContentSql(db: AppDatabase): SQL {
         : sql`AND cat.hidden = 0`;
 }
 
-function selectedContentSql(db: AppDatabase, selected: SQL, excludeHidden: boolean): SQL {
+function selectedContentSql(
+    db: AppDatabase,
+    selected: SQL,
+    excludeHidden: boolean
+): SQL {
     const channels = excludeHidden ? visibleChannelSql(db) : undefined;
-    return channels ? sql`AND ${selected} AND ${channels}` : sql`AND ${selected}`;
+    return channels
+        ? sql`AND ${selected} AND ${channels}`
+        : sql`AND ${selected}`;
 }
 
 function visibleContentConditions(db: AppDatabase): SQL[] {
@@ -417,7 +424,10 @@ async function selectXtreamGlobalSearchCandidatesWithContentScan(
     if (selected) {
         conditions.push(selected);
         if (excludeHidden) {
-            const channelVisibility = visibleChannelSql(db, {content: sql`${schema.content}`, categories: sql`${schema.categories}`});
+            const channelVisibility = visibleChannelSql(db, {
+                content: sql`${schema.content}`,
+                categories: sql`${schema.categories}`,
+            });
             if (channelVisibility) conditions.push(channelVisibility);
         }
     } else if (excludeHidden) {
@@ -674,6 +684,7 @@ function toXtreamContentValue(
 
     return {
         categoryId,
+        rawCategoryId: rawCategoryEvidence(source.category_id),
         title,
         rating: String(source.rating || source.rating_imdb || ''),
         added: toXtreamRecentlyAddedEpochSeconds(
@@ -995,10 +1006,13 @@ export async function searchContent(
 
         if (selected) {
             conditions.push(selected);
-        if (excludeHidden) {
-            const channelVisibility = visibleChannelSql(db, {content: sql`${schema.content}`, categories: sql`${schema.categories}`});
-            if (channelVisibility) conditions.push(channelVisibility);
-        }
+            if (excludeHidden) {
+                const channelVisibility = visibleChannelSql(db, {
+                    content: sql`${schema.content}`,
+                    categories: sql`${schema.categories}`,
+                });
+                if (channelVisibility) conditions.push(channelVisibility);
+            }
         } else if (excludeHidden) {
             conditions.push(...visibleContentConditions(db));
         }

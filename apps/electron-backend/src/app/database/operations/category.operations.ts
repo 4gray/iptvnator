@@ -17,6 +17,8 @@ import { chunkValues } from './operation-control';
 import { isXtreamCatalogMergeArmed } from './xtream-catalog-merge-state';
 import { mergeXtreamCategories } from './xtream-category-merge';
 
+import { uniqueRawCategoryEvidence } from './xtream-raw-category-evidence';
+
 type XtreamCategoryInput = {
     category_name: string;
     category_id: string | number;
@@ -55,6 +57,7 @@ function normalizeXtreamCategories(
     lockedCategoryXtreamIds?: number[],
     retainedCategoryIds?: [number, number][]
 ): XtreamCategoryValue[] {
+    const rawIds = uniqueRawCategoryEvidence(categories);
     const hiddenSet = new Set(hiddenCategoryXtreamIds || []);
     const lockedSet = new Set(lockedCategoryXtreamIds || []);
     const retained = retainedCategoryIds && new Map(retainedCategoryIds);
@@ -77,6 +80,7 @@ function normalizeXtreamCategories(
                 name: category.category_name,
                 type,
                 xtreamId,
+                rawCategoryId: rawIds.get(xtreamId) ?? null,
                 hidden: hiddenSet.has(xtreamId),
                 locked: lockedSet.has(xtreamId),
             },

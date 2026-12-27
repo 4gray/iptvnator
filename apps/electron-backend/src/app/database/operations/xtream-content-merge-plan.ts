@@ -4,6 +4,7 @@ import type { XtreamContentValue } from './xtream-content-operation-steps';
 export interface StoredContentRow {
     readonly id: number;
     readonly categoryId: number;
+    readonly rawCategoryId?: string | null;
     readonly xtreamId: number;
     readonly title: string;
     readonly rating: string | null;
@@ -75,6 +76,7 @@ function sameProviderColumns(
     value: XtreamContentValue
 ): boolean {
     return (
+        text(row.rawCategoryId) === text(value.rawCategoryId) &&
         row.title === text(value.title) &&
         row.rating === text(value.rating) &&
         row.added === text(value.added) &&

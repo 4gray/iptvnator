@@ -60,7 +60,8 @@ function createDbMock(existingCount = 0) {
 
 describe('category.operations', () => {
     it('orders visible categories by provider position with an insertion order fallback', async () => {
-        const orderBy = jest.fn<Promise<unknown[]>, [SQL, typeof schema.categories.id]>()
+        const orderBy = jest
+            .fn<Promise<unknown[]>, [SQL, typeof schema.categories.id]>()
             .mockResolvedValue([]);
         const where = jest.fn().mockReturnValue({ orderBy });
         const from = jest.fn().mockReturnValue({ where });
@@ -114,6 +115,7 @@ describe('category.operations', () => {
                 name: 'News',
                 type: 'live',
                 xtreamId: 101,
+                rawCategoryId: '101',
                 hidden: false,
                 locked: false,
             },
@@ -122,6 +124,7 @@ describe('category.operations', () => {
                 name: 'Sports',
                 type: 'live',
                 xtreamId: 102,
+                rawCategoryId: '102',
                 hidden: true,
                 locked: false,
             },
@@ -148,6 +151,7 @@ describe('category.operations', () => {
                 name: 'Valid',
                 type: 'movies',
                 xtreamId: 201,
+                rawCategoryId: '201',
                 hidden: true,
                 locked: false,
             },
@@ -239,6 +243,7 @@ describe('category.operations parental lock', () => {
                 name: 'News',
                 type: 'movies',
                 xtreamId: 101,
+                rawCategoryId: '101',
                 hidden: false,
                 locked: false,
             },
@@ -249,6 +254,7 @@ describe('category.operations parental lock', () => {
                 name: 'Sports',
                 type: 'movies',
                 xtreamId: 102,
+                rawCategoryId: '102',
                 hidden: true,
                 locked: false,
             },
