@@ -28,7 +28,13 @@ const STYLE_SOURCES = new Map(
         ])
 );
 
-const HOST_STYLES = STYLE_SOURCES.get('player-controls.component.scss') ?? '';
+// The host includes the dock button rules from their partial.
+const HOST_STYLES = [
+    'player-controls.component.scss',
+    '_player-dock-button.scss',
+]
+    .map((file) => STYLE_SOURCES.get(file) ?? '')
+    .join('\n');
 const TIMELINE_STYLES =
     STYLE_SOURCES.get('player-timeline.component.scss') ?? '';
 const SETTINGS_STYLES =

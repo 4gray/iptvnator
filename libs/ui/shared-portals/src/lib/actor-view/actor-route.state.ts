@@ -1,6 +1,6 @@
 import { computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
     ActorFilmographyCredit,
     ActorProfile,
@@ -46,6 +46,7 @@ export interface ActorRouteStateDeps {
  */
 export function createActorRouteState(deps: ActorRouteStateDeps) {
     const route = inject(ActivatedRoute);
+    const router = inject(Router);
     const backNavigation = inject(WorkspaceBackNavigationService);
     const tmdbEnrichment = inject(TmdbEnrichmentService);
     const tmdbRuntime = inject(TmdbRuntimeService);
@@ -122,12 +123,25 @@ export function createActorRouteState(deps: ActorRouteStateDeps) {
 
     effect(() => {
         const id = personId();
+        if (!Number.isInteger(id) || id <= 0) {
+            loadRequest.start();
+            loadedId = null;
+            profile.set(null);
+            filmography.set([]);
+            titleScope.resetMatches();
+            isLoading.set(false);
+            const parent = workspacePortalCommands(route, deps.portal);
+            if (parent) {
+                untracked(
+                    () => void router.navigate(parent, { replaceUrl: true })
+                );
+            }
+            return;
+        }
         // The app language picks the main request: a change reloads too
         tmdbRuntime.language();
         const languages = extraLanguages();
-        if (Number.isInteger(id) && id > 0) {
-            untracked(() => void loadPerson(id, languages));
-        }
+        untracked(() => void loadPerson(id, languages));
     });
 
     return {

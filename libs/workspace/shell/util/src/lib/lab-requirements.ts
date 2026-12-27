@@ -127,6 +127,11 @@ export const LAB_REQUIREMENT_CHECKS: Readonly<
             return all.length ? 'partial' : 'missing';
         };
     },
+    /** The desktop app: recommendations are matched against saved catalogs. */
+    'for-you-runtime': () => {
+        const matcher = inject(CatalogTitleMatchService);
+        return () => (matcher.isAvailable ? 'ok' : 'unavailable');
+    },
     /** The desktop app: the copy lives in its SQLite database. */
     'stalker-catalog-runtime': () => () =>
         typeof window !== 'undefined' &&

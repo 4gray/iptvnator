@@ -50,7 +50,11 @@ function isSourceSignalBlock(
     pendingRestore: boolean
 ): boolean {
     if (!reason) return pendingRestore;
-    return reason !== 'cancelled' && reason !== 'response-too-large';
+    return (
+        reason !== 'cancelled' &&
+        reason !== 'response-too-large' &&
+        reason !== 'movie-list-too-large'
+    );
 }
 
 /** Facade composing the Xtream feature stores and cross-feature workflows. */

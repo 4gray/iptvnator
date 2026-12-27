@@ -487,6 +487,38 @@ describe('PlaylistsService', () => {
         await expect(read).resolves.toEqual([{ id: 'channel-1' }]);
     });
 
+    it('reads the favorites document from the desktop database only', async () => {
+        const document = { favorites: ['a'], playlist: { items: [] } };
+        const electron = {
+            dbGetAppPlaylist: jest.fn(),
+            dbGetM3uFavoritesDocument: jest.fn(async () => document),
+            dbGetAppPlaylists: jest.fn(async () => []),
+            dbGetAppState: jest.fn(async () => '1'),
+            dbSetAppState: jest.fn(),
+            dbUpsertAppPlaylist: jest.fn(),
+            dbUpsertAppPlaylists: jest.fn(),
+        };
+        testWindow.electron = electron;
+        const read = () =>
+            firstValueFrom(
+                createService().getM3uFavoritesDocument('playlist-1')
+            );
+
+        await expect(read()).resolves.toBe(document);
+        expect(electron.dbGetM3uFavoritesDocument).toHaveBeenCalledWith(
+            'playlist-1'
+        );
+        expect(electron.dbGetAppPlaylist).not.toHaveBeenCalled();
+
+        testWindow.electron = {
+            ...electron,
+            dbGetM3uFavoritesDocument: undefined,
+        };
+        await expect(read()).resolves.toBeNull();
+        testWindow.electron = undefined;
+        await expect(read()).resolves.toBeNull();
+    });
+
     it('falls back from resolved M3U favorites when SQLite playlist migration is incomplete', async () => {
         const electron = {
             dbGetAppPlaylist: jest.fn(),

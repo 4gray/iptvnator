@@ -9,14 +9,10 @@ import { maxLinesBaseline } from './max-lines-baseline.mjs';
 import {
     BASELINE_PATH,
     computeOffenders,
+    exceedsLimit,
     renderBaseline,
 } from './generate-max-lines-baseline.mjs';
-import {
-    MAX_LINES_OPTIONS,
-    MAX_LINES_PROD,
-    MAX_LINES_TEST,
-    TEST_FILE_GLOBS,
-} from './max-lines-config.mjs';
+import { MAX_LINES_PROD, MAX_LINES_TEST } from './max-lines-config.mjs';
 
 describe('max-lines baseline', () => {
     it('matches what the generator produces', () => {
@@ -81,32 +77,27 @@ describe('max-lines config', () => {
         }
     });
 
-    it('gives tests more headroom than production code', () => {
-        // A spec is a flat list of independent cases; holding it to the
-        // production ceiling produces arbitrary `-2.spec.ts` splits.
-        assert.ok(
-            MAX_LINES_TEST > MAX_LINES_PROD,
-            `expected test ceiling (${MAX_LINES_TEST}) above production (${MAX_LINES_PROD})`
-        );
-    });
-
-    it('does not count comments or blank lines', () => {
-        // This repo mandates documentation, so a docblock must never be the
-        // reason a file has to be split.
-        assert.equal(MAX_LINES_OPTIONS.skipComments, true);
-        assert.equal(MAX_LINES_OPTIONS.skipBlankLines, true);
-    });
-
-    it('routes specs, e2e specs and e2e apps to the test ceiling', () => {
-        for (const glob of [
-            '**/*.spec.ts',
-            '**/*.e2e.ts',
-            'apps/*-e2e/**/*.ts',
-        ]) {
-            assert.ok(
-                TEST_FILE_GLOBS.includes(glob),
-                `expected ${glob} among the test globs`
-            );
+    it('applies the production and test limits to real source lines', () => {
+        const file = 'libs/example/src/model.ts';
+        const atLimit = Array(MAX_LINES_PROD).fill('run();').join('\n');
+        assert.equal(exceedsLimit(atLimit, file), false);
+        assert.equal(exceedsLimit(atLimit + '\n\n// comment', file), false);
+        for (const eol of ['\n', '\r\n', '\r', '\u2028', '\u2029']) {
+            assert.equal(exceedsLimit(atLimit + eol + 'run();', file), true);
         }
+        for (const spec of [
+            'libs/example/src/model.spec.ts',
+            'libs/example/src/model.e2e.ts',
+            'apps/web-e2e/src/helper.ts',
+        ]) {
+            const test = Array(MAX_LINES_TEST).fill('run();').join('\n');
+            assert.equal(exceedsLimit(test, spec), false);
+            assert.equal(exceedsLimit(test + '\nrun();', spec), true);
+        }
+    });
+
+    it('honors inline limits even in short files', () => {
+        const source = '/* eslint max-lines: ["error", 1] */\nrun();\nrun();';
+        assert.equal(exceedsLimit(source, 'libs/example/src/model.ts'), true);
     });
 });

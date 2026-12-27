@@ -203,6 +203,10 @@
     overscroll-behavior-y: var(--app-overscroll-y, contain);
 }
 
+.downloads__content:has(> app-standby-view) {
+    padding: 0;
+}
+
 @include shimmer.keyframes;
 
 // Placeholders share the queue row and ready-card geometry, so the page
