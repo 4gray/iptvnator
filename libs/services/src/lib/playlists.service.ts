@@ -43,6 +43,7 @@ import {
     DbStores,
     isM3uRecentlyViewedItem,
     M3uFavoriteChannel,
+    M3uFavoritesDocument,
     M3uRecentlyViewedItem,
     Playlist,
     type PlaylistMeta,
@@ -1379,6 +1380,16 @@ export class PlaylistsService {
         );
     }
 
+    /** Never save the result: it lacks the other channels. `null`: read the playlist. */
+    getM3uFavoritesDocument(
+        playlistId: string
+    ): Observable<M3uFavoritesDocument | null> {
+        const read = this.usesElectronStorage
+            ? this.documentStore?.dbGetM3uFavoritesDocument
+            : undefined;
+        return read ? this.runOnSqlite(() => read(playlistId)) : of(null);
+    }
+
     preparePortalFavoriteActions() {
         return import('./playlist-favorites');
     }
@@ -1435,23 +1446,12 @@ export class PlaylistsService {
         return combineLatest(
             positionUpdates.map((item) =>
                 this.serializePlaylistWrite(item.id, async () => {
-                    const playlist = await firstValueFrom(
-                        this.getPlaylistById(item.id)
+                    const { playlist, save } = await this.openForMetaWrite(
+                        item.id
                     );
-                    if (!playlist) {
-                        return null;
-                    }
-
-                    const nextPlaylist: Playlist = {
-                        ...playlist,
-                        position: item.changes.position,
-                    };
-
-                    const saved =
-                        await this.persistPlaylistMutation(nextPlaylist);
-                    return (
-                        this.usesDocumentStore ? saved : nextPlaylist
-                    ) as Playlist;
+                    return playlist
+                        ? save({ ...playlist, position: item.changes.position })
+                        : null;
                 })
             )
         );

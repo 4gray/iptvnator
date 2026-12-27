@@ -1,5 +1,5 @@
 import { AsyncPipe } from '@angular/common';
-import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
+import { NO_ERRORS_SCHEMA, signal, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
@@ -85,7 +85,7 @@ function programme(title: string, fromHour: number, toHour: number) {
 /**
  * Catch-up programmes on the seek bar, read from the `app-web-player-view`
  * the real template binds. Kept apart from `video-player.component.spec.ts`,
- * which sits at the spec line budget.
+ * which sits at the spec line budget, like the guide test at the end.
  */
 describe('VideoPlayerComponent — catch-up timeline segments', () => {
     let VideoPlayerComponent: typeof import('./video-player.component').VideoPlayerComponent;
@@ -245,5 +245,27 @@ describe('VideoPlayerComponent — catch-up timeline segments', () => {
         expect(forwarded()).toEqual([
             { startSeconds: 0, endSeconds: HOUR, title: 'Picked' },
         ]);
+    });
+
+    it('opens the guide without a channel and keeps its grid when one starts', () => {
+        syncStoreState(null);
+        player.set(VideoPlayer.VideoJs);
+        fixture.detectChanges();
+        fixture.componentInstance.openGuide();
+        fixture.detectChanges();
+
+        const query = (type: Type<unknown>) =>
+            fixture.debugElement.query(By.directive(type));
+        const grid = query(StubEpgGuideComponent).componentInstance;
+        const strip = () =>
+            query(StubEpgGuideNowPlayingComponent).componentInstance;
+        expect(strip().idle()).toBe(true);
+
+        syncStoreState(sampleChannel);
+        fixture.detectChanges();
+
+        expect(query(StubEpgGuideComponent).componentInstance).toBe(grid);
+        expect(strip().idle()).toBe(false);
+        expect(strip().channelName()).toBe(sampleChannel.name);
     });
 });

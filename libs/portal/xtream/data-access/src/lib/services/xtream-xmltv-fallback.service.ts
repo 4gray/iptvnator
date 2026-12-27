@@ -1,12 +1,12 @@
 import { inject, Injectable } from '@angular/core';
 import {
-    type ElectronBridgeEpgLookupOptions,
+    type EpgRuntimeBackend,
     EpgItem,
-    EpgProgram,
     epgProviderClockMs,
 } from '@iptvnator/shared/interfaces';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import {
+    EPG_RUNTIME_BACKEND,
     EpgPreferencesService,
     EpgSourceSettingsService,
     SettingsStore,
@@ -21,29 +21,15 @@ import {
     selectChannelNameCandidates,
 } from './epg-channel-name-index';
 
-type ElectronEpgBridge = {
-    getChannelPrograms?: (
-        channelId: string,
-        options: ElectronBridgeEpgLookupOptions
-    ) => Promise<EpgProgram[]>;
-    getCurrentProgramsBatch?: (
-        channelIds: string[],
-        options?: { nowMs?: number }
-    ) => Promise<Record<string, EpgProgram | null>>;
-    getEpgChannelMetadata?: (
-        ids: string[],
-        options?: { sourceUrls?: string[] }
-    ) => Promise<Record<string, { id: string; displayName: string } | null>>;
-    getEpgChannels?: () => Promise<{ channels: Array<{ id: string; displayName: string }> }>;
-};
-
 @Injectable({ providedIn: 'root' })
 export class XtreamXmltvFallbackService {
     private readonly logger = createLogger('XtreamXmltvFallback');
     private readonly settingsStore = inject(SettingsStore);
     private readonly sources = inject(EpgSourceSettingsService);
     private readonly preferences = inject(EpgPreferencesService);
+    private readonly backend = inject(EPG_RUNTIME_BACKEND);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
+    private nameIndexBackend?: EpgRuntimeBackend;
     private channelNameIndexRevision = -1;
     private channelNameIndex: ChannelNameIndex | null = null;
     private pendingChannelNameIndex:
@@ -66,22 +52,6 @@ export class XtreamXmltvFallbackService {
     }
 
     /**
-     * `DataService.isElectron` is intentionally not consulted here: it
-     * checks `window.process?.type`, which contextBridge isolation hides
-     * from the renderer. Each method below gates on the specific bridge
-     * function it needs, so a partial preload (e.g. `getChannelPrograms`
-     * present but `getCurrentProgramsBatch` missing) only disables the
-     * affected path.
-     */
-    private get bridge(): ElectronEpgBridge | null {
-        if (typeof window === 'undefined') return null;
-        const candidate = (
-            window as unknown as { electron?: ElectronEpgBridge }
-        ).electron;
-        return candidate ?? null;
-    }
-
-    /**
      * Returns the full schedule for a channel from local XMLTV, mapped into
      * the `EpgItem` shape the Xtream UI consumes. Returns `[]` when nothing
      * is found or the bridge function is unavailable.
@@ -95,10 +65,11 @@ export class XtreamXmltvFallbackService {
         const id = (epgChannelId ?? '').trim();
         if (!id) return [];
 
-        const fn = this.bridge?.getChannelPrograms;
+        const backend = this.backend();
+        const fn = backend?.getChannelPrograms;
         if (typeof fn !== 'function') return [];
 
-        const programs = await fn.call(this.bridge, id, {
+        const programs = await fn.call(backend, id, {
             ...this.clock,
             archiveDays,
             rejectOnError: true,
@@ -124,7 +95,8 @@ export class XtreamXmltvFallbackService {
     ): Promise<Record<string, EpgItem>> {
         if (!this.preferences.enabled()) return {};
         const revision = this.sources.revision();
-        const fn = this.bridge?.getCurrentProgramsBatch;
+        const backend = this.backend();
+        const fn = backend?.getCurrentProgramsBatch;
         if (typeof fn !== 'function') return {};
 
         const ids = [
@@ -135,7 +107,7 @@ export class XtreamXmltvFallbackService {
         if (ids.length === 0) return {};
 
         try {
-            const rows = await fn.call(this.bridge, ids, this.clock);
+            const rows = await fn.call(backend, ids, this.clock);
             const { mapEpgProgramToEpgItem } =
                 await import('./xtream-xmltv-program.util');
             if (revision !== this.sources.revision()) return {};
@@ -163,8 +135,13 @@ export class XtreamXmltvFallbackService {
     ): Promise<Record<string, string | null>> {
         if (!this.preferences.enabled()) return {};
         const revision = this.sources.revision();
+        const backend = this.backend();
+        if (backend !== this.nameIndexBackend) {
+            this.invalidateChannelNameIndex();
+            this.nameIndexBackend = backend;
+        }
         const indexGeneration = this.nameIndexGeneration;
-        const fn = this.bridge?.getEpgChannels;
+        const fn = backend?.getEpgChannels;
         if (typeof fn !== 'function') return {};
         const rawNames = [...new Set(names.map((name) => (name ?? '').trim()).filter(Boolean))];
         const namesByKey = new Map<string, string[]>();
@@ -177,10 +154,11 @@ export class XtreamXmltvFallbackService {
         }
         if (!namesByKey.size) return {};
         try {
-            const index = await this.getChannelNameIndex(revision, fn);
+            const index = await this.getChannelNameIndex(revision, fn.bind(backend));
             if (
                 revision !== this.sources.revision() ||
-                indexGeneration !== this.nameIndexGeneration
+                indexGeneration !== this.nameIndexGeneration ||
+                backend !== this.backend()
             ) return {};
             const candidateGroups = findChannelNameCandidates(
                 namesByKey,
@@ -201,7 +179,8 @@ export class XtreamXmltvFallbackService {
                     : Object.keys(await this.getCurrentProgramsBatch(ambiguousIds));
                 if (
                     revision !== this.sources.revision() ||
-                    indexGeneration !== this.nameIndexGeneration
+                    indexGeneration !== this.nameIndexGeneration ||
+                    backend !== this.backend()
                 ) return {};
                 idsWithPrograms = new Set(programs.filter((id): id is string => !!id));
             }
@@ -218,7 +197,7 @@ export class XtreamXmltvFallbackService {
 
     private getChannelNameIndex(
         revision: number,
-        fn: NonNullable<ElectronEpgBridge['getEpgChannels']>
+        fn: NonNullable<EpgRuntimeBackend['getEpgChannels']>
     ): Promise<ChannelNameIndex> {
         if (
             this.channelNameIndexRevision === revision &&
@@ -231,7 +210,7 @@ export class XtreamXmltvFallbackService {
         }
 
         const generation = this.nameIndexGeneration;
-        const pending = fn.call(this.bridge).then((rows) => {
+        const pending = fn().then((rows) => {
             const index = createChannelNameIndex(rows?.channels ?? []);
             if (
                 generation === this.nameIndexGeneration &&

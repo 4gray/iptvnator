@@ -55,8 +55,10 @@ describe('ContentRailShellComponent', () => {
         localStorage.setItem(RAIL_CHEVRON_BLUR_KILL_SWITCH_KEY, 'legacy');
         const fixture = render();
 
+        const legacy = chevrons(fixture);
+        expect(legacy).toHaveLength(2);
         expect(
-            chevrons(fixture).every((el) =>
+            legacy.every((el) =>
                 el.classList.contains('rail__chev--legacy-blur')
             )
         ).toBe(true);
