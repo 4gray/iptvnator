@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { measureE2EPhase } from '../../../tools/testing/e2e-phase';
+import { measureE2EPhase } from '@iptvnator/shared/testing/e2e-phase';
 
 export const liveFormatMock = `http://localhost:${process.env['XTREAM_MOCK_PORT'] ?? '3211'}`;
 export type LiveFormatPlayer = 'html5' | 'videojs' | 'artplayer';

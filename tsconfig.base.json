@@ -267,6 +267,9 @@
             "@iptvnator/shared/testing/real-browser": [
                 "libs/shared/testing/src/lib/real-browser.ts"
             ],
+            "@iptvnator/shared/testing/e2e-phase": [
+                "libs/shared/testing/src/lib/e2e-phase.ts"
+            ],
             "@iptvnator/shared/logging": ["libs/shared/logging/src/index.ts"],
             "@iptvnator/shared/host-health": [
                 "libs/shared/host-health/src/index.ts"

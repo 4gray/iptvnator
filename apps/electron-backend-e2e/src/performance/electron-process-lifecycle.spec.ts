@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { describe, it } from 'node:test';
-import { measureE2EPhase } from '../../../../tools/testing/e2e-phase';
+import { measureE2EPhase } from '@iptvnator/shared/testing/e2e-phase';
 import {
     closeElectronApp,
     type LaunchedElectronApp,

@@ -7,7 +7,7 @@ import {
     Page,
     test as base,
 } from '@playwright/test';
-import { measureE2EPhase } from '../../../tools/testing/e2e-phase';
+import { measureE2EPhase } from '@iptvnator/shared/testing/e2e-phase';
 import { spawn, type ChildProcess } from 'child_process';
 import { createServer, Server } from 'http';
 import {
