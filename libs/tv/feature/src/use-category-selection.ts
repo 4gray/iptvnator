@@ -251,7 +251,9 @@ async function readSelections(
                         categorySelectionFenceKey(next)
             )
         )
-            throw new Error('Category selections changed during refresh.');
+            throw new Error('Category selections changed during refresh.', {
+                cause: error,
+            });
         throw error;
     }
     const incarnations = new Set(
