@@ -2,6 +2,7 @@ import { libraryCredentialKey } from '@iptvnator/tv/data-access';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     catalogueArtwork,
+    catalogueArtworkEnabled,
     safeCataloguePoster,
     ServerCatalogueLibrary,
 } from '@iptvnator/tv/data-access';
@@ -82,8 +83,10 @@ export function useCatalogueArtwork(
     cache: CatalogueArtworkCache
 ) {
     const { data } = tv;
+    const enabled = catalogueArtworkEnabled();
     const sources = data.sources.filter(
         (s) =>
+            enabled &&
             s.provider === 'xtream' &&
             s.searchBrowsing === 'server' &&
             s.libraryId
@@ -124,7 +127,13 @@ export function useCatalogueArtwork(
     latest.current = key;
     const [, repaint] = useState(0);
     useEffect(() => {
-        if (!data.library || !targets.length || tv.fullscreen || !tv.ownsView())
+        if (
+            !enabled ||
+            !data.library ||
+            !targets.length ||
+            tv.fullscreen ||
+            !tv.ownsView()
+        )
             return;
         const abort = new AbortController();
         const { url, token, instanceId, access } = data.library;
@@ -135,6 +144,7 @@ export function useCatalogueArtwork(
             access
         );
         const owns = () =>
+            catalogueArtworkEnabled() &&
             !abort.signal.aborted &&
             !owner.aborted &&
             tv.ownsView() &&
@@ -200,8 +210,9 @@ export function useCatalogueArtwork(
             clearInterval(timer);
             abort.abort();
         };
-    }, [key, tv.fullscreen, owner]);
+    }, [key, tv.fullscreen, owner, enabled]);
     return (item: Media): Media => {
+        if (!enabled || !catalogueArtworkEnabled()) return item;
         const poster =
             cache.scope === scope &&
             cache.owner === owner &&
