@@ -121,8 +121,8 @@ function decodeOperation(input) {
         } else if(method==='GET' && path==='/v1/profiles') {
             if(rawQuery) invalid();
         } else if(method==='POST' && (match=/^\/v1\/profiles\/([^/]+)\/unlock$/.exec(path))) {
-            var pin=jsonObject(body);
-            if(rawQuery||!profileId.test(segment(match[1]))||!exactKeys(pin,['pin'])||typeof pin.pin!=='string'||!/^\d{4,8}$/.test(pin.pin)) invalid();
+            var pin=jsonObject(body), unlockProfile=segment(match[1]);
+            if(rawQuery||(unlockProfile!=='default'&&!profileId.test(unlockProfile))||!exactKeys(pin,['pin'])||typeof pin.pin!=='string'||!/^\d{4,8}$/.test(pin.pin)) invalid();
         } else if(method==='GET' && (match=/^\/v1\/favorites\/sources\/([^/]+)(\/items)?$/.exec(path))) {
             segment(match[1]);
             if(match[2]) {

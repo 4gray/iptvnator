@@ -54,6 +54,37 @@ test('scoped library operation allows only existing server routes and generated 
         })
     );
 });
+test('profile PIN unlock accepts Default and UUIDs only with an exact PIN body', () => {
+    const unlock = {
+        ...base,
+        method: 'POST',
+        body: '{"pin":"1234"}',
+    };
+    for (const id of ['default', '85a3e9fd-d91b-4752-ac3d-676ec17aab23']) {
+        const path = `/v1/profiles/${id}/unlock`;
+        assert.equal(decodeOperation({ ...unlock, path }).path, path);
+    }
+    for (const path of [
+        '/v1/profiles/other/unlock',
+        '/v1/profiles/Default/unlock',
+        '/v1/profiles/default/unlock?scope=shared',
+        '/v1/profiles/default%2Fother/unlock',
+    ])
+        assert.throws(
+            () => decodeOperation({ ...unlock, path }),
+            /Unsupported|Invalid/
+        );
+    const path = '/v1/profiles/default/unlock';
+    for (const body of [
+        '{"pin":"123"}',
+        '{"pin":1234}',
+        '{"pin":"1234","other":true}',
+    ])
+        assert.throws(
+            () => decodeOperation({ ...unlock, path, body }),
+            /Unsupported|Invalid/
+        );
+});
 test('opaque source IDs keep canonical encoded route segments and reject traversal', () => {
     for (const id of ['family/news', '100% news', 'Émissions/été']) {
         const encoded = encodeURIComponent(id);
