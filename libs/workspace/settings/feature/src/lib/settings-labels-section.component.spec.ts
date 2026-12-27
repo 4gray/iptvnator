@@ -5,10 +5,10 @@ import { SettingsStore } from '@iptvnator/services';
 import { normalizeLabsSettings } from '@iptvnator/shared/interfaces';
 import { TranslateModule } from '@ngx-translate/core';
 import { LabRequirementsComponent } from './lab-requirements.component';
-import { SettingsCatalogLabelsSectionComponent } from './settings-catalog-labels-section.component';
+import { SettingsLabelsSectionComponent } from './settings-labels-section.component';
 import { SettingsLabsFacade } from './settings-labs.facade';
 
-describe('SettingsCatalogLabelsSectionComponent', () => {
+describe('SettingsLabelsSectionComponent', () => {
     function setup(languages: string[]) {
         const labs = signal(
             normalizeLabsSettings({
@@ -23,7 +23,7 @@ describe('SettingsCatalogLabelsSectionComponent', () => {
         };
         TestBed.configureTestingModule({
             imports: [
-                SettingsCatalogLabelsSectionComponent,
+                SettingsLabelsSectionComponent,
                 NoopAnimationsModule,
                 TranslateModule.forRoot(),
             ],
@@ -36,16 +36,14 @@ describe('SettingsCatalogLabelsSectionComponent', () => {
                     },
                 },
             ],
-        }).overrideComponent(SettingsCatalogLabelsSectionComponent, {
+        }).overrideComponent(SettingsLabelsSectionComponent, {
             remove: { imports: [LabRequirementsComponent] },
             add: {
                 schemas: [CUSTOM_ELEMENTS_SCHEMA],
                 providers: [{ provide: SettingsLabsFacade, useValue: facade }],
             },
         });
-        const fixture = TestBed.createComponent(
-            SettingsCatalogLabelsSectionComponent
-        );
+        const fixture = TestBed.createComponent(SettingsLabelsSectionComponent);
         fixture.detectChanges();
         return { fixture, component: fixture.componentInstance, facade };
     }

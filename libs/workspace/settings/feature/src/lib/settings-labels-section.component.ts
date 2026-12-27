@@ -29,7 +29,7 @@ import { SettingsLabsFacade } from './settings-labs.facade';
  * once, like the Labs page.
  */
 @Component({
-    selector: 'app-settings-catalog-labels-section',
+    selector: 'app-settings-labels-section',
     changeDetection: ChangeDetectionStrategy.OnPush,
     providers: [SettingsLabsFacade, provideFormFieldDefaults()],
     imports: [
@@ -40,10 +40,10 @@ import { SettingsLabsFacade } from './settings-labs.facade';
         MatSlideToggleModule,
         TranslatePipe,
     ],
-    templateUrl: './settings-catalog-labels-section.component.html',
+    templateUrl: './settings-labels-section.component.html',
     styles: [':host { display: contents; }'],
 })
-export class SettingsCatalogLabelsSectionComponent {
+export class SettingsLabelsSectionComponent {
     private readonly settings = inject(SettingsStore);
     private readonly translate = inject(TranslateService);
 

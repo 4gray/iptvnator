@@ -131,6 +131,7 @@ describe('buildSettingsSectionNavItems', () => {
             'profiles',
             'labs',
             'explore',
+            'labels',
             'server',
             'storage',
             'backup',
