@@ -54,6 +54,94 @@ test('scoped library operation allows only existing server routes and generated 
         })
     );
 });
+test('profile PIN unlock accepts Default and UUIDs only with an exact PIN body', () => {
+    const unlock = {
+        ...base,
+        method: 'POST',
+        body: '{"pin":"1234"}',
+    };
+    for (const id of ['default', '85a3e9fd-d91b-4752-ac3d-676ec17aab23']) {
+        const path = `/v1/profiles/${id}/unlock`;
+        assert.equal(decodeOperation({ ...unlock, path }).path, path);
+    }
+    for (const path of [
+        '/v1/profiles/other/unlock',
+        '/v1/profiles/Default/unlock',
+        '/v1/profiles/default/unlock?scope=shared',
+        '/v1/profiles/default%2Fother/unlock',
+    ])
+        assert.throws(
+            () => decodeOperation({ ...unlock, path }),
+            /Unsupported|Invalid/
+        );
+    const path = '/v1/profiles/default/unlock';
+    for (const body of [
+        '{"pin":"123"}',
+        '{"pin":1234}',
+        '{"pin":"1234","other":true}',
+    ])
+        assert.throws(
+            () => decodeOperation({ ...unlock, path, body }),
+            /Unsupported|Invalid/
+        );
+});
+test('opaque source IDs keep canonical encoded route segments and reject traversal', () => {
+    for (const id of ['family/news', '100% news', 'Émissions/été']) {
+        const encoded = encodeURIComponent(id);
+        for (const path of [
+            `/v1/playlists/${encoded}`,
+            `/v1/history/sources/${encoded}`,
+            `/v1/favorites/sources/${encoded}/items?scope=shared`,
+            `/v1/activity/sources/${encoded}/items?scope=shared`,
+        ]) {
+            assert.equal(decodeOperation({ ...base, path }).path, path);
+        }
+        const path = `/v1/playlists/${encoded}`;
+        const body = JSON.stringify({ _id: id });
+        assert.equal(
+            decodeOperation({
+                ...base,
+                path,
+                method: 'PUT',
+                body,
+                ifNoneMatch: '*',
+            }).path,
+            path
+        );
+        assert.throws(() =>
+            decodeOperation({
+                ...base,
+                path,
+                method: 'PUT',
+                body: '{"_id":"different"}',
+                ifNoneMatch: '*',
+            })
+        );
+    }
+    for (const id of [
+        '.',
+        '..',
+        '../secret',
+        'family/../secret',
+        'family/./news',
+        '/secret',
+        'family//news',
+        'family\\news',
+        'family\u0000news',
+    ]) {
+        assert.throws(() =>
+            decodeOperation({
+                ...base,
+                path: `/v1/playlists/${encodeURIComponent(id)}`,
+            })
+        );
+    }
+    for (const segment of ['family%2fnews', 'bad%', 'raw/slash', '%2E%2E']) {
+        assert.throws(() =>
+            decodeOperation({ ...base, path: `/v1/playlists/${segment}` })
+        );
+    }
+});
 type Handler = (message: {
     sender: string;
     payload: unknown;

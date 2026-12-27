@@ -12,8 +12,13 @@
     >
         <span class="epg-guide-row__num">{{ channel().number }}</span>
         <span class="epg-guide-row__logo">
-            @if (logoUrl(); as logo) {
-                <img [src]="logo" alt="" loading="lazy" />
+            @if (visibleLogo(); as logo) {
+                <img
+                    [src]="logo"
+                    alt=""
+                    loading="lazy"
+                    (error)="failedLogo.set(logo)"
+                />
             } @else {
                 <mat-icon>live_tv</mat-icon>
             }

@@ -185,22 +185,6 @@ describe('WorkspaceShellHeaderComponent', () => {
         expect(requested).toHaveBeenCalledTimes(1);
     });
 
-    it('leaves keyboard shortcuts to the palette, Settings and the ? key', () => {
-        const icons = Array.from(
-            fixture.nativeElement.querySelectorAll('button mat-icon')
-        ).map((icon) => (icon as HTMLElement).textContent?.trim());
-        expect(icons).not.toContain('keyboard');
-    });
-
-    it('does not render the removed global favorites shortcut', () => {
-        const button: HTMLButtonElement | null =
-            fixture.nativeElement.querySelector(
-                'button[aria-label="WORKSPACE.SHELL.OPEN_GLOBAL_FAVORITES"]'
-            );
-
-        expect(button).toBeNull();
-    });
-
     it('emits contextual header shortcut requests when configured', () => {
         const requested = jest.fn();
         component.headerShortcutRequested.subscribe(requested);

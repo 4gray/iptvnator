@@ -854,10 +854,6 @@ jobs:
                       ;;
                   esac
 
-            - name: Validate AppStream metadata
-              if: matrix.os == 'linux'
-              run: appstreamcli validate --pedantic --no-net apps/electron-backend/linux/com.fourgray.iptvnator.metainfo.xml
-
             - name: Build website for AppStream
               if: matrix.os == 'linux'
               env: *offline-website
@@ -1101,6 +1097,10 @@ jobs:
                   # testing the macOS PR artifact with Embedded MPV included.
                   IPTVNATOR_REQUIRE_EMBEDDED_MPV: ${{ (matrix.os == 'linux' || matrix.os == 'windows' || (matrix.os == 'macos' && github.event_name == 'pull_request')) && '1' || '0' }}
               run: pnpm run make:app -- --publishPolicy=never
+
+            - name: Validate AppStream metadata
+              if: matrix.os == 'linux'
+              run: appstreamcli validate --pedantic --no-net dist/packaging/com.fourgray.iptvnator.metainfo.xml
 
             - name: Verify packaged worker layout
               shell: bash

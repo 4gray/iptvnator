@@ -20,7 +20,10 @@ function scope(value) {
 function segment(raw) {
     if(typeof raw!=='string'|| !raw || raw.length>1536) invalid();
     var value=decodeURIComponent(raw);
-    if(!value||value.length>512||value==='.'||value==='..'||/[\/\\%\x00-\x1f\x7f]/.test(value)||encodeURIComponent(value)!==raw) invalid();
+    // Source IDs are opaque server keys (including encoded slash and percent).
+    // Keep the canonical encoded segment on the wire; never construct a path from its decoded value.
+    if(!value||value.length>512||value!==value.trim()||/[\\\x00-\x1f\x7f]/.test(value)||encodeURIComponent(value)!==raw||
+        value.split('/').some(function(part){return !part||part==='.'||part==='..';})) invalid();
     return value;
 }
 function query(raw, allowed) {

@@ -243,6 +243,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
+        method: 'dbGetM3uFavoritesDocument',
+        args: [playlistId],
+        channel: 'DB_GET_M3U_FAVORITES_DOCUMENT',
+        forwardedArgs: [playlistId],
+    },
+    {
         method: 'dbUpdatePlaylist',
         args: [playlistId, playlistUpdates],
         channel: 'DB_UPDATE_PLAYLIST',
