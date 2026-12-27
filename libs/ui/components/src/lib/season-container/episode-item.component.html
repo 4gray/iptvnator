@@ -12,7 +12,7 @@
         item.title
     "
     [attr.aria-disabled]="launching() || null"
-    (click)="play()"
+    (click)="play($event)"
 ></button>
 
 @if (layout() === 'list') {

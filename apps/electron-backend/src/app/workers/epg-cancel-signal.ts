@@ -4,13 +4,6 @@ export const EPG_CANCEL_SIGNAL_STATES = {
     Committing: 2,
 } as const;
 
-export class EpgImportCancelledError extends Error {
-    constructor() {
-        super('EPG import cancelled');
-        this.name = 'EpgImportCancelledError';
-    }
-}
-
 export function createEpgCancelSignal(): SharedArrayBuffer {
     return new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT);
 }

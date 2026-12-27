@@ -123,6 +123,16 @@ using OS-backed encryption. Worker, connector and public Access route status
 are shown separately. **Pair a device** stays visible while the public route
 check verifies the OAuth challenge. The button becomes available when the
 challenge is detected.
+
+**Settings > Connectivity** reads the server and connector status every three
+seconds, and the device list every two seconds while the list or a Cloudflare
+invitation is open. In Cloudflare mode each server status read also starts the
+public route check, unless one is already running. A hidden window skips these
+reads; the first status read, which fills the form, and the local invitation
+expiry check still run. The section reads once as soon as the window is visible
+again. `localStorage['settings:hosted-hidden-poll-pause'] = 'off'` restores
+reads in a hidden window (remove by 0.29.0).
+
 The hosted web player leaves Cloudflare authorization and discovery paths to
 the edge. Android requests an isolated browser session for sign-in and bypasses
 older service workers when opening the same-origin authorization endpoint.
@@ -244,7 +254,9 @@ current status and update action. Unrecoverable cache errors keep the recovery
 notice visible and request a reload without claiming a new version is ready.
 Notifications use the normal translation pipeline;
 the English fallback dictionary is prefetched with the app shell so a first
-offline reload retains readable recovery controls. Electron uses its desktop
+offline reload retains readable recovery controls. The app shell also caches
+the offline profile picker illustration so it appears even on the first
+offline visit. Other mascot images load on demand. Electron uses its desktop
 updater, and the Android TV Shell updates the web bundle with its APK. Both
 runtimes disable the browser updater. The Android shell applies this in Touch and
 TV layouts, including when it opens a hosted library. A hosted library opened
@@ -576,6 +588,11 @@ transaction. Profile-local markers block projection writes until cleanup has
 finished; conditional retry markers cannot remove a newer revision. Existing
 unconditional cleanup markers remain compatible. Ordinary HTTP 304 polls do
 not read the cached payloads. Inventory reconciliation loads lazily.
+`SourceSyncService.inventory` keeps the ID, title and provider-login flag of
+each accepted source in memory, never its connection. It is `null` before the
+first accepted inventory (including an offline start) and between a mutation
+accepted from this window and the next successful refresh; callers then read the
+stored rows.
 Browser cleanup operations also claim one profile-wide owner across tabs,
 including without Web Locks. A separate empty IndexedDB database grants
 ownership only to a version upgrader; its open connection blocks the next
@@ -1238,13 +1255,22 @@ Default runtime values:
 better-sqlite3 is a native addon, so the Dockerfile builds it in a separate
 `native` stage that is not pinned to `$BUILDPLATFORM`; multi-arch builds
 produce it for each target platform. nginx raises `client_max_body_size` to
-64 MB for `/api/` and gzips JSON responses.
+64 MB for `/api/` and gzips JSON responses. Static text files (HTML, JavaScript,
+CSS, JSON, SVG) of 1 KB and more are gzipped too; the service worker hashes the
+decoded content, so its precache checks are unaffected.
 
 The bundled nginx uses a 300-second read timeout for `/api/parse` and 120
 seconds for other API routes. The playlist route sends its first response bytes
 after the provider download and parsing finish. The backend allows up to 120
 seconds of provider inactivity per HTTP hop, so the proxy needs room for the
 rest of the transfer and parsing.
+
+The bundled nginx (also `docker/tv/nginx.conf`) writes no access log and sends
+only `crit` and worse errors to `/dev/stderr`: `/api/xtream` carries the provider
+login in its query string, nginx prints the request line with every
+request-bound error, and nothing rotates files in the container. Configuration
+and bind errors still reach the container log. A `crit` error bound to a request,
+such as a full disk while buffering, still includes its URL.
 
 When hosting behind another domain, set `CLIENT_URL` to the browser origin and
 keep `BACKEND_URL=/api` unless the reverse proxy exposes the backend elsewhere.
@@ -1468,10 +1494,27 @@ pass with nothing to send is silent. The client's `changed` callback, and with
 it the summary reload and local invalidation, therefore fires only when a
 refresh applied an entry (including one committed before a later page of the
 same pull failed), a delivery was attempted or a source was retired — never
-once per poll. Because a window no longer re-announces on every poll, the
+once per poll. The favorites, history and activity polls and the activity
+summary take their source IDs from `SourceSyncService.inventory` instead of
+`getAllPlaylists()`, which in a browser deserializes every playlist with its
+channels (`localStorage['sync-poll:source-list'] = 'off'` restores that read;
+temporary, removed within two releases). Favorites and history read it after
+their own `sources.refresh()`. Activity does not refresh sources, so a source
+that a sibling tab added or deleted reaches it with this window's next inventory
+refresh: up to 5 seconds with favorites or history sync on, up to 15 otherwise.
+Imports, parked queues and the opt-out mirror still read the stored rows.
+Because a window no longer re-announces on every poll, the
 local invalidation is also posted on a same-origin `BroadcastChannel`, so
 sibling tabs sharing the store reload their views; a receiving tab dispatches
 it locally and never re-posts it.
+The favorites refresh follows the same contract with its own skip rule: it reads
+the source's local rows once, on the first listed entry, and calls `mutate` only
+when mirroring the server entry would change the record. It compares whole
+records, not revisions: an edit made while opted out keeps the server revision
+and must still be replaced once favorites sync is on again. Consent and source
+incarnation are rechecked after that read and for every entry, including the
+skipped ones, and a write recomputes the record inside `mutate`, so a stale
+snapshot never decides what is stored.
 Consumers remove their listeners on destruction; catalog reads reject superseded
 responses and rows belonging to a cleared playlist.
 
@@ -1637,10 +1680,14 @@ action; a transport outage creates a durable local namespace until verification.
 Recheck before each shared/local write, archive save,
 order update and final publication; enabling sync never authorizes an earlier
 local action. Playlist and Xtream adapters share this ownership guard.
-M3U projections reuse one URL/hash index per source revision, update timestamp,
-count and incarnation, including cloned payloads read from storage. Unversioned
-legacy rows also require the same catalog array. Concurrent reads share one build;
-failed builds are retried and a new version replaces the old index.
+The favorites and history adapters each keep one URL/hash index per source
+(`m3u-channel-url-index.ts`) and reuse it only when the row's channel URLs match
+the indexed ones in number and order. Row metadata never decides that: on desktop
+a full playlist row carries `sourceSyncRevision` and an inventory row does not, and
+channels can change under an unchanged revision, date and count. The index stores
+channel positions, so URLs, names and logos always come from the projected row;
+the last channel with a duplicate URL wins. Concurrent reads of the same URLs
+share one build, and failed builds are retried.
 Server favorite authorization reads payload-free source metadata. Text-M3U sources
 read the full payload only to establish a missing lifecycle context; source writes
 retire changed identities inside their existing transaction, including A → B → A.
@@ -1693,6 +1740,11 @@ refresh or manual import can proceed.
 Allocation and verification update the shared context
 cache inside a short IndexedDB read/write transaction, rechecking it after acquiring
 the transaction so concurrent renderers cannot allocate competing namespaces.
+The transaction does not order `localStorage`, whose writes reach other tabs a
+moment later. Each change of the contexts therefore takes the next revision,
+stored with the lock and, after the contexts, in `localStorage`
+(`<contexts key>:revision`). A tab that holds the lock but does not see its
+revision yet releases it and retries, for up to one second.
 Network requests stay outside this critical section; Web Locks are not required.
 A known source replacement retires this mapping and leaves its old queue parked;
 profile and consent changes keep their existing fences. Access/source refusals and
@@ -1904,7 +1956,11 @@ Projection filters locked categories first; archival import stays complete.
 History refresh first reuses the source service to verify transport after startup
 or an outage. Verified contexts are persisted in canonical source-ID order, so
 unchanged polling cannot trigger reciprocal storage-event refreshes between tabs
-with different context insertion orders. History invalidation reuses the
+with different context insertion orders. An idle history poll does not write: it
+reads the stored record and commits only when the record is missing or the server
+state is not older and differs from the stored base. Consent, profile and source
+incarnation are rechecked after that read, and a commit decides again on the
+record it replaces, so queued and local work survives. History invalidation reuses the
 collection page's guarded reload, retaining nested detail/player ownership.
 Mixed-runtime tests are in `history-sync.e2e.ts` and `history-provider-sync.e2e.ts`
 under the isolated source-sync Playwright configuration. Protocol, real multi-tab

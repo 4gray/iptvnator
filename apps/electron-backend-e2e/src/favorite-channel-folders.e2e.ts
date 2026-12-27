@@ -119,6 +119,16 @@ test('@persistence @m3u @electron keeps legacy SQLite membership and persists gl
         await page.mouse.up();
         await expect.poll(folderWidth).toBe(widthBefore + addedWidth);
         await folderPanel(page)
+            .getByRole('button', { name: /^Synthetic folder / })
+            .click();
+        await expect(
+            page.locator(
+                'app-global-favorites-list img[src$="/favorite-folder.webp"]'
+            )
+        ).toBeVisible();
+        // A new folder has no channel that could start the player.
+        await expect(page.locator('app-standby-panel')).toHaveCount(0);
+        await folderPanel(page)
             .getByRole('button', { name: /^Without folder / })
             .click();
         await routePlayableStreams(page);

@@ -1,7 +1,7 @@
 import {
-    extractStalkerItemId,
     isM3uRecentlyViewedItem,
     normalizeStalkerDate,
+    stalkerProviderId,
     type Playlist,
     type PlaylistRecentlyViewedItem,
 } from '@iptvnator/shared/interfaces';
@@ -10,7 +10,6 @@ import type {
     HistoryPlaylistAction,
     HistoryPlaylistBridge,
 } from '../history-events';
-import { removePortalFavorite } from './playlist-favorites';
 import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import {
     activePersonalScope,
@@ -26,7 +25,7 @@ function normalizePortalRecentIdentity(value: unknown): string {
 function getPlaylistRecentIdentity(item: PlaylistRecentlyViewedItem): string {
     if (isM3uRecentlyViewedItem(item))
         return String(item.url ?? item.id ?? '').trim();
-    return normalizePortalRecentIdentity(extractStalkerItemId(item ?? {}));
+    return normalizePortalRecentIdentity(stalkerProviderId(item ?? {}));
 }
 
 function matchesPlaylistRecentIdentity(
@@ -46,21 +45,21 @@ function matchesPlaylistRecentIdentity(
 /**
  * Portal ids repeat across kinds (a live channel and a movie can both be
  * "42"), so a touch requires a compatible kind and series mode. Older
- * untyped snapshots still match by id alone.
+ * untyped snapshots still match by id alone. An untyped removal must
+ * never delete a typed row.
  */
 function compatiblePortalRecentType(
     left: PlaylistRecentlyViewedItem,
-    right: PlaylistRecentlyViewedItem
+    right: PlaylistRecentlyViewedItem,
+    action: 'touch' | 'remove'
 ): boolean {
     if (isM3uRecentlyViewedItem(left) || isM3uRecentlyViewedItem(right))
         return true;
     const leftRef = stalkerFavoriteReference(left);
     const rightRef = stalkerFavoriteReference(right);
-    return (
-        !leftRef ||
-        !rightRef ||
-        (leftRef.kind === rightRef.kind && leftRef.mode === rightRef.mode)
-    );
+    if (!leftRef) return true;
+    if (!rightRef) return action === 'touch';
+    return leftRef.kind === rightRef.kind && leftRef.mode === rightRef.mode;
 }
 
 export function sortedPlaylistHistory(
@@ -101,7 +100,8 @@ export async function mutatePlaylistHistory(
                     matchesPlaylistRecentIdentity(
                         recentItem,
                         getPlaylistRecentIdentity(action.item)
-                    ) && compatiblePortalRecentType(recentItem, action.item)
+                    ) &&
+                    compatiblePortalRecentType(recentItem, action.item, 'touch')
             );
             const existingItem =
                 existingIndex >= 0 ? recentItems[existingIndex] : null;
@@ -132,12 +132,11 @@ export async function mutatePlaylistHistory(
                                 item.url === identity.url
                             );
                         if (isM3uRecentlyViewedItem(item)) return false;
+                        const id = stalkerProviderId(identity);
                         return (
-                            removePortalFavorite(
-                                [item],
-                                extractStalkerItemId(identity),
-                                identity
-                            ).length === 0
+                            id !== '' &&
+                            stalkerProviderId(item) === id &&
+                            compatiblePortalRecentType(item, identity, 'remove')
                         );
                     })
             );
