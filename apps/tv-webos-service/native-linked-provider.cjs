@@ -15,9 +15,9 @@ function decodeLinkedProvider(input){
         return ['backend','instanceId','token','deviceKey','sourceId','sourceEtag','mode','action','mediaId','limit'].indexOf(k)<0;
     })) reject();
     var target=pairingBackend(input.backend),access=input.deviceKey!==undefined;
-    if(access&&(target.protocol!=='https:'||typeof input.deviceKey!=='string'||!(/^[A-Za-z0-9_-]{43}$/).test(input.deviceKey)))reject();
-    if(input.mode!=='server'||!safe(input.instanceId,256)||!safe(input.token,access?16384:512)||
-        !/^[\x21-\x7e]+$/.test(input.token)||!safe(input.sourceId,512)||
+    var token=input.token===undefined?'':input.token;
+    if(access&&(!token||target.protocol!=='https:'||typeof input.deviceKey!=='string'||!(/^[A-Za-z0-9_-]{43}$/).test(input.deviceKey)))reject();
+    if(input.mode!=='server'||!safe(input.instanceId,256)||(token!==''&&(!safe(token,access?16384:512)||!(/^[\x21-\x7e]+$/).test(token)))||!safe(input.sourceId,512)||
         /[\/\\%]/.test(input.sourceId)||input.sourceId==='.'||input.sourceId==='..'||
         typeof input.sourceEtag!=='string'||!/^"[\x21\x23-\x7e]{1,510}"$/.test(input.sourceEtag)) reject();
     var action=input.action;
@@ -27,7 +27,7 @@ function decodeLinkedProvider(input){
     if(noMedia&&(input.mediaId!==undefined||input.limit!==undefined))reject();
     if(detail&&(typeof input.mediaId!=='string'||!/^\d{1,15}$/.test(input.mediaId)||Number(input.mediaId)<=0))reject();
     if(action==='get_short_epg'?input.limit!==12:input.limit!==undefined)reject();
-    return {target:target,instanceId:input.instanceId,token:input.token,deviceKey:input.deviceKey,sourceId:input.sourceId,
+    return {target:target,instanceId:input.instanceId,token:token,deviceKey:input.deviceKey,sourceId:input.sourceId,
         etag:input.sourceEtag,action:action,mediaId:input.mediaId};
 }
 function selectedAccount(doc,op){
@@ -68,7 +68,8 @@ function registerLinkedProvider(service,appId,store,transport){
         }
         var finished=false, deadline=Date.now()+35000, serverFenced=false;
         var sourcePath='/v1/playlists/'+encodeURIComponent(op.sourceId);
-        var auth={Accept:'application/json',Authorization:'Bearer '+op.token,'X-IPTVnator-Instance-Id':op.instanceId};
+        var auth={Accept:'application/json','X-IPTVnator-Instance-Id':op.instanceId};
+        if(op.token)auth.Authorization='Bearer '+op.token;
         if(op.deviceKey)auth['X-IPTVnator-Device-Key']=op.deviceKey;
         function answer(error,result){
             if(finished)return;finished=true;
@@ -95,6 +96,7 @@ function registerLinkedProvider(service,appId,store,transport){
             request('/v1/instance','GET',identityHeaders,null,65536,function(result){
                 var instance=parse(result);
                 if(!validInstance(instance,op))return answer(new Error('Linked provider instance or capability changed.'));
+                if(instance.auth==='token'&&!op.token)return answer(new Error('Linked provider server requires authentication.'));
                 next(instance);
             });
         }
@@ -110,8 +112,9 @@ function registerLinkedProvider(service,appId,store,transport){
                 // and after the provider request. No provider credential leaves the client.
                 var values='?action='+encodeURIComponent(op.action);
                 if(op.mediaId!==undefined)values+='&mediaId='+encodeURIComponent(op.mediaId);
-                var headers={Accept:'application/json',Authorization:auth.Authorization,
+                var headers={Accept:'application/json',
                     'X-IPTVnator-Instance-Id':op.instanceId,'If-Match':op.etag};
+                if(op.token)headers.Authorization=auth.Authorization;
                 if(op.deviceKey)headers['X-IPTVnator-Device-Key']=op.deviceKey;
                 request(sourcePath+'/provider-meta'+values,'GET',headers,null,16*1024*1024,function(metadata){
                     serverFenced=true;answer(null,metadata);
@@ -122,8 +125,9 @@ function registerLinkedProvider(service,appId,store,transport){
                 // Only this verified stored source URL enters the server's provider
                 // registry, whose existing destination policy remains authoritative.
                 var body=JSON.stringify({url:account.url});
-                var headers={Accept:'application/json',Authorization:auth.Authorization,
+                var headers={Accept:'application/json',
                     'X-IPTVnator-Instance-Id':op.instanceId,'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)};
+                if(op.token)headers.Authorization=auth.Authorization;
                 if(op.deviceKey)headers['X-IPTVnator-Device-Key']=op.deviceKey;
                 request('/provider-targets','POST',headers,body,65536,function(registered){
                     var targetId=parse(registered).targetId;
