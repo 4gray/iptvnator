@@ -127,10 +127,10 @@ Two portal modes exist, persisted per playlist as
   of the JSON envelope (`{js: {error|msg}}`) some panels answer instead —
   lives in `libs/shared/interfaces/src/lib/stalker-auth-failure.util.ts`, so
   the Electron main process (where the bodies actually arrive) and the
-  renderer classify identically; `stalker-portal-discovery.utils.ts`
-  re-exports it. The body match is anchored to the whole reply: these are
-  bare phrases, and a substring rule also accepted a short proxy or WAF page
-  containing one, which then triggered portal reclassification against a
+  renderer classify identically. `stalker-portal-discovery.utils.ts`
+  re-exports the response and message matchers. Body matching is anchored to
+  the whole reply. A substring rule also accepted a short proxy or WAF page
+  containing one of the phrases, triggering reclassification against a
   portal that never answered. The structured `js.error`/`js.msg` fields keep
   the wider phrase set (`Invalid token`, `Auth failed`, bare `unauthorized`),
   since a panel fills those in deliberately. While a full portal is the
@@ -2242,7 +2242,12 @@ Where this is used:
 
 A local Recently Viewed touch (`mutatePlaylistHistory`,
 `libs/services/src/lib/playlist-history.ts`) moves a row to the top by its
-normalized id and compatible type from `stalkerFavoriteReference`. Live, radio,
+normalized id and compatible type from `stalkerFavoriteReference`. Use the
+first nonblank value of `id`, `stream_id`, `series_id`, then `movie_id` for both
+the stored row and its lookup key. Numeric zero is a valid id. A blank
+`series_id` alone does not identify a series. Removing a full row compares
+the first nonblank id on each side, with no fallback to a secondary id or a
+generated display key. An untyped removal cannot delete a typed row. Live, radio,
 movies, and the regular, embedded and lazy series modes each have distinct
 identities. Episodes of the same series share its history row. Rows of an
 unknown kind, such as older untyped snapshots, still match by id.

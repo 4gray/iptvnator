@@ -133,6 +133,21 @@ describe('withStalkerRecent', () => {
             );
         });
 
+        it('persists the movie ID when the portal leaves the other IDs blank', () => {
+            store.addToRecentlyViewed({
+                id: '',
+                stream_id: ' ',
+                movie_id: 101,
+            });
+
+            expect(
+                playlistService.addPortalRecentlyViewed
+            ).toHaveBeenCalledWith(
+                'portal-1',
+                expect.objectContaining({ id: '101', movie_id: 101 })
+            );
+        });
+
         it('forces the series category and falls back to stream_id and o_name', () => {
             store.setSelectedContentType('series');
 

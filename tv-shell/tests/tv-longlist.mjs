@@ -111,6 +111,13 @@ if (onVideo) {
     check(await toggle.getAttribute('aria-pressed') === originalFavorite &&
         await menuButton.evaluate((el) => el === document.activeElement),
         'Right and OK reach the Favorite action in the menu, toggle it, and restore both state and row focus');
+    await key('Enter');
+    await expect(menuFavorite).toBeFocused();
+    await expect(menuFavorite).toBeEnabled();
+    await key('Escape');
+    // Closing the menu also restores D-pad focus without toggling Favorite.
+    await expect(menuFavorite).toHaveCount(0);
+    await expect(menuButton).toBeFocused();
     const again = await key('ArrowRight', 1, 300);
     check(/^video/.test(again || ''), 'Right from the row actions reaches the picture: ' + again);
 }

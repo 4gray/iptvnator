@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { SettingsStore } from '@iptvnator/services';
+import { EPG_RUNTIME_BACKEND, SettingsStore } from '@iptvnator/services';
 import { EpgPreferencesService, EpgSourceSettingsService } from '@iptvnator/services';
 import { signal } from '@angular/core';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
@@ -55,11 +55,12 @@ describe('XtreamXmltvFallbackService', () => {
         }
     });
 
-    function makeService(): XtreamXmltvFallbackService {
+    function makeService(selected?: Partial<Bridge>): XtreamXmltvFallbackService {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
                 XtreamXmltvFallbackService,
+                ...(selected ? [{ provide: EPG_RUNTIME_BACKEND, useValue: () => selected }] : []),
                 {
                     provide: EpgRuntimeBridgeService,
                     useValue: {
@@ -83,6 +84,58 @@ describe('XtreamXmltvFallbackService', () => {
         });
         return TestBed.inject(XtreamXmltvFallbackService);
     }
+
+    it('does not reuse cached or pending name matches after a backend switch', async () => {
+        const rows = (id: string) => ({
+            channels: [{ id, displayName: 'Station One' }],
+        });
+        bridge.getEpgChannels.mockResolvedValue(rows('one'));
+        const service = makeService();
+        const find = () => service.findChannelIdsByName(['Station One']);
+        const key = normalizeEpgName('Station One');
+        expect(await find()).toEqual({ [key]: 'one' });
+
+        let complete!: (result: ReturnType<typeof rows>) => void;
+        const pending = new Promise<ReturnType<typeof rows>>((resolve) => {
+            complete = resolve;
+        });
+        const second = jest.fn().mockReturnValue(pending);
+        (window as { electron?: unknown }).electron = { getEpgChannels: second };
+        const older = find();
+        const third = jest.fn().mockResolvedValue(rows('three'));
+        (window as { electron?: unknown }).electron = { getEpgChannels: third };
+        const latest = find();
+        complete(rows('two'));
+        expect(await latest).toEqual({ [key]: 'three' });
+        expect(await older).toEqual({});
+        expect(await find()).toEqual({ [key]: 'three' });
+        expect(second).toHaveBeenCalledTimes(1);
+        expect(third).toHaveBeenCalledTimes(1);
+    });
+
+    it('resolves channel names and full schedules on the selected partial backend only', async () => {
+        const selected = {
+            getChannelPrograms: jest.fn().mockResolvedValue([]),
+            getEpgChannels: jest.fn().mockResolvedValue({
+                channels: [{ id: 'one', displayName: 'Station One' }],
+            }),
+        };
+        const service = makeService(selected);
+        expect(await service.findChannelIdsByName(['Station One'])).toEqual({
+            [normalizeEpgName('Station One')]: 'one',
+        });
+        expect(await service.getProgramsForChannel('one', 2)).toEqual([]);
+        expect(selected.getChannelPrograms).toHaveBeenCalledWith(
+            'one',
+            expect.objectContaining({ archiveDays: 2, rejectOnError: true })
+        );
+        expect(selected.getChannelPrograms.mock.contexts[0]).toBe(selected);
+        expect(selected.getEpgChannels.mock.contexts[0]).toBe(selected);
+        expect(await service.getCurrentProgramsBatch(['one'])).toEqual({});
+        expect(bridge.getChannelPrograms).not.toHaveBeenCalled();
+        expect(bridge.getCurrentProgramsBatch).not.toHaveBeenCalled();
+        expect(bridge.getEpgChannels).not.toHaveBeenCalled();
+    });
 
     it('uses uploaded XMLTV after provider failure and preserves the error when XMLTV is empty', async () => {
         const service = makeService();

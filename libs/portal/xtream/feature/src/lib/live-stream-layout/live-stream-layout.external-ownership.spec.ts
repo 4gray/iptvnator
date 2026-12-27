@@ -602,7 +602,7 @@ describe('LiveStreamLayoutComponent external playlist ownership', () => {
             xtreamStore.currentPlaylist.set({ ...playlist, ...edit });
             const second = TestBed.createComponent(LiveStreamLayoutComponent);
             second.detectChanges();
-            expect(second.componentInstance.guide.available()).toBe(false);
+            expect(second.componentInstance.guide.idle()).toBe(true);
             expect(second.componentInstance.guideNowPlayingChannel()).toBe('');
         }
     );
