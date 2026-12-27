@@ -84,6 +84,7 @@ android {
 configurations { hostedTestRuntime }
 tasks.register('buildMedia3Ffmpeg', Exec) {
     inputs.file ffmpegBuildScript
+    inputs.file rootProject.file('../scripts/media3-ffmpeg-sources.sha256')
     inputs.property 'ndkVersion', android.ndkVersion
     inputs.property 'minSdk', android.defaultConfig.minSdk
     outputs.dir ffmpegOutput
