@@ -117,8 +117,16 @@ it('refreshes every source before delivering a shared outbox with retired offlin
     ) as FavoritesSyncRuntime;
     Object.assign(runtime, {
         ensureClient: () => client,
-        sources: { refresh: async () => undefined, state: () => 'connected' },
-        sourceRows: async () => [{ _id: 'a' }, { _id: 'b' }],
+        sources: {
+            refresh: async () => undefined,
+            state: () => 'connected',
+            inventory: ['a', 'b'].map((id) => ({
+                id,
+                title: id,
+                portal: true,
+            })),
+        },
+        sourceNames: new Map(),
         changes: syncChangeFlag('synthetic-favorites-changed'),
         summary: () => readFavoriteSummary(client, 'g'),
         publish: jest.fn(),

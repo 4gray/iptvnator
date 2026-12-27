@@ -121,7 +121,17 @@ function toRelativePosix(filePath) {
     return path.relative(workspaceRoot, filePath).split(path.sep).join('/');
 }
 
-function exceedsLimit(content, relativePath) {
+export function exceedsLimit(content, relativePath) {
+    // ESLint can only subtract comment and blank lines. Skip parsing files
+    // below both limits unless an inline ESLint directive could override one.
+    const limit = Math.min(MAX_LINES_PROD, MAX_LINES_TEST);
+    if (
+        !content.includes('eslint') &&
+        content.split(/\r\n|[\r\n\u2028\u2029]/u, limit + 1).length <= limit
+    ) {
+        return false;
+    }
+
     const messages = linter.verify(content, lintConfig, relativePath);
     return messages.some((message) => message.ruleId === 'max-lines');
 }
@@ -134,16 +144,14 @@ function exceedsLimit(content, relativePath) {
 export function computeOffenders() {
     return scanRoots
         .flatMap((root) => collectTsFiles(path.join(workspaceRoot, root), []))
-        .map((filePath) => {
+        .filter((filePath) => {
             const content = readFileSync(filePath, 'utf8');
-            return { file: toRelativePosix(filePath), content };
-        })
-        .filter(
-            ({ content, file }) =>
+            return (
                 !hasInlineMaxLinesDisable(content) &&
-                exceedsLimit(content, file)
-        )
-        .map(({ file }) => file)
+                exceedsLimit(content, toRelativePosix(filePath))
+            );
+        })
+        .map(toRelativePosix)
         .sort((a, b) => a.localeCompare(b));
 }
 

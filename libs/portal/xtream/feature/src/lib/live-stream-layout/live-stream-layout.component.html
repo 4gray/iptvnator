@@ -1,8 +1,7 @@
 @let isEmbeddedPlayer = usesEmbeddedPlayer();
 @let streamUrl = activeStreamUrl();
 @let showRestoreHandle = isSidebarCollapsed() && !guide.isOpen();
-@let showPlayerPane =
-    streamUrl || (!isEmbeddedPlayer && guide.isOpen() && guide.available());
+@let showPlayerPane = streamUrl || guide.isOpen();
 @let categoryTitle =
     selectedCategoryInfo()?.name?.trim() ||
     ((selectedCategoryInfo()
@@ -193,7 +192,7 @@
         </button>
     }
     @if (showPlayerPane) {
-        @if (isEmbeddedPlayer) {
+        @if (isEmbeddedPlayer && streamUrl) {
             <div
                 class="video-player"
                 [attr.data-player-shortcuts-suspended]="
@@ -219,7 +218,10 @@
                 }
             </div>
         } @else if (guide.isOpen()) {
-            <div class="video-player guide-dock--external">
+            <div
+                class="video-player"
+                [class.guide-dock--external]="!isEmbeddedPlayer"
+            >
                 <ng-container *ngTemplateOutlet="guideNowPlaying" />
             </div>
         }
@@ -489,6 +491,7 @@
         [offsetMinutes]="epgOffsetMinutes()"
         [collapsed]="guide.collapsed() || !usesEmbeddedPlayer()"
         [collapsible]="usesEmbeddedPlayer()"
+        [idle]="guide.idle()"
         (keydown)="guide.handleKey($event)"
         (closeRequested)="guide.close()"
         (collapsedChange)="guide.setCollapsed($event)"
