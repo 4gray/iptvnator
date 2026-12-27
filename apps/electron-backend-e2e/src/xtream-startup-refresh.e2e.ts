@@ -17,6 +17,7 @@ import {
 import {
     catalogActions,
     recordCatalogRequests,
+    waitForNativeXtreamSource,
 } from './xtream-selection.e2e-support';
 
 import { navigateWithinWorkspace } from './workspace-route.e2e-support';
@@ -68,13 +69,10 @@ test('refreshes opted-in Xtream live channels on restart and keeps the saved cat
             serverUrl: provider.url,
             contentTypes: ['live'],
         });
-        const playlistId = await app.mainWindow.evaluate(async (name) => {
-            const row = (await window.electron.dbGetAppPlaylists()).find(
-                (source) => source.title === name
-            );
-            if (!row) throw new Error('The Xtream test source was not saved.');
-            return row._id;
-        }, title);
+        const playlistId = await waitForNativeXtreamSource(
+            app.mainWindow,
+            title
+        );
         await expect
             .poll(() =>
                 app.mainWindow.evaluate(

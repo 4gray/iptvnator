@@ -54,6 +54,63 @@ test('scoped library operation allows only existing server routes and generated 
         })
     );
 });
+test('opaque source IDs keep canonical encoded route segments and reject traversal', () => {
+    for (const id of ['family/news', '100% news', 'Émissions/été']) {
+        const encoded = encodeURIComponent(id);
+        for (const path of [
+            `/v1/playlists/${encoded}`,
+            `/v1/history/sources/${encoded}`,
+            `/v1/favorites/sources/${encoded}/items?scope=shared`,
+            `/v1/activity/sources/${encoded}/items?scope=shared`,
+        ]) {
+            assert.equal(decodeOperation({ ...base, path }).path, path);
+        }
+        const path = `/v1/playlists/${encoded}`;
+        const body = JSON.stringify({ _id: id });
+        assert.equal(
+            decodeOperation({
+                ...base,
+                path,
+                method: 'PUT',
+                body,
+                ifNoneMatch: '*',
+            }).path,
+            path
+        );
+        assert.throws(() =>
+            decodeOperation({
+                ...base,
+                path,
+                method: 'PUT',
+                body: '{"_id":"different"}',
+                ifNoneMatch: '*',
+            })
+        );
+    }
+    for (const id of [
+        '.',
+        '..',
+        '../secret',
+        'family/../secret',
+        'family/./news',
+        '/secret',
+        'family//news',
+        'family\\news',
+        'family\u0000news',
+    ]) {
+        assert.throws(() =>
+            decodeOperation({
+                ...base,
+                path: `/v1/playlists/${encodeURIComponent(id)}`,
+            })
+        );
+    }
+    for (const segment of ['family%2fnews', 'bad%', 'raw/slash', '%2E%2E']) {
+        assert.throws(() =>
+            decodeOperation({ ...base, path: `/v1/playlists/${segment}` })
+        );
+    }
+});
 type Handler = (message: {
     sender: string;
     payload: unknown;
