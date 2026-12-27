@@ -4,4 +4,4 @@ area: xtream
 issues: [2889]
 ---
 
-Xtream accounts that authenticate successfully stay active even when the provider reports a past expiration date or an `Expired` status, and no longer show a false Expired badge on the dashboard.
+Xtream sources that the provider still accepts are no longer blocked as "Account expired" because of an outdated expiry date, and lose the false Expired badge on the dashboard. Accounts the provider itself reports as expired stay blocked.

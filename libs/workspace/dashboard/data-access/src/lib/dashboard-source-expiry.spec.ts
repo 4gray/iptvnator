@@ -21,13 +21,13 @@ describe('resolveSourceExpiryBadge', () => {
         expect(resolveSourceExpiryBadge(undefined, nowMs)).toBeNull();
     });
 
-    it('returns null when the portal reports an expired account without a timestamp', () => {
+    it('returns expired when the portal reports an expired account without a timestamp', () => {
         expect(
             resolveSourceExpiryBadge(
                 { expiresAtSeconds: null, reportedExpired: true },
                 nowMs
             )
-        ).toBeNull();
+        ).toEqual({ kind: 'expired' });
     });
 
     it('returns null for timestamps in the past', () => {

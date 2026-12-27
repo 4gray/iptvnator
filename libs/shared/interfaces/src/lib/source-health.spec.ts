@@ -6,19 +6,28 @@ import {
 } from './source-health';
 
 describe('source health evidence', () => {
-    it.each(['inactive', 'disabled', 'banned'])(
+    it.each(['inactive', 'disabled', 'banned', 'expired'])(
         'accepts explicit %s as a cleanup candidate',
         (status) => {
             expect(accountHealth(status).confirmedInactive).toBe(true);
         }
     );
-    it('treats expired status and past expiry timestamps as active', () => {
-        expect(accountHealth('expired').state).toBe('active');
-        expect(accountHealth('expired').confirmedInactive).toBe(false);
+    it('detects expiry only from a real timestamp', () => {
         expect(accountHealth('active', Date.now() / 1000 - 60).state).toBe(
-            'active'
+            'expired'
         );
         expect(accountHealth('active').state).toBe('active');
+    });
+    it('lets an accepted Xtream login outlive a past expiry date', () => {
+        const past = Date.now() / 1000 - 60;
+        expect(accountHealth('Active', past, true, true).state).toBe('active');
+        expect(accountHealth(undefined, past, true, true).state).toBe('active');
+        expect(accountHealth(undefined, past, false, true).state).toBe(
+            'expired'
+        );
+        expect(accountHealth('Expired', past, true, true).state).toBe(
+            'expired'
+        );
     });
     it.each([
         'Authorization failed.',

@@ -68,8 +68,7 @@ export function extractXtreamCredentialsFromUrl(
 }
 
 export function resolveXtreamPortalStatus(
-    response: XtreamPortalStatusResponseLike | null | undefined,
-    _now = new Date()
+    response: XtreamPortalStatusResponseLike | null | undefined
 ): XtreamPortalStatusType {
     const userInfo = response?.user_info;
     if (!userInfo) {
@@ -82,9 +81,14 @@ export function resolveXtreamPortalStatus(
     }
 
     const normalizedStatus = userInfo.status?.trim().toLowerCase() ?? '';
+    // The provider's own verdict stands. A past `exp_date` beside an accepted
+    // login does not: panels leave stale dates on accounts they still serve.
+    if (normalizedStatus === 'expired') {
+        return 'expired';
+    }
+
     const isActive =
         normalizedStatus === 'active' ||
-        normalizedStatus === 'expired' ||
         (auth === true && normalizedStatus.length === 0);
 
     if (!isActive) {

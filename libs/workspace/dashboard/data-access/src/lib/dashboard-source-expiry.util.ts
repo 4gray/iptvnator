@@ -34,8 +34,11 @@ export function resolveSourceExpiryBadge(
     nowMs: number,
     warningDays: number = SOURCE_EXPIRY_WARNING_DAYS
 ): SourceExpiryBadge | null {
-    if (!facts || facts.reportedExpired) {
+    if (!facts) {
         return null;
+    }
+    if (facts.reportedExpired) {
+        return { kind: 'expired' };
     }
 
     const expiresAt = facts.expiresAtSeconds;
