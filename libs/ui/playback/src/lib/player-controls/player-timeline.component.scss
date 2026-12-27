@@ -88,6 +88,48 @@
     border-radius: inherit;
 }
 
+// The chapter under the pointer (or the keyboard's target), a little taller
+// than the track. It is the only sign of chapters on a crowded bar.
+.player-controls__timeline-chapter {
+    position: absolute;
+    top: 50%;
+    min-width: 4px;
+    height: 10px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.5);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+// The current scene, over the bar's start. It gives way to the label.
+.player-controls__timeline-scene {
+    position: absolute;
+    bottom: calc(100% + 2px);
+    left: 0;
+    display: flex;
+    gap: var(--app-space-2);
+    max-width: 60%;
+    color: var(--pc-text);
+    font-size: var(--app-text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+}
+
+.player-controls__timeline-scene-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.player-controls__timeline-scene-number {
+    flex: none;
+    color: var(--pc-text-secondary);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
 .player-controls__timeline-knob {
     position: absolute;
     top: 50%;

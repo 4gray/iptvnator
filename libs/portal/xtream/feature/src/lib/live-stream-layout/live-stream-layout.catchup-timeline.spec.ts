@@ -139,7 +139,7 @@ describe('LiveStreamLayoutComponent catch-up timeline segments', () => {
         expect(xtreamStore.constructStreamUrl).toHaveBeenLastCalledWith(last);
     });
 
-    it('returns focus to the workspace when the guide shortcut becomes disabled', () => {
+    it('keeps the guide after its player closes and returns focus to the workspace when the shortcut is disabled', () => {
         const main = document.createElement('main');
         main.className = 'workspace-content';
         main.tabIndex = -1;
@@ -160,7 +160,11 @@ describe('LiveStreamLayoutComponent catch-up timeline segments', () => {
                 canClose: false,
             });
             fixture.detectChanges();
+            expect(component.guide.isOpen()).toBe(true);
+            expect(component.guide.idle()).toBe(true);
 
+            component.guide.close();
+            fixture.detectChanges();
             expect(component.guide.isOpen()).toBe(false);
             expect(document.activeElement).toBe(main);
         } finally {
@@ -632,7 +636,7 @@ describe('LiveStreamLayoutComponent catch-up timeline segments', () => {
             expect(closeSession).toHaveBeenCalledWith(
                 expect.objectContaining(original)
             );
-            expect(component.guide.available()).toBe(false);
+            expect(component.guide.idle()).toBe(true);
 
             publishExternalSession({
                 ...original,
@@ -760,7 +764,7 @@ describe('LiveStreamLayoutComponent catch-up timeline segments', () => {
 
             retireOriginal();
             fixture.detectChanges();
-            expect(component.guide.isOpen()).toBe(reused);
+            expect(component.guide.isOpen()).toBe(true);
         }
     );
 
@@ -911,7 +915,7 @@ describe('LiveStreamLayoutComponent catch-up timeline segments', () => {
                 scenario === 'launch-only bridge'
             ) {
                 expect(component.activeStreamUrl()).toBe('');
-                expect(component.guide.available()).toBe(false);
+                expect(component.guide.idle()).toBe(true);
                 if (scenario === 'launch-only bridge') {
                     xtreamStore.openPlayer.mockResolvedValueOnce(session);
                     component.playLive(playing, true, [playing, next]);
@@ -956,7 +960,7 @@ describe('LiveStreamLayoutComponent catch-up timeline segments', () => {
             });
             fixture.detectChanges();
             expect(component.activePlayback()).toBeNull();
-            expect(component.guide.available()).toBe(false);
+            expect(component.guide.idle()).toBe(true);
             if (switched)
                 xtreamStore.getCategoriesBySelectedType.set(categories);
         }
@@ -1052,7 +1056,7 @@ describe('LiveStreamLayoutComponent catch-up timeline segments', () => {
             portalPlayer.isEmbeddedPlayer.set(false);
             component.guide.collapsed.set(false);
             component.playLive(playing, false);
-            expect(component.guide.available()).toBe(false);
+            expect(component.guide.idle()).toBe(true);
 
             component.playLive(playing, true);
             const session: ExternalPlayerSession = {
@@ -1066,7 +1070,7 @@ describe('LiveStreamLayoutComponent catch-up timeline segments', () => {
                 canClose: true,
             };
             publishExternalSession(session);
-            expect(component.guide.available()).toBe(false);
+            expect(component.guideNowPlayingChannel()).toBe('');
             publishExternalSession({ ...session, status: 'playing' });
             component.guide.open();
             fixture.detectChanges();

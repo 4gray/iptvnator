@@ -11,6 +11,7 @@ const {
 const fs = require('fs');
 const path = require('path');
 const { bundleCloudflared } = require('./cloudflared-bundle.cjs');
+const { bundleCloudflareCli } = require('./cloudflare-cli-bundle.cjs');
 const { setMacExecutableUuid } = require('./macos-executable-uuid.cjs');
 const {
     preparePackagedFrameCopyArtifacts,
@@ -301,6 +302,16 @@ async function afterPackHook(params) {
             resolveElectronBuilderArchName(params.arch)
         );
         log('bundled pinned cloudflared connector');
+        const cliBundled = await bundleCloudflareCli(
+            resourceDir,
+            params.electronPlatformName,
+            resolveElectronBuilderArchName(params.arch)
+        );
+        log(
+            cliBundled
+                ? 'bundled pinned Cloudflare browser setup CLI'
+                : 'Cloudflare browser setup CLI unavailable for this build target; Advanced setup remains available'
+        );
     }
 }
 

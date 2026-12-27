@@ -54,6 +54,94 @@ test('scoped library operation allows only existing server routes and generated 
         })
     );
 });
+test('profile PIN unlock accepts Default and UUIDs only with an exact PIN body', () => {
+    const unlock = {
+        ...base,
+        method: 'POST',
+        body: '{"pin":"1234"}',
+    };
+    for (const id of ['default', '85a3e9fd-d91b-4752-ac3d-676ec17aab23']) {
+        const path = `/v1/profiles/${id}/unlock`;
+        assert.equal(decodeOperation({ ...unlock, path }).path, path);
+    }
+    for (const path of [
+        '/v1/profiles/other/unlock',
+        '/v1/profiles/Default/unlock',
+        '/v1/profiles/default/unlock?scope=shared',
+        '/v1/profiles/default%2Fother/unlock',
+    ])
+        assert.throws(
+            () => decodeOperation({ ...unlock, path }),
+            /Unsupported|Invalid/
+        );
+    const path = '/v1/profiles/default/unlock';
+    for (const body of [
+        '{"pin":"123"}',
+        '{"pin":1234}',
+        '{"pin":"1234","other":true}',
+    ])
+        assert.throws(
+            () => decodeOperation({ ...unlock, path, body }),
+            /Unsupported|Invalid/
+        );
+});
+test('opaque source IDs keep canonical encoded route segments and reject traversal', () => {
+    for (const id of ['family/news', '100% news', 'Émissions/été']) {
+        const encoded = encodeURIComponent(id);
+        for (const path of [
+            `/v1/playlists/${encoded}`,
+            `/v1/history/sources/${encoded}`,
+            `/v1/favorites/sources/${encoded}/items?scope=shared`,
+            `/v1/activity/sources/${encoded}/items?scope=shared`,
+        ]) {
+            assert.equal(decodeOperation({ ...base, path }).path, path);
+        }
+        const path = `/v1/playlists/${encoded}`;
+        const body = JSON.stringify({ _id: id });
+        assert.equal(
+            decodeOperation({
+                ...base,
+                path,
+                method: 'PUT',
+                body,
+                ifNoneMatch: '*',
+            }).path,
+            path
+        );
+        assert.throws(() =>
+            decodeOperation({
+                ...base,
+                path,
+                method: 'PUT',
+                body: '{"_id":"different"}',
+                ifNoneMatch: '*',
+            })
+        );
+    }
+    for (const id of [
+        '.',
+        '..',
+        '../secret',
+        'family/../secret',
+        'family/./news',
+        '/secret',
+        'family//news',
+        'family\\news',
+        'family\u0000news',
+    ]) {
+        assert.throws(() =>
+            decodeOperation({
+                ...base,
+                path: `/v1/playlists/${encodeURIComponent(id)}`,
+            })
+        );
+    }
+    for (const segment of ['family%2fnews', 'bad%', 'raw/slash', '%2E%2E']) {
+        assert.throws(() =>
+            decodeOperation({ ...base, path: `/v1/playlists/${segment}` })
+        );
+    }
+});
 type Handler = (message: {
     sender: string;
     payload: unknown;
@@ -268,7 +356,115 @@ test('native category reads and conditional writes accept only exact scoped oper
         { ...patch, ifMatch: '*' },
         { ...patch, body: '{}' },
         { ...patch, token: undefined },
-        { ...base, path: '/v1/playlists/source/catalog?kind=live&scope=shared' },
+        {
+            ...base,
+            path: '/v1/playlists/source/catalog?kind=live&scope=shared',
+        },
     ])
         assert.throws(() => decodeOperation(bad));
+});
+
+test('native owning service propagates positively classified unavailable transport but not identity/auth failures', async () => {
+    const methods = new Map<string, Handler>();
+    let err: unknown = Object.assign(
+        new Error('synthetic connection unavailable'),
+        { transportUnavailable: true }
+    );
+    registerNativeLibrary(
+        {
+            register(name: string, handler: Handler) {
+                methods.set(name, handler);
+            },
+        },
+        owner,
+        (
+            _target: unknown,
+            _path: string,
+            _method: string,
+            _headers: unknown,
+            _body: unknown,
+            _max: number,
+            _timeout: number,
+            callback: (error: unknown, result: unknown) => void
+        ) => {
+            queueMicrotask(() => callback(err, undefined));
+        }
+    );
+    const call = (sender = owner) =>
+        new Promise((resolve) =>
+            methods.get('libraryRequest')!({
+                sender,
+                payload: base,
+                respond: resolve,
+            })
+        );
+    assert.deepEqual(await call(), {
+        returnValue: false,
+        errorText: 'synthetic connection unavailable',
+        transportUnavailable: true,
+    });
+    err = new Error('Library identity changed.');
+    assert.deepEqual(await call(), {
+        returnValue: false,
+        errorText: 'Library identity changed.',
+    });
+    assert.deepEqual(await call('foreign'), {
+        returnValue: false,
+        errorText: 'Native library caller is not the owning app.',
+    });
+});
+
+test('native HTTP transport distinguishes connection refusal from security and unknown errors without networking', async () => {
+    const http = require('http'),
+        { EventEmitter } = require('events');
+    const nativeHttp = require('./native-library-http.cjs');
+    const original = http.request;
+    let code = 'ECONNREFUSED';
+    http.request = () => {
+        const request = new EventEmitter();
+        request.end = () =>
+            queueMicrotask(() => request.emit('error', { code }));
+        request.abort = () => undefined;
+        return request;
+    };
+    try {
+        const request = () =>
+            new Promise<{ transportUnavailable?: boolean }>((resolve) => {
+                nativeHttp(
+                    {
+                        protocol: 'http:',
+                        hostname: '127.0.0.1',
+                        port: 80,
+                        base: '',
+                    },
+                    '/v1/instance',
+                    'GET',
+                    {},
+                    undefined,
+                    65536,
+                    1000,
+                    resolve
+                );
+            });
+        for (const transient of [
+            'ECONNREFUSED',
+            'ETIMEDOUT',
+            'ENETUNREACH',
+            'EHOSTUNREACH',
+            'EAI_AGAIN',
+        ]) {
+            code = transient;
+            assert.equal((await request()).transportUnavailable, true);
+        }
+        for (const rejected of [
+            'CERT_HAS_EXPIRED',
+            'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+            'EUNKNOWN',
+        ]) {
+            code = rejected;
+            assert.equal((await request()).transportUnavailable, undefined);
+        }
+    } finally {
+        http.request = original;
+    }
 });

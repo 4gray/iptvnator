@@ -135,6 +135,11 @@ the next import recreates it. The programme reader uses a separate read-only
 connection with the catalogue attached for bindings and access checks. The
 writable catalogue connection never attaches the guide.
 
+The shared Node import writer and clear functions live in
+`@iptvnator/shared/epg-store`. They use a caller-supplied SQLite connection
+and the schema and timestamp helpers here. Desktop cache selection, migration
+and connection lifetime stay in Electron. See the [publication contract](../../../docs/architecture/m3u-playlist-module.md#xmltv-import-and-publication).
+
 ## Upgrade Compatibility And Migrations
 
 Xtream Date added sorting uses a nullable `content.catalog_added` timestamp

@@ -12,7 +12,6 @@ export const maxLinesBaseline = [
     'apps/electron-backend/src/app/app.ts',
     'apps/electron-backend/src/app/database/operations/content.operations.ts',
     'apps/electron-backend/src/app/database/operations/playlist.operations.ts',
-    'apps/electron-backend/src/app/events/epg-query.service.ts',
     'apps/electron-backend/src/app/events/vlc-session.service.ts',
     'apps/electron-backend/src/app/services/app-update.service.ts',
     'apps/electron-backend/src/app/services/embedded-mpv-native.service.ts',

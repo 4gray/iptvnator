@@ -18,6 +18,16 @@ import {
 } from '@iptvnator/tv/util';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import { TvModel } from './use-tv';
+
+interface PhoneSetupProps {
+    tv: TvModel;
+    purpose?: SetupPurpose;
+    compact?: boolean;
+    onSettingsApplied?: () => void;
+    startButtonRef?: Ref<HTMLButtonElement>;
+    onStartKeyDown?: JSX.KeyboardEventHandler<HTMLButtonElement>;
+}
+
 export function PhoneSetup({
     tv,
     purpose = 'source',
@@ -25,14 +35,7 @@ export function PhoneSetup({
     onSettingsApplied,
     startButtonRef,
     onStartKeyDown,
-}: {
-    tv: TvModel;
-    purpose?: SetupPurpose;
-    compact?: boolean;
-    onSettingsApplied?: () => void;
-    startButtonRef?: Ref<HTMLButtonElement>;
-    onStartKeyDown?: JSX.KeyboardEventHandler<HTMLButtonElement>;
-}) {
+}: PhoneSetupProps) {
     const settings = purpose === 'settings';
     const [session, setSession] = useState<PairingSession>();
     const [state, setState] = useState<PairingState>();
@@ -264,7 +267,11 @@ export function PhoneSetup({
                             decline={() => void finish('rejected')}
                         />
                     ) : (
-                        <PhoneInstructions qr={qr} remaining={remaining} />
+                        <PhoneInstructions
+                            qr={qr}
+                            remaining={remaining}
+                            settings={settings}
+                        />
                     )}
                     <button
                         type="button"

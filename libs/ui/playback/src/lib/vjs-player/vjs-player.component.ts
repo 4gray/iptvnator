@@ -55,6 +55,7 @@ import {
 } from './vjs-player.types';
 import { VjsVideoElementSession } from './vjs-video-element-session';
 import { watchVjsHevcSegments } from './vjs-hevc-segment-watch';
+import { vjsTimeUpdate } from './vjs-time-update';
 import { VjsHlsWaitState } from './vjs-hls-wait-state';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MatIcon } from '@angular/material/icon';
@@ -302,12 +303,9 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
     };
 
     private readonly handleTimeUpdate = () => {
-        const archive = this.mpegTsSession.timeline();
-        this.timeUpdate.emit({
-            currentTime: archive?.position() ?? this.player.currentTime() ?? 0,
-            duration: archive?.duration() ?? this.player.duration() ?? 0,
-            playing: !this.player.paused() && !this.player.seeking(),
-        });
+        this.timeUpdate.emit(
+            vjsTimeUpdate(this.player, this.mpegTsSession, this.desiredSource)
+        );
     };
 
     private readonly handlePlayerReset = () => {
