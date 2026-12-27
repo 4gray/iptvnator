@@ -10,6 +10,10 @@ import {
 } from 'node:fs';
 import { join, resolve, relative, isAbsolute } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import {
+    hasCloudflareKeyringHelper,
+    isolatedCloudflareEnvironment,
+} from './cloudflare-setup-environment';
 
 import {
     browserAuthorizationUrl,
@@ -18,6 +22,7 @@ import {
     type OpenAuthorizationBrowser,
 } from './cloudflare-setup-authorization';
 import {
+    cliExitFailure,
     CloudflareCliFailure,
     CloudflareCleanupFailure,
 } from './cloudflare-setup-cli-errors';
@@ -48,7 +53,12 @@ export function resolveCloudflareCliBundle(
     const pkg = join(root, 'node_modules', 'cf');
     const entry = join(pkg, 'bin', 'cf');
     try {
-        if (!existsSync(node) || !existsSync(entry)) return;
+        if (
+            !existsSync(node) ||
+            !existsSync(entry) ||
+            !hasCloudflareKeyringHelper()
+        )
+            return;
         if (
             JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8'))
                 .version !== CLI_VERSION
@@ -72,36 +82,6 @@ export function resolveCloudflareCliBundle(
     } catch {
         return;
     }
-}
-
-/** Do not inherit secrets, API overrides, proxy credentials, debug flags, or PATH. */
-export function isolatedCloudflareEnvironment(
-    directory: string
-): NodeJS.ProcessEnv {
-    const systemRoot = process.env.SystemRoot ?? process.env.WINDIR;
-    const systemPath =
-        process.platform === 'win32' && systemRoot
-            ? `${join(systemRoot, 'System32')};${systemRoot}`
-            : '/usr/bin:/bin:/usr/sbin:/sbin';
-    return {
-        ...(systemRoot ? { SystemRoot: systemRoot, WINDIR: systemRoot } : {}),
-        PATH: systemPath,
-        USERPROFILE: directory,
-        HOME: directory,
-        APPDATA: directory,
-        LOCALAPPDATA: directory,
-        XDG_CONFIG_HOME: join(directory, 'config'),
-        XDG_CACHE_HOME: join(directory, 'cache'),
-        TEMP: directory,
-        TMP: directory,
-        TMPDIR: directory,
-        NO_COLOR: '1',
-        CF_QUIET: '1',
-        CF_SEND_TELEMETRY: 'false',
-        DO_NOT_TRACK: '1',
-        // Fail rather than falling back to plaintext credentials.
-        CLOUDFLARE_AUTH_USE_KEYRING: 'true',
-    };
 }
 
 function spawnCloudflareCli(
@@ -248,22 +228,13 @@ function runCli(
             signal.removeEventListener('abort', stop);
             if (code !== 0 || aborted || signal.aborted) {
                 const diagnostic = Buffer.concat(errors);
-                const permission =
-                    /(?:status code:\s*|http\s+)(?:401|403)\b|\bforbidden\b|\binsufficient (?:permissions|scope)\b/i.test(
-                        diagnostic.toString('utf8')
-                    );
+                const reason = signal.aborted
+                    ? 'cancelled'
+                    : timedOut
+                      ? 'timeout'
+                      : cliExitFailure(args, aborted ? null : code, diagnostic);
                 diagnostic.fill(0);
-                reject(
-                    new CloudflareCliFailure(
-                        signal.aborted
-                            ? 'cancelled'
-                            : timedOut
-                              ? 'timeout'
-                              : permission
-                                ? 'permission-denied'
-                                : 'command-failed'
-                    )
-                );
+                reject(new CloudflareCliFailure(reason));
             } else resolve(Buffer.concat(output).toString('utf8'));
             for (const buffer of output) buffer.fill(0);
             for (const buffer of errors) buffer.fill(0);
@@ -297,6 +268,7 @@ export function createCloudflareSetupCli(
         cpSync(bundle.nativeKeyring, target, { recursive: true });
     }
     let authorizationAttempted = false;
+    let authorized = false;
     let profileDeleteAttempted = false;
     let profileDeleteFailed = false;
     let directoryRemoved = false;
@@ -320,6 +292,7 @@ export function createCloudflareSetupCli(
                 300_000,
                 openAuthorizationBrowser
             );
+            authorized = true;
         },
         async request(args, signal, account) {
             const result = await runCli(
@@ -352,8 +325,14 @@ export function createCloudflareSetupCli(
                         new AbortController().signal,
                         15_000
                     );
-                } catch {
-                    profileDeleteFailed = true;
+                } catch (error) {
+                    // A cancelled browser sign-in may never have created the profile.
+                    profileDeleteFailed =
+                        authorized ||
+                        !(
+                            error instanceof CloudflareCliFailure &&
+                            error.reason === 'profile-missing'
+                        );
                 }
             }
             if (!directoryRemoved)
