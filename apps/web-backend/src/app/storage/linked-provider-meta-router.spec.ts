@@ -456,7 +456,7 @@ describe('linked provider metadata route boundary', () => {
             storage.playlists.upsert(source, { keepPayload: false });
             const transport = new StubHttpClient();
             const direct = 'https://media.invalid/movie.mp4?token=fixture';
-            const reply = (url: string, id: number = 42) => ({
+            const reply = (url: string, id = 42) => ({
                 movie_data: { stream_id: id, direct_source: url },
                 info: {
                     cover: direct,
