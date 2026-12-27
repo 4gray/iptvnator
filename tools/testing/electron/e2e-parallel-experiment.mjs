@@ -13,6 +13,10 @@ import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
+    countFinalFailures,
+    failureLimit,
+} from './e2e-pair-failure-budget.mjs';
+import {
     findPlaywrightJsonReports,
     loadPlaywrightReports,
     verifyShardReports,
@@ -258,7 +262,12 @@ function launch(lane, cli, workspace, children) {
             '--config=apps/electron-backend-e2e/playwright.config.ts',
             '--workers=1',
             `--shard=${lane.shard}/${shardTotal}`,
-            '--max-failures=0',
+            '--max-failures=3',
+            '--reporter=list,html,json,' +
+                join(
+                    workspace,
+                    'tools/testing/electron/e2e-pair-failure-budget.mjs'
+                ),
             `--output=${lane.artifacts}`,
         ],
         { cwd: workspace, env: lane.env, stdio: 'inherit', detached: true }
@@ -368,8 +377,7 @@ async function run() {
     }
     const pair = Number(process.argv[2]);
     const mode = process.argv[3] ?? 'parallel';
-    if (!['serial', 'parallel'].includes(mode))
-        throw new Error('Invalid qualification mode');
+    if (mode !== 'parallel') throw new Error('Invalid qualification mode');
     const workspace = process.cwd();
     const root = resolve(
         workspace,
@@ -378,8 +386,8 @@ async function run() {
         mode,
         `pair-${pair}`
     );
-    if (pair !== 2)
-        throw new Error('Only the designated WIP pair 2 is permitted');
+    if (!Number.isInteger(pair) || pair < 1 || pair > 4)
+        throw new Error('Expected one of four WIP pairs');
     mkdirSync(dirname(root), { recursive: true });
     mkdirSync(root, { mode: 0o700 }); // no stale/overwritten evidence
     const privateRoot = mkdtempSync(
@@ -387,7 +395,13 @@ async function run() {
     );
     const lanes = planPair(pair, root, privateRoot, process.env);
     const cli = require.resolve('@playwright/test/cli');
-    lanes.forEach(prepareLane);
+    const budgetDir = join(privateRoot, 'failure-budget');
+    mkdirSync(budgetDir);
+    lanes.forEach((lane) => {
+        lane.env.IPTVNATOR_E2E_PAIR_FAILURE_BUDGET = budgetDir;
+        lane.env.IPTVNATOR_E2E_PAIR_SUPERVISOR_PID = String(process.pid);
+        prepareLane(lane);
+    });
     await Promise.all(lanes.map(assertLaneReleased));
     const children = new Set();
     let cancelled = false;
@@ -403,14 +417,22 @@ async function run() {
             }
         }
     };
-    const cancel = () => {
+    const cancel = (signal = 'SIGTERM') => {
         if (cancelled) return;
         cancelled = true;
-        signalAll('SIGTERM');
+        signalAll(signal === 'SIGINT' ? 'SIGINT' : 'SIGTERM');
         killTimer = setTimeout(() => signalAll('SIGKILL'), 5000);
     };
     process.on('SIGINT', cancel);
     process.on('SIGTERM', cancel);
+    const stopAtBudget = () => {
+        if (countFinalFailures(budgetDir) >= failureLimit) cancel('SIGINT');
+    };
+    process.on('SIGUSR2', stopAtBudget);
+    // The two children retain individual cap 3 as a backstop. The shared
+    // budget stops both as soon as the third terminal failure is observed.
+    // Already in-flight completions remain visible, never silently dropped.
+    const failureWatch = setInterval(stopAtBudget, 50);
     const started = Date.now();
     let minFreeMemoryBytes = freemem();
     const memorySample = setInterval(() => {
@@ -418,26 +440,14 @@ async function run() {
     }, 1000);
     try {
         const results = [];
-        if (mode === 'serial') {
-            for (const lane of lanes) {
-                if (cancelled) break;
-                results.push(
-                    ...(await Promise.allSettled([
-                        launch(lane, cli, workspace, children),
-                    ]))
-                );
-                await assertLaneReleased(lane);
-            }
-        } else {
-            results.push(
-                ...(await Promise.allSettled(
-                    lanes.map(async (lane) =>
-                        launch(lane, cli, workspace, children)
-                    )
-                ))
-            );
-            await Promise.all(lanes.map(assertLaneReleased));
-        }
+        results.push(
+            ...(await Promise.allSettled(
+                lanes.map(async (lane) =>
+                    launch(lane, cli, workspace, children)
+                )
+            ))
+        );
+        await Promise.all(lanes.map(assertLaneReleased));
         const outcomes = results.map((result, index) =>
             result.status === 'fulfilled'
                 ? result.value
@@ -470,6 +480,7 @@ async function run() {
                     elapsedMs: Date.now() - started,
                     results: outcomes,
                     cancelled,
+                    finalFailures: countFinalFailures(budgetDir),
                 },
                 null,
                 2
@@ -477,15 +488,18 @@ async function run() {
         );
         if (
             cancelled ||
+            countFinalFailures(budgetDir) !== 0 ||
             outcomes.length !== 2 ||
             outcomes.some(({ code, signal }) => code !== 0 || signal)
         )
             process.exitCode = 1;
     } finally {
         clearInterval(memorySample);
+        clearInterval(failureWatch);
         clearTimeout(killTimer);
         process.removeListener('SIGINT', cancel);
         process.removeListener('SIGTERM', cancel);
+        process.removeListener('SIGUSR2', stopAtBudget);
     }
 }
 
@@ -590,6 +604,141 @@ export function verifyPilotProvenance(serial, parallel, context, pair) {
         throw new Error('Mixed pilot runs or attempts');
 }
 
+export function verifyQualifiedResults(discovery, reports, discoveryShards) {
+    checkReports(reports, 8);
+    verifyDiscoveryPartition(discovery, discoveryShards);
+    for (const report of reports) {
+        const declared = testMap(
+            discoveryShards.filter(
+                (entry) => entry.shard.current === report.shard.current
+            )
+        );
+        const ran = testMap([report]);
+        if (
+            ran.size !== declared.size ||
+            [...ran.keys()].some((key) => !declared.has(key))
+        )
+            throw new Error('Wrong full qualification subshard identity set');
+    }
+    const expected = testMap([{ report: discovery }]);
+    const actual = testMap(reports);
+    if (expected.size !== actual.size)
+        throw new Error('Incomplete execution identity set');
+    for (const [key, declared] of expected) {
+        const ran = actual.get(key);
+        if (!ran || !ran.results?.length)
+            throw new Error('Missing outcome ' + key);
+        const last = ran.results.at(-1);
+        const annotatedSkip = ran.annotations?.some(
+            (a) =>
+                ['skip', 'fixme'].includes(a.type) &&
+                a.description &&
+                a.location?.file
+        );
+        if (declared.expectedStatus === 'skipped') {
+            if (ran.expectedStatus !== 'skipped' || last.status !== 'skipped')
+                throw new Error('Changed declared skip ' + key);
+        } else if (ran.expectedStatus === 'skipped') {
+            if (
+                !annotatedSkip ||
+                last.status !== 'skipped' ||
+                ran.results.length !== 1
+            )
+                throw new Error('Unexplained runtime skip ' + key);
+        } else if (
+            ran.expectedStatus !== declared.expectedStatus ||
+            ran.expectedStatus !== last.status ||
+            ran.results.length > 3
+        ) {
+            throw new Error('Unexpected result or retry count ' + key);
+        }
+    }
+    return expected.size;
+}
+
+export function verifyQualifiedProvenance(records, context) {
+    if (records.length !== 4) throw new Error('Expected four pair records');
+    const seen = new Set();
+    for (const record of records) {
+        if (
+            record.schema !== 2 ||
+            record.head !== context.mergeSha ||
+            record.sourceHead !== context.headSha ||
+            record.base !== context.baseSha ||
+            record.eventBase !== context.eventBaseSha ||
+            !/^[a-f0-9]{40}$/.test(record.upstreamHead ?? '') ||
+            !context.isAncestor(context.baseSha, record.upstreamHead) ||
+            !context.isAncestor(record.upstreamHead, context.upstreamSha) ||
+            record.runId !== context.runId ||
+            record.runAttempt !== context.runAttempt ||
+            record.pr !== 2932 ||
+            record.mode !== 'parallel' ||
+            record.weights !== weights ||
+            !Number.isInteger(record.pair) ||
+            record.pair < 1 ||
+            record.pair > 4 ||
+            seen.has(record.pair) ||
+            record.cancelled !== false ||
+            record.finalFailures !== 0 ||
+            record.results?.length !== 2 ||
+            record.results.some(
+                (r, i) =>
+                    r.shard !== 2 * record.pair - 1 + i ||
+                    r.code !== 0 ||
+                    r.signal
+            )
+        )
+            throw new Error('Wrong or incomplete qualification provenance');
+        seen.add(record.pair);
+    }
+}
+
+function verifyQualifiedFiles(root) {
+    const context = verifyWipContext();
+    const directories = readdirSync(root, { withFileTypes: true }).filter((e) =>
+        e.isDirectory()
+    );
+    const records = provenanceFiles(root).map((p) =>
+        JSON.parse(readFileSync(p, 'utf8'))
+    );
+    verifyQualifiedProvenance(records, {
+        ...context,
+        isAncestor(ancestor, descendant) {
+            try {
+                execFileSync('git', [
+                    'merge-base',
+                    '--is-ancestor',
+                    ancestor,
+                    descendant,
+                ]);
+                return true;
+            } catch {
+                return false;
+            }
+        },
+    });
+    if (directories.length !== 4)
+        throw new Error('Expected four runner artifacts');
+    const full = directories.flatMap((e) => {
+        const file = join(root, e.name, 'discovery-all.json');
+        return existsSync(file) ? [file] : [];
+    });
+    if (full.length !== 1)
+        throw new Error('Expected one exact full discovery manifest');
+    const discovery = JSON.parse(readFileSync(full[0], 'utf8'));
+    const manifests = Array.from({ length: 8 }, (_, i) =>
+        join(full[0], '..', `discovery-shard-${i + 1}.json`)
+    );
+    const count = verifyQualifiedResults(
+        discovery,
+        loadPlaywrightReports(findPlaywrightJsonReports(root)),
+        loadPlaywrightReports(manifests)
+    );
+    console.log(
+        `WIP full qualification: ${count} exact outcomes in eight subshards across four runners`
+    );
+}
+
 function verifyDiscoveryFiles(root) {
     const reports = loadPlaywrightReports(
         findPlaywrightJsonReports(join(root, 'discovery'))
@@ -666,9 +815,11 @@ if (
                     )
                   : process.argv[2] === '--verify-discovery'
                     ? verifyDiscoveryFiles(process.argv[3])
-                    : process.argv[2] === '--verify-pilot'
-                      ? verifyPilotFiles(...process.argv.slice(3))
-                      : run()
+                    : process.argv[2] === '--verify-qualified'
+                      ? verifyQualifiedFiles(process.argv[3])
+                      : process.argv[2] === '--verify-pilot'
+                        ? verifyPilotFiles(...process.argv.slice(3))
+                        : run()
         )
         .catch((error) => {
             console.error(error.message);

@@ -64,6 +64,15 @@ permissions:
 env:
     GIT_HTTP_LOW_SPEED_LIMIT: '1000'
     GIT_HTTP_LOW_SPEED_TIME: '60'
+    WIP_ELECTRON_PAIR: >-
+        ${{ github.repository == '4gray/iptvnator' &&
+            github.event_name == 'pull_request' &&
+            github.event.pull_request.number == 2932 &&
+            github.event.pull_request.head.repo.full_name == 'keodime/iptvnator' &&
+            github.event.pull_request.head.ref == 'review/ci-parallel-gates' &&
+            github.event.pull_request.base.repo.full_name == '4gray/iptvnator' &&
+            github.event.pull_request.base.ref == 'master' &&
+            github.ref == 'refs/pull/2932/merge' }}
 
 # Bound final test failures per Playwright invocation on PRs. Successful retries
 # do not count; master/manual runs use 0 (unlimited) for complete diagnostics.
@@ -137,6 +146,24 @@ jobs:
                   test -f dist/apps/web/index.html
                   test -d dist/apps/remote-control-web
 
+            - name: Discover full WIP Linux eight-way partition
+              if: env.WIP_ELECTRON_PAIR == 'true'
+              run: |
+                  set -euo pipefail
+                  test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+                  root="$GITHUB_WORKSPACE/dist/electron-e2e-discovery"
+                  mkdir -p "$root/discovery"
+                  PLAYWRIGHT_JSON_OUTPUT_FILE="$root/discovery-all.json" \
+                      pnpm exec playwright test --config=apps/electron-backend-e2e/playwright.config.ts --workers=1 --list --reporter=json
+                  export PWTEST_SHARD_WEIGHTS='53:106:74:61:77:70:45:43'
+                  for shard in $(seq 1 8); do
+                      mkdir -p "$root/discovery/shard-$shard"
+                      PLAYWRIGHT_JSON_OUTPUT_FILE="$root/discovery/shard-$shard/results.json" \
+                          pnpm exec playwright test --config=apps/electron-backend-e2e/playwright.config.ts --workers=1 --list --reporter=json --shard="$shard/8"
+                  done
+                  node tools/testing/electron/e2e-parallel-experiment.mjs --verify-discovery "$root"
+                  printf '%s\n' "$GITHUB_SHA" > "$root/merge-sha.txt"
+
             - name: Upload Electron E2E bundle
               uses: actions/upload-artifact@v7
               with:
@@ -146,6 +173,7 @@ jobs:
                       dist/apps/web/
                       dist/apps/remote-control-web/
                       dist/libs/
+                      ${{ env.WIP_ELECTRON_PAIR == 'true' && 'dist/electron-e2e-discovery/' || '' }}
                   if-no-files-found: error
                   retention-days: 1
 
@@ -176,6 +204,21 @@ jobs:
 
         steps:
             - uses: actions/checkout@v7
+              if: runner.os != 'Linux' || env.WIP_ELECTRON_PAIR != 'true'
+
+            - uses: actions/checkout@v7
+              if: runner.os == 'Linux' && env.WIP_ELECTRON_PAIR == 'true'
+              with:
+                  ref: ${{ github.sha }}
+                  persist-credentials: false
+                  fetch-depth: 0
+
+            - name: Verify exact WIP merge provenance
+              if: runner.os == 'Linux' && env.WIP_ELECTRON_PAIR == 'true'
+              run: |
+                  set -euo pipefail
+                  git fetch --no-tags https://github.com/4gray/iptvnator.git refs/heads/master:refs/remotes/pilot-upstream/master
+                  node tools/testing/electron/e2e-parallel-experiment.mjs --verify-wip-context
 
             - name: Install pnpm
               uses: pnpm/action-setup@v6.1.1
@@ -234,8 +277,19 @@ jobs:
               if: matrix.shard == 1
               run: pnpm exec tsx --test apps/electron-backend-e2e/src/performance/electron-main-window.spec.ts apps/electron-backend-e2e/src/performance/electron-process-lifecycle.spec.ts apps/electron-backend-e2e/src/performance/electron-process-termination.spec.ts
 
+            - name: Run isolated WIP Linux pair
+              if: runner.os == 'Linux' && env.WIP_ELECTRON_PAIR == 'true'
+              env:
+                  IPTVNATOR_EXPERIMENTAL_E2E: '1'
+                  PAIR: ${{ matrix.shard }}
+              run: |
+                  set -euo pipefail
+                  test "$(cat dist/electron-e2e-discovery/merge-sha.txt)" = "$GITHUB_SHA"
+                  node tools/testing/electron/e2e-parallel-experiment.mjs --verify-discovery dist/electron-e2e-discovery
+                  node tools/testing/electron/e2e-parallel-experiment.mjs "$PAIR" parallel
+
             - name: Run Electron E2E Tests (Linux)
-              if: runner.os == 'Linux'
+              if: runner.os == 'Linux' && env.WIP_ELECTRON_PAIR != 'true'
               run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" pnpm exec playwright test --config=apps/electron-backend-e2e/${{ matrix.suite == 'platform' && 'playwright.platform.config.ts' || 'playwright.config.ts' }} --shard=${{ matrix.shard }}/${{ matrix.shard-total }} --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
               env:
                   CI: true
@@ -259,8 +313,27 @@ jobs:
 
             # Each shard's results.json carries config.shard; the summary job
             # below merges the shards of one OS into a single semantic summary.
+            - name: Keep discovery evidence for summary
+              if: always() && runner.os == 'Linux' && env.WIP_ELECTRON_PAIR == 'true' && matrix.shard == 1
+              run: |
+                  set -euo pipefail
+                  root=dist/electron-e2e-experiment/parallel/pair-1
+                  test -d "$root"
+                  cp dist/electron-e2e-discovery/discovery-all.json "$root/discovery-all.json"
+                  for shard in $(seq 1 8); do
+                      cp "dist/electron-e2e-discovery/discovery/shard-$shard/results.json" "$root/discovery-shard-$shard.json"
+                  done
+
+            - name: Upload paired Electron Test Results
+              if: always() && runner.os == 'Linux' && env.WIP_ELECTRON_PAIR == 'true'
+              uses: actions/upload-artifact@v7
+              with:
+                  name: playwright-report-electron-${{ matrix.os }}-${{ matrix.shard }}
+                  path: dist/electron-e2e-experiment/parallel/pair-${{ matrix.shard }}/
+                  retention-days: 7
+
             - name: Upload Electron Test Results
-              if: always()
+              if: always() && (runner.os != 'Linux' || env.WIP_ELECTRON_PAIR != 'true')
               uses: actions/upload-artifact@v7
               with:
                   name: playwright-report-electron-${{ matrix.os }}-${{ matrix.shard }}
@@ -385,6 +458,18 @@ jobs:
 
         steps:
             - uses: actions/checkout@v7
+              if: env.WIP_ELECTRON_PAIR != 'true'
+
+            - uses: actions/checkout@v7
+              if: env.WIP_ELECTRON_PAIR == 'true'
+              with:
+                  ref: ${{ github.sha }}
+                  persist-credentials: false
+                  fetch-depth: 0
+
+            - name: Verify exact upstream witness for WIP summary
+              if: env.WIP_ELECTRON_PAIR == 'true'
+              run: git fetch --no-tags https://github.com/4gray/iptvnator.git refs/heads/master:refs/remotes/pilot-upstream/master
 
             - name: Setup Node.js
               uses: actions/setup-node@v7.2.0
@@ -425,6 +510,9 @@ jobs:
                       oses+=(macos-latest windows-latest)
                   fi
                   status=0
+                  if [ "$WIP_ELECTRON_PAIR" = true ]; then
+                      node tools/testing/electron/e2e-parallel-experiment.mjs --verify-qualified dist/e2e-shards/ubuntu-latest || status=1
+                  fi
                   for os in "${oses[@]}"; do
                       echo "## Electron E2E on $os" >> "$GITHUB_STEP_SUMMARY"
                       node tools/coverage/e2e-semantic-summary.mjs --project=electron-backend-e2e --input="dist/e2e-shards/$os" --output-dir="coverage/e2e/$os" || status=1

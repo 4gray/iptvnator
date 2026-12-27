@@ -8,6 +8,8 @@ import {
     verifyPilotPair,
     verifyPilotProvenance,
     validateWipContext,
+    verifyQualifiedResults,
+    verifyQualifiedProvenance,
     weights,
 } from './e2e-parallel-experiment.mjs';
 
@@ -399,4 +401,110 @@ test('runtime guard requires exact WIP repo/branch/PR and both checked-out merge
         )
     );
     assert.throws(() => validateWipContext(event, env, actual, 'win32'));
+});
+
+test('full qualification verifies every discovered outcome and exact subshard', () => {
+    const { discovery, experiment } = fixture();
+    const manifests = structuredClone(experiment);
+    assert.equal(verifyQualifiedResults(discovery, experiment, manifests), 16);
+    const corrupt = [
+        (reports) => reports.pop(),
+        (reports) =>
+            (reports[0].report.suites[0].specs[0].tests[0].results = []),
+        (reports) =>
+            (reports[0].report.suites[0].specs[0].tests[0].results = [
+                { status: 'interrupted' },
+            ]),
+        (reports) =>
+            (reports[0].report.suites[0].specs[0].tests[0].results = Array(
+                4
+            ).fill({ status: 'passed' })),
+        (reports) => {
+            const a = reports[0].report.suites[0].specs;
+            reports[0].report.suites[0].specs =
+                reports[1].report.suites[0].specs;
+            reports[1].report.suites[0].specs = a;
+        },
+        (reports) =>
+            Object.assign(reports[0].report.suites[0].specs[0].tests[0], {
+                expectedStatus: 'skipped',
+                results: [{ status: 'skipped' }],
+            }),
+    ];
+    for (const damage of corrupt) {
+        const copy = structuredClone(experiment);
+        damage(copy);
+        assert.throws(() => verifyQualifiedResults(discovery, copy, manifests));
+    }
+    const skipped = structuredClone(experiment);
+    Object.assign(skipped[0].report.suites[0].specs[0].tests[0], {
+        expectedStatus: 'skipped',
+        results: [{ status: 'skipped' }],
+        annotations: [
+            {
+                type: 'skip',
+                description: 'runtime capability missing',
+                location: { file: 'fixture.e2e.ts' },
+            },
+        ],
+    });
+    assert.equal(verifyQualifiedResults(discovery, skipped, manifests), 16);
+});
+
+test('full qualification rejects wrong run, base, witness, pair, interruption or terminal failure', () => {
+    const context = {
+        mergeSha: 'a'.repeat(40),
+        headSha: 'b'.repeat(40),
+        baseSha: 'c'.repeat(40),
+        eventBaseSha: 'd'.repeat(40),
+        upstreamSha: 'e'.repeat(40),
+        runId: '1',
+        runAttempt: '1',
+        isAncestor: (a, b) =>
+            a === b || (a === 'c'.repeat(40) && b === 'e'.repeat(40)),
+    };
+    const records = Array.from({ length: 4 }, (_, i) => ({
+        schema: 2,
+        head: context.mergeSha,
+        sourceHead: context.headSha,
+        base: context.baseSha,
+        eventBase: context.eventBaseSha,
+        upstreamHead: context.upstreamSha,
+        runId: context.runId,
+        runAttempt: context.runAttempt,
+        pr: 2932,
+        mode: 'parallel',
+        weights,
+        pair: i + 1,
+        cancelled: false,
+        finalFailures: 0,
+        results: [
+            { shard: i * 2 + 1, code: 0, signal: null },
+            { shard: i * 2 + 2, code: 0, signal: null },
+        ],
+    }));
+    verifyQualifiedProvenance(records, context);
+    for (const wrong of [
+        { runId: '2' },
+        { runAttempt: '2' },
+        { base: 'f'.repeat(40) },
+        { upstreamHead: 'f'.repeat(40) },
+        { pair: 2 },
+        { cancelled: true },
+        { finalFailures: 1 },
+        { mode: 'serial' },
+        {
+            results: [
+                { shard: 1, code: 1, signal: null },
+                { shard: 2, code: 0, signal: null },
+            ],
+        },
+    ])
+        assert.throws(() =>
+            verifyQualifiedProvenance(
+                [{ ...records[0], ...wrong }, ...records.slice(1)],
+                context
+            )
+        );
+    assert.throws(() => verifyQualifiedProvenance(records.slice(1), context));
 });
