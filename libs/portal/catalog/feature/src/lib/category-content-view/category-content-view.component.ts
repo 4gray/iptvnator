@@ -20,7 +20,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
-import { StateViewComponent } from '@iptvnator/ui/state';
+import { StandbyViewComponent, StateViewComponent } from '@iptvnator/ui/state';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
     GridListComponent,
@@ -78,6 +78,7 @@ interface CategoryContentItem {
         MenuItemRadioCheckDirective,
         MenuItemRadioDirective,
         NgComponentOutlet,
+        StandbyViewComponent,
         StateViewComponent,
         TranslatePipe,
     ],

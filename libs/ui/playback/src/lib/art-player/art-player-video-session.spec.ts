@@ -105,6 +105,30 @@ describe('ArtPlayerVideoSession', () => {
         expect(localStorage.getItem('volume')).toBeNull();
     });
 
+    it('passes on that the engine knows a fixed end', () => {
+        const player = createPlayer();
+        const times: unknown[] = [];
+        const session = new ArtPlayerVideoSession({
+            player,
+            sourceUrl: 'https://example.test/film.m3u8',
+            getStartTime: () => 0,
+            getDuration: () => 734,
+            persistSharedVolume: true,
+            isFiniteSource: () => true,
+            emitPlaybackIssue: () => undefined,
+            emitTimeUpdate: (value) => times.push(value),
+            emitPlaybackEnded: () => undefined,
+        });
+        session.attach();
+
+        player.emit('video:timeupdate');
+
+        expect(times).toEqual([
+            expect.objectContaining({ duration: 734, finiteSource: true }),
+        ]);
+        session.destroy();
+    });
+
     it('uses the source-resolved duration for time updates', () => {
         const player = createPlayer();
         const times: unknown[] = [];

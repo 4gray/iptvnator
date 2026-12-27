@@ -8,7 +8,7 @@ import {
     EpgDatabaseClearOperation,
     EpgDatabaseSourceClearOperation,
 } from './epg-database';
-import { retainedProgrammeStart } from './epg-import-coverage';
+import { epgSqlTimestamp } from '@iptvnator/shared/database/epg-time';
 import type { ParsedChannel } from '@iptvnator/shared/epg-parser';
 import type { EpgArchiveRetentionResult } from './test-stubs/epg-archive-retention-scenario';
 import type { EpgCoverageReplacementResult } from './test-stubs/epg-coverage-replacement-scenario';
@@ -141,9 +141,15 @@ describe('EpgDatabase', () => {
         const preparedSql = database.prepare.mock.calls.map(([sql]) =>
             normalizeSql(sql)
         );
+        const startEpoch = epgSqlTimestamp(
+            String.raw,
+            'start',
+            (timestamp) => `unixepoch(${timestamp}, 'subsec')`,
+            'xmltv_legacy_epoch(start)'
+        );
         const deleteExpiredProgrammesSql = normalizeSql(`
             DELETE FROM epg_programs
-            WHERE source_url = @sourceUrl AND NOT ${retainedProgrammeStart('start')}
+            WHERE source_url = @sourceUrl AND NOT COALESCE(${startEpoch} >= @archiveCutoff, 0)
         `);
         const deleteOrphanChannelsSql = normalizeSql(`
             DELETE FROM epg_channels
