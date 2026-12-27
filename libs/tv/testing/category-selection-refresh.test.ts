@@ -9,20 +9,16 @@ import { settle } from './catalog-fixtures';
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import type { TvCategorySelection } from '../feature/src/use-category-selection';
 
-test('verified category selections survive transient reads only; scope, conflict, refusal and changed partial refresh block', async (t) => {
-    browser(t);
-    const oldFetch = globalThis.fetch;
-    t.after(() => {
-        globalThis.fetch = oldFetch;
-    });
-    let mode: 'ok' | 'offline' | '503' | '403' | 'bad-etag' | 'partial' = 'ok';
-    let patches = 0,
-        scope: PersonalScope = 'shared',
-        key = 'connection',
-        owned = true;
-    const root = document.createElement('div');
-    let current!: TvCategorySelection;
-    globalThis.fetch = async (input, init) => {
+type RefreshMode = 'ok' | 'offline' | '503' | '403' | 'bad-etag' | 'partial';
+
+function categoryRefreshFetch(
+    getMode: () => RefreshMode,
+    getScope: () => PersonalScope,
+    onPatch: () => void
+): typeof fetch {
+    return async (input, init) => {
+        const mode = getMode();
+        const scope = getScope();
         const url = new URL(String(input));
         if (mode === 'offline')
             throw new TypeError('synthetic network unavailable');
@@ -49,7 +45,7 @@ test('verified category selections survive transient reads only; scope, conflict
                 { headers: { ETag: '"source"' } }
             );
         assert.ok(url.pathname.endsWith('/category-selection'));
-        if (init?.method === 'PATCH') patches++;
+        if (init?.method === 'PATCH') onPatch();
         const section = url.searchParams.get('section')!;
         if (mode === 'partial' && section === 'movie')
             return new Response('', { status: 503 });
@@ -78,6 +74,28 @@ test('verified category selections survive transient reads only; scope, conflict
             { headers: { ETag: mode === 'bad-etag' ? '"invalid"' : etag } }
         );
     };
+}
+
+test('verified category selections survive transient reads only; scope, conflict, refusal and changed partial refresh block', async (t) => {
+    browser(t);
+    const oldFetch = globalThis.fetch;
+    t.after(() => {
+        globalThis.fetch = oldFetch;
+    });
+    let mode: RefreshMode = 'ok';
+    let patches = 0,
+        scope: PersonalScope = 'shared',
+        key = 'connection',
+        owned = true;
+    const root = document.createElement('div');
+    let current!: TvCategorySelection;
+    globalThis.fetch = categoryRefreshFetch(
+        () => mode,
+        () => scope,
+        () => {
+            patches++;
+        }
+    );
     function View() {
         current = useCategorySelection(
             source,
