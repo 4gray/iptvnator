@@ -8,6 +8,10 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslateModule } from '@ngx-translate/core';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 import type {
     CloudflareSetupCommand,
     CloudflareSetupIssue,
@@ -18,7 +22,12 @@ import type {
 
 @Component({
     selector: 'app-cloudflare-browser-setup',
-    imports: [MatButtonModule, TranslateModule],
+    imports: [
+        MatButtonModule,
+        TranslateModule,
+        FieldComponent,
+        FieldControlDirective,
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <section data-test-id="cloudflare-browser-setup">
@@ -116,24 +125,32 @@ import type {
                                 Choose your existing certificate and private
                                 key.
                             </p>
-                            <label
-                                >Certificate file
+                            <app-field
+                                [label]="
+                                    'HOSTED_SERVER.CERTIFICATE_PATH' | translate
+                                "
+                            >
                                 <input
+                                    appFieldControl
                                     [value]="certificatePath()"
                                     (input)="
                                         certificatePath.set(
                                             $any($event.target).value
                                         )
                                     "
-                            /></label>
-                            <label
-                                >Private key file
+                                />
+                            </app-field>
+                            <app-field
+                                [label]="'HOSTED_SERVER.KEY_PATH' | translate"
+                            >
                                 <input
+                                    appFieldControl
                                     [value]="keyPath()"
                                     (input)="
                                         keyPath.set($any($event.target).value)
                                     "
-                            /></label>
+                                />
+                            </app-field>
                         }
                         @if (current.tlsError) {
                             <p role="alert">
@@ -199,11 +216,6 @@ import type {
         h3,
         p {
             margin: 0;
-        }
-        label {
-            display: grid;
-            gap: 4px;
-            margin: 8px 0;
         }
         .wizard-step {
             font-weight: 600;

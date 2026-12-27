@@ -202,4 +202,63 @@ describe('Cloudflare browser setup UI', () => {
         ).toBe(false);
         second.destroy();
     });
+    it('keeps certificate and key inputs in shared fields and forwards typed paths', async () => {
+        const origin = 'https://library.example.test';
+        const invoke = vi.fn(async (command: CloudflareSetupCommand) => {
+            if (command.action === 'status') {
+                return {
+                    stage: 'routes',
+                    tlsError: true,
+                    routes: [
+                        {
+                            origin,
+                            team: 'team',
+                            audience: 'a'.repeat(64),
+                            tlsHostname: 'origin.example.test',
+                        },
+                    ],
+                };
+            }
+            return { stage: 'connected', status: { state: 'running' } };
+        });
+        window.electron = {
+            hostedCloudflareSetupControl: invoke,
+        } as unknown as typeof window.electron;
+        TestBed.configureTestingModule({
+            imports: [
+                CloudflareBrowserSetupComponent,
+                TranslateModule.forRoot(),
+            ],
+        });
+        const fixture = TestBed.createComponent(
+            CloudflareBrowserSetupComponent
+        );
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        const inputs =
+            host.querySelectorAll<HTMLInputElement>('app-field input');
+        expect(inputs).toHaveLength(2);
+        for (const [index, value] of [
+            '/test/cert.pem',
+            '/test/key.pem',
+        ].entries()) {
+            inputs[index].value = value;
+            inputs[index].dispatchEvent(new Event('input'));
+        }
+        fixture.detectChanges();
+        const start = Array.from(host.querySelectorAll('button')).find(
+            (button) => button.textContent?.includes('BROWSER_START_SELECTED')
+        );
+        expect(start).toBeDefined();
+        start!.click();
+        await fixture.whenStable();
+        expect(invoke).toHaveBeenCalledWith({
+            action: 'connect',
+            origin,
+            certificatePath: '/test/cert.pem',
+            keyPath: '/test/key.pem',
+        });
+        fixture.destroy();
+    });
 });
