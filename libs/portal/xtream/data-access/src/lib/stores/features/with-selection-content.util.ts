@@ -200,10 +200,13 @@ export function refineCatalogContent(
  * its own streams change, so switching tabs never scans a whole catalog.
  */
 export const createItemCounts = (
-    store: ParentSelectionStoreLike,
+    store: object,
     visibleLive: Signal<XtreamSelectionItem[]>
-): Record<ContentType, Signal<Map<number, number>>> => ({
-    live: computed(() => buildCountMap(visibleLive())),
-    vod: computed(() => buildCountMap(store.vodStreams?.() || [])),
-    series: computed(() => buildCountMap(store.serialStreams?.() || [])),
-});
+): Record<ContentType, Signal<Map<number, number>>> => {
+    const parent: ParentSelectionStoreLike = store;
+    return {
+        live: computed(() => buildCountMap(visibleLive())),
+        vod: computed(() => buildCountMap(parent.vodStreams?.() || [])),
+        series: computed(() => buildCountMap(parent.serialStreams?.() || [])),
+    };
+};

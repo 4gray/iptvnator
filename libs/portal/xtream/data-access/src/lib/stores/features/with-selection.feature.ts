@@ -133,10 +133,7 @@ export function withSelection() {
                 return sortByMode(content, 'date-desc');
             });
 
-            const itemCounts = createItemCounts(
-                store as ParentSelectionStoreLike,
-                visibleLive.streams
-            );
+            const itemCounts = createItemCounts(store, visibleLive.streams);
             const selectedTypeContentState = computed(() => {
                 const storeAny = store as ParentSelectionStoreLike;
                 const selectedType = store.selectedContentType();
