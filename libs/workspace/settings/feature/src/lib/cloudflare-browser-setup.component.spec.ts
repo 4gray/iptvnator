@@ -1,10 +1,35 @@
 import { TestBed } from '@angular/core/testing';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { CloudflareBrowserSetupComponent } from './cloudflare-browser-setup.component';
 import type {
     CloudflareSetupCommand,
     CloudflareSetupResult,
 } from '@iptvnator/shared/interfaces';
+
+function setupTranslations(): TranslateService {
+    TestBed.configureTestingModule({
+        imports: [CloudflareBrowserSetupComponent, TranslateModule.forRoot()],
+    });
+    const translate = TestBed.inject(TranslateService);
+    for (const language of ['en', 'fr']) {
+        translate.setTranslation(
+            language,
+            JSON.parse(
+                readFileSync(
+                    resolve(
+                        process.cwd(),
+                        `apps/web/src/assets/i18n/${language}.json`
+                    ),
+                    'utf8'
+                )
+            )
+        );
+    }
+    translate.use('en');
+    return translate;
+}
 
 describe('Cloudflare browser setup UI', () => {
     const original = window.electron;
@@ -42,12 +67,7 @@ describe('Cloudflare browser setup UI', () => {
         window.electron = {
             hostedCloudflareSetupControl: invoke,
         } as unknown as typeof window.electron;
-        TestBed.configureTestingModule({
-            imports: [
-                CloudflareBrowserSetupComponent,
-                TranslateModule.forRoot(),
-            ],
-        });
+        setupTranslations();
         const fixture = TestBed.createComponent(
                 CloudflareBrowserSetupComponent
             ),
@@ -107,12 +127,7 @@ describe('Cloudflare browser setup UI', () => {
         window.electron = {
             hostedCloudflareSetupControl: invoke,
         } as unknown as typeof window.electron;
-        TestBed.configureTestingModule({
-            imports: [
-                CloudflareBrowserSetupComponent,
-                TranslateModule.forRoot(),
-            ],
-        });
+        setupTranslations();
         const fixture = TestBed.createComponent(
             CloudflareBrowserSetupComponent
         );
@@ -123,7 +138,7 @@ describe('Cloudflare browser setup UI', () => {
         await c.send({ action: 'tunnel', id: 't' });
         await c.send({ action: 'connect', origin });
         fixture.detectChanges();
-        expect(fixture.nativeElement.textContent).toContain('Step 4 of 4');
+        expect(fixture.nativeElement.textContent).toContain('4/4');
         expect(fixture.nativeElement.textContent).toContain(
             'Cloudflare denied the connector credential request'
         );
@@ -158,12 +173,7 @@ describe('Cloudflare browser setup UI', () => {
         window.electron = {
             hostedCloudflareSetupControl: invoke,
         } as unknown as typeof window.electron;
-        TestBed.configureTestingModule({
-            imports: [
-                CloudflareBrowserSetupComponent,
-                TranslateModule.forRoot(),
-            ],
-        });
+        setupTranslations();
         const first = TestBed.createComponent(CloudflareBrowserSetupComponent);
         await first.whenStable();
         const pending = first.componentInstance.send({
@@ -224,12 +234,7 @@ describe('Cloudflare browser setup UI', () => {
         window.electron = {
             hostedCloudflareSetupControl: invoke,
         } as unknown as typeof window.electron;
-        TestBed.configureTestingModule({
-            imports: [
-                CloudflareBrowserSetupComponent,
-                TranslateModule.forRoot(),
-            ],
-        });
+        setupTranslations();
         const fixture = TestBed.createComponent(
             CloudflareBrowserSetupComponent
         );
@@ -248,7 +253,7 @@ describe('Cloudflare browser setup UI', () => {
         }
         fixture.detectChanges();
         const start = Array.from(host.querySelectorAll('button')).find(
-            (button) => button.textContent?.includes('BROWSER_START_SELECTED')
+            (button) => button.textContent?.includes('Start selected tunnel')
         );
         expect(start).toBeDefined();
         start!.click();
@@ -259,6 +264,59 @@ describe('Cloudflare browser setup UI', () => {
             certificatePath: '/test/cert.pem',
             keyPath: '/test/key.pem',
         });
+        fixture.destroy();
+    });
+    it('renders diagnostic recovery, steps and TLS instructions in French with exact placeholders', async () => {
+        const invoke = vi.fn(async () => ({
+            stage: 'error',
+            issue: 'token-permission',
+            diagnostic: {
+                phase: 'credential-request',
+                outcome: 'error',
+                at: 1,
+            },
+        }));
+        window.electron = {
+            hostedCloudflareSetupControl: invoke,
+        } as unknown as typeof window.electron;
+        const translate = setupTranslations();
+        translate.use('fr');
+        const fixture = TestBed.createComponent(
+            CloudflareBrowserSetupComponent
+        );
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.textContent).toContain('Cloudflare a refusé');
+        expect(host.textContent).toContain(
+            'Dernière étape : Demande d’identifiant du tunnel'
+        );
+        expect(host.textContent).not.toContain(
+            'Cloudflare denied the connector credential request'
+        );
+        fixture.componentInstance.state.set({
+            stage: 'routes',
+            tlsError: true,
+            routes: [
+                {
+                    origin: 'https://library.example.test',
+                    tlsHostname: 'origin.example.test',
+                    team: 'team',
+                    audience: 'a'.repeat(64),
+                },
+            ],
+        });
+        fixture.detectChanges();
+        expect(host.textContent).toContain('4/4');
+        expect(host.textContent).toContain(
+            'Origine HTTPS existante : origin.example.test.'
+        );
+        expect(host.textContent).not.toContain('{{hostname}}');
+        translate.use('en');
+        fixture.detectChanges();
+        expect(host.textContent).toContain(
+            'Existing HTTPS origin: origin.example.test.'
+        );
         fixture.destroy();
     });
 });
