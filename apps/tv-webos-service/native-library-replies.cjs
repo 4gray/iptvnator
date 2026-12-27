@@ -12,7 +12,9 @@ module.exports = function createLibraryReplies(service, appId, method) {
     service.register(method || 'libraryReply', function(message) {
         var p=message.payload || {};
         var entry = typeof p.id === 'string' && /^[0-9a-f]{48}$/.test(p.id) ? replies[p.id] : null;
-        if (message.sender !== appId || !entry || p.offset !== entry.offset) {
+        // A cancelled call can lose the last chunk after the service advanced the offset.
+        if (!appId || message.sender !== appId || !entry ||
+            (p.discard !== true && p.offset !== entry.offset)) {
             message.respond({returnValue:false,errorText:'Native reply expired or invalid.'}); return;
         }
         if (p.discard === true) { remove(p.id); message.respond({returnValue:true}); return; }

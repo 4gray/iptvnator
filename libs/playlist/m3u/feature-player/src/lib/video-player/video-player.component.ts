@@ -93,8 +93,6 @@ import {
     PORTAL_EXTERNAL_PLAYBACK,
     isLiveExternalPlayerSession,
     REMOTE_CONTROL_RESET_STATUS,
-    isOpenM3uChannelTarget,
-    resolveOpenM3uChannelUrl,
     WorkspaceHeaderContextService,
     connectRemoteControl,
 } from '@iptvnator/portal/shared/util';
@@ -163,6 +161,7 @@ import { M3uVodDetailComponent } from '../m3u-vod-detail/m3u-vod-detail.componen
 import { M3uFullscreenChannelListComponent } from './fullscreen-channel-list/m3u-fullscreen-channel-list.component';
 import { createM3uChannelPlaybackRequest } from './m3u-channel-playback-actions';
 import { createM3uPanelTimeline } from './m3u-panel-timeline';
+import { connectM3uMiniPlayer } from './m3u-mini-player';
 import { createLogger } from '@iptvnator/shared/logging';
 
 const logger = createLogger('Player');
@@ -959,52 +958,23 @@ export class VideoPlayerComponent
             );
         });
 
+        const openChannel = connectM3uMiniPlayer(this);
         effect(() => {
+            // During a route change the previous playlist's rows can still
+            // be in the store while the new playlist id is already active.
+            if (this.channelsLoading()) return;
             const currentView = this.activeView();
             const channels = this.channels();
             const activeChannel = this.activeChannel();
+            const reopen = this.miniPlayer.reopenInPlace();
             const state =
+                reopen?.state ??
                 this.router.currentNavigation()?.extras?.state ??
                 window.history.state;
-            const recentTargetUrl =
-                typeof state?.openRecentChannelUrl === 'string'
-                    ? state.openRecentChannelUrl.trim()
-                    : '';
-            const globalSearchTargetUrl = resolveOpenM3uChannelUrl(
-                state,
-                channels
-            );
-            const targetUrl = globalSearchTargetUrl || recentTargetUrl;
-            const canOpenGlobalSearchTarget =
-                !!globalSearchTargetUrl && currentView === 'all';
-            const canOpenRecentTarget =
-                !!recentTargetUrl && currentView === 'recent';
-
-            if (
-                (!canOpenGlobalSearchTarget && !canOpenRecentTarget) ||
-                !targetUrl ||
-                channels.length === 0
-            ) {
+            if (!openChannel(state, channels, currentView, activeChannel))
                 return;
-            }
-
-            // An id target is that very row: another may share its URL.
-            const isTarget = (channel: Channel) =>
-                isOpenM3uChannelTarget(state, channel, targetUrl);
-            if (activeChannel && isTarget(activeChannel)) {
-                this.clearConsumedChannelOpenState();
-                return;
-            }
-
-            const matchedChannel = channels.find(isTarget);
-            if (!matchedChannel) {
-                return;
-            }
-
-            this.store.dispatch(
-                ChannelActions.setActiveChannel({ channel: matchedChannel })
-            );
-            this.clearConsumedChannelOpenState();
+            if (reopen) this.miniPlayer.takeReopenInPlace();
+            else this.clearConsumedChannelOpenState();
         });
 
         effect(() => {

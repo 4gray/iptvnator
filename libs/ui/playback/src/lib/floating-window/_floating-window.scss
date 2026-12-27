@@ -130,7 +130,7 @@
     }
 }
 
-// Bottom corners that resize the window; the left one mirrors the right.
+// The bottom corners and the optional upper-left grip.
 @mixin resize-corner {
     position: absolute;
     right: 0;
@@ -151,5 +151,9 @@
         right: auto;
         left: 0;
         cursor: nesw-resize;
+    }
+
+    &[data-floating-window-resize='top-left'] {
+        inset: 0 auto auto 0;
     }
 }
