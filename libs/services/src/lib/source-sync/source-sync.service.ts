@@ -34,6 +34,7 @@ import { materializeSource } from './source-materializer';
 import { migrateLegacyPlaylistActivity } from './legacy-playlist-activity';
 import { recoverPendingStatelessBackend } from './pending-source-discovery';
 import { SourceCleanupQueue } from './source-cleanup-queue';
+import type { SyncedSource } from './source-inventory-reconciliation';
 import { retireFavoriteSourceContext } from '../favorites-sync/favorites-source-contexts';
 
 @Injectable({ providedIn: 'root' })
@@ -72,10 +73,21 @@ export class SourceSyncService {
     private browserProfile = false;
     private offersBrowserPairing = false;
     private metadataDirty = false;
+    private acceptedSources: readonly SyncedSource[] | null = null;
     private cleanupQueue?: SourceCleanupQueue;
 
     get hasCachedLibrary(): boolean {
         return this.store?.ready ?? false;
+    }
+
+    /**
+     * Sources of the last accepted inventory, without reading their documents.
+     * Null before the first one and while an accepted edit of this window waits
+     * for the next: only the stored rows are current then. The connection never
+     * changes within a page (selecting another server reloads it).
+     */
+    get inventory(): readonly SyncedSource[] | null {
+        return this.metadataDirty ? null : this.acceptedSources;
     }
 
     async initialize(): Promise<void> {
@@ -261,6 +273,7 @@ export class SourceSyncService {
                         throw new Error('SOURCE_SYNC.REQUEST_FAILED');
                     this.store!.collectionRevision = inventory.revision;
                     this.store!.ready = true;
+                    this.acceptedSources = result.sources;
                     this.failures = 0;
                     this.nextPollAt = 0;
                     this.errorKey.set(null);

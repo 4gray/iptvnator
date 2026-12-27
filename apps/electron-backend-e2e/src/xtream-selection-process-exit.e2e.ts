@@ -9,7 +9,10 @@ import {
     test,
     xtreamMockServer,
 } from './electron-test-fixtures';
-import { recordCatalogRequests } from './xtream-selection.e2e-support';
+import {
+    recordCatalogRequests,
+    waitForNativeXtreamSource,
+} from './xtream-selection.e2e-support';
 import { terminateElectronProcess } from './electron-process-termination';
 
 test('process exit during selective catalog save retries every committed chunk and keeps history', async ({
@@ -34,13 +37,11 @@ test('process exit during selective catalog save retries every committed chunk a
             password: 'performance',
             contentTypes: [],
         });
-        const id = await page.evaluate(
-            async ({ title, target }) => {
-                const source = (await window.electron.dbGetAppPlaylists()).find(
-                    (row) => row.title === title
-                )!;
+        const id = await waitForNativeXtreamSource(page, title);
+        await page.evaluate(
+            ({ id, target }) => {
                 localStorage.setItem(
-                    `xtream-catalog-restore-${source._id}`,
+                    `xtream-catalog-restore-${id}`,
                     JSON.stringify({
                         version: 1,
                         favorites: [],
@@ -55,9 +56,8 @@ test('process exit during selective catalog save retries every committed chunk a
                         ],
                     })
                 );
-                return source._id;
             },
-            { title, target }
+            { id, target }
         );
         // Commit a real first native batch, then hold the IPC reply so renderer
         // catch/finally cleanup cannot run before the process is killed.
