@@ -94,13 +94,25 @@ describe('shared XMLTV import with a caller-owned SQLite connection', () => {
         }
     );
 
-    it('rolls back the guide on malformed XML after early staging', async () => {
-        await run();
+    it('keeps the live guide on malformed XML after early staging', async () => {
+        db.prepare(
+            "INSERT INTO epg_channels(id, display_name, source_url) VALUES ('station', 'Local', ?)"
+        ).run(url);
+        db.prepare(
+            `INSERT INTO epg_programs(channel_id, start, stop, title, source_url)
+             VALUES ('station', '2099-01-01T00:00:00.000Z', '', 'Night', ?)`
+        ).run(url);
         const next = programme.replace('Night', 'Day &amp; Evening');
         const broken = '<tv>' + channel + next.repeat(501) + '<unexpected>';
         await expect(
             run({ openSource: async () => Readable.from([broken]) })
-        ).rejects.toThrow();
+        ).rejects.toThrow('unclosed tag: unexpected');
+        expect(
+            db
+                .prepare('SELECT title FROM temp.epg_import_programmes')
+                .pluck()
+                .all()
+        ).toEqual(['Day & Evening']);
         expect(titles()).toEqual(['Night']);
     });
 
