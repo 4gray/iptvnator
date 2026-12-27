@@ -23,6 +23,25 @@ public class TvOAuthRequestTest extends TestCase {
         assertNull(TvApprovalLink.request(android.net.Uri.parse("iptvnator://approve-tv")
             .buildUpon().appendQueryParameter("request", url.replace("/approve-tv", "/pair-device")).build()));
     }
+    public void testUnclaimedSharedCallbackReachesPhoneSignIn() {
+        android.net.Uri uri = android.net.Uri.parse(HostedAccessOAuth.CALLBACK + "?state=" + "a".repeat(43) + "&code=phone-code");
+        AtomicInteger phone = new AtomicInteger();
+        AtomicInteger approval = new AtomicInteger();
+        MainActivity.routeAccessCallback(uri, false, ignored -> approval.incrementAndGet(), value -> {
+            assertEquals(uri, value);
+            phone.incrementAndGet();
+        });
+        assertEquals(1, phone.get());
+        assertEquals(0, approval.get());
+        MainActivity.routeAccessCallback(uri, true, ignored -> approval.incrementAndGet(), ignored -> phone.incrementAndGet());
+        assertEquals(1, phone.get());
+        assertEquals(0, approval.get());
+        MainActivity.routeAccessCallback(android.net.Uri.parse("iptvnator://approve-tv"), false,
+            ignored -> approval.incrementAndGet(), ignored -> phone.incrementAndGet());
+        assertEquals(1, phone.get());
+        assertEquals(1, approval.get());
+    }
+
     public void testNativeCallbackRequiresExactRoutePendingStateOriginAndLifetime() throws Exception {
         String origin = "https://library.example.test";
         String state = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ";

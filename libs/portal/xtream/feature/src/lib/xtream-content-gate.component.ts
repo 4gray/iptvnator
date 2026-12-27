@@ -11,6 +11,7 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { XtreamCachedOfflineNoticeComponent } from './xtream-cached-offline-notice.component';
 import { XtreamBlockedRetryService } from './xtream-blocked-retry.service';
 import { xtreamBlockSignal } from './xtream-block-signal';
+import { keepSourceStatusInStep } from './xtream-source-status-sync';
 
 @Component({
     selector: 'app-xtream-content-gate',
@@ -90,6 +91,8 @@ export class XtreamContentGateComponent {
                 return 'PORTAL_UNAVAILABLE';
             case 'response-too-large':
                 return 'PROVIDER_RESPONSE_TOO_LARGE';
+            case 'movie-list-too-large':
+                return 'MOVIE_LIST_TOO_LARGE';
             case 'error':
             default:
                 return 'UNKNOWN_ERROR';
@@ -116,6 +119,7 @@ export class XtreamContentGateComponent {
     });
 
     constructor() {
+        keepSourceStatusInStep(this.xtreamStore);
         this.autoRetry.watch(
             () => this.effectiveBlockReason() === 'unavailable',
             () => this.retryContentInitialization(),

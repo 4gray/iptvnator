@@ -1423,7 +1423,7 @@ describe('StalkerPortalImportComponent form', () => {
         expect(status.getAttribute('aria-live')).toBe('polite');
         expect(
             status.previousElementSibling?.querySelector('#portalUrl')
-        ).not.toBeNull();
+        ).toBeInstanceOf(HTMLInputElement);
         expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
     });
 });

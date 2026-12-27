@@ -8,6 +8,10 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslateModule } from '@ngx-translate/core';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 import type {
     CloudflareSetupCommand,
     CloudflareSetupIssue,
@@ -18,11 +22,21 @@ import type {
 
 @Component({
     selector: 'app-cloudflare-browser-setup',
-    imports: [MatButtonModule, TranslateModule],
+    imports: [
+        MatButtonModule,
+        TranslateModule,
+        FieldComponent,
+        FieldControlDirective,
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <section data-test-id="cloudflare-browser-setup">
-            <p class="wizard-step" aria-live="polite">{{ stepLabel() }}</p>
+            <p class="wizard-step" aria-live="polite">
+                @if (stepNumber(); as step) {
+                    {{ step }}/4 ·
+                }
+                {{ stepLabel() | translate }}
+            </p>
             <h3>{{ 'HOSTED_SERVER.BROWSER_SETUP_TITLE' | translate }}</h3>
             <p>{{ 'HOSTED_SERVER.BROWSER_SETUP_EXPLANATION' | translate }}</p>
             @let current = state();
@@ -49,13 +63,22 @@ import type {
                 <p role="alert">
                     {{
                         current.issue
-                            ? issueText(current.issue)
+                            ? (issueText(current.issue) | translate)
                             : ('HOSTED_SERVER.BROWSER_SETUP_ERROR' | translate)
                     }}
                 </p>
                 @if (current.diagnostic) {
                     <p>
-                        Last stage: {{ phaseLabel(current.diagnostic.phase) }}
+                        {{
+                            'HOSTED_SERVER.BROWSER_LAST_STAGE'
+                                | translate
+                                    : {
+                                          phase:
+                                              (phaseLabel(
+                                                  current.diagnostic.phase
+                                              ) | translate),
+                                      }
+                        }}
                     </p>
                 }
             }
@@ -64,7 +87,9 @@ import type {
                     {{ 'HOSTED_SERVER.BROWSER_WAITING' | translate }}
                 </p>
                 @if (current.diagnostic) {
-                    <p>{{ phaseLabel(current.diagnostic.phase) }}</p>
+                    <p>
+                        {{ phaseLabel(current.diagnostic.phase) | translate }}
+                    </p>
                 }
             }
             @if (current.stage === 'accounts' || current.stage === 'tunnels') {
@@ -95,9 +120,10 @@ import type {
                 } @empty {
                     <p role="alert">
                         {{
-                            current.stage === 'accounts'
-                                ? 'Cloudflare returned no accessible accounts.'
-                                : 'Cloudflare returned no eligible remotely managed tunnels for this account.'
+                            (current.stage === 'accounts'
+                                ? 'HOSTED_SERVER.BROWSER_NO_ACCOUNTS'
+                                : 'HOSTED_SERVER.BROWSER_NO_TUNNELS'
+                            ) | translate
                         }}
                     </p>
                 }
@@ -105,40 +131,54 @@ import type {
             @if (current.stage === 'routes') {
                 <p>{{ 'HOSTED_SERVER.BROWSER_ROUTE' | translate }}</p>
                 @if (current.issue) {
-                    <p role="alert">{{ issueText(current.issue) }}</p>
+                    <p role="alert">
+                        {{ issueText(current.issue) | translate }}
+                    </p>
                 }
                 @for (route of current.routes; track route.origin) {
                     <div>
                         <strong>{{ route.origin }}</strong> ({{ route.team }})
                         @if (route.tlsHostname && current.tlsError) {
                             <p>
-                                Existing HTTPS origin: {{ route.tlsHostname }}.
-                                Choose your existing certificate and private
-                                key.
+                                {{
+                                    'HOSTED_SERVER.BROWSER_TLS_ORIGIN'
+                                        | translate
+                                            : { hostname: route.tlsHostname }
+                                }}
                             </p>
-                            <label
-                                >Certificate file
+                            <app-field
+                                [label]="
+                                    'HOSTED_SERVER.CERTIFICATE_PATH' | translate
+                                "
+                            >
                                 <input
+                                    appFieldControl
                                     [value]="certificatePath()"
                                     (input)="
                                         certificatePath.set(
                                             $any($event.target).value
                                         )
                                     "
-                            /></label>
-                            <label
-                                >Private key file
+                                />
+                            </app-field>
+                            <app-field
+                                [label]="'HOSTED_SERVER.KEY_PATH' | translate"
+                            >
                                 <input
+                                    appFieldControl
                                     [value]="keyPath()"
                                     (input)="
                                         keyPath.set($any($event.target).value)
                                     "
-                            /></label>
+                                />
+                            </app-field>
                         }
                         @if (current.tlsError) {
                             <p role="alert">
-                                Certificate and key must match the verified
-                                HTTPS origin hostname and be valid.
+                                {{
+                                    'HOSTED_SERVER.BROWSER_TLS_INVALID'
+                                        | translate
+                                }}
                             </p>
                         }
                         <button
@@ -166,8 +206,7 @@ import type {
                     </div>
                 } @empty {
                     <p role="alert">
-                        No existing tunnel route satisfies the local origin and
-                        Access protection requirements.
+                        {{ 'HOSTED_SERVER.BROWSER_NO_MATCH' | translate }}
                     </p>
                 }
             }
@@ -179,7 +218,7 @@ import type {
             ) {
                 @if (canGoBack()) {
                     <button mat-button type="button" (click)="back()">
-                        Back / change selection
+                        {{ 'BACK' | translate }}
                     </button>
                 }
                 <button mat-button type="button" (click)="cancel()">
@@ -200,11 +239,6 @@ import type {
         p {
             margin: 0;
         }
-        label {
-            display: grid;
-            gap: 4px;
-            margin: 8px 0;
-        }
         .wizard-step {
             font-weight: 600;
         }
@@ -218,58 +252,55 @@ export class CloudflareBrowserSetupComponent {
     readonly state = signal<CloudflareSetupResult>({ stage: 'busy' });
     readonly certificatePath = signal('');
     readonly keyPath = signal('');
+    stepNumber(): number | undefined {
+        const stage = this.state().stage;
+        if (stage === 'busy') return undefined;
+        if (stage === 'accounts') return 2;
+        if (stage === 'tunnels') return 3;
+        if (stage === 'routes') return 4;
+        return 1;
+    }
     stepLabel(): string {
         const stage = this.state().stage;
-        if (stage === 'accounts') return 'Step 2 of 4 · Choose account';
-        if (stage === 'tunnels') return 'Step 3 of 4 · Choose tunnel';
-        if (stage === 'routes') return 'Step 4 of 4 · Review and start';
+        if (stage === 'accounts') return 'HOSTED_SERVER.BROWSER_ACCOUNT';
+        if (stage === 'tunnels') return 'HOSTED_SERVER.BROWSER_TUNNEL';
+        if (stage === 'routes') return 'HOSTED_SERVER.BROWSER_START_SELECTED';
         return stage === 'busy'
-            ? 'Loading Cloudflare setup…'
-            : 'Step 1 of 4 · Sign in';
+            ? 'HOSTED_SERVER.BROWSER_WAITING'
+            : 'HOSTED_SERVER.BROWSER_SIGNIN';
     }
     issueText(issue: CloudflareSetupIssue): string {
         return {
-            interrupted:
-                'The previous setup was interrupted. Its last completed stage is shown; sign in again to continue safely.',
-            'route-check':
-                'Could not recheck the selected route. Retry Start; no connector was changed.',
-            'route-changed':
-                'The protected route changed. Go back and select the tunnel again.',
-            'token-permission':
-                'Cloudflare denied the connector credential request. Check tunnel permissions, or cancel and sign in again.',
-            'token-timeout':
-                'Cloudflare did not return the connector credential in time. Retry Start.',
-            'token-command':
-                'The Cloudflare connector credential request failed. Retry Start.',
-            'token-response':
-                'Cloudflare returned an unexpected connector credential response. No credential was saved.',
-            'session-cleanup':
-                'The temporary Cloudflare authorization could not be closed safely. Hosting was not started. Sign in again to retry.',
+            interrupted: 'HOSTED_SERVER.BROWSER_ISSUE_INTERRUPTED',
+            'route-check': 'HOSTED_SERVER.BROWSER_ISSUE_ROUTE_CHECK',
+            'route-changed': 'HOSTED_SERVER.BROWSER_ISSUE_ROUTE_CHANGED',
+            'token-permission': 'HOSTED_SERVER.BROWSER_ISSUE_TOKEN_PERMISSION',
+            'token-timeout': 'HOSTED_SERVER.BROWSER_ISSUE_TOKEN_TIMEOUT',
+            'token-command': 'HOSTED_SERVER.BROWSER_ISSUE_TOKEN_COMMAND',
+            'token-response': 'HOSTED_SERVER.BROWSER_ISSUE_TOKEN_RESPONSE',
+            'session-cleanup': 'HOSTED_SERVER.BROWSER_ISSUE_SESSION_CLEANUP',
             'session-profile-delete':
-                'Cloudflare could not close the temporary authorization profile. Local temporary files were removed, and hosting was not started. Sign in again to retry.',
+                'HOSTED_SERVER.BROWSER_ISSUE_SESSION_PROFILE_DELETE',
             'session-local-files':
-                'Windows could not remove the temporary sign-in files. Hosting was not started. Close the Cloudflare authorization browser tab, then try again.',
-            'host-start':
-                'The local server could not start after Cloudflare authorization. Check local hosting settings.',
-            'host-tls':
-                'The local server could not start HTTPS. Check the origin certificate and key.',
-            'host-port':
-                'The local server port is unavailable. Stop the conflicting listener and retry.',
-            'host-connector':
-                'The local Cloudflare connector did not start. Check bundled connector availability and secure storage.',
+                'HOSTED_SERVER.BROWSER_ISSUE_SESSION_LOCAL_FILES',
+            'host-start': 'HOSTED_SERVER.BROWSER_ISSUE_HOST_START',
+            'host-tls': 'HOSTED_SERVER.BROWSER_ISSUE_HOST_TLS',
+            'host-port': 'HOSTED_SERVER.BROWSER_ISSUE_HOST_PORT',
+            'host-connector': 'HOSTED_SERVER.BROWSER_ISSUE_HOST_CONNECTOR',
         }[issue];
     }
     phaseLabel(phase: CloudflareSetupPhase): string {
         return {
-            authorization: 'Waiting for browser authorization',
-            accounts: 'Loading accounts',
-            tunnels: 'Loading tunnels',
-            'route-discovery': 'Verifying existing protected route',
-            'route-recheck': 'Rechecking protected route',
-            'tls-check': 'Validating local origin certificate',
-            'credential-request': 'Requesting tunnel credential',
-            'session-cleanup': 'Closing temporary authorization',
-            'local-start': 'Starting local server and connector',
+            authorization: 'HOSTED_SERVER.BROWSER_PHASE_AUTHORIZATION',
+            accounts: 'HOSTED_SERVER.BROWSER_PHASE_ACCOUNTS',
+            tunnels: 'HOSTED_SERVER.BROWSER_PHASE_TUNNELS',
+            'route-discovery': 'HOSTED_SERVER.BROWSER_PHASE_ROUTE_DISCOVERY',
+            'route-recheck': 'HOSTED_SERVER.BROWSER_PHASE_ROUTE_RECHECK',
+            'tls-check': 'HOSTED_SERVER.BROWSER_PHASE_TLS_CHECK',
+            'credential-request':
+                'HOSTED_SERVER.BROWSER_PHASE_CREDENTIAL_REQUEST',
+            'session-cleanup': 'HOSTED_SERVER.BROWSER_PHASE_SESSION_CLEANUP',
+            'local-start': 'HOSTED_SERVER.BROWSER_PHASE_LOCAL_START',
         }[phase];
     }
     readonly connected = output<HostedServerStatus>();
