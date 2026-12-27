@@ -5,6 +5,9 @@ const spec = {
     key: FRESH_STATE_KEY,
     slot: 'serverclient-state-v1',
     suffix: '.serverclient-state:1',
+    // Stable main-shard ID: base64(first 8 SHA-256 bytes of owner/slot).
+    // DB8 IDs are globally unique; never retry creation with a random ID.
+    firstId: 'casVr3wxnbg',
     limit: FRESH_STATE_LIMIT,
 };
 type Db8Call = (
@@ -121,12 +124,19 @@ class Db8ServerStateStore implements ServerStateStore {
                     payload: value,
                     ...(current
                         ? { _id: current._id, _rev: current._rev }
-                        : {}),
+                        : // DB8 assigns a positive revision to a new object.
+                          // Competing first puts use the same ID and stale rev 0.
+                          { _id: spec.firstId, _rev: 0 }),
                 },
             ],
         });
         const saved = await this.read();
-        if (!saved || saved.payload !== value) throw invalid();
+        if (
+            !saved ||
+            saved._id !== (current?._id ?? spec.firstId) ||
+            saved.payload !== value
+        )
+            throw invalid();
         this.observed = saved;
     }
 }

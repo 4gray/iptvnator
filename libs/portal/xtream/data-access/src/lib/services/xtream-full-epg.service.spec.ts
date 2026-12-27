@@ -1,3 +1,4 @@
+import { EPG_RUNTIME_BACKEND } from '@iptvnator/services';
 import { TestBed } from '@angular/core/testing';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { EpgItem } from '@iptvnator/shared/interfaces';
@@ -77,6 +78,19 @@ describe('XtreamFullEpgService', () => {
             configurable: true,
             value: original,
         });
+    });
+
+    it('gets the manual override from the selected XMLTV backend', async () => {
+        const mapped = jest.fn().mockResolvedValue({ epgChannelId: ' custom.id ' });
+        TestBed.overrideProvider(EPG_RUNTIME_BACKEND, {
+            useValue: () => ({ getEpgMapping: mapped }),
+        });
+        await TestBed.inject(XtreamFullEpgService).load(
+            credentials, 101, 'synthetic.original', { archiveDays: 3 }
+        );
+        expect(mapped).toHaveBeenCalledWith('xtream:synthetic-portal:101');
+        expect(getEpgMapping).not.toHaveBeenCalled();
+        expect(getProgramsForChannel).toHaveBeenCalledWith('custom.id', 3);
     });
 
     it('uses the playlist-scoped mapping with the existing source priority and provider credentials', async () => {

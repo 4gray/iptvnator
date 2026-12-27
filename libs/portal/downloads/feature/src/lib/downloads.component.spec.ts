@@ -527,6 +527,25 @@ describe('DownloadsComponent', () => {
         expect(component.activeCount()).toBe(1);
     });
 
+    it('distinguishes an empty manager from an unmatched filter', () => {
+        const root = fixture.nativeElement as HTMLElement;
+        const image = () =>
+            root.querySelector('.standby__mascot-image')?.getAttribute('src');
+
+        downloads.set([]);
+        fixture.detectChanges();
+        expect(image()).toBe('assets/images/mascot/downloads.webp');
+
+        downloads.set([download(1)]);
+        queryParams.next(convertToParamMap({ q: 'missing' }));
+        fixture.detectChanges();
+        expect(image()).toBe('assets/images/mascot/no-results.webp');
+
+        queryParams.next(convertToParamMap({}));
+        fixture.detectChanges();
+        expect(image()).toBeUndefined();
+    });
+
     it('keeps retained offline downloads visible after the last source is removed', () => {
         playlistItems.next([]);
         downloads.set([
@@ -539,7 +558,9 @@ describe('DownloadsComponent', () => {
 
         const root = fixture.nativeElement as HTMLElement;
         expect(root.querySelector('app-download-library')).not.toBeNull();
-        expect(root.querySelector('app-state-view')).toBeNull();
+        expect(
+            root.querySelector('app-state-view, app-standby-view')
+        ).toBeNull();
         expect(
             root.querySelector('[data-test-id="downloads-filters"]')
         ).not.toBeNull();

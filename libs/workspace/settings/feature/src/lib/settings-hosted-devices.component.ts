@@ -9,7 +9,6 @@ import {
     resource,
     signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -35,7 +34,7 @@ import {
 } from '@iptvnator/ui/components/form-field';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { QRCodeComponent } from 'angularx-qrcode';
-import { timer } from 'rxjs';
+import { pollHostedStatus } from './hosted-status-poll';
 
 @Component({
     selector: 'app-settings-hosted-devices',
@@ -111,20 +110,19 @@ export class SettingsHostedDevicesComponent {
     private listRevision = 0;
 
     constructor() {
-        timer(2000, 2000)
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => {
-                const invite = this.invite();
-                if (invite && Date.parse(invite.expiresAt) <= Date.now()) {
-                    this.invite.set(null);
-                    this.inviteExpired.set(true);
-                }
-                if (
-                    (this.expanded() || (this.cloudflare() && this.invite())) &&
-                    !this.busy()
-                )
-                    void this.readDevices();
-            });
+        pollHostedStatus(2000, 2000, (hidden) => {
+            const invite = this.invite();
+            if (invite && Date.parse(invite.expiresAt) <= Date.now()) {
+                this.invite.set(null);
+                this.inviteExpired.set(true);
+            }
+            if (
+                !hidden &&
+                (this.expanded() || (this.cloudflare() && this.invite())) &&
+                !this.busy()
+            )
+                void this.readDevices();
+        });
     }
 
     toggleDevices(): void {

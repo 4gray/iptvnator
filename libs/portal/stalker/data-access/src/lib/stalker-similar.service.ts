@@ -142,6 +142,10 @@ export class StalkerSimilarService {
         return found;
     }
 
+    /**
+     * The portal's own search for one title. Several rows of it are copies
+     * of the same title, as in the local copy, and the first one opens.
+     */
     private async matchTitle(
         playlist: PlaylistMeta,
         subject: StalkerSimilarSubject,
@@ -151,7 +155,6 @@ export class StalkerSimilarService {
         if (!normalizeTitleKeys(recommendation.title).exact) return null;
         const catalogs: StalkerSearchContentType[] =
             subject.mediaType === 'tv' ? ['series', 'vod'] : ['vod'];
-        const matches = new Map<string, StalkerSimilarMatch>();
         for (const catalog of catalogs) {
             if (signal.aborted) return null;
             const rows = await this.search(
@@ -167,18 +170,10 @@ export class StalkerSimilarService {
                     catalog,
                     row
                 );
-                if (match) {
-                    const { id, category_id } = match.item;
-                    matches.set(
-                        JSON.stringify([catalog, id, category_id]),
-                        match
-                    );
-                }
+                if (match) return match;
             }
         }
-        return matches.size === 1
-            ? (matches.values().next().value ?? null)
-            : null;
+        return null;
     }
 
     private async search(
