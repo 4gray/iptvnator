@@ -151,7 +151,7 @@
             "DASHBOARD_WELCOME_DESCRIPTION": "Adjon hozzá M3U-lejátszási listákat, csatlakozzon Xtream-fiókokhoz vagy Stalker-portálokhoz, és élvezze az élő tévéadásokat, filmeket és sorozatokat különböző képernyőkön.",
             "SOURCES_WELCOME_TITLE": "Első forrás hozzáadása",
             "SOURCES_WELCOME_PLATE": "Még nincs forrás",
-            "PASTE_LABEL": "Illessz be egy linket vagy a szolgáltató üzenetét",
+            "PASTE_LABEL": "Illesszen be egy vagy több linket, vagy a szolgáltató üzenetét",
             "PASTE_PLACEHOLDER": "M3U-link, Xtream-belépés, portálcím MAC-kel…",
             "PASTE_CONTINUE": "Tovább",
             "PASTE_FOUND": "Felismerve: {{type}}",
@@ -3363,6 +3363,7 @@
             "STALKER": "Stalker-portál"
         },
         "ADD_SOURCE": "M3U-lejátszási lista, Xtream-fiók vagy Stalker-portál hozzáadása",
+        "ADD_SOURCES": "M3U-lejátszási listák, Xtream-fiókok és Stalker-portálok hozzáadása, egyenként vagy egyszerre többet",
         "XTREAM_SYNC": "Az Xtream-fiókhoz kiválasztott kategóriák betöltése",
         "XTREAM_CATEGORIES": "Válassza ki, mely kategóriák jelenjenek meg ebben az Xtream-fiókban.",
         "GROUPS": "Válassza ki, mely csoportok jelenjenek meg a csatornalistában.",

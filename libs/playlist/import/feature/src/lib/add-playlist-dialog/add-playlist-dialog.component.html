@@ -2,7 +2,10 @@
     <app-dialog-shell
         icon="playlist_add"
         [heading]="'WORKSPACE.SHELL.ADD_PLAYLIST' | translate"
-        [subtitle]="'DIALOGS.ADD_SOURCE' | translate"
+        [subtitle]="
+            (pasteView() ? 'DIALOGS.ADD_SOURCES' : 'DIALOGS.ADD_SOURCE')
+                | translate
+        "
     >
         @if (pasteView()) {
             <app-auto-import

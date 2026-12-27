@@ -151,7 +151,7 @@
             "DASHBOARD_WELCOME_DESCRIPTION": "M3U 재생목록, Xtream 계정 또는 Stalker 포털을 연결한 뒤 모든 화면에서 라이브 TV, 영화, 시리즈를 즐기세요.",
             "SOURCES_WELCOME_TITLE": "첫 번째 소스 추가",
             "SOURCES_WELCOME_PLATE": "아직 소스가 없습니다",
-            "PASTE_LABEL": "링크나 제공업체 메시지를 붙여넣으세요",
+            "PASTE_LABEL": "링크 하나 또는 여러 개, 혹은 제공업체 메시지를 붙여넣으세요",
             "PASTE_PLACEHOLDER": "M3U 링크, Xtream 로그인, MAC이 포함된 포털 주소…",
             "PASTE_CONTINUE": "계속",
             "PASTE_FOUND": "인식됨: {{type}}",
@@ -3363,6 +3363,7 @@
             "STALKER": "Stalker 포털"
         },
         "ADD_SOURCE": "M3U 재생목록, Xtream 계정 또는 Stalker 포털 추가",
+        "ADD_SOURCES": "M3U 재생목록, Xtream 계정, Stalker 포털을 하나씩 또는 한 번에 여러 개 추가",
         "XTREAM_SYNC": "이 Xtream 계정에서 선택한 카테고리를 불러오는 중",
         "XTREAM_CATEGORIES": "이 Xtream 계정에 표시할 카테고리 선택",
         "GROUPS": "채널 목록에 표시할 그룹 선택",

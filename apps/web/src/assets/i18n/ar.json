@@ -151,7 +151,7 @@
             "DASHBOARD_WELCOME_DESCRIPTION": "اربط قوائم تشغيل M3U أو حسابات Xtream أو بوابات Stalker، ثم استمتع بالتلفزيون المباشر والأفلام والمسلسلات على كل شاشة.",
             "SOURCES_WELCOME_TITLE": "أضف المصدر الأول",
             "SOURCES_WELCOME_PLATE": "لا توجد مصادر بعد",
-            "PASTE_LABEL": "الصق رابطًا أو رسالة مزوّد الخدمة",
+            "PASTE_LABEL": "الصق رابطًا أو عدة روابط، أو رسالة مزوّد الخدمة",
             "PASTE_PLACEHOLDER": "رابط M3U، بيانات دخول Xtream، عنوان البوابة مع MAC…",
             "PASTE_CONTINUE": "متابعة",
             "PASTE_FOUND": "تم التعرّف على: {{type}}",
@@ -3363,6 +3363,7 @@
             "STALKER": "بوابة Stalker"
         },
         "ADD_SOURCE": "أضف قائمة تشغيل M3U أو حساب Xtream أو بوابة Stalker",
+        "ADD_SOURCES": "أضف قوائم تشغيل M3U وحسابات Xtream وبوابات Stalker، واحدًا أو عدة مصادر دفعة واحدة",
         "XTREAM_SYNC": "جارٍ تحميل الفئات التي اخترتها لحساب Xtream هذا",
         "XTREAM_CATEGORIES": "اختر الفئات التي يعرضها حساب Xtream هذا",
         "GROUPS": "اختر المجموعات التي تعرضها قائمة القنوات",

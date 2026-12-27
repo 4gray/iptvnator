@@ -151,7 +151,7 @@
             "DASHBOARD_WELCOME_DESCRIPTION": "Connect M3U playlists, Xtream accounts or Stalker portals, then enjoy live TV, movies and series on every screen.",
             "SOURCES_WELCOME_TITLE": "Add your first source",
             "SOURCES_WELCOME_PLATE": "No sources yet",
-            "PASTE_LABEL": "Paste a link or your provider's message",
+            "PASTE_LABEL": "Paste one or more links, or your provider's message",
             "PASTE_PLACEHOLDER": "M3U link, Xtream login, portal address with MAC…",
             "PASTE_CONTINUE": "Continue",
             "PASTE_FOUND": "Recognized: {{type}}",
@@ -3363,6 +3363,7 @@
             "STALKER": "Stalker portal"
         },
         "ADD_SOURCE": "Add an M3U playlist, Xtream account or Stalker portal",
+        "ADD_SOURCES": "Add M3U playlists, Xtream accounts and Stalker portals, one or several at once",
         "XTREAM_SYNC": "Loading the categories you chose for this Xtream account",
         "XTREAM_CATEGORIES": "Choose which categories this Xtream account shows",
         "GROUPS": "Choose which groups the channel list shows",

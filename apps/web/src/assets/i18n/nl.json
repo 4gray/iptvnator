@@ -151,7 +151,7 @@
             "DASHBOARD_WELCOME_DESCRIPTION": "Verbind M3U-afspeellijsten, Xtream-accounts of Stalker-portalen en geniet daarna op elk scherm van live-tv, films en reeksen.",
             "SOURCES_WELCOME_TITLE": "Voeg je eerste bron toe",
             "SOURCES_WELCOME_PLATE": "Nog geen bronnen",
-            "PASTE_LABEL": "Plak een link of het bericht van je provider",
+            "PASTE_LABEL": "Plak een of meer links, of het bericht van je provider",
             "PASTE_PLACEHOLDER": "M3U-link, Xtream-login, portaladres met MAC…",
             "PASTE_CONTINUE": "Doorgaan",
             "PASTE_FOUND": "Herkend: {{type}}",
@@ -3363,6 +3363,7 @@
             "STALKER": "Stalker-portaal"
         },
         "ADD_SOURCE": "Voeg een M3U-afspeellijst, Xtream-account of Stalker-portaal toe",
+        "ADD_SOURCES": "Voeg M3U-afspeellijsten, Xtream-accounts en Stalker-portalen toe, één of meerdere tegelijk",
         "XTREAM_SYNC": "De gekozen categorieën van dit Xtream-account worden geladen",
         "XTREAM_CATEGORIES": "Kies welke categorieën dit Xtream-account toont",
         "GROUPS": "Kies welke groepen de zenderlijst toont",

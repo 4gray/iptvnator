@@ -151,7 +151,7 @@
             "DASHBOARD_WELCOME_DESCRIPTION": "M3U プレイリスト、Xtream アカウント、Stalker ポータルを接続して、どの画面でもライブ TV、映画、シリーズを楽しめます。",
             "SOURCES_WELCOME_TITLE": "最初のソースを追加",
             "SOURCES_WELCOME_PLATE": "ソースはまだありません",
-            "PASTE_LABEL": "リンクまたはプロバイダーからのメッセージを貼り付け",
+            "PASTE_LABEL": "1つまたは複数のリンク、またはプロバイダーからのメッセージを貼り付け",
             "PASTE_PLACEHOLDER": "M3U リンク、Xtream のログイン、MAC 付きポータルアドレス…",
             "PASTE_CONTINUE": "続ける",
             "PASTE_FOUND": "認識しました: {{type}}",
@@ -3363,6 +3363,7 @@
             "STALKER": "Stalkerポータル"
         },
         "ADD_SOURCE": "M3U プレイリスト、Xtream アカウント、Stalkerポータルを追加",
+        "ADD_SOURCES": "M3U プレイリスト、Xtream アカウント、Stalkerポータルを1件ずつ、またはまとめて追加",
         "XTREAM_SYNC": "この Xtream アカウントで選んだカテゴリを読み込み中",
         "XTREAM_CATEGORIES": "この Xtream アカウントに表示するカテゴリを選択",
         "GROUPS": "チャンネル一覧に表示するグループを選択",

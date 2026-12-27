@@ -151,7 +151,7 @@
             "DASHBOARD_WELCOME_DESCRIPTION": "Połącz listy odtwarzania M3U, konta Xtream lub portale Stalker, a potem oglądaj telewizję na żywo, filmy i seriale na każdym ekranie.",
             "SOURCES_WELCOME_TITLE": "Dodaj pierwsze źródło",
             "SOURCES_WELCOME_PLATE": "Brak źródeł",
-            "PASTE_LABEL": "Wklej link lub wiadomość od dostawcy",
+            "PASTE_LABEL": "Wklej jeden lub więcej linków albo wiadomość od dostawcy",
             "PASTE_PLACEHOLDER": "Link M3U, login Xtream, adres portalu z MAC…",
             "PASTE_CONTINUE": "Dalej",
             "PASTE_FOUND": "Rozpoznano: {{type}}",
@@ -3363,6 +3363,7 @@
             "STALKER": "Portal Stalker"
         },
         "ADD_SOURCE": "Dodaj listę M3U, konto Xtream lub portal Stalker",
+        "ADD_SOURCES": "Dodaj listy M3U, konta Xtream i portale Stalker, pojedynczo lub kilka naraz",
         "XTREAM_SYNC": "Wczytywanie kategorii wybranych dla tego konta Xtream",
         "XTREAM_CATEGORIES": "Wybierz kategorie wyświetlane przez to konto Xtream",
         "GROUPS": "Wybierz grupy wyświetlane na liście kanałów",

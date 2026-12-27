@@ -151,7 +151,7 @@
             "DASHBOARD_WELCOME_DESCRIPTION": "ربط قوائم تشغيل M3U ولا حسابات Xtream ولا بوابات Stalker، ومن بعد تفرج فالتلفزة المباشرة والأفلام والسلاسل فكل شاشة.",
             "SOURCES_WELCOME_TITLE": "زيد المصدر الأول ديالك",
             "SOURCES_WELCOME_PLATE": "مازال ما كاين حتى مصدر",
-            "PASTE_LABEL": "لصق شي رابط ولا الميساج ديال الفورنيسور",
+            "PASTE_LABEL": "لصق رابط ولا بزاف ديال الروابط، ولا الميساج ديال الفورنيسور",
             "PASTE_PLACEHOLDER": "رابط M3U، الدخول ديال Xtream، العنوان ديال البوابة مع MAC…",
             "PASTE_CONTINUE": "كمّل",
             "PASTE_FOUND": "تعرّفنا على: {{type}}",
@@ -3363,6 +3363,7 @@
             "STALKER": "بوابة Stalker"
         },
         "ADD_SOURCE": "زيد قائمة تشغيل M3U ولا حساب Xtream ولا بوابة Stalker",
+        "ADD_SOURCES": "زيد قوائم تشغيل M3U وحسابات Xtream وبوابات Stalker، وحدة ولا بزاف فمرة وحدة",
         "XTREAM_SYNC": "كيتحمّلو الفئات اللي ختاريتي لهاد حساب Xtream",
         "XTREAM_CATEGORIES": "ختار شمن فئات يبيّن هاد حساب Xtream",
         "GROUPS": "ختار شمن مجموعات تبيّن لائحة القنوات",

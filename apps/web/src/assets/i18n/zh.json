@@ -151,7 +151,7 @@
             "DASHBOARD_WELCOME_DESCRIPTION": "连接 M3U 播放列表、Xtream 账户或 Stalker 门户，然后在每块屏幕上享受直播电视、电影和剧集。",
             "SOURCES_WELCOME_TITLE": "添加您的第一个源",
             "SOURCES_WELCOME_PLATE": "暂无来源",
-            "PASTE_LABEL": "粘贴链接或服务商发来的消息",
+            "PASTE_LABEL": "粘贴一个或多个链接，或服务商发来的消息",
             "PASTE_PLACEHOLDER": "M3U 链接、Xtream 登录信息、带 MAC 的门户地址…",
             "PASTE_CONTINUE": "继续",
             "PASTE_FOUND": "已识别：{{type}}",
@@ -3363,6 +3363,7 @@
             "STALKER": "Stalker 门户"
         },
         "ADD_SOURCE": "添加 M3U 播放列表、Xtream 账户或 Stalker 门户",
+        "ADD_SOURCES": "添加 M3U 播放列表、Xtream 账户和 Stalker 门户，可单个或一次多个添加",
         "XTREAM_SYNC": "正在加载你为此 Xtream 账户选择的分类",
         "XTREAM_CATEGORIES": "选择此 Xtream 账户显示哪些分类",
         "GROUPS": "选择频道列表显示哪些分组",

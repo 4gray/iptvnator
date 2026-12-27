@@ -151,7 +151,7 @@
             "DASHBOARD_WELCOME_DESCRIPTION": "M3U oynatma listelerini, Xtream hesaplarını veya Stalker portallarını bağlayın; ardından her ekranda canlı TV, film ve dizilerin keyfini çıkarın.",
             "SOURCES_WELCOME_TITLE": "İlk kaynağınızı ekleyin",
             "SOURCES_WELCOME_PLATE": "Henüz kaynak yok",
-            "PASTE_LABEL": "Bir bağlantı ya da sağlayıcınızın mesajını yapıştırın",
+            "PASTE_LABEL": "Bir veya daha fazla bağlantı ya da sağlayıcınızın mesajını yapıştırın",
             "PASTE_PLACEHOLDER": "M3U bağlantısı, Xtream girişi, MAC ile portal adresi…",
             "PASTE_CONTINUE": "Devam",
             "PASTE_FOUND": "Tanındı: {{type}}",
@@ -3363,6 +3363,7 @@
             "STALKER": "Stalker portalı"
         },
         "ADD_SOURCE": "M3U çalma listesi, Xtream hesabı veya Stalker portalı ekleyin",
+        "ADD_SOURCES": "M3U çalma listeleri, Xtream hesapları ve Stalker portalları ekleyin, tek tek veya birkaçını birden",
         "XTREAM_SYNC": "Bu Xtream hesabı için seçtiğiniz kategoriler yükleniyor",
         "XTREAM_CATEGORIES": "Bu Xtream hesabının hangi kategorileri göstereceğini seçin",
         "GROUPS": "Kanal listesinin hangi grupları göstereceğini seçin",
