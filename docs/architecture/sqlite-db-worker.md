@@ -246,9 +246,12 @@ searches and current-programme lookups without waiting for their workers, so
 those reads cannot delay the writable worker's drain.
 
 `app/startup/quit-teardown.ts` holds the first `will-quit` while
-`shutdownDeferredServices()` drains, then resumes the quit; the windows are
-already closed, so the close guard and the `quitAndInstall()` path see nothing
-new. `QUIT_TEARDOWN_TIMEOUT_MS` (4 s) caps the wait. The teardown stays on
+`shutdownDeferredServices()` drains. The windows are already closed, so the
+close guard and the `quitAndInstall()` path see nothing new.
+`QUIT_TEARDOWN_TIMEOUT_MS` (4 s) caps the database wait. An active Cloudflare
+setup session releases its temporary credentials in parallel with a separate
+30 s deadline. Quit resumes as soon as both tasks settle or reach their
+respective deadlines. The teardown stays on
 `will-quit` because the close guard can still cancel a quit at `before-quit`.
 A request that misses the budget is cut off between transactions, never
 inside one: a single-transaction write is lost whole, while a batched write

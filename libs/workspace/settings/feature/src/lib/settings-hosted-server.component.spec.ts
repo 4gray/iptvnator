@@ -192,6 +192,88 @@ describe('hosted server settings', () => {
         expect(component.team()).toBe(tunnel.team);
     });
 
+    it('keeps the browser-selected tunnel for a manual restart despite an older poll', async () => {
+        const previous: HostedServerStatus = {
+            state: 'stopped',
+            configuration: tunnel,
+        };
+        setStatus(previous);
+        component.selectMode('cloudflare');
+        component.token.set('synthetic-old-token');
+        component.error.set('HOSTED_SERVER.MODE_INVALID');
+        const selected = {
+            ...tunnel,
+            origin: 'https://second.example.test',
+            team: 'second-team',
+            audience: 'b'.repeat(64),
+            certificatePath: '',
+            keyPath: '',
+        };
+        let finishPoll!: (status: HostedServerStatus) => void;
+        control.mockReturnValueOnce(
+            new Promise<HostedServerStatus>((resolve) => {
+                finishPoll = resolve;
+            })
+        );
+        const visible = vi
+            .spyOn(document, 'hidden', 'get')
+            .mockReturnValue(false);
+        document.dispatchEvent(new Event('visibilitychange'));
+        visible.mockRestore();
+        const connected: HostedServerStatus = {
+            state: 'running',
+            mode: 'cloudflare',
+            endpoint: selected.origin,
+            configuration: selected,
+        };
+        control.mockResolvedValue(connected);
+        component.onBrowserSetup(connected);
+        finishPoll(previous);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(component.endpoint()).toBe(selected.origin);
+        expect(component.errorLabel()).toBe('');
+
+        connector.mockResolvedValue({
+            state: 'stopped',
+            secureStorage: true,
+            savedToken: true,
+        });
+        control.mockResolvedValue({
+            state: 'stopped',
+            configuration: selected,
+        });
+        await component.stop();
+        await vi.advanceTimersByTimeAsync(0);
+        component.toggleCloudflareAdvanced();
+        fixture.detectChanges();
+        expect(component.origin()).toBe(selected.origin);
+        expect(component.token()).toBe('');
+        await component.start();
+        expect(control).toHaveBeenCalledWith({
+            start: true,
+            configuration: selected,
+        });
+    });
+
+    it('drops the old Cloudflare draft if browser setup finished while Settings was closed', async () => {
+        component.selectMode('cloudflare');
+        component.origin.set('https://previous.example.test');
+        component.token.set('synthetic-old-token');
+        fixture.destroy();
+        control.mockResolvedValue({
+            state: 'running',
+            mode: 'cloudflare',
+            endpoint: origin,
+            configuration: tunnel,
+        } satisfies HostedServerStatus);
+        fixture = TestBed.createComponent(SettingsHostedServerComponent);
+        component = fixture.componentInstance;
+        await vi.advanceTimersByTimeAsync(0);
+        expect(component.origin()).toBe(origin);
+        expect(component.team()).toBe(tunnel.team);
+        expect(component.token()).toBe('');
+    });
+
     it('sets the certificate and key independently from the file pickers', () => {
         component.selectMode('https');
         fixture.detectChanges();
@@ -376,6 +458,42 @@ describe('hosted server settings', () => {
             connector.mock.calls.every(([command]) => command === 'status')
         ).toBe(true);
     });
+
+    it.each([false, true])(
+        'opens manual setup without a CLI and preserves saved managed settings (%s)',
+        async (saved) => {
+            if (saved)
+                setStatus({
+                    state: 'stopped',
+                    savedConfigurations: { cloudflare: tunnel },
+                });
+            component.connector.set({
+                state: 'unavailable',
+                savedToken: saved,
+                secureStorage: true,
+            });
+            window.electron = {
+                ...window.electron,
+                hostedCloudflareSetupControl: async () => ({
+                    stage: 'unavailable' as const,
+                }),
+            };
+            component.selectMode('cloudflare');
+            fixture.detectChanges();
+            await vi.advanceTimersByTimeAsync(0);
+            fixture.detectChanges();
+            expect(
+                root.querySelector(
+                    '[data-test-id="cloudflare-advanced-toggle"]'
+                )
+            ).toBeNull();
+            expect(
+                root.querySelector('[data-test-id="hosted-https-origin"]')
+            ).not.toBeNull();
+            expect(component.managed()).toBe(saved);
+            expect(component.origin()).toBe(saved ? tunnel.origin : '');
+        }
+    );
 
     it('guides first-time setup through protected Access and one scoped token, without changing existing settings', async () => {
         component.selectMode('cloudflare');
