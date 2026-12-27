@@ -81,9 +81,18 @@ test('pilot uses exact merge checkout, no write permissions, cache save or deplo
     );
     const serial = job.steps.findIndex((s) => s.run?.endsWith('2 serial'));
     const parallel = job.steps.findIndex((s) => s.run?.endsWith('2 parallel'));
-    assert.ok(serial > 0 && parallel === serial + 1);
+    assert.ok(parallel > 0 && serial === parallel + 1);
     assert.equal(job.steps[serial].env.IPTVNATOR_EXPERIMENTAL_E2E, '1');
     assert.equal(job.steps[parallel].env.IPTVNATOR_EXPERIMENTAL_E2E, '1');
     assert.equal(job.steps.at(-1).with['retention-days'], 1);
-    assert.doesNotMatch(job.steps.at(-1).with.path, /html|video|trace/);
+    assert.match(job.steps.at(-1).with.path, /failure-evidence\/\*\*/);
+    assert.doesNotMatch(
+        job.steps.at(-1).with.path,
+        /html|video|artifacts\/\*\*/
+    );
+    const collect = job.steps.find(
+        (s) => s.name === 'Collect bounded pilot failure diagnostics'
+    );
+    assert.equal(collect.if, 'always()');
+    assert.match(collect.run, /collect-pilot-failure-evidence\.mjs/);
 });
