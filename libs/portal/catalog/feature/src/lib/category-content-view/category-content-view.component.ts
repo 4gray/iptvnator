@@ -45,6 +45,7 @@ import {
 } from './catalog-sort-options';
 
 import { CatalogGenreBarComponent } from './catalog-genre-bar.component';
+import { CatalogLabelBarComponent } from './catalog-label-bar.component';
 import { createCatalogWatchFilter } from './catalog-watch-filter';
 import { createCatalogHideWatched } from './catalog-hide-watched';
 import { createCatalogItemSubtitle } from './catalog-item-subtitle';
@@ -69,6 +70,7 @@ interface CategoryContentItem {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         CatalogGenreBarComponent,
+        CatalogLabelBarComponent,
         GridListComponent,
         InfiniteScrollDirective,
         MatButtonModule,
@@ -220,6 +222,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             this.contentSortMode() ?? '',
             String(this.minRating() ?? ''),
             this.selectedGenre() ?? '',
+            `${this.catalog.labels?.language()}/${this.catalog.labels?.quality()}`,
             this.watchFilter.value() ?? '',
             this.hideWatched.active(),
         ].join('|');

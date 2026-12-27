@@ -12,6 +12,7 @@ import {
     CatalogGenreKey,
     catalogGenreLabelKey,
 } from '@iptvnator/portal/shared/util';
+import { moveChipFocus, scrollChipBar } from './catalog-chip-bar';
 
 /**
  * Horizontal genre bar above a movie or series grid (#2560): "All" and each
@@ -39,31 +40,9 @@ export class CatalogGenreBarComponent {
         this.selectedChange.emit(genre === this.selected() ? null : genre);
     }
 
-    protected onWheel(event: WheelEvent): void {
-        const bar = event.currentTarget as HTMLElement;
-        // A trackpad already scrolls sideways; at either end the page scrolls.
-        if (event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) {
-            return;
-        }
-        const before = bar.scrollLeft;
-        bar.scrollLeft += event.deltaY;
-        if (bar.scrollLeft !== before) event.preventDefault();
-    }
+    protected readonly onWheel = scrollChipBar;
 
     protected onKeydown(event: KeyboardEvent): void {
-        const step =
-            event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-        if (!step) return;
-        const chips = Array.from(
-            this.host.nativeElement.querySelectorAll<HTMLButtonElement>(
-                '.genre-chip'
-            )
-        );
-        const index = chips.indexOf(event.target as HTMLButtonElement);
-        const next = chips[index + step];
-        if (index < 0 || !next) return;
-        event.preventDefault();
-        next.focus();
-        next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        moveChipFocus(event, this.host.nativeElement, '.genre-chip');
     }
 }

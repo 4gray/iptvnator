@@ -1091,7 +1091,9 @@
                 "SPORTS_CHANNELS_HINT": "Sender werden über ihre Programm-ID zugeordnet, sodass du ein Spiel direkt starten kannst. Stalker-Sender werden noch nicht zugeordnet.",
                 "STALKER_CATALOG_RUNTIME_HINT": "Die Kopie wird in der Datenbank der Desktop-App gespeichert.",
                 "STALKER_SOURCE": "Eine Stalker-Quelle",
-                "STALKER_SOURCE_HINT": "Füge ein Stalker-Portal hinzu und starte die Kopie dann mit der Synchronisierungsschaltfläche in seiner Kopfzeile."
+                "STALKER_SOURCE_HINT": "Füge ein Stalker-Portal hinzu und starte die Kopie dann mit der Synchronisierungsschaltfläche in seiner Kopfzeile.",
+                "XTREAM_SOURCE": "Eine Xtream-Quelle",
+                "XTREAM_SOURCE_HINT": "Gelesen werden Filme und Serien von Xtream-Quellen. Stalker- und M3U-Quellen werden noch nicht unterstützt."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Spiele aus deinem TV-Programm, über alle Sender gebündelt: was live läuft, was eine Wiederholung ist und wo du es sehen kannst. Arbeitet nur mit dem TV-Programm, ohne Sportdienst.",
@@ -1102,7 +1104,10 @@
             "STALKER_CATALOG": "Lokale Kopie von Stalker-Katalogen",
             "STALKER_CATALOG_DESCRIPTION": "Fügt Stalker-Quellen eine Synchronisierungsschaltfläche hinzu. Damit lassen sich Filme und Serien einer Quelle auf diesem Gerät speichern, langsam und Seite für Seite, damit das Portal nicht überlastet wird. Sobald eine Kopie vollständig ist, kommen Film- und Serienlisten sowie die Suche aus ihr.",
             "SHOW_DETAILS": "Details anzeigen",
-            "HIDE_DETAILS": "Details ausblenden"
+            "HIDE_DETAILS": "Details ausblenden",
+            "CATALOG_LABELS": "Sprach- und Qualitätsangaben",
+            "CATALOG_LABELS_DESCRIPTION": "Liest Sprache, Untertitel und Bildqualität, die Xtream-Quellen in Titel und Kategorienamen schreiben. Ergänzt Filter über Filmen und Serien, zeigt die Sprachen auf jeder Karte und räumt die Titel auf. An der Quelle ändert sich nichts.",
+            "CATALOG_LABELS_NAV": "Sprachangaben"
         },
         "EXPLORE": {
             "TITLE": "Erkunden",
@@ -1112,6 +1117,13 @@
             "LINKS_COUNT": "{{count}} Verbindungen",
             "AVAILABLE_ONLY": "Nur Titel, die ich habe",
             "AVAILABLE_ONLY_DESCRIPTION": "Filme und Serien ausblenden, die keine deiner Quellen hat. Personen bleiben immer auf der Karte."
+        },
+        "CATALOG_LABELS": {
+            "DESCRIPTION": "Optionen für die Angaben in Filmen und Serien. Sie gelten sofort.",
+            "LANGUAGES": "Meine Sprachen",
+            "LANGUAGES_DESCRIPTION": "Sie stehen im Filter und auf den Karten vorn, in der Reihenfolge deiner Auswahl. Sind Versionen gruppiert, öffnet sich ein Film in der ersten davon, die es gibt.",
+            "CLEAN_TITLES": "Aufgeräumte Titel",
+            "CLEAN_TITLES_DESCRIPTION": "Zeigt den Titel auf Karten ohne Angaben zu Sprache, Qualität und Jahr. Die Suche findet weiterhin den Originaltitel."
         }
     },
     "SERVER_STORAGE": {
@@ -2138,6 +2150,17 @@
             "WAR": "Krieg",
             "MUSIC": "Musik",
             "WESTERN": "Western"
+        },
+        "LABELS": {
+            "BAR": "Sprachen und Qualität",
+            "ALL_LANGUAGES": "Alle Sprachen",
+            "NOT_STATED": "Nicht angegeben",
+            "MORE": "{{count}} weitere",
+            "MULTI": "Mehrere Sprachen",
+            "NORDIC": "Nordische Sprachen",
+            "INDIAN": "Indische Sprachen",
+            "SUBTITLED": "UT",
+            "SUBTITLES_IN": "Untertitel: {{language}}"
         }
     },
     "INFORMATION": "Information",

@@ -2,6 +2,11 @@ import { InjectionToken, Signal } from '@angular/core';
 import { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import type { CatalogGenreFacet, CatalogGenreKey } from './catalog-genres';
 import type {
+    CatalogCardLanguage,
+    CatalogLabelFacets,
+    CatalogQuality,
+} from './catalog-labels';
+import type {
     PortalWatchState,
     PortalWatchStateFilter,
 } from './portal-watch-state';
@@ -41,6 +46,27 @@ export interface PortalCatalogItemProgress {
     versionFormats?: readonly string[];
     /** The film's name when the row's own title names one format only. */
     title?: string;
+    /** Year the row's title stated, where `title` leaves it out. */
+    year?: number;
+    /** Languages of the copies behind the card, the viewer's own first. */
+    languages?: readonly CatalogCardLanguage[];
+}
+
+/**
+ * The lab "Language and quality labels": what titles and categories state,
+ * as filters above the grid.
+ */
+export interface PortalCatalogLabels {
+    /** Off: no chips and no labels on cards. */
+    readonly enabled: Signal<boolean>;
+    /** The viewer's own languages, the preferred one first. */
+    readonly ownLanguages: Signal<readonly string[]>;
+    readonly facets: Signal<CatalogLabelFacets>;
+    /** A language code, `LANGUAGE_NOT_STATED`, or null for every item. */
+    readonly language: Signal<string | null>;
+    readonly quality: Signal<CatalogQuality | null>;
+    setLanguage(language: string | null): void;
+    setQuality(quality: CatalogQuality | null): void;
 }
 
 /** Optional exclusion filter for server-paged catalogs; source totals stay raw. */
@@ -143,6 +169,8 @@ export interface PortalCatalogFacade<
     readonly genreFacets?: Signal<readonly CatalogGenreFacet[]>;
     readonly genreFilter?: Signal<CatalogGenreKey | null>;
     setGenreFilter?(genre: CatalogGenreKey | null): void;
+    /** Absent where the whole list is not in memory (Stalker). */
+    readonly labels?: PortalCatalogLabels;
     /** Optional Movies-only watch status filter. Null selects every movie. */
     readonly supportsWatchStateFilter?: boolean;
     readonly watchStateFilter?: Signal<PortalWatchStateFilter>;

@@ -21,6 +21,16 @@ export interface ExploreLabOptions {
     availableOnly: boolean;
 }
 
+export interface CatalogLabelsLabOptions {
+    /**
+     * "My languages" as the label reader names them, the preferred one
+     * first. Empty follows the app and audio language.
+     */
+    languages: string[];
+    /** Cards show the title without its language, quality and year tags. */
+    cleanTitles: boolean;
+}
+
 /**
  * The stored shape: `<id>: boolean` per lab plus `<id>Options` for a lab
  * with options. Flat on purpose, so settings written before the registry
@@ -38,6 +48,9 @@ export interface LabsSettings {
     stalkerCatalog: boolean;
     /** Xtream catch-up in the browser and self-hosted web version. */
     webCatchUp: boolean;
+    /** Languages and quality read from titles and categories (Xtream). */
+    catalogLabels: boolean;
+    catalogLabelsOptions: CatalogLabelsLabOptions;
 }
 
 /** Ids of the labs: the boolean keys of the stored shape. */
@@ -300,12 +313,69 @@ const WEB_CATCHUP_LAB: LabDefinition = {
     runtime: 'web',
 };
 
+const LANGUAGE_CODE = /^[a-z]{2,6}$/;
+
+function normalizeCatalogLabelsLabOptions(
+    value: unknown
+): CatalogLabelsLabOptions {
+    const options = isRecord(value) ? value : {};
+    const languages = options['languages'];
+    return {
+        languages: Array.isArray(languages)
+            ? languages.filter(
+                  (code, index): code is string =>
+                      typeof code === 'string' &&
+                      LANGUAGE_CODE.test(code) &&
+                      languages.indexOf(code) === index
+              )
+            : [],
+        cleanTitles: options['cleanTitles'] !== false,
+    };
+}
+
+/**
+ * Language and quality labels: reads what titles and category names of
+ * Xtream movies and series state, for filters above the grid and one line on
+ * the card (docs/architecture/labs.md, "The Language and quality labels lab").
+ */
+export const CATALOG_LABELS_LAB: LabDefinition<CatalogLabelsLabOptions> = {
+    id: 'catalogLabels',
+    icon: 'translate',
+    titleKey: 'SETTINGS.LABS.CATALOG_LABELS',
+    descriptionKey: 'SETTINGS.LABS.CATALOG_LABELS_DESCRIPTION',
+    optionsSection: 'labels',
+    optionsNavLabelKey: 'SETTINGS.LABS.CATALOG_LABELS_NAV',
+    requirements: [
+        {
+            check: 'xtream-source',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.XTREAM_SOURCE`,
+            hintKey: `${REQUIREMENTS}.XTREAM_SOURCE_HINT`,
+            link: '/workspace/sources',
+        },
+    ],
+    searchKeywords: [
+        'language',
+        'dub',
+        'audio',
+        'subtitles',
+        'quality',
+        '4k',
+        'filter',
+        'titles',
+        'xtream',
+    ],
+    defaultOptions: { languages: [], cleanTitles: true },
+    normalizeOptions: normalizeCatalogLabelsLabOptions,
+};
+
 /** Every lab, in the order the Labs page lists them. */
 export const LAB_DEFINITIONS: readonly LabDefinition[] = [
     EXPLORE_LAB,
     SPORTS_LAB,
     FOR_YOU_LAB,
     STALKER_CATALOG_LAB,
+    CATALOG_LABELS_LAB,
     WEB_CATCHUP_LAB,
 ];
 

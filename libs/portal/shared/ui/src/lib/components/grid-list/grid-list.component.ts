@@ -19,6 +19,7 @@ import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { EpgProgram, readProviderRating } from '@iptvnator/shared/interfaces';
 import { getProgramTimeMs } from '@iptvnator/ui/epg';
 import {
+    type CatalogCardLanguage,
     PortalWatchState,
     getXtreamCatchupDays,
     isXtreamCatchupAvailable,
@@ -29,6 +30,7 @@ import {
     ProgressCapsuleComponent,
     WatchedBadgeComponent,
 } from '@iptvnator/ui/components';
+import { CatalogCardLanguagesComponent } from '../catalog-card-languages/catalog-card-languages.component';
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { resolveGridYear } from './grid-card-year';
@@ -55,6 +57,8 @@ interface GridListItem {
     watchState?: PortalWatchState;
     versionCount?: number;
     versionFormats?: readonly string[];
+    /** Languages of the copies behind the card (Labs). */
+    languages?: readonly CatalogCardLanguage[];
     tv_archive?: number | string | null;
     tv_archive_duration?: number | string | null;
     /** One line under the title, e.g. a new title's category and day. */
@@ -105,6 +109,7 @@ function normalizeArtworkUrl(value: unknown): string | undefined {
     templateUrl: './grid-list.component.html',
     styleUrl: './grid-list.component.scss',
     imports: [
+        CatalogCardLanguagesComponent,
         DatePipe,
         TranslatePipe,
         StateViewComponent,

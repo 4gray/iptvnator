@@ -1,5 +1,8 @@
+import { computed, type Signal } from '@angular/core';
 import { foldSearchText } from '@iptvnator/shared/interfaces';
+import type { ContentType } from '../../xtream-state';
 import {
+    ParentSelectionStoreLike,
     XtreamCategorySortMode,
     XtreamSelectionItem,
 } from './with-selection.models';
@@ -135,9 +138,7 @@ const filterBySearchTerm = (
     });
 };
 
-export const buildCountMap = (
-    streams: XtreamSelectionItem[]
-): Map<number, number> => {
+const buildCountMap = (streams: XtreamSelectionItem[]): Map<number, number> => {
     const countMap = new Map<number, number>();
     for (const item of streams) {
         const catId = Number(item.category_id);
@@ -193,3 +194,16 @@ export function refineCatalogContent(
         ? sortByMode(filtered, sortMode, refinement.persistentCatalog)
         : filtered;
 }
+
+/**
+ * Items per category, one map per content type. Each recomputes only when
+ * its own streams change, so switching tabs never scans a whole catalog.
+ */
+export const createItemCounts = (
+    store: ParentSelectionStoreLike,
+    visibleLive: Signal<XtreamSelectionItem[]>
+): Record<ContentType, Signal<Map<number, number>>> => ({
+    live: computed(() => buildCountMap(visibleLive())),
+    vod: computed(() => buildCountMap(store.vodStreams?.() || [])),
+    series: computed(() => buildCountMap(store.serialStreams?.() || [])),
+});

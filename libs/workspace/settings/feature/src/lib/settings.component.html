@@ -165,6 +165,9 @@
                     @case ('explore') {
                         <app-settings-explore-section />
                     }
+                    @case ('labels') {
+                        <app-settings-catalog-labels-section />
+                    }
                     @case ('server') {
                         <app-settings-server-section />
                         @if (profilesState() === 'unsupported') {

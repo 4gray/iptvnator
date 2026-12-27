@@ -4,6 +4,7 @@ import {
     SETTINGS_PROFILES_STATE,
     SettingsStore,
 } from '@iptvnator/services';
+import { SettingsCatalogLabelsSectionComponent } from './settings-catalog-labels-section.component';
 import { SettingsExploreSectionComponent } from './settings-explore-section.component';
 import { SettingsLabsSectionComponent } from './settings-labs-section.component';
 import {
@@ -16,6 +17,7 @@ import type { SettingsSection } from './settings.models';
 export const SETTINGS_LAB_SECTIONS = [
     SettingsLabsSectionComponent,
     SettingsExploreSectionComponent,
+    SettingsCatalogLabelsSectionComponent,
 ] as const;
 
 /** Host capabilities that the settings page knows itself. */

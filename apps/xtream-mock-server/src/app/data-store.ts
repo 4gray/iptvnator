@@ -37,6 +37,7 @@ import {
     buildMarketingSeriesInfo,
     buildMarketingVodDetails,
 } from './generators/marketing.generator.js';
+import { withVodLabels } from './generators/vod-labels.js';
 import {
     versionBaseStream,
     withVersionVideo,
@@ -99,6 +100,9 @@ function generatePortalData(username: string, password: string): PortalData {
             ...marketingFixture,
             ...(scenario.vodVersionsFixture && {
                 vodStreams: withVodVersions(marketingFixture.vodStreams),
+            }),
+            ...(scenario.vodLabelsFixture && {
+                vodStreams: withVodLabels(marketingFixture.vodStreams),
             }),
         };
     }

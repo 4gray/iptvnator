@@ -268,8 +268,8 @@ describe('SettingsSearchService', () => {
         expect(entries).toContain('source-server');
         expect(entries).toContain('storage-usage');
         // The three Profiles rows stay out until profiles are available, and
-        // the two Explore option rows until that lab is on.
-        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 14);
+        // the option rows of Explore and the labels lab until each is on.
+        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 16);
     });
 
     it('offers the Explore options page only while that lab is on', () => {

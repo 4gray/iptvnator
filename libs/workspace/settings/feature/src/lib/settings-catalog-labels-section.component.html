@@ -1,0 +1,89 @@
+<section class="settings-group" id="labels">
+    <header class="settings-group__header">
+        <h1>{{ 'SETTINGS.LABS.CATALOG_LABELS' | translate }}</h1>
+        <p>{{ 'SETTINGS.CATALOG_LABELS.DESCRIPTION' | translate }}</p>
+    </header>
+
+    <section class="settings-section">
+        <div class="settings-card">
+            <div class="setting-item setting-item--full-control">
+                <app-lab-requirements [lab]="lab" />
+            </div>
+        </div>
+    </section>
+
+    <section class="settings-section">
+        <div class="settings-card">
+            <div class="setting-item" data-setting-id="labels-languages">
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.CATALOG_LABELS.LANGUAGES' | translate }}
+                    </div>
+                    <p>
+                        {{
+                            'SETTINGS.CATALOG_LABELS.LANGUAGES_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <app-field
+                        class="settings-select"
+                        labelHidden
+                        #languagesField="appField"
+                        [label]="
+                            'SETTINGS.CATALOG_LABELS.LANGUAGES' | translate
+                        "
+                    >
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                multiple
+                                data-test-id="labels-languages"
+                                [aria-labelledby]="languagesField.labelId"
+                                [value]="languages()"
+                                (selectionChange)="setLanguages($event.value)"
+                            >
+                                <mat-select-trigger>{{
+                                    languageNames()
+                                }}</mat-select-trigger>
+                                @for (
+                                    option of languageOptions();
+                                    track option.code
+                                ) {
+                                    <mat-option [value]="option.code">{{
+                                        option.name
+                                    }}</mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
+                </div>
+            </div>
+
+            <div class="setting-item" data-setting-id="labels-clean-titles">
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.CATALOG_LABELS.CLEAN_TITLES' | translate }}
+                    </div>
+                    <p>
+                        {{
+                            'SETTINGS.CATALOG_LABELS.CLEAN_TITLES_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        data-test-id="labels-clean-titles"
+                        [checked]="options().cleanTitles"
+                        [disabled]="facade.busy()"
+                        (change)="onToggleCleanTitles($event)"
+                        [aria-label]="
+                            'SETTINGS.CATALOG_LABELS.CLEAN_TITLES' | translate
+                        "
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+        </div>
+    </section>
+</section>

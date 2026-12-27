@@ -1091,7 +1091,9 @@
                 "SPORTS_CHANNELS_HINT": "频道通过节目单 ID 与节目单关联，因此可以直接从比赛开始观看。暂不匹配 Stalker 频道。",
                 "STALKER_CATALOG_RUNTIME_HINT": "副本保存在桌面应用的数据库中。",
                 "STALKER_SOURCE": "一个 Stalker 源",
-                "STALKER_SOURCE_HINT": "添加 Stalker 门户，然后用其标题栏中的同步按钮开始复制。"
+                "STALKER_SOURCE_HINT": "添加 Stalker 门户，然后用其标题栏中的同步按钮开始复制。",
+                "XTREAM_SOURCE": "一个 Xtream 源",
+                "XTREAM_SOURCE_HINT": "读取 Xtream 源的电影和剧集。暂不支持 Stalker 和 M3U 源。"
             },
             "SPORTS": "体育",
             "SPORTS_DESCRIPTION": "从您的节目单中找到的比赛，跨频道汇总：哪些是直播，哪些是重播，以及在哪里可以观看。仅依靠节目单工作，不需要体育数据服务。",
@@ -1102,7 +1104,10 @@
             "STALKER_CATALOG": "Stalker 目录本地副本",
             "STALKER_CATALOG_DESCRIPTION": "为 Stalker 源添加同步按钮。它可以把源的电影和剧集保存到此设备，缓慢地逐页进行，以免门户过载。副本完成后，电影和剧集列表以及搜索将从副本读取。",
             "SHOW_DETAILS": "显示详情",
-            "HIDE_DETAILS": "隐藏详情"
+            "HIDE_DETAILS": "隐藏详情",
+            "CATALOG_LABELS": "语言和画质标签",
+            "CATALOG_LABELS_DESCRIPTION": "读取 Xtream 源写在标题和分类名称里的语言、字幕和画质。在电影和剧集上方添加筛选，在每张卡片上显示语言，并整理标题。源本身不会有任何改动。",
+            "CATALOG_LABELS_NAV": "语言标签"
         },
         "EXPLORE": {
             "TITLE": "探索",
@@ -1112,6 +1117,13 @@
             "LINKS_COUNT": "{{count}} 个关联",
             "AVAILABLE_ONLY": "只显示我有的作品",
             "AVAILABLE_ONLY_DESCRIPTION": "隐藏所有来源中都没有的电影和剧集。人物始终保留在地图上。"
+        },
+        "CATALOG_LABELS": {
+            "DESCRIPTION": "电影和剧集中标签的选项，立即生效。",
+            "LANGUAGES": "我的语言",
+            "LANGUAGES_DESCRIPTION": "按你选择的顺序排在筛选和卡片的最前面。开启版本分组后，电影会以其中第一个可用的语言打开。",
+            "CLEAN_TITLES": "简洁标题",
+            "CLEAN_TITLES_DESCRIPTION": "卡片上的标题不显示语言、画质和年份。搜索仍能找到原始标题。"
         }
     },
     "SERVER_STORAGE": {
@@ -2138,6 +2150,17 @@
             "WAR": "战争",
             "MUSIC": "音乐",
             "WESTERN": "西部"
+        },
+        "LABELS": {
+            "BAR": "语言和画质",
+            "ALL_LANGUAGES": "所有语言",
+            "NOT_STATED": "未标明",
+            "MORE": "还有 {{count}} 种",
+            "MULTI": "多种语言",
+            "NORDIC": "北欧语言",
+            "INDIAN": "印度语言",
+            "SUBTITLED": "字幕",
+            "SUBTITLES_IN": "{{language}}字幕"
         }
     },
     "INFORMATION": "信息",

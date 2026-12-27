@@ -1,0 +1,48 @@
+@use './catalog-chip-bar' as chips;
+
+:host {
+    display: block;
+    min-width: 0;
+}
+
+.label-bar {
+    @include chips.bar;
+    align-items: center;
+}
+
+.label-chip {
+    @include chips.chip;
+
+    &--active {
+        @include chips.chip-active;
+    }
+
+    mat-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+    }
+}
+
+.label-chip__count {
+    @include chips.count;
+
+    .label-chip--active & {
+        color: inherit;
+        opacity: 0.8;
+    }
+}
+
+.label-bar__divider {
+    flex-shrink: 0;
+    width: 1px;
+    height: 16px;
+    margin-inline: var(--app-space-1);
+    background: var(--app-separator);
+}
+
+// Rendered in the menu overlay, inside this component's own template.
+.label-menu-count {
+    @include chips.count;
+    margin-inline-start: var(--app-space-2);
+}

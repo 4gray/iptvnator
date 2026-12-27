@@ -36,4 +36,20 @@ export const LABS_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         keywords: ['explore', 'available', 'library', 'catalog'],
         requires: ['lab-explore'],
     },
+    {
+        id: 'labels-languages',
+        section: 'labels',
+        labelKey: 'SETTINGS.CATALOG_LABELS.LANGUAGES',
+        descriptionKey: 'SETTINGS.CATALOG_LABELS.LANGUAGES_DESCRIPTION',
+        keywords: ['language', 'dub', 'audio', 'labels'],
+        requires: ['lab-catalogLabels'],
+    },
+    {
+        id: 'labels-clean-titles',
+        section: 'labels',
+        labelKey: 'SETTINGS.CATALOG_LABELS.CLEAN_TITLES',
+        descriptionKey: 'SETTINGS.CATALOG_LABELS.CLEAN_TITLES_DESCRIPTION',
+        keywords: ['title', 'name', 'tags', 'prefix'],
+        requires: ['lab-catalogLabels'],
+    },
 ];

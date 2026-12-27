@@ -156,6 +156,7 @@
         "pr:check": "node tools/skills/local-check.mjs node tools/coverage/check-before-pr.mjs",
         "check:local": "node tools/skills/local-check.mjs",
         "skills:validate": "node tools/skills/validate-repository-skills.mjs",
+        "labels:coverage": "tsx --tsconfig tsconfig.base.json tools/catalog-labels/coverage.ts",
         "release:artwork:dry-run": "tsx --tsconfig tsconfig.base.json tools/release/generate-marketing-artwork.ts --dry-run",
         "release:artwork:manifest": "tsx --tsconfig tsconfig.base.json tools/release/generate-marketing-artwork.ts --manifest",
         "release:artwork:generate": "tsx --tsconfig tsconfig.base.json tools/release/generate-marketing-artwork.ts --generate",

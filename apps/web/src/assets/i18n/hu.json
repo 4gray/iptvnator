@@ -1091,7 +1091,9 @@
                 "SPORTS_CHANNELS_HINT": "A csatornákat a műsorújság-azonosítójuk köti a műsorújsághoz, így a mérkőzésből indíthatod a nézést. A Stalker-csatornákat még nem párosítjuk.",
                 "STALKER_CATALOG_RUNTIME_HINT": "A másolat az asztali alkalmazás adatbázisában tárolódik.",
                 "STALKER_SOURCE": "Egy Stalker-forrás",
-                "STALKER_SOURCE_HINT": "Adj hozzá egy Stalker-portált, majd indítsd el a másolást a fejlécében lévő szinkronizálás gombbal."
+                "STALKER_SOURCE_HINT": "Adj hozzá egy Stalker-portált, majd indítsd el a másolást a fejlécében lévő szinkronizálás gombbal.",
+                "XTREAM_SOURCE": "Egy Xtream forrás",
+                "XTREAM_SOURCE_HINT": "Az Xtream források filmjeit és sorozatait olvassa. A Stalker és M3U forrásokat még nem támogatja."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "A műsorújságodban talált mérkőzések csatornákon átívelően csoportosítva: mi megy élőben, mi ismétlés, és hol nézheted meg. Csak a műsorújságból dolgozik, sportszolgáltatás nélkül.",
@@ -1102,7 +1104,10 @@
             "STALKER_CATALOG": "Stalker-katalógusok helyi másolata",
             "STALKER_CATALOG_DESCRIPTION": "Szinkronizálás gombot ad a Stalker-forrásokhoz. Ezzel a forrás filmjei és sorozatai erre az eszközre menthetők, lassan és oldalanként, hogy a portál ne legyen túlterhelve. Ha a másolat elkészült, a film- és sorozatlisták, valamint a keresés ebből töltődnek be.",
             "SHOW_DETAILS": "Részletek megjelenítése",
-            "HIDE_DETAILS": "Részletek elrejtése"
+            "HIDE_DETAILS": "Részletek elrejtése",
+            "CATALOG_LABELS": "Nyelv- és minőségcímkék",
+            "CATALOG_LABELS_DESCRIPTION": "Kiolvassa a nyelvet, a feliratot és a képminőséget, amelyet az Xtream források a címekbe és a kategórianevekbe írnak. Szűrőket ad a filmek és sorozatok fölé, minden kártyán megmutatja a nyelveket, és rendbe teszi a címeket. A forrásban semmi sem változik.",
+            "CATALOG_LABELS_NAV": "Nyelvcímkék"
         },
         "EXPLORE": {
             "TITLE": "Felfedezés",
@@ -1112,6 +1117,13 @@
             "LINKS_COUNT": "{{count}} kapcsolat",
             "AVAILABLE_ONLY": "Csak a meglévő címek",
             "AVAILABLE_ONLY_DESCRIPTION": "Elrejti azokat a filmeket és sorozatokat, amelyek egyik forrásodban sincsenek meg. Az emberek mindig a térképen maradnak."
+        },
+        "CATALOG_LABELS": {
+            "DESCRIPTION": "A Filmek és Sorozatok címkéinek beállításai. Azonnal érvényesek.",
+            "LANGUAGES": "Saját nyelveim",
+            "LANGUAGES_DESCRIPTION": "Ezek állnak elöl a szűrőben és a kártyákon, a kiválasztás sorrendjében. Csoportosított verzióknál a film az elsőn nyílik meg, amelyik elérhető.",
+            "CLEAN_TITLES": "Tiszta címek",
+            "CLEAN_TITLES_DESCRIPTION": "A kártyákon nyelv, minőség és év nélkül jelenik meg a cím. A keresés továbbra is megtalálja az eredeti címet."
         }
     },
     "SERVER_STORAGE": {
@@ -2138,6 +2150,17 @@
             "WAR": "Háborús",
             "MUSIC": "Zenei",
             "WESTERN": "Western"
+        },
+        "LABELS": {
+            "BAR": "Nyelvek és minőség",
+            "ALL_LANGUAGES": "Minden nyelv",
+            "NOT_STATED": "Nincs megadva",
+            "MORE": "Még {{count}}",
+            "MULTI": "Több nyelv",
+            "NORDIC": "Északi nyelvek",
+            "INDIAN": "Indiai nyelvek",
+            "SUBTITLED": "felirat",
+            "SUBTITLES_IN": "Felirat: {{language}}"
         }
     },
     "INFORMATION": "Információk",

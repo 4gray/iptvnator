@@ -2,6 +2,7 @@ import {
     normalizeTitleKeys,
     releaseTagYear,
 } from '@iptvnator/shared/interfaces';
+import { AMBIGUOUS_TAGS, LANGUAGE_TAGS } from '@iptvnator/portal/shared/util';
 import {
     audioMarks,
     BRACKETS,
@@ -49,7 +50,8 @@ function posterName(url: unknown): string {
 export function catalogVersionKey(
     rawTitle: string,
     posterUrl: unknown,
-    category: CategoryVersionTag
+    category: CategoryVersionTag,
+    acrossLanguages = false
 ): CatalogVersionKey {
     const title = rawTitle.replace(EXTRA_SUBTITLES, ' ');
     // The movie page finds the versions by this name (`findTitleSources`), so
@@ -76,6 +78,27 @@ export function catalogVersionKey(
         !own || category.language.startsWith(`${own}-`)
             ? category.language
             : own;
+    if (acrossLanguages) {
+        // Dubbed, subtitled and tagged copies are one film; words that name
+        // no language ("Extended") still tell releases apart.
+        return {
+            key: [
+                base,
+                namesLanguage(trailing) ? '' : trailing,
+                bracketWords(title)
+                    .filter(
+                        (word) =>
+                            !namesLanguage(plainTag(word)) &&
+                            !SUBTITLE_MARKS.has(word.toLowerCase()) &&
+                            !SUBTITLE_MARKS.has(`[${word}]`.toLowerCase())
+                    )
+                    .join(' ')
+                    .toLowerCase(),
+            ].join('|'),
+            year,
+            poster,
+        };
+    }
     return {
         key: [
             base,
@@ -95,6 +118,10 @@ export function catalogVersionKey(
     };
 }
 
+function namesLanguage(tag: string): boolean {
+    return LANGUAGE_TAGS.has(tag) || AMBIGUOUS_TAGS.has(tag);
+}
+
 /**
  * Splits rows into films, each film's rows in the given order. Films keep
  * the order of their first row, so the first page of a list stays the first
@@ -102,7 +129,8 @@ export function catalogVersionKey(
  */
 export function groupCatalogVersions<T>(
     rows: readonly T[],
-    keyOf: (row: T) => CatalogVersionKey
+    keyOf: (row: T) => CatalogVersionKey,
+    maxVersions = MAX_VERSIONS
 ): T[][] {
     const candidates = new Map<string, T[]>();
     for (const row of rows) {
@@ -119,7 +147,7 @@ export function groupCatalogVersions<T>(
     for (const same of candidates.values()) {
         if (same.length > 1) {
             for (const film of splitByEvidence(same, keyOf)) {
-                if (film.length > 1 && film.length <= MAX_VERSIONS) {
+                if (film.length > 1 && film.length <= maxVersions) {
                     film.forEach((row) => filmOf.set(row, film));
                 }
             }

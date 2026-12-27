@@ -25,6 +25,9 @@ export type CatalogVersions = ReadonlyMap<
     readonly XtreamSelectionItem[]
 >;
 
+/** A film in many languages is no placeholder name yet. */
+const MAX_COPIES_ACROSS_LANGUAGES = 48;
+
 const NO_VERSIONS: CatalogVersions = new Map();
 
 /** The switch "Group versions" of the movie catalog (#2577). */
@@ -60,7 +63,9 @@ export function createCatalogVersionsState(
     refined: Signal<XtreamSelectionItem[]>,
     groupVersions: Signal<boolean>,
     contentType: Signal<ContentType>,
-    categories: () => XtreamSelectionCategory[]
+    categories: () => XtreamSelectionCategory[],
+    /** One card for the copies in every language, not a card for each. */
+    acrossLanguages: Signal<boolean>
 ) {
     const enabled = computed(() => groupVersions() && contentType() === 'vod');
     const categoryTags = computed(
@@ -76,6 +81,7 @@ export function createCatalogVersionsState(
     // search, sort or category change reuses them. New tags start afresh.
     const keyOf = computed(() => {
         const tags = categoryTags();
+        const across = acrossLanguages();
         const keys = new WeakMap<XtreamSelectionItem, CatalogVersionKey>();
         return (item: XtreamSelectionItem): CatalogVersionKey => {
             let key = keys.get(item);
@@ -84,34 +90,38 @@ export function createCatalogVersionsState(
                     String(item.title ?? item.name ?? ''),
                     item['poster_url'] ?? item['stream_icon'],
                     tags.get(Number(item.category_id)) ??
-                        categoryVersionTag(null)
+                        categoryVersionTag(null),
+                    across
                 );
                 keys.set(item, key);
             }
             return key;
         };
     });
+    const limit = () =>
+        acrossLanguages() ? MAX_COPIES_ACROSS_LANGUAGES : undefined;
     const films = computed(() =>
-        enabled() ? groupCatalogVersions(refined(), keyOf()) : null
+        enabled() ? groupCatalogVersions(refined(), keyOf(), limit()) : null
     );
 
     const grouped = computed(() => toCards(films(), refined()));
     return {
-        cards: computed(() => grouped().cards),
-        versions: computed(() => grouped().versions),
+        grouped,
         /** The same for rows read ahead of the list. */
         cardsOf: computed(
             () =>
                 (rows: readonly XtreamSelectionItem[]): CatalogCards =>
                     toCards(
-                        enabled() ? groupCatalogVersions(rows, keyOf()) : null,
+                        enabled()
+                            ? groupCatalogVersions(rows, keyOf(), limit())
+                            : null,
                         rows as XtreamSelectionItem[]
                     )
         ),
     };
 }
 
-interface CatalogCards {
+export interface CatalogCards {
     readonly cards: XtreamSelectionItem[];
     readonly versions: CatalogVersions;
 }
@@ -143,6 +153,6 @@ function withEveryGenre([first, ...others]: XtreamSelectionItem[]) {
         : { ...first, genre: [...genres].join(', ') };
 }
 
-function catalogItemId(item: XtreamSelectionItem): number {
+export function catalogItemId(item: XtreamSelectionItem): number {
     return Number(item.xtream_id ?? item.stream_id);
 }

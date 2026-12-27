@@ -38,6 +38,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { CategoryContentViewComponent } from './category-content-view.component';
 import { CatalogGenreBarComponent } from './catalog-genre-bar.component';
+import { CatalogLabelBarComponent } from './catalog-label-bar.component';
 import { registerGenreBarCases } from './testing/category-genre-bar.cases';
 import { registerHideWatchedCases } from './testing/category-hide-watched.cases';
 import { registerInfiniteScrollSnapshotCases } from '../../../testing/category-infinite-scroll-snapshot.cases';
@@ -249,6 +250,7 @@ describe('CategoryContentViewComponent', () => {
                         NgComponentOutlet,
                         InfiniteScrollDirective,
                         CatalogGenreBarComponent,
+                        CatalogLabelBarComponent,
                         MockGridListComponent,
                         StateViewComponent,
                         MatIcon,

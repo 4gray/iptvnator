@@ -1091,7 +1091,9 @@
                 "SPORTS_CHANNELS_HINT": "I canali vengono collegati alla guida tramite il loro ID, così puoi avviare la visione da una partita. I canali Stalker non vengono ancora collegati.",
                 "STALKER_CATALOG_RUNTIME_HINT": "La copia è salvata nel database dell'app desktop.",
                 "STALKER_SOURCE": "Una sorgente Stalker",
-                "STALKER_SOURCE_HINT": "Aggiungi un portale Stalker, poi avvia la copia con il pulsante di sincronizzazione nella sua intestazione."
+                "STALKER_SOURCE_HINT": "Aggiungi un portale Stalker, poi avvia la copia con il pulsante di sincronizzazione nella sua intestazione.",
+                "XTREAM_SOURCE": "Una sorgente Xtream",
+                "XTREAM_SOURCE_HINT": "Vengono letti film e serie delle sorgenti Xtream. Le sorgenti Stalker e M3U non sono ancora supportate."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Le partite trovate nella tua guida TV, raggruppate per canali: cosa è in diretta, cosa è una replica e dove puoi guardarlo. Funziona con la sola guida, senza un servizio sportivo.",
@@ -1102,7 +1104,10 @@
             "STALKER_CATALOG": "Copia locale dei cataloghi Stalker",
             "STALKER_CATALOG_DESCRIPTION": "Aggiunge un pulsante di sincronizzazione alle sorgenti Stalker. Consente di salvare film e serie di una sorgente su questo dispositivo, lentamente e una pagina alla volta, per non sovraccaricare il portale. Quando una copia è completa, gli elenchi di film e serie e la ricerca vengono letti da essa.",
             "SHOW_DETAILS": "Mostra dettagli",
-            "HIDE_DETAILS": "Nascondi dettagli"
+            "HIDE_DETAILS": "Nascondi dettagli",
+            "CATALOG_LABELS": "Etichette di lingua e qualità",
+            "CATALOG_LABELS_DESCRIPTION": "Legge la lingua, i sottotitoli e la qualità video che le sorgenti Xtream scrivono nei titoli e nei nomi delle categorie. Aggiunge filtri sopra film e serie, mostra le lingue su ogni scheda e ripulisce i titoli. Nella sorgente non cambia nulla.",
+            "CATALOG_LABELS_NAV": "Etichette di lingua"
         },
         "EXPLORE": {
             "TITLE": "Esplora",
@@ -1112,6 +1117,13 @@
             "LINKS_COUNT": "{{count}} collegamenti",
             "AVAILABLE_ONLY": "Solo i titoli che ho",
             "AVAILABLE_ONLY_DESCRIPTION": "Nascondi film e serie che nessuna delle tue fonti ha. Le persone restano sempre sulla mappa."
+        },
+        "CATALOG_LABELS": {
+            "DESCRIPTION": "Opzioni per le etichette in Film e Serie. Si applicano subito.",
+            "LANGUAGES": "Le mie lingue",
+            "LANGUAGES_DESCRIPTION": "Vengono per prime nel filtro e sulle schede, nell'ordine in cui le scegli. Con le versioni raggruppate, un film si apre nella prima disponibile.",
+            "CLEAN_TITLES": "Titoli puliti",
+            "CLEAN_TITLES_DESCRIPTION": "Mostra il titolo sulle schede senza lingua, qualità e anno. La ricerca trova ancora il titolo originale."
         }
     },
     "SERVER_STORAGE": {
@@ -2138,6 +2150,17 @@
             "WAR": "Guerra",
             "MUSIC": "Musica",
             "WESTERN": "Western"
+        },
+        "LABELS": {
+            "BAR": "Lingue e qualità",
+            "ALL_LANGUAGES": "Tutte le lingue",
+            "NOT_STATED": "Non indicata",
+            "MORE": "Altre {{count}}",
+            "MULTI": "Più lingue",
+            "NORDIC": "Lingue nordiche",
+            "INDIAN": "Lingue indiane",
+            "SUBTITLED": "sott.",
+            "SUBTITLES_IN": "Sottotitoli: {{language}}"
         }
     },
     "INFORMATION": "Informazioni",

@@ -1091,7 +1091,9 @@
                 "SPORTS_CHANNELS_HINT": "Les chaînes sont reliées au guide par leur identifiant, ce qui permet de lancer un match directement. Les chaînes Stalker ne sont pas encore reliées.",
                 "STALKER_CATALOG_RUNTIME_HINT": "La copie est enregistrée dans la base de données de l'application de bureau.",
                 "STALKER_SOURCE": "Une source Stalker",
-                "STALKER_SOURCE_HINT": "Ajoutez un portail Stalker, puis lancez la copie avec le bouton de synchronisation dans son en-tête."
+                "STALKER_SOURCE_HINT": "Ajoutez un portail Stalker, puis lancez la copie avec le bouton de synchronisation dans son en-tête.",
+                "XTREAM_SOURCE": "Une source Xtream",
+                "XTREAM_SOURCE_HINT": "Les films et séries des sources Xtream sont lus. Les sources Stalker et M3U ne sont pas encore prises en charge."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Les matchs trouvés dans votre guide TV, regroupés par chaînes : ce qui est en direct, ce qui est une rediffusion et où le regarder. Fonctionne avec le guide seul, sans service sportif.",
@@ -1102,7 +1104,10 @@
             "STALKER_CATALOG": "Copie locale des catalogues Stalker",
             "STALKER_CATALOG_DESCRIPTION": "Ajoute un bouton de synchronisation aux sources Stalker. Il permet d'enregistrer les films et séries d'une source sur cet appareil, lentement et page par page, pour ne pas surcharger le portail. Une fois la copie terminée, les listes de films et de séries et la recherche sont lues depuis celle-ci.",
             "SHOW_DETAILS": "Afficher les détails",
-            "HIDE_DETAILS": "Masquer les détails"
+            "HIDE_DETAILS": "Masquer les détails",
+            "CATALOG_LABELS": "Repères de langue et de qualité",
+            "CATALOG_LABELS_DESCRIPTION": "Lit la langue, les sous-titres et la qualité d'image que les sources Xtream écrivent dans les titres et les noms de catégories. Ajoute des filtres au-dessus des films et séries, affiche les langues sur chaque carte et nettoie les titres. Rien ne change dans la source.",
+            "CATALOG_LABELS_NAV": "Repères de langue"
         },
         "EXPLORE": {
             "TITLE": "Explorer",
@@ -1112,6 +1117,13 @@
             "LINKS_COUNT": "{{count}} liens",
             "AVAILABLE_ONLY": "Seulement mes titres",
             "AVAILABLE_ONLY_DESCRIPTION": "Masquer les films et séries qu’aucune de vos sources ne propose. Les personnes restent toujours sur la carte."
+        },
+        "CATALOG_LABELS": {
+            "DESCRIPTION": "Options des repères dans Films et Séries. Elles s'appliquent aussitôt.",
+            "LANGUAGES": "Mes langues",
+            "LANGUAGES_DESCRIPTION": "Elles passent en premier dans le filtre et sur les cartes, dans l'ordre où vous les choisissez. Si les versions sont regroupées, un film s'ouvre dans la première qu'il propose.",
+            "CLEAN_TITLES": "Titres épurés",
+            "CLEAN_TITLES_DESCRIPTION": "Affiche le titre sur les cartes sans langue, qualité ni année. La recherche trouve toujours le titre d'origine."
         }
     },
     "SERVER_STORAGE": {
@@ -2138,6 +2150,17 @@
             "WAR": "Guerre",
             "MUSIC": "Musique",
             "WESTERN": "Western"
+        },
+        "LABELS": {
+            "BAR": "Langues et qualité",
+            "ALL_LANGUAGES": "Toutes les langues",
+            "NOT_STATED": "Non précisée",
+            "MORE": "{{count}} de plus",
+            "MULTI": "Plusieurs langues",
+            "NORDIC": "Langues nordiques",
+            "INDIAN": "Langues indiennes",
+            "SUBTITLED": "ST",
+            "SUBTITLES_IN": "Sous-titres : {{language}}"
         }
     },
     "INFORMATION": "Information",

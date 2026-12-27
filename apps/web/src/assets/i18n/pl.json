@@ -1091,7 +1091,9 @@
                 "SPORTS_CHANNELS_HINT": "Kanały są łączone z programem TV po identyfikatorze, więc mecz można włączyć prosto z listy. Kanały Stalker nie są jeszcze dopasowywane.",
                 "STALKER_CATALOG_RUNTIME_HINT": "Kopia jest przechowywana w bazie danych aplikacji na komputer.",
                 "STALKER_SOURCE": "Źródło Stalker",
-                "STALKER_SOURCE_HINT": "Dodaj portal Stalker, a następnie uruchom kopiowanie przyciskiem synchronizacji w jego nagłówku."
+                "STALKER_SOURCE_HINT": "Dodaj portal Stalker, a następnie uruchom kopiowanie przyciskiem synchronizacji w jego nagłówku.",
+                "XTREAM_SOURCE": "Źródło Xtream",
+                "XTREAM_SOURCE_HINT": "Odczytywane są filmy i seriale ze źródeł Xtream. Źródła Stalker i M3U nie są jeszcze obsługiwane."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Mecze znalezione w Twoim programie TV, zebrane z różnych kanałów: co jest na żywo, co jest powtórką i gdzie można to obejrzeć. Działa na samym programie TV, bez serwisu sportowego.",
@@ -1102,7 +1104,10 @@
             "STALKER_CATALOG": "Lokalna kopia katalogów Stalker",
             "STALKER_CATALOG_DESCRIPTION": "Dodaje do źródeł Stalker przycisk synchronizacji. Pozwala zapisać filmy i seriale źródła na tym urządzeniu, powoli i strona po stronie, aby nie przeciążać portalu. Gdy kopia jest gotowa, listy filmów i seriali oraz wyszukiwanie są wczytywane z niej.",
             "SHOW_DETAILS": "Pokaż szczegóły",
-            "HIDE_DETAILS": "Ukryj szczegóły"
+            "HIDE_DETAILS": "Ukryj szczegóły",
+            "CATALOG_LABELS": "Etykiety języka i jakości",
+            "CATALOG_LABELS_DESCRIPTION": "Odczytuje język, napisy i jakość obrazu, które źródła Xtream wpisują w tytuły i nazwy kategorii. Dodaje filtry nad filmami i serialami, pokazuje języki na kartach i porządkuje tytuły. W samym źródle nic się nie zmienia.",
+            "CATALOG_LABELS_NAV": "Etykiety języka"
         },
         "EXPLORE": {
             "TITLE": "Odkrywaj",
@@ -1112,6 +1117,13 @@
             "LINKS_COUNT": "Powiązania: {{count}}",
             "AVAILABLE_ONLY": "Tylko tytuły, które mam",
             "AVAILABLE_ONLY_DESCRIPTION": "Ukryj filmy i seriale, których nie ma żadne z twoich źródeł. Ludzie zawsze zostają na mapie."
+        },
+        "CATALOG_LABELS": {
+            "DESCRIPTION": "Opcje etykiet w Filmach i Serialach. Działają od razu.",
+            "LANGUAGES": "Moje języki",
+            "LANGUAGES_DESCRIPTION": "Są pierwsze w filtrze i na kartach, w kolejności wyboru. Gdy wersje są zgrupowane, film otwiera się w pierwszym dostępnym z nich.",
+            "CLEAN_TITLES": "Czyste tytuły",
+            "CLEAN_TITLES_DESCRIPTION": "Pokazuje tytuł na kartach bez języka, jakości i roku. Wyszukiwanie nadal znajduje oryginalny tytuł."
         }
     },
     "SERVER_STORAGE": {
@@ -2138,6 +2150,17 @@
             "WAR": "Wojenny",
             "MUSIC": "Muzyczny",
             "WESTERN": "Western"
+        },
+        "LABELS": {
+            "BAR": "Języki i jakość",
+            "ALL_LANGUAGES": "Wszystkie języki",
+            "NOT_STATED": "Nie podano",
+            "MORE": "Jeszcze {{count}}",
+            "MULTI": "Wiele języków",
+            "NORDIC": "Języki nordyckie",
+            "INDIAN": "Języki indyjskie",
+            "SUBTITLED": "nap.",
+            "SUBTITLES_IN": "Napisy: {{language}}"
         }
     },
     "INFORMATION": "Informacje",

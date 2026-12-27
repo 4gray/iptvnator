@@ -7,6 +7,7 @@ import {
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
 import { SettingsStore } from '@iptvnator/services';
 import { XtreamPlaylistData } from '@iptvnator/portal/xtream/data-access';
+import type { LabsSettings } from '@iptvnator/shared/interfaces';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { XtreamCatalogFacadeService } from './xtream-catalog-facade.service';
 import { XtreamCatalogSortOverride } from './xtream-catalog-sort-override';
@@ -47,6 +48,7 @@ describe('XtreamCatalogFacadeService', () => {
     const catalogHeadItems = signal<Record<string, unknown>[] | null>(null);
     const groupVersions = signal(false);
     const groupMovieVersions = signal(false);
+    const labs = signal<Partial<LabsSettings>>({});
     const catalogVersions = signal(
         new Map<number, Record<string, unknown>[]>()
     );
@@ -77,6 +79,36 @@ describe('XtreamCatalogFacadeService', () => {
             versions: new Map([[9, rows]]),
         })),
         setGroupVersions: jest.fn((value: boolean) => groupVersions.set(value)),
+        setCatalogLabels: jest.fn(),
+        setLanguageFilter: jest.fn(),
+        setQualityFilter: jest.fn(),
+        catalogLabelFacets: signal({
+            languages: [],
+            notStated: 0,
+            qualities: [],
+        }),
+        activeLanguage: signal<string | null>(null),
+        activeQuality: signal(null),
+        catalogLabelsOf: signal((item: Record<string, unknown>) =>
+            item['xtream_id'] === 1
+                ? [
+                      {
+                          language: 'de',
+                          subtitles: null,
+                          quality: '4K',
+                          title: 'Night Ferry',
+                          year: 2021,
+                      },
+                      {
+                          language: 'fr',
+                          subtitles: null,
+                          quality: null,
+                          title: 'Night Ferry',
+                          year: 2021,
+                      },
+                  ]
+                : []
+        ),
         selectItemsFromSelectedCategory: selectedCategoryItems,
         selectedItem,
         hasMoreContent,
@@ -115,6 +147,7 @@ describe('XtreamCatalogFacadeService', () => {
     beforeEach(() => {
         localStorage.removeItem('xtream-category-sort-mode');
         groupMovieVersions.set(false);
+        labs.set({});
         groupVersions.set(false);
         catalogVersions.set(new Map());
         contentType.set('vod');
@@ -158,7 +191,14 @@ describe('XtreamCatalogFacadeService', () => {
                     useValue: xtreamStore,
                 },
                 { provide: VodSourceDiscoveryService, useValue: discovery },
-                { provide: SettingsStore, useValue: { groupMovieVersions } },
+                {
+                    provide: SettingsStore,
+                    useValue: {
+                        groupMovieVersions,
+                        language: signal('en'),
+                        resolvedLabs: labs,
+                    },
+                },
             ],
         });
 
@@ -588,6 +628,63 @@ describe('XtreamCatalogFacadeService', () => {
 
             progressOfSecond(0);
             expect(service.selectItem(versions[0])).toEqual(['11', '1']);
+        });
+    });
+
+    describe('language and quality labels', () => {
+        const switchOn = (cleanTitles: boolean) => {
+            labs.set({
+                catalogLabels: true,
+                catalogLabelsOptions: { languages: ['fr'], cleanTitles },
+            });
+            TestBed.tick();
+        };
+
+        it('adds nothing to a card while the lab is off', () => {
+            TestBed.tick();
+            expect(xtreamStore.setCatalogLabels).toHaveBeenLastCalledWith(null);
+            expect(service.labels.enabled()).toBe(false);
+            expect(
+                service.getItemProgress({ xtream_id: 1 })
+            ).not.toHaveProperty('languages');
+        });
+
+        it('names the languages, the formats and the clean title', () => {
+            switchOn(true);
+            expect(xtreamStore.setCatalogLabels).toHaveBeenLastCalledWith([
+                'fr',
+            ]);
+            expect(
+                service.getItemProgress({ xtream_id: 1, title: 'DE - X' })
+            ).toMatchObject({
+                title: 'Night Ferry',
+                year: 2021,
+                versionFormats: ['4K'],
+                languages: [
+                    { code: 'fr', preferred: true },
+                    { code: 'de', preferred: false },
+                ],
+            });
+        });
+
+        it('names only the formats of the chosen language', () => {
+            switchOn(true);
+            xtreamStore.activeLanguage.set('fr');
+            expect(
+                service.getItemProgress({ xtream_id: 1 }).versionFormats
+            ).toEqual([]);
+            xtreamStore.activeLanguage.set('de');
+            expect(
+                service.getItemProgress({ xtream_id: 1 }).versionFormats
+            ).toEqual(['4K']);
+        });
+
+        it('keeps the title of the source when asked to', () => {
+            switchOn(false);
+            const card = service.getItemProgress({ xtream_id: 1 });
+            expect(card).not.toHaveProperty('title');
+            expect(card).not.toHaveProperty('year');
+            expect(card.languages).toHaveLength(2);
         });
     });
 });

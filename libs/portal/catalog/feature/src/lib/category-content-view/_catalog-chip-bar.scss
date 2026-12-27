@@ -1,0 +1,44 @@
+@use '../../../../../../ui/styles/app-controls' as controls;
+
+// One row that scrolls sideways; the grid below keeps the vertical scroll.
+@mixin bar {
+    display: flex;
+    gap: var(--app-space-1-5);
+    overflow-x: auto;
+    padding: var(--app-space-2) var(--app-space-5) var(--app-space-1);
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+
+    @media (max-width: 768px) {
+        padding-inline: var(--app-space-4);
+    }
+}
+
+@mixin chip {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    white-space: nowrap;
+    cursor: pointer;
+    @include controls.native-secondary-button(sm);
+    border-radius: 999px;
+}
+
+// The chosen chip takes the selection blue, like a chosen filter.
+@mixin chip-active {
+    &,
+    &:hover:not([disabled]),
+    &:focus-visible {
+        background: var(--app-selection-color);
+        color: var(--app-selection-on-color);
+    }
+}
+
+@mixin count {
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+    font-variant-numeric: tabular-nums;
+}

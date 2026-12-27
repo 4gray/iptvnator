@@ -146,6 +146,14 @@ export const LAB_REQUIREMENT_CHECKS: Readonly<
                 ? 'ok'
                 : 'missing';
     },
+    /** Only Xtream catalogs are read as a whole, which the labels need. */
+    'xtream-source': () => {
+        const playlists = inject(Store).selectSignal(selectAllPlaylistsMeta);
+        return () =>
+            (playlists() ?? []).some((playlist) => !!playlist.serverUrl)
+                ? 'ok'
+                : 'missing';
+    },
     /** At least one movie or series was watched. */
     history: () => {
         const watched = signal(false);

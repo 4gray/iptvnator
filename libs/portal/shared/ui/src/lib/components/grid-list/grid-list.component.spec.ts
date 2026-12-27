@@ -2,8 +2,9 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { MatTooltip } from '@angular/material/tooltip';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
+import { EMPTY } from 'rxjs';
 import { SettingsStore } from '@iptvnator/services';
 import {
     formatGridRating,
@@ -61,6 +62,16 @@ describe('GridListComponent', () => {
     beforeEach(async () => {
         await TestBed.configureTestingModule({
             imports: [GridListComponent],
+            providers: [
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        currentLang: 'en',
+                        instant: (key: string) => key,
+                        onLangChange: EMPTY,
+                    },
+                },
+            ],
         })
             .overrideComponent(GridListComponent, {
                 remove: { imports: [TranslatePipe] },
@@ -377,6 +388,38 @@ describe('GridListComponent', () => {
         expect(texts('grid-meta')).toEqual(['4K · HD', '4K']);
         // Only where the formats do not account for every version.
         expect(texts('grid-versions-badge')).toHaveLength(1);
+    });
+
+    it('names the languages behind a card below its title', () => {
+        fixture.componentRef.setInput('items', [
+            {
+                title: 'Red Harbor',
+                languages: [
+                    { code: 'de', subtitles: false, preferred: true },
+                    { code: 'ar', subtitles: true, preferred: false },
+                    { code: 'fr', subtitles: false, preferred: false },
+                ],
+            },
+            { title: 'Blue River', languages: [] },
+        ]);
+        fixture.componentRef.setInput('type', 'vod');
+        fixture.detectChanges();
+
+        const lines = fixture.debugElement.queryAll(
+            By.css('[data-test-id="grid-languages"] .languages')
+        );
+        expect(lines).toHaveLength(1);
+        expect(
+            Array.from<HTMLElement>(lines[0].nativeElement.children).map(
+                (part) => [part.textContent, part.className]
+            )
+        ).toEqual([
+            ['DE', 'own'],
+            ['AR (PORTALS.LABELS.SUBTITLED)', ''],
+            ['+1', 'rest'],
+            // Takes the place of the second code on a narrow card
+            ['+2', 'rest rest--narrow'],
+        ]);
     });
 
     it('hides the catch-up badge for live cards without a playable archive', () => {

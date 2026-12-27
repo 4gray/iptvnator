@@ -1091,7 +1091,9 @@
                 "SPORTS_CHANNELS_HINT": "Os canais são ligados ao guia pelo ID, então você pode começar a assistir a partir de um jogo. Os canais Stalker ainda não são ligados.",
                 "STALKER_CATALOG_RUNTIME_HINT": "A cópia fica armazenada no banco de dados do aplicativo para computador.",
                 "STALKER_SOURCE": "Uma fonte Stalker",
-                "STALKER_SOURCE_HINT": "Adicione um portal Stalker e depois inicie a cópia com o botão de sincronização no cabeçalho dele."
+                "STALKER_SOURCE_HINT": "Adicione um portal Stalker e depois inicie a cópia com o botão de sincronização no cabeçalho dele.",
+                "XTREAM_SOURCE": "Uma fonte Xtream",
+                "XTREAM_SOURCE_HINT": "São lidos os filmes e séries de fontes Xtream. As fontes Stalker e M3U ainda não estão incluídas."
             },
             "SPORTS": "Esportes",
             "SPORTS_DESCRIPTION": "Jogos encontrados no seu guia de TV, agrupados por canais: o que está ao vivo, o que é reprise e onde você pode assistir. Funciona só com o guia, sem serviço esportivo.",
@@ -1102,7 +1104,10 @@
             "STALKER_CATALOG": "Cópia local dos catálogos Stalker",
             "STALKER_CATALOG_DESCRIPTION": "Adiciona um botão de sincronização às fontes Stalker. Ele permite salvar os filmes e séries de uma fonte neste dispositivo, devagar e uma página por vez, para não sobrecarregar o portal. Quando a cópia está completa, as listas de filmes e séries e a busca são lidas dela.",
             "SHOW_DETAILS": "Mostrar detalhes",
-            "HIDE_DETAILS": "Ocultar detalhes"
+            "HIDE_DETAILS": "Ocultar detalhes",
+            "CATALOG_LABELS": "Etiquetas de idioma e qualidade",
+            "CATALOG_LABELS_DESCRIPTION": "Lê o idioma, as legendas e a qualidade de imagem que as fontes Xtream escrevem nos títulos e nas categorias. Adiciona filtros acima de filmes e séries, mostra os idiomas em cada cartão e limpa os títulos. Nada muda na fonte.",
+            "CATALOG_LABELS_NAV": "Etiquetas de idioma"
         },
         "EXPLORE": {
             "TITLE": "Explorar",
@@ -1112,6 +1117,13 @@
             "LINKS_COUNT": "{{count}} conexões",
             "AVAILABLE_ONLY": "Só títulos que eu tenho",
             "AVAILABLE_ONLY_DESCRIPTION": "Oculta filmes e séries que nenhuma das suas fontes tem. Pessoas sempre ficam no mapa."
+        },
+        "CATALOG_LABELS": {
+            "DESCRIPTION": "Opções das etiquetas em Filmes e Séries. Elas valem na hora.",
+            "LANGUAGES": "Meus idiomas",
+            "LANGUAGES_DESCRIPTION": "Aparecem primeiro no filtro e nos cartões, na ordem em que você escolhe. Com as versões agrupadas, o filme abre no primeiro que tiver.",
+            "CLEAN_TITLES": "Títulos limpos",
+            "CLEAN_TITLES_DESCRIPTION": "Mostra o título nos cartões sem idioma, qualidade nem ano. A busca continua encontrando o título original."
         }
     },
     "SERVER_STORAGE": {
@@ -2138,6 +2150,17 @@
             "WAR": "Guerra",
             "MUSIC": "Música",
             "WESTERN": "Faroeste"
+        },
+        "LABELS": {
+            "BAR": "Idiomas e qualidade",
+            "ALL_LANGUAGES": "Todos os idiomas",
+            "NOT_STATED": "Não informado",
+            "MORE": "Mais {{count}}",
+            "MULTI": "Vários idiomas",
+            "NORDIC": "Idiomas nórdicos",
+            "INDIAN": "Idiomas indianos",
+            "SUBTITLED": "leg.",
+            "SUBTITLES_IN": "Legendas: {{language}}"
         }
     },
     "INFORMATION": "Informação",

@@ -38,6 +38,8 @@ describe('normalizeLabsSettings', () => {
             forYou: false,
             stalkerCatalog: false,
             webCatchUp: false,
+            catalogLabels: false,
+            catalogLabelsOptions: { languages: [], cleanTitles: true },
         });
         // A lab without options keeps only its switch.
         expect(normalizeLabsSettings({ sports: true }).sports).toBe(true);
@@ -48,6 +50,24 @@ describe('normalizeLabsSettings', () => {
             normalizeLabsSettings({ exploreOptions: { maxLinks: 99 } })
                 .exploreOptions
         ).toEqual(DEFAULT_LABS_SETTINGS.exploreOptions);
+    });
+});
+
+describe('the language and quality labels lab', () => {
+    const options = (value: unknown) =>
+        normalizeLabsSettings({ catalogLabelsOptions: value })
+            .catalogLabelsOptions;
+
+    it('keeps language codes in their order and drops anything else', () => {
+        expect(
+            options({ languages: ['de', 'nordic', 'de', 7, 'D E'] }).languages
+        ).toEqual(['de', 'nordic']);
+        expect(options({ languages: 'de' }).languages).toEqual([]);
+    });
+
+    it('shows clean titles unless they were switched off', () => {
+        expect(options({}).cleanTitles).toBe(true);
+        expect(options({ cleanTitles: false }).cleanTitles).toBe(false);
     });
 });
 

@@ -16,14 +16,11 @@ import { ContentType } from '../../xtream-state';
 import {
     CATALOG_INITIAL_WINDOW,
     CATALOG_WINDOW_CHUNK,
-    MAX_SAVED_CATALOG_SCROLLS,
-    CatalogScrollState,
     SelectionState,
     XtreamCategorySortMode,
     XtreamSelectionItem,
     ParentSelectionStoreLike,
     initialSelectionState,
-    matchesCurrentSelection,
 } from './with-selection.models';
 import { findSelectedCategory } from './with-selection-category.util';
 import {
@@ -31,12 +28,17 @@ import {
     withCatalogGenreFilter,
 } from './with-catalog-genre-filter.feature';
 import {
+    createCatalogLabelsState,
+    withCatalogLabels,
+} from './with-catalog-labels.feature';
+import { withCatalogScroll } from './with-catalog-scroll.feature';
+import {
     createCatalogVersionsState,
     withCatalogVersions,
 } from './with-catalog-versions.feature';
 import {
     sortByMode,
-    buildCountMap,
+    createItemCounts,
     refineCatalogContent,
 } from './with-selection-content.util';
 export {
@@ -131,24 +133,7 @@ export function withSelection() {
                 return sortByMode(content, 'date-desc');
             });
 
-            // ---------------------------------------------------------------------------
-            // Per-type category item-count maps.
-            // Each computed only recomputes when ITS streams array changes —
-            // switching content tabs no longer triggers an O(n) full scan.
-            // ---------------------------------------------------------------------------
-            const liveItemCounts = computed(() =>
-                buildCountMap(visibleLive.streams())
-            );
-            const vodItemCounts = computed(() =>
-                buildCountMap(
-                    (store as ParentSelectionStoreLike).vodStreams?.() || []
-                )
-            );
-            const seriesItemCounts = computed(() =>
-                buildCountMap(
-                    (store as ParentSelectionStoreLike).serialStreams?.() || []
-                )
-            );
+            const itemCounts = createItemCounts(store, visibleLive.streams);
             const selectedTypeContentState = computed(() => {
                 const storeAny = store as ParentSelectionStoreLike;
                 const selectedType = store.selectedContentType();
@@ -190,17 +175,19 @@ export function withSelection() {
                 store.groupVersions,
                 store.selectedContentType,
                 () =>
-                    (store as ParentSelectionStoreLike).vodCategories?.() || []
+                    (store as ParentSelectionStoreLike).vodCategories?.() || [],
+                computed(() => store.catalogLabels() !== null)
             );
+            const labels = createCatalogLabelsState(versions.grouped, store);
             const genre = createCatalogGenreState(
-                versions.cards,
+                labels.cards,
                 store.genreFilter,
                 store.selectedContentType
             );
             const watchFilteredContent = createWatchFilteredContent(
                 store,
                 genre.filtered,
-                versions.versions
+                labels.versions
             );
 
             return {
@@ -306,8 +293,18 @@ export function withSelection() {
                 activeGenre: genre.active,
 
                 /** Versions behind the cards while "Group versions" is on */
-                catalogVersions: versions.versions,
-                groupedCatalogCards: versions.cardsOf,
+                catalogVersions: labels.versions,
+                groupedCatalogCards: computed(
+                    () => (rows: readonly XtreamSelectionItem[]) =>
+                        labels.arrange()(versions.cardsOf()(rows))
+                ),
+
+                /** Languages and qualities the list states, for the chips */
+                catalogLabelFacets: labels.facets,
+                activeLanguage: labels.language,
+                activeQuality: labels.quality,
+                /** Labels of every copy behind a card, the shown one first */
+                catalogLabelsOf: labels.labelsOf,
 
                 selectedTypeContentLoading,
 
@@ -320,14 +317,9 @@ export function withSelection() {
                  * Selects from per-type pre-computed maps so switching content tabs
                  * is O(1) — no full array scan on every tab switch.
                  */
-                getCategoryItemCounts: computed(() => {
-                    const type = store.selectedContentType();
-                    return type === 'live'
-                        ? liveItemCounts()
-                        : type === 'vod'
-                          ? vodItemCounts()
-                          : seriesItemCounts();
-                }),
+                getCategoryItemCounts: computed(() =>
+                    itemCounts[store.selectedContentType()]()
+                ),
 
                 /**
                  * Get categories for the currently selected content type
@@ -363,6 +355,7 @@ export function withSelection() {
                     categorySearchTerm: '',
                     minRating: null,
                     genreFilter: null,
+                    qualityFilter: null,
                 });
             },
 
@@ -423,74 +416,6 @@ export function withSelection() {
                 patchState(store, {
                     visibleCount: store.visibleCount() + CATALOG_WINDOW_CHUNK,
                 });
-            },
-
-            /**
-             * Capture the grid scroll offset together with the selection
-             * coordinates it belongs to. One snapshot per selection identity:
-             * re-saving the same list replaces its entry, saving another list
-             * (a tab detour's destroy hook) leaves it intact, and the oldest
-             * entry falls out past the bound.
-             */
-            saveCatalogScrollState(scrollTop: number): void {
-                const snapshot: CatalogScrollState = {
-                    contentType: store.selectedContentType(),
-                    categoryId: store.selectedCategoryId(),
-                    searchTerm: store.categorySearchTerm(),
-                    sortMode: store.contentSortMode(),
-                    minRating: store.minRating(),
-                    genre: store.genreFilter(),
-                    watchStateFilter: store.watchStateFilter(),
-                    visibleCount: store.visibleCount(),
-                    scrollTop,
-                };
-
-                patchState(store, {
-                    savedCatalogScrolls: [
-                        ...store
-                            .savedCatalogScrolls()
-                            .filter(
-                                (saved) =>
-                                    !matchesCurrentSelection(saved, snapshot)
-                            ),
-                        snapshot,
-                    ].slice(-MAX_SAVED_CATALOG_SCROLLS),
-                });
-            },
-
-            /**
-             * If a snapshot exists for the current selection, restore its
-             * render window, remove it, and return the scroll offset to
-             * re-apply. Returns null (leaving other snapshots intact)
-             * otherwise, so a detour through another list never destroys a
-             * saved spot.
-             */
-            consumeCatalogScrollState(): number | null {
-                const current = {
-                    contentType: store.selectedContentType(),
-                    categoryId: store.selectedCategoryId(),
-                    searchTerm: store.categorySearchTerm(),
-                    sortMode: store.contentSortMode(),
-                    minRating: store.minRating(),
-                    genre: store.genreFilter(),
-                    watchStateFilter: store.watchStateFilter(),
-                };
-                const saved = store
-                    .savedCatalogScrolls()
-                    .find((snapshot) =>
-                        matchesCurrentSelection(snapshot, current)
-                    );
-                if (!saved) {
-                    return null;
-                }
-
-                patchState(store, {
-                    visibleCount: saved.visibleCount,
-                    savedCatalogScrolls: store
-                        .savedCatalogScrolls()
-                        .filter((snapshot) => snapshot !== saved),
-                });
-                return saved.scrollTop;
             },
 
             /**
@@ -555,6 +480,8 @@ export function withSelection() {
             },
         })),
         withCatalogGenreFilter(),
-        withCatalogVersions()
+        withCatalogVersions(),
+        withCatalogLabels(),
+        withCatalogScroll()
     );
 }

@@ -1091,7 +1091,9 @@
                 "SPORTS_CHANNELS_HINT": "Channels are tied to the guide by their guide ID, so you can start watching from a game. Stalker channels are not matched yet.",
                 "STALKER_CATALOG_RUNTIME_HINT": "The copy is stored in the desktop app's database.",
                 "STALKER_SOURCE": "A Stalker source",
-                "STALKER_SOURCE_HINT": "Add a Stalker portal, then start the copy with the sync button in its header."
+                "STALKER_SOURCE_HINT": "Add a Stalker portal, then start the copy with the sync button in its header.",
+                "XTREAM_SOURCE": "An Xtream source",
+                "XTREAM_SOURCE_HINT": "Movies and series of Xtream sources are read. Stalker and M3U sources are not covered yet."
             },
             "SPORTS": "Sports",
             "SPORTS_DESCRIPTION": "Games found in your TV guide, grouped across channels: what is live, what is a replay and where you can watch it. Works from the guide alone, without a sports service.",
@@ -1102,7 +1104,10 @@
             "STALKER_CATALOG": "Local copy of Stalker catalogs",
             "STALKER_CATALOG_DESCRIPTION": "Adds a sync button to Stalker sources. It can save a source's movies and series on this device, slowly and one page at a time, so the portal is not overloaded. Once a copy is complete, movie and series lists and search are read from it.",
             "SHOW_DETAILS": "Show details",
-            "HIDE_DETAILS": "Hide details"
+            "HIDE_DETAILS": "Hide details",
+            "CATALOG_LABELS": "Language and quality labels",
+            "CATALOG_LABELS_DESCRIPTION": "Reads the language, subtitles and picture quality that Xtream sources write into titles and category names. Adds filters above movies and series, shows the languages on each card and tidies up the titles. Nothing is changed in the source.",
+            "CATALOG_LABELS_NAV": "Language labels"
         },
         "EXPLORE": {
             "TITLE": "Explore",
@@ -1112,6 +1117,13 @@
             "LINKS_COUNT": "{{count}} links",
             "AVAILABLE_ONLY": "Only titles I have",
             "AVAILABLE_ONLY_DESCRIPTION": "Hide movies and series none of your sources has. People always stay on the map."
+        },
+        "CATALOG_LABELS": {
+            "DESCRIPTION": "Options for the labels in Movies and Series. They apply at once.",
+            "LANGUAGES": "My languages",
+            "LANGUAGES_DESCRIPTION": "They come first in the filter and on the cards, in the order you pick them. With Group versions on, a movie opens in the first of them it has.",
+            "CLEAN_TITLES": "Clean titles",
+            "CLEAN_TITLES_DESCRIPTION": "Show the title on cards without language, quality and year tags. Search still finds the original title."
         }
     },
     "SERVER_STORAGE": {
@@ -2138,6 +2150,17 @@
             "WAR": "War",
             "MUSIC": "Music",
             "WESTERN": "Western"
+        },
+        "LABELS": {
+            "BAR": "Languages and quality",
+            "ALL_LANGUAGES": "All languages",
+            "NOT_STATED": "Not stated",
+            "MORE": "{{count}} more",
+            "MULTI": "Multiple languages",
+            "NORDIC": "Nordic languages",
+            "INDIAN": "Indian languages",
+            "SUBTITLED": "sub",
+            "SUBTITLES_IN": "{{language}} subtitles"
         }
     },
     "INFORMATION": "Information",

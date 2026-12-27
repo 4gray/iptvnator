@@ -21,6 +21,7 @@ import {
     catalogVersionFormats,
     withoutTrailingFormat,
 } from './catalog-version-formats.util';
+import { createXtreamCatalogLabels } from './xtream-catalog-labels';
 import { createCatalogGenreDiagnostics } from './xtream-catalog-genre-diagnostics';
 import { XtreamCatalogSortOverride } from './xtream-catalog-sort-override';
 
@@ -163,6 +164,10 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         this.xtreamStore,
         this.logger
     );
+    readonly labels = createXtreamCatalogLabels(
+        this.xtreamStore,
+        this.settings
+    );
     readonly playlist = computed<PortalCatalogPlaylistMeta | null>(() => {
         const playlist = this.xtreamStore.currentPlaylist();
         if (!playlist) {
@@ -180,6 +185,11 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
             this.xtreamStore.setGroupVersions(
                 this.canPickVersion &&
                     this.settings.groupMovieVersions?.() === true
+            )
+        );
+        effect(() =>
+            this.xtreamStore.setCatalogLabels(
+                this.labels.enabled() ? this.labels.ownLanguages() : null
             )
         );
     }
@@ -309,8 +319,10 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
             return {};
         }
 
+        const labels = this.labels.cardInfo(item, this.headCards()?.versions);
         if (isSeries) {
             return {
+                ...labels,
                 watchState: resolvePortalSeriesWatchState(
                     this.xtreamStore.hasSeriesProgress(itemId)
                 ),
@@ -325,6 +337,7 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
             progress,
             watchState: watchStateFromProgressPercent(progress),
             ...(versions ? this.versionInfo(versions.all) : {}),
+            ...labels,
         };
     }
 

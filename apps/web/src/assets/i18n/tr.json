@@ -1091,7 +1091,9 @@
                 "SPORTS_CHANNELS_HINT": "Kanallar rehbere rehber kimliğiyle bağlanır, böylece bir maçtan izlemeye başlayabilirsiniz. Stalker kanalları henüz eşleştirilmiyor.",
                 "STALKER_CATALOG_RUNTIME_HINT": "Kopya, masaüstü uygulamasının veritabanında saklanır.",
                 "STALKER_SOURCE": "Bir Stalker kaynağı",
-                "STALKER_SOURCE_HINT": "Bir Stalker portalı ekleyin, ardından başlığındaki eşitleme düğmesiyle kopyalamayı başlatın."
+                "STALKER_SOURCE_HINT": "Bir Stalker portalı ekleyin, ardından başlığındaki eşitleme düğmesiyle kopyalamayı başlatın.",
+                "XTREAM_SOURCE": "Bir Xtream kaynağı",
+                "XTREAM_SOURCE_HINT": "Xtream kaynaklarının film ve dizileri okunur. Stalker ve M3U kaynakları henüz desteklenmiyor."
             },
             "SPORTS": "Spor",
             "SPORTS_DESCRIPTION": "TV rehberinizde bulunan maçlar, kanallar arasında gruplanmış olarak: hangisi canlı, hangisi tekrar ve nereden izleyebilirsiniz. Yalnızca rehberle çalışır, spor servisi gerekmez.",
@@ -1102,7 +1104,10 @@
             "STALKER_CATALOG": "Stalker kataloglarının yerel kopyası",
             "STALKER_CATALOG_DESCRIPTION": "Stalker kaynaklarına bir eşitleme düğmesi ekler. Bir kaynağın filmlerini ve dizilerini bu cihaza, portalı aşırı yüklememek için yavaşça ve sayfa sayfa kaydedebilir. Kopya tamamlandığında film ve dizi listeleri ile arama kopyadan okunur.",
             "SHOW_DETAILS": "Ayrıntıları göster",
-            "HIDE_DETAILS": "Ayrıntıları gizle"
+            "HIDE_DETAILS": "Ayrıntıları gizle",
+            "CATALOG_LABELS": "Dil ve kalite etiketleri",
+            "CATALOG_LABELS_DESCRIPTION": "Xtream kaynaklarının başlıklara ve kategori adlarına yazdığı dili, altyazıyı ve görüntü kalitesini okur. Film ve dizilerin üstüne filtreler ekler, her kartta dilleri gösterir ve başlıkları sadeleştirir. Kaynakta hiçbir şey değişmez.",
+            "CATALOG_LABELS_NAV": "Dil etiketleri"
         },
         "EXPLORE": {
             "TITLE": "Keşfet",
@@ -1112,6 +1117,13 @@
             "LINKS_COUNT": "{{count}} bağlantı",
             "AVAILABLE_ONLY": "Yalnızca bende olanlar",
             "AVAILABLE_ONLY_DESCRIPTION": "Hiçbir kaynağınızda olmayan film ve dizileri gizler. Kişiler her zaman haritada kalır."
+        },
+        "CATALOG_LABELS": {
+            "DESCRIPTION": "Filmler ve Diziler bölümündeki etiketlerin seçenekleri. Hemen uygulanır.",
+            "LANGUAGES": "Dillerim",
+            "LANGUAGES_DESCRIPTION": "Filtrede ve kartlarda, seçtiğiniz sırayla önce gelirler. Sürümler gruplanmışsa film, bunlardan bulunan ilkinde açılır.",
+            "CLEAN_TITLES": "Sade başlıklar",
+            "CLEAN_TITLES_DESCRIPTION": "Kartlarda başlığı dil, kalite ve yıl olmadan gösterir. Arama yine özgün başlığı bulur."
         }
     },
     "SERVER_STORAGE": {
@@ -2138,6 +2150,17 @@
             "WAR": "Savaş",
             "MUSIC": "Müzik",
             "WESTERN": "Western"
+        },
+        "LABELS": {
+            "BAR": "Diller ve kalite",
+            "ALL_LANGUAGES": "Tüm diller",
+            "NOT_STATED": "Belirtilmemiş",
+            "MORE": "{{count}} tane daha",
+            "MULTI": "Birden çok dil",
+            "NORDIC": "İskandinav dilleri",
+            "INDIAN": "Hint dilleri",
+            "SUBTITLED": "alt.",
+            "SUBTITLES_IN": "Altyazı: {{language}}"
         }
     },
     "INFORMATION": "Bilgi",

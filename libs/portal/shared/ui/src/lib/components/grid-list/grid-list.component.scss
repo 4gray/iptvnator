@@ -233,6 +233,7 @@ mat-card-actions {
     font-size: var(--app-text-xs);
     line-height: 16px;
     font-variant-numeric: tabular-nums;
+    container: card-meta / inline-size;
 }
 
 .rating {

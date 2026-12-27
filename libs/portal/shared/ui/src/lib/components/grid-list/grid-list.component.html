@@ -104,7 +104,12 @@
                             <span class="cover-title-overlay__text">{{
                                 title
                             }}</span>
-                            @if (rating || formats || versions) {
+                            @if (
+                                rating ||
+                                formats ||
+                                versions ||
+                                i.languages?.length
+                            ) {
                                 <span class="cover-title-overlay__meta">
                                     @if (rating) {
                                         <span class="rating"
@@ -121,6 +126,11 @@
                                     }
                                     @if (versions) {
                                         <span>{{ versions }}</span>
+                                    }
+                                    @if (i.languages?.length) {
+                                        <app-catalog-card-languages
+                                            [languages]="i.languages"
+                                        />
                                     }
                                 </span>
                             }
@@ -187,6 +197,7 @@
                             year ||
                             rating ||
                             formats ||
+                            i.languages?.length ||
                             (gridWindow.enabled && variant() !== 'logo')
                         ) {
                             <div class="card-meta" data-test-id="grid-meta">
@@ -211,6 +222,12 @@
                                         data-test-id="grid-version-formats"
                                         >{{ formats }}</span
                                     >
+                                }
+                                @if (i.languages?.length) {
+                                    <app-catalog-card-languages
+                                        data-test-id="grid-languages"
+                                        [languages]="i.languages"
+                                    />
                                 }
                             </div>
                         }

@@ -1,4 +1,7 @@
-import type { CatalogGenreKey } from '@iptvnator/portal/shared/util';
+import type {
+    CatalogGenreKey,
+    CatalogQuality,
+} from '@iptvnator/portal/shared/util';
 import type { PortalWatchStateFilter } from '@iptvnator/portal/shared/util/tokens';
 import { ContentType, XtreamContentLoadState } from '../../xtream-state';
 
@@ -35,6 +38,8 @@ export interface CatalogScrollState {
     sortMode: XtreamCategorySortMode;
     minRating: number | null;
     genre: CatalogGenreKey | null;
+    language: string | null;
+    quality: CatalogQuality | null;
     watchStateFilter: PortalWatchStateFilter;
     visibleCount: number;
     scrollTop: number;
@@ -62,6 +67,14 @@ export interface SelectionState {
     minRating: number | null;
     /** Catalog genre bar selection (movies and series); null shows all */
     genreFilter: CatalogGenreKey | null;
+    /**
+     * The lab "Language and quality labels": null while it is off, else the
+     * viewer's languages, the preferred one first.
+     */
+    catalogLabels: { readonly languages: readonly string[] } | null;
+    /** A language code or "none"; null shows every language */
+    languageFilter: string | null;
+    qualityFilter: CatalogQuality | null;
     watchStateFilter: PortalWatchStateFilter;
     /** Movies: one card for the HD, 4K and other versions of a film */
     groupVersions: boolean;
@@ -82,6 +95,9 @@ export const initialSelectionState: SelectionState = {
     categorySearchTerm: '',
     minRating: null,
     genreFilter: null,
+    catalogLabels: null,
+    languageFilter: null,
+    qualityFilter: null,
     watchStateFilter: null,
     groupVersions: false,
     isLoadingDetails: false,
@@ -98,6 +114,8 @@ export const matchesCurrentSelection = (
     snapshot.sortMode === current.sortMode &&
     snapshot.minRating === current.minRating &&
     snapshot.genre === current.genre &&
+    snapshot.language === current.language &&
+    snapshot.quality === current.quality &&
     snapshot.watchStateFilter === current.watchStateFilter;
 
 export interface XtreamSelectionCategory {

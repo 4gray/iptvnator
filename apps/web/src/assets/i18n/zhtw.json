@@ -1091,7 +1091,9 @@
                 "SPORTS_CHANNELS_HINT": "頻道透過節目表 ID 與節目表關聯，因此可以直接從比賽開始觀看。暫不比對 Stalker 頻道。",
                 "STALKER_CATALOG_RUNTIME_HINT": "副本儲存在桌面應用程式的資料庫中。",
                 "STALKER_SOURCE": "一個 Stalker 來源",
-                "STALKER_SOURCE_HINT": "新增 Stalker 入口網站，然後用其標題列中的同步按鈕開始複製。"
+                "STALKER_SOURCE_HINT": "新增 Stalker 入口網站，然後用其標題列中的同步按鈕開始複製。",
+                "XTREAM_SOURCE": "一個 Xtream 來源",
+                "XTREAM_SOURCE_HINT": "讀取 Xtream 來源的電影和影集。尚不支援 Stalker 和 M3U 來源。"
             },
             "SPORTS": "體育",
             "SPORTS_DESCRIPTION": "從您的節目表中找到的比賽，跨頻道彙整：哪些是直播、哪些是重播，以及可以在哪裡觀看。只靠節目表運作，不需要體育資料服務。",
@@ -1102,7 +1104,10 @@
             "STALKER_CATALOG": "Stalker 目錄本機副本",
             "STALKER_CATALOG_DESCRIPTION": "為 Stalker 來源加入同步按鈕。它可以把來源的電影和影集儲存到此裝置，緩慢地逐頁進行，以免入口網站過載。副本完成後，電影和影集清單以及搜尋會從副本讀取。",
             "SHOW_DETAILS": "顯示詳細資料",
-            "HIDE_DETAILS": "隱藏詳細資料"
+            "HIDE_DETAILS": "隱藏詳細資料",
+            "CATALOG_LABELS": "語言與畫質標籤",
+            "CATALOG_LABELS_DESCRIPTION": "讀取 Xtream 來源寫在標題和分類名稱中的語言、字幕和畫質。在電影和影集上方加入篩選，在每張卡片上顯示語言，並整理標題。來源本身不會有任何變更。",
+            "CATALOG_LABELS_NAV": "語言標籤"
         },
         "EXPLORE": {
             "TITLE": "探索",
@@ -1112,6 +1117,13 @@
             "LINKS_COUNT": "{{count}} 個關聯",
             "AVAILABLE_ONLY": "只顯示我有的作品",
             "AVAILABLE_ONLY_DESCRIPTION": "隱藏所有來源中都沒有的電影和影集。人物始終保留在地圖上。"
+        },
+        "CATALOG_LABELS": {
+            "DESCRIPTION": "電影和影集中標籤的選項，立即生效。",
+            "LANGUAGES": "我的語言",
+            "LANGUAGES_DESCRIPTION": "依你選擇的順序排在篩選和卡片的最前面。開啟版本分組後，電影會以其中第一個可用的語言開啟。",
+            "CLEAN_TITLES": "簡潔標題",
+            "CLEAN_TITLES_DESCRIPTION": "卡片上的標題不顯示語言、畫質和年份。搜尋仍能找到原始標題。"
         }
     },
     "SERVER_STORAGE": {
@@ -2138,6 +2150,17 @@
             "WAR": "戰爭",
             "MUSIC": "音樂",
             "WESTERN": "西部"
+        },
+        "LABELS": {
+            "BAR": "語言與畫質",
+            "ALL_LANGUAGES": "所有語言",
+            "NOT_STATED": "未標明",
+            "MORE": "還有 {{count}} 種",
+            "MULTI": "多種語言",
+            "NORDIC": "北歐語言",
+            "INDIAN": "印度語言",
+            "SUBTITLED": "字幕",
+            "SUBTITLES_IN": "{{language}}字幕"
         }
     },
     "INFORMATION": "資訊",

@@ -122,7 +122,7 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
 
 ## Labs that exist
 
-- Explore, Sports and For you: described below.
+- Explore, Sports, For you and Language and quality labels: described below.
 - Local copy of Stalker catalogs (`stalkerCatalog`, desktop only, read
   through `SettingsStore.stalkerCatalogLab`):
   [stalker-portal.md](stalker-portal.md), "Local Catalog Copy".
@@ -505,3 +505,56 @@ are not synchronized between devices and are not part of a backup.
 - No genre or people controls yet, and no weighting by how much of a title
   was watched.
 - A seed that TMDB does not know contributes nothing and is still listed.
+
+## The Language and quality labels lab
+
+`catalogLabels`, options page `/workspace/settings/labels`. It reads what
+Xtream sources write into movie and series titles and into category names,
+and shows it as filters above the grid and one line on the card. Nothing is
+requested and nothing is stored: labels are computed in the window from the
+list already in memory, and the database schema is unchanged. With the lab
+off the catalog pipeline passes its rows through untouched.
+
+### How a title is read
+
+The reader lives in `libs/portal/shared/util/src/lib/catalog-labels`.
+
+- `createCatalogLabelReader(categories, rows)` returns the language,
+  the subtitle language, the quality, the clean title and the year of a row.
+  The title's own tag wins over the category; without either the language is
+  "not stated".
+- `catalog-label-vocabulary.ts` is the dictionary. Tags are not ISO codes:
+  `UK` is Britain. A tag with several meanings (`GE`, `CH`, `SW`) is learned
+  per source from the categories it stands in, and stays unread and visible
+  in the title when they do not explain it.
+- "DE - Name" and "DE: Name" also look like names, so with the whole list
+  known such a tag needs three uses in the source.
+- A subtitled copy ("VOSTFR", "[L]", "مترجم") states its subtitles, not its
+  sound. A shelf of Arabic viewers with films of another country is the same.
+- A source that ends its show names with "(US)" and "(GB)" marks where a
+  show is from; there no such tag is read as a language.
+- `pnpm run labels:coverage <iptvnator.db>` prints per source how many titles
+  state a language or a quality and which tags stay unread. It opens the
+  database read-only. Close the app first, or run it on a copy.
+
+### What the catalog does with it
+
+- `with-catalog-labels.feature.ts` in the Xtream data-access library runs
+  after the version groups and before the genre bar. A film stays in the list
+  when one copy has both the chosen language and the chosen quality.
+- The filter finds a language in the sound and in the subtitles. It survives
+  category and Movies/Series changes; a list without the language shows
+  every item. The quality resets on a Movies/Series change.
+- With "Group versions" on, copies in different languages join one card. The
+  copy in the first of "My languages" stands for the film and opens, unless
+  another copy was already watched.
+- "My languages" (`catalogLabelsOptions.languages`) follow the app language,
+  the preferred audio language and English until some are chosen.
+
+### Limits
+
+- Xtream movies and series only: Stalker lists arrive page by page, and M3U
+  and live channels are not read yet.
+- A label is what the provider wrote, not a check of the stream.
+- Search, the movie page and version tags in the Sources panel keep their own
+  readers and the source's title.

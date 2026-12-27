@@ -280,6 +280,10 @@ this holds:
 - a stated year or a poster file name agrees, and no two years differ;
 - the group has at most 12 rows; longer ones are placeholder names.
 
+While the lab "Language and quality labels" is on, the language is left out of
+the comparison and a group may have 48 rows, so one card stands for the copies
+in every language ([labs.md](labs.md), "The Language and quality labels lab").
+
 `createCatalogVersionsState` groups the list after category, search, rating and
 sort and before the genre bar and the watch-status filter; a card carries the
 genres of all its versions. The first row in the list's order is the card, so the first page read ahead of the list stays the
