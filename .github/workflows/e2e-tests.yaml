@@ -405,6 +405,18 @@ jobs:
 
         steps:
             - uses: actions/checkout@v7
+              if: env.WIP_ELECTRON_PAIR != 'true'
+
+            - uses: actions/checkout@v7
+              if: env.WIP_ELECTRON_PAIR == 'true'
+              with:
+                  ref: ${{ github.sha }}
+                  persist-credentials: false
+                  fetch-depth: 0
+
+            - name: Fetch exact upstream witness for source-sync qualification
+              if: env.WIP_ELECTRON_PAIR == 'true'
+              run: git fetch --no-tags https://github.com/4gray/iptvnator.git refs/heads/master:refs/remotes/pilot-upstream/master
 
             - name: Install pnpm
               uses: pnpm/action-setup@v6.1.1
@@ -433,19 +445,35 @@ jobs:
             - name: Install Playwright Chromium
               run: pnpm exec playwright install --with-deps chromium
 
+            - name: Qualify paired source-sync E2E
+              if: env.WIP_ELECTRON_PAIR == 'true'
+              env:
+                  IPTVNATOR_EXPERIMENTAL_SOURCE_PAIR: '1'
+              run: |
+                  export PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright"
+                  node tools/testing/electron/e2e-source-sync-pair.mjs
+
             - name: Run source-sync E2E Tests
+              if: env.WIP_ELECTRON_PAIR != 'true'
               run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" pnpm exec playwright test --config=apps/electron-backend-e2e/playwright.source-sync.config.ts --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
               env:
                   CI: true
 
             - name: Upload source-sync test results
-              if: always()
+              if: always() && env.WIP_ELECTRON_PAIR != 'true'
               uses: actions/upload-artifact@v7
               with:
                   name: playwright-report-electron-source-sync
                   path: |
                       dist/playwright-report/electron-backend-e2e/
                       dist/test-results/electron-backend-e2e/
+                  retention-days: 7
+            - name: Upload paired source-sync test results
+              if: always() && env.WIP_ELECTRON_PAIR == 'true'
+              uses: actions/upload-artifact@v7
+              with:
+                  name: playwright-report-electron-source-sync
+                  path: dist/source-sync-pair/
                   retention-days: 7
 
     electron-e2e-summary:
