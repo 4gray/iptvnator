@@ -2,8 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
-import { CategorySelectionPanel } from '../feature/src/category-selection-settings';
-import { CategorySelectionSettings } from '@iptvnator/tv/feature';
+import {
+    CategorySelectionPanel,
+    CategorySelectionSettings,
+} from '@iptvnator/tv/feature';
 import type { ProviderClient } from '@iptvnator/tv/util';
 import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 import { browser } from './dom';

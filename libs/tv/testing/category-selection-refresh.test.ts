@@ -2,12 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
-import { useCategorySelection } from '../feature/src/use-category-selection';
+import {
+    useCategorySelection,
+    type TvCategorySelection,
+} from '@iptvnator/tv/feature';
 import { source, library } from './server-catalog-fixture';
 import { browser } from './dom';
 import { settle } from './catalog-fixtures';
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
-import type { TvCategorySelection } from '../feature/src/use-category-selection';
 
 type RefreshMode = 'ok' | 'offline' | '503' | '403' | 'bad-etag' | 'partial';
 
