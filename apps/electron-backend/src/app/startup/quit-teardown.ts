@@ -9,9 +9,9 @@
  * work destroyed. 'will-quit' only fires once every window close was allowed
  * through, including the windows `quitAndInstall()` closes for an update.
  *
- * The first `will-quit` is held while the teardown drains the database
- * worker (writes sent just before quitting, and the renderer's `pagehide`
- * flush), then the quit is resumed. The windows are already closed, so the
+ * The first `will-quit` is held while hosted setup releases its temporary
+ * authorization and the database worker drains outstanding writes (including
+ * the renderer's `pagehide` flush). The windows are already closed, so the
  * resumed quit goes straight through. `QUIT_TEARDOWN_TIMEOUT_MS` caps the
  * wait even if a teardown never settles.
  */
@@ -27,8 +27,8 @@ export interface QuitTeardownApp {
 }
 
 export interface QuitTeardownHooks {
-    /** Synchronous work that must run on every quit. */
-    readonly stopNow: () => void;
+    /** Stop immediately and return any pending hosted setup cleanup. */
+    readonly stopNow: () => void | Promise<void>;
     /** Async teardown; `null` when there is nothing to wait for. */
     readonly drain: () => Promise<void> | null;
     readonly timeoutMs?: number;
@@ -49,9 +49,9 @@ export function registerQuitTeardown(
             return;
         }
 
-        hooks.stopNow();
+        const hosted = hooks.stopNow();
         const drain = hooks.drain();
-        if (!drain) {
+        if (!hosted && !drain) {
             state = 'done';
             return;
         }
@@ -59,7 +59,7 @@ export function registerQuitTeardown(
         state = 'draining';
         event.preventDefault();
         void settleWithin(
-            drain,
+            Promise.allSettled([hosted, drain]),
             hooks.timeoutMs ?? QUIT_TEARDOWN_TIMEOUT_MS
         ).then(() => {
             state = 'done';
@@ -69,7 +69,7 @@ export function registerQuitTeardown(
 }
 
 async function settleWithin(
-    work: Promise<void>,
+    work: Promise<unknown>,
     timeoutMs: number
 ): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -77,7 +77,7 @@ async function settleWithin(
         timer = setTimeout(resolve, timeoutMs);
     });
     try {
-        await Promise.race([work.catch(() => undefined), timeout]);
+        await Promise.race([work, timeout]);
     } finally {
         clearTimeout(timer);
     }

@@ -1,5 +1,8 @@
-import { app, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
-import { registerHostedCloudflareSetup } from './hosted-cloudflare-setup-events';
+import { ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
+import {
+    registerHostedCloudflareSetup,
+    stopHostedCloudflareSetup,
+} from './hosted-cloudflare-setup-events';
 import { HostedCloudflareSetupBroker } from './hosted-cloudflare-setup-broker';
 import {
     createCloudflareSetupCli,
@@ -8,7 +11,6 @@ import {
 import { join } from 'node:path';
 
 jest.mock('electron', () => ({
-    app: { once: jest.fn(), quit: jest.fn() },
     ipcMain: { handle: jest.fn() },
     shell: { openExternal: jest.fn() },
 }));
@@ -157,19 +159,11 @@ describe('Cloudflare setup IPC admission', () => {
             keyPath: join('test-root', 'tunnel-origin-tls', 'origin-key.pem'),
         });
     });
-    it('prevents quitting while an active setup is being cancelled', async () => {
-        const listener = jest.mocked(app.once).mock.calls[0][1] as (event: {
-            preventDefault: () => void;
-        }) => void;
-        const preventDefault = jest.fn();
-        listener({ preventDefault });
+    it('leaves idle setup alone and cancels an active session on shutdown', async () => {
+        expect(stopHostedCloudflareSetup()).toBeUndefined();
         expect(cancel).not.toHaveBeenCalled();
         active = true;
-        listener({ preventDefault });
-        expect(preventDefault).toHaveBeenCalledTimes(1);
+        await stopHostedCloudflareSetup();
         expect(cancel).toHaveBeenCalledTimes(1);
-        await Promise.resolve();
-        await Promise.resolve();
-        expect(app.quit).toHaveBeenCalledTimes(1);
     });
 });

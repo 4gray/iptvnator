@@ -14,7 +14,7 @@ import {
     type CloudflareSetupCli,
 } from './cloudflare-setup-cli';
 import {
-    findCloudflareSetupRoutes,
+    discoverCloudflareSetupRoutes,
     parseCloudflareChoices,
 } from './cloudflare-setup-discovery';
 
@@ -150,11 +150,30 @@ export class HostedCloudflareSetupBroker {
 
     async cancel(): Promise<CloudflareSetupResult> {
         // Once the explicitly confirmed local start begins, let its result settle.
-        if (this.operation && this.diagnostic?.phase === 'local-start')
+        if (
+            this.operation &&
+            (this.cancelled || this.diagnostic?.phase === 'local-start')
+        )
             return this.operation;
         this.cancelled = true;
+        const task = this.finishCancellation(this.operation);
+        this.operation = task;
+        try {
+            return await task;
+        } finally {
+            if (this.operation === task) this.operation = undefined;
+        }
+    }
+
+    private async finishCancellation(
+        previous?: Promise<CloudflareSetupResult>
+    ): Promise<CloudflareSetupResult> {
         this.active?.abort.abort();
-        await this.operation;
+        const result = await previous;
+        // Only a retained session can retry cleanup after a local file failure.
+        if (!this.active && result?.stage === 'error') {
+            if (result.issue?.startsWith('session-')) return result;
+        }
         try {
             await this.close();
             return this.remember({ stage: 'cancelled' });
@@ -297,25 +316,9 @@ export class HostedCloudflareSetupBroker {
             throw new Error('Unselected tunnel');
         active.tunnel = id;
         this.mark('route-discovery');
-        active.routes = await this.discover(active);
+        active.routes = await discoverCloudflareSetupRoutes(active);
         this.requireActive();
         return { stage: 'routes', routes: active.routes };
-    }
-    private async discover(active: Active): Promise<CloudflareSetupRoute[]> {
-        if (!active.account || !active.tunnel)
-            throw new Error('Unselected tunnel');
-        const get = (args: string[]) =>
-            active.cli.request(args, active.abort.signal, active.account);
-        // Do not run requests concurrently: the CLI may refresh its scoped session.
-        const config = await get(['tunnels', 'config', 'get', active.tunnel]);
-        const apps = await get([
-            'zero-trust',
-            'access',
-            'applications',
-            'list',
-        ]);
-        const organization = await get(['zero-trust', 'organization', 'get']);
-        return findCloudflareSetupRoutes(config, apps, organization);
     }
     private async useRoute(
         origin: string,
@@ -329,7 +332,7 @@ export class HostedCloudflareSetupBroker {
         let fresh: CloudflareSetupRoute | undefined;
         this.mark('route-recheck');
         try {
-            fresh = (await this.discover(active)).find(
+            fresh = (await discoverCloudflareSetupRoutes(active)).find(
                 (r) => r.origin === origin
             );
         } catch {

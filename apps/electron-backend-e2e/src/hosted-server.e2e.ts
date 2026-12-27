@@ -1,4 +1,5 @@
 import { once } from 'node:events';
+import { applyTheme } from './theme-contrast';
 import { get as getTls } from 'node:https';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -114,6 +115,68 @@ async function pairBrowserAndPlay(
         await client.close();
     }
 }
+
+test('keeps manual Cloudflare setup usable without the optional CLI', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'iptvnator-hosted-setup-'));
+    let desktop: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
+    try {
+        desktop = await launchElectronApp(directory);
+        const page = desktop.mainWindow;
+        await openSettings(page);
+        await openSettingsSection(page, 'server');
+        await page.getByRole('radio', { name: 'Cloudflare Tunnel' }).click();
+        const guide = page.getByTestId('cloudflare-guided-setup');
+        await expect(guide).toContainText('Protect the hostname');
+        await expect(page.getByTestId('cloudflare-advanced-toggle')).toBeHidden();
+        await expect(page.getByTestId('cloudflare-browser-signin')).toBeHidden();
+        const start = page.getByTestId('hosted-server-start');
+        await expect(start).toBeVisible();
+        await expect(start).toBeDisabled();
+        const own = page.getByRole('checkbox', {
+            name: 'Use my own Cloudflare connector',
+        });
+        await expect(own).toBeChecked();
+        await expect(guide).toContainText('Run your own connector');
+        await expect(guide).not.toContainText('Paste the tunnel token');
+        await expect(
+            page.locator('app-settings-hosted-server input[type=password]')
+        ).toHaveCount(0);
+        await page
+            .getByTestId('hosted-https-origin')
+            .fill('https://library.example.test');
+        await page
+            .getByRole('textbox', { name: 'Cloudflare Access team name' })
+            .fill('example-team');
+        await page
+            .getByRole('textbox', {
+                name: 'Cloudflare Access application audience',
+            })
+            .fill('a'.repeat(64));
+        await expect(start).toBeDisabled();
+        await page
+            .getByTestId('cloudflare-setup-confirmed')
+            .locator('input')
+            .check();
+        await expect(start).toBeEnabled();
+        for (const theme of ['light', 'dark'] as const) {
+            await applyTheme(page, theme);
+            await guide.scrollIntoViewIfNeeded();
+            await expect(guide).toBeVisible();
+            await page.screenshot({
+                path: test
+                    .info()
+                    .outputPath('cloudflare-guide-' + theme + '.png'),
+                animations: 'disabled',
+            });
+        }
+        await page.getByRole('radio', { name: 'Home network' }).click();
+        await expect(guide).toBeHidden();
+        await expect(page.getByTestId('hosted-network-address')).toBeVisible();
+    } finally {
+        if (desktop) await closeElectronApp(desktop);
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
 
 test('starts locally, reconnects through the hosted library, and stops on request', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'iptvnator-hosted-e2e-'));

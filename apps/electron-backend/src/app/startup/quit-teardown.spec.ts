@@ -65,6 +65,36 @@ describe('registerQuitTeardown', () => {
         expect(app.quit).not.toHaveBeenCalled();
     });
 
+    it('waits for hosted cleanup after a fast database drain and resumes only once', async () => {
+        const app = new FakeApp();
+        const cleanup = deferred();
+        const stopNow = jest.fn(() => cleanup.promise);
+        registerQuitTeardown(app, { stopNow, drain: () => Promise.resolve() });
+
+        expect(app.fireWillQuit()).toBe(false);
+        await flushPromises();
+        expect(app.quit).not.toHaveBeenCalled();
+        expect(app.fireWillQuit()).toBe(false);
+        expect(stopNow).toHaveBeenCalledTimes(1);
+        cleanup.resolve();
+        await flushPromises();
+        expect(app.quit).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits for hosted cleanup even if deferred services never loaded', async () => {
+        const app = new FakeApp();
+        const cleanup = deferred();
+        registerQuitTeardown(app, {
+            stopNow: () => cleanup.promise,
+            drain: () => null,
+        });
+
+        expect(app.fireWillQuit()).toBe(false);
+        cleanup.resolve();
+        await flushPromises();
+        expect(app.quit).toHaveBeenCalledTimes(1);
+    });
+
     it('still quits when the drain fails', async () => {
         const app = new FakeApp();
         const drain = deferred();

@@ -1,3 +1,4 @@
+import type { CloudflareSetupCli } from './cloudflare-setup-cli';
 import type {
     CloudflareSetupChoice,
     CloudflareSetupRoute,
@@ -219,4 +220,20 @@ export function requireTunnelToken(raw: unknown): string {
     if (typeof raw !== 'string' || !/^[A-Za-z0-9_+/=-]{16,8192}$/.test(raw))
         throw new Error('Invalid tunnel credential');
     return raw;
+}
+
+export async function discoverCloudflareSetupRoutes(active: {
+    cli: CloudflareSetupCli;
+    abort: AbortController;
+    account?: string;
+    tunnel?: string;
+}): Promise<CloudflareSetupRoute[]> {
+    if (!active.account || !active.tunnel) throw new Error('Unselected tunnel');
+    const get = (args: string[]) =>
+        active.cli.request(args, active.abort.signal, active.account);
+    // Do not run requests concurrently: the CLI may refresh its scoped session.
+    const config = await get(['tunnels', 'config', 'get', active.tunnel]);
+    const apps = await get(['zero-trust', 'access', 'applications', 'list']);
+    const organization = await get(['zero-trust', 'organization', 'get']);
+    return findCloudflareSetupRoutes(config, apps, organization);
 }

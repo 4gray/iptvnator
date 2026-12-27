@@ -20,6 +20,7 @@ import {
 } from './hosted-server.service';
 import { getHostedServerAccessCode } from './hosted-server-session';
 import * as cloudflare from './hosted-cloudflare.service';
+import * as cloudflareSetup from './hosted-cloudflare-setup-events';
 import {
     HOSTED_SERVER_ENABLED,
     HOSTED_SERVER_CONFIGURATIONS,
@@ -1027,6 +1028,27 @@ describe('desktop hosted server lifecycle', () => {
             autoStart: false,
         });
         expect(utilityProcess.fork).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['quit', stopHostedServerOnQuit],
+        ['profile restart', stopHostedServerForRestart],
+    ] as const)('waits for CLI cleanup on %s', async (_reason, stop) => {
+        let finish!: () => void;
+        const cleanup = new Promise<void>((resolve) => {
+            finish = resolve;
+        });
+        const cancel = jest
+            .spyOn(cloudflareSetup, 'stopHostedCloudflareSetup')
+            .mockReturnValueOnce(cleanup);
+        const done = jest.fn();
+        const stopped = Promise.resolve(stop()).then(done);
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(cancel).toHaveBeenCalledTimes(1);
+        expect(done).not.toHaveBeenCalled();
+        finish();
+        await stopped;
+        expect(done).toHaveBeenCalledTimes(1);
     });
 
     it('rejects foreign windows, child frames and unsupported commands', () => {
