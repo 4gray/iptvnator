@@ -201,6 +201,13 @@ the desktop to its hosted library and preview or import its local sources.
   upstream and require the matching certificate name and trusted CA.
   Android also needs Managed OAuth with dynamic client registration and the
   exact redirect URI `org.tvshell.iptvnator://oauth/callback`.
+  On first setup, IPTVnator guides you to the official dashboard to configure Access
+  before publishing the hostname and enter the selected tunnel's token and Access
+  settings. It accepts the bare connector token or the exact documented install/run
+  command as text, extracts only the token, and never executes the pasted command.
+  Dashboard sign-in alone does not authorize IPTVnator to configure your account;
+  complete the Cloudflare steps yourself. Advanced/manual setup and existing saved
+  tunnel profiles are still available.
 
 For Custom HTTPS, choose **Pair a device** and approve the Android device on
 the desktop. For Cloudflare Tunnel, choose **Connect device** after the public
