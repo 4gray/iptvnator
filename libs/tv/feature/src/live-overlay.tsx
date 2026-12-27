@@ -20,6 +20,27 @@ function ownsLiveOverlay(panel: Panel) {
     const modal = topmostTvModal();
     return !panel || !modal || modal.classList.contains('live-overlay-panel');
 }
+function moveLiveModalFocus(event: KeyboardEvent) {
+    const modal = topmostTvModal();
+    if (!modal) return;
+    const controls = Array.from(
+        modal.querySelectorAll<HTMLElement>(
+            'button:not(:disabled):not([data-tv-pointer-only]),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[data-tv-scroll]'
+        )
+    ).filter((e) => !!e.offsetWidth && !e.closest('[hidden]'));
+    if (!controls.length) return;
+    const index = controls.indexOf(document.activeElement as HTMLElement);
+    const next =
+        index < 0
+            ? event.shiftKey
+                ? controls.length - 1
+                : 0
+            : (index + (event.shiftKey ? -1 : 1) + controls.length) %
+              controls.length;
+    controls[next].focus();
+    event.preventDefault();
+    event.stopImmediatePropagation();
+}
 /** Overlays own Back before the player, without replacing its video element. */
 export function useLiveOverlay(tv: TvModel, browse: Browse) {
     const [panel, setPanel] = useState<Panel>();
@@ -84,29 +105,7 @@ export function useLiveOverlay(tv: TvModel, browse: Browse) {
                 event.stopImmediatePropagation();
                 current.open('channels');
             } else if (current.panel && event.key === 'Tab') {
-                const modal = topmostTvModal();
-                if (!modal) return;
-                const controls = Array.from(
-                    modal.querySelectorAll<HTMLElement>(
-                        'button:not(:disabled):not([data-tv-pointer-only]),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[data-tv-scroll]'
-                    )
-                ).filter((e) => !!e.offsetWidth && !e.closest('[hidden]'));
-                if (!controls.length) return;
-                const index = controls.indexOf(
-                    document.activeElement as HTMLElement
-                );
-                const next =
-                    index < 0
-                        ? event.shiftKey
-                            ? controls.length - 1
-                            : 0
-                        : (index +
-                              (event.shiftKey ? -1 : 1) +
-                              controls.length) %
-                          controls.length;
-                controls[next].focus();
-                event.preventDefault();
-                event.stopImmediatePropagation();
+                moveLiveModalFocus(event);
             }
         };
         document.addEventListener('keydown', key, true);
