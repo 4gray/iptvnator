@@ -321,9 +321,10 @@ test('Live drawer Tab includes the search editor and wraps only visible enabled 
             'input:not([type="hidden"]),button,textarea,select,summary'
         )
         .forEach(visible);
-    const textarea = extra.querySelector('textarea')!;
-    const select = extra.querySelector('select')!;
-    const last = extra.querySelector('summary')!;
+    const textarea = extra.querySelector('textarea');
+    const select = extra.querySelector('select');
+    const last = extra.querySelector('summary');
+    assert.ok(textarea && select && last);
     categories.focus();
     assert.equal(tab(categories), true);
     assert.equal(document.activeElement, search);
@@ -354,7 +355,8 @@ test('Live drawer Tab includes the search editor and wraps only visible enabled 
     assert.equal(document.activeElement, first);
     assert.equal(tab(first, true), true);
     assert.equal(document.activeElement, last);
-    const outside = document.body.querySelector('button')!;
+    const outside = document.body.querySelector('button');
+    assert.ok(outside);
     outside.focus();
     assert.equal(tab(outside, true), true);
     assert.equal(document.activeElement, last);
@@ -376,14 +378,12 @@ test('Live drawer Tab includes the search editor and wraps only visible enabled 
     nestedButton.focus();
     assert.equal(tab(nestedButton), true);
     assert.equal(document.activeElement, first);
-    modal
-        .querySelectorAll<HTMLElement>('*')
-        .forEach((element) =>
-            Object.defineProperty(element, 'offsetWidth', {
-                value: 0,
-                configurable: true,
-            })
-        );
+    modal.querySelectorAll<HTMLElement>('*').forEach((element) =>
+        Object.defineProperty(element, 'offsetWidth', {
+            value: 0,
+            configurable: true,
+        })
+    );
     outside.focus();
     assert.equal(
         tab(outside),
