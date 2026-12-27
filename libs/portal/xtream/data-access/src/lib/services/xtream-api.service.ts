@@ -431,6 +431,7 @@ export class XtreamApiService {
             throw Object.assign(
                 new Error(response?.message ?? 'Request failed'),
                 {
+                    action: params['action'],
                     code: response?.code,
                     status: response?.status,
                 }

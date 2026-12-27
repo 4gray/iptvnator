@@ -419,7 +419,7 @@ pre-publication gate after publication would claim a boundary already crossed.
 
 ### Required asset set
 
-28 assets: the 27 of a real complete matrix build plus the LG webOS TV package. When the build matrix
+The stable release requires 31 assets. When the build matrix
 in `.github/workflows/build-and-make.yaml` gains or loses a target, update
 `requiredAssetRules()` in the same PR.
 
@@ -428,7 +428,7 @@ in `.github/workflows/build-and-make.yaml` gains or loses a target, update
 | macOS | `-mac-{x64,arm64}.{dmg,zip}` + a `.blockmap` for each (8) |
 | Windows | `-windows-x64-setup.exe` + `.blockmap` (2) |
 | DEB | `-linux-{amd64,arm64,armv7l}.deb` (3) |
-| AppImage | `-linux-{x86_64,arm64,armv7l}.AppImage` (3) |
+| AppImage | `-linux-{x86_64,arm64,armv7l}.AppImage` and a matching `.AppImage.zsync` for each (6) |
 | Snap | `-linux-{amd64,armhf}.snap` (2) |
 | RPM | `-linux-x86_64.rpm` (1) |
 | Flatpak | `-linux-x86_64.flatpak` (1) |
@@ -489,6 +489,9 @@ package. Electron Builder uses the same checksums when it reads the cache.
 
 ## AppImage external-manager metadata
 
+All Linux targets inherit `linux.category` from `electron-builder.json`.
+The desktop entry pairs `Video` with its required `AudioVideo` category.
+
 `electron-builder.json` scopes `X-AppImage-Name`, `X-AppImage-Homepage` and
 `X-AppImage-UpdateURL` to `appImage.desktop.entry`. The source URL is the
 canonical GitHub repository. AppManager 3.8.0 reads these URL fields and can
@@ -506,13 +509,24 @@ omitted: a single runner-wide value would mislabel this multi-architecture
 target. Version, preserved desktop defaults and format isolation are checked
 through the installed builder in `electron-package-identity.test.mjs`.
 
-This metadata enables AppManager's full-download workflow. It does not embed
-AppImageUpdate `.upd_info`, generate `.zsync`, or change Electron's existing
-`latest-linux*.yml` and embedded blockmap update path. The required release
-asset set remains unchanged. Gear Lever/AppImageUpdate delta compatibility
-is not implied. An older AppImage needs a first manual or built-in update,
-or a manually configured AppManager source, to acquire these fields. Use one
-updater at a time for a manager-owned installation.
+Stable AppImages also support [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate#update-information-overview).
+The portable Linux job on official release tags stages a private copy of
+Electron Builder's verified FUSE2 tools under `RUNNER_TEMP`. Before packaging,
+`tools/packaging/appimage-updates.mjs` fills each runtime's empty ELF
+`.upd_info` section with
+`gh-releases-zsync|4gray|iptvnator|latest|iptvnator-*-linux-<arch>.AppImage.zsync`.
+The architecture matches the release filename. `APPIMAGE_TOOLS_PATH` selects
+the copy so Electron Builder computes its embedded blockmap and
+`latest-linux*.yml` hashes over the correct bytes. Keep the cached runtimes
+and finished AppImages unchanged.
+
+After packaging, the job verifies each embedded source with `readelf` and
+uses `zsyncmake` from Ubuntu's `zsync` package to create the three control
+files. Each references the adjacent versioned AppImage by filename. Nightly
+and test builds omit this stable release source and the control files.
+Older AppImages need one manual or built-in update to acquire the source.
+Use one updater at a time for a manager-owned installation. Download savings
+depend on the blocks shared between releases and the client's range support.
 
 References: [AppImage desktop keys](https://docs.appimage.org/reference/desktop-integration.html),
 [AppManager desktop parser](https://github.com/kem-a/AppManager/blob/v3.8.0/src/core/desktop_entry.vala),
@@ -551,7 +565,11 @@ merge tree or `test-pr-<n>` draft. It does not require a packaging-related diff.
 The standalone website check builds the site with offline release data and checks the
 four nonempty PNG files at their published paths. Every Linux packaging
 profile performs the same screenshot check and validates the AppStream XML
-and packaged metadata.
+and packaged metadata. The builder metadata target writes the Flatpak AppStream
+file to `dist/packaging`. Its first release uses the package version and the
+date from the release index or nightly version. For other development builds,
+the date of the latest indexed release supplies a reproducible base date.
+Linux CI validates that generated file after packaging.
 
 Every non-fork PR build publishes its artifacts to a rolling **draft** release
 tagged `test-pr-<n>`; a non-PR, non-tag build (a dispatch on a branch) uses

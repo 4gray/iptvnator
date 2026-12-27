@@ -94,6 +94,7 @@ export function parseHostedHttpsOrigin(value: string): URL {
 
 export type HostedServerCommand =
     | 'status'
+    | 'test-remote'
     | 'stop'
     | { start: true; configuration: HostedServerMode; connectorToken?: string }
     | { start: true; lanAddress?: string }
@@ -141,4 +142,6 @@ export interface HostedCloudflareStatus {
     state: 'unavailable' | 'stopped' | 'starting' | 'running' | 'stopping' | 'error';
     savedToken: boolean;
     secureStorage: boolean;
+    /** True only when the managed connector's loopback /ready endpoint succeeds. */
+    ready?: boolean;
 }

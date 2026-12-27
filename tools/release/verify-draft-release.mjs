@@ -12,8 +12,8 @@
  * release stays a manual act after this check and the installer smoke tests.
  *
  * The required set mirrors what `.github/workflows/build-and-make.yaml`
- * uploads for a complete matrix build (verified against a real full run).
- * When the build matrix gains or loses a target, update REQUIRED_ASSET_RULES
+ * uploads for a complete stable build.
+ * When the build matrix gains or loses a target, update requiredAssetRules()
  * in the same PR.
  */
 
@@ -67,9 +67,10 @@ export function requiredAssetRules(version) {
     }
 
     for (const arch of ['x86_64', 'arm64', 'armv7l']) {
-        rules.push(
-            exact('AppImage', `iptvnator-${version}-linux-${arch}.AppImage`)
-        );
+        const appImage = `iptvnator-${version}-linux-${arch}.AppImage`;
+
+        rules.push(exact('AppImage', appImage));
+        rules.push(exact('AppImage zsync', `${appImage}.zsync`));
     }
 
     for (const arch of ['amd64', 'armhf']) {

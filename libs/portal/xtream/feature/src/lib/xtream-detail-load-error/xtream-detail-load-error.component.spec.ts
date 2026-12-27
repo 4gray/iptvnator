@@ -15,7 +15,6 @@ import { XtreamDetailLoadErrorComponent } from './xtream-detail-load-error.compo
 describe('XtreamDetailLoadErrorComponent', () => {
     const failed = { _id: 'old', title: 'Old Portal' };
     const status = signal<SourceStatus>({ reachability: 'ok' });
-    const detailsError = signal<string | null>(null);
     const recheck = jest.fn();
     const navigate = jest.fn();
     const getContentByXtreamId = jest.fn();
@@ -25,7 +24,6 @@ describe('XtreamDetailLoadErrorComponent', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         status.set({ reachability: 'ok' });
-        detailsError.set('HTTP 500');
         getContentByXtreamId.mockResolvedValue({ title: 'EN | Night Ferry' });
         matchTitles.mockResolvedValue([
             {
@@ -48,7 +46,9 @@ describe('XtreamDetailLoadErrorComponent', () => {
                     provide: XtreamStore,
                     useValue: {
                         currentPlaylist: signal({ id: 'old' }),
-                        detailsError,
+                        detailsError: signal(
+                            "Error invoking remote method 'XTREAM_REQUEST'"
+                        ),
                     },
                 },
                 {
@@ -101,10 +101,7 @@ describe('XtreamDetailLoadErrorComponent', () => {
         fixture.detectChanges();
         expect(recheck).toHaveBeenCalledTimes(1);
         expect(recheck).toHaveBeenCalledWith(failed);
-        expect(heading()).toBe('HTTP 500');
-
-        status.set({ reachability: 'ok', pending: true });
-        fixture.detectChanges();
+        // The source answers, so the request failed on its own.
         expect(heading()).toBe('PORTALS.DETAILS_LOAD_FAILED');
 
         for (const [next, screen] of [

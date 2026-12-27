@@ -1,4 +1,5 @@
 import { backendJson, backendUrl, BackendRequestError } from './backend';
+import { nativePairingJson, needsNativePairing } from './native-pairing';
 
 export interface TvDeviceClaim {
     backend: string;
@@ -23,35 +24,49 @@ const checkAbort = (signal: AbortSignal) => {
         throw new DOMException('Pairing cancelled.', 'AbortError');
 };
 const MAX_CLAIM_MS = 300000;
+// The native helper verifies identity then sends the action, with 12s per request.
+const pairingTimeout = () => (needsNativePairing() ? 25000 : 15000);
 
 async function pairingPost(
     backend: string,
     action: 'start' | 'complete',
-    body: object,
+    body: { name?: string; claimId?: string; claimSecret?: string },
+    instanceId: string,
     signal: AbortSignal,
-    timeout = 15000
+    timeout = pairingTimeout()
 ) {
     checkAbort(signal);
-    const reply = await backendJson(
-        backend + '/v1/device-pairing/' + action,
-        signal,
-        {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-            credentials: 'omit',
-        },
-        timeout
-    );
+    const reply = needsNativePairing()
+        ? await nativePairingJson(
+              backend,
+              action,
+              signal,
+              instanceId,
+              body,
+              timeout
+          )
+        : await backendJson(
+              backend + '/v1/device-pairing/' + action,
+              signal,
+              {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(body),
+                  credentials: 'omit',
+              },
+              timeout
+          );
     checkAbort(signal);
     return reply;
 }
 
 async function pairingInstance(backend: string, signal: AbortSignal) {
     checkAbort(signal);
-    const info = await backendJson(backend + '/v1/instance', signal, {
-        credentials: 'omit',
-    });
+    const info = needsNativePairing()
+        ? await nativePairingJson(backend, 'instance', signal)
+        : await backendJson(backend + '/v1/instance', signal, {
+              credentials: 'omit',
+          });
     checkAbort(signal);
     if (
         info?.service !== 'iptvnator' ||
@@ -113,6 +128,7 @@ export async function startDevicePairing(
         backend,
         'start',
         { name: 'IPTVnator TV' },
+        instanceId,
         signal
     );
     if (
@@ -159,9 +175,12 @@ export async function completeDevicePairing(
         claim.backend,
         'complete',
         { claimId: claim.claimId, claimSecret: claim.claimSecret },
+        claim.instanceId,
         signal,
-        Math.min(15000, remaining)
+        Math.min(pairingTimeout(), remaining)
     );
+    if (claim.expiresAt <= Date.now())
+        throw new Error('Pairing claim has expired.');
     if (reply?.status === 'pending') return undefined;
     if (
         reply?.status !== 'approved' ||

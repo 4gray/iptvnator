@@ -94,10 +94,6 @@ describe('SettingsComponent', () => {
         expect(buttons.every((button) => button.disabled)).toBe(true);
     });
 
-    it('should create and init component', () => {
-        expect(component).toBeTruthy();
-    });
-
     /**
      * The facades own the behaviour, but only the component knows when to
      * start and stop them — so the seam itself needs coverage here.

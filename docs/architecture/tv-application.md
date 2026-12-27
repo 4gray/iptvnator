@@ -552,6 +552,8 @@ its HTML/JS/CSS as assets and mounts the session API in
 backend authorization. Separate random capabilities authorize the TV and phone;
 the QR carries only the phone capability in a URL fragment, removed from the
 address bar after loading. No global backend token is sent to the phone.
+The TV labels the QR code “Add a TV source” or “Change TV settings”. The phone
+shows the same heading once the server identifies the session purpose.
 Session creation is rate-limited; at most 32 sessions exist in backend memory.
 The public setup HTML, JS and CSS share a 60-request/minute in-memory budget
 per direct network peer (IPv6 grouped by /56); excess requests receive HTTP 429
@@ -641,6 +643,22 @@ sources. A snapshot becomes visible only after the TV IndexedDB transaction comm
 Startup, visible app return and a 60-second foreground timer refresh sources while
 not playing; Settings also exposes manual refresh, status and last successful sync.
 This timer is independent of backend health checks and provider reconnection.
+
+On packaged webOS, installing the legacy fetch shim also selects the private
+Luna service for pairing and shared library requests. A missing bridge fails
+the request. Tizen, browser sessions and webOS with native AbortController
+keep using fetch. The service checks the caller and the server instance before
+sending credentials or mutations. Library requests support the root, `/api`
+and the [companion](../../docker/tv/README.md) prefix `/library`. HTTP library
+hostnames must resolve to a private IPv4 address. The service uses that same
+address and original Host for the identity check and the operation.
+It accepts only known routes and retains
+encoded source IDs on the wire. The system profile ID `default` is valid for PIN
+unlock, while named profiles still require a UUID. Replies over 65,536 characters
+use ordered chunks that the owning client can discard after cancellation.
+The phone pairing button remains hidden on `file:` pending device verification.
+The standard package continues to use IndexedDB. The isolated DB8 adapter
+requires an explicit storage owner and does not migrate existing data.
 
 The Library & sync panel also supports the existing approved-device pairing API.
 The QR contains only the public claim ID; the claim secret stays on the TV. The
@@ -1066,7 +1084,12 @@ or chooses another action. The source activation uses the result of the current
 connection attempt even when a progress-save error is already visible. A failed
 progress write retains its own retry when the source switch fails as well. A
 later checkpoint or manual watch-state save for the same title clears the
-warning once it supersedes the failure.
+warning once it supersedes the failure. During playback, dismissing the warning
+or waiting eight seconds silences it for the current title. Automatic saves
+continue and playback errors stay independent. After playback stops, a failed
+final checkpoint keeps its retry action available for profile switching.
+If the warning times out while another title plays, stopping playback brings
+back the unresolved retry. A successful save for another title cannot clear it.
 If the warning had focus when it closed, fullscreen returns focus to Play/Pause.
 The Up Next card waits while the progress warning is visible. If a warning hides
 the focused card, focus moves to Retry saving progress. Recovering a save leaves

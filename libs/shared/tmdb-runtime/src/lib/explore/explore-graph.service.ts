@@ -4,6 +4,7 @@ import {
     groupTitleMatchesByKey,
     pickTitleMatch,
 } from '@iptvnator/services/catalog-title-match';
+import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import { TmdbApiService } from '../tmdb-api.service';
 import { TmdbEnrichmentService } from '../tmdb-enrichment.service';
 import { TmdbRuntimeService } from '../tmdb-runtime.service';
@@ -19,10 +20,12 @@ import {
 import {
     catalogLibraryMatch,
     indexKnownTitles,
+    isPreferredSource,
     pickKnownTitle,
     type ExploreAvailability,
     type ExploreKnownTitle,
     type ExploreLibraryMatch,
+    type ExploreSourceRankOf,
 } from './explore-library';
 import {
     EXPLORE_SEARCH_MIN_LENGTH,
@@ -105,48 +108,56 @@ export class ExploreGraphService {
         );
     }
 
+    /** Rows of the imported catalogs that carry a node's title; desktop only. */
+    async catalogRows(
+        nodes: readonly ExploreNode[]
+    ): Promise<CatalogTitleMatch[]> {
+        if (!this.canMatchLibrary) return [];
+        const queries: string[] = [];
+        for (const node of nodes) {
+            if (node.kind === 'person') continue;
+            queries.push(node.title);
+            if (node.originalTitle) queries.push(node.originalTitle);
+        }
+        return queries.length ? this.titleMatch.matchTitles(queries) : [];
+    }
+
     /**
      * Which title nodes the user has (people never match): rows of the
-     * imported Xtream catalogs where the desktop matcher runs, then titles
-     * known from history and favorites of any source type.
+     * imported Xtream catalogs, then titles known from history and favorites
+     * of any source type. `rankOf` moves a title to a copy whose source is
+     * more likely to open it. Reactive to the ranking and the parental lock.
      */
-    async availability(
+    availability(
         nodes: readonly ExploreNode[],
-        known: readonly ExploreKnownTitle[] = []
-    ): Promise<ExploreAvailability> {
-        const titles = nodes.filter((node) => node.kind !== 'person');
+        rows: readonly CatalogTitleMatch[],
+        known: readonly ExploreKnownTitle[],
+        rankOf: ExploreSourceRankOf
+    ): ExploreAvailability {
         const available = new Map<string, ExploreLibraryMatch>();
-        if (titles.length === 0) return available;
-        if (this.canMatchLibrary) {
-            const queries: string[] = [];
-            for (const node of titles) {
-                queries.push(node.title);
-                if (node.originalTitle) queries.push(node.originalTitle);
-            }
-            const matches = await this.titleMatch.matchTitles(queries);
-            const grouped = groupTitleMatchesByKey(
-                this.titleMatch.visibleMatches(matches)
-            );
-            for (const node of titles) {
-                const match = pickTitleMatch(
-                    {
-                        type: node.kind === 'movie' ? 'movie' : 'series',
-                        titles: node.originalTitle
-                            ? [node.title, node.originalTitle]
-                            : [node.title],
-                        year: node.year,
-                    },
-                    grouped
-                );
-                if (match) available.set(node.key, catalogLibraryMatch(match));
-            }
-        }
-        if (known.length === 0) return available;
+        const grouped = groupTitleMatchesByKey(
+            this.titleMatch.visibleMatches(rows)
+        );
         const index = indexKnownTitles(known);
-        for (const node of titles) {
-            if (available.has(node.key)) continue;
-            const item = pickKnownTitle(node, index);
-            if (item) {
+        for (const node of nodes) {
+            if (node.kind === 'person') continue;
+            const row = pickTitleMatch(
+                {
+                    type: node.kind === 'movie' ? 'movie' : 'series',
+                    titles: node.originalTitle
+                        ? [node.title, node.originalTitle]
+                        : [node.title],
+                    year: node.year,
+                },
+                grouped,
+                rankOf
+            );
+            const item = pickKnownTitle(node, index, rankOf);
+            // The catalog row wins a tie.
+            if (
+                item &&
+                (!row || isPreferredSource(rankOf(item), rankOf(row)))
+            ) {
                 available.set(node.key, {
                     sourceType: item.sourceType,
                     playlistId: item.playlistId,
@@ -154,6 +165,8 @@ export class ExploreGraphService {
                     catalog: null,
                     knownUid: item.uid,
                 });
+            } else if (row) {
+                available.set(node.key, catalogLibraryMatch(row));
             }
         }
         return available;

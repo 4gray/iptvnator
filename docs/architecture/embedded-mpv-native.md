@@ -427,7 +427,8 @@ directories. This prevents ambient shell configuration from replacing the
 probe or its `dirname` lookup before the helper executes.
 
 The Snap is `base: core22` with strict confinement. It keeps Electron Builder's
-default plugs and adds an auto-connected private `shared-memory` plug plus the
+default plugs and adds `screen-inhibit-control` for video playback,
+an auto-connected private `shared-memory` plug and the
 `graphics-core22` content plug targeting a real empty mode-0755
 `$SNAP/graphics`, with `mesa-core22` as default provider. `mesa-core22`
 supplies the shared
@@ -1347,16 +1348,16 @@ the channel sidebar's content settling, panels loading below the player.
 `ResizeObserver` reports size changes only and no DOM event observes
 "position changed", so before #1428 the native child window silently kept its
 stale coordinates and rendered offset from the DOM stage. The session
-controller therefore polls the host bounds every 500 ms while a session is
-active, compares them against the last synced bounds with a half-pixel
+controller therefore polls the host bounds every 500 ms during a native-view
+session, compares them against the last synced bounds with a half-pixel
 tolerance, and schedules a re-sync only on drift — idle cost is one
 `getBoundingClientRect` per tick with no IPC. The interval is registered
 outside Angular's zone (a zone timer would run app-wide change detection
 every tick for the whole stream) and never re-enters it, because the drift
 path is rAF → `setEmbeddedMpvBounds` IPC and touches no Angular state.
-Frame-copy skips the measurement entirely: its canvas is laid out by the
-DOM and moves with the layout, so only the native-view child window can go
-stale on a position-only shift.
+Frame-copy installs neither the position polling timer nor the scroll
+listener. Its canvas moves with the DOM. The size observer, window resize
+handler and display scale watch still update the frame dimensions.
 
 ### Controls ownership by engine
 

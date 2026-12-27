@@ -52,8 +52,15 @@ does not select the matrix by itself. Master pushes and manual E2E dispatches
 run the cross-platform matrix (the whole suite on Ubuntu, the
 [platform subset](#e2e) on macOS and Windows). Master pushes share one concurrency group
 without cancellation, so during a burst of merges the run in progress finishes
-and only the newest pending commit is tested next; CI (lint, unit) still runs
-for every master commit.
+and only the newest pending commit is tested next. In `ci.yml` every master
+commit gets lint, entry-point typechecks and the byte-budget checks, while
+`Unit Tests and Typechecks` and `Performance journeys` skip to the newest
+commit: they do not start when `master` has moved on by the end of `Fast gates`
+or `Lint` (`tools/packaging/detect-newer-master.sh`), and
+a waiting job is replaced by a newer one. So a skipped or cancelled unit job on
+an older master commit is expected, and a failure on `master` may come from any
+merge since the last commit that ran it. To test one of the skipped commits,
+re-run all jobs of its run: only first attempts are skipped.
 Caller/callee concurrency groups differ so the reusable workflow cannot cancel
 its caller.
 Both workflows set `GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME`, so a
@@ -91,7 +98,7 @@ images.
 | Unit specs and performance harness | `pnpm run typecheck:spec`           |
 | Full unit suite (all projects)     | `pnpm run test:unit:ci`             |
 | Streaming XMLTV parser             | `pnpm nx test shared-epg-parser`      |
-| XMLTV import and maintenance       | `pnpm nx test shared-epg-store`       |
+| XMLTV import, maintenance and reads | `pnpm nx test shared-epg-store`       |
 | EPG data access                    | `pnpm nx test epg-data-access`      |
 | Workspace shell utilities          | `pnpm nx test workspace-shell-util` |
 | Shared SQLite schema/connection    | `pnpm nx test database`             |
@@ -99,6 +106,10 @@ images.
 | TV webOS provider service (loopback routes, Luna lifecycle, Node 8 bundle) | `corepack pnpm nx test tv-webos-service`; on the TV runtime: `WEBOS_NODE=<node 8.12> node apps/tv-webos-service/verify-runtime.mjs` ([guide](../development/tv-development.md#webos-provider-service)) |
 | Shared provider gateway (`/xtream`, `/stalker`, `/parse` semantics) | `pnpm nx test shared-interfaces`, `pnpm nx test m3u-utils`, `pnpm nx test web-backend`, then the TV rows above |
 | Packaging metadata                 | `pnpm nx test packaging`            |
+
+`tv:test` depends on `tv-tests:test` for the shared TV library cases and
+runs the app metadata and packaging specs itself. Nx schedules that dependency
+once when both projects are in a full unit run.
 
 `typecheck:spec` (`tools/typecheck/spec-typecheck.mjs`) runs `tsc --noEmit`
 over every `tsconfig.spec.json` under `apps/`, `libs/` and `tools/`, a few
@@ -216,6 +227,9 @@ Tier A entry has no test target. CI runs Tier A with coverage (uploaded to
 Codecov) and each Tier B/C project's `validationCommand` (falling back to
 `nx test`) without coverage; projects with an `e2e` target are skipped there
 because the E2E workflow already runs them on every PR that touches app code.
+Consecutive plain `pnpm nx test <project>` commands in Tier B/C share one
+`nx run-many` invocation with two slots. Custom commands run in policy order
+and separate the batches. An explicit missing target still fails on its own.
 Coverage commands resolve the Nx project graph once per invocation so inferred
 Jest targets remain classified even when `project.json` has no explicit `test`.
 Project-local Jest configs and the existing workspace-root Angular ESM
@@ -298,7 +312,7 @@ release/packaging/skills/performance tooling, and a `package.json` edit
 confined to non-`coverage:*` scripts). Anything else, including files no Nx
 project owns such as `jest.preset.js` or `tsconfig.base.json`, and every
 `{workspaceRoot}` input a Tier A test target declares, runs the full suite;
-master pushes always run it. `nx affected` is deliberately not used for this
+a unit job on `master` always runs it. `nx affected` is deliberately not used for this
 decision because a change to an unowned file affects no project. A node test
 parses every Tier A source for string literals that point at repository files
 outside the owning project (`tier-a-external-references.mjs`) and fails if the
@@ -383,6 +397,12 @@ failure to preserve diagnostic reports. Fork pull requests use Codecov's
 tokenless fork uploads without access to the repository secret. Dependabot
 pull requests also lack Actions secrets, so their uploads use a
 `dependabot:`-prefixed Codecov branch for tokenless authentication.
+
+Master commits whose unit job was skipped or is still queued have no coverage
+report, and Codecov passes `codecov/project` when the base has none. Before the
+upload, `tools/coverage/pick-codecov-base.mjs` therefore names the newest master
+commit under the branch that has a report as the PR's base. Forks and Dependabot
+have no token for this and can still pass without a comparison.
 
 Keep Codecov's default branch set to `master`. The README's Shields badge also
 selects `master` explicitly in its URL path (`/iptvnator/master`); a

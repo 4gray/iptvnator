@@ -853,6 +853,10 @@ waits for every request to settle before cleanup and releasing the source hold.
 Phase callbacks belong to their import session and cannot revive a terminated run.
 Browser imports propagate that signal to their HTTP subscriptions, including
 pending target-registration waits; see [PWA request cancellation](./pwa-self-hosted.md#xtream-request-cancellation).
+During import, `PROVIDER_RESPONSE_TOO_LARGE` directs users to the configurable
+server limit. The standalone Android backend sends `ERR_RESPONSE_TOO_LARGE`.
+For `get_vod_streams` this shows the device's movie list limit and the error
+code. The device limit and the full catalog request stay unchanged.
 Only session-owned bootstrap category loads may clear unfinished cache rows;
 ordinary category/detail readers cannot interpret a live `importing` marker as
 abandoned work. Lock-driven category reloads wait until initialization settles.
@@ -1074,14 +1078,17 @@ one-minute refresh with the channel list; `appVisibleCards` limits the requests
 to the channels on screen.
 
 The Xtream Live TV header, command palette, timeline and list panel, and `G`
-open the shared multi-channel programme guide while a channel is playing.
+open the shared multi-channel programme guide, with or without a playing
+channel. Without one the dock asks for a channel at the height the player will
+take, so the rows do not move under a double-click when the first pick starts.
+The guide stays open when its stream ends or its external player closes.
 On desktop, past programmes in the grid can play from their own channel's
 archive within the provider's retention window. The grid uses the same archive
 playback path as the Live TV EPG panel and keeps its displayed channel order.
 The EPG time correction applies to the programme end and retention checks.
 Replay URLs keep the provider's original timestamps.
 With MPV or VLC selected, the preload must support session updates and closing
-an exact session, and the session must have opened before the guide can open.
+an exact session; no session has to be open yet.
 When the player reports the stream stopped, an open guide keeps its schedule
 visible and lets the user retry. If VLC's playback state cannot be read, Enter
 or a double-click that starts on the active row explicitly retries it, even
@@ -1306,11 +1313,16 @@ runtime capability, independently of the saved preference. Each callback gates
 work on the current preference, so hydration or re-enabling cannot strand an
 already mounted list without programme previews.
 
-Xtream EPG comes from the portal itself. `get_short_epg` feeds the
-channel-row previews (`EpgQueueService`: three items, two requests in flight)
-and the collection previews (`StreamResolverService`). `get_simple_data_table`,
-falling back to the legacy `get_simple_date_table`, feeds the live EPG panel
-(`withEpg().loadEpg()`) and the collection detail panel. All of them use the
+At zero display offset, `get_short_epg` feeds Live TV rows and visible
+Recently added cards through the account-scoped `EpgQueueService` (three
+items, two requests in flight), and collection previews through
+`StreamResolverService`. With a nonzero offset both paths cut previews from
+the full schedule at the [provider clock](m3u-playlist-module.md#epg-display-offset).
+Full schedules use `get_simple_data_table` with the legacy
+`get_simple_date_table` fallback. The live panel and grid share
+`XtreamFullEpgService`. Collection detail tries uploaded data by channel ID,
+then manual mapping, then the full provider schedule and finally a preview
+window. All provider actions use the
 ordinary `XTREAM_REQUEST` transport, so they are gated on
 `RuntimeCapabilitiesService.supportsProviderEpg`. It is true in the browser
 PWA, where `PwaService` forwards to the backend `/xtream` proxy, and in
@@ -1326,12 +1338,13 @@ the `epg_channel_id` fallback and `preferUploadedEpgOverXtream`
 When the provider is preferred, a missing or failed provider schedule falls
 back to available XMLTV. If both fail to provide a schedule, a provider error
 remains an error so the guide can retry it.
-The PWA hides the catch-up actions of the EPG panel (watch, copy, download):
-`RuntimeCapabilitiesService.supportsProviderCatchUp` is false there until a
-manual check against a real provider shows that the browser players play the
-REST MPEG-TS timeshift URL the PWA falls back to (see Catch-Up Playback URLs).
-It gates `archivePlaybackAvailable` (Live TV) and `timelineArchiveAvailable`
-(Favorites/Recent); the desktop app keeps all three actions.
+
+Use `ProviderCatchUpService.enabled()` in Live TV, the guide and collections.
+Electron supplies `supportsProviderCatchUp`. The PWA and self-hosted web app
+offer experimental playback and URL copying when `webXtreamCatchUp` is
+enabled (default off). Distinguish a disabled web setting from a channel
+without an archive. Downloads also require `supportsDownloads`. The web
+player uses the unprobed REST MPEG-TS fallback described below.
 
 ## User-Agent
 
@@ -1371,8 +1384,9 @@ generic/incomplete browser-looking User-Agents while allowlisting known IPTV
 player clients; a player-style User-Agent (currently a VLC signature) can avoid
 that challenge page, whereas a browser-looking but non-browser TLS/HTTP client
 (axios/curl with a Chrome or empty User-Agent) can be blocked even though a
-real browser or a VLC-style client passes. Keep all three request sites using
-the shared constant instead of inlining the string again.
+real browser or a VLC-style client passes. XMLTV guide
+downloads send the same constant (#2914). Keep every request site using the
+shared constant instead of inlining the string again.
 
 ## Playback URL Formats
 

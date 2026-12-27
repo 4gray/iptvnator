@@ -2,7 +2,7 @@ import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { epgSqlTimestamp } from '@iptvnator/shared/database/epg-time';
 import type { Database } from 'better-sqlite3';
 import { sql, type SQLWrapper } from 'drizzle-orm';
-import { epgPrograms } from '../database/schema';
+import { epgPrograms } from '@iptvnator/shared/database/schema';
 
 const timeRangeReaders = new WeakMap<Database, boolean>();
 // A legacy fraction such as ".12 Z" must reach the exact time comparison.

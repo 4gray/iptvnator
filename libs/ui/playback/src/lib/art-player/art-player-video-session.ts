@@ -21,6 +21,8 @@ export interface ArtPlayerVideoSessionConfig {
         seekElement: (seconds: number) => void
     ) => void;
     persistSharedVolume: boolean;
+    /** Whether the engine knows a fixed end; see `isFiniteWebSource`. */
+    isFiniteSource?: () => boolean;
     emitPlaybackIssue: (issue: PlaybackDiagnostic | null) => void;
     emitTimeUpdate: (value: PlayerTimeUpdate) => void;
     emitPlaybackEnded: () => void;
@@ -89,6 +91,7 @@ export class ArtPlayerVideoSession {
                 this.config.timeline?.()?.position() ?? player.currentTime,
             duration: this.config.getDuration(),
             playing: !player.video.paused && !player.video.seeking,
+            ...(this.config.isFiniteSource?.() ? { finiteSource: true } : {}),
         });
     };
 

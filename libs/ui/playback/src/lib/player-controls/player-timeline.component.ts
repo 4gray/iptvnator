@@ -15,10 +15,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { UNKNOWN_TIME_TEXT, formatTime } from './controls-format.utils';
 import type { ControlsTimeline } from './controls-timeline';
+import { chaptersCrowdBar } from './controls-scenes';
 import {
     type ControlsTimelineLabel,
     clampTimelineLabelLeft,
 } from './controls-timeline-label';
+import { WHOLE_TIMELINE } from './controls-timeline-segments';
 
 /**
  * The dock's timeline row: current time, the drawn segment track with its
@@ -46,6 +48,9 @@ export class PlayerTimelineComponent {
     readonly isLive = input(false);
     /** `−7:03`, or null without a finite duration. */
     readonly remaining = input<string | null>(null);
+    /** The scene playing now, named over the bar while nothing else is. */
+    readonly scene = input<{ title: string; number: number } | null>(null);
+    readonly sceneCount = input(0);
     readonly recordingStatus = input<string | null>(null);
     readonly recording = input(false);
     readonly scrubInput = output<Event>();
@@ -68,6 +73,23 @@ export class PlayerTimelineComponent {
      * player, the keyboard holding the slider, a narrowed window).
      */
     private readonly resized = signal(0);
+    /** Drawn width of the bar (px); 0 until it was measured. */
+    private readonly barWidth = signal(0);
+
+    /** Too many chapters for this bar: it stays plain. */
+    private readonly crowded = computed(() =>
+        chaptersCrowdBar(this.timeline().segments(), this.barWidth())
+    );
+    readonly drawnSegments = computed(() =>
+        this.crowded()
+            ? [{ ...WHOLE_TIMELINE, endSeconds: this.timeline().duration() }]
+            : this.timeline().segments()
+    );
+    /** The chapter under the label; the rest of the bar says nothing. */
+    readonly pointedChapter = computed(() => {
+        const segment = this.label().segment();
+        return segment?.chapter ? segment : null;
+    });
 
     constructor() {
         effect((onCleanup) => {
@@ -75,9 +97,11 @@ export class PlayerTimelineComponent {
             if (!bar || typeof ResizeObserver === 'undefined') {
                 return;
             }
-            const observer = new ResizeObserver(() =>
-                this.resized.update((count) => count + 1)
-            );
+            const measure = () => {
+                this.barWidth.set(bar.getBoundingClientRect().width);
+                this.resized.update((count) => count + 1);
+            };
+            const observer = new ResizeObserver(measure);
             observer.observe(bar);
             const player = this.host.closest('.player-controls-host');
             if (player) {

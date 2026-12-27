@@ -406,6 +406,66 @@ test(
     }
 );
 
+test('master pushes run the unit suite and the journeys on the newest commit only', (t) => {
+    const ci = parse(
+        fs.readFileSync(
+            new URL('../../.github/workflows/ci.yml', import.meta.url),
+            'utf8'
+        )
+    );
+    for (const name of ['unit-and-typecheck', 'performance-journeys']) {
+        const job = ci.jobs[name];
+        // Either prerequisite can finish last, so both must have checked.
+        for (const gate of ['fast-gates', 'lint']) {
+            assert.ok(job.needs.includes(gate));
+            assert.ok(
+                job.if.includes(`needs.${gate}.outputs.superseded != 'true'`)
+            );
+        }
+        assert.equal(job.concurrency['cancel-in-progress'], false);
+        assert.match(
+            job.concurrency.group,
+            /github\.event_name == 'push' && github\.run_attempt == 1 && 'master' \|\| github\.run_id/
+        );
+    }
+    // Compares each push with the previous one, so no push may skip it.
+    assert.doesNotMatch(ci.jobs['initial-bytes-ratchet'].if, /superseded/);
+
+    for (const gate of ['fast-gates', 'lint']) {
+        const { outputs, steps } = ci.jobs[gate];
+        assert.equal(
+            outputs.superseded,
+            '${{ steps.superseded.outputs.superseded }}'
+        );
+        // Last, so nothing slow runs between the answer and the job's end.
+        assert.deepEqual(steps.at(-1), {
+            name: 'Detect a newer master commit',
+            id: 'superseded',
+            if: "github.event_name == 'push' && github.run_attempt == 1",
+            run: 'bash tools/packaging/detect-newer-master.sh',
+        });
+    }
+    if (process.platform === 'win32') return;
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'superseded-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const output = path.join(root, 'output');
+    for (const [git, expected] of [
+        ["printf 'aaa\\trefs/heads/master\\n'", ''],
+        ["printf 'bbb\\trefs/heads/master\\n'", 'superseded=true\n'],
+        ['return 128', ''],
+    ]) {
+        fs.writeFileSync(output, '');
+        const mock = `git() { ${git}; }; export -f git; bash tools/packaging/detect-newer-master.sh`;
+        const result = spawnSync('bash', ['-c', mock], {
+            cwd: new URL('../..', import.meta.url),
+            encoding: 'utf8',
+            env: { ...process.env, GITHUB_SHA: 'aaa', GITHUB_OUTPUT: output },
+        });
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(fs.readFileSync(output, 'utf8'), expected);
+    }
+});
+
 test('CI and E2E workflows abort a stalled git fetch so checkout can retry', () => {
     // A caller's env does not reach a reusable workflow, so both files set it.
     for (const name of ['ci.yml', 'e2e-tests.yaml']) {

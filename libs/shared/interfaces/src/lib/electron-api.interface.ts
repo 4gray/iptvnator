@@ -1,4 +1,8 @@
 import type {
+    CloudflareSetupCommand,
+    CloudflareSetupResult,
+} from './cloudflare-setup.interface';
+import type {
     M3uFavoriteMutation,
     M3uFavoriteState,
 } from './m3u-favorite-mutation';
@@ -59,7 +63,10 @@ import {
     GlobalSearchResult,
     GlobalSearchResultSource,
 } from './global-search-result.interface';
-import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
+import {
+    M3uFavoriteChannel,
+    M3uFavoritesDocument,
+} from './m3u-favorite-channel.interface';
 import {
     RecordingProgramSnapshot,
     RecordingSourceType,
@@ -77,6 +84,7 @@ import {
     PlaylistRefreshEvent,
     PlaylistRefreshPayload,
 } from './playlist-refresh.interface';
+import type { PlaylistRefreshTextResult } from './playlist-refresh-text';
 import { Playlist } from './playlist.interface';
 import {
     PlayerContentInfo,
@@ -845,6 +853,9 @@ export interface ElectronBridgeApi {
             tokenPersisted: boolean;
         }
     >;
+    hostedCloudflareSetupControl?: (
+        command: CloudflareSetupCommand
+    ) => Promise<CloudflareSetupResult>;
     hostedCloudflareControl?: (
         command: HostedCloudflareCommand
     ) => Promise<HostedCloudflareStatus>;
@@ -1179,9 +1190,17 @@ export interface ElectronBridgeApi {
         url: string,
         headers?: StreamProbeHeaders
     ) => Promise<ElectronBridgeStreamSniffResult>;
+    /**
+     * Temporary performance switch; remove within two releases of
+     * introduction. While set, `refreshPlaylist` answers with text when the
+     * payload has `textResult`; callers use `PlaylistRefreshService`.
+     */
+    textPlaylistRefreshEnabled?: boolean;
     refreshPlaylist: (
         payload: PlaylistRefreshPayload
-    ) => Promise<Playlist | PlaylistRefreshCancelledResult>;
+    ) => Promise<
+        Playlist | PlaylistRefreshTextResult | PlaylistRefreshCancelledResult
+    >;
     cancelPlaylistRefresh: (
         operationId: string
     ) => Promise<ElectronBridgeResult>;
@@ -1263,6 +1282,9 @@ export interface ElectronBridgeApi {
     dbGetAppPlaylistFavoriteChannels: (
         playlistId: string
     ) => Promise<M3uFavoriteChannel[]>;
+    dbGetM3uFavoritesDocument: (
+        playlistId: string
+    ) => Promise<M3uFavoritesDocument | null>;
     dbUpdatePlaylist: (
         playlistId: string,
         updates: Partial<Playlist> | ElectronBridgePlaylistInput,
