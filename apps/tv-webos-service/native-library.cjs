@@ -246,7 +246,7 @@ function registerNativeLibrary(service, appId, transport) {
         var finished=false;
         function answer(error,result){
             if(finished)return;finished=true;
-            if(error){message.respond({returnValue:false,errorText:error.message});return;}
+            if(error){var failure={returnValue:false,errorText:error.message};if(error.transportUnavailable===true)failure.transportUnavailable=true;message.respond(failure);return;}
             try {
                 var reply={returnValue:true,status:result.status,headers:result.headers};
                 if(result.body.length>65536)reply.reply=store(result.body);

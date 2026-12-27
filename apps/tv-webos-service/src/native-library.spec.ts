@@ -268,7 +268,115 @@ test('native category reads and conditional writes accept only exact scoped oper
         { ...patch, ifMatch: '*' },
         { ...patch, body: '{}' },
         { ...patch, token: undefined },
-        { ...base, path: '/v1/playlists/source/catalog?kind=live&scope=shared' },
+        {
+            ...base,
+            path: '/v1/playlists/source/catalog?kind=live&scope=shared',
+        },
     ])
         assert.throws(() => decodeOperation(bad));
+});
+
+test('native owning service propagates positively classified unavailable transport but not identity/auth failures', async () => {
+    const methods = new Map<string, Handler>();
+    let err: unknown = Object.assign(
+        new Error('synthetic connection unavailable'),
+        { transportUnavailable: true }
+    );
+    registerNativeLibrary(
+        {
+            register(name: string, handler: Handler) {
+                methods.set(name, handler);
+            },
+        },
+        owner,
+        (
+            _target: unknown,
+            _path: string,
+            _method: string,
+            _headers: unknown,
+            _body: unknown,
+            _max: number,
+            _timeout: number,
+            callback: (error: unknown, result: unknown) => void
+        ) => {
+            queueMicrotask(() => callback(err, undefined));
+        }
+    );
+    const call = (sender = owner) =>
+        new Promise((resolve) =>
+            methods.get('libraryRequest')!({
+                sender,
+                payload: base,
+                respond: resolve,
+            })
+        );
+    assert.deepEqual(await call(), {
+        returnValue: false,
+        errorText: 'synthetic connection unavailable',
+        transportUnavailable: true,
+    });
+    err = new Error('Library identity changed.');
+    assert.deepEqual(await call(), {
+        returnValue: false,
+        errorText: 'Library identity changed.',
+    });
+    assert.deepEqual(await call('foreign'), {
+        returnValue: false,
+        errorText: 'Native library caller is not the owning app.',
+    });
+});
+
+test('native HTTP transport distinguishes connection refusal from security and unknown errors without networking', async () => {
+    const http = require('http'),
+        { EventEmitter } = require('events');
+    const nativeHttp = require('./native-library-http.cjs');
+    const original = http.request;
+    let code = 'ECONNREFUSED';
+    http.request = () => {
+        const request = new EventEmitter();
+        request.end = () =>
+            queueMicrotask(() => request.emit('error', { code }));
+        request.abort = () => undefined;
+        return request;
+    };
+    try {
+        const request = () =>
+            new Promise<{ transportUnavailable?: boolean }>((resolve) => {
+                nativeHttp(
+                    {
+                        protocol: 'http:',
+                        hostname: '127.0.0.1',
+                        port: 80,
+                        base: '',
+                    },
+                    '/v1/instance',
+                    'GET',
+                    {},
+                    undefined,
+                    65536,
+                    1000,
+                    resolve
+                );
+            });
+        for (const transient of [
+            'ECONNREFUSED',
+            'ETIMEDOUT',
+            'ENETUNREACH',
+            'EHOSTUNREACH',
+            'EAI_AGAIN',
+        ]) {
+            code = transient;
+            assert.equal((await request()).transportUnavailable, true);
+        }
+        for (const rejected of [
+            'CERT_HAS_EXPIRED',
+            'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+            'EUNKNOWN',
+        ]) {
+            code = rejected;
+            assert.equal((await request()).transportUnavailable, undefined);
+        }
+    } finally {
+        http.request = original;
+    }
 });
