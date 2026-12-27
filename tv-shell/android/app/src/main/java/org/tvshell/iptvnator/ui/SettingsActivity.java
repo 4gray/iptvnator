@@ -8,7 +8,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewParent;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.WebSettings;
@@ -233,6 +235,41 @@ public class SettingsActivity extends Activity {
             }
         }
         pairing.open(getIntent());
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int code = event.getKeyCode();
+        if (tvDevice && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            View focused = getCurrentFocus();
+            // The settings form is a single vertical column, so nothing sits horizontally beside a
+            // row. Android's geometric focus search answers Left/Right with the nearest focusable in
+            // that rough direction, which jumps focus across the screen. Swallow Left/Right, except
+            // inside the horizontal width row and while a text field can still move its own caret.
+            if (focused != null && !inWidthGroup(focused) && !caretCanMove(focused, code)) {
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    /** True when {@code view} is inside the horizontal width-selection row. */
+    private boolean inWidthGroup(View view) {
+        for (ViewParent parent = view.getParent(); parent instanceof View; parent = parent.getParent()) {
+            if (((View) parent).getId() == R.id.width_group) return true;
+        }
+        return false;
+    }
+
+    /** True when a focused text field can still move its caret in the pressed direction. */
+    private boolean caretCanMove(View view, int code) {
+        if (!(view instanceof EditText)) return false;
+        EditText text = (EditText) view;
+        int start = text.getSelectionStart();
+        int end = text.getSelectionEnd();
+        if (start < 0 || end < 0) return false;
+        if (start != end) return true;
+        return code == KeyEvent.KEYCODE_DPAD_LEFT ? start > 0 : end < text.length();
     }
 
     private void applyPhoneSection(Intent intent) {
