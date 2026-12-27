@@ -478,6 +478,11 @@ test('full qualification rejects wrong run, base, witness, pair, interruption or
         pair: i + 1,
         cancelled: false,
         finalFailures: 0,
+        cleanup: [1, 2].map((n) => ({
+            shard: i * 2 + n,
+            released: true,
+            display: { final: { lock: false, socket: false } },
+        })),
         results: [
             { shard: i * 2 + 1, code: 0, signal: null },
             { shard: i * 2 + 2, code: 0, signal: null },
@@ -492,6 +497,23 @@ test('full qualification rejects wrong run, base, witness, pair, interruption or
         { pair: 2 },
         { cancelled: true },
         { finalFailures: 1 },
+        { cleanup: undefined },
+        {
+            cleanup: [
+                { shard: 1, released: false, error: 'occupied' },
+                records[0].cleanup[1],
+            ],
+        },
+        {
+            cleanup: [
+                {
+                    shard: 1,
+                    released: true,
+                    display: { final: { lock: true, socket: false } },
+                },
+                records[0].cleanup[1],
+            ],
+        },
         { mode: 'serial' },
         {
             results: [

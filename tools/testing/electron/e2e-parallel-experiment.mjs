@@ -17,6 +17,10 @@ import {
     failureLimit,
 } from './e2e-pair-failure-budget.mjs';
 import {
+    assertDisplayVacant,
+    waitForDisplayRelease,
+} from './e2e-display-release.mjs';
+import {
     findPlaywrightJsonReports,
     loadPlaywrightReports,
     verifyShardReports,
@@ -212,7 +216,7 @@ export function verifyPilotPair(discoveryShards, serial, parallel, pair) {
     );
 }
 
-async function assertLaneReleased(lane) {
+async function assertLaneReleased(lane, postflight = false) {
     for (const port of [lane.env.MOCK_PORT, lane.env.XTREAM_MOCK_PORT]) {
         const probe = createServer();
         await new Promise((done, fail) => {
@@ -222,12 +226,8 @@ async function assertLaneReleased(lane) {
             );
         });
     }
-    if (
-        existsSync(`/tmp/.X${lane.display}-lock`) ||
-        existsSync(`/tmp/.X11-unix/X${lane.display}`)
-    ) {
-        throw new Error(`Display ${lane.display} is already occupied`);
-    }
+    if (postflight) return waitForDisplayRelease(lane.display);
+    assertDisplayVacant(lane.display);
 }
 
 function prepareLane(lane) {
@@ -402,7 +402,7 @@ async function run() {
         lane.env.IPTVNATOR_E2E_PAIR_SUPERVISOR_PID = String(process.pid);
         prepareLane(lane);
     });
-    await Promise.all(lanes.map(assertLaneReleased));
+    await Promise.all(lanes.map((lane) => assertLaneReleased(lane)));
     const children = new Set();
     let cancelled = false;
     let killTimer;
@@ -447,7 +447,20 @@ async function run() {
                 )
             ))
         );
-        await Promise.all(lanes.map(assertLaneReleased));
+        const cleanup = (
+            await Promise.allSettled(
+                lanes.map((lane) => assertLaneReleased(lane, true))
+            )
+        ).map((result, i) => ({
+            shard: lanes[i].shard,
+            released: result.status === 'fulfilled',
+            ...(result.status === 'fulfilled'
+                ? { display: result.value }
+                : { error: String(result.reason) }),
+        }));
+        for (const check of cleanup) {
+            if (!check.released) console.error(check.error);
+        }
         const outcomes = results.map((result, index) =>
             result.status === 'fulfilled'
                 ? result.value
@@ -479,6 +492,7 @@ async function run() {
                     minFreeMemoryBytes,
                     elapsedMs: Date.now() - started,
                     results: outcomes,
+                    cleanup,
                     cancelled,
                     finalFailures: countFinalFailures(budgetDir),
                 },
@@ -488,6 +502,7 @@ async function run() {
         );
         if (
             cancelled ||
+            cleanup.some((check) => !check.released) ||
             countFinalFailures(budgetDir) !== 0 ||
             outcomes.length !== 2 ||
             outcomes.some(({ code, signal }) => code !== 0 || signal)
@@ -680,6 +695,14 @@ export function verifyQualifiedProvenance(records, context) {
             seen.has(record.pair) ||
             record.cancelled !== false ||
             record.finalFailures !== 0 ||
+            record.cleanup?.length !== 2 ||
+            record.cleanup.some(
+                (entry, i) =>
+                    entry.shard !== 2 * record.pair - 1 + i ||
+                    entry.released !== true ||
+                    entry.display?.final?.lock !== false ||
+                    entry.display?.final?.socket !== false
+            ) ||
             record.results?.length !== 2 ||
             record.results.some(
                 (r, i) =>
