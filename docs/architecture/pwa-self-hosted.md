@@ -82,6 +82,29 @@ credential.
 
 ### Cloudflare Tunnel
 
+Under **Settings → Connectivity**, select **Cloudflare Tunnel**. Builds
+without the browser setup CLI open the manual form directly. In other
+builds, choose **Use advanced/manual setup** to open that form.
+With **Use my own Cloudflare connector**, run the connector on the same
+computer and keep its token outside IPTVnator. For a bundled connector,
+paste its token or a supported `cloudflared service install` or
+`cloudflared tunnel run --token` command. The app extracts the token and
+never executes the pasted command. Confirm that Access protects the hostname.
+
+On builds that include the setup CLI, **Sign in to Cloudflare** lets you
+select an existing remotely managed tunnel. On Linux this requires
+`secret-tool` in a system directory and a working Secret Service in your
+desktop session. If the helper is missing, use the manual form. The wizard
+reads all pages of accounts, tunnels and Access applications before offering
+choices. Each list supports up to 1,000 entries. For longer lists use manual
+setup. The temporary session reads account and Access configuration and
+requests cloudflared write permission
+to [retrieve the tunnel token](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/remote-tunnel-permissions/).
+IPTVnator does not provision resources. Check the hostname before starting.
+The app checks the selected route again, closes the temporary CLI profile
+and then starts hosting. The sign-in expires after ten minutes. If a
+cleanup error appears, check the instructions before retrying.
+
 Publish an HTTP upstream of `http://127.0.0.1:4335` and preserve the public Host header. Cloudflare provides the public TLS endpoint. Existing saved configurations with origin certificates continue to use TLS. Enter the public HTTPS origin, Zero Trust
 team name and Access application AUD tag in IPTVnator.
 
@@ -118,11 +141,19 @@ single-use QR. The recipient still signs in through Access. Removing permission
 or revoking the issuing device invalidates its outstanding invitations.
 
 Desktop builds with `IPTVNATOR_BUNDLE_CLOUDFLARED=1` include the connector.
-Managed mode starts it after the TLS listener and stores the connector token
+Native Windows x64, macOS x64/arm64, and glibc Linux x64/arm64 builds with this
+flag also include the pinned browser-setup CLI and its Node runtime. The
+packaging hook checks the official Node distribution digest and restores the
+locked npm graph without lifecycle scripts or Cloudflare sign-in. Cross-platform
+or unsupported builds retain Advanced setup; no runtime downloads are needed.
+Managed mode starts the connector after the local listener and stores its token
 using OS-backed encryption. Worker, connector and public Access route status
 are shown separately. **Pair a device** stays visible while the public route
 check verifies the OAuth challenge. The button becomes available when the
-challenge is detected.
+challenge is detected and the managed connector, if selected, reports an active
+edge connection. If the connector exits, retry with its saved credential
+without restarting the local library. A successful public route test shows
+that Access responded. Check sign-in separately in a browser.
 
 **Settings > Connectivity** reads the server and connector status every three
 seconds, and the device list every two seconds while the list or a Cloudflare
