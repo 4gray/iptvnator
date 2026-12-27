@@ -413,7 +413,11 @@ test('master pushes run the unit suite and the journeys on the newest commit onl
             'utf8'
         )
     );
-    for (const name of ['unit-and-typecheck', 'performance-journeys']) {
+    for (const name of [
+        'unit-primary',
+        'unit-auxiliary',
+        'performance-journeys',
+    ]) {
         const job = ci.jobs[name];
         // Either prerequisite can finish last, so both must have checked.
         for (const gate of ['fast-gates', 'lint']) {
@@ -426,6 +430,23 @@ test('master pushes run the unit suite and the journeys on the newest commit onl
         assert.match(
             job.concurrency.group,
             /github\.event_name == 'push' && github\.run_attempt == 1 && 'master' \|\| github\.run_id/
+        );
+    }
+    assert.notEqual(
+        ci.jobs['unit-primary'].concurrency.group,
+        ci.jobs['unit-auxiliary'].concurrency.group,
+        'independent lanes must not cancel each other'
+    );
+    const aggregate = ci.jobs['unit-and-typecheck'];
+    assert.deepEqual(aggregate.needs, [
+        'fast-gates',
+        'lint',
+        'unit-primary',
+        'unit-auxiliary',
+    ]);
+    for (const gate of ['fast-gates', 'lint']) {
+        assert.ok(
+            aggregate.if.includes(`needs.${gate}.outputs.superseded != 'true'`)
         );
     }
     // Compares each push with the previous one, so no push may skip it.
@@ -480,6 +501,66 @@ test('CI and E2E workflows abort a stalled git fetch so checkout can retry', () 
     }
 });
 
+test('both unit lanes retain scope and the original required aggregate fails closed', () => {
+    const ci = parse(
+        fs.readFileSync(
+            new URL('../../.github/workflows/ci.yml', import.meta.url),
+            'utf8'
+        )
+    );
+    for (const lane of ['unit-primary', 'unit-auxiliary']) {
+        const unitSteps = ci.jobs[lane].steps;
+        const scopeIndex = unitSteps.findIndex(({ id }) => id === 'scope');
+        const chromiumIndex = unitSteps.findIndex(
+            ({ name }) =>
+                name === 'Install Chromium for IndexedDB unit contracts'
+        );
+        assert.ok(scopeIndex >= 0 && chromiumIndex > scopeIndex, lane);
+        assert.equal(
+            unitSteps[chromiumIndex].if,
+            "steps.scope.outputs.run == 'true'",
+            lane
+        );
+    }
+    const aggregate = ci.jobs['unit-and-typecheck'];
+    assert.equal(aggregate.name, 'Unit Tests and Typechecks');
+    assert.match(aggregate.if, /!cancelled\(\)/);
+    assert.match(aggregate.if, /needs\.fast-gates\.result == 'success'/);
+    assert.match(aggregate.if, /needs\.lint\.result == 'success'/);
+    const requireLanes = aggregate.steps[0];
+    assert.deepEqual(requireLanes.env, {
+        PRIMARY: '${{ needs.unit-primary.result }}',
+        AUXILIARY: '${{ needs.unit-auxiliary.result }}',
+        PRIMARY_SCOPE: '${{ needs.unit-primary.outputs.run-coverage }}',
+        AUXILIARY_SCOPE: '${{ needs.unit-auxiliary.outputs.run-coverage }}',
+    });
+    if (process.platform === 'win32') return;
+    for (const [primary, auxiliary, primaryScope, auxiliaryScope, expected] of [
+        ['success', 'success', 'true', 'true', 0],
+        ['success', 'success', 'false', 'false', 0],
+        ['failure', 'success', 'true', 'true', 1],
+        ['success', 'skipped', 'true', 'true', 1],
+        ['success', 'success', 'true', 'false', 1],
+        ['success', 'success', '', '', 1],
+    ]) {
+        const result = spawnSync(
+            'bash',
+            ['-eo', 'pipefail', '-c', requireLanes.run],
+            {
+                env: {
+                    ...process.env,
+                    PRIMARY: primary,
+                    AUXILIARY: auxiliary,
+                    PRIMARY_SCOPE: primaryScope,
+                    AUXILIARY_SCOPE: auxiliaryScope,
+                },
+                encoding: 'utf8',
+            }
+        );
+        assert.equal(result.status, expected, result.stderr);
+    }
+});
+
 test(
     'fast CI checks gate expensive PR jobs without cancelling draft publication',
     posixOnly,
@@ -521,7 +602,8 @@ test(
         );
 
         for (const id of [
-            'unit-and-typecheck',
+            'unit-primary',
+            'unit-auxiliary',
             'initial-bytes-ratchet',
             'performance-journeys',
             'pr-e2e',
@@ -546,17 +628,6 @@ test(
         assert.match(
             ci.jobs['performance-journeys'].if,
             /needs\.fast-gates\.outputs\.run == 'true'/
-        );
-
-        const unitSteps = ci.jobs['unit-and-typecheck'].steps;
-        const scopeIndex = unitSteps.findIndex(({ id }) => id === 'scope');
-        const chromiumIndex = unitSteps.findIndex(
-            ({ name }) => name === 'Install Chromium for IndexedDB unit contracts'
-        );
-        assert.ok(scopeIndex >= 0 && chromiumIndex > scopeIndex);
-        assert.equal(
-            unitSteps[chromiumIndex].if,
-            "steps.scope.outputs.run == 'true'"
         );
 
         const dockerSteps = docker.jobs.build.steps;
@@ -670,11 +741,18 @@ test(
                 ({ run }) => run === 'pnpm run typecheck:ci'
             )
         );
-        assert.ok(
-            !ci.jobs['unit-and-typecheck'].steps.some(
-                ({ run }) => run === 'pnpm run typecheck:ci'
-            )
-        );
+        for (const id of [
+            'unit-primary',
+            'unit-auxiliary',
+            'unit-and-typecheck',
+        ]) {
+            assert.ok(
+                !ci.jobs[id].steps.some(
+                    ({ run }) => run === 'pnpm run typecheck:ci'
+                ),
+                id
+            );
+        }
         assert.ok('workflow_call' in e2e.on);
         assert.ok(
             !('pull_request' in e2e.on),
@@ -798,11 +876,17 @@ test(
         }
 
         // Least-privilege post-save Jest cache pruning runs only on master pushes.
-        assert.equal(
-            ci.jobs['unit-and-typecheck'].permissions?.actions,
-            undefined,
-            'unit-and-typecheck must not hold actions: write while running PR code'
-        );
+        for (const id of [
+            'unit-primary',
+            'unit-auxiliary',
+            'unit-and-typecheck',
+        ]) {
+            assert.equal(
+                ci.jobs[id].permissions?.actions,
+                undefined,
+                `${id} must not hold actions: write while running PR code`
+            );
+        }
         const pruneJob = ci.jobs['prune-jest-cache'];
         assert.ok(pruneJob, 'CI prunes stale master jest-transform caches');
         assert.equal(pruneJob.needs, 'unit-and-typecheck');
