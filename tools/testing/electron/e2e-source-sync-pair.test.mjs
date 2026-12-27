@@ -100,3 +100,22 @@ test('source-sync WIP qualification reuses only existing job, required name and 
             .name
     );
 });
+
+test('source-sync keeps display preflight immediate and waits only after both children exit', () => {
+    const source = readFileSync(
+        new URL('./e2e-source-sync-pair.mjs', import.meta.url),
+        'utf8'
+    );
+    const preflight = source.indexOf('assertDisplayVacant(lane.display)');
+    const exited = source.indexOf(
+        'await Promise.all(groups.map((g) => g.result))'
+    );
+    const postflight = source.indexOf(
+        'await waitForDisplayRelease(lane.display)'
+    );
+    assert.ok(preflight >= 0 && preflight < exited && exited < postflight);
+    assert.equal(
+        source.match(/waitForDisplayRelease\(lane.display\)/g)?.length,
+        1
+    );
+});

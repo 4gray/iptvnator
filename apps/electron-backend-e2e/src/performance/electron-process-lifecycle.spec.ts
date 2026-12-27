@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { describe, it } from 'node:test';
+import { measureE2EPhase } from '../../../../tools/testing/e2e-phase';
 import {
     closeElectronApp,
     type LaunchedElectronApp,
@@ -299,4 +300,29 @@ describe('Electron process lifecycle', () => {
         assert.deepEqual(signals, ['SIGTERM', 'SIGKILL']);
         assert.equal(child.signalCode, 'SIGTERM');
     });
+});
+
+it('the timing flag preserves Node lifecycle work and propagates failures exactly once', async () => {
+    const previous = process.env['IPTVNATOR_E2E_PHASE_TIMINGS'];
+    process.env['IPTVNATOR_E2E_PHASE_TIMINGS'] = '1';
+    let calls = 0;
+    try {
+        assert.equal(
+            await measureE2EPhase('unit success', async () => ++calls),
+            1
+        );
+        const failure = new Error('original unit failure');
+        await assert.rejects(
+            measureE2EPhase('unit failure', async () => {
+                calls++;
+                throw failure;
+            }),
+            (error) => error === failure
+        );
+        assert.equal(calls, 2);
+    } finally {
+        if (previous === undefined)
+            delete process.env['IPTVNATOR_E2E_PHASE_TIMINGS'];
+        else process.env['IPTVNATOR_E2E_PHASE_TIMINGS'] = previous;
+    }
 });
