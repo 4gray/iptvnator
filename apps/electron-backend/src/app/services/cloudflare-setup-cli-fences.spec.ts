@@ -1,3 +1,4 @@
+import * as environment from './cloudflare-setup-environment';
 import {
     mkdtempSync,
     mkdirSync,
@@ -17,7 +18,10 @@ describe('Cloudflare CLI failure boundaries', () => {
     beforeEach(() => {
         root = mkdtempSync(join(tmpdir(), 'iptvnator-cli-fences-'));
     });
-    afterEach(() => rmSync(root, { recursive: true, force: true }));
+    afterEach(() => {
+        jest.restoreAllMocks();
+        rmSync(root, { recursive: true, force: true });
+    });
 
     it('resolves only the expected bundled CLI and exact dependency versions', () => {
         expect(resolveCloudflareCliBundle(root)).toBeUndefined();
@@ -50,6 +54,11 @@ describe('Cloudflare CLI failure boundaries', () => {
             expect(resolveCloudflareCliBundle(root)).toBeUndefined();
             writeFileSync(manifest, JSON.stringify({ version: '1.3.0' }));
         }
+        const helper = jest
+            .spyOn(environment, 'hasCloudflareKeyringHelper')
+            .mockReturnValue(false);
+        expect(resolveCloudflareCliBundle(root)).toBeUndefined();
+        helper.mockReturnValue(true);
         expect(resolveCloudflareCliBundle(root)).toEqual({
             node,
             entry,
