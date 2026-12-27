@@ -28,7 +28,7 @@
         },
         "test": {
             "dependsOn": [{ "projects": ["tv-tests"], "target": "test" }],
-            "command": "node --test apps/tv/*.test.mjs"
+            "command": "tsx --tsconfig apps/tv/tsconfig.app.json --test apps/tv/*.test.mjs"
         },
         "package": {
             "dependsOn": ["verify-build"],

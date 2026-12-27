@@ -1,5 +1,7 @@
 'use strict';
 // An explicit PR6/PR7/PR11 library operation allowlist, not a general URL relay.
+var dns = require('dns');
+var net = require('net');
 var pairingBackend = require('./native-pairing.cjs').pairingBackend;
 var nativeHttp = require('./native-library-http.cjs');
 var createReplies = require('./native-library-replies.cjs');
@@ -14,7 +16,10 @@ function scope(value) {
 function segment(raw) {
     if(typeof raw!=='string'|| !raw || raw.length>1536) invalid();
     var value=decodeURIComponent(raw);
-    if(!value||value.length>512||value==='.'||value==='..'||/[\/\\%\x00-\x1f\x7f]/.test(value)||encodeURIComponent(value)!==raw) invalid();
+    // Source IDs are opaque server keys (including encoded slash and percent).
+    // Keep the canonical encoded segment on the wire; never construct a path from its decoded value.
+    if(!value||value.length>512||value!==value.trim()||/[\\\x00-\x1f\x7f]/.test(value)||encodeURIComponent(value)!==raw||
+        value.split('/').some(function(part){return !part||part==='.'||part==='..';})) invalid();
     return value;
 }
 function query(raw, allowed) {
@@ -79,7 +84,25 @@ function validateCatalogue(raw) {
     }
     return values;
 }
-function decodeOperation(input) {
+// The TV companion serves its library at /library, separate from the TV API.
+// For HTTP names, resolve once and pass only the pinned IPv4 to the LAN check.
+function lanName(raw) {
+    var match = typeof raw === 'string' && raw.length <= 2048 &&
+        /^http:\/\/([a-z0-9.-]+)(:\d{1,5})?(?:\/(?:api|library))?\/?$/.exec(raw);
+    return match && !net.isIP(match[1]) ? match : null;
+}
+function libraryBackend(raw, address) {
+    if (typeof raw !== 'string' || raw.length > 2048) invalid();
+    var parts = /^(https?:\/\/[^/?#\\\s]+)(\/(?:api|library))?\/?$/.exec(raw);
+    if (!parts) invalid();
+    var name = lanName(raw);
+    if (name && net.isIP(address) !== 4) invalid();
+    var target = pairingBackend(name ? 'http://' + address + (name[2] || '') : parts[1]);
+    target.base = parts[2] || '';
+    if (name) target.host = name[1] + (name[2] || '');
+    return target;
+}
+function decodeOperation(input, address) {
     if(!input || typeof input!=='object' ||
         Object.keys(input).some(function(k){return ['backend','instanceId','path','method','token','body','ifMatch','ifNoneMatch'].indexOf(k)<0;})) invalid();
     var raw=input.path, method=input.method;
@@ -88,7 +111,7 @@ function decodeOperation(input) {
     if(parts.length>2||parts.length===2&&!parts[1]) invalid();
     var path=parts[0], rawQuery=parts[1], match, values, body=input.body;
     var headers={Accept:'application/json'}, timeout=15000;
-    var target=pairingBackend(input.backend);
+    var target=libraryBackend(input.backend,address);
     var publicRequest=path==='/v1/instance'&&method==='GET';
     if(publicRequest) {
         if(rawQuery||input.token!==undefined||body!==undefined||input.ifMatch!==undefined||input.ifNoneMatch!==undefined) invalid();
@@ -113,8 +136,8 @@ function decodeOperation(input) {
         } else if(method==='GET' && path==='/v1/profiles') {
             if(rawQuery) invalid();
         } else if(method==='POST' && (match=/^\/v1\/profiles\/([^/]+)\/unlock$/.exec(path))) {
-            var pin=jsonObject(body);
-            if(rawQuery||!profileId.test(segment(match[1]))||!exactKeys(pin,['pin'])||typeof pin.pin!=='string'||!/^\d{4,8}$/.test(pin.pin)) invalid();
+            var pin=jsonObject(body), unlockProfile=segment(match[1]);
+            if(rawQuery||(unlockProfile!=='default'&&!profileId.test(unlockProfile))||!exactKeys(pin,['pin'])||typeof pin.pin!=='string'||!/^\d{4,8}$/.test(pin.pin)) invalid();
         } else if(method==='GET' && (match=/^\/v1\/favorites\/sources\/([^/]+)(\/items)?$/.exec(path))) {
             segment(match[1]);
             if(match[2]) {
@@ -171,7 +194,7 @@ function validIdentity(text, expected) {
             (body.auth==='token'||body.auth==='none') ? body : null;
     } catch(_) {return null;}
 }
-function registerNativeLibrary(service, appId, transport) {
+function registerNativeLibrary(service, appId, transport, lookup) {
     var store=createReplies(service,appId);
 
 
@@ -179,8 +202,30 @@ function registerNativeLibrary(service, appId, transport) {
         if(!appId||message.sender!==appId){
             message.respond({returnValue:false,errorText:'Native library caller is not the owning app.'});return;
         }
+        var name = lanName((message.payload || {}).backend);
+        if (!name) return dispatch(message);
+        var pending = true;
+        function stop() {
+            if (!pending) return;
+            pending = false;
+            clearTimeout(timer);
+            message.respond({returnValue:false,errorText:'Library name resolution failed.'});
+        }
+        var timer = setTimeout(stop, 5000);
+        message.cancelLibrary = stop;
+        try {
+            (lookup || dns.lookup)(name[1], 4, function(error, address) {
+                if (!pending) return;
+                if (error || net.isIP(address) !== 4) return stop();
+                clearTimeout(timer);
+                pending = false;
+                dispatch(message, address);
+            });
+        } catch (_) { stop(); }
+    },function(message){if(message.cancelLibrary)message.cancelLibrary();});
+    function dispatch(message, address) {
         var op;
-        try {op=decodeOperation(message.payload||{});} catch(_){
+        try {op=decodeOperation(message.payload||{},address);} catch(_){
             message.respond({returnValue:false,errorText:'Unsupported native library operation.'});return;
         }
         var deadline=Date.now()+op.timeout;
@@ -196,6 +241,7 @@ function registerNativeLibrary(service, appId, transport) {
             } catch(_){message.respond({returnValue:false,errorText:'Native library reply budget exceeded.'});}
         }
         function send(path,method,headers,body,max,timeout,callback){
+            if (op.target.host) headers.Host = op.target.host;
             try {message.cancelLibrary=(transport||nativeHttp)(op.target,path,method,headers,body,max,timeout,callback);}
             catch(_){answer(new Error('Native library connection failed.'));}
         }
@@ -215,6 +261,6 @@ function registerNativeLibrary(service, appId, transport) {
             if(remaining<=0)return answer(new Error('Native library request timed out.'));
             send(op.path,op.method,op.headers,op.body,MAX_REPLY,remaining,answer);
         });
-    },function(message){if(message.cancelLibrary)message.cancelLibrary();});
+    }
 }
 module.exports={registerNativeLibrary:registerNativeLibrary,decodeOperation:decodeOperation};

@@ -36,27 +36,30 @@ function harness(enabled = true, startTime = 60) {
     const recordHistory = vi.fn();
     const recoverySession = new PlaybackRecoverySession();
     const token = Symbol();
+    const started = vi.fn();
+    const handedOver = vi.fn();
+    const resolvedPlayback = vi.fn(() => playback);
     const playbackEvents = new WebPlayerPlaybackEvents({
         owns: () => true,
         activity,
         playback: () => playback,
-        resolvedPlayback: () => playback,
+        resolvedPlayback,
         isLive: () => false,
         startTime: () => startTime,
         token: () => token,
         recovery: {
-            recordTimeUpdate: () => false,
+            recordTimeUpdate: (_: symbol, playing: boolean) => playing,
         } as unknown as PlaybackEventDeps['recovery'],
         recoverySession,
         history: {
             record: recordHistory,
         } as unknown as PlaybackEventDeps['history'],
         timeUpdate: { emit } as unknown as PlaybackEventDeps['timeUpdate'],
-        started: { emit: vi.fn() } as unknown as PlaybackEventDeps['started'],
+        started: { emit: started } as unknown as PlaybackEventDeps['started'],
         ended: { emit: vi.fn() } as unknown as PlaybackEventDeps['ended'],
         miniPlayer: {
             position: vi.fn(),
-            started: vi.fn(),
+            started: handedOver,
             ended: vi.fn(),
         },
         finiteStreams: { report: vi.fn() },
@@ -75,6 +78,10 @@ function harness(enabled = true, startTime = 60) {
         );
     return {
         tick,
+        playback,
+        resolvedPlayback,
+        started,
+        handedOver,
         emit,
         checkpoint,
         recordHistory,
@@ -95,6 +102,23 @@ function harness(enabled = true, startTime = 60) {
             recoverySession.resumeStartTime(playback.startTime!, false),
     };
 }
+describe('mini player handover after recovery', () => {
+    it('offers the working transport and keeps the original page event', () => {
+        const { tick, playback, resolvedPlayback, started, handedOver } =
+            harness(false, 0);
+        playback.streamUrl = 'https://media.example.test/first.m3u8';
+        const recovered: ResolvedPortalPlayback = {
+            ...playback,
+            streamUrl: 'https://media.example.test/working.ts',
+            sourceKind: 'mpegts',
+        };
+        resolvedPlayback.mockReturnValue(recovered);
+        tick(3, true);
+        expect(handedOver).toHaveBeenCalledWith(recovered);
+        expect(started).toHaveBeenCalledWith(playback);
+    });
+});
+
 describe('episode time-update forwarding during resume', () => {
     it('forwards genuine playback to history while preserving the pending resume point', () => {
         const { tick, emit, recordHistory } = harness(false);
