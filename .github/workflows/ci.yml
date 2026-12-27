@@ -766,7 +766,7 @@ jobs:
               with:
                   name: unit-coverage-primary
                   path: ci-coverage-lane/
-                  retention-days: 1
+                  retention-days: 3
                   if-no-files-found: error
                   overwrite: true
 
@@ -919,7 +919,7 @@ jobs:
               with:
                   name: unit-coverage-auxiliary
                   path: ci-coverage-lane/
-                  retention-days: 1
+                  retention-days: 3
                   if-no-files-found: error
                   overwrite: true
 

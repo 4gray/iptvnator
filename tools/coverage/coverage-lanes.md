@@ -15,7 +15,7 @@ project automatically belongs to primary; removal of a specifically assigned
 auxiliary project fails closed until its assignment is updated. Both jobs use
 the same scope decision. Failed, missing, corrupt, wrong-run, wrong-head or
 overlapping artifacts cannot pass the required join. The existing merge and
-health check validate the complete union. Lane bundles are temporary (one day);
+health check validate the complete union. Lane bundles are temporary (three days);
 if an expired artifact prevents a failed-job rerun, rerun all jobs. The merged
 unit coverage and diagnostic JUnit artifacts retain the previous 14-day policy.
 
@@ -50,6 +50,18 @@ and 5.34 GiB other runtime caches. Inventory can change while it is read,
 and this does not establish current billing or eviction settings. No cache was
 deleted or budget changed. Avoid adding archived browser/runtime caches while
 the repo is already near its usual threshold.
+
+Temporary coverage artifacts are not Actions caches. Two locally collected
+projects (portal-stalker-data-access plus shared-logging) produced 1,520,275
+raw bytes of coverage JSON and JUnit, compressed to 190,793 bytes using ZIP.
+The combined size of all 52 raw project reports is not measured; a simple
+52-project extrapolation is about 5 MB per run but is not a ceiling because
+larger projects differ. The previous full merged unit artifact was about
+20.1 MB compressed (including generated reports). Until an actual complete
+two-lane run measures the extra storage, retain transfer artifacts for three
+days, not 14. Each pack logs its exact uncompressed size for future review.
+Failed-job reruns after those artifacts expire require rerunning all jobs.
+
 
 ## Validation
 

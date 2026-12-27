@@ -113,6 +113,9 @@ export function pack({ policy, lane, run, identity, source, output, split = part
         files: files.map(file => [file, digest(regularFile(output, file))]),
     };
     writeFileSync(path.join(output, 'manifest.json'), JSON.stringify(manifest) + '\n', { flag: 'wx' });
+    const bytes = files.reduce((sum, file) => sum + lstatSync(path.join(output, file)).size, 0);
+    console.log(`Packed ${lane}: ${projects.length} Tier A projects, ${files.length} reports, ${bytes} raw bytes`);
+
 }
 
 export function collect({ policy, run, identity, input, output, split = partition(policy) }) {
