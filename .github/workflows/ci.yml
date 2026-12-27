@@ -642,9 +642,6 @@ jobs:
             - name: Validate Playwright task graphs
               run: pnpm run e2e:task-graphs:validate
 
-            - name: Typecheck Jest spec programs
-              run: pnpm run typecheck:spec:test && pnpm run typecheck:spec
-
             # Fails on missing or extra keys, on values identical to English
             # that tools/i18n/identical-en-baseline.json does not list, and on
             # keys the renderer uses but en.json lacks. The baseline only
@@ -652,15 +649,6 @@ jobs:
             # never rewrites it.
             - name: Check i18n drift and untranslated values
               run: pnpm run i18n:validate
-
-            # Node specs for the benchmark and journey harness (about ten
-            # seconds). They live in the E2E app, which the unit coverage scope
-            # below treats as out of scope, so this step is not gated by it.
-            - name: Test the performance harness
-              run: pnpm nx run electron-backend-e2e:test-performance-harness --skip-nx-cache
-              env:
-                  CI: true
-                  NX_TASKS_RUNNER_DYNAMIC_OUTPUT: false
 
             # A pull request whose changes cannot reach any Tier A test (docs,
             # notes, other workflows, website, E2E and mock-server apps, release
@@ -842,6 +830,21 @@ jobs:
 
             - name: Install dependencies
               run: pnpm install --frozen-lockfile
+
+            # Independent checks use the auxiliary runner's measured slack.
+            # Keep both unconditional even when Tier A coverage is out of scope;
+            # the aggregate requires successful results from both lanes.
+            - name: Typecheck Jest spec programs
+              run: pnpm run typecheck:spec:test && pnpm run typecheck:spec
+
+            # Node specs for the benchmark and journey harness (about ten
+            # seconds). They live in the E2E app, which the unit coverage scope
+            # below treats as out of scope, so this step is not gated by it.
+            - name: Test the performance harness
+              run: pnpm nx run electron-backend-e2e:test-performance-harness --skip-nx-cache
+              env:
+                  CI: true
+                  NX_TASKS_RUNNER_DYNAMIC_OUTPUT: false
 
             - name: Decide unit coverage scope
               id: scope

@@ -519,6 +519,30 @@ test('both unit lanes retain scope and the original required aggregate fails clo
             lane
         );
     }
+    // Move only the independent checks; both remain required before coverage
+    // scope evaluation and are never skipped on docs-only or other scope.
+    const primary = ci.jobs['unit-primary'].steps;
+    const auxiliary = ci.jobs['unit-auxiliary'].steps;
+    for (const [name, command] of [
+        [
+            'Typecheck Jest spec programs',
+            'pnpm run typecheck:spec:test && pnpm run typecheck:spec',
+        ],
+        [
+            'Test the performance harness',
+            'pnpm nx run electron-backend-e2e:test-performance-harness --skip-nx-cache',
+        ],
+    ]) {
+        assert.equal(primary.filter((step) => step.name === name).length, 0);
+        const matches = auxiliary.filter((step) => step.name === name);
+        assert.equal(matches.length, 1);
+        assert.equal(matches[0].run, command);
+        assert.equal(matches[0].if, undefined);
+        assert.ok(
+            auxiliary.indexOf(matches[0]) <
+                auxiliary.findIndex((step) => step.id === 'scope')
+        );
+    }
     const aggregate = ci.jobs['unit-and-typecheck'];
     assert.equal(aggregate.name, 'Unit Tests and Typechecks');
     assert.match(aggregate.if, /!cancelled\(\)/);
