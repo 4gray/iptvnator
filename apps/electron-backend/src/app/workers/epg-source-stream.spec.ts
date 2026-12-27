@@ -148,7 +148,7 @@ describe('openEpgSourceStream', () => {
         const opening = openEpgSourceStream(
             url,
             {},
-            validation as unknown as import('./epg-revalidation').EpgRevalidation,
+            validation as unknown as import('@iptvnator/shared/epg-store').EpgRevalidation,
             undefined,
             () => wait
         );

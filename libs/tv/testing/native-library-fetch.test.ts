@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { libraryFetch } from '@iptvnator/tv/data-access';
+import {
+    libraryFetch,
+    isTransientLibraryError,
+} from '@iptvnator/tv/data-access';
 
 type Call = { uri: string; payload: Record<string, unknown> };
 const backend = 'http://10.0.0.5:4334/api';
@@ -186,6 +189,35 @@ test('native library verifies ordered private chunks and discards an interrupted
             uri: replyUri,
             payload: { id, offset: 5, discard: true },
         });
+    } finally {
+        fixture.restore();
+    }
+});
+
+test('native library classifies only explicit transport-unavailable replies as transient', async () => {
+    let reply: Record<string, unknown> = {
+        returnValue: false,
+        errorText: 'Network unavailable',
+        transportUnavailable: true,
+    };
+    const fixture = mockNative(() => reply);
+    try {
+        await assert.rejects(
+            libraryFetch(backend, '/v1/instance', instanceId),
+            isTransientLibraryError
+        );
+        for (const rejected of [
+            { returnValue: false, errorText: 'Library identity changed.' },
+            { returnValue: false, errorText: 'Redirect refused.' },
+            { returnValue: false, errorText: 'Invalid native library reply.' },
+            { returnValue: false, transportUnavailable: true, status: 403 },
+        ]) {
+            reply = rejected;
+            await assert.rejects(
+                libraryFetch(backend, '/v1/instance', instanceId),
+                (error: unknown) => !isTransientLibraryError(error)
+            );
+        }
     } finally {
         fixture.restore();
     }

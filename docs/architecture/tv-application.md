@@ -552,6 +552,8 @@ its HTML/JS/CSS as assets and mounts the session API in
 backend authorization. Separate random capabilities authorize the TV and phone;
 the QR carries only the phone capability in a URL fragment, removed from the
 address bar after loading. No global backend token is sent to the phone.
+The TV labels the QR code “Add a TV source” or “Change TV settings”. The phone
+shows the same heading once the server identifies the session purpose.
 Session creation is rate-limited; at most 32 sessions exist in backend memory.
 The public setup HTML, JS and CSS share a 60-request/minute in-memory budget
 per direct network peer (IPv6 grouped by /56); excess requests receive HTTP 429
@@ -1066,7 +1068,12 @@ or chooses another action. The source activation uses the result of the current
 connection attempt even when a progress-save error is already visible. A failed
 progress write retains its own retry when the source switch fails as well. A
 later checkpoint or manual watch-state save for the same title clears the
-warning once it supersedes the failure.
+warning once it supersedes the failure. During playback, dismissing the warning
+or waiting eight seconds silences it for the current title. Automatic saves
+continue and playback errors stay independent. After playback stops, a failed
+final checkpoint keeps its retry action available for profile switching.
+If the warning times out while another title plays, stopping playback brings
+back the unresolved retry. A successful save for another title cannot clear it.
 If the warning had focus when it closed, fullscreen returns focus to Play/Pause.
 The Up Next card waits while the progress warning is visible. If a warning hides
 the focused card, focus moves to Retry saving progress. Recovering a save leaves

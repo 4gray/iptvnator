@@ -18,6 +18,7 @@ export * from './lib/vod-source-pin.service';
 
 export * from './lib/epg-source-settings.service';
 export * from './lib/epg-preferences.service';
+export * from './lib/epg-runtime-backend.token';
 
 export * from './lib/source-health-evidence.service';
 

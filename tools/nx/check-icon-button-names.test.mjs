@@ -9,6 +9,9 @@ import {
     findNamelessIconButtons,
     listScannedFiles,
 } from './check-icon-button-names.mjs';
+import { testTrackedPaths } from './tracked-paths.test-helper.mjs';
+
+testTrackedPaths(listScannedFiles);
 
 const nameless = (file, source) =>
     findNamelessIconButtons(file, source).map(({ line, icon }) => ({

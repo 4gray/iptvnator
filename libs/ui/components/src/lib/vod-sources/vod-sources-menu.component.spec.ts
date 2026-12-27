@@ -625,6 +625,46 @@ describe('VodSourcesMenuComponent', () => {
         });
     });
 
+    it('closes the list with the playlists that do not answer', () => {
+        const row = (id: string, more: Partial<VodSourceDescriptor> = {}) =>
+            createSource({
+                id: `${id}:xtream:1`,
+                playlistId: id,
+                playlistName: id,
+                isActive: false,
+                probe: { status: 'idle' },
+                ...more,
+            });
+        const bad = { reachability: 'bad', reason: 'timeout' } as const;
+        render([
+            row('dead', { playlistStatus: bad }),
+            row('expired', { playlistStatus: { reachability: 'expired' } }),
+            row('reached', {
+                playlistStatus: bad,
+                probe: { status: 'ok' },
+            }),
+            row('playing', { playlistStatus: bad, isActive: true }),
+        ]);
+
+        const list = fixture.nativeElement.querySelector(
+            '.sources-menu__list'
+        ) as HTMLElement;
+        const order = [
+            ...list.querySelectorAll(
+                '.source-row__name, .sources-menu__section'
+            ),
+        ].map((element) => element.textContent?.trim());
+        expect(order).toEqual([
+            'reached',
+            'playing',
+            'WORKSPACE.SOURCES.STATUS_BAD',
+            'dead',
+            'expired',
+        ]);
+        expect(list.textContent).toContain('SOURCE_HEALTH.REASON.timeout');
+        expect(list.textContent).toContain('SOURCE_HEALTH.REASON.expired');
+    });
+
     it('shows the match kind in the header, or the resume label when given', () => {
         fixture.componentRef.setInput('sources', [createSource()]);
         fixture.componentRef.setInput('matchKind', 'tmdb');

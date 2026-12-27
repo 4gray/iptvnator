@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
+import { CategorySelectionPanel } from '../feature/src/category-selection-settings';
 import { CategorySelectionSettings } from '@iptvnator/tv/feature';
 import type { ProviderClient } from '@iptvnator/tv/util';
 import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
@@ -120,4 +121,118 @@ test('TV editor explicit shared default save and profile reset inherit; cancel n
         for (let i = 0; i < 4; i++)
             await new Promise<void>((resolve) => setTimeout(resolve, 0));
     });
+});
+
+test('category panel retains Live draft on other-section refresh and remote focus away/back, but fences same section', async (t) => {
+    browser(t);
+    const { selection, saved } = fixture('shared');
+    let current: Selection = selection,
+        active = false,
+        reads = 0;
+    const client = {
+        catalogCategories: async () => {
+            reads++;
+            return [
+                { id: '1', name: 'French' },
+                { id: '2', name: 'Other' },
+            ];
+        },
+    } as unknown as ProviderClient;
+    const root = document.createElement('div');
+    document.body.append(root);
+    function View() {
+        return h(
+            'div',
+            {},
+            h(
+                'button',
+                {
+                    onFocus: () => {
+                        active = true;
+                        draw();
+                    },
+                },
+                'Categories'
+            ),
+            h(
+                'button',
+                {
+                    onFocus: () => {
+                        active = false;
+                        draw();
+                    },
+                },
+                'Other tab'
+            ),
+            h(
+                'section',
+                { hidden: !active },
+                h(CategorySelectionPanel, {
+                    active,
+                    selection: current,
+                    client,
+                    m3u: false,
+                })
+            )
+        );
+    }
+    function draw() {
+        render(h(View, {}), root);
+    }
+    const flush = () =>
+        act(async () => {
+            for (let i = 0; i < 4; i++) await settle();
+        });
+    const button = (label: string) => {
+        const b = [...root.querySelectorAll('button')].find(
+            (b) => b.textContent?.trim() === label
+        );
+        assert.ok(b, label);
+        return b;
+    };
+    await act(draw);
+    await flush();
+    assert.equal(reads, 0);
+    await act(() => button('Categories').focus());
+    await flush();
+    assert.equal(reads, 1);
+    await act(() => button('Selected: French').click());
+    await flush();
+    assert.equal(button('Save selections (1)').disabled, false);
+    current = { ...current, key: 'other-section-updated' };
+    await act(draw);
+    await flush();
+    assert.equal(button('Save selections (1)').disabled, false);
+    await act(() => button('Other tab').focus());
+    await flush();
+    assert.equal(root.querySelector('section')?.hidden, true);
+    await act(() => button('Categories').focus());
+    await flush();
+    assert.equal(button('Save selections (1)').disabled, false);
+    assert.equal(saved.length, 0);
+    assert.equal(reads, 1);
+    current = { ...current, status: 'stale', ready: true };
+    await act(draw);
+    await flush();
+    assert.equal(button('Save selections (1)').disabled, true);
+    current = { ...current, status: 'ready' };
+    await act(draw);
+    await flush();
+    assert.equal(button('Save selections (1)').disabled, false);
+    current = {
+        ...current,
+        snapshots: {
+            live: {
+                ...current.snapshots.live!,
+                etag: '"new"',
+                baseline: { ...current.snapshots.live!.baseline, revision: 2 },
+            },
+        },
+    };
+    await act(draw);
+    await flush();
+    assert.equal(button('Save selections (0)').disabled, true);
+    assert.equal(saved.length, 0);
+    await act(() => render(null, root));
+    root.remove();
 });

@@ -140,6 +140,25 @@ describe('source choice', () => {
         expect(order(['a'])).toEqual(['a']);
     });
 
+    it("reports a failure as the source's own only while another one answers", () => {
+        const silent: SourceStatus = {
+            reachability: 'bad',
+            reason: 'timeout',
+            checkedAt: NOW,
+        };
+        const choice = TestBed.inject(SourceChoiceService);
+        statuses.set({ silent });
+        expect(choice.knownStatus('silent')).toEqual({
+            reachability: 'unknown',
+        });
+        statuses.set({
+            silent,
+            answers: { reachability: 'ok', checkedAt: NOW },
+        });
+        expect(choice.knownStatus('silent')).toBe(silent);
+        expect(choice.knownStatus('missing')).toBeUndefined();
+    });
+
     describe('keepChosenSourcesChecked', () => {
         const chosen = signal<CatalogTitleMatch[]>([]);
         const candidates = signal<CatalogTitleMatch[]>([]);
@@ -227,6 +246,37 @@ describe('source choice', () => {
                 },
             }));
             expect(order(['a'])).toEqual(['a']);
+        });
+
+        it('asks a failed source again while its copy stays listed', () => {
+            jest.useFakeTimers({ now: NOW });
+            const passMinutes = (from: number, to: number) => {
+                for (let minute = from + 5; minute <= to; minute += 5) {
+                    jest.spyOn(Date, 'now').mockReturnValue(
+                        NOW + minute * MINUTE
+                    );
+                    jest.advanceTimersByTime(5 * MINUTE);
+                    TestBed.tick();
+                }
+            };
+            try {
+                statuses.set({
+                    answers: { reachability: 'ok', checkedAt: NOW },
+                    failed: { reachability: 'bad', checkedAt: NOW },
+                });
+                candidates.set([match('answers'), match('failed')]);
+                chosen.set([match('answers'), match('failed')]);
+                start();
+                TestBed.tick();
+                expect(checked()).toEqual(['answers', 'failed']);
+
+                passMinutes(0, 15);
+                expect(checked()).toEqual(['answers', 'failed']);
+                passMinutes(15, 20);
+                expect(checked()).toEqual(['answers', 'failed', 'failed']);
+            } finally {
+                jest.useRealTimers();
+            }
         });
 
         it('asks a failed source again on a page that stays open', () => {

@@ -178,6 +178,13 @@ export const APP_KEYBOARD_SHORTCUTS: readonly KeyboardShortcutDefinition[] = [
         order: 50,
     },
     {
+        id: 'step-scene',
+        group: 'playback',
+        labelKey: 'WORKSPACE.SHORTCUTS.ITEMS.STEP_SCENE',
+        keys: ['PageUp', 'PageDown'],
+        order: 52,
+    },
+    {
         // Listed for everyone; the key only acts while the lab is on.
         id: 'toggle-mini-player',
         group: 'playback',

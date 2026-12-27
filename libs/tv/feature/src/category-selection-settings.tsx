@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     compileCategorySelection,
+    categorySelectionFenceKey,
     CATEGORY_SELECTION_MAX_CHOICES,
     type CategorySelectionSnapshot,
 } from '@iptvnator/shared/interfaces/category-selection';
@@ -14,6 +15,17 @@ type Props = {
     client?: ProviderClient;
     m3u: boolean;
 };
+/** Lazily mount once during the Settings visit. The owning tabpanel is
+ * hidden by Settings rather than unmounted on remote focus changes. */
+export function CategorySelectionPanel({
+    active,
+    ...props
+}: Props & { active: boolean }) {
+    const visited = useRef(false);
+    if (active) visited.current = true;
+    return visited.current ? <CategorySelectionSettings {...props} /> : null;
+}
+
 export function CategorySelectionSettings(props: Props) {
     const { selection } = props;
     if (!selection.linked)
@@ -92,7 +104,7 @@ function useSelectionDraft(
     const [defaultDraft, setDefaultDraft] = useState<boolean>();
     const [error, setError] = useState('');
     const section = selection.sectionOf(kind);
-    const fence = snapshot ? selection.key + section : undefined;
+    const fence = snapshot ? categorySelectionFenceKey(snapshot) : undefined;
     const previous = useRef(fence);
     const pending = draft.size > 0 || defaultDraft !== undefined;
     const changed = previous.current !== fence;
@@ -183,7 +195,8 @@ function CategoryEditor({ selection, client, m3u }: Props) {
     const snapshot = selection.snapshots[section];
     const inventory = useCategoryInventory(client, kind);
     const draft = useSelectionDraft(selection, snapshot, kind);
-    const disabled = selection.saving || draft.changed;
+    const disabled =
+        selection.status !== 'ready' || selection.saving || draft.changed;
     const shared = selection.scope === 'shared';
     const filtered = inventory.rows.filter((r) =>
         r.name.toLowerCase().includes(query.trim().toLowerCase())
@@ -256,7 +269,10 @@ function CategoryEditor({ selection, client, m3u }: Props) {
                     Cancel changes
                 </button>
                 <button
-                    disabled={selection.saving || draft.pending}
+                    disabled={
+                        selection.saving ||
+                        (draft.pending && selection.status !== 'stale')
+                    }
                     onClick={() => {
                         selection.reload();
                         inventory.reload();

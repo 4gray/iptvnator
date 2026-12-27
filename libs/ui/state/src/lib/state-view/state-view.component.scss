@@ -3,8 +3,8 @@
 
 // One empty, no-results, error and offline view (UI-44), in the dialog
 // header's vocabulary: a tinted icon tile, a heading in the heading ink and
-// a description in the body colour. The tile is the only colour; there is
-// no illustration, glow or gradient.
+// a description in the body colour. A compact standby drawing can take
+// the tile's place when a full standby screen would crowd other content.
 :host {
     display: flex;
     flex: 1 1 auto;
@@ -24,6 +24,12 @@
     --state-view-padding: 48px 24px;
     --state-view-tile-bg: var(--app-list-selected-bg);
     --state-view-tile-fg: var(--app-list-selected-fg);
+}
+
+// In a short pane the illustration can make the content taller than its host.
+:host(:has(.app-state-view__mascot)) {
+    justify-content: safe center;
+    overflow-y: auto;
 }
 
 :host(.app-state-view--panel) {
@@ -59,6 +65,13 @@
     padding: var(--app-state-view-padding, var(--state-view-padding));
     text-align: center;
     animation: app-state-view-in 160ms ease-out;
+}
+
+.app-state-view__mascot {
+    display: var(--app-state-view-icon-display, block);
+    width: min(100%, var(--app-state-view-mascot-size, 160px));
+    height: auto;
+    flex: none;
 }
 
 .app-state-view__icon {

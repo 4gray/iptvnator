@@ -1,4 +1,5 @@
-import type { OutputEmitterRef } from '@angular/core';
+import { inject, type OutputEmitterRef } from '@angular/core';
+import { FiniteStreamsService } from '@iptvnator/playback/data-access';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import type { PlaybackHistoryConfirmation } from '../playback-history/playback-history-confirmation';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
@@ -28,14 +29,18 @@ interface WebPlayerPlaybackEventDeps {
     readonly ended: OutputEmitterRef<void>;
     /** Defaults to the real one, which needs an injection context. */
     readonly miniPlayer?: MiniPlayerSource;
+    /** Defaults to the real one, which needs an injection context. */
+    readonly finiteStreams?: Pick<FiniteStreamsService, 'report'>;
 }
 
 /** Records and forwards playback events from owned web and Android players. */
 export class WebPlayerPlaybackEvents {
     /** Offers the stream to the mini player when the page is left. */
     private readonly miniPlayer: MiniPlayerSource;
+    private readonly finiteStreams: Pick<FiniteStreamsService, 'report'>;
 
     constructor(private readonly deps: WebPlayerPlaybackEventDeps) {
+        this.finiteStreams = deps.finiteStreams ?? inject(FiniteStreamsService);
         this.miniPlayer =
             deps.miniPlayer ??
             createMiniPlayerSource(
@@ -54,6 +59,10 @@ export class WebPlayerPlaybackEvents {
         const { isLive, token } = ownership;
         if (recovery.recordTimeUpdate(token, update.playing)) this.start();
         this.miniPlayer.position(update, isLive);
+        const { isLiveAssumed, streamUrl } = this.deps.resolvedPlayback();
+        if (isLive && isLiveAssumed && update.finiteSource) {
+            this.finiteStreams.report(streamUrl, update.duration);
+        }
         history.record(update.currentTime, update.playing);
         if (
             !recoverySession.recordTimeUpdate(

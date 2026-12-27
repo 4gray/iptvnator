@@ -1,4 +1,5 @@
 import { computed, Injectable, inject, signal } from '@angular/core';
+import { ParentalLockService } from '@iptvnator/services';
 import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
 import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
 import {
@@ -7,13 +8,9 @@ import {
     type TmdbMatchIdentity,
     type TmdbMatchService,
 } from '@iptvnator/shared/tmdb-runtime';
-import {
-    CatalogTitleMatch,
-    normalizeTitleKeys,
-} from '@iptvnator/shared/interfaces';
+import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from './dashboard-data.service';
 import {
-    DashboardTmdbLookupItem,
     buildDashboardTmdbAttempts,
     dashboardTmdbLookupKey,
 } from './dashboard-tmdb-lookup.util';
@@ -24,6 +21,7 @@ import {
     dashboardTmdbMatchToken,
     resolveDashboardTmdbDetails,
 } from './dashboard-tmdb-match.util';
+import { RecommendationMatchCache } from './dashboard-recommendation-match-cache';
 import {
     ExclusionIndex,
     RecommendationCandidate,
@@ -31,8 +29,13 @@ import {
     buildRecommendationItems,
     isExcludedCandidate,
     toCandidates,
-    trustedReleaseYear,
 } from './dashboard-recommendations.util';
+import { buildExclusionIndex } from './dashboard-recommendations-exclusion';
+import {
+    ForYouPreferencesService,
+    forYouCardKey,
+    forYouSeedKey,
+} from './for-you-preferences.service';
 import { createLogger } from '@iptvnator/shared/logging';
 
 const logger = createLogger('DashboardData');
@@ -89,7 +92,12 @@ const MAX_ITEMS = 18;
 export class DashboardRecommendationsService {
     private readonly enrichment = inject(TmdbEnrichmentService);
     private readonly titleMatch = inject(CatalogTitleMatchService);
+    private readonly parentalLock = inject(ParentalLockService);
+    private readonly matchCache = new RecommendationMatchCache();
     private readonly data = inject(DashboardDataService);
+    private readonly preferences = inject(ForYouPreferencesService);
+    /** Tracked by the rail's load effect: a muted title re-seeds the rail. */
+    readonly preferencesSignature = this.preferences.signature;
     /** A title that only a source that does not answer holds is left out. */
     private readonly rankOf = inject(SourceChoiceService).rankOf();
 
@@ -109,8 +117,12 @@ export class DashboardRecommendationsService {
      */
     readonly items = computed(() => {
         const { candidates, matches } = this.loaded();
+        // "Not interested" takes its card off at once, before any reload.
+        const dismissed = this.preferences.dismissedKeys();
         const visible = buildRecommendationItems(
-            candidates,
+            candidates.filter(
+                (candidate) => !dismissed.has(forYouCardKey(candidate))
+            ),
             this.titleMatch.visibleMatches(matches),
             MAX_ITEMS,
             this.rankOf
@@ -162,7 +174,7 @@ export class DashboardRecommendationsService {
         // titles in the previous language all session.
         // So is each seed's TMDB match choice: re-matching a title in its
         // detail view must change what it recommends.
-        const loadKey = `${this.enrichment.language()}//${buildLoadKey(
+        const loadKey = `${this.enrichment.language()}//${this.preferences.signature()}//${buildLoadKey(
             seeds.map(({ item }) => item),
             excluded,
             this.catalogKey()
@@ -214,9 +226,8 @@ export class DashboardRecommendationsService {
                     // rest of the session. A seed that simply has no TMDB
                     // match never resolves either, so this rail re-runs on
                     // each visit for that user — bounded work, since the
-                    // enrichment misses are cached and the catalog match is
-                    // one batched `matchTitles` call (worker requests of
-                    // five titles, other reads in between).
+                    // enrichment misses are cached and an unchanged title
+                    // list takes its matches from `matchCache`.
                     this.loadedKey = answered.every((seed) => seed.resolved)
                         ? loadKey
                         : null;
@@ -224,9 +235,8 @@ export class DashboardRecommendationsService {
                     // Below the threshold the rail is hidden — and NOT
                     // latched: an empty match result is indistinguishable
                     // from a transient worker failure at this layer
-                    // (matchTitles maps failures to []), and re-running is
-                    // cheap (cached enrichment + one batched `matchTitles`
-                    // call).
+                    // (matchTitles maps failures to []), and an empty one is
+                    // never kept in `matchCache`, so the retry asks again.
                     // Mirrors the trending rail's retry-on-empty semantics.
                     // The PREVIOUS key must reset too: it described the
                     // rail that was just cleared, and returning to those
@@ -339,6 +349,7 @@ export class DashboardRecommendationsService {
     /** Most recent distinct TMDB lookups and all activity rows behind them. */
     private selectSeeds(): RecommendationSeed[] {
         const seeds = new Map<string, RecommendationSeed>();
+        const muted = this.preferences.mutedKeys();
         for (const item of this.data.globalRecentVodItems()) {
             const position =
                 item.source === 'xtream' && item.type === 'series'
@@ -350,6 +361,7 @@ export class DashboardRecommendationsService {
                 ? dashboardTmdbChoiceToken(choice, identity.mediaType)
                 : '';
             if (
+                muted.has(forYouSeedKey(item)) ||
                 matchToken === 'provider' ||
                 (!matchToken && buildDashboardTmdbAttempts(item).length === 0)
             ) {
@@ -426,6 +438,7 @@ export class DashboardRecommendationsService {
         excluded: ExclusionIndex
     ): RecommendationCandidate[] {
         const merged = new Map<string, RecommendationCandidate>();
+        const dismissed = this.preferences.dismissedKeys();
         const longest = Math.max(0, ...lists.map((list) => list.length));
         for (let i = 0; i < longest; i++) {
             for (const list of lists) {
@@ -441,7 +454,10 @@ export class DashboardRecommendationsService {
                 // Two candidates that end up on the same catalog row are
                 // collapsed after matching instead.
                 const idKey = `${entry.mediaType}:${entry.tmdbId}`;
-                if (isExcludedCandidate(entry, excluded)) {
+                if (
+                    dismissed.has(idKey) ||
+                    isExcludedCandidate(entry, excluded)
+                ) {
                     continue;
                 }
                 const existing = merged.get(idKey);
@@ -462,89 +478,12 @@ export class DashboardRecommendationsService {
         return [...merged.values()];
     }
 
-    /**
-     * What the user has already watched or favorited, keyed the way a
-     * recommendation will be looked up.
-     *
-     * An activity row is indexed under more than its display title,
-     * because two things about it can disagree with TMDB:
-     *
-     * - its TYPE is a routing verdict, not a media type. A Stalker
-     *   embedded-VOD series routes into the VOD section and is stored as
-     *   `'movie'`, while TMDB knows it as a show — so the show's
-     *   recommendation would look up `series:` and sail past a
-     *   `movie:`-only entry. The lookup builder already resolves the
-     *   media type the detail view enriched under; that verdict is
-     *   indexed alongside the routing one.
-     * - its TITLE may be the original-language one (`info.o_name`) while
-     *   the app requests TMDB in another language, so the candidate
-     *   carries a translated title and no shared key.
-     *
-     * Only the PRIMARY attempt is indexed. The builder's second attempt
-     * is a fallback guess for rows that state nothing, and indexing it
-     * would let a watched film exclude the same-named show.
-     */
+    /** Watched and favorited titles: `buildExclusionIndex`. */
     private buildExclusionIndex(): ExclusionIndex {
-        const exact = new Map<string, (number | null)[]>();
-        const baseYears = new Map<string, number[]>();
-
-        const addTitle = (
-            type: 'movie' | 'series',
-            title: string | undefined,
-            year: number | null
-        ): void => {
-            const keys = normalizeTitleKeys(title);
-            if (!keys.exact) {
-                return;
-            }
-            const exactKey = `${type}:${keys.exact}`;
-            exact.set(exactKey, [...(exact.get(exactKey) ?? []), year]);
-            // Providers routinely store titles with a trailing release
-            // year ("Inception 2010") whose exact key can never equal the
-            // canonical TMDB title. Record the base + year so the merge
-            // can exclude the canonical form when the years agree.
-            if (keys.trailingYear !== null) {
-                const baseKey = `${type}:${keys.base}`;
-                baseYears.set(baseKey, [
-                    ...(baseYears.get(baseKey) ?? []),
-                    keys.trailingYear,
-                ]);
-            }
-        };
-
-        const add = (item: DashboardTmdbLookupItem): void => {
-            if (item.type !== 'movie' && item.type !== 'series') {
-                return;
-            }
-            // Only a year the row STATES in a metadata field gates the
-            // exact tier, so a watched 1954 "Godzilla" cannot exclude the
-            // 2014 one — while "Blade Runner 2049", whose year is part of
-            // the name, still excludes itself. `null` keeps the
-            // conservative behaviour for rows that state no year.
-            const year = trustedReleaseYear(item);
-            const [primary] = buildDashboardTmdbAttempts(item);
-            // The resolved media type REPLACES the routing one rather
-            // than joining it: a Stalker embedded-VOD series routes as
-            // 'movie' on positive series evidence, and keeping that key
-            // would make the watched show exclude an unrelated film of
-            // the same name. Rows the builder cannot classify at all keep
-            // their routing type, which is then the only thing known.
-            const type = primary
-                ? primary.mediaType === 'tv'
-                    ? 'series'
-                    : 'movie'
-                : item.type;
-
-            addTitle(type, item.title, year);
-            if (primary) {
-                addTitle(type, primary.title, year);
-                addTitle(type, primary.originalTitle, year);
-            }
-        };
-
-        this.data.globalRecentItems().forEach(add);
-        this.data.globalFavoriteItems().forEach(add);
-        return { exact, baseYears };
+        return buildExclusionIndex([
+            ...this.data.globalRecentItems(),
+            ...this.data.globalFavoriteItems(),
+        ]);
     }
 
     private async attachMatches(
@@ -564,9 +503,13 @@ export class DashboardRecommendationsService {
                 queryTitles.push(candidate.originalTitle);
             }
         }
-        const matches = await this.titleMatch.matchTitles(queryTitles, {
-            includeStalker: true,
-        });
+        const matches = await this.matchCache.read(
+            () => [this.catalogKey(), this.parentalLock.version(), queryTitles],
+            () =>
+                this.titleMatch.matchTitles(queryTitles, {
+                    includeStalker: true,
+                })
+        );
         return { candidates, matches };
     }
 }
