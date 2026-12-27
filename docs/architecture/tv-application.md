@@ -644,6 +644,18 @@ Startup, visible app return and a 60-second foreground timer refresh sources whi
 not playing; Settings also exposes manual refresh, status and last successful sync.
 This timer is independent of backend health checks and provider reconnection.
 
+On packaged webOS, installing the legacy fetch shim also selects the private
+Luna service for pairing and shared library requests. A missing bridge fails
+the request. Tizen, browser sessions and webOS with native AbortController
+keep using fetch. The service checks the caller and the server instance before
+sending credentials or mutations. It accepts only known routes and retains
+encoded source IDs on the wire. The system profile ID `default` is valid for PIN
+unlock, while named profiles still require a UUID. Replies over 65,536 characters
+use ordered chunks that the owning client can discard after cancellation.
+The phone pairing button remains hidden on `file:` pending device verification.
+The standard package continues to use IndexedDB. The isolated DB8 adapter
+requires an explicit storage owner and does not migrate existing data.
+
 The Library & sync panel also supports the existing approved-device pairing API.
 The QR contains only the public claim ID; the claim secret stays on the TV. The
 approval link must match the selected server origin and exact approval route.
