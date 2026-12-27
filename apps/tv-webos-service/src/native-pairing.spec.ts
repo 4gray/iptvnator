@@ -62,7 +62,12 @@ test('Node 0.12 bootstrap registers narrow service without loading modern provid
         return modern;
     };
     assert.equal(run('0.12.2'), false);
-    assert.deepEqual([...methods.keys()].sort(), ['libraryPairing', 'start']);
+    assert.deepEqual([...methods.keys()].sort(), [
+        'libraryPairing',
+        'libraryReply',
+        'libraryRequest',
+        'start',
+    ]);
     assert.equal(run('8.12.0'), true);
 });
 

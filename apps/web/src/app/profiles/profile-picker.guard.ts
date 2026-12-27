@@ -35,11 +35,13 @@ export const profilePickerGuard: CanActivateFn = async (_route, state) => {
     if (profilePickedThisSession()) return true;
     const injector = inject(EnvironmentInjector);
     const router = inject(Router);
+    let abandoned = false;
     const ask = await withTimeout(
-        shouldAsk(injector, instanceId),
+        shouldAsk(injector, instanceId, () => abandoned),
         PROFILES_GUARD_TIMEOUT_MS
     );
     if (ask === null) {
+        abandoned = true;
         void loadProfilesRuntime(injector)
             .then((runtime) => runtime.holdDefault())
             .catch(() => undefined);
@@ -66,7 +68,8 @@ export const profilePickerRouteGuard: CanActivateFn = () => {
 
 async function shouldAsk(
     injector: EnvironmentInjector,
-    instanceId: string
+    instanceId: string,
+    abandoned: () => boolean
 ): Promise<boolean | null> {
     try {
         const runtime = await loadProfilesRuntime(injector);
@@ -75,7 +78,7 @@ async function shouldAsk(
         await runtime.readLocalPin();
         // No verified answer (offline, refused, checking): stay on Default
         // for the session, so a later poll cannot switch the viewer.
-        if (runtime.state() !== 'ready') return null;
+        if (abandoned() || runtime.state() !== 'ready') return null;
         const ask = needsPicker({
             connected: true,
             capable: runtime.capable(),
@@ -94,6 +97,9 @@ async function shouldAsk(
         }
         // The restored profile's state loads before the first screen.
         const profileSwitch = await loadProfileSwitch(injector);
+        // The workspace may have opened while this chunk was loading.
+        // A late startup decision must not initiate another scope move.
+        if (abandoned()) return null;
         await profileSwitch.apply(runtime.scope());
         return false;
     } catch {
