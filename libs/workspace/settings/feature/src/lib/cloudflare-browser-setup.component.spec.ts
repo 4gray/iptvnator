@@ -1,10 +1,35 @@
 import { TestBed } from '@angular/core/testing';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { CloudflareBrowserSetupComponent } from './cloudflare-browser-setup.component';
 import type {
     CloudflareSetupCommand,
     CloudflareSetupResult,
 } from '@iptvnator/shared/interfaces';
+
+function setupTranslations(): TranslateService {
+    TestBed.configureTestingModule({
+        imports: [CloudflareBrowserSetupComponent, TranslateModule.forRoot()],
+    });
+    const translate = TestBed.inject(TranslateService);
+    for (const language of ['en', 'fr']) {
+        translate.setTranslation(
+            language,
+            JSON.parse(
+                readFileSync(
+                    resolve(
+                        process.cwd(),
+                        `apps/web/src/assets/i18n/${language}.json`
+                    ),
+                    'utf8'
+                )
+            )
+        );
+    }
+    translate.use('en');
+    return translate;
+}
 
 describe('Cloudflare browser setup UI', () => {
     const original = window.electron;
@@ -42,12 +67,7 @@ describe('Cloudflare browser setup UI', () => {
         window.electron = {
             hostedCloudflareSetupControl: invoke,
         } as unknown as typeof window.electron;
-        TestBed.configureTestingModule({
-            imports: [
-                CloudflareBrowserSetupComponent,
-                TranslateModule.forRoot(),
-            ],
-        });
+        setupTranslations();
         const fixture = TestBed.createComponent(
                 CloudflareBrowserSetupComponent
             ),
@@ -107,12 +127,7 @@ describe('Cloudflare browser setup UI', () => {
         window.electron = {
             hostedCloudflareSetupControl: invoke,
         } as unknown as typeof window.electron;
-        TestBed.configureTestingModule({
-            imports: [
-                CloudflareBrowserSetupComponent,
-                TranslateModule.forRoot(),
-            ],
-        });
+        setupTranslations();
         const fixture = TestBed.createComponent(
             CloudflareBrowserSetupComponent
         );
@@ -123,7 +138,7 @@ describe('Cloudflare browser setup UI', () => {
         await c.send({ action: 'tunnel', id: 't' });
         await c.send({ action: 'connect', origin });
         fixture.detectChanges();
-        expect(fixture.nativeElement.textContent).toContain('Step 4 of 4');
+        expect(fixture.nativeElement.textContent).toContain('4/4');
         expect(fixture.nativeElement.textContent).toContain(
             'Cloudflare denied the connector credential request'
         );
@@ -158,12 +173,7 @@ describe('Cloudflare browser setup UI', () => {
         window.electron = {
             hostedCloudflareSetupControl: invoke,
         } as unknown as typeof window.electron;
-        TestBed.configureTestingModule({
-            imports: [
-                CloudflareBrowserSetupComponent,
-                TranslateModule.forRoot(),
-            ],
-        });
+        setupTranslations();
         const first = TestBed.createComponent(CloudflareBrowserSetupComponent);
         await first.whenStable();
         const pending = first.componentInstance.send({
@@ -201,5 +211,332 @@ describe('Cloudflare browser setup UI', () => {
             invoke.mock.calls.some(([command]) => command.action === 'cancel')
         ).toBe(false);
         second.destroy();
+    });
+    it('keeps certificate and key inputs in shared fields and forwards typed paths', async () => {
+        const origin = 'https://library.example.test';
+        const invoke = vi.fn(async (command: CloudflareSetupCommand) => {
+            if (command.action === 'status') {
+                return {
+                    stage: 'routes',
+                    tlsError: true,
+                    routes: [
+                        {
+                            origin,
+                            team: 'team',
+                            audience: 'a'.repeat(64),
+                            tlsHostname: 'origin.example.test',
+                        },
+                    ],
+                };
+            }
+            return { stage: 'connected', status: { state: 'running' } };
+        });
+        window.electron = {
+            hostedCloudflareSetupControl: invoke,
+        } as unknown as typeof window.electron;
+        setupTranslations();
+        const fixture = TestBed.createComponent(
+            CloudflareBrowserSetupComponent
+        );
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        const inputs =
+            host.querySelectorAll<HTMLInputElement>('app-field input');
+        expect(inputs).toHaveLength(2);
+        for (const [index, value] of [
+            '/test/cert.pem',
+            '/test/key.pem',
+        ].entries()) {
+            inputs[index].value = value;
+            inputs[index].dispatchEvent(new Event('input'));
+        }
+        fixture.detectChanges();
+        const start = Array.from(host.querySelectorAll('button')).find(
+            (button) => button.textContent?.includes('Start selected tunnel')
+        );
+        expect(start).toBeDefined();
+        start!.click();
+        await fixture.whenStable();
+        expect(invoke).toHaveBeenCalledWith({
+            action: 'connect',
+            origin,
+            certificatePath: '/test/cert.pem',
+            keyPath: '/test/key.pem',
+        });
+        fixture.destroy();
+    });
+    it('renders diagnostic recovery, steps and TLS instructions in French with exact placeholders', async () => {
+        const invoke = vi.fn(async () => ({
+            stage: 'error',
+            issue: 'token-permission',
+            diagnostic: {
+                phase: 'credential-request',
+                outcome: 'error',
+                at: 1,
+            },
+        }));
+        window.electron = {
+            hostedCloudflareSetupControl: invoke,
+        } as unknown as typeof window.electron;
+        const translate = setupTranslations();
+        translate.use('fr');
+        const fixture = TestBed.createComponent(
+            CloudflareBrowserSetupComponent
+        );
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.textContent).toContain('Cloudflare a refusé');
+        expect(host.textContent).toContain(
+            'Dernière étape : Demande d’identifiant du tunnel'
+        );
+        expect(host.textContent).not.toContain(
+            'Cloudflare denied the connector credential request'
+        );
+        fixture.componentInstance.state.set({
+            stage: 'routes',
+            tlsError: true,
+            routes: [
+                {
+                    origin: 'https://library.example.test',
+                    tlsHostname: 'origin.example.test',
+                    team: 'team',
+                    audience: 'a'.repeat(64),
+                },
+            ],
+        });
+        fixture.detectChanges();
+        expect(host.textContent).toContain('4/4');
+        expect(host.textContent).toContain(
+            'Origine HTTPS existante : origin.example.test.'
+        );
+        expect(host.textContent).not.toContain('{{hostname}}');
+        translate.use('en');
+        fixture.detectChanges();
+        expect(host.textContent).toContain(
+            'Existing HTTPS origin: origin.example.test.'
+        );
+        fixture.destroy();
+    });
+
+    it('polls a busy backend until a result is available and stops polling on destruction', async () => {
+        vi.useFakeTimers();
+        try {
+            const invoke = vi.fn(async () => ({ stage: 'busy' }));
+            window.electron = {
+                hostedCloudflareSetupControl: invoke,
+            } as unknown as typeof window.electron;
+            setupTranslations();
+            const fixture = TestBed.createComponent(
+                CloudflareBrowserSetupComponent
+            );
+            await vi.advanceTimersByTimeAsync(0);
+            expect(invoke).toHaveBeenCalledTimes(1);
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(invoke).toHaveBeenCalledTimes(2);
+            fixture.destroy();
+            await vi.advanceTimersByTimeAsync(3000);
+            expect(invoke).toHaveBeenCalledTimes(2);
+            expect(invoke.mock.calls).toEqual([
+                [{ action: 'status' }],
+                [{ action: 'status' }],
+            ]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('recovers a rejected start from the backend status without showing bridge exception text', async () => {
+        const result = {
+            stage: 'routes',
+            routes: [
+                {
+                    origin: 'https://library.example.test',
+                    team: 'team',
+                    audience: 'a'.repeat(64),
+                },
+            ],
+            issue: 'route-changed',
+        } satisfies CloudflareSetupResult;
+        const invoke = vi
+            .fn()
+            .mockResolvedValueOnce({ stage: 'idle' })
+            .mockRejectedValueOnce(new Error('synthetic internal exception'))
+            .mockResolvedValueOnce(result);
+        window.electron = {
+            hostedCloudflareSetupControl: invoke,
+        } as unknown as typeof window.electron;
+        const translate = setupTranslations();
+        translate.use('fr');
+        const fixture = TestBed.createComponent(
+            CloudflareBrowserSetupComponent
+        );
+        await fixture.whenStable();
+        await fixture.componentInstance.send({ action: 'begin' });
+        fixture.detectChanges();
+        expect(fixture.componentInstance.state()).toEqual(result);
+        expect(invoke.mock.calls).toEqual([
+            [{ action: 'status' }],
+            [{ action: 'begin' }],
+            [{ action: 'status' }],
+        ]);
+        expect(fixture.nativeElement.textContent).toContain(
+            translate.instant('HOSTED_SERVER.BROWSER_ISSUE_ROUTE_CHANGED')
+        );
+        expect(fixture.nativeElement.textContent).not.toContain(
+            'synthetic internal exception'
+        );
+        fixture.destroy();
+    });
+
+    it.each(['idle', 'unavailable', 'rejected'] as const)(
+        'reports a bounded interrupted error when recovery status is %s',
+        async (recovery) => {
+            const invoke = vi
+                .fn()
+                .mockResolvedValueOnce({ stage: 'idle' })
+                .mockRejectedValueOnce(new Error('synthetic bridge failure'));
+            if (recovery === 'rejected') {
+                invoke.mockRejectedValueOnce(
+                    new Error('synthetic status failure')
+                );
+            } else {
+                invoke.mockResolvedValueOnce({ stage: recovery });
+            }
+            window.electron = {
+                hostedCloudflareSetupControl: invoke,
+            } as unknown as typeof window.electron;
+            const translate = setupTranslations();
+            const fixture = TestBed.createComponent(
+                CloudflareBrowserSetupComponent
+            );
+            await fixture.whenStable();
+            await fixture.componentInstance.send({
+                action: 'connect',
+                origin: 'https://library.example.test',
+            });
+            fixture.detectChanges();
+            expect(fixture.componentInstance.state()).toEqual({
+                stage: 'error',
+                issue: 'interrupted',
+            });
+            expect(fixture.nativeElement.textContent).toContain(
+                translate.instant('HOSTED_SERVER.BROWSER_ISSUE_INTERRUPTED')
+            );
+            expect(fixture.nativeElement.textContent).not.toContain(
+                'synthetic'
+            );
+            fixture.destroy();
+        }
+    );
+
+    it('ignores rejected superseded requests and a recovery response that arrives after cancel', async () => {
+        let rejectFirst!: (error: Error) => void;
+        let recover!: (result: CloudflareSetupResult) => void;
+        const invoke = vi
+            .fn()
+            .mockResolvedValueOnce({ stage: 'idle' })
+            .mockImplementationOnce(
+                () =>
+                    new Promise((_resolve, reject) => {
+                        rejectFirst = reject;
+                    })
+            )
+            .mockResolvedValueOnce({ stage: 'cancelled' })
+            .mockRejectedValueOnce(new Error('synthetic failure'))
+            .mockImplementationOnce(
+                () =>
+                    new Promise<CloudflareSetupResult>((resolve) => {
+                        recover = resolve;
+                    })
+            )
+            .mockResolvedValueOnce({ stage: 'cancelled' });
+        window.electron = {
+            hostedCloudflareSetupControl: invoke,
+        } as unknown as typeof window.electron;
+        setupTranslations();
+        const fixture = TestBed.createComponent(
+            CloudflareBrowserSetupComponent
+        );
+        await fixture.whenStable();
+        const component = fixture.componentInstance;
+        const pending = component.send({ action: 'begin' });
+        await component.send({ action: 'cancel' });
+        rejectFirst(new Error('superseded'));
+        await pending;
+        expect(invoke).toHaveBeenCalledTimes(3);
+        expect(component.state()).toEqual({ stage: 'cancelled' });
+
+        const recoveredPending = component.send({ action: 'begin' });
+        await Promise.resolve();
+        expect(invoke).toHaveBeenLastCalledWith({ action: 'status' });
+        await component.send({ action: 'cancel' });
+        recover({
+            stage: 'accounts',
+            choices: [{ id: 'stale', name: 'Stale' }],
+        });
+        await recoveredPending;
+        expect(component.state()).toEqual({ stage: 'cancelled' });
+        fixture.destroy();
+    });
+
+    it('returns to a previous selection without invoking IPC and clears history on cancel', async () => {
+        const accounts = {
+            stage: 'accounts',
+            choices: [{ id: 'a', name: 'Account' }],
+        };
+        const tunnels = { stage: 'tunnels', choices: [] };
+        const invoke = vi
+            .fn()
+            .mockResolvedValueOnce(accounts)
+            .mockResolvedValueOnce(tunnels)
+            .mockResolvedValueOnce({ stage: 'cancelled' });
+        window.electron = {
+            hostedCloudflareSetupControl: invoke,
+        } as unknown as typeof window.electron;
+        const translate = setupTranslations();
+        const fixture = TestBed.createComponent(
+            CloudflareBrowserSetupComponent
+        );
+        const component = fixture.componentInstance;
+        await fixture.whenStable();
+        await component.send({ action: 'account', id: 'a' });
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain(
+            translate.instant('HOSTED_SERVER.BROWSER_NO_TUNNELS')
+        );
+        expect(component.canGoBack()).toBe(true);
+        component.back();
+        expect(component.state()).toEqual(accounts);
+        expect(component.canGoBack()).toBe(false);
+        expect(invoke).toHaveBeenCalledTimes(2);
+        component.cancel();
+        await fixture.whenStable();
+        expect(component.state()).toEqual({ stage: 'cancelled' });
+        expect(invoke).toHaveBeenLastCalledWith({ action: 'cancel' });
+        fixture.destroy();
+    });
+
+    it('reports unavailable bridge without offering sign-in', async () => {
+        window.electron = {} as typeof window.electron;
+        const translate = setupTranslations();
+        const fixture = TestBed.createComponent(
+            CloudflareBrowserSetupComponent
+        );
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.state()).toEqual({
+            stage: 'unavailable',
+        });
+        expect(fixture.nativeElement.textContent).toContain(
+            translate.instant('HOSTED_SERVER.BROWSER_UNAVAILABLE')
+        );
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-test-id="cloudflare-browser-signin"]'
+            )
+        ).toBeNull();
+        fixture.destroy();
     });
 });

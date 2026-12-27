@@ -474,8 +474,8 @@ describe('VideoPlayerComponent', () => {
         expect(stripProgram()).toBeNull();
     });
 
-    it('disables the guide header action while nothing can host the guide', () => {
-        syncStoreState(null);
+    it('disables the guide header action while radio plays', () => {
+        syncStoreState({ ...sampleChannel, radio: 'true' } as Channel);
         fixture.detectChanges();
 
         expect(headerContext.action()?.disabled?.()).toBe(true);

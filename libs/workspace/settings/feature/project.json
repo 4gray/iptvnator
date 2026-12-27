@@ -8,7 +8,11 @@
     "targets": {
         "test": {
             "executor": "nx:run-commands",
-            "inputs": ["...", "{workspaceRoot}/apps/web/src/assets/i18n/en.json"],
+            "inputs": [
+                "...",
+                "{workspaceRoot}/apps/web/src/assets/i18n/en.json",
+                "{workspaceRoot}/apps/web/src/assets/i18n/fr.json"
+            ],
             "metadata": { "technologies": ["vitest"] }
         },
         "lint": {

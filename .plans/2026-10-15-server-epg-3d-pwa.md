@@ -1,6 +1,10 @@
 # Server EPG 3d: EPG for M3U Playlists from the Server Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **2026-12-26 update.** The [current roadmap](2026-10-15-server-epg.md)
+> supersedes the October task order, review gates and code samples.
+> Provider EPG already ships in the PWA. Enable XMLTV only on
+> a capable server. Consume scoped query windows from 3c, keeping the
+> existing browser-only and provider paths available.
 
 **Goal:** When the self-hosted instance reports `features.epg`, the PWA turns on the M3U EPG surfaces (channel-list programme line, player EPG panel, programme guide with search, Settings → EPG) and reads programmes, import progress and the shared source list from the server's `/v1/epg` API.
 

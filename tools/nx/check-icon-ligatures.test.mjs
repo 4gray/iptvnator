@@ -14,6 +14,9 @@ import {
     loadLigatures,
 } from './check-icon-ligatures.mjs';
 import { isIconName } from './icon-ligature-sources.mjs';
+import { testTrackedPaths } from './tracked-paths.test-helper.mjs';
+
+testTrackedPaths(listScannedFiles);
 
 const ligatures = await loadLigatures();
 const repoRoot = path.resolve(

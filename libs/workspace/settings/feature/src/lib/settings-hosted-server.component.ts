@@ -4,7 +4,6 @@ import {
     DestroyRef,
     inject,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -18,7 +17,6 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DialogService } from '@iptvnator/ui/components';
-import { timer } from 'rxjs';
 import {
     type HostedServerMode,
     type HostedServerCommand,
@@ -29,6 +27,7 @@ import {
     RadioGroupDirective,
     RadioOptionDirective,
 } from '@iptvnator/ui/components/radio-group';
+import { pollHostedStatus } from './hosted-status-poll';
 import { SettingsHostedDevicesComponent } from './settings-hosted-devices.component';
 import { SettingsSyncStatusComponent } from './settings-sync-status.component';
 
@@ -86,11 +85,11 @@ export class SettingsHostedServerComponent extends HostedServerViewState {
         this.destroyRef.onDestroy(() => {
             if (this.initialized) this.rememberDraft();
         });
-        timer(0, 3000)
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => {
-                if (!this.busy()) void this.readStatus();
-            });
+        pollHostedStatus(0, 3000, (hidden) => {
+            // The first read fills the form, so it runs even while hidden.
+            if (hidden && this.initialized) return;
+            if (!this.busy()) void this.readStatus();
+        });
     }
 
     selectMode(mode: Mode): void {

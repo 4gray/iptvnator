@@ -60,14 +60,14 @@
                 "measuredWith": "pnpm run perf:journeys (ubuntu-latest, xvfb), identical in all 55 measured iterations of 11 master runs, 2026-10-03 to 2026-10-04"
             },
             "renderer.cdTicksToFirstCard": {
-                "value": 5,
+                "value": 6,
                 "unit": "ticks",
                 "slack": 1,
-                "note": "one-tick race since #1931 moved Angular Material off the startup path: 5 in all 15 iterations of the three dispatched runs before it, 5, 5, 5, 5, 6 in #1929's journeys job after merging it (https://github.com/4gray/iptvnator/actions/runs/38476954719/job/115583649036)",
-                "updatedAt": "2026-10-13",
-                "evidencePr": 1929,
-                "evidenceRun": "https://github.com/4gray/iptvnator/actions/runs/38359088033",
-                "measuredWith": "pnpm run perf:journeys (ubuntu-latest, xvfb), identical in all 15 measured iterations of 3 runs of #1929 (zoneless, d88d00506)"
+                "note": "one-tick race since #1931 moved Angular Material off the startup path: 5 in all 15 iterations of the three dispatched runs before it, 5, 5, 5, 5, 6 in #1929's journeys job after merging it (https://github.com/4gray/iptvnator/actions/runs/38476954719/job/115583649036). Raised to 6 on 2026-12-26 with no code change: 292 of 293 measured iterations in 59 CI runs of that day read 6 and one read 5, so 5 + 1 left no room for the race and a single 7 failed the job of #2826, which passed on the re-run",
+                "updatedAt": "2026-12-26",
+                "evidencePr": 2826,
+                "evidenceRun": "https://github.com/4gray/iptvnator/actions/runs/51910310816",
+                "measuredWith": "pnpm run perf:journeys (ubuntu-latest, xvfb), 6 in all five measured iterations of the master run"
             },
             "renderer.cdTicksIdle30s": {
                 "value": 3,

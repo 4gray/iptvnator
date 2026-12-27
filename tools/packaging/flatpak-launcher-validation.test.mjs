@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { createRequire } from 'node:module';
+import { writeElectronBuilderMetadata } from './generate-electron-builder-metadata.mjs';
 
 const require = createRequire(import.meta.url);
 const {
@@ -27,6 +28,55 @@ async function createFixture(t) {
         siblingPath: path.join(appDir, `${executableName}.bin`),
     };
 }
+
+test('Flatpak dates stable, nightly and unindexed development builds', async (t) => {
+    const { appDir } = await createFixture(t);
+    const config = require('../../electron-builder.json');
+    const name = 'com.fourgray.iptvnator.metainfo.xml';
+    const [source] = config.flatpak.files.find(
+        ([, dest]) => dest === `/share/metainfo/${name}`
+    );
+    const template = `apps/electron-backend/linux/${name}`;
+    const original = await fs.readFile(
+        new URL(`../../${template}`, import.meta.url),
+        'utf8'
+    );
+    await fs.mkdir(path.join(appDir, path.dirname(template)), {
+        recursive: true,
+    });
+    await fs.writeFile(path.join(appDir, template), original);
+    await fs.writeFile(
+        path.join(appDir, 'electron-builder.json'),
+        JSON.stringify(config)
+    );
+    await fs.mkdir(path.join(appDir, 'tools/release'), { recursive: true });
+    await fs.writeFile(
+        path.join(appDir, 'tools/release/release-index.json'),
+        JSON.stringify({
+            releases: [{ version: '1.2.3', date: '2026-03-24' }],
+        })
+    );
+    for (const [version, type, date] of [
+        ['1.2.3', 'stable', '2026-03-24'],
+        ['1.2.4-nightly.20260402.51', 'development', '2026-04-02'],
+        ['1.3.0', 'development', '2026-03-24'],
+    ]) {
+        await fs.writeFile(
+            path.join(appDir, 'package.json'),
+            JSON.stringify({ name: executableName, version })
+        );
+        writeElectronBuilderMetadata({ workspaceRoot: appDir });
+        const xml = await fs.readFile(path.join(appDir, source), 'utf8');
+        assert.equal(
+            xml.match(/<release [^>]+>/)?.[0],
+            `<release version="${version}" type="${type}" date="${date}"/>`
+        );
+    }
+    assert.equal(
+        await fs.readFile(path.join(appDir, template), 'utf8'),
+        original
+    );
+});
 
 async function writeLauncher(launcherPath, contents, mode) {
     await fs.writeFile(launcherPath, contents);
