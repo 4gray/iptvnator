@@ -24,8 +24,7 @@ export function previewChannelKey(channel: {
 
 /**
  * Tries channels out in the mini player's window while their list stays on
- * screen (Sports). Works without the Mini player lab, which is about what
- * happens when a playing page is left.
+ * screen (Sports). Preview is independent of the setting for leaving a playing page.
  *
  * Contract: docs/architecture/mini-player.md, "Started from a list".
  */

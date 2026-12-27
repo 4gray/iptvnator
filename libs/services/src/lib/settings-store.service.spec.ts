@@ -52,7 +52,10 @@ describe('SettingsStore dashboard rail settings', () => {
                 EpgPreferencesService,
                 SettingsStore,
                 EpgSourceSettingsService,
-                { provide: EPG_RUNTIME_BACKEND, useValue: () => window.electron },
+                {
+                    provide: EPG_RUNTIME_BACKEND,
+                    useValue: () => window.electron,
+                },
                 {
                     provide: StorageMap,
                     useValue: storage,
@@ -62,6 +65,46 @@ describe('SettingsStore dashboard rail settings', () => {
     });
 
     afterEach(() => injector.destroy());
+
+    it('keeps a Labs opt-out and migrates it to Playback on the next save', async () => {
+        storage.get.mockReturnValueOnce(
+            of({ labs: { miniPlayer: false, sports: true } })
+        );
+        const store = injector.get(SettingsStore);
+        expect(store.miniPlayerEnabled?.()).toBe(true);
+        await store.loadSettings();
+        expect(store.miniPlayerEnabled?.()).toBe(false);
+
+        await store.updateSettings({ showCaptions: true });
+        const saved = storage.set.mock.calls[0][1];
+        expect(saved.miniPlayerEnabled).toBe(false);
+        expect(saved.labs.sports).toBe(true);
+        expect(saved.labs).not.toHaveProperty('miniPlayer');
+    });
+
+    it.each([
+        {
+            stored: { miniPlayerEnabled: false, labs: { miniPlayer: true } },
+            expected: false,
+        },
+        {
+            stored: { miniPlayerEnabled: true, labs: { miniPlayer: false } },
+            expected: true,
+        },
+        { stored: { labs: { miniPlayer: true } }, expected: true },
+        { stored: { labs: { miniPlayer: 'false' } }, expected: true },
+        { stored: { labs: { sports: false } }, expected: true },
+        { stored: { miniPlayerEnabled: false }, expected: false },
+        { stored: {}, expected: true },
+    ])(
+        'loads the mini player preference from $stored',
+        async ({ stored, expected }) => {
+            storage.get.mockReturnValueOnce(of(stored));
+            const store = injector.get(SettingsStore);
+            await store.loadSettings();
+            expect(store.miniPlayerEnabled?.()).toBe(expected);
+        }
+    );
 
     it('carries the old Stalker catalog switch over to its lab', async () => {
         storedSettings = { stalkerLocalCatalog: true };
@@ -318,7 +361,10 @@ describe('SettingsStore dashboard rail settings', () => {
                         EpgPreferencesService,
                         SettingsStore,
                         EpgSourceSettingsService,
-                        { provide: EPG_RUNTIME_BACKEND, useValue: () => window.electron },
+                        {
+                            provide: EPG_RUNTIME_BACKEND,
+                            useValue: () => window.electron,
+                        },
                         { provide: StorageMap, useValue: storage },
                     ],
                 });
@@ -1117,7 +1163,10 @@ describe('SettingsStore storage failure reporting', () => {
                 EpgPreferencesService,
                 SettingsStore,
                 EpgSourceSettingsService,
-                { provide: EPG_RUNTIME_BACKEND, useValue: () => window.electron },
+                {
+                    provide: EPG_RUNTIME_BACKEND,
+                    useValue: () => window.electron,
+                },
                 {
                     provide: StorageMap,
                     useValue: storage,

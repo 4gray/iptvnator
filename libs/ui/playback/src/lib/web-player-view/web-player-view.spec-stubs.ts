@@ -136,6 +136,7 @@ export class StubEmbeddedMpvPlayerComponent {
     readonly retryEnabled = input(true);
     readonly initialVolumeOverride = input<number | null>(null);
     readonly support = signal<EmbeddedMpvSupport | null>(null);
+    readonly stalled = signal(false);
     readonly session = signal<EmbeddedMpvSession | null>(null);
     readonly liveSubtitlesOff = model(false);
     readonly showCaptions = input(true);

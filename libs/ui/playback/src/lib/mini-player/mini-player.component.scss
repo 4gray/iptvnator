@@ -71,6 +71,7 @@
 
 .mini-player__top {
     top: 4px;
+    padding-left: var(--app-space-6);
 
     > span {
         font-weight: 500;
@@ -83,6 +84,7 @@
 
 .mini-player__bottom {
     bottom: 6px;
+    padding-inline: var(--app-space-6);
 }
 
 .mini-player__progress {
@@ -100,5 +102,7 @@
 }
 
 .mini-player__resize {
+    // Keep each 24px target reachable over the chrome, clear of its buttons.
+    z-index: 2;
     @include floating-window.resize-corner;
 }
