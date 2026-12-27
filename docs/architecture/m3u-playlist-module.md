@@ -2094,6 +2094,11 @@ data version still matches. If it has changed, reconcile against current data
 under the writer lock. Import and clear use the same surviving channel
 metadata rules.
 
+Every remote XMLTV download in Electron sends `XTREAM_CLIENT_USER_AGENT`,
+whatever its URL or origin (Settings or a playlist): some panels refuse the
+Axios default on `xmltv.php`, and such a feed can also sit behind another
+address. A playlist's own User-Agent is not applied to its guides.
+
 ### XMLTV response compression
 
 The shared decoder used by the Electron EPG worker decodes HTTP `Content-Encoding` layers in reverse

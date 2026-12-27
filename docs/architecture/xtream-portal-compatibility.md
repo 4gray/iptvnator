@@ -1378,8 +1378,9 @@ generic/incomplete browser-looking User-Agents while allowlisting known IPTV
 player clients; a player-style User-Agent (currently a VLC signature) can avoid
 that challenge page, whereas a browser-looking but non-browser TLS/HTTP client
 (axios/curl with a Chrome or empty User-Agent) can be blocked even though a
-real browser or a VLC-style client passes. Keep all three request sites using
-the shared constant instead of inlining the string again.
+real browser or a VLC-style client passes. XMLTV guide
+downloads send the same constant (#2914). Keep every request site using the
+shared constant instead of inlining the string again.
 
 ## Playback URL Formats
 
