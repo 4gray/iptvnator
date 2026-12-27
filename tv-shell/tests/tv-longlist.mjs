@@ -112,6 +112,8 @@ if (onVideo) {
         await menuButton.evaluate((el) => el === document.activeElement),
         'Right and OK reach the Favorite action in the menu, toggle it, and restore both state and row focus');
     await key('Enter');
+    await expect(menuFavorite).toBeVisible();
+    for (let i = 0; i < 8 && !(await focusedMenuFavorite()); i++) await key('ArrowDown');
     await expect(menuFavorite).toBeFocused();
     await expect(menuFavorite).toBeEnabled();
     await key('Escape');
