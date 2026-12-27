@@ -39,6 +39,9 @@ export class EpgGuideNowPlayingComponent implements OnInit, OnDestroy {
      */
     readonly collapsible = input(true);
 
+    /** Nothing plays yet: the strip asks for a channel instead of naming one. */
+    readonly idle = input(false);
+
     readonly closeRequested = output<void>();
     readonly collapsedChange = output<boolean>();
 

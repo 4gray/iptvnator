@@ -427,7 +427,8 @@ directories. This prevents ambient shell configuration from replacing the
 probe or its `dirname` lookup before the helper executes.
 
 The Snap is `base: core22` with strict confinement. It keeps Electron Builder's
-default plugs and adds an auto-connected private `shared-memory` plug plus the
+default plugs and adds `screen-inhibit-control` for video playback,
+an auto-connected private `shared-memory` plug and the
 `graphics-core22` content plug targeting a real empty mode-0755
 `$SNAP/graphics`, with `mesa-core22` as default provider. `mesa-core22`
 supplies the shared

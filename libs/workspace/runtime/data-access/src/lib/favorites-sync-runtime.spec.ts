@@ -9,7 +9,10 @@ import {
     PlaylistsService,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
-import { SourceSyncService } from '@iptvnator/services/source-sync';
+import {
+    SourceSyncService,
+    type SyncedSource,
+} from '@iptvnator/services/source-sync';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
     ElectronXtreamDataSource,
@@ -61,6 +64,8 @@ describe('favorites runtime consent and lifecycle', () => {
     >;
     let refresh: jest.Mock;
     let sourceState: jest.Mock;
+    let sourceSync: { inventory: readonly SyncedSource[] | null };
+    let getAllPlaylists: jest.Mock;
     let rows: FavoriteEntry[];
     let dispatch: jest.Mock;
     let capabilities: {
@@ -165,6 +170,11 @@ describe('favorites runtime consent and lifecycle', () => {
         await prepareSourceConnection();
         refresh = jest.fn(async () => undefined);
         sourceState = jest.fn(() => 'connected');
+        sourceSync = Object.assign(
+            { inventory: null },
+            { refresh, state: sourceState }
+        );
+        getAllPlaylists = jest.fn(() => of([playlist]));
         dispatch = jest.fn();
         capabilities = {
             isElectron: true,
@@ -185,12 +195,12 @@ describe('favorites runtime consent and lifecycle', () => {
                 },
                 {
                     provide: SourceSyncService,
-                    useValue: { refresh, state: sourceState },
+                    useValue: sourceSync,
                 },
                 {
                     provide: PlaylistsService,
                     useValue: {
-                        getAllPlaylists: () => of([playlist]),
+                        getAllPlaylists,
                         getProjectedPlaylist: () => of(playlist),
                         getPlaylistById: () => of(playlist),
                     },
@@ -253,6 +263,30 @@ describe('favorites runtime consent and lifecycle', () => {
         const reads = request.mock.calls.length;
         await value.refresh();
         expect(request).toHaveBeenCalledTimes(reads);
+    });
+    it('polls the sources of the inventory it just refreshed, with their new titles, without reading stored playlists', async () => {
+        const value = create();
+        await value.setEnabled(true);
+        expect(getAllPlaylists).toHaveBeenCalledTimes(1);
+        const list = (title: string, id = playlist._id) =>
+            refresh.mockImplementationOnce(async () => {
+                sourceSync.inventory = [{ id, title, portal: false }];
+            });
+        list('Renamed elsewhere');
+        await value.refresh();
+        expect(value.sourceTitle(playlist._id)).toBe('Renamed elsewhere');
+        await value.refresh();
+        expect(value.state()).toBe('ready');
+        // A source gone from the inventory loses its context.
+        expect(value.client!.contexts.has(playlist._id)).toBe(true);
+        list('Replacement', 'synthetic-replacement');
+        await value.refresh();
+        expect([...value.client!.contexts.keys()]).toEqual([
+            'synthetic-replacement',
+        ]);
+        expect(getAllPlaylists).toHaveBeenCalledTimes(1);
+        await value.previewImport();
+        expect(getAllPlaylists).toHaveBeenCalledTimes(2);
     });
     it('retains an offline edit through opt-out, backup and Keep local until explicit import', async () => {
         const value = create();

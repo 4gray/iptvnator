@@ -24,6 +24,7 @@ export type XtreamContentInitBlockReason =
     | 'inactive'
     | 'unavailable'
     | 'response-too-large'
+    | 'movie-list-too-large'
     | 'error';
 
 export type XtreamSearchResultItem = XtreamContentItem | GlobalSearchResult;
