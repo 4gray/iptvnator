@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createServer } from 'node:net';
+import { once } from 'node:events';
 import {
     planPair,
+    portsForShard,
     verifyExperimentSuites,
     verifyExperimentProvenance,
     verifyDiscoveryPartition,
@@ -64,9 +67,14 @@ test('eight children across four pairs never share mutable addresses or output',
         [1, 2, 3, 4, 5, 6, 7, 8]
     );
     assert.equal(
-        new Set(lanes.flatMap((l) => [l.env.MOCK_PORT, l.env.XTREAM_MOCK_PORT]))
-            .size,
-        16
+        new Set(
+            lanes.flatMap((l) => [
+                l.env.MOCK_PORT,
+                l.env.XTREAM_MOCK_PORT,
+                l.env.SOURCE_SYNC_PORT,
+            ])
+        ).size,
+        24
     );
     for (const key of [
         'home',
@@ -82,6 +90,9 @@ test('eight children across four pairs never share mutable addresses or output',
     }
     for (const lane of lanes) {
         assert.equal(lane.env.HOST, '127.0.0.1');
+        assert.equal(lane.env.SOURCE_SYNC_PORT, String(3340 + lane.shard));
+        for (const [key, value] of Object.entries(portsForShard(lane.shard)))
+            assert.equal(lane.env[key], value);
         for (const key of [
             'PORT',
             'DISPLAY',
@@ -478,6 +489,10 @@ test('full qualification rejects wrong run, base, witness, pair, interruption or
         pair: i + 1,
         cancelled: false,
         finalFailures: 0,
+        ports: [1, 2].map((n) => ({
+            shard: i * 2 + n,
+            ...portsForShard(i * 2 + n),
+        })),
         cleanup: [1, 2].map((n) => ({
             shard: i * 2 + n,
             released: true,
@@ -497,6 +512,22 @@ test('full qualification rejects wrong run, base, witness, pair, interruption or
         { pair: 2 },
         { cancelled: true },
         { finalFailures: 1 },
+        { ports: undefined },
+        {
+            ports: [
+                records[0].ports[0],
+                {
+                    ...records[0].ports[1],
+                    SOURCE_SYNC_PORT: records[0].ports[0].SOURCE_SYNC_PORT,
+                },
+            ],
+        },
+        {
+            ports: [
+                { ...records[0].ports[0], MOCK_PORT: '3335' },
+                records[0].ports[1],
+            ],
+        },
         { cleanup: undefined },
         {
             cleanup: [
@@ -529,4 +560,33 @@ test('full qualification rejects wrong run, base, witness, pair, interruption or
             )
         );
     assert.throws(() => verifyQualifiedProvenance(records.slice(1), context));
+});
+
+test('shared listener port RED and distinct listener ports GREEN without using a fixed host port', async () => {
+    const first = createServer();
+    const sibling = createServer();
+    try {
+        first.listen(0, '127.0.0.1');
+        await once(first, 'listening');
+        const occupied = first.address().port;
+        sibling.listen(occupied, '127.0.0.1');
+        await assert.rejects(once(sibling, 'listening'), {
+            code: 'EADDRINUSE',
+        });
+        sibling.listen(0, '127.0.0.1');
+        await once(sibling, 'listening');
+        assert.notEqual(sibling.address().port, occupied);
+        assert.ok(first.listening && sibling.listening);
+    } finally {
+        await Promise.all(
+            [first, sibling]
+                .filter((s) => s.listening)
+                .map(
+                    (s) =>
+                        new Promise((done, fail) =>
+                            s.close((err) => (err ? fail(err) : done()))
+                        )
+                )
+        );
+    }
 });

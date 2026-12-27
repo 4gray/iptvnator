@@ -32,6 +32,16 @@ export const weights = '53:106:74:61:77:70:45:43';
 export const shardTotal = 8;
 const require = createRequire(import.meta.url);
 
+export function portsForShard(shard) {
+    if (!Number.isInteger(shard) || shard < 1 || shard > shardTotal)
+        throw new Error('Invalid Electron subshard');
+    return {
+        MOCK_PORT: String(3320 + 2 * (shard - 1)),
+        XTREAM_MOCK_PORT: String(3321 + 2 * (shard - 1)),
+        SOURCE_SYNC_PORT: String(3340 + shard),
+    };
+}
+
 export function planPair(pair, root, privateRoot, environment = {}) {
     if (!Number.isInteger(pair) || pair < 1 || pair > 4) {
         throw new Error('pair must be an integer from 1 to 4');
@@ -62,8 +72,7 @@ export function planPair(pair, root, privateRoot, environment = {}) {
             CI: 'true',
             HOST: '127.0.0.1',
             IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS: '1',
-            MOCK_PORT: String(3320 + 2 * (shard - 1)),
-            XTREAM_MOCK_PORT: String(3321 + 2 * (shard - 1)),
+            ...portsForShard(shard),
             HOME: home,
             TMPDIR: tmp,
             TMP: tmp,
@@ -217,7 +226,11 @@ export function verifyPilotPair(discoveryShards, serial, parallel, pair) {
 }
 
 async function assertLaneReleased(lane, postflight = false) {
-    for (const port of [lane.env.MOCK_PORT, lane.env.XTREAM_MOCK_PORT]) {
+    for (const port of [
+        lane.env.MOCK_PORT,
+        lane.env.XTREAM_MOCK_PORT,
+        lane.env.SOURCE_SYNC_PORT,
+    ]) {
         const probe = createServer();
         await new Promise((done, fail) => {
             probe.once('error', fail);
@@ -492,6 +505,12 @@ async function run() {
                     minFreeMemoryBytes,
                     elapsedMs: Date.now() - started,
                     results: outcomes,
+                    ports: lanes.map((lane) => ({
+                        shard: lane.shard,
+                        MOCK_PORT: lane.env.MOCK_PORT,
+                        XTREAM_MOCK_PORT: lane.env.XTREAM_MOCK_PORT,
+                        SOURCE_SYNC_PORT: lane.env.SOURCE_SYNC_PORT,
+                    })),
                     cleanup,
                     cancelled,
                     finalFailures: countFinalFailures(budgetDir),
@@ -695,6 +714,17 @@ export function verifyQualifiedProvenance(records, context) {
             seen.has(record.pair) ||
             record.cancelled !== false ||
             record.finalFailures !== 0 ||
+            record.ports?.length !== 2 ||
+            record.ports.some((ports, i) => {
+                const shard = 2 * record.pair - 1 + i;
+                const expected = portsForShard(shard);
+                return (
+                    ports.shard !== shard ||
+                    Object.entries(expected).some(
+                        ([key, value]) => ports[key] !== value
+                    )
+                );
+            }) ||
             record.cleanup?.length !== 2 ||
             record.cleanup.some(
                 (entry, i) =>
