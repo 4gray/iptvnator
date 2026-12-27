@@ -281,7 +281,9 @@ export function validateWipContext(event, environment, actual, platform) {
     const pr = event?.pull_request;
     const mergeSha = environment.GITHUB_SHA;
     const headSha = pr?.head?.sha;
-    const baseSha = pr?.base?.sha;
+    const eventBaseSha = pr?.base?.sha;
+    const baseSha = actual.parents?.[0];
+    const upstreamSha = actual.upstreamSha;
     if (
         platform !== 'linux' ||
         environment.GITHUB_ACTIONS !== 'true' ||
@@ -298,13 +300,14 @@ export function validateWipContext(event, environment, actual, platform) {
         pr?.head?.ref !== 'review/ci-parallel-gates' ||
         pr?.base?.repo?.full_name !== '4gray/iptvnator' ||
         pr?.base?.ref !== 'master' ||
-        ![mergeSha, headSha, baseSha].every((sha) =>
+        ![mergeSha, headSha, baseSha, eventBaseSha, upstreamSha].every((sha) =>
             /^[a-f0-9]{40}$/.test(sha ?? '')
         ) ||
         new Set([mergeSha, headSha, baseSha]).size !== 3 ||
         actual.head !== mergeSha ||
         actual.parents?.length !== 2 ||
-        actual.parents[0] !== baseSha ||
+        !actual.isAncestor(eventBaseSha, baseSha) ||
+        !actual.isAncestor(baseSha, upstreamSha) ||
         actual.parents[1] !== headSha ||
         !environment.GITHUB_RUN_ID ||
         !environment.GITHUB_RUN_ATTEMPT ||
@@ -312,7 +315,15 @@ export function validateWipContext(event, environment, actual, platform) {
     ) {
         throw new Error('Not the exact WIP PR #2932 GitHub merge tree');
     }
-    return { mergeSha, headSha, baseSha };
+    return {
+        mergeSha,
+        headSha,
+        baseSha,
+        eventBaseSha,
+        upstreamSha,
+        runId: environment.GITHUB_RUN_ID,
+        runAttempt: environment.GITHUB_RUN_ATTEMPT,
+    };
 }
 
 function verifyWipContext() {
@@ -327,6 +338,15 @@ function verifyWipContext() {
     const actual = {
         head: git('rev-parse', 'HEAD'),
         parents: git('show', '-s', '--format=%P', 'HEAD').split(/\s+/),
+        upstreamSha: git('rev-parse', 'refs/remotes/pilot-upstream/master'),
+        isAncestor(ancestor, descendant) {
+            try {
+                git('merge-base', '--is-ancestor', ancestor, descendant);
+                return true;
+            } catch {
+                return false;
+            }
+        },
     };
     return validateWipContext(
         JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')),
@@ -432,13 +452,15 @@ async function run() {
             join(root, 'experiment-provenance.json'),
             JSON.stringify(
                 {
-                    schema: 1,
+                    schema: 2,
                     head: context.mergeSha,
                     sourceHead: context.headSha,
                     base: context.baseSha,
+                    eventBase: context.eventBaseSha,
+                    upstreamHead: context.upstreamSha,
                     pr: 2932,
-                    runId: process.env.GITHUB_RUN_ID,
-                    runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+                    runId: context.runId,
+                    runAttempt: context.runAttempt,
                     pair,
                     mode,
                     weights,
@@ -512,25 +534,29 @@ function provenanceFiles(root) {
     });
 }
 
-export function verifyPilotProvenance(
-    serial,
-    parallel,
-    head,
-    sourceHead,
-    base,
-    pair
-) {
+export function verifyPilotProvenance(serial, parallel, context, pair) {
+    const {
+        mergeSha: head,
+        headSha: sourceHead,
+        baseSha: base,
+        eventBaseSha,
+        upstreamSha,
+        runId,
+        runAttempt,
+    } = context;
     for (const [record, mode] of [
         [serial, 'serial'],
         [parallel, 'parallel'],
     ]) {
         if (
-            record.schema !== 1 ||
+            record.schema !== 2 ||
             record.head !== head ||
             record.sourceHead !== sourceHead ||
             record.base !== base ||
+            record.eventBase !== eventBaseSha ||
+            record.upstreamHead !== upstreamSha ||
             record.pr !== 2932 ||
-            ![head, sourceHead, base].every((sha) =>
+            ![head, sourceHead, base, eventBaseSha, upstreamSha].every((sha) =>
                 /^[a-f0-9]{40}$/.test(sha ?? '')
             ) ||
             new Set([head, sourceHead, base]).size !== 3 ||
@@ -540,6 +566,9 @@ export function verifyPilotProvenance(
             record.cancelled !== false ||
             typeof record.runId !== 'string' ||
             !record.runId ||
+            record.runId !== runId ||
+            !runAttempt ||
+            record.runAttempt !== runAttempt ||
             !Number.isFinite(record.elapsedMs) ||
             record.elapsedMs <= 0 ||
             record.results?.length !== 2 ||
@@ -574,7 +603,8 @@ function verifyDiscoveryFiles(root) {
     );
 }
 
-function verifyPilotFiles(root, head, sourceHead, baseSha, pairArg) {
+function verifyPilotFiles(root, pairArg) {
+    const context = verifyWipContext();
     const pair = Number(pairArg);
     if (pair !== 2) throw new Error('Only the designated pair 2 is permitted');
     const read = (p) => JSON.parse(readFileSync(p, 'utf8'));
@@ -588,7 +618,7 @@ function verifyPilotFiles(root, head, sourceHead, baseSha, pairArg) {
     const concurrent = join(root, 'parallel', `pair-${pair}`);
     const serial = read(join(base, 'experiment-provenance.json'));
     const parallel = read(join(concurrent, 'experiment-provenance.json'));
-    verifyPilotProvenance(serial, parallel, head, sourceHead, baseSha, pair);
+    verifyPilotProvenance(serial, parallel, context, pair);
     const count = verifyPilotPair(
         discovery,
         reports(base),

@@ -61,13 +61,25 @@ test('pilot uses exact merge checkout, no write permissions, cache save or deplo
     assert.deepEqual(checkout.with, {
         ref: '${{ github.sha }}',
         'persist-credentials': false,
-        'fetch-depth': 2,
+        'fetch-depth': 0,
     });
     const prereq = job.steps.find(
         (s) => s.name === 'Require exact PR merge tree and Linux prerequisites'
     );
     assert.match(prereq.run, /git rev-parse HEAD\^1/);
     assert.match(prereq.run, /git rev-parse HEAD\^2/);
+    assert.match(
+        prereq.run,
+        /git fetch --no-tags https:\/\/github\.com\/4gray\/iptvnator\.git refs\/heads\/master:refs\/remotes\/pilot-upstream\/master/
+    );
+    assert.match(
+        prereq.run,
+        /git merge-base --is-ancestor "\$PR_BASE_SHA" "\$actual_base"/
+    );
+    assert.match(
+        prereq.run,
+        /git merge-base --is-ancestor "\$actual_base" "\$upstream_head"/
+    );
     assert.equal(
         job.steps.find((s) => s.uses?.startsWith('actions/setup-node')).with[
             'package-manager-cache'

@@ -26,7 +26,11 @@ is unchanged; this independent pilot runs complete qualification with unlimited
 failure count and does not replace the real existing E2E checks.
 
 Both the shell and runtime prove the actual tested GitHub merge SHA and ordered
-parents (event base SHA first, exact fork head SHA second), plus repo/branch/PR,
+parents (verified upstream history first, exact event fork head SHA second),
+plus repo/branch/PR. Because GitHub may publish a stale event base, the exact
+first parent must descend from that event base and be contained in a read-only
+fetched upstream master witness. Both event and actual bases and the upstream
+witness are recorded and checked across both modes, together with
 run ID and attempt. The pilot builds once, verifies the full eight-way Linux
 **discovery** ID partition, and tests only identical pair 2 (shards 3/8 and
 4/8) concurrently then serial, counterbalancing the first run order, with fresh

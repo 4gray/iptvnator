@@ -225,11 +225,25 @@ test('pilot verifies the complete discovery partition but only claims selected p
 test('pilot modes must be exact-head same-run successful pair provenance', () => {
     const sourceHead = 'c'.repeat(40);
     const base = 'd'.repeat(40);
+    const eventBase = 'e'.repeat(40);
+    const upstreamHead = 'f'.repeat(40);
+    const context = {
+        mergeSha: expectedHead,
+        headSha: sourceHead,
+        baseSha: base,
+        eventBaseSha: eventBase,
+        upstreamSha: upstreamHead,
+        runId: records()[1].runId,
+        runAttempt: '1',
+    };
     const serial = {
         sourceHead,
         base,
         pr: 2932,
         ...records()[1],
+        schema: 2,
+        eventBase,
+        upstreamHead,
         mode: 'serial',
         elapsedMs: 1000,
         runAttempt: '1',
@@ -239,11 +253,14 @@ test('pilot modes must be exact-head same-run successful pair provenance', () =>
         base,
         pr: 2932,
         ...records()[1],
+        schema: 2,
+        eventBase,
+        upstreamHead,
         mode: 'parallel',
         elapsedMs: 600,
         runAttempt: '1',
     };
-    verifyPilotProvenance(serial, parallel, expectedHead, sourceHead, base, 2);
+    verifyPilotProvenance(serial, parallel, context, 2);
     for (const bad of [
         { ...parallel, mode: 'serial' },
         { ...parallel, runId: 'other' },
@@ -252,6 +269,9 @@ test('pilot modes must be exact-head same-run successful pair provenance', () =>
         { ...parallel, head: 'b'.repeat(40) },
         { ...parallel, sourceHead: 'b'.repeat(40) },
         { ...parallel, base: 'b'.repeat(40) },
+        { ...parallel, eventBase: 'b'.repeat(40) },
+        { ...parallel, upstreamHead: 'b'.repeat(40) },
+        { ...parallel, schema: 1 },
         { ...parallel, pr: 2933 },
         { ...parallel, pair: 1 },
         {
@@ -259,16 +279,7 @@ test('pilot modes must be exact-head same-run successful pair provenance', () =>
             results: [{ shard: 3, code: 1, signal: null }, parallel.results[1]],
         },
     ])
-        assert.throws(() =>
-            verifyPilotProvenance(
-                serial,
-                bad,
-                expectedHead,
-                sourceHead,
-                base,
-                2
-            )
-        );
+        assert.throws(() => verifyPilotProvenance(serial, bad, context, 2));
 });
 
 test('runtime guard requires exact WIP repo/branch/PR and both checked-out merge parents', () => {
@@ -305,12 +316,56 @@ test('runtime guard requires exact WIP repo/branch/PR and both checked-out merge
         GITHUB_RUN_ATTEMPT: '1',
         RUNNER_TEMP: '/runner',
     };
-    const actual = { head: mergeSha, parents: [baseSha, headSha] };
+    const actual = {
+        head: mergeSha,
+        parents: [baseSha, headSha],
+        upstreamSha: baseSha,
+        isAncestor: (from, to) => from === to,
+    };
     assert.deepEqual(validateWipContext(event, env, actual, 'linux'), {
         mergeSha,
         headSha,
         baseSha,
+        eventBaseSha: baseSha,
+        upstreamSha: baseSha,
+        runId: '123',
+        runAttempt: '1',
     });
+    const updatedBase = 'd'.repeat(40);
+    const upstreamSha = 'e'.repeat(40);
+    const updated = {
+        ...actual,
+        parents: [updatedBase, headSha],
+        upstreamSha,
+        isAncestor: (from, to) =>
+            (from === baseSha && to === updatedBase) ||
+            (from === updatedBase && to === upstreamSha),
+    };
+    assert.deepEqual(validateWipContext(event, env, updated, 'linux'), {
+        mergeSha,
+        headSha,
+        baseSha: updatedBase,
+        eventBaseSha: baseSha,
+        upstreamSha,
+        runId: '123',
+        runAttempt: '1',
+    });
+    // Merely reading the event is insufficient: each ancestry link is required.
+    for (const bad of [
+        { ...updated, isAncestor: () => false },
+        {
+            ...updated,
+            isAncestor: (from, to) => from === baseSha && to === updatedBase,
+        },
+        {
+            ...updated,
+            isAncestor: (from, to) =>
+                from === updatedBase && to === upstreamSha,
+        },
+        { ...updated, upstreamSha: headSha },
+        { ...updated, parents: [headSha, updatedBase] },
+    ])
+        assert.throws(() => validateWipContext(event, env, bad, 'linux'));
     for (const badEnv of [
         { GITHUB_EVENT_NAME: 'workflow_dispatch' },
         { GITHUB_REF: 'refs/pull/2933/merge' },
