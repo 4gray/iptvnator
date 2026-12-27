@@ -15,9 +15,24 @@ describe('buildChapterTimelineSegments', () => {
                 2700
             )
         ).toEqual([
-            { startSeconds: 0, endSeconds: 90.5, title: 'Intro' },
-            { startSeconds: 90.5, endSeconds: 2640, title: 'Episode' },
-            { startSeconds: 2640, endSeconds: 2700, title: 'Credits' },
+            {
+                startSeconds: 0,
+                endSeconds: 90.5,
+                title: 'Intro',
+                chapter: true,
+            },
+            {
+                startSeconds: 90.5,
+                endSeconds: 2640,
+                title: 'Episode',
+                chapter: true,
+            },
+            {
+                startSeconds: 2640,
+                endSeconds: 2700,
+                title: 'Credits',
+                chapter: true,
+            },
         ]);
     });
 
@@ -35,8 +50,8 @@ describe('buildChapterTimelineSegments', () => {
                 1200
             )
         ).toEqual([
-            { startSeconds: 0, endSeconds: 600, title: 'A' },
-            { startSeconds: 600, endSeconds: 1200, title: 'B' },
+            { startSeconds: 0, endSeconds: 600, title: 'A', chapter: true },
+            { startSeconds: 600, endSeconds: 1200, title: 'B', chapter: true },
         ]);
     });
 
@@ -51,9 +66,9 @@ describe('buildChapterTimelineSegments', () => {
                 30
             )
         ).toEqual([
-            { startSeconds: 0, endSeconds: 10, title: null },
-            { startSeconds: 10, endSeconds: 20, title: null },
-            { startSeconds: 20, endSeconds: 30, title: 'Outro' },
+            { startSeconds: 0, endSeconds: 10, title: null, chapter: true },
+            { startSeconds: 10, endSeconds: 20, title: null, chapter: true },
+            { startSeconds: 20, endSeconds: 30, title: 'Outro', chapter: true },
         ]);
     });
 

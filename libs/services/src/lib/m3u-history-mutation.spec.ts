@@ -1,3 +1,4 @@
+import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, of } from 'rxjs';
 import {
     touchM3uRecentlyViewed,
@@ -171,7 +172,7 @@ describe('supportsM3uHistoryMutations', () => {
     });
 
     it('requires SQLite, an explicit enabled flag, and the compact method', () => {
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
         host.electron = {
             dbTouchM3uHistory: jest.fn(),
             compactM3uHistoryEnabled: true,

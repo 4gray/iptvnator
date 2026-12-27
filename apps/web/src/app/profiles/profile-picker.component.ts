@@ -19,7 +19,7 @@ import {
     PROFILE_LIMIT,
     type ServerProfile,
 } from '@iptvnator/shared/interfaces/profiles';
-import { StateViewComponent } from '@iptvnator/ui/state';
+import { StandbyViewComponent } from '@iptvnator/ui/state';
 import {
     ProfilesKidsLock,
     ProfilesRuntime,
@@ -58,7 +58,7 @@ const KEY_DIRECTION: Readonly<Record<string, Direction>> = {
         MatIconModule,
         ProfileAvatarComponent,
         RouterLink,
-        StateViewComponent,
+        StandbyViewComponent,
         TranslatePipe,
     ],
 })

@@ -489,6 +489,9 @@ package. Electron Builder uses the same checksums when it reads the cache.
 
 ## AppImage external-manager metadata
 
+All Linux targets inherit `linux.category` from `electron-builder.json`.
+The desktop entry pairs `Video` with its required `AudioVideo` category.
+
 `electron-builder.json` scopes `X-AppImage-Name`, `X-AppImage-Homepage` and
 `X-AppImage-UpdateURL` to `appImage.desktop.entry`. The source URL is the
 canonical GitHub repository. AppManager 3.8.0 reads these URL fields and can
@@ -551,7 +554,11 @@ merge tree or `test-pr-<n>` draft. It does not require a packaging-related diff.
 The standalone website check builds the site with offline release data and checks the
 four nonempty PNG files at their published paths. Every Linux packaging
 profile performs the same screenshot check and validates the AppStream XML
-and packaged metadata.
+and packaged metadata. The builder metadata target writes the Flatpak AppStream
+file to `dist/packaging`. Its first release uses the package version and the
+date from the release index or nightly version. For other development builds,
+the date of the latest indexed release supplies a reproducible base date.
+Linux CI validates that generated file after packaging.
 
 Every non-fork PR build publishes its artifacts to a rolling **draft** release
 tagged `test-pr-<n>`; a non-PR, non-tag build (a dispatch on a branch) uses

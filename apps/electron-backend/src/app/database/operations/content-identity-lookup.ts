@@ -45,6 +45,7 @@ export async function getContentByXtreamId(
                 ...selectContentFields(),
                 tmdb_id: schema.content.tmdbId,
                 release_year: schema.content.releaseYear,
+                original_title: schema.content.originalTitle,
             })
             .from(schema.content)
             .innerJoin(

@@ -728,8 +728,9 @@ EPG-specific is not migrated incidentally:
 3. `apps/electron-backend/src/app/events/epg-fetch.service.ts`,
    `apps/electron-backend/src/app/events/epg-mapping.service.ts`, and
    `apps/electron-backend/src/app/events/epg-query.service.ts` keep EPG
-   freshness, mapping, and lookup behavior in their focused main-process
-   owners, while EPG parsing/import remains in its dedicated worker.
+   freshness orchestration, mapping and guide connection selection in Electron.
+   The shared store owns the SQL. EPG parsing and import stay in the dedicated
+   worker.
 
 Do not move these paths as part of unrelated database work. Reassess the
 boundary if a handler becomes heavy enough to block the main process.
@@ -987,6 +988,14 @@ It resolves a playlist's favorite IDs to matching channel payloads inside the
 DB worker and returns only the matched channels plus favorite order metadata.
 Renderer code must still fall back to `DB_GET_APP_PLAYLIST` when the fast path
 is unavailable or the SQLite playlist migration has not completed.
+It answers with the first entry of a URL listed twice; the Favorites page
+shows the last one, so it does not use this operation.
+
+`DB_GET_M3U_FAVORITES_DOCUMENT(playlistId)` returns `{ favorites, updateDate,
+playlist: { items } }` with only the channels whose id or URL is a favorite,
+every entry of a repeated URL included, or `null` when the playlist is missing
+or has no channel list. The Favorites page resolves it like a whole playlist:
+[M3U favorites without the other channels](m3u-playlist-module.md#m3u-favorites-without-the-other-channels-electron).
 
 `DB_TOUCH_M3U_HISTORY(playlistId, item)` is the same kind of write for the
 watch history: it moves the watched channel to the front of
@@ -1188,12 +1197,18 @@ Main-process EPG ownership is split across focused event modules:
 4. `apps/electron-backend/src/app/events/epg-worker.service.ts` owns EPG
    worker creation, renderer progress updates, fetch worker lifecycle, and
    clear-worker lifecycle.
-5. `apps/electron-backend/src/app/events/epg-query.service.ts` owns EPG
-   channel/program database lookups, metadata resolution, and DB row mapping.
+5. `apps/electron-backend/src/app/events/epg-query.service.ts` supplies the
+   active connection, desktop mapping lookup, clock and redacting logger to
+   `EpgQueries`. Keep playlist and Xtream catalogue joins in this adapter.
+6. `@iptvnator/shared/epg-store/queries` owns schedule, current programme,
+   metadata, guide window, coverage, search and source freshness queries.
+   A dedicated guide can be queried without a catalogue. The host resolves
+   batch and window mappings before each call. Electron still applies access
+   checks and retries failed read-worker requests on the main connection.
 
-Keep worker lifecycle state out of the IPC registration layer. Add new EPG DB
-lookup behavior to `epg-query.service.ts`; add new EPG worker/progress behavior
-to `epg-worker.service.ts`.
+Keep worker lifecycle state out of IPC registration. Extend reusable reads
+under `libs/shared/epg-store/src/queries`. Keep worker progress and lifecycle
+changes in `epg-worker.service.ts`.
 
 EPG fetch workers use an inactivity watchdog. `EpgWorkerService` starts it
 when the worker is created. Fetch and clear workers pause their deadlines

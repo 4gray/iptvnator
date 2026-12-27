@@ -260,7 +260,7 @@ export class NativePlayer {
                 this.confirmed = false;
                 this.pause();
                 this.failure(
-                    'Live playback stalled. Press Play to retry or select another available format.'
+                    'Live playback stalled. Select Retry playback or another available format.'
                 );
                 this.changed();
             },

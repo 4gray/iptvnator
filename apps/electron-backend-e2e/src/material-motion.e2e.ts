@@ -186,16 +186,32 @@ test.describe('Material motion without the animations module', () => {
                 targetClass: 'mat-mdc-dialog-surface',
                 since: beforeDialog,
             });
-            const beforeClose = await recordedCount(page);
-            await dialog.getByTestId('confirm-dialog-confirm').click();
-            // Closing fades the inner container out. Material detaches the
-            // container on a timer of the same length, so the fade's end
-            // may never be observed; its start is, in the first frame.
-            await expectMotion(page, 'transitionrun', 'opacity', {
-                targetClass: 'mat-mdc-dialog-inner-container',
-                since: beforeClose,
+            // Material detaches the dialog on a timer. A busy renderer can
+            // detach it before Chromium dispatches transitionrun. Inspect the
+            // actual transition when the closing class changes instead.
+            const fade = await dialog.evaluateHandle((element) => {
+                const state = { started: false };
+                const observer = new MutationObserver(() => {
+                    if (!element.classList.contains('mdc-dialog--closing'))
+                        return;
+                    const inner = element.querySelector(
+                        '.mat-mdc-dialog-inner-container'
+                    );
+                    state.started = !!inner
+                        ?.getAnimations()
+                        .some(
+                            (animation) =>
+                                animation instanceof CSSTransition &&
+                                animation.transitionProperty === 'opacity'
+                        );
+                    observer.disconnect();
+                });
+                observer.observe(element, { attributeFilter: ['class'] });
+                return state;
             });
+            await dialog.getByTestId('confirm-dialog-confirm').click();
             await expect(dialog).toHaveCount(0);
+            expect(await fade.jsonValue()).toEqual({ started: true });
 
             const snackBar = page.locator('.mat-mdc-snack-bar-container');
             await expect(snackBar).toBeVisible();

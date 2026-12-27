@@ -334,6 +334,7 @@ test('AppImage desktop metadata supports AppManager without changing other Linux
             'https://github.com/4gray/iptvnator'
         );
         assert.equal(fields.StartupWMClass, 'iptvnator');
+        assert.equal(fields.Categories, 'AudioVideo;Video;');
         assert.equal(fields.Exec, 'AppRun --ozone-platform=x11 %U');
         assert.equal(
             fields.MimeType,
@@ -346,6 +347,7 @@ test('AppImage desktop metadata supports AppManager without changing other Linux
             'iptvnator %U'
         );
         assert.doesNotMatch(otherDesktop, /^X-AppImage-/m);
+        assert.match(otherDesktop, /^Categories=AudioVideo;Video;$/m);
         assert.match(otherDesktop, /^StartupWMClass=iptvnator$/m);
         assert.equal(helper.getDesktopFileName(), 'iptvnator');
     }
@@ -506,6 +508,7 @@ test('nx-electron packaging prepares metadata before make/package', () => {
         electronProjectConfig.targets['generate-builder-metadata'].outputs,
         [
             `{workspaceRoot}/${generatedMetadataConfigPath}`,
+            '{workspaceRoot}/dist/packaging/com.fourgray.iptvnator.metainfo.xml',
             '{workspaceRoot}/dist/apps/electron-backend/package.json',
         ]
     );

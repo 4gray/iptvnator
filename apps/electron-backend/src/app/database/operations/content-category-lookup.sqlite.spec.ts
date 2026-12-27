@@ -58,6 +58,9 @@ it('keeps a typed duplicate inside the requested category and source on SQLite',
         ]).run();
         for (const [id, category] of [[42, 7], [44, 7], [44, 9]])
             results.push((await lookup(db, id, 'synthetic-a', 'live', undefined, category, undefined, true))?.id ?? null);
+        // The error page of a failed source looks the title up elsewhere by it.
+        sqlite.exec("UPDATE content SET original_title = 'Synthetic Original' WHERE id = 71");
+        results.push((await lookup(db, 42, 'synthetic-a', 'movie')).original_title);
         console.log(JSON.stringify(results));
         sqlite.close();
     `;
@@ -93,5 +96,6 @@ it('keeps a typed duplicate inside the requested category and source on SQLite',
         83,
         74,
         null,
+        'Synthetic Original',
     ]);
 });
