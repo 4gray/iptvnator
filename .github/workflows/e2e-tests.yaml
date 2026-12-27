@@ -568,7 +568,36 @@ jobs:
                 shard: [1, 2, 3]
 
         steps:
-            - uses: actions/checkout@v7
+            # The Git low-speed guard catches stalled connections, but a slow
+            # successful fetch can still consume most of this job's 25 minutes.
+            # Retry only the checkout, on the same event ref/SHA, never the tests.
+            - name: Checkout Web source
+              id: web-checkout
+              uses: actions/checkout@v7
+              timeout-minutes: 3
+              continue-on-error: true
+              with:
+                  fetch-depth: 1
+                  persist-credentials: false
+
+            - name: Retry Web checkout once
+              id: web-checkout-retry
+              if: ${{ !cancelled() && steps.web-checkout.outcome == 'failure' }}
+              uses: actions/checkout@v7
+              timeout-minutes: 3
+              with:
+                  fetch-depth: 1
+                  persist-credentials: false
+
+            - name: Verify exact Web checkout
+              if: ${{ !cancelled() }}
+              env:
+                  FIRST_CHECKOUT: ${{ steps.web-checkout.outcome }}
+                  RETRY_CHECKOUT: ${{ steps.web-checkout-retry.outcome }}
+              run: |
+                  set -euo pipefail
+                  test "$FIRST_CHECKOUT" = success || test "$RETRY_CHECKOUT" = success
+                  test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
             - name: Install pnpm
               uses: pnpm/action-setup@v6.1.1

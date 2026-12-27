@@ -484,6 +484,93 @@ test('master pushes run the unit suite and the journeys on the newest commit onl
     }
 });
 
+test(
+    'Web checkout has one bounded same-event retry and an exact successful HEAD gate',
+    posixOnly,
+    (t) => {
+        const { jobs } = parse(
+            fs.readFileSync(
+                new URL('../../.github/workflows/e2e-tests.yaml', import.meta.url),
+                'utf8'
+            )
+        );
+        const job = jobs['web-e2e-tests'];
+        assert.equal(job['timeout-minutes'], 25);
+        assert.deepEqual(job.strategy.matrix.shard, [1, 2, 3]);
+        const [first, retry, verify] = job.steps;
+        assert.equal(first.id, 'web-checkout');
+        assert.equal(retry.id, 'web-checkout-retry');
+        assert.equal(first.uses, 'actions/checkout@v7');
+        assert.equal(retry.uses, first.uses);
+        assert.equal(first['timeout-minutes'], 3);
+        assert.equal(retry['timeout-minutes'], 3);
+        assert.equal(first['continue-on-error'], true);
+        assert.equal(retry['continue-on-error'], undefined);
+        assert.equal(
+            retry.if,
+            "${{ !cancelled() && steps.web-checkout.outcome == 'failure' }}"
+        );
+        assert.deepEqual(first.with, {
+            'fetch-depth': 1,
+            'persist-credentials': false,
+        });
+        assert.deepEqual(retry.with, first.with);
+        assert.equal(verify.if, '${{ !cancelled() }}');
+        assert.deepEqual(verify.env, {
+            FIRST_CHECKOUT: '${{ steps.web-checkout.outcome }}',
+            RETRY_CHECKOUT: '${{ steps.web-checkout-retry.outcome }}',
+        });
+        assert.equal(
+            job.steps.filter((step) =>
+                step.uses?.startsWith('actions/checkout')
+            ).length,
+            2
+        );
+
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'web-checkout-'));
+        t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+        const git = (...args) => {
+            const result = spawnSync('git', args, {
+                cwd: root,
+                encoding: 'utf8',
+            });
+            assert.equal(result.status, 0, result.stderr);
+            return result.stdout.trim();
+        };
+        git('init', '-q');
+        git(
+            '-c',
+            'user.name=CI fixture',
+            '-c',
+            'user.email=ci@example.test',
+            'commit',
+            '--allow-empty',
+            '-qm',
+            'fixture'
+        );
+        const sha = git('rev-parse', 'HEAD');
+        for (const [firstOutcome, retryOutcome, expectedSha, status] of [
+            ['success', 'skipped', sha, 0],
+            ['failure', 'success', sha, 0],
+            ['failure', 'skipped', sha, 1],
+            ['failure', 'failure', sha, 1],
+            ['cancelled', 'skipped', sha, 1],
+            ['success', 'skipped', '0'.repeat(40), 1],
+        ]) {
+            const result = spawnSync('bash', ['-c', verify.run], {
+                cwd: root,
+                env: {
+                    ...process.env,
+                    FIRST_CHECKOUT: firstOutcome,
+                    RETRY_CHECKOUT: retryOutcome,
+                    GITHUB_SHA: expectedSha,
+                },
+            });
+            assert.equal(result.status, status);
+        }
+    }
+);
+
 test('CI and E2E workflows abort a stalled git fetch so checkout can retry', () => {
     // A caller's env does not reach a reusable workflow, so both files set it.
     for (const name of ['ci.yml', 'e2e-tests.yaml']) {
