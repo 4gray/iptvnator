@@ -30,10 +30,23 @@ describe('resolveSourceExpiryBadge', () => {
         ).toEqual({ kind: 'expired' });
     });
 
-    it('returns null for timestamps in the past', () => {
+    it('returns expired for timestamps in the past', () => {
         expect(
             resolveSourceExpiryBadge(
                 { expiresAtSeconds: nowSeconds - 60, reportedExpired: false },
+                nowMs
+            )
+        ).toEqual({ kind: 'expired' });
+    });
+
+    it('returns null for a past timestamp the portal no longer enforces', () => {
+        expect(
+            resolveSourceExpiryBadge(
+                {
+                    expiresAtSeconds: nowSeconds - 60,
+                    reportedExpired: false,
+                    pastDateIsStale: true,
+                },
                 nowMs
             )
         ).toBeNull();
@@ -219,6 +232,7 @@ describe('DashboardSourceExpiryService', () => {
         expect(service.facts().get('xtream-1')).toEqual({
             expiresAtSeconds,
             reportedExpired: false,
+            pastDateIsStale: true,
         });
         expect(
             portalStatusService.checkPortalStatusDetails
@@ -244,6 +258,7 @@ describe('DashboardSourceExpiryService', () => {
         expect(service.facts().get('xtream-1')).toEqual({
             expiresAtSeconds: null,
             reportedExpired: true,
+            pastDateIsStale: true,
         });
     });
 
