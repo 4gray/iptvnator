@@ -51,6 +51,7 @@ test.describe('Electron Xtream Responsiveness', () => {
         await resetMockServers(request, ['xtream']);
 
         const app = await launchElectronApp(dataDir, {
+            captureRendererFrames: true,
             env: {
                 IPTVNATOR_DB_WORKER_BATCH_DELAY_MS: dbWorkerBatchDelayMs,
                 IPTVNATOR_DB_WORKER_ROWS_PER_TRANSACTION:
@@ -269,6 +270,7 @@ test.describe('Electron Xtream Responsiveness', () => {
         await resetMockServers(request, ['xtream']);
 
         const app = await launchElectronApp(dataDir, {
+            captureRendererFrames: true,
             env: {
                 IPTVNATOR_DB_WORKER_BATCH_DELAY_MS: dbWorkerBatchDelayMs,
                 IPTVNATOR_DB_WORKER_ROWS_PER_TRANSACTION:

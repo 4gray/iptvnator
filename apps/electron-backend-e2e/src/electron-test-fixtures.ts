@@ -7,6 +7,7 @@ import {
     Page,
     test as base,
 } from '@playwright/test';
+import { measureE2EPhase } from '../../../tools/testing/e2e-phase';
 import { spawn, type ChildProcess } from 'child_process';
 import { createServer, Server } from 'http';
 import {
@@ -95,6 +96,8 @@ type ElectronFixtures = {
 export type LaunchElectronAppOptions = {
     /** Test bootstrap that loads the real main entry after installing probes. */
     entryPoint?: string;
+    /** Only responsiveness tests need a continuously scheduled frame probe. */
+    captureRendererFrames?: boolean;
     /** Electron/Chromium switches — they must precede the entry point. */
     args?: readonly string[];
     /**
@@ -269,11 +272,17 @@ export async function launchElectronApp(
         options.entryPoint
     );
 
-    const electronApp = await electron.launch({
-        args,
-        env: buildElectronLaunchEnvironment(dataDir, options),
-    });
-    const electronProcess = captureElectronProcess(electronApp);
+    const { electronApp, electronProcess } = await measureE2EPhase(
+        'Electron process launch',
+        async () => {
+            const electronApp = await electron.launch({
+                args,
+                env: buildElectronLaunchEnvironment(dataDir, options),
+            });
+            const electronProcess = captureElectronProcess(electronApp);
+            return { electronApp, electronProcess };
+        }
+    );
     return prepareElectronApplication({
         application: electronApp,
         dispose: (application) =>
@@ -283,12 +292,27 @@ export async function launchElectronApp(
             }),
         prepare: async (application) => {
             attachElectronProcessDiagnostics(electronProcess);
-            const mainWindow = await findMainWindow(application);
-            await waitForAppReady(mainWindow);
-            await widenToDefaultDesktopWidth(application, mainWindow, dataDir);
-            await startPortalDebugCapture(mainWindow);
-            await startDbOperationCapture(mainWindow);
-            await startRendererFrameCapture(mainWindow);
+            const mainWindow = await measureE2EPhase(
+                'Electron renderer ready',
+                async () => {
+                    const window = await findMainWindow(application);
+                    await waitForAppReady(window);
+                    return window;
+                }
+            );
+            await measureE2EPhase('Electron window and probes', async () => {
+                await widenToDefaultDesktopWidth(
+                    application,
+                    mainWindow,
+                    dataDir
+                );
+                await startPortalDebugCapture(mainWindow);
+                await startDbOperationCapture(mainWindow);
+                await startRendererFrameCapture(
+                    mainWindow,
+                    options.captureRendererFrames
+                );
+            });
             return {
                 electronApp: application,
                 mainWindow,
@@ -617,9 +641,11 @@ export async function closeElectronApp(
 export async function closeElectronAppAndConfirmExit(
     app: LaunchedElectronApp
 ): Promise<void> {
-    await closeElectronApplicationAndConfirmExit(
-        app.electronApp,
-        electronAppExitConfirmationOptions()
+    await measureE2EPhase('Electron process close', () =>
+        closeElectronApplicationAndConfirmExit(
+            app.electronApp,
+            electronAppExitConfirmationOptions()
+        )
     );
 }
 
@@ -2046,7 +2072,11 @@ async function startDbOperationCapture(page: Page): Promise<void> {
     });
 }
 
-async function startRendererFrameCapture(page: Page): Promise<void> {
+export async function startRendererFrameCapture(
+    page: Pick<Page, 'evaluate'>,
+    enabled = false
+): Promise<void> {
+    if (!enabled) return;
     await page.evaluate(() => {
         if (window.__rendererFrameRequestId) {
             window.cancelAnimationFrame(window.__rendererFrameRequestId);

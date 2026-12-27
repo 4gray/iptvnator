@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { measureE2EPhase } from '../../../tools/testing/e2e-phase';
 
 export const liveFormatMock = `http://localhost:${process.env['XTREAM_MOCK_PORT'] ?? '3211'}`;
 export type LiveFormatPlayer = 'html5' | 'videojs' | 'artplayer';
@@ -66,16 +67,21 @@ export async function expectLiveFormatPlaying(
     page: Page,
     player: LiveFormatPlayer
 ) {
-    await expect(
-        page.locator(
-            `app-${player === 'html5' ? 'html-video' : player === 'videojs' ? 'vjs' : 'art'}-player`
-        )
-    ).toBeVisible();
-    const video = page.locator('app-web-player-view video').first();
-    await expect
-        .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), {
-            timeout: 50_000,
-        })
-        .toBeGreaterThan(0.5);
-    return video;
+    return measureE2EPhase('Live media playing', async () => {
+        await expect(
+            page.locator(
+                `app-${player === 'html5' ? 'html-video' : player === 'videojs' ? 'vjs' : 'art'}-player`
+            )
+        ).toBeVisible();
+        const video = page.locator('app-web-player-view video').first();
+        await expect
+            .poll(
+                () => video.evaluate((v: HTMLVideoElement) => v.currentTime),
+                {
+                    timeout: 50_000,
+                }
+            )
+            .toBeGreaterThan(0.5);
+        return video;
+    });
 }
