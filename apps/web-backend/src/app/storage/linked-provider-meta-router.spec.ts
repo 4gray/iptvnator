@@ -282,91 +282,108 @@ describe('linked provider metadata: narrow authenticated series resume route', (
                 }
             );
         }));
-    it('requires active Cloudflare device; rejects other revoked device and discards an in-flight result after revocation', () =>
-        withTempStorage(async (storage) => {
-            storage.playlists.upsert(source, { keepPayload: false });
-            const origin = 'https://synthetic.invalid';
-            const store = new DevicePairingStore(storage.database.sqlite);
-            const key = 'a'.repeat(43),
-                other = 'b'.repeat(43);
-            expect(
-                store.registerCloudflareDevice(
-                    store.invite(origin, true)!.inviteId,
-                    origin,
-                    'TV',
-                    key
-                )
-            ).toBe('active');
-            const start = deferred(),
-                release = deferred();
-            let count = 0;
-            const transport = {
-                async get<T>(): Promise<WebBackendHttpResponse<T>> {
-                    count++;
-                    start.resolve();
-                    await release.promise;
-                    return {
-                        data: response as T,
-                        status: 200,
-                        statusText: 'OK',
-                        headers: {},
-                    };
-                },
-            };
-            const app = createWebBackendApp({
-                storage,
-                httpClient: transport,
-                resolveHostname: resolvePublicHost,
-                accessToken: 'synthetic-token',
-                hostedMode: 'cloudflare',
-                devicePairingEnabled: true,
-                cloudflareAccess: async (req) =>
-                    req.headers.authorization === 'Bearer signed-fixture',
-            });
-            await withServer(app, async (url) => {
-                const base = {
-                    ...headers(
-                        storage.database.instanceId,
-                        storage.revisions.etag('synthetic')
-                    ),
-                    Authorization: 'Bearer signed-fixture',
+    it.each(['get_series_info', 'get_vod_info'])(
+        'requires active Cloudflare device; rejects other revoked device and discards an in-flight %s result after revocation',
+        (action) =>
+            withTempStorage(async (storage) => {
+                storage.playlists.upsert(source, { keepPayload: false });
+                const origin = 'https://synthetic.invalid';
+                const vod = path.replace('get_series_info', action);
+                const store = new DevicePairingStore(storage.database.sqlite);
+                const key = 'a'.repeat(43),
+                    other = 'b'.repeat(43);
+                expect(
+                    store.registerCloudflareDevice(
+                        store.invite(origin, true)!.inviteId,
+                        origin,
+                        'TV',
+                        key
+                    )
+                ).toBe('active');
+                const start = deferred(),
+                    release = deferred();
+                let count = 0;
+                const transport = {
+                    async get<T>(): Promise<WebBackendHttpResponse<T>> {
+                        count++;
+                        start.resolve();
+                        await release.promise;
+                        return {
+                            data: (action === 'get_series_info'
+                                ? response
+                                : {
+                                      movie_data: {
+                                          stream_id: 42,
+                                          direct_source:
+                                              'https://media.invalid/movie.mp4?token=fixture',
+                                      },
+                                  }) as T,
+                            status: 200,
+                            statusText: 'OK',
+                            headers: {},
+                        };
+                    },
                 };
-                expect(
-                    (
-                        await fetch(url + path, {
-                            headers: {
-                                ...base,
-                                'X-IPTVnator-Device-Key': other,
-                            },
-                        })
-                    ).status
-                ).toBe(403);
-                expect(count).toBe(0);
-                const pending = fetch(url + path, {
-                    headers: { ...base, 'X-IPTVnator-Device-Key': key },
+                const app = createWebBackendApp({
+                    storage,
+                    httpClient: transport,
+                    resolveHostname: resolvePublicHost,
+                    accessToken: 'synthetic-token',
+                    hostedMode: 'cloudflare',
+                    devicePairingEnabled: true,
+                    cloudflareAccess: async (req) =>
+                        req.headers.authorization === 'Bearer signed-fixture',
                 });
-                try {
-                    await start.promise;
-                    const id = storage.database.sqlite
-                        .prepare(
-                            'SELECT id FROM server_paired_devices WHERE cloudflare=1'
-                        )
-                        .get() as { id: string };
-                    expect(store.revoke(id.id, true)).toBe(true);
-                } finally {
-                    release.resolve();
-                }
-                expect((await pending).status).toBe(403);
-                expect(
-                    (
-                        await fetch(url + path, {
-                            headers: { ...base, 'X-IPTVnator-Device-Key': key },
-                        })
-                    ).status
-                ).toBe(403);
-                expect(count).toBe(1);
-            });
-        }));
+                await withServer(app, async (url) => {
+                    const base = {
+                        ...headers(
+                            storage.database.instanceId,
+                            storage.revisions.etag('synthetic')
+                        ),
+                        Authorization: 'Bearer signed-fixture',
+                    };
+                    expect(
+                        (
+                            await fetch(url + vod, {
+                                headers: {
+                                    ...base,
+                                    'X-IPTVnator-Device-Key': other,
+                                },
+                            })
+                        ).status
+                    ).toBe(403);
+                    expect(count).toBe(0);
+                    const pending = fetch(url + vod, {
+                        headers: { ...base, 'X-IPTVnator-Device-Key': key },
+                    });
+                    try {
+                        await start.promise;
+                        const id = storage.database.sqlite
+                            .prepare(
+                                'SELECT id FROM server_paired_devices WHERE cloudflare=1'
+                            )
+                            .get() as { id: string };
+                        expect(store.revoke(id.id, true)).toBe(true);
+                    } finally {
+                        release.resolve();
+                    }
+                    const revoked = await pending;
+                    expect(revoked.status).toBe(403);
+                    expect(await revoked.text()).not.toContain('token=fixture');
+                    expect(
+                        (
+                            await fetch(url + vod, {
+                                headers: {
+                                    ...base,
+                                    'X-IPTVnator-Device-Key': key,
+                                },
+                            })
+                        ).status
+                    ).toBe(403);
+                    expect(count).toBe(1);
+                });
+            })
+    );
     it('compares identity-prefetch plus fused metadata against the fenced single route with 100ms per-hop delay', () =>
         withTempStorage(async (storage) => {
             storage.playlists.upsert(source, { keepPayload: false });
@@ -434,6 +451,78 @@ describe('linked provider metadata: narrow authenticated series resume route', (
 });
 
 describe('linked provider metadata route boundary', () => {
+    it('retains only an exact requested direct-only movie signed playback address, without exposing account credentials or other signed metadata', () =>
+        withTempStorage(async (storage) => {
+            storage.playlists.upsert(source, { keepPayload: false });
+            const transport = new StubHttpClient();
+            const direct = 'https://media.invalid/movie.mp4?token=fixture';
+            const reply = (url: string, id: number = 42) => ({
+                movie_data: { stream_id: id, direct_source: url },
+                info: {
+                    cover: direct,
+                    direct_source: direct,
+                    password: source.password,
+                },
+            });
+            for (const value of [
+                reply(direct),
+                reply(direct, 43),
+                reply(
+                    'https://media.invalid/synthetic%2Dsecret/movie?token=fixture'
+                ),
+                reply(
+                    'https://media.invalid/movie?token=prefix-synthetic-secret'
+                ),
+                reply('https://media.invalid/movie?token=synthetic%252Dsecret'),
+                reply(
+                    'https://media.invalid/movie?token=fixture&password=other'
+                ),
+                reply('https://user:secret@media.invalid/movie?token=fixture'),
+                reply(direct),
+            ])
+                transport.queueResponse(value);
+            const app = createWebBackendApp({
+                storage,
+                httpClient: transport,
+                resolveHostname: resolvePublicHost,
+                accessToken: 'synthetic-token',
+            });
+            await withServer(app, async (url) => {
+                const h = headers(
+                    storage.database.instanceId,
+                    storage.revisions.etag('synthetic')
+                );
+                const vod = path.replace('get_series_info', 'get_vod_info');
+                expect((await fetch(url + vod)).status).toBe(401);
+                const result = await fetch(url + vod, { headers: h });
+                expect(result.status).toBe(200);
+                expect(await result.json()).toEqual({
+                    action: 'get_vod_info',
+                    payload: {
+                        movie_data: { stream_id: 42, direct_source: direct },
+                        info: {},
+                    },
+                });
+                for (let i = 0; i < 6; i++) {
+                    const rejected = await fetch(url + vod, { headers: h });
+                    expect(rejected.status).toBe(200);
+                    const text = await rejected.text();
+                    expect(text).not.toContain('direct_source');
+                    expect(text).not.toContain('synthetic-secret');
+                    expect(text).not.toContain('synthetic-user');
+                }
+                const series = await fetch(url + path, { headers: h });
+                expect(await series.text()).not.toContain('direct_source');
+                expect(transport.requests).toHaveLength(8);
+                expect(
+                    transport.requests.every(
+                        (request) =>
+                            request.url ===
+                            'https://provider.invalid/player_api.php'
+                    )
+                ).toBe(true);
+            });
+        }));
     it('allows only exact metadata args, strips embedded credentials and caps reply size', () =>
         withTempStorage(async (storage) => {
             storage.playlists.upsert(source, { keepPayload: false });
