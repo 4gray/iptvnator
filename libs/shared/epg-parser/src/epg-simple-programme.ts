@@ -47,7 +47,8 @@ const cdataProgramme = programmePattern(`(${plain}|${cdata})`);
 // Only a whole CDATA section can start with '<' in one of these fields.
 const textCaptures = [6, 8, 11, 15, 17];
 
-function unwrapCdata(match: RegExpExecArray): void {
+function unwrapCdata(pattern: RegExp, match: RegExpExecArray): void {
+    if (pattern === simpleProgramme) return;
     for (const index of textCaptures) {
         const raw = match[index];
         if (raw?.[0] === '<') {
@@ -76,7 +77,7 @@ export function readSimpleProgrammes(
             pattern = cdataProgramme;
             continue;
         }
-        if (pattern === cdataProgramme) unwrapCdata(match);
+        unwrapCdata(pattern, match);
         // Index captures directly to avoid iterating the match for every listing.
         const leadingChannel = match[1];
         const start = match[2];
