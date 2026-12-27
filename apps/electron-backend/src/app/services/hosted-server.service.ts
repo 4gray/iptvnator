@@ -39,6 +39,7 @@ import {
     isPrivateLanAddress,
     privateLanAddresses,
     validateHostedMode,
+    validateHostedTunnelToken,
 } from './hosted-mode-config';
 import {
     registerHostedCloudflareEvents,
@@ -49,12 +50,13 @@ import {
 } from './hosted-cloudflare.service';
 import { registerHostedServerControl } from './hosted-server-control-events';
 import { handleBridgeInvoke } from '../events/bridge-invoke-handler';
+import { registerHostedCloudflareSetup } from './hosted-cloudflare-setup-events';
 const PORT = HOSTED_SERVER_PORT;
 
 let child: UtilityProcess | undefined;
 let state: HostedServerStatus = { state: 'stopped' };
 let transition = Promise.resolve();
-let checkingRoute = false;
+let checkingRoute: Promise<void> | undefined;
 
 function status(): HostedServerStatus {
     const { entry, assets } = hostedWorkerPaths();
@@ -216,18 +218,29 @@ async function start(
     }
 }
 
-function verifyPublicRoute(): void {
-    if (checkingRoute || state.mode !== 'cloudflare' || !state.endpoint) return;
+function verifyPublicRoute(): Promise<void> | undefined {
+    if (checkingRoute) return checkingRoute;
+    if (
+        state.state !== 'running' ||
+        state.mode !== 'cloudflare' ||
+        !state.endpoint
+    )
+        return;
     const worker = child;
-    checkingRoute = true;
-    void checkHostedPublicRoute(state.endpoint)
+    const endpoint = state.endpoint;
+    checkingRoute = checkHostedPublicRoute(endpoint)
         .then((publicRoute) => {
-            if (worker === child && state.state === 'running')
+            if (
+                worker === child &&
+                state.state === 'running' &&
+                state.endpoint === endpoint
+            )
                 state = { ...state, publicRoute };
         })
         .finally(() => {
-            checkingRoute = false;
+            checkingRoute = undefined;
         });
+    return checkingRoute;
 }
 
 async function shutdownWorker(): Promise<void> {
@@ -344,6 +357,27 @@ export function registerHostedServerEvents(
         )
             throw new Error('Invalid hosted server request');
     };
+    registerHostedCloudflareSetup(
+        checkSender,
+        () => state.state === 'stopped' || state.state === 'error',
+        (configuration, token) =>
+            run(async () => {
+                if (
+                    child ||
+                    (state.state !== 'stopped' && state.state !== 'error')
+                )
+                    throw new Error('Stop hosting first');
+                const mode = validateHostedMode(
+                    configuration,
+                    privateLanAddresses()
+                );
+                await start(
+                    '',
+                    mode,
+                    validateHostedTunnelToken({ connectorToken: token }, mode)
+                );
+            })
+    );
     registerHostedDeviceEvents(checkSender, status, enqueue, async () => {
         const connector = await refreshHostedCloudflareStatus();
         return connector.state === 'running' && connector.ready === true;

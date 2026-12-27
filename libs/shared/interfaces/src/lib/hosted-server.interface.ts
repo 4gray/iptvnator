@@ -94,6 +94,7 @@ export function parseHostedHttpsOrigin(value: string): URL {
 
 export type HostedServerCommand =
     | 'status'
+    | 'test-remote'
     | 'stop'
     | { start: true; configuration: HostedServerMode; connectorToken?: string }
     | { start: true; lanAddress?: string }

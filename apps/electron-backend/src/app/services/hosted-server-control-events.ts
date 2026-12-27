@@ -20,7 +20,7 @@ interface HostedLifecycle {
     setState(state: HostedServerStatus): void;
     worker(): UtilityProcess | undefined;
     status(): HostedServerStatus;
-    verifyPublicRoute(): void;
+    verifyPublicRoute(): Promise<void> | undefined;
     availableAddresses(): string[];
     savedAddress(): string;
     stop(): Promise<void>;
@@ -44,6 +44,17 @@ export function registerHostedServerControl(
             if (command === 'status') {
                 lifecycle.verifyPublicRoute();
                 return lifecycle.status();
+            }
+            if (command === 'test-remote') {
+                if (
+                    lifecycle.state().state !== 'running' ||
+                    lifecycle.state().mode !== 'cloudflare' ||
+                    !lifecycle.state().endpoint
+                )
+                    throw new Error('Remote route is unavailable');
+                return Promise.resolve(lifecycle.verifyPublicRoute()).then(
+                    lifecycle.status
+                );
             }
             if (command === 'stop')
                 return lifecycle.run(async () => {

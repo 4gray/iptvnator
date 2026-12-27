@@ -62,8 +62,7 @@ export function resolveHostedServerDraft(
     mode: Mode,
     status: HostedServerStatus,
     draft: ServerDraft | undefined,
-    savedToken: boolean,
-    canManage: boolean
+    savedToken: boolean
 ): ServerDraft {
     if (draft) return draft;
     const config =
@@ -84,7 +83,7 @@ export function resolveHostedServerDraft(
         audience: '',
         token: '',
         guided: firstSetup,
-        managed: firstSetup && canManage,
+        managed: mode === 'cloudflare',
     };
     if (!config) return result;
     if ('address' in config) result.address = config.address;

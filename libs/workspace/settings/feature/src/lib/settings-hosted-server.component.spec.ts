@@ -281,17 +281,18 @@ describe('hosted server settings', () => {
             });
             component.connector.set({ ...capability, savedToken: true });
             component.selectMode('cloudflare');
+            component.advancedCloudflare.set(true);
             fixture.detectChanges();
             const checkbox =
                 root.querySelector<HTMLInputElement>('mat-checkbox input');
             if (!checkbox)
-                throw new Error('Missing managed connector checkbox');
-            expect(checkbox.checked).toBe(true);
+                throw new Error('Missing external connector checkbox');
+            expect(checkbox.checked).toBe(false);
             expect(checkbox.disabled).toBe(false);
             expect(component.canSubmit()).toBe(false);
             checkbox.click();
             fixture.detectChanges();
-            expect(checkbox.checked).toBe(false);
+            expect(checkbox.checked).toBe(true);
             expect(checkbox.disabled).toBe(true);
             await component.start();
             expect(control).toHaveBeenCalledWith({
@@ -324,6 +325,16 @@ describe('hosted server settings', () => {
 
     it('guides first-time setup through protected Access and one scoped token, without changing existing settings', async () => {
         component.selectMode('cloudflare');
+        fixture.detectChanges();
+        expect(
+            root.querySelector('[data-test-id="cloudflare-browser-setup"]')
+        ).not.toBeNull();
+        expect(
+            root.querySelector(
+                'app-settings-hosted-server input[type=password]'
+            )
+        ).toBeNull();
+        component.advancedCloudflare.set(true);
         fixture.detectChanges();
         const guide = root.querySelector(
             '[data-test-id="cloudflare-guided-setup"]'
@@ -359,6 +370,41 @@ describe('hosted server settings', () => {
         expect(component.token()).toBe('');
     });
 
+    it('defaults to app-managed for a fresh/reset draft even before connector readiness, preserves opt-out and never assumes Access verification', () => {
+        setStatus({ state: 'stopped' });
+        component.connector.set({
+            state: 'unavailable',
+            savedToken: false,
+            secureStorage: false,
+        });
+        component.selectMode('cloudflare');
+        expect(component.advancedCloudflare()).toBe(false);
+        expect(component.managed()).toBe(true);
+        expect(component.guidedConfirmed()).toBe(false);
+        component.advancedCloudflare.set(true);
+        fixture.detectChanges();
+        expect(
+            root.querySelector<HTMLInputElement>('mat-checkbox input')?.checked
+        ).toBe(false);
+        component.origin.set(origin);
+        component.team.set(tunnel.team);
+        component.audience.set(tunnel.audience);
+        component.guidedConfirmed.set(true);
+        component.token.set('synthetic-token-1234');
+        expect(component.canSubmit()).toBe(false);
+        component.connector.set({
+            state: 'stopped',
+            savedToken: false,
+            secureStorage: true,
+        });
+        expect(component.managed()).toBe(true);
+        expect(component.canSubmit()).toBe(true);
+        component.managed.set(false);
+        component.selectMode('lan');
+        component.selectMode('cloudflare');
+        expect(component.managed()).toBe(false);
+        expect(component.guidedConfirmed()).toBe(false);
+    });
     it('retains advanced manual mode and existing tunnel configuration, refusing malformed account fields', () => {
         setStatus({
             state: 'stopped',
@@ -370,6 +416,7 @@ describe('hosted server settings', () => {
             secureStorage: true,
         });
         component.selectMode('cloudflare');
+        component.advancedCloudflare.set(true);
         fixture.detectChanges();
         expect(
             root.querySelector('[data-test-id="cloudflare-guided-setup"]')
@@ -396,7 +443,7 @@ describe('hosted server settings', () => {
         expect(component.audience()).toBe(tunnel.audience);
     });
 
-    it('shows why Cloudflare pairing is disabled and enables it after verification', () => {
+    it('shows why Cloudflare pairing is disabled and tests the route without a browser', async () => {
         setStatus({
             state: 'running',
             mode: 'cloudflare',
@@ -425,12 +472,18 @@ describe('hosted server settings', () => {
         });
         expect(pair()?.disabled).toBe(false);
         expect(root.querySelector('#hosted-pairing-unavailable')).toBeNull();
-        const testLink = root.querySelector<HTMLAnchorElement>(
+        const testButton = root.querySelector<HTMLButtonElement>(
             '[data-test-id="hosted-test-remote-connection"]'
         );
-        expect(testLink?.getAttribute('href')).toBe(origin);
-        expect(testLink?.target).toBe('_blank');
-        expect(testLink?.rel).toContain('noopener');
+        expect(testButton?.tagName).toBe('BUTTON');
+        expect(testButton?.getAttribute('href')).toBeNull();
+        testButton?.click();
+        await Promise.resolve();
+        fixture.detectChanges();
+        expect(control).toHaveBeenCalledWith('test-remote');
+        expect(component.remoteFeedback()).toBe(
+            'HOSTED_SERVER.REMOTE_PROTECTED'
+        );
         expect(root.querySelector('qrcode')).toBeNull();
         expect(devices).not.toHaveBeenCalled();
     });
@@ -455,7 +508,7 @@ describe('hosted server settings', () => {
         expect(pair.disabled).toBe(true);
         expect(
             root.querySelector('[data-test-id="hosted-test-remote-connection"]')
-        ).toBeNull();
+        ).not.toBeNull();
         component.connector.set({
             state: 'running',
             savedToken: true,
