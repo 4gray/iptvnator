@@ -52,8 +52,15 @@ does not select the matrix by itself. Master pushes and manual E2E dispatches
 run the cross-platform matrix (the whole suite on Ubuntu, the
 [platform subset](#e2e) on macOS and Windows). Master pushes share one concurrency group
 without cancellation, so during a burst of merges the run in progress finishes
-and only the newest pending commit is tested next; CI (lint, unit) still runs
-for every master commit.
+and only the newest pending commit is tested next. In `ci.yml` every master
+commit gets lint, entry-point typechecks and the byte-budget checks, while
+`Unit Tests and Typechecks` and `Performance journeys` skip to the newest
+commit: they do not start when `master` has moved on by the end of `Fast gates`
+or `Lint` (`tools/packaging/detect-newer-master.sh`), and
+a waiting job is replaced by a newer one. So a skipped or cancelled unit job on
+an older master commit is expected, and a failure on `master` may come from any
+merge since the last commit that ran it. To test one of the skipped commits,
+re-run all jobs of its run: only first attempts are skipped.
 Caller/callee concurrency groups differ so the reusable workflow cannot cancel
 its caller.
 Both workflows set `GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME`, so a
@@ -305,7 +312,7 @@ release/packaging/skills/performance tooling, and a `package.json` edit
 confined to non-`coverage:*` scripts). Anything else, including files no Nx
 project owns such as `jest.preset.js` or `tsconfig.base.json`, and every
 `{workspaceRoot}` input a Tier A test target declares, runs the full suite;
-master pushes always run it. `nx affected` is deliberately not used for this
+a unit job on `master` always runs it. `nx affected` is deliberately not used for this
 decision because a change to an unowned file affects no project. A node test
 parses every Tier A source for string literals that point at repository files
 outside the owning project (`tier-a-external-references.mjs`) and fails if the
@@ -390,6 +397,12 @@ failure to preserve diagnostic reports. Fork pull requests use Codecov's
 tokenless fork uploads without access to the repository secret. Dependabot
 pull requests also lack Actions secrets, so their uploads use a
 `dependabot:`-prefixed Codecov branch for tokenless authentication.
+
+Master commits whose unit job was skipped or is still queued have no coverage
+report, and Codecov passes `codecov/project` when the base has none. Before the
+upload, `tools/coverage/pick-codecov-base.mjs` therefore names the newest master
+commit under the branch that has a report as the PR's base. Forks and Dependabot
+have no token for this and can still pass without a comparison.
 
 Keep Codecov's default branch set to `master`. The README's Shields badge also
 selects `master` explicitly in its URL path (`/iptvnator/master`); a

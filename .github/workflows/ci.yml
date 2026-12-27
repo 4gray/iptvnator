@@ -13,7 +13,9 @@ on:
 # unique group (run_id) because GitHub keeps at most one pending run per
 # group even with cancel-in-progress: false — a shared ref group would let a
 # rapid master push silently replace a queued sibling and leave a merged
-# commit without a lint/test record.
+# commit without a lint record or a baseline-direction check. The unit suite
+# and the journeys do skip to the newest master commit, through job-level
+# groups below.
 concurrency:
     group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -44,6 +46,7 @@ jobs:
             run: ${{ steps.scope.outputs.run }}
             e2e: ${{ steps.e2e.outputs.run }}
             e2e-cross-platform: ${{ steps.e2e.outputs.cross-platform }}
+            superseded: ${{ steps.superseded.outputs.superseded }}
 
         steps:
             - name: Checkout code
@@ -125,10 +128,25 @@ jobs:
               if: github.event_name == 'pull_request'
               run: node tools/packaging/pr-e2e-scope.mjs --labels-file "${RUNNER_TEMP}/pr-labels.json"
 
+            # In a burst of merges the unit suite and the journeys (about 25
+            # runner minutes) are only worth running on the newest commit, whose
+            # tree contains the older ones. If master has already moved on, this
+            # commit keeps its lint, typecheck and byte-budget record and skips
+            # them. Lint ends with the same check: either job can finish last,
+            # and a stale commit let through then would replace the waiting jobs
+            # of the newest one. First attempts only: re-run all jobs to test a
+            # skipped commit.
+            - name: Detect a newer master commit
+              id: superseded
+              if: github.event_name == 'push' && github.run_attempt == 1
+              run: bash tools/packaging/detect-newer-master.sh
+
     lint:
         name: Lint
         runs-on: ubuntu-latest
         timeout-minutes: 30
+        outputs:
+            superseded: ${{ steps.superseded.outputs.superseded }}
 
         steps:
             - name: Checkout code
@@ -193,6 +211,12 @@ jobs:
 
             - name: Typecheck web and Electron entry points
               run: pnpm run typecheck:ci
+
+            # Same check as at the end of Fast gates.
+            - name: Detect a newer master commit
+              id: superseded
+              if: github.event_name == 'push' && github.run_attempt == 1
+              run: bash tools/packaging/detect-newer-master.sh
 
     pr-e2e:
         name: PR E2E
@@ -361,7 +385,17 @@ jobs:
             ${{ !cancelled() &&
                 needs.fast-gates.result == 'success' &&
                 needs.lint.result == 'success' &&
+                needs.fast-gates.outputs.superseded != 'true' &&
+                needs.lint.outputs.superseded != 'true' &&
                 needs.fast-gates.outputs.run == 'true' }}
+        # First attempts of master pushes share a group: the running job
+        # finishes and only the newest waiting one follows it (the older one
+        # shows as cancelled). The superseded checks keep a commit whose gates
+        # ended late from displacing a newer one. Every other run is alone in
+        # its group.
+        concurrency:
+            group: ci-journeys-${{ github.event_name == 'push' && github.run_attempt == 1 && 'master' || github.run_id }}
+            cancel-in-progress: false
         runs-on: ubuntu-latest
         # The electron-performance build is the bulk of the time; each journey
         # (launch, open-source, playback, search) is six fresh Electron
@@ -445,10 +479,20 @@ jobs:
         if: >-
             ${{ !cancelled() &&
                 needs.fast-gates.result == 'success' &&
-                needs.lint.result == 'success' }}
+                needs.lint.result == 'success' &&
+                needs.fast-gates.outputs.superseded != 'true' &&
+                needs.lint.outputs.superseded != 'true' }}
         name: Unit Tests and Typechecks
+        # Same rule as the performance-journeys job.
+        concurrency:
+            group: ci-unit-${{ github.event_name == 'push' && github.run_attempt == 1 && 'master' || github.run_id }}
+            cancel-in-progress: false
         runs-on: ubuntu-latest
         timeout-minutes: 45
+        permissions:
+            contents: read
+            # pick-codecov-base.mjs reads Codecov's status on master commits.
+            statuses: read
 
         steps:
             - name: Checkout code
@@ -620,7 +664,7 @@ jobs:
             # notes, other workflows, website, E2E and mock-server apps, release
             # and packaging tooling, a scripts-only package.json edit) skips the
             # suite. The allowlist lives in a unit-tested script; anything it
-            # does not know runs everything, and master always runs everything.
+            # does not know runs everything, and so does a master run.
             - name: Decide unit coverage scope
               id: scope
               env:
@@ -724,6 +768,31 @@ jobs:
                   flags: unit
                   name: iptvnator-unit-tests
                   override_branch: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' && format('dependabot:{0}', github.head_ref) || '' }}
+                  token: ${{ secrets.CODECOV_TOKEN }}
+
+            # Skipped and still queued master commits have no coverage report.
+            # Without a base Codecov passes the project check unseen, so name
+            # the newest master commit under this branch that has one. Forks and
+            # Dependabot have no upload token and keep Codecov's own choice.
+            - name: Find the Codecov base commit
+              id: codecov-base
+              if: >-
+                  ${{ !cancelled() &&
+                      steps.unit-coverage.outcome == 'success' &&
+                      github.event_name == 'pull_request' &&
+                      github.event.pull_request.head.repo.full_name == github.repository &&
+                      github.event.pull_request.user.login != 'dependabot[bot]' }}
+              run: node tools/coverage/pick-codecov-base.mjs
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+                  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+            - name: Set the Codecov base commit
+              if: ${{ !cancelled() && steps.codecov-base.outputs.base_sha != '' }}
+              uses: codecov/codecov-action@v7
+              with:
+                  run_command: pr-base-picking
+                  base_sha: ${{ steps.codecov-base.outputs.base_sha }}
                   token: ${{ secrets.CODECOV_TOKEN }}
 
             - name: Upload unit coverage to Codecov
