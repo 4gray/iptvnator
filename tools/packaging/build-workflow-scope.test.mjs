@@ -549,28 +549,50 @@ test('both unit lanes retain scope and the original required aggregate fails clo
             lane
         );
     }
-    // Move only the independent checks; both remain required before coverage
-    // scope evaluation and are never skipped on docs-only or other scope.
+    // Independent validation commands remain unconditional and appear once.
     const primary = ci.jobs['unit-primary'].steps;
     const auxiliary = ci.jobs['unit-auxiliary'].steps;
-    for (const [name, command] of [
+    const placement = [
         [
+            primary,
+            auxiliary,
             'Typecheck Jest spec programs',
             'pnpm run typecheck:spec:test && pnpm run typecheck:spec',
         ],
         [
+            auxiliary,
+            primary,
             'Test the performance harness',
             'pnpm nx run electron-backend-e2e:test-performance-harness --skip-nx-cache',
         ],
-    ]) {
-        assert.equal(primary.filter((step) => step.name === name).length, 0);
-        const matches = auxiliary.filter((step) => step.name === name);
+        [
+            auxiliary,
+            primary,
+            'Validate unused code',
+            'pnpm run code:unused:validate',
+        ],
+        [
+            auxiliary,
+            primary,
+            'Validate function size',
+            'pnpm run code:function-size:validate',
+        ],
+        [
+            auxiliary,
+            primary,
+            'Validate console usage',
+            'pnpm run code:console:validate',
+        ],
+    ];
+    for (const [lane, other, name, command] of placement) {
+        assert.equal(other.filter((step) => step.name === name).length, 0);
+        const matches = lane.filter((step) => step.name === name);
         assert.equal(matches.length, 1);
         assert.equal(matches[0].run, command);
         assert.equal(matches[0].if, undefined);
         assert.ok(
-            auxiliary.indexOf(matches[0]) <
-                auxiliary.findIndex((step) => step.id === 'scope')
+            lane.indexOf(matches[0]) <
+                lane.findIndex((step) => step.id === 'scope')
         );
     }
     const aggregate = ci.jobs['unit-and-typecheck'];

@@ -524,25 +524,10 @@ jobs:
             - name: Validate Nx dependency version policy
               run: pnpm run deps:nx:validate
 
-            # No unused files; unused exports only go down
-            # (tools/knip/check-unused-code.mjs, knip.json).
-            - name: Validate unused code
-              run: pnpm run code:unused:validate
-
-            # Functions over complexity 20 or 150 lines only shrink
-            # (tools/eslint/check-function-size.mjs).
-            - name: Validate function size
-              run: pnpm run code:function-size:validate
-
             # Every kill switch is registered with the release it must be gone
             # by, and none outlives it (tools/kill-switches/kill-switches.json).
             - name: Validate kill switches
               run: pnpm run code:kill-switches:validate
-
-            # Raw console.* calls in production code only go down; new code
-            # logs through createLogger() (tools/eslint/check-console-usage.mjs).
-            - name: Validate console usage
-              run: pnpm run code:console:validate
 
             - name: Validate Vite dev-server transform filter patch
               run: pnpm run deps:vite:test
@@ -658,6 +643,9 @@ jobs:
             # and packaging tooling, a scripts-only package.json edit) skips the
             # suite. The allowlist lives in a unit-tested script; anything it
             # does not know runs everything, and so does a master run.
+            - name: Typecheck Jest spec programs
+              run: pnpm run typecheck:spec:test && pnpm run typecheck:spec
+
             - name: Decide unit coverage scope
               id: scope
               env:
@@ -837,12 +825,24 @@ jobs:
             # Independent checks use the auxiliary runner's measured slack.
             # Keep both unconditional even when Tier A coverage is out of scope;
             # the aggregate requires successful results from both lanes.
-            - name: Typecheck Jest spec programs
-              run: pnpm run typecheck:spec:test && pnpm run typecheck:spec
-
             # Node specs for the benchmark and journey harness (about ten
             # seconds). They live in the E2E app, which the unit coverage scope
             # below treats as out of scope, so this step is not gated by it.
+            # No unused files; unused exports only go down
+            # (tools/knip/check-unused-code.mjs, knip.json).
+            - name: Validate unused code
+              run: pnpm run code:unused:validate
+
+            # Functions over complexity 20 or 150 lines only shrink
+            # (tools/eslint/check-function-size.mjs).
+            - name: Validate function size
+              run: pnpm run code:function-size:validate
+
+            # Raw console.* calls in production code only go down; new code
+            # logs through createLogger() (tools/eslint/check-console-usage.mjs).
+            - name: Validate console usage
+              run: pnpm run code:console:validate
+
             - name: Test the performance harness
               run: pnpm nx run electron-backend-e2e:test-performance-harness --skip-nx-cache
               env:
