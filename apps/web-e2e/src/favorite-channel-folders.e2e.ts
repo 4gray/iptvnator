@@ -948,26 +948,38 @@ test('@m3u @collections keeps the favorite content selector in place when the fo
         if (!box) throw new Error('A favorites header control is missing');
         return box.y + box.height / 2;
     };
-    for (const width of [1440, 1100, 1000, 900, 820, 720]) {
-        await page.setViewportSize({ width, height: 900 });
-        await expect(panel(page)).toBeVisible();
-        // The desktop window is never narrower than 900px: there the title,
-        // the tabs and the source switch share one row beside the rail.
-        if (width >= 900) {
-            const row = await middle(title);
-            expect(await middle(selector)).toBeCloseTo(row, 0);
-            expect(await middle(scope)).toBeCloseTo(row, 0);
+    for (const widenRail of [false, true]) {
+        if (widenRail) {
+            // Further than it goes: the rail stops at its maximum, which
+            // smaller windows lower.
+            await page.setViewportSize({ width: 1440, height: 900 });
+            await resizeRail(
+                page,
+                page.locator('#workspace-favorite-folders'),
+                400
+            );
         }
-        const from = await selector.boundingBox();
-        await movies.press('Space');
-        await expect(panel(page)).toHaveCount(0);
-        const to = await selector.boundingBox();
-        if (!from || !to)
-            throw new Error('Favorite content selector is missing');
-        expect(to.x).toBeCloseTo(from.x, 0);
-        expect(to.y).toBeCloseTo(from.y, 0);
-        await expect(movies).toBeFocused();
-        await live.press('Space');
-        await expect(panel(page)).toBeVisible();
+        for (const width of [1440, 1201, 1000, 900, 820, 720]) {
+            await page.setViewportSize({ width, height: 900 });
+            await expect(panel(page)).toBeVisible();
+            // The desktop window is never narrower than 900px: there the title,
+            // the tabs and the source switch share one row beside the rail.
+            if (width >= 900) {
+                const row = await middle(title);
+                expect(await middle(selector)).toBeCloseTo(row, 0);
+                expect(await middle(scope)).toBeCloseTo(row, 0);
+            }
+            const from = await selector.boundingBox();
+            await movies.press('Space');
+            await expect(panel(page)).toHaveCount(0);
+            const to = await selector.boundingBox();
+            if (!from || !to)
+                throw new Error('Favorite content selector is missing');
+            expect(to.x).toBeCloseTo(from.x, 0);
+            expect(to.y).toBeCloseTo(from.y, 0);
+            await expect(movies).toBeFocused();
+            await live.press('Space');
+            await expect(panel(page)).toBeVisible();
+        }
     }
 });

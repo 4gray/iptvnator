@@ -256,17 +256,30 @@
     }
 }
 
+@container collection-page (max-width: 600px) {
+    .collection-header:not(.collection-header--favorites) {
+        @include stacked-collection-header;
+
+        .collection-header-toggles {
+            justify-content: flex-start;
+        }
+    }
+}
+
 // Global Favorites steps by the window, not the pane: the folders rail shows
-// on Live TV only, and the tabs must not move when it opens or closes.
-@include bp.width-below(desktop) {
+// on Live TV only and can be resized, and the tabs must not move when it
+// opens or closes. Only Favorites needs these widths, so they stay out of the
+// shared scale (and out of the startup bundle's matchMedia table).
+// Above this, the widest folders rail still leaves the pane over 800px.
+$favorites-icon-scope-width: 1200px;
+// One below the desktop window's minimum width.
+$favorites-rail-stacked-width: 899px;
+
+@media (max-width: $favorites-icon-scope-width) {
     .collection-header--favorites {
         @include icon-scope-toggle;
     }
 }
-
-// One below the desktop window's minimum width. Only Favorites needs it, so it
-// stays out of the shared scale (and the startup bundle's matchMedia table).
-$favorites-rail-stacked-width: 899px;
 
 @media (max-width: $favorites-rail-stacked-width) {
     .collection-header--rail {
@@ -274,21 +287,13 @@ $favorites-rail-stacked-width: 899px;
     }
 }
 
-@container collection-page (max-width: 600px) {
-    .collection-header {
-        @include stacked-collection-header;
-    }
-
-    .collection-header:not(.collection-header--rail)
-        .collection-header-toggles {
-        justify-content: flex-start;
-    }
-}
-
-// The phone layout has no rail beside the pane.
 @include bp.width-below(phone) {
-    .collection-header--rail .collection-header-toggles {
-        justify-content: flex-start;
+    .collection-header--favorites {
+        @include stacked-collection-header;
+
+        .collection-header-toggles {
+            justify-content: flex-start;
+        }
     }
 }
 
