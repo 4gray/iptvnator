@@ -2,10 +2,12 @@ package org.tvshell.iptvnator.ui;
 
 import android.content.Context;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import okhttp3.Call;
 import okhttp3.MediaType;
 import okhttp3.RequestBody;
@@ -120,6 +122,99 @@ final class HostedAccessSession {
         }
         try (Response response = call(input, accessToken(token), body).execute()) {
             return deviceInvite(response);
+        }
+    }
+
+    String pairingIdentity() { return pairingId; }
+
+    private Call callTvApproval(JSONObject input, String token, RequestBody body) throws Exception {
+        requireCurrentPairing();
+        return HostedApiRequest.tvApproval(origin, instance, token, deviceKey, input, body);
+    }
+
+    synchronized boolean acceptsTvAuthorization(String address) throws Exception {
+        boolean accepted = acceptsTvAuthorization(origin, credential, address, () -> HostedAccessOAuth.discover(origin));
+        requireCurrentPairing();
+        return accepted;
+    }
+
+    static boolean acceptsTvAuthorization(String origin, JSONObject credential, String address,
+                                           Callable<JSONObject> discovery) throws Exception {
+        URI target = new URI(address);
+        if (!"https".equals(target.getScheme()) || target.getHost() == null
+            || target.getRawUserInfo() != null || target.getRawFragment() != null) return false;
+        String verified = credential.optString("authorizationEndpoint");
+        if (verified.isEmpty()) {
+            // Legacy credentials kept only the token endpoint. A different team
+            // cannot be the issuer if tokens already come from a team domain.
+            if (HostedOrigin.sameOrigin(origin, address)) return true;
+            URI token = new URI(credential.getString("tokenEndpoint"));
+            String tokenOrigin = endpointOrigin(token);
+            if (!origin.equals(tokenOrigin)) return HostedOrigin.sameOrigin(tokenOrigin, address);
+            verified = HostedAccessOAuth.verifiedAuthorizationEndpoint(origin, discovery.call());
+        }
+        URI endpoint = new URI(verified);
+        return HostedOrigin.sameOrigin(endpointOrigin(endpoint), address) && endpoint.getRawPath().equals(target.getRawPath());
+    }
+
+    private static String endpointOrigin(URI endpoint) {
+        return HostedOrigin.normalize(endpoint.getScheme() + "://" + endpoint.getRawAuthority());
+    }
+
+    JSONObject tvOAuthRequest(String state) throws Exception {
+        if (!PairingLink.opaqueId(state)) throw new IOException("Invalid TV request");
+        JSONObject input = new JSONObject()
+            .put("path", "/api/v1/device-pairing/tv-oauth/request").put("method", "POST");
+        RequestBody body = RequestBody.create(new JSONObject().put("state", state).toString(),
+            MediaType.get("application/json"));
+        String token = accessToken(null);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try (Response response = callTvApproval(input, token, body).execute()) {
+                if (response.code() == 401 && attempt == 0) { token = accessToken(token); continue; }
+                if (response.code() != 200) throw new PairingTransport.StatusException(response.code());
+                if (response.body() == null || response.body().source().request(8193))
+                    throw new IOException("Invalid TV request details");
+                JSONObject details = new JSONObject(response.body().string());
+                requireCurrentPairing();
+                if (details.getLong("expiresAt") <= System.currentTimeMillis())
+                    throw new PairingTransport.StatusException(404);
+                return details;
+            }
+        }
+        throw new IOException("TV request unavailable");
+    }
+
+    void approveTvOAuth(String state) throws Exception {
+        if (!PairingLink.opaqueId(state)) throw new IOException("Invalid TV request");
+        JSONObject input = new JSONObject()
+            .put("path", "/api/v1/device-pairing/tv-oauth/approve").put("method", "POST");
+        RequestBody body = RequestBody.create(new JSONObject().put("state", state).toString(),
+            MediaType.get("application/json"));
+        String token = accessToken(null);
+        try (Response response = callTvApproval(input, token, body).execute()) {
+            if (response.code() == 204) { requireCurrentPairing(); return; }
+            if (response.code() != 401) throw new PairingTransport.StatusException(response.code());
+        }
+        try (Response response = callTvApproval(input, accessToken(token), body).execute()) {
+            if (response.code() != 204) throw new PairingTransport.StatusException(response.code());
+            requireCurrentPairing();
+        }
+    }
+
+    void completeTvOAuth(String state, String code) throws Exception {
+        if (!PairingLink.opaqueId(state)) throw new IOException("Invalid TV request");
+        JSONObject input = new JSONObject()
+            .put("path", "/api/v1/device-pairing/tv-oauth/complete").put("method", "POST");
+        RequestBody body = RequestBody.create(new JSONObject().put("state", state).put("code", code).toString(),
+            MediaType.get("application/json"));
+        String token = accessToken(null);
+        try (Response response = callTvApproval(input, token, body).execute()) {
+            if (response.code() == 204) { requireCurrentPairing(); return; }
+            if (response.code() != 401) throw new PairingTransport.StatusException(response.code());
+        }
+        try (Response response = callTvApproval(input, accessToken(token), body).execute()) {
+            if (response.code() != 204) throw new PairingTransport.StatusException(response.code());
+            requireCurrentPairing();
         }
     }
 

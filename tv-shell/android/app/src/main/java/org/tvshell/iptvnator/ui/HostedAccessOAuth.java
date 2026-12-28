@@ -40,6 +40,7 @@ final class HostedAccessOAuth {
     final String origin;
     final String instance;
     final String invite;
+    private final String authorizationEndpoint;
     private final String tokenEndpoint;
     private final String resource;
     private final String client;
@@ -54,10 +55,9 @@ final class HostedAccessOAuth {
         this.origin = origin;
         this.instance = instance;
         this.invite = invite;
-        JSONObject metadata = json(new Request.Builder()
-            .url(origin + "/.well-known/oauth-authorization-server").build());
+        JSONObject metadata = discover(origin);
         String issuer = metadata.getString("issuer");
-        String authorizationEndpoint = endpoint(origin, issuer, metadata.getString("authorization_endpoint"));
+        authorizationEndpoint = verifiedAuthorizationEndpoint(origin, metadata);
         tokenEndpoint = endpoint(origin, issuer, metadata.getString("token_endpoint"));
         String registration = endpoint(origin, issuer, metadata.getString("registration_endpoint"));
         resource = origin;
@@ -95,6 +95,9 @@ final class HostedAccessOAuth {
         invite = saved.getString("invite");
         String address = saved.getString("tokenEndpoint");
         tokenEndpoint = endpoint(origin, address, address);
+        String authorizationAddress = saved.optString("authorizationEndpoint");
+        authorizationEndpoint = authorizationAddress.isEmpty() ? null
+            : endpoint(origin, authorizationAddress, authorizationAddress);
         client = saved.getString("client");
         verifier = saved.getString("verifier");
         state = saved.getString("state");
@@ -118,6 +121,7 @@ final class HostedAccessOAuth {
     private JSONObject pendingData() throws Exception {
         return new JSONObject().put("origin", origin)
             .put("instance", instance).put("invite", invite).put("tokenEndpoint", tokenEndpoint)
+            .put("authorizationEndpoint", authorizationEndpoint)
             .put("client", client).put("verifier", verifier).put("state", state).put("expiresAt", expiresAt);
     }
 
@@ -189,6 +193,7 @@ final class HostedAccessOAuth {
             token.put("deviceKey", key);
         }
         return token.put("instanceId", instance).put("tokenEndpoint", tokenEndpoint)
+            .put("authorizationEndpoint", authorizationEndpoint)
             .put("clientId", client).put("resource", resource);
     }
 
@@ -248,6 +253,8 @@ final class HostedAccessOAuth {
             .add("client_id", previous.getString("clientId")).add("resource", previous.getString("resource")));
         if (updated.optString("refreshToken").isEmpty()) updated.put("refreshToken", refresh);
         if (previous.has("deviceKey")) updated.put("deviceKey", previous.getString("deviceKey"));
+        if (previous.has("authorizationEndpoint"))
+            updated.put("authorizationEndpoint", previous.getString("authorizationEndpoint"));
         return updated.put("instanceId", previous.getString("instanceId"))
             .put("clientId", previous.getString("clientId")).put("resource", previous.getString("resource"))
             .put("tokenEndpoint", previous.getString("tokenEndpoint"));
@@ -270,6 +277,16 @@ final class HostedAccessOAuth {
             if (response.body().source().request(64 * 1024 + 1)) throw new IOException("OAuth response too large");
             return new JSONObject(response.body().string());
         }
+    }
+
+    static JSONObject discover(String origin) throws Exception {
+        if (!origin.startsWith("https://") || !HostedOrigin.normalize(origin).equals(origin))
+            throw new IOException("Invalid discovery origin");
+        return json(new Request.Builder().url(origin + "/.well-known/oauth-authorization-server").build());
+    }
+
+    static String verifiedAuthorizationEndpoint(String origin, JSONObject metadata) throws Exception {
+        return endpoint(origin, metadata.getString("issuer"), metadata.getString("authorization_endpoint"));
     }
 
     private static String endpoint(String origin, String issuer, String address) throws Exception {

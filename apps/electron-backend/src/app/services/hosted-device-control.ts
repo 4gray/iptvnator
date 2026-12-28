@@ -132,6 +132,10 @@ async function listHostedDevices(
     };
 }
 
+function supportsLocalBrowserPassword(current: HostedServerStatus): boolean {
+    return !!current.httpsOrigin && current.mode !== 'cloudflare';
+}
+
 export function registerHostedDeviceEvents(
     checkSender: (event: IpcMainInvokeEvent) => void,
     status: () => HostedServerStatus,
@@ -174,6 +178,9 @@ export function registerHostedDeviceEvents(
                     });
                     return;
                 }
+                case 'revoke-all':
+                    await request('/devices', code, { method: 'DELETE' });
+                    return;
                 case 'revoke':
                 case 'set-device-approval': {
                     if (
@@ -211,7 +218,7 @@ export function registerHostedDeviceEvents(
                     return { passwordConfigured };
                 }
                 case 'set-browser-password': {
-                    if (!current.httpsOrigin || current.mode === 'cloudflare')
+                    if (!supportsLocalBrowserPassword(current))
                         throw new Error('Hosted HTTPS access is unavailable');
                     const password =
                         'password' in command ? command.password : undefined;

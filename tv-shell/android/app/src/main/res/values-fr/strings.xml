@@ -62,9 +62,9 @@
     <string name="connection_certificate">Impossible de vérifier le certificat HTTPS. Vérifiez le certificat et l’adresse du serveur.</string>
     <string name="connection_nas_token">Jeton d’accès (laissez vide pour réutiliser le jeton enregistré)</string>
     <string name="connection_auth">Le serveur exige une authentification avant de pouvoir être vérifié.</string>
-    <string name="connection_access">Cette adresse redirige vers Cloudflare Access. La connexion dans le navigateur ne peut pas encore connecter cette application native.</string>
+    <string name="connection_access">Ce serveur est protégé par Cloudflare Access. Scannez son code QR pour vous connecter.</string>
     <string name="connection_access_title">Connexion avec Cloudflare Access</string>
-    <string name="connection_access_qr">Sur le PC hôte, choisissez Tunnel Cloudflare, cliquez sur Jumeler un appareil, puis scannez le code QR depuis la page Connectivité sur Android.</string>
+    <string name="connection_access_qr">Sur le PC hôte, ouvrez Connectivité, choisissez Tunnel Cloudflare, puis cliquez sur Jumeler un appareil. Scannez le code QR affiché et connectez-vous avec Cloudflare Access. Une adresse de serveur seule ne suffit pas.</string>
     <string name="connection_no_browser">Aucun navigateur disponible. Installez-en un pour ouvrir le lecteur web.</string>
     <string name="connection_incompatible">Cette adresse ne correspond pas à un serveur IPTVnator.</string>
     <string name="hosted_webview_upgrade">Mettez à jour Android System WebView pour utiliser une bibliothèque hébergée en toute sécurité.</string>

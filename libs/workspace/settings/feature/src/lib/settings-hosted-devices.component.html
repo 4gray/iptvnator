@@ -6,6 +6,18 @@
             </div>
         </div>
         <div class="setting-item__control inline-actions">
+            @if (canScanTv) {
+                <button
+                    mat-flat-button
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="androidLibrary?.scanLibraryQr()"
+                    data-test-id="hosted-device-scan-tv"
+                >
+                    <mat-icon aria-hidden="true">qr_code_scanner</mat-icon>
+                    {{ 'SETTINGS.ANDROID_SCAN_TV_QR' | translate }}
+                </button>
+            }
             @if (lanAvailable() || pairingUnavailableReason()) {
                 <button
                     mat-flat-button
@@ -115,6 +127,22 @@
             class="setting-item setting-item--list device-list"
             [hidden]="!expanded()"
         >
+            @if (expanded()) {
+                <div class="setting-item">
+                    <div class="setting-item__control">
+                        <button
+                            mat-button
+                            type="button"
+                            class="app-destructive-button"
+                            [disabled]="busy() || passwordBusy()"
+                            (click)="confirmRevokeAll()"
+                            data-test-id="hosted-devices-revoke-all"
+                        >
+                            {{ 'HOSTED_SERVER.REVOKE_ALL' | translate }}
+                        </button>
+                    </div>
+                </div>
+            }
             @if (expanded()) {
                 @if (listFailed()) {
                     <div class="setting-item">
