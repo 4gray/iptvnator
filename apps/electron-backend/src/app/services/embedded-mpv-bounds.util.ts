@@ -46,8 +46,14 @@ export function toNativeViewBounds(
         height: Math.max(1, bottom - top),
         ...(bounds.controlsInset === undefined
             ? {}
-            : { controlsInset: Math.round(bounds.controlsInset * scale) }),
+            : { controlsInset: bottom - controlsTop(bounds, scale) }),
     };
+}
+
+/** The strip's upper edge, rounded like the other edges. */
+function controlsTop(bounds: EmbeddedMpvBounds, scale: number): number {
+    const inset = bounds.controlsInset ?? 0;
+    return Math.round((bounds.y + bounds.height - inset) * scale);
 }
 
 function resolveNativeViewScale(context: NativeViewBoundsContext): number {
