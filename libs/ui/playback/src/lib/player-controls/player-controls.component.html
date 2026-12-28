@@ -541,6 +541,34 @@
                 }
 
                 @if (
+                    miniPlayer &&
+                    miniPlayer.miniPlayerEnabled() &&
+                    !isFullscreen() &&
+                    !(settings.isOpen() && layout.roomy())
+                ) {
+                    <button
+                        mat-icon-button
+                        type="button"
+                        class="player-controls__button"
+                        data-test-id="player-minimize"
+                        aria-keyshortcuts="I"
+                        [disabled]="
+                            !vm.isPlaying() ||
+                            state().stalled ||
+                            vm.isRecording() ||
+                            state().pictureInPictureActive ||
+                            !miniPlayer.canMinimize()
+                        "
+                        (click)="miniPlayer.minimize()"
+                        [attr.aria-label]="'MINI_PLAYER.MINIMIZE' | translate"
+                        [matTooltip]="'MINI_PLAYER.MINIMIZE' | translate"
+                        matTooltipPosition="above"
+                    >
+                        <mat-icon>close_fullscreen</mat-icon>
+                    </button>
+                }
+
+                @if (
                     capabilities().pictureInPicture &&
                     !(settings.isOpen() && layout.roomy())
                 ) {

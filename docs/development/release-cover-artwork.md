@@ -7,6 +7,10 @@ by the [release pipeline](../architecture/release-pipeline.md).
 
 ## References and inputs
 
+Core maintainers can also use the [private IPTVnator brand book and asset library](https://github.com/4gray/iptvnator-planning/tree/main/marketing)
+for logos, mascots, screenshots and past covers. Access is optional. All
+references needed for this recipe are available in this repository.
+
 - [Approved 0.24 cover](../../apps/website/public/blog/v0-24/announce.png):
   composition, material, lighting and typography reference.
 - [Application icon](../../apps/website/src/assets/logo.png): identity reference;
