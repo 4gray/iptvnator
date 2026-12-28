@@ -20,19 +20,7 @@ export function createAccessGuard(
     const expected = digest(token);
 
     return async (req, res, next) => {
-        const enrollment =
-            hostedMode === 'cloudflare' &&
-            ((req.method === 'POST' &&
-                (req.path === '/v1/device-pairing/tv-oauth/start' ||
-                    req.path === '/v1/device-pairing/tv-oauth/claim')) ||
-                (req.method === 'GET' &&
-                    req.path === '/v1/device-pairing/tv-oauth/callback' &&
-                    !req.headers.origin));
-        if (
-            req.method === 'OPTIONS' ||
-            PUBLIC_PATHS.has(req.path) ||
-            enrollment
-        ) {
+        if (req.method === 'OPTIONS' || PUBLIC_PATHS.has(req.path)) {
             next();
             return;
         }

@@ -1,3 +1,4 @@
+import express from 'express';
 import nodeAssert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -97,8 +98,26 @@ it('enrolls a webOS device through the hosted listener and keeps library access 
                 assets,
                 createHostedCloudflareAccess(origin, check)
             );
+            // Model a hostname-wide Access policy in front of the origin.
+            // A bare tunnel request still has to pass the origin's own guard.
+            const edge = express();
+            const publicPaths = new Set<string>();
+            let protectedHost = false;
+            edge.use(async (req, res, next) => {
+                if (
+                    !protectedHost ||
+                    req.method === 'OPTIONS' ||
+                    publicPaths.has(req.path) ||
+                    (await check(req))
+                ) {
+                    next();
+                    return;
+                }
+                res.set('WWW-Authenticate', 'Bearer').sendStatus(403);
+            });
+            edge.use(app);
             const server = await listenHosted(
-                app,
+                edge,
                 '127.0.0.1',
                 0,
                 new URL(origin),
@@ -186,6 +205,25 @@ it('enrolls a webOS device through the hosted listener and keeps library access 
                     path: string,
                     headers: Record<string, string> = {}
                 ) => call(base + path, { headers: { ...address, ...headers } });
+                // The approval page and HTTPS callback require an Access
+                // session even when the caller reaches the tunnel directly.
+                assert.equal((await read('/approve-tv')).status, 403);
+                assert.equal(
+                    (await read(enrollment + '/callback')).status,
+                    403
+                );
+                protectedHost = true;
+                const startPath = enrollment + '/start';
+                const claimPath = enrollment + '/claim';
+                const blocked = await post(startPath, {}, tv);
+                assert.equal(blocked.status, 403);
+                assert.equal(blocked.headers.get('www-authenticate'), 'Bearer');
+                publicPaths.add(startPath);
+                assert.equal((await post(claimPath, {}, tv)).status, 403);
+                publicPaths.add(claimPath);
+                assert.equal((await read('/approve-tv')).status, 403);
+                const browser = { authorization: 'Bearer phone-fixture' };
+                assert.equal((await read('/approve-tv', browser)).status, 200);
                 const preflight = await call(base + enrollment + '/start', {
                     method: 'OPTIONS',
                     headers: {
@@ -308,7 +346,8 @@ it('enrolls a webOS device through the hosted listener and keeps library access 
                                 new URLSearchParams({
                                     state: native.state,
                                     code: 'fixture-wrong-mode',
-                                })
+                                }),
+                            browser
                         )
                     ).status,
                     400
@@ -448,10 +487,18 @@ it('enrolls a webOS device through the hosted listener and keeps library access 
                 );
                 const callback = enrollment + '/callback?state=' + state;
                 const denied = callback + '&error=access_denied';
-                assert.equal((await read(denied)).status, 400);
-                assert.equal((await read(denied + '&code=ignored')).status, 400);
                 assert.equal(
-                    (await read(callback + '&code=fixture-code')).status,
+                    (await read(callback + '&code=unused')).status,
+                    403
+                );
+                assert.equal((await read(denied, browser)).status, 400);
+                assert.equal(
+                    (await read(denied + '&code=ignored', browser)).status,
+                    400
+                );
+                assert.equal(
+                    (await read(callback + '&code=fixture-code', browser))
+                        .status,
                     200
                 );
                 assert.deepEqual(

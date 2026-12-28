@@ -122,6 +122,21 @@ public class HostedAccessSourceRouteTest extends TestCase {
             assertEquals(ORIGIN + "/api/v1/app-state/layout", request("app-state/layout", method).toString());
     }
 
+    public void testProfilePinLockoutForwardsRetryAfterToTheWebView() throws Exception {
+        JSONObject input = new JSONObject().put("path", "/api/v1/profiles/default/unlock").put("method", "POST");
+        try (Response response = new Response.Builder()
+                .request(session.call(input, "example-token", EMPTY).request())
+                .protocol(Protocol.HTTP_1_1).code(429).message("Too Many Requests")
+                .header("Retry-After", "37").header("Set-Cookie", "synthetic=unused")
+                .body(ResponseBody.create("{\"code\":\"pin_locked\"}", null)).build()) {
+            JSONObject result = HostedApiRequest.responseHeaders(response);
+            assertEquals(429, result.getInt("status"));
+            JSONObject headers = result.getJSONObject("headers");
+            assertEquals("37", headers.getString("retry-after"));
+            assertFalse(headers.has("set-cookie"));
+        }
+    }
+
     public void testPairedProfileRequestsKeepExactLibraryIdentity() throws Exception {
         String profile = "11111111-2222-3333-4444-555555555555";
         for (String[] route : new String[][]{{"profiles", "GET"}, {"profiles", "PATCH"},
