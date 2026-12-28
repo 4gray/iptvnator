@@ -285,6 +285,8 @@ jobs:
             - name: Run isolated WIP Linux pair
               if: runner.os == 'Linux' && env.WIP_ELECTRON_PAIR == 'true'
               env:
+                  # Temporary phase profiling of PR #2936 only.
+                  IPTVNATOR_E2E_PHASE_TIMINGS: ${{ github.event_name == 'pull_request' && github.repository == '4gray/iptvnator' && github.event.pull_request.number == 2936 && github.event.pull_request.head.repo.full_name == 'keodime/iptvnator' && '1' || '' }}
                   IPTVNATOR_EXPERIMENTAL_E2E: '1'
                   PAIR: ${{ matrix.shard }}
               run: |
@@ -297,6 +299,8 @@ jobs:
               if: runner.os == 'Linux' && env.WIP_ELECTRON_PAIR != 'true'
               run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" pnpm exec playwright test --config=apps/electron-backend-e2e/${{ matrix.suite == 'platform' && 'playwright.platform.config.ts' || 'playwright.config.ts' }} --shard=${{ matrix.shard }}/${{ matrix.shard-total }} --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
               env:
+                  # Temporary phase profiling of PR #2936 only.
+                  IPTVNATOR_E2E_PHASE_TIMINGS: ${{ github.event_name == 'pull_request' && github.repository == '4gray/iptvnator' && github.event.pull_request.number == 2936 && github.event.pull_request.head.repo.full_name == 'keodime/iptvnator' && '1' || '' }}
                   CI: true
                   # Share of tests per shard. With equal shares the 4th shard
                   # was the slowest in 76 of 80 runs, because its specs take
@@ -314,6 +318,8 @@ jobs:
               if: runner.os != 'Linux'
               run: pnpm exec playwright test --config=apps/electron-backend-e2e/${{ matrix.suite == 'platform' && 'playwright.platform.config.ts' || 'playwright.config.ts' }} --shard=${{ matrix.shard }}/${{ matrix.shard-total }} --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
               env:
+                  # Temporary phase profiling of PR #2936 only.
+                  IPTVNATOR_E2E_PHASE_TIMINGS: ${{ github.event_name == 'pull_request' && github.repository == '4gray/iptvnator' && github.event.pull_request.number == 2936 && github.event.pull_request.head.repo.full_name == 'keodime/iptvnator' && '1' || '' }}
                   CI: true
 
             # Each shard's results.json carries config.shard; the summary job
@@ -453,6 +459,8 @@ jobs:
             - name: Qualify paired source-sync E2E
               if: env.WIP_ELECTRON_PAIR == 'true'
               env:
+                  # Temporary phase profiling of PR #2936 only.
+                  IPTVNATOR_E2E_PHASE_TIMINGS: ${{ github.event_name == 'pull_request' && github.repository == '4gray/iptvnator' && github.event.pull_request.number == 2936 && github.event.pull_request.head.repo.full_name == 'keodime/iptvnator' && '1' || '' }}
                   IPTVNATOR_EXPERIMENTAL_SOURCE_PAIR: '1'
               run: |
                   export PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright"
@@ -462,6 +470,8 @@ jobs:
               if: env.WIP_ELECTRON_PAIR != 'true'
               run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" pnpm exec playwright test --config=apps/electron-backend-e2e/playwright.source-sync.config.ts --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
               env:
+                  # Temporary phase profiling of PR #2936 only.
+                  IPTVNATOR_E2E_PHASE_TIMINGS: ${{ github.event_name == 'pull_request' && github.repository == '4gray/iptvnator' && github.event.pull_request.number == 2936 && github.event.pull_request.head.repo.full_name == 'keodime/iptvnator' && '1' || '' }}
                   CI: true
 
             - name: Upload source-sync test results
@@ -682,6 +692,8 @@ jobs:
             - name: Run Web E2E Tests
               run: pnpm nx run web-e2e:e2e -- --project=chromium --workers=2 --shard=${{ matrix.shard }}/3 --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
               env:
+                  # Temporary phase profiling of PR #2936 only.
+                  IPTVNATOR_E2E_PHASE_TIMINGS: ${{ github.event_name == 'pull_request' && github.repository == '4gray/iptvnator' && github.event.pull_request.number == 2936 && github.event.pull_request.head.repo.full_name == 'keodime/iptvnator' && '1' || '' }}
                   CI: true
                   # Balance measured Chromium work; shard one also builds/tests PWA updates.
                   # Keep ordinary master/manual diagnostics and standalone PWA unchanged.
