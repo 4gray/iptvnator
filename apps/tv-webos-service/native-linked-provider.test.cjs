@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {registerLinkedProvider}=require('./native-linked-provider.cjs');
 const app='com.iptvnator.tv.fixture', instanceId='fixture', key='a'.repeat(43);
 const input={backend:'https://library.example/api',instanceId,token:'synthetic-token',deviceKey:key,sourceId:'source',sourceEtag:'"revision"',mode:'server',action:'get_series_info',mediaId:'42'};
-function fixture(fast, refusal=200, expected=instanceId, auth="token", sourceId=input.sourceId){
+function fixture(fast, refusal=200, expected=instanceId, auth="token", sourceId=input.sourceId, lookup){
     const calls=[], handlers={};
     const send=(target,path,method,headers,body,max,timeout,callback)=>{
         calls.push({target,path,method,headers,body});
@@ -15,7 +15,7 @@ function fixture(fast, refusal=200, expected=instanceId, auth="token", sourceId=
         const timer=setTimeout(()=>callback(null,{status,headers:{etag:'"revision"'},body:JSON.stringify(value)}),80);
         return ()=>clearTimeout(timer);
     };
-    registerLinkedProvider({register:(name,handler)=>handlers[name]=handler},app,()=>{throw Error('unexpected chunk')},send);
+    registerLinkedProvider({register:(name,handler)=>handlers[name]=handler},app,()=>{throw Error('unexpected chunk')},send,lookup);
     const call=(payload=input,sender=app)=>new Promise(resolve=>handlers.linkedProviderMeta({payload,sender,respond:resolve}));
     return {calls,call};
 }
@@ -88,4 +88,35 @@ test('tokenless protected ordinary connection stops at public identity; Access r
         assert.equal((await f.call(bad)).returnValue,false);
     }
     assert.equal(f.calls.length,1);
+});
+
+test('linked metadata pins a single LAN address and preserves the HTTP Host throughout', async () => {
+    const backend = 'http://library.example.test:3333/api';
+    const payload = { ...input, backend, deviceKey: undefined };
+    for (const fast of [true, false]) {
+        let lookups = 0;
+        let address = '192.0.2.1';
+        const f = fixture(fast, 200, instanceId, 'token', input.sourceId, (host, family, done) => {
+            lookups++;
+            assert.equal(host, 'library.example.test');
+            assert.equal(family, 4);
+            queueMicrotask(() => done(null, address));
+        });
+        assert.equal((await f.call(payload, 'foreign.app')).returnValue, false);
+        assert.equal(lookups, 0);
+        assert.equal((await f.call(payload)).returnValue, false);
+        assert.equal(f.calls.length, 0);
+        address = '10.0.0.42';
+        assert.equal((await f.call(payload)).status, 200);
+        assert.equal(lookups, 2);
+        assert.equal(f.calls.length, fast ? 2 : 6);
+        for (const {target, headers} of f.calls) {
+            assert.equal(target.hostname, address);
+            assert.equal(target.port, '3333');
+            assert.equal(target.base, '/api');
+            assert.equal(headers.Host, 'library.example.test:3333');
+        }
+        assert.equal((await f.call({...payload, deviceKey: key})).returnValue, false);
+        assert.equal(f.calls.length, fast ? 2 : 6);
+    }
 });

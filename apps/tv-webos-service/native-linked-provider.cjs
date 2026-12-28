@@ -1,8 +1,7 @@
 'use strict';
 // Only metadata of an explicitly selected, linked, server-assisted Xtream
 // source. This is not a generic provider registration or media relay.
-var pairingBackend=require('./native-pairing.cjs').pairingBackend;
-var segment=require('./native-library.cjs').segment;
+var library = require('./native-library.cjs');
 var nativeHttp=require('./native-library-http.cjs');
 var url=require('url');
 var DEFAULT_UA='VLC/3.0.18 LibVLC/3.0.18';
@@ -11,17 +10,17 @@ function reject(){throw new Error('Unsupported linked provider metadata request.
 function safe(value,max){
     return typeof value==='string'&&value.length>0&&value.length<=max&&!/[\x00-\x1f\x7f]/.test(value);
 }
-function decodeLinkedProvider(input){
+function decodeLinkedProvider(input, address){
     if(!input||typeof input!=='object'||Object.keys(input).some(function(k){
         return ['backend','instanceId','token','deviceKey','sourceId','sourceEtag','mode','action','mediaId','limit'].indexOf(k)<0;
     })) reject();
-    var target=pairingBackend(input.backend),access=input.deviceKey!==undefined;
+    var target=library.libraryBackend(input.backend,address),access=input.deviceKey!==undefined;
     var token=input.token===undefined?'':input.token;
     if(access&&(!token||target.protocol!=='https:'||typeof input.deviceKey!=='string'||!(/^[A-Za-z0-9_-]{43}$/).test(input.deviceKey)))reject();
     if(input.mode!=='server'||!safe(input.instanceId,256)||(token!==''&&(!safe(token,access?16384:512)||!(/^[\x21-\x7e]+$/).test(token)))||!safe(input.sourceId,512)||
         typeof input.sourceEtag!=='string'||!/^"[\x21\x23-\x7e]{1,510}"$/.test(input.sourceEtag)) reject();
     var encodedId=encodeURIComponent(input.sourceId);
-    segment(encodedId);
+    library.segment(encodedId);
     var action=input.action;
     var noMedia=['account-default','get_account_info','get_profile','get_live_categories','get_vod_categories','get_series_categories'].indexOf(action)>=0;
     var detail=['get_vod_info','get_series_info','get_short_epg'].indexOf(action)>=0;
@@ -58,14 +57,17 @@ function metadataPath(op,account,targetId){
     if(op.action==='get_short_epg'){values.stream_id=op.mediaId;values.limit='12';}
     return '/xtream?'+Object.keys(values).map(function(key){return encodeURIComponent(key)+'='+encodeURIComponent(values[key]);}).join('&');
 }
-function registerLinkedProvider(service,appId,store,transport){
+function registerLinkedProvider(service,appId,store,transport,lookup){
     var send=transport||nativeHttp;
     service.register('linkedProviderMeta',function(message){
         if(!appId||message.sender!==appId){
             message.respond({returnValue:false,errorText:'Native provider caller is not the owning app.'});return;
         }
+        library.resolveLibraryHost(message, lookup, dispatch);
+    },function(message){if(message.cancelLibrary)message.cancelLibrary();});
+    function dispatch(message, address) {
         var op;
-        try{op=decodeLinkedProvider(message.payload||{});}catch(_){
+        try{op=decodeLinkedProvider(message.payload||{},address);}catch(_){
             message.respond({returnValue:false,errorText:'Unsupported linked provider metadata request.'});return;
         }
         var finished=false, deadline=Date.now()+35000, serverFenced=false;
@@ -86,7 +88,8 @@ function registerLinkedProvider(service,appId,store,transport){
         function request(path,method,headers,body,max,callback){
             var remaining=deadline-Date.now();
             if(remaining<=0)return answer(new Error('Native provider request timed out.'));
-            try{message.cancelLinkedProvider=send(op.target,path,method,headers,body,max,remaining,function(error,result){
+            if (op.target.host) headers.Host = op.target.host;
+            try{message.cancelLibrary=send(op.target,path,method,headers,body,max,remaining,function(error,result){
                 if(error)return answer(error);
                 if(result.status<200||result.status>=300)return answer(null,result);
                 try{callback(result);}catch(_){answer(new Error('Linked provider account changed or metadata is invalid.'));}
@@ -146,6 +149,6 @@ function registerLinkedProvider(service,appId,store,transport){
                 });
             });
         });
-    },function(message){if(message.cancelLinkedProvider)message.cancelLinkedProvider();});
+    }
 }
 module.exports={decodeLinkedProvider:decodeLinkedProvider,registerLinkedProvider:registerLinkedProvider};
