@@ -286,7 +286,7 @@ function registerNativeLibrary(service, appId, transport, lookup) {
             if(result.status<200||result.status>=300)return answer(null,result);
             var identity=validIdentity(result.body,message.payload.instanceId);
             if(!identity) return answer(new Error('Library identity changed.'));
-            if(/\/provider-meta(?:\?|$)/.test(op.path)&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('xtream-linked-provider-meta-v1')<0))
+            if(/^\/v1\/playlists\/[^/]+\/provider-meta\?/.test(op.path)&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('xtream-linked-provider-meta-v1')<0))
                 return answer(new Error('Server provider metadata capability changed.'));
             if(/^\/v1\/profiles(?:\/|$)/.test(op.path)&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('profiles-v1')<0))
                 return answer(new Error('Server profiles are no longer available.'));

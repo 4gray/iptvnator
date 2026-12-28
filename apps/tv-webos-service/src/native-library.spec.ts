@@ -400,11 +400,11 @@ test('companion library pins a private address for both requests and keeps its H
     );
     const handler = methods.get('libraryRequest');
     assert.ok(handler);
-    const call = () =>
+    const call = (path = base.path) =>
         new Promise<{ returnValue: boolean }>((resolve) =>
             handler({
                 sender: owner,
-                payload: { ...base, backend },
+                payload: { ...base, backend, path },
                 respond: resolve,
             })
         );
@@ -416,6 +416,12 @@ test('companion library pins a private address for both requests and keeps its H
     assert.deepEqual(calls, [
         '/library/v1/instance',
         '/library/v1/playlists?view=meta',
+    ]);
+    // Opaque playlist IDs remain legal without a metadata capability.
+    assert.equal((await call('/v1/playlists/provider-meta')).returnValue, true);
+    assert.deepEqual(calls.slice(2), [
+        '/library/v1/instance',
+        '/library/v1/playlists/provider-meta',
     ]);
 });
 

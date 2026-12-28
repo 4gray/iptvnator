@@ -8,6 +8,7 @@ import { defaultCatalogCache } from './catalog-store';
 import { XtreamProvider } from './xtream';
 import { StalkerProvider } from './stalker';
 import { M3uProvider } from './m3u';
+export { tvLibraryReadOptimizations } from './library-read-optimizations';
 export * from './storage';
 export * from './player';
 export { ProviderTransport };
