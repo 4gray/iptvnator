@@ -132,8 +132,7 @@ for (const secure of [false, true])
                           origin: new URL(backend).origin,
                           instanceId,
                           deviceKey,
-                          provider:
-                              'https://fixture.cloudflareaccess.com/oauth/token',
+                          provider: 'https://library.example.test/oauth/token',
                           clientId: 'synthetic-client',
                           accessToken,
                           refreshToken: 'synthetic-refresh',

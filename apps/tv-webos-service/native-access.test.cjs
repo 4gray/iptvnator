@@ -74,7 +74,7 @@ test('typed device key authorizes only HTTPS library routes',()=>{
         const op=decodeOperation({...base,path,method:'GET'});
         assert.equal(op.headers['X-IPTVnator-Device-Key'],key);assert.equal(op.access,true);
     }
-    assert.throws(()=>decodeOperation({...base,backend:'http://10.0.0.1/api',path:'/v1/profiles',method:'GET'}));
+    assert.throws(()=>decodeOperation({...base,backend:'http://library.example.test/api',path:'/v1/profiles',method:'GET'},'10.0.0.1'));
     assert.throws(()=>decodeOperation({...base,path:'/evil',method:'GET'}));
 });
 
@@ -104,6 +104,11 @@ test('secure library preserves companion base path and fences device key behind 
     assert.equal(calls[3].path,payload.path);
     assert.equal(calls[3].headers['X-IPTVnator-Device-Key'],key);
     assert.equal(calls[3].body,payload.body);
-    for(const backend of ['http://10.0.0.42/library','http://companion.example.test/library'])
-        assert.throws(()=>decodeOperation({...payload,backend},'10.0.0.42'));
+    // Exercise both the resolved address and the DNS name of the mock LAN server.
+    const companion = new URL('http://companion.example.test/library');
+    const address = '10.0.0.42';
+    for (const host of [address, companion.hostname]) {
+        companion.hostname = host;
+        assert.throws(() => decodeOperation({...payload, backend: companion.href}, address));
+    }
 });
