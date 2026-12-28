@@ -178,3 +178,11 @@ for (const [name, change] of [
         assert.throws(() => verifyTizenPackage(input));
     });
 }
+
+test('separate webOS native state package cannot replace the ordinary Tizen input', (t) => {
+    const { root, build } = fixture(t);
+    const app = JSON.parse(readFileSync(join(build, 'appinfo.json'), 'utf8'));
+    app.id = 'com.iptvnator.tv.serverclient';
+    writeFileSync(join(build, 'appinfo.json'), JSON.stringify(app));
+    assert.throws(() => stageTizenPackage(root), /requires webOS/);
+});

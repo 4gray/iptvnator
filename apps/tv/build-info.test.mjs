@@ -112,3 +112,18 @@ test('a new revision and local changes invalidate the build identity cache key',
         { ...next, modified: true }
     );
 });
+
+test('explicit server client is separate and cannot reinterpret stable or nightly upgrades', (t) => {
+    const { root, app } = fixture(t);
+    const stable = tvBuildInfo(root, undefined, '', '');
+    const optIn = tvBuildInfo(root, undefined, '', '0.30.100');
+    assert.equal(stable.appId, app.id);
+    assert.equal(stable.serverClient, undefined);
+    assert.equal(optIn.appId, 'com.iptvnator.tv.serverclient');
+    assert.equal(optIn.serverClient, true);
+    assert.equal(optIn.version, '0.30.100');
+    assert.throws(() =>
+        tvBuildInfo(root, undefined, '0.30.1-nightly.20260102.99', '0.30.100')
+    );
+    assert.throws(() => tvBuildInfo(root, undefined, '', 'invalid'));
+});

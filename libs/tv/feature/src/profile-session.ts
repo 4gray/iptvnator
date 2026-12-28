@@ -4,6 +4,7 @@ import {
     ProfileRuntime,
     UserDataRepository,
     UserDataStorage,
+    freshClientStateDatabase,
 } from '@iptvnator/tv/data-access';
 import {
     applyTvTheme,
@@ -13,6 +14,8 @@ import {
 } from '@iptvnator/tv/util';
 import type { ServerProfileList } from '@iptvnator/shared/interfaces/profiles';
 import { bindingOf, useProfileDiscovery } from './profile-discovery';
+
+declare const __TV_SERVER_CLIENT_ENABLED__: boolean;
 
 type View = ReturnType<typeof createView>;
 function createView(runtime: ProfileRuntime, key: number) {
@@ -44,7 +47,7 @@ function createView(runtime: ProfileRuntime, key: number) {
  * The durable repository outlives the keyed TV view. Every old callback retains
  * its original capture; retiring the view aborts it before a new one mounts.
  */
-export function useProfileSession() {
+export function useProfileSession(serverClientOwner?: string) {
     const [data, setData] = useState(initialData);
     const [checked, setChecked] = useState(false);
     const boot = useRef(false);
@@ -61,7 +64,16 @@ export function useProfileSession() {
     const [retired, setRetired] = useState(false);
     const retiredRef = useRef(false);
     const sequence = useRef(0);
-    const storage = useRef(new UserDataStorage());
+    const storage = useRef(
+        new UserDataStorage(
+            undefined,
+            typeof __TV_SERVER_CLIENT_ENABLED__ !== 'undefined' &&
+                __TV_SERVER_CLIENT_ENABLED__ &&
+                serverClientOwner
+                ? () => freshClientStateDatabase(serverClientOwner)
+                : undefined
+        )
+    );
     const repo = useRef<UserDataRepository>();
     const view = useRef<View>();
     const runtime = useRef<ProfileRuntime>();

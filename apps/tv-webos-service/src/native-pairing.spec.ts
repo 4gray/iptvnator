@@ -66,6 +66,9 @@ test('Node 0.12 bootstrap registers narrow service without loading modern provid
         'libraryPairing',
         'libraryReply',
         'libraryRequest',
+        'pkce',
+        'secureReply',
+        'secureRequest',
         'start',
     ]);
     assert.equal(run('8.12.0'), true);

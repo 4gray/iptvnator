@@ -11,6 +11,7 @@ if (Number(process.versions.node.split('.')[0]) >= 8) {
     var service = new Service(name);
     require('./native-pairing.cjs').registerNativePairing(service, name.slice(0, -8));
     require('./native-library.cjs').registerNativeLibrary(service, name.slice(0, -8));
+    require('./native-access.cjs').registerNativeAccess(service, name.slice(0, -8));
     service.register('start', function (message) {
         message.respond({returnValue: false, errorText: 'Provider service requires webOS 5 or newer. Use a home server for provider requests.'});
     });
