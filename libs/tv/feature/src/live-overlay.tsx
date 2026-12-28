@@ -16,9 +16,9 @@ import type { useLiveBrowse } from './use-live-browse';
 
 type Browse = ReturnType<typeof useLiveBrowse>;
 type Panel = 'channels' | 'guide' | 'grid' | undefined;
-function ownsLiveOverlay(panel: Panel) {
+function ownsLiveOverlay() {
     const modal = topmostTvModal();
-    return !panel || !modal || modal.classList.contains('live-overlay-panel');
+    return !modal || modal.classList.contains('live-overlay-panel');
 }
 function moveLiveModalFocus(event: KeyboardEvent) {
     const modal = topmostTvModal();
@@ -78,7 +78,7 @@ export function useLiveOverlay(tv: TvModel, browse: Browse) {
         const key = (event: KeyboardEvent) => {
             if (backspaceEdits(event) || imeOwnsKey(event)) return;
             const current = latest.current;
-            if (!ownsLiveOverlay(current.panel)) return;
+            if (!ownsLiveOverlay()) return;
             const back = isBackKey(event);
             if (current.panel && back) {
                 event.preventDefault();
