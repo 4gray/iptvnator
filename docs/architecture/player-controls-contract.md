@@ -497,8 +497,9 @@ one colour in every player surface (UI guidelines, "Watch progress colour").
   `1fr auto 1fr` grid: play owns the middle column and the buttons before
   and after it sit in two `.player-controls__transport-side` columns of equal
   width, so a button that appears on one side never moves play.
-  Right: add second stream, settings, recording,
-  picture-in-picture and fullscreen, end-aligned and capability-gated.
+  Right: add second stream, settings, recording, minimize to the
+  [in-app mini player](mini-player.md#shortcut), system picture-in-picture
+  and fullscreen, end-aligned and capability-gated.
 - **Play button** (`.player-controls__play`, `data-test-id
   ="player-controls-play"`): a 52px filled accent circle with a white glyph,
   not a Material icon button. Fills under a white glyph (play, active

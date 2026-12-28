@@ -786,7 +786,7 @@ minimum dimensions and flexible columns over fixed row widths.
 ## Cover Grids
 
 Movie and series covers render in three surfaces: the catalog grid
-(`app-grid-list`, `libs/portal/shared/ui/.../grid-list/`), the favorites /
+(`app-grid-list`, `libs/portal/shared/ui/src/lib/components/grid-list/`), the favorites /
 recent card (`app-content-card`, same lib) and the dashboard rails. All of
 them size from the `--cover-grid-min-width` / `--cover-rail-width` /
 `--cover-gap` tokens that `Settings.coverSize` writes onto `<html>` as
@@ -903,11 +903,11 @@ remain local when the meaning is explicit.
 
 ### Collapsible Live EPG
 
-- Live TV layouts with an internal player render `app-epg-timeline` as the
-  EPG content, including playlist-specific live pages and the global
-  favorites/recent live tabs.
-- The timeline's own panel bar owns the current-program summary and live date
-  navigation together; there is no separate wrapper component around it.
+- M3U, Xtream, Stalker and the unified live tab bind one
+  `app-live-epg-panel`. It renders the chosen timeline or list with the
+  same inputs, outputs and toolbar action. Use `createLiveEpgPanelState()`
+  for view mode, selected date and collapse state. See the
+  [shared panel contract](m3u-playlist-module.md#epg-panel-timeline--list-views).
 - Collapsed state is shared across M3U, Xtream, and Stalker with
   `live-epg-panel-state`; missing or invalid values restore to expanded.
 - The collapsed panel is a slim current-program strip with a trailing progress
