@@ -10,6 +10,7 @@ import { Settings } from '@iptvnator/shared/interfaces';
 const DEFAULT_ON_SETTINGS = [
     'epgEnabled',
     'webPlayerSharedControls',
+    'miniPlayerEnabled',
     'portalConnectivityGuard',
     'embeddedMpvAutoReconnect',
     'seriesAutoplay',
