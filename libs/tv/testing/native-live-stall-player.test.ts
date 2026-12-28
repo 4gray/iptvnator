@@ -144,6 +144,10 @@ test('confirmed audio clock with frozen first picture retries the advertised alt
         }
         assert.equal(actual(), hls, 'never invent an alternate URL');
         assert.equal(failures.length, 2);
+        assert.equal(
+            failures[1],
+            'Live playback stalled. Select Retry playback or another available format.'
+        );
         p.stop();
     } finally {
         p.dispose();

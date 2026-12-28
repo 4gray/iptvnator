@@ -38,6 +38,10 @@ interface HostedLifecycle {
         token?: string
     ): Promise<void>;
     run(operation: () => Promise<void>): Promise<HostedServerStatus>;
+    resetSetup(
+        operation: () => Promise<HostedServerStatus>
+    ): Promise<HostedServerStatus>;
+    isResetting(): boolean;
 }
 
 export function registerHostedServerControl(
@@ -65,17 +69,22 @@ export function registerHostedServerControl(
                 );
             }
             if (command === 'reset-setup')
-                return lifecycle.run(async () => {
-                    store.set(HOSTED_SERVER_ENABLED, false);
-                    await lifecycle.stop();
-                    if (lifecycle.worker())
-                        throw new Error('Hosted worker still running');
-                    resetHostedConnectionFiles();
-                    forgetHostedCloudflareCredential();
-                    store.delete(HOSTED_SERVER_MODE);
-                    store.delete(HOSTED_SERVER_CONFIGURATIONS);
-                    store.delete(HOSTED_SERVER_LAN_ADDRESS);
-                });
+                return lifecycle.resetSetup(() =>
+                    lifecycle.run(async () => {
+                        store.set(HOSTED_SERVER_ENABLED, false);
+                        await lifecycle.stop();
+                        if (lifecycle.worker())
+                            throw new Error('Hosted worker still running');
+                        resetHostedConnectionFiles(() => {
+                            forgetHostedCloudflareCredential();
+                            store.delete(HOSTED_SERVER_MODE);
+                            store.delete(HOSTED_SERVER_CONFIGURATIONS);
+                            store.delete(HOSTED_SERVER_LAN_ADDRESS);
+                        });
+                    })
+                );
+            if (lifecycle.isResetting())
+                throw new Error('Hosted setup reset in progress');
             if (command === 'stop')
                 return lifecycle.run(async () => {
                     store.set(HOSTED_SERVER_ENABLED, false);

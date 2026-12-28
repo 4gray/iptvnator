@@ -1,4 +1,5 @@
 import { createActivityRuntimeClient } from './activity-runtime-client';
+import { readPolledSources, readStoredSources } from './sync-source-list';
 import { readActivityConsent } from './activity-consent-state';
 import {
     changeActivityConsent,
@@ -12,7 +13,6 @@ import {
     inject,
     signal,
 } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 import {
     PlaylistsService,
     RuntimeCapabilitiesService,
@@ -366,7 +366,7 @@ export class ActivitySyncRuntime {
                 return;
             }
             const client = this.ensureClient();
-            const sourceIds = await this.sourceIds();
+            const sourceIds = await this.sourceIds(true);
             let forgotten = false;
             for (const cached of client.contexts.keys())
                 if (!sourceIds.includes(cached)) {
@@ -389,10 +389,11 @@ export class ActivitySyncRuntime {
         if (paused) this.error.set(true);
     }
 
-    private async sourceIds(): Promise<string[]> {
-        return (await firstValueFrom(this.playlists.getAllPlaylists()))
-            .filter((p) => p.serverUrl || p.portalUrl || p.macAddress)
-            .map((p) => p._id);
+    private async sourceIds(polled = false): Promise<string[]> {
+        const sources = await (polled
+            ? readPolledSources(this.sources, this.playlists)
+            : readStoredSources(this.playlists));
+        return sources.filter(({ portal }) => portal).map(({ id }) => id);
     }
 
     private async summary(sourceIds?: string[]): Promise<void> {
@@ -400,7 +401,7 @@ export class ActivitySyncRuntime {
         if (!client) return;
         const summary = await readActivitySummary(
             client,
-            sourceIds ?? (await this.sourceIds())
+            sourceIds ?? (await this.sourceIds(true))
         );
         if (
             client !== this.client ||

@@ -10,6 +10,49 @@ import okhttp3.RequestBody;
 import org.json.JSONObject;
 
 public class TvOAuthRequestTest extends TestCase {
+    public void testApprovalUsesVerifiedAuthorizationEndpointWhenTokensComeFromLibrary() throws Exception {
+        String origin = "https://library.example.test";
+        String issuer = "https://synthetic-team.cloudflareaccess.com";
+        String other = "https://unrelated-team.cloudflareaccess.com/authorize";
+        JSONObject metadata = new JSONObject().put("issuer", issuer)
+            .put("token_endpoint", origin + "/token").put("authorization_endpoint", issuer + "/authorize");
+        JSONObject credential = new JSONObject().put("tokenEndpoint", metadata.getString("token_endpoint"));
+        String authorization = issuer + "/authorize?state=" + "a".repeat(43);
+        assertTrue(HostedAccessSession.acceptsTvAuthorization(origin, credential, authorization, () -> metadata));
+        assertFalse(HostedAccessSession.acceptsTvAuthorization(origin, credential, other, () -> metadata));
+        assertFalse(HostedAccessSession.acceptsTvAuthorization(origin, credential, issuer + "/other", () -> metadata));
+
+        java.util.concurrent.Callable<JSONObject> unexpected = () -> {
+            throw new AssertionError("Unexpected second discovery");
+        };
+        assertTrue(HostedAccessSession.acceptsTvAuthorization(origin, credential, origin + "/authorize", unexpected));
+        credential.put("authorizationEndpoint", HostedAccessOAuth.verifiedAuthorizationEndpoint(origin, metadata));
+        assertTrue(HostedAccessSession.acceptsTvAuthorization(origin, credential, authorization, unexpected));
+        assertFalse(HostedAccessSession.acceptsTvAuthorization(origin, credential, other, unexpected));
+
+        JSONObject old = new JSONObject().put("tokenEndpoint", issuer + "/token");
+        assertTrue(HostedAccessSession.acceptsTvAuthorization(origin, old, authorization, unexpected));
+        assertFalse(HostedAccessSession.acceptsTvAuthorization(origin, old, other, unexpected));
+        metadata.put("authorization_endpoint", other);
+        try {
+            HostedAccessOAuth.verifiedAuthorizationEndpoint(origin, metadata);
+            fail("Accepted an authorization endpoint outside the discovered issuer");
+        } catch (java.io.IOException expected) { }
+    }
+
+    public void testTvAuthorizationBypassesOnlySameOriginPlayerNavigation() {
+        String origin = "https://library.example.test";
+        android.net.Uri local = android.net.Uri.parse(origin + "/authorize?state=synthetic");
+        android.net.Uri browser = LibraryQrScanner.tvBrowserUri(origin, local);
+        assertEquals("synthetic", browser.getQueryParameter("state"));
+        assertEquals("true", browser.getQueryParameter("ngsw-bypass"));
+        assertEquals(browser, LibraryQrScanner.tvBrowserUri(origin, browser));
+        android.net.Uri edge = android.net.Uri.parse(origin + "/cdn-cgi/access/authorize");
+        assertEquals(edge, LibraryQrScanner.tvBrowserUri(origin, edge));
+        android.net.Uri team = android.net.Uri.parse("https://synthetic-team.cloudflareaccess.com/authorize");
+        assertEquals(team, LibraryQrScanner.tvBrowserUri(origin, team));
+    }
+
     public void testNormalCameraHandoffOnlyAcceptsOneExactShortHttpsRequest() {
         String state = "a".repeat(43);
         String url = "https://library.example.test/approve-tv#" + state;
@@ -23,6 +66,25 @@ public class TvOAuthRequestTest extends TestCase {
         assertNull(TvApprovalLink.request(android.net.Uri.parse("iptvnator://approve-tv")
             .buildUpon().appendQueryParameter("request", url.replace("/approve-tv", "/pair-device")).build()));
     }
+    public void testUnclaimedSharedCallbackReachesPhoneSignIn() {
+        android.net.Uri uri = android.net.Uri.parse(HostedAccessOAuth.CALLBACK + "?state=" + "a".repeat(43) + "&code=phone-code");
+        AtomicInteger phone = new AtomicInteger();
+        AtomicInteger approval = new AtomicInteger();
+        MainActivity.routeAccessCallback(uri, false, ignored -> approval.incrementAndGet(), value -> {
+            assertEquals(uri, value);
+            phone.incrementAndGet();
+        });
+        assertEquals(1, phone.get());
+        assertEquals(0, approval.get());
+        MainActivity.routeAccessCallback(uri, true, ignored -> approval.incrementAndGet(), ignored -> phone.incrementAndGet());
+        assertEquals(1, phone.get());
+        assertEquals(0, approval.get());
+        MainActivity.routeAccessCallback(android.net.Uri.parse("iptvnator://approve-tv"), false,
+            ignored -> approval.incrementAndGet(), ignored -> phone.incrementAndGet());
+        assertEquals(1, phone.get());
+        assertEquals(1, approval.get());
+    }
+
     public void testNativeCallbackRequiresExactRoutePendingStateOriginAndLifetime() throws Exception {
         String origin = "https://library.example.test";
         String state = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ";

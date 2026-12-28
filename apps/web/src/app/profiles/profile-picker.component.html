@@ -7,15 +7,18 @@
             {{ 'PROFILES.PICKER.LOADING' | translate }}
         </p>
     } @else if (failed()) {
-        <app-state-view
+        <app-standby-view
+            role="status"
+            mascot="profiles-offline"
+            [plate]="'SETTINGS.PROFILES.TITLE' | translate"
             [headingLevel]="1"
-            variant="offline"
             [heading]="'PROFILES.PICKER.OFFLINE_TITLE' | translate"
             [description]="'PROFILES.PICKER.OFFLINE_DESCRIPTION' | translate"
-            [retryable]="true"
-            [actionLabel]="'PROFILES.PICKER.CONTINUE' | translate"
-            (retry)="retry()"
-            (action)="continueAsDefault()"
+            [actionLabel]="'RETRY' | translate"
+            actionIcon="refresh"
+            [secondaryLabel]="'PROFILES.PICKER.CONTINUE' | translate"
+            (action)="retry()"
+            (secondaryAction)="continueAsDefault()"
         />
     } @else {
         <h1 class="profile-picker__title">

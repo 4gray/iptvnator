@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import BetterSqlite3 from 'better-sqlite3';
 import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
-import { EpgImportCancelledError } from '../epg-cancel-signal';
+import { EpgImportCancelledError } from '@iptvnator/shared/epg-store';
 import { EpgDatabase } from '../epg-database';
 
 export interface EpgDualIndexLockResult {
