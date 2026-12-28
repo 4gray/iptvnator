@@ -301,6 +301,7 @@ function launch(lane, cli, workspace, children) {
 
 export function validateWipContext(event, environment, actual, platform) {
     const pr = event?.pull_request;
+    const prNumber = pr?.number;
     const mergeSha = environment.GITHUB_SHA;
     const headSha = pr?.head?.sha;
     const eventBaseSha = pr?.base?.sha;
@@ -312,14 +313,19 @@ export function validateWipContext(event, environment, actual, platform) {
         environment.CI !== 'true' ||
         environment.GITHUB_EVENT_NAME !== 'pull_request' ||
         environment.GITHUB_REPOSITORY !== '4gray/iptvnator' ||
-        environment.GITHUB_REF !== 'refs/pull/2932/merge' ||
-        environment.GITHUB_HEAD_REF !== 'review/ci-parallel-gates' ||
+        !Number.isSafeInteger(prNumber) ||
+        prNumber <= 0 ||
+        environment.GITHUB_REF !== `refs/pull/${prNumber}/merge` ||
+        typeof pr?.head?.ref !== 'string' ||
+        !pr.head.ref ||
+        environment.GITHUB_HEAD_REF !== pr.head.ref ||
         environment.GITHUB_BASE_REF !== 'master' ||
-        event?.number !== 2932 ||
-        pr?.number !== 2932 ||
+        event?.number !== prNumber ||
         event?.repository?.full_name !== '4gray/iptvnator' ||
-        pr?.head?.repo?.full_name !== 'keodime/iptvnator' ||
-        pr?.head?.ref !== 'review/ci-parallel-gates' ||
+        typeof pr?.head?.repo?.full_name !== 'string' ||
+        !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(
+            pr?.head?.repo?.full_name ?? ''
+        ) ||
         pr?.base?.repo?.full_name !== '4gray/iptvnator' ||
         pr?.base?.ref !== 'master' ||
         ![mergeSha, headSha, baseSha, eventBaseSha, upstreamSha].every((sha) =>
@@ -335,9 +341,10 @@ export function validateWipContext(event, environment, actual, platform) {
         !environment.GITHUB_RUN_ATTEMPT ||
         !environment.RUNNER_TEMP
     ) {
-        throw new Error('Not the exact WIP PR #2932 GitHub merge tree');
+        throw new Error('Not an exact upstream PR GitHub merge tree');
     }
     return {
+        prNumber,
         mergeSha,
         headSha,
         baseSha,
@@ -379,7 +386,7 @@ function verifyWipContext() {
 }
 
 async function run() {
-    // Refuse real desktops, every other PR and any non-GitHub environment.
+    // Refuse real desktops, non-upstream PRs and non-GitHub environments.
     if (process.env.IPTVNATOR_EXPERIMENTAL_E2E !== '1')
         throw new Error('Explicit WIP pilot opt-in required');
     const context = verifyWipContext();
@@ -494,7 +501,7 @@ async function run() {
                     base: context.baseSha,
                     eventBase: context.eventBaseSha,
                     upstreamHead: context.upstreamSha,
-                    pr: 2932,
+                    pr: context.prNumber,
                     runId: context.runId,
                     runAttempt: context.runAttempt,
                     pair,
@@ -584,6 +591,7 @@ function provenanceFiles(root) {
 
 export function verifyPilotProvenance(serial, parallel, context, pair) {
     const {
+        prNumber,
         mergeSha: head,
         headSha: sourceHead,
         baseSha: base,
@@ -603,7 +611,9 @@ export function verifyPilotProvenance(serial, parallel, context, pair) {
             record.base !== base ||
             record.eventBase !== eventBaseSha ||
             record.upstreamHead !== upstreamSha ||
-            record.pr !== 2932 ||
+            !Number.isSafeInteger(prNumber) ||
+            prNumber <= 0 ||
+            record.pr !== prNumber ||
             ![head, sourceHead, base, eventBaseSha, upstreamSha].every((sha) =>
                 /^[a-f0-9]{40}$/.test(sha ?? '')
             ) ||
@@ -705,7 +715,9 @@ export function verifyQualifiedProvenance(records, context) {
             !context.isAncestor(record.upstreamHead, context.upstreamSha) ||
             record.runId !== context.runId ||
             record.runAttempt !== context.runAttempt ||
-            record.pr !== 2932 ||
+            !Number.isSafeInteger(context.prNumber) ||
+            context.prNumber <= 0 ||
+            record.pr !== context.prNumber ||
             record.mode !== 'parallel' ||
             record.weights !== weights ||
             !Number.isInteger(record.pair) ||
@@ -863,7 +875,7 @@ if (
                 ? verifyFromFiles(...process.argv.slice(3))
                 : process.argv[2] === '--verify-wip-context'
                   ? console.log(
-                        'Verified WIP PR #2932 exact merge/head/base',
+                        'Verified upstream PR exact merge/head/base',
                         verifyWipContext()
                     )
                   : process.argv[2] === '--verify-discovery'

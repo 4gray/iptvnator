@@ -241,6 +241,7 @@ test('pilot modes must be exact-head same-run successful pair provenance', () =>
     const eventBase = 'e'.repeat(40);
     const upstreamHead = 'f'.repeat(40);
     const context = {
+        prNumber: 2932,
         mergeSha: expectedHead,
         headSha: sourceHead,
         baseSha: base,
@@ -295,7 +296,7 @@ test('pilot modes must be exact-head same-run successful pair provenance', () =>
         assert.throws(() => verifyPilotProvenance(serial, bad, context, 2));
 });
 
-test('runtime guard requires exact WIP repo/branch/PR and both checked-out merge parents', () => {
+test('runtime guard requires exact upstream PR number/ref and both checked-out merge parents', () => {
     const mergeSha = 'a'.repeat(40),
         headSha = 'b'.repeat(40),
         baseSha = 'c'.repeat(40);
@@ -336,6 +337,7 @@ test('runtime guard requires exact WIP repo/branch/PR and both checked-out merge
         isAncestor: (from, to) => from === to,
     };
     assert.deepEqual(validateWipContext(event, env, actual, 'linux'), {
+        prNumber: 2932,
         mergeSha,
         headSha,
         baseSha,
@@ -344,6 +346,20 @@ test('runtime guard requires exact WIP repo/branch/PR and both checked-out merge
         runId: '123',
         runAttempt: '1',
     });
+    const fork = structuredClone(event);
+    fork.number = fork.pull_request.number = 2935;
+    fork.pull_request.head.repo.full_name = 'another-owner/iptvnator';
+    fork.pull_request.head.ref = 'feature/other';
+    const forkEnv = {
+        ...env,
+        GITHUB_REF: 'refs/pull/2935/merge',
+        GITHUB_HEAD_REF: 'feature/other',
+    };
+    assert.equal(
+        validateWipContext(fork, forkEnv, actual, 'linux').prNumber,
+        2935
+    );
+    assert.throws(() => validateWipContext(fork, env, actual, 'linux'));
     const updatedBase = 'd'.repeat(40);
     const upstreamSha = 'e'.repeat(40);
     const updated = {
@@ -355,6 +371,7 @@ test('runtime guard requires exact WIP repo/branch/PR and both checked-out merge
             (from === updatedBase && to === upstreamSha),
     };
     assert.deepEqual(validateWipContext(event, env, updated, 'linux'), {
+        prNumber: 2932,
         mergeSha,
         headSha,
         baseSha: updatedBase,
@@ -381,6 +398,7 @@ test('runtime guard requires exact WIP repo/branch/PR and both checked-out merge
         assert.throws(() => validateWipContext(event, env, bad, 'linux'));
     for (const badEnv of [
         { GITHUB_EVENT_NAME: 'workflow_dispatch' },
+        { GITHUB_EVENT_NAME: 'pull_request_target' },
         { GITHUB_REF: 'refs/pull/2933/merge' },
         { GITHUB_REPOSITORY: 'keodime/iptvnator' },
         { GITHUB_HEAD_REF: 'another-branch' },
@@ -394,7 +412,10 @@ test('runtime guard requires exact WIP repo/branch/PR and both checked-out merge
     }
     for (const mutate of [
         (e) => (e.number = 2933),
-        (e) => (e.pull_request.head.repo.full_name = 'someone/iptvnator'),
+        (e) => (e.pull_request.head.repo.full_name = ''),
+        (e) => (e.pull_request.base.repo.full_name = 'foreign/iptvnator'),
+        (e) => (e.pull_request.base.ref = 'dev'),
+        (e) => (e.pull_request.number = 2933),
         (e) => (e.pull_request.head.ref = 'other'),
         (e) => (e.pull_request.head.sha = 'd'.repeat(40)),
         (e) => (e.pull_request.base.sha = 'd'.repeat(40)),
@@ -464,6 +485,7 @@ test('full qualification verifies every discovered outcome and exact subshard', 
 
 test('full qualification rejects wrong run, base, witness, pair, interruption or terminal failure', () => {
     const context = {
+        prNumber: 2932,
         mergeSha: 'a'.repeat(40),
         headSha: 'b'.repeat(40),
         baseSha: 'c'.repeat(40),
@@ -504,9 +526,16 @@ test('full qualification rejects wrong run, base, witness, pair, interruption or
         ],
     }));
     verifyQualifiedProvenance(records, context);
+    const otherPR = { ...context, prNumber: 2935 };
+    verifyQualifiedProvenance(
+        records.map((record) => ({ ...record, pr: 2935 })),
+        otherPR
+    );
+    assert.throws(() => verifyQualifiedProvenance(records, otherPR));
     for (const wrong of [
         { runId: '2' },
         { runAttempt: '2' },
+        { pr: 2935 },
         { base: 'f'.repeat(40) },
         { upstreamHead: 'f'.repeat(40) },
         { pair: 2 },

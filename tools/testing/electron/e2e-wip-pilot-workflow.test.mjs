@@ -30,12 +30,13 @@ test('full WIP qualification replaces temporary pilot and reuses normal runner m
     for (const condition of [
         "github.repository == '4gray/iptvnator'",
         "github.event_name == 'pull_request'",
-        'github.event.pull_request.number == 2932',
-        "github.event.pull_request.head.repo.full_name == 'keodime/iptvnator'",
-        "github.event.pull_request.head.ref == 'review/ci-parallel-gates'",
+        'github.event.pull_request.number > 0',
+        'github.event.number == github.event.pull_request.number',
+        "github.event.pull_request.head.repo.full_name != ''",
+        'github.event.pull_request.head.ref == github.head_ref',
         "github.event.pull_request.base.repo.full_name == '4gray/iptvnator'",
         "github.event.pull_request.base.ref == 'master'",
-        "github.ref == 'refs/pull/2932/merge'",
+        "github.ref == format('refs/pull/{0}/merge', github.event.pull_request.number)",
     ])
         assert.ok(
             workflow.env.WIP_ELECTRON_PAIR.includes(condition),
