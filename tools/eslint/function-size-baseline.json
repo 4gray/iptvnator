@@ -271,7 +271,7 @@
     },
     "apps/web-backend/src/app/storage/device-pairing-router.ts": {
         "max-lines-per-function": {
-            "Function 'createDevicePairingRouter'": [340]
+            "Function 'createDevicePairingRouter'": [312]
         }
     },
     "apps/web-backend/src/app/storage/profiles-router.ts": {
