@@ -490,7 +490,10 @@ test(
     (t) => {
         const { jobs } = parse(
             fs.readFileSync(
-                new URL('../../.github/workflows/e2e-tests.yaml', import.meta.url),
+                new URL(
+                    '../../.github/workflows/e2e-tests.yaml',
+                    import.meta.url
+                ),
                 'utf8'
             )
         );
@@ -636,16 +639,64 @@ test('both unit lanes retain scope and the original required aggregate fails clo
             lane
         );
     }
-    // Independent validation commands remain unconditional and appear once.
     const primary = ci.jobs['unit-primary'].steps;
     const auxiliary = ci.jobs['unit-auxiliary'].steps;
+    // The compiler cache changes when the same mandatory gate runs, never
+    // whether it runs. The complementary predicates select exactly one step
+    // for every variable value, independently of the unit coverage scope.
+    const specCommand =
+        'pnpm run typecheck:spec:test && pnpm run typecheck:spec';
+    const specSteps = primary.filter(({ run }) =>
+        /\btypecheck:spec\b/.test(run ?? '')
+    );
+    assert.equal(specSteps.length, 2);
+    assert.equal(
+        auxiliary.filter(({ run }) => /\btypecheck:spec\b/.test(run ?? ''))
+            .length,
+        0
+    );
+    const [coldTypecheck, optionalTypecheck] = specSteps;
+    assert.equal(coldTypecheck.name, 'Typecheck Jest spec programs');
+    assert.equal(
+        optionalTypecheck.name,
+        'Typecheck Jest spec programs (optional compiler cache)'
+    );
+    assert.equal(
+        coldTypecheck.if,
+        "vars.IPTVNATOR_SPEC_TYPECHECK_CACHE != 'true'"
+    );
+    assert.equal(
+        optionalTypecheck.if,
+        "vars.IPTVNATOR_SPEC_TYPECHECK_CACHE == 'true'"
+    );
+    for (const step of specSteps) {
+        assert.equal(step.run, specCommand);
+        assert.equal(step['continue-on-error'], undefined);
+    }
+    assert.equal(coldTypecheck.env, undefined);
+    assert.deepEqual(optionalTypecheck.env, {
+        IPTVNATOR_SPEC_TYPECHECK_CACHE: 'true',
+        SPEC_CACHE_DIRECTORY: '${{ runner.temp }}/jest-cache',
+        SPEC_CACHE_SCOPE:
+            "${{ steps.scope.outputs.run == 'true' && (github.event_name == 'push' || (steps.restore-jest-cache.outcome == 'success' && steps.expand-jest-cache.outcome == 'success')) }}",
+        SPEC_CACHE_MATCHED_KEY:
+            '${{ steps.restore-jest-cache.outputs.cache-matched-key }}',
+    });
+    const scopeIndex = primary.findIndex(({ id }) => id === 'scope');
+    const restoreIndex = primary.findIndex(
+        ({ id }) => id === 'restore-jest-cache'
+    );
+    const expandIndex = primary.findIndex(
+        ({ id }) => id === 'expand-jest-cache'
+    );
+    const coverageIndex = primary.findIndex(({ id }) => id === 'unit-coverage');
+    assert.ok(primary.indexOf(coldTypecheck) < scopeIndex);
+    assert.ok(scopeIndex < restoreIndex && restoreIndex < expandIndex);
+    assert.ok(expandIndex < primary.indexOf(optionalTypecheck));
+    assert.ok(primary.indexOf(optionalTypecheck) < coverageIndex);
+
+    // Other independent validation commands remain unconditional and appear once.
     const placement = [
-        [
-            primary,
-            auxiliary,
-            'Typecheck Jest spec programs',
-            'pnpm run typecheck:spec:test && pnpm run typecheck:spec',
-        ],
         [
             auxiliary,
             primary,
