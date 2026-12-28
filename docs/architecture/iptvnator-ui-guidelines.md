@@ -1852,7 +1852,11 @@ header's icon actions use `ghost-icon-button`, as the category panel's
 search and sort do; the channel lists' headers (All channels, the groups
 rail and its channel header) take it through `list-header-action` in
 `_channel-list-layout.scss`, at the categories header's 28px, and the
-favorites and recent page header at 32px beside its segmented toggles. In a row of filter chips (the VOD sources popover) the
+favorites and recent page header at 32px beside its segmented toggles. That
+header is one row at every desktop window size: when the pane narrows, the
+source switch drops to its icons (names stay as tooltips and for screen
+readers), then a long title is cut; only phone-wide panes give the toggles
+their own row. In a row of filter chips (the VOD sources popover) the
 picker is a chip with the same chevron, so the row keeps one height; the
 language filter there opens a radio menu instead of a native `<select>`.
 
