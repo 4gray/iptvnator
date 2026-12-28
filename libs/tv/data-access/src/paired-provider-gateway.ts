@@ -5,7 +5,10 @@ import {
     type ProviderRoute,
 } from './gateway';
 import { ServerCatalogueLibrary } from './server-catalogue-library';
-import { verifyCatalogueSource } from './server-catalog-provider';
+import {
+    verifyAccount,
+    verifyCatalogueSource,
+} from './server-catalog-provider';
 import { ProviderTransport } from './transport';
 import { nativeLinkedProviderMeta } from './native-linked-provider';
 import { needsNativePairing } from './native-pairing';
@@ -35,10 +38,56 @@ function matchesSelectedSource(source: Source, selected: Source) {
     );
 }
 
+function matchesCredentials(
+    source: Source,
+    params: Record<string, string | number>
+) {
+    return (
+        params.username === (source.username?.trim() ?? '') &&
+        params.password === (source.password?.trim() ?? '') &&
+        !('targetId' in params) &&
+        !('userAgent' in params)
+    );
+}
+
+function metadataOperation(params: Record<string, string | number>) {
+    const action = String(params.action ?? '');
+    const keys: Record<string, string> = {
+        get_series_info: 'series_id',
+        get_vod_info: 'vod_id',
+        get_short_epg: 'stream_id',
+    };
+    const key = keys[action];
+    const categories = [
+        'get_live_categories',
+        'get_vod_categories',
+        'get_series_categories',
+    ];
+    if (!key && !categories.includes(action)) return undefined;
+    const allowed = [
+        'username',
+        'password',
+        'action',
+        ...(key ? [key] : []),
+        ...(action === 'get_short_epg' ? ['limit'] : []),
+    ];
+    if (Object.keys(params).some((k) => !allowed.includes(k))) return undefined;
+    const mediaId = key ? String(params[key] ?? '') : undefined;
+    if (
+        mediaId !== undefined &&
+        (!/^\d{1,15}$/.test(mediaId) || Number(mediaId) <= 0)
+    )
+        return undefined;
+    if (action === 'get_short_epg' && Number(params.limit) !== 12)
+        return undefined;
+    return { action, mediaId };
+}
+
 /** Reuse the authenticated provider gateway only for the selected linked account. */
 export class PairedProviderGateway implements ProviderGateway {
     private library?: ServerCatalogueLibrary;
     private transport?: ProviderTransport;
+    private fencedRevision?: string;
     constructor(
         private readonly source: Source,
         private readonly settings?: LibrarySettings
@@ -68,19 +117,25 @@ export class PairedProviderGateway implements ProviderGateway {
             !this.library ||
             !this.transport ||
             route !== 'xtream' ||
+            !this.source.libraryId ||
             !matchesSelectedSource(source, this.source) ||
             endpoint !== this.source.url ||
-            params.username !== (source.username?.trim() ?? '') ||
-            params.password !== (source.password?.trim() ?? '') ||
-            'targetId' in params ||
-            'userAgent' in params
+            !matchesCredentials(source, params)
         )
             throw unavailable();
-        const revision = await verifyCatalogueSource(
-            this.library,
-            this.source,
-            signal
-        );
+        const metadata = metadataOperation(params);
+        if (
+            metadata &&
+            this.fencedRevision &&
+            this.library.canReuseNativeMetadata()
+        )
+            return this.fencedMetadata(this.library, metadata, signal);
+        const authority = await this.library.catalogueAuthority(signal);
+        if (!authority.catalogue) throw unavailable();
+        if (metadata && authority.metadata)
+            return this.fencedMetadata(this.library, metadata, signal);
+        this.fencedRevision = undefined;
+        const revision = await verifyAccount(this.library, this.source, signal);
         const payload = await this.legacyMetadata(
             revision,
             route,
@@ -120,7 +175,32 @@ export class PairedProviderGateway implements ProviderGateway {
             this.source.url
         );
     }
+    private async fencedMetadata(
+        library: ServerCatalogueLibrary,
+        metadata: { action: string; mediaId?: string },
+        signal: AbortSignal
+    ) {
+        const etag =
+            this.fencedRevision ??
+            (await verifyAccount(library, this.source, signal));
+        try {
+            const payload = await library.providerMetadata(
+                this.source.libraryId!,
+                metadata.action,
+                metadata.mediaId,
+                etag,
+                signal
+            );
+            checkCancellation(signal);
+            this.fencedRevision = etag;
+            return payload;
+        } catch (error) {
+            this.fencedRevision = undefined;
+            throw error;
+        }
+    }
     clear() {
+        this.fencedRevision = undefined;
         this.transport?.clear();
     }
 }

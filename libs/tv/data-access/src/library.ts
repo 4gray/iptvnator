@@ -38,6 +38,7 @@ import { librarySource, sourceDocument } from './library-sources';
 export { LibraryError } from './library-error';
 type LibraryInit = RequestInit & {
     readEtag?: (v: string | null) => void;
+    requireCatalogueFence?: boolean;
 };
 export class ServerLibrary {
     readonly url: string;
