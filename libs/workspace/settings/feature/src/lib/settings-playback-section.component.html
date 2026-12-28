@@ -211,6 +211,25 @@
                 </div>
             }
 
+            <div class="setting-item" data-setting-id="mini-player">
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{ 'MINI_PLAYER.LABEL' | translate }}
+                    </div>
+                    <p id="mini-player-description">
+                        {{ 'MINI_PLAYER.SETTINGS_DESCRIPTION' | translate }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        [aria-label]="'MINI_PLAYER.LABEL' | translate"
+                        aria-describedby="mini-player-description"
+                        formControlName="miniPlayerEnabled"
+                        data-test-id="mini-player-toggle"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+
             @if (isWebPlayerSelected()) {
                 <div
                     class="setting-item"

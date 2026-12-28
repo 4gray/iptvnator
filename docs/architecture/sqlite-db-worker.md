@@ -1,7 +1,7 @@
 # SQLite DB Worker
 
-This document records the current non-EPG SQLite worker implementation in the
-Electron app.
+This document covers Electron's writable database worker and the read-only
+EPG workers that reuse its bundle.
 
 Related:
 
@@ -10,9 +10,9 @@ Related:
 
 ## Summary
 
-- Heavy non-EPG SQLite work no longer runs on Electron's main thread. The
-  explicitly lightweight download and EPG-specific SQLite handlers remain in
-  main.
+- Main retains lightweight download handlers and EPG coordination. Programme
+  search and current-programme batches run on separate read-only workers.
+  The XMLTV parser/import worker has its own bundle.
 - A dedicated long-lived database worker now handles the slow Xtream and
   playlist database operations that were freezing the UI.
 - Renderer APIs stay stable. The main change is that progress and long-running
@@ -86,7 +86,7 @@ Keep SQL-heavy logic here so the worker entry remains a thin dispatcher:
 5. `apps/electron-backend/src/app/database/operations/favorites.operations.ts`
 6. `apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts`
 7. `apps/electron-backend/src/app/database/operations/playback-position.operations.ts`
-8. `apps/electron-backend/src/app/database/operations/content-backdrop.operations.ts`
+8. `apps/electron-backend/src/app/database/operations/content-metadata.operations.ts`
 9. `apps/electron-backend/src/app/database/operations/title-match.operations.ts`
 10. `apps/electron-backend/src/app/database/operations/tmdb.operations.ts`
 11. `apps/electron-backend/src/app/database/operations/epg-mapping.operations.ts`
@@ -246,9 +246,12 @@ searches and current-programme lookups without waiting for their workers, so
 those reads cannot delay the writable worker's drain.
 
 `app/startup/quit-teardown.ts` holds the first `will-quit` while
-`shutdownDeferredServices()` drains, then resumes the quit; the windows are
-already closed, so the close guard and the `quitAndInstall()` path see nothing
-new. `QUIT_TEARDOWN_TIMEOUT_MS` (4 s) caps the wait. The teardown stays on
+`shutdownDeferredServices()` drains. The windows are already closed, so the
+close guard and the `quitAndInstall()` path see nothing new.
+`QUIT_TEARDOWN_TIMEOUT_MS` (4 s) caps the database wait. An active Cloudflare
+setup session releases its temporary credentials in parallel with a separate
+30 s deadline. Quit resumes as soon as both tasks settle or reach their
+respective deadlines. The teardown stays on
 `will-quit` because the close guard can still cancel a quit at `before-quit`.
 A request that misses the budget is cut off between transactions, never
 inside one: a single-transaction write is lost whole, while a batched write
