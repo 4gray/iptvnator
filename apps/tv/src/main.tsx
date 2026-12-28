@@ -24,6 +24,7 @@ render(<TvApp buildInfo={__TV_BUILD_INFO__} />, root);
 
 import './settings.css';
 import './dialog.css';
+import './tracks-panel.css';
 import './about.css';
 import './focus.css';
 

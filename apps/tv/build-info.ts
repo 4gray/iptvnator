@@ -38,7 +38,6 @@ export function tvPackageInfo(
         app.id = 'com.iptvnator.tv.serverclient';
         app.title += ' Server Client';
         app.version = serverClient;
-        app.requiredACG = [...(app.requiredACG || []), 'database.operation'];
     }
     if (nightly) {
         // webOS requires three integers. The workflow run number increases

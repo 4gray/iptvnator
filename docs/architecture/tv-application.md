@@ -383,12 +383,14 @@ a cut body off as complete.
 
 LG's access control (ACG) applies to the app and its in-app service together:
 webOS TV 26 Re:New enforces `requiredACG` once _appinfo.json_ declares it, and
-webOS TV 27 requires it. The app declares `network.query` for the connection
-manager's network status (discovery) and `activity.operation` for the service's
-keepAlive activity. `tv:verify-build` fails when the app or service bundle calls
-a Luna service whose group is not declared; calls to the app's own service need
-none. ACG enforcement has not yet been validated on a webOS TV 26 Re:New or 27
-device. The webOS TV 26 Simulator runs the app and its service (with its own
+webOS TV 27 requires it for store submission. The app declares none: LG's ACG
+table has no group for `com.webos.media`, so a list without it could make
+webOS TV 26 refuse subtitle control. `tv:verify-build` fails when the list
+returns while the bundle uses that service. A webOS TV 27 release needs
+`network.query` (discovery), `activity.operation` (the service's keepAlive
+activity) and whichever group LG assigns to media. Without the
+list, a webOS TV 26 set (SDK 11.2.0) accepts the media calls and shows embedded
+subtitles; ACG enforcement itself is unvalidated. The webOS TV 26 Simulator runs the app and its service (with its own
 Node, a no-op activity manager and no ACG), which covers the app–service
 handshake only.
 
@@ -1090,8 +1092,8 @@ stale details return Home. Detail and playback requests reject another source's
 media, and provider readiness is scoped to its source/backend identity before
 passive connection effects run.
 
-The audio and subtitle chooser follows the current video element's native
-track lists. It offers audio alternatives and captions or subtitles with
+Outside LG webOS, the audio and subtitle chooser follows the current video
+element's native track lists. It offers audio alternatives and captions or subtitles with
 an Off option. Unsupported changes leave the prior selection in place
 where the decoder permits. The list scrolls inside the dialog.
 Xtream Live offers HLS and MPEG-TS switching only when the account
@@ -1434,6 +1436,28 @@ legacy retries captured before that edit. New edits use the playback revision.
 A confirmed playback at the current revision replaces the override with actual
 progress. Failed status writes leave committed state visible and offer Retry
 viewing status.
+
+### Subtitles and audio tracks
+
+LG's `<video>` does not expose tracks embedded in MKV, MP4 or TS files.
+`MediaTracks` (`libs/tv/data-access/src/media-tracks.ts`) lists and switches
+them through `luna://com.webos.media`, addressed by the element's `mediaId`:
+
+- The TV sends `sourceInfo` once, early, so it subscribes as soon as the
+  element has a new `mediaId`. No extra provider connection is opened.
+- A choice is applied 500 ms after `playing` or `seeked`, and `selectTrack`
+  500 ms after `setSubtitleEnable`; the TV ignores earlier calls.
+- For HLS only on and off are offered: choosing between in-manifest captions
+  can freeze the picture on some webOS versions.
+- The TV draws the text, so size, colour, background, position and timing are
+  limited to what its service accepts. Picture subtitles (PGS, VobSub) may be
+  listed but not drawn.
+
+Without a Luna bus (browser, Tizen) the element's native track lists are
+offered instead (`native-media-tracks.ts`). A choice the TV refuses returns to
+the last one it accepted, and series autoplay waits while the panel is open.
+The last language, on/off and style are kept on the TV in `localStorage`;
+timing belongs to one title.
 
 ## Artwork and optional TMDB metadata
 

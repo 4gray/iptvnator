@@ -4,6 +4,7 @@ import {
     Progress,
     type LivePlaybackVariant,
 } from '@iptvnator/tv/util';
+import { MediaTracks } from './media-tracks';
 import { tvLog } from './tv-log';
 import { NativeLiveStallWatch } from './native-live-stall';
 import { NativePositionRestore } from './native-position-restore';
@@ -23,6 +24,7 @@ import {
 /** Owns the only native video element. History begins at `playing`, never at intent. */
 export class NativePlayer {
     item?: Media;
+    readonly tracks: MediaTracks;
     lastPlayback?: { sourceId: string; url: string };
     clearDiagnostic() {
         this.lastPlayback = undefined;
@@ -84,7 +86,7 @@ export class NativePlayer {
         // Same live item; the next confirmed native playing event records it.
         this.confirmed = false;
         this.pause();
-        clearNativeSource(this.video);
+        clearNativeSource(this.video, this.tracks);
         this.lastPlayback = { sourceId: item.sourceId, url: variant.url };
         this.opened = Date.now();
         tvLog().info(
@@ -132,6 +134,7 @@ export class NativePlayer {
                 this.changed();
             }
         );
+        this.tracks = new MediaTracks(video, () => this.changed());
         this.handlers = {
             playing: () => {
                 if (!this.item || !nativeSourcePlaying(this.video)) return;
@@ -342,7 +345,7 @@ export class NativePlayer {
         this.confirmed = false;
         this.generation++;
         this.pause();
-        clearNativeSource(this.video);
+        clearNativeSource(this.video, this.tracks);
         this.video.load();
     }
     resume() {
@@ -397,6 +400,7 @@ export class NativePlayer {
     }
     dispose() {
         this.stop();
+        this.tracks.dispose();
         clearInterval(this.timer);
         Object.keys(this.handlers).forEach((name) =>
             this.video.removeEventListener(name, this.handlers[name])

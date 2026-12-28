@@ -175,3 +175,11 @@ export {
 export { NativeLiveStall } from './native-live-stall';
 
 export { CategorySelectionLibrary } from './category-selection-library';
+export {
+    MediaTracks,
+    nameTracks,
+    sourceTracks,
+    SUBTITLE_DELAY_STEP_MS,
+} from './media-tracks';
+export { subtitleChoices, type SubtitleSetting } from './subtitle-style';
+export { hasLunaBus } from './luna';

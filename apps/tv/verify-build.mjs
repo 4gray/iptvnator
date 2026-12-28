@@ -62,34 +62,21 @@ assert(
     appCode.includes('.service/start'),
     'TV client must locate the packaged service by app ID'
 );
-// webOS TV 26 Re:New applies requiredACG once present and webOS TV 27 requires
-// it: each Luna service the app or its in-app service calls needs its group
-// from LG's ACG table. Calls to the app's own service need none.
-const acgGroups = {
-    'com.palm.activitymanager': 'activity.operation',
-    'com.palm.connectionmanager': 'network.query',
-    'com.palm.db': 'database.operation',
-};
-const lunaServices = new Set(
-    [...appCode.matchAll(/luna:\/\/([\w.-]+)\//g)].map((match) => match[1])
-);
-// The runtime's webos-service module implements activityManager on the TV.
-if (readFileSync(service + '/main.js', 'utf8').includes('activityManager'))
-    lunaServices.add('com.palm.activitymanager');
-lunaServices.delete(serviceId);
-for (const name of lunaServices) {
-    const group = acgGroups[name];
-    assert(group, `Add the ACG group of luna://${name} from LG's ACG table`);
-    assert(
-        app.requiredACG.includes(group),
-        `appinfo.json requiredACG must declare ${group} for luna://${name}`
+// Declaring requiredACG makes webOS TV 26 refuse every Luna service without a
+// declared group. LG's ACG table has no group for com.webos.media, which lists
+// and switches subtitles, so the list stays out until LG publishes one. webOS
+// TV 27 will require a list for store submission.
+if (appCode.includes('luna://com.webos.media/'))
+    assert.equal(
+        app.requiredACG,
+        undefined,
+        'requiredACG would block luna://com.webos.media on webOS TV 26'
     );
-}
 const serverClient = app.id === 'com.iptvnator.tv.serverclient';
 if (!serverClient) stageTizenPackage(process.cwd());
 const platforms = serverClient ? 'LG Server Client' : 'LG and Tizen';
 console.log(
     `Verified ${platforms} inputs: classic deferred TV bundle, ES2016 syntax, unsupported-builtin scan (` +
         bytes +
-        ' bytes), the LG provider service ID and its Luna ACG groups. This is not a Chromium 53/68 or device runtime test.'
+        ' bytes) and the LG provider service ID. This is not a Chromium 53/68 or device runtime test.'
 );

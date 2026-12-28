@@ -7,6 +7,5 @@
     "icon": "icon.png",
     "largeIcon": "large-icon.png",
     "resolution": "1920x1080",
-    "disableBackHistoryAPI": true,
-    "requiredACG": ["activity.operation", "network.query"]
+    "disableBackHistoryAPI": true
 }

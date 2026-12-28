@@ -66,8 +66,6 @@ export default defineConfig({
                 app.id = buildInfo.appId;
                 app.title = buildInfo.title;
                 app.version = buildInfo.version;
-                if (buildInfo.serverClient)
-                    app.requiredACG.push('database.operation');
                 writeFileSync(manifest, JSON.stringify(app, null, 4) + '\n');
                 const file = resolve(output, 'index.html');
                 // Packaged file:// pages need a classic script, not a CORS module fetch.

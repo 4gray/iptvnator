@@ -382,6 +382,49 @@ for (const warningFocused of [true, false]) {
     });
 }
 
+test('TV Up next waits while the subtitles panel is open', async ({ page }) => {
+    await start(page);
+    await syntheticSeries(page);
+    await addSource(page, 'xtream');
+    await nav(page, 'Series');
+    await page.locator('.poster-card').first().click();
+    // LG's service bus, without answers: enough for the panel to open.
+    await page.evaluate(() => {
+        (window as unknown as Record<string, unknown>)['PalmServiceBridge'] =
+            class {
+                call() {
+                    return undefined;
+                }
+                cancel() {
+                    return undefined;
+                }
+            };
+    });
+    await page.locator('[data-focus="detail-play"]').click();
+    const card = page.locator('[data-focus="player-up-next"]');
+    await expect(card).toBeFocused();
+    await page.locator('[data-focus="player-tracks"]').click();
+    const panel = page.getByRole('dialog', { name: 'Subtitles and audio' });
+    await expect(panel).toBeVisible();
+    await expect(card).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(card).toBeVisible();
+    await expect(page.locator('.native-player.fullscreen')).toBeVisible();
+
+    // The episode ends behind the panel: autoplay waits until it closes.
+    const eyebrow = page.locator('.player-bottom .eyebrow');
+    const episode = await eyebrow.textContent();
+    await page.locator('[data-focus="player-tracks"]').click();
+    await expect(panel).toBeVisible();
+    await endedUnknown(page);
+    await page.waitForTimeout(500);
+    await expect(panel).toBeVisible();
+    await expect(eyebrow).toHaveText(episode ?? '');
+    await page.keyboard.press('Escape');
+    await expect(eyebrow).not.toHaveText(episode ?? '');
+});
+
 test('TV Up next can be reached again by remote and Back dismisses it first', async ({
     page,
 }) => {

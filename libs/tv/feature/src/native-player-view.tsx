@@ -1,5 +1,4 @@
-import { useLayoutEffect } from 'preact/hooks';
-import { PlayerTracks } from './player-tracks';
+import { useLayoutEffect, useState } from 'preact/hooks';
 import { PlayerLiveFormat } from './player-live-format';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import type { RefObject } from 'preact';
@@ -14,6 +13,7 @@ import {
     isProgressSaveNoticeFocused,
     ProgressSaveNotice,
 } from './progress-save-notice';
+import { TrackControls } from './tracks-panel';
 
 const time = (seconds: number) =>
     Number.isFinite(seconds)
@@ -29,6 +29,17 @@ function PlayerEyebrow({ item }: { item?: Media }) {
         );
     return item?.kind === 'live' ? (
         <span class="eyebrow player-live">LIVE</span>
+    ) : null;
+}
+function PlayerError({ tv }: { tv: TvModel }) {
+    return tv.error ? (
+        <div role="alert" class="error">
+            {tv.error}
+            {tv.errorRetry ? (
+                <button onClick={tv.errorRetry}>{tv.errorRetryLabel}</button>
+            ) : null}
+            <button onClick={() => tv.setError('')}>Dismiss</button>
+        </div>
     ) : null;
 }
 /** Elapsed and total time flank the bar, so the row needs no caption. */
@@ -58,6 +69,31 @@ function PlayerSeek({
         </label>
     );
 }
+/** Once an episode ended, focus moves to the one that follows. */
+function useNextEpisodeFocus(
+    tv: TvModel,
+    video: RefObject<HTMLVideoElement>,
+    vod: VodSequence,
+    blocked: boolean
+) {
+    const nextId =
+        tv.fullscreen && !blocked && video.current?.ended
+            ? vod.next?.id
+            : undefined;
+    useLayoutEffect(() => {
+        if (!nextId || isProgressSaveNoticeFocused()) return;
+        let owns = true;
+        restoreFocus(
+            'player-next',
+            '',
+            undefined,
+            () => owns && !isProgressSaveNoticeFocused()
+        );
+        return () => {
+            owns = false;
+        };
+    }, [nextId]);
+}
 export function NativePlayerView({
     tv,
     video,
@@ -81,34 +117,18 @@ export function NativePlayerView({
 }) {
     const current = tv.playing;
     const element = video.current;
+    const [choosingTracks, setChoosingTracks] = useState(false);
     const hasProgressWarning = !!tv.progressSaveNotice.message;
     const upNext = useUpNext(
         tv,
         video,
         vod,
-        !!overlay.panel,
+        !!overlay.panel || choosingTracks,
         controls.reveal,
-        seriesDetails.busy
+        // Autoplay would close the panel; it goes on once the panel closes.
+        seriesDetails.busy || choosingTracks
     );
-    useLayoutEffect(() => {
-        if (
-            !element?.ended ||
-            !vod.next ||
-            !tv.fullscreen ||
-            isProgressSaveNoticeFocused()
-        )
-            return;
-        let owns = true;
-        restoreFocus(
-            'player-next',
-            '',
-            undefined,
-            () => owns && !isProgressSaveNoticeFocused()
-        );
-        return () => {
-            owns = false;
-        };
-    }, [element?.ended, vod.next?.id, tv.fullscreen]);
+    useNextEpisodeFocus(tv, video, vod, choosingTracks);
     const sourceName =
         tv.data.sources.find((source) => source.id === current?.sourceId)
             ?.name ?? 'Source unavailable';
@@ -146,7 +166,7 @@ export function NativePlayerView({
             ) : null}
             {tv.fullscreen ? (
                 <div
-                    class={`player-controls ${controls.visible || tv.error || hasProgressWarning ? '' : 'dormant'}`}
+                    class={`player-controls ${controls.visible || tv.error || hasProgressWarning ? '' : 'dormant'} ${choosingTracks ? 'choosing-tracks' : ''}`}
                     data-controls-idle={
                         !controls.visible && !tv.error ? '' : undefined
                     }
@@ -239,6 +259,14 @@ export function NativePlayerView({
                                     </button>
                                 </>
                             ) : null}
+                            <TrackControls
+                                key={current?.id}
+                                tv={tv}
+                                video={element}
+                                reveal={controls.reveal}
+                                open={choosingTracks}
+                                setOpen={setChoosingTracks}
+                            />
                             {current?.kind === 'live' ? (
                                 <button
                                     data-focus="player-playlist"
@@ -254,11 +282,6 @@ export function NativePlayerView({
                                     reveal={controls.reveal}
                                 />
                             ) : null}
-                            <PlayerTracks
-                                video={element}
-                                itemId={current?.id}
-                                reveal={controls.reveal}
-                            />
                             <button
                                 class="tv-toggle"
                                 aria-pressed={
@@ -282,19 +305,7 @@ export function NativePlayerView({
                         {tv.player.current?.restoringPosition ? (
                             <p role="status">Restoring saved position…</p>
                         ) : null}
-                        {tv.error ? (
-                            <div role="alert" class="error">
-                                {tv.error}
-                                {tv.errorRetry ? (
-                                    <button onClick={tv.errorRetry}>
-                                        {tv.errorRetryLabel}
-                                    </button>
-                                ) : null}
-                                <button onClick={() => tv.setError('')}>
-                                    Dismiss
-                                </button>
-                            </div>
-                        ) : null}
+                        <PlayerError tv={tv} />
                         <ProgressSaveNotice
                             notice={tv.progressSaveNotice}
                             focusFallback="player-toggle"

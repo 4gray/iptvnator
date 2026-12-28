@@ -1,0 +1,97 @@
+/* Subtitles and audio: a side panel, so the picture stays in view. */
+.tv-dialog.tracks-panel {
+    position: absolute;
+    top: 48px;
+    right: 48px;
+    bottom: 48px;
+    width: 640px;
+    max-height: none;
+    padding: 36px 28px 28px;
+}
+.tracks-panel .tv-dialog-header {
+    padding: 0 8px;
+    margin-bottom: 20px;
+}
+.tracks-panel .tv-dialog-header h2 {
+    font-weight: 700;
+}
+.track-tabs {
+    display: flex;
+    flex-shrink: 0;
+    margin: 0 8px 20px;
+    padding: 6px;
+    border-radius: var(--tv-control-radius);
+    background: rgba(var(--tv-focus-rgb), 0.1);
+}
+.track-tabs button {
+    flex: 1;
+    min-height: 60px;
+    padding: 0 12px;
+    text-align: center;
+    background: transparent;
+    font-weight: 600;
+}
+.track-tabs button[aria-pressed='true'] {
+    background: var(--tv-selected);
+}
+.track-tabs button:focus,
+.track-tabs button[aria-pressed='true']:focus {
+    background: var(--tv-focus-bg);
+}
+.track-refused {
+    margin: 0 8px 16px;
+    font-size: var(--tv-type-meta);
+}
+.track-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 8px;
+}
+.track-list::-webkit-scrollbar {
+    display: none;
+}
+.track-choice {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 80px;
+    margin-bottom: 8px;
+    padding: 0 20px;
+    background: transparent;
+    font-weight: 500;
+}
+.track-choice[aria-pressed='true']:not(:focus) {
+    background: transparent;
+}
+.track-check {
+    flex: 0 0 48px;
+    height: 28px;
+}
+.track-check svg {
+    width: 28px;
+    height: 28px;
+    stroke-width: 2.6;
+}
+.track-setting {
+    margin-bottom: 24px;
+}
+.track-setting h3 {
+    margin: 0 0 12px;
+    font-size: var(--tv-type-meta);
+    font-weight: 600;
+    color: var(--tv-muted);
+}
+.tracks-panel .track-options {
+    display: flex;
+    flex-wrap: wrap;
+}
+.tracks-panel .track-options button {
+    min-height: 60px;
+    margin: 0 10px 10px 0;
+    padding: 0 22px;
+    font-size: var(--tv-type-meta);
+}
+.player-controls.choosing-tracks {
+    opacity: 0;
+}

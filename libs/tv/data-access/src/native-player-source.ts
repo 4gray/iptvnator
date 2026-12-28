@@ -1,3 +1,4 @@
+import type { MediaTracks } from './media-tracks';
 import type { LivePlaybackVariant } from '@iptvnator/tv/util';
 
 /** The stream's file type from its path, never the address itself. */
@@ -53,7 +54,11 @@ export function setNativeSource(
     });
     video.appendChild(source);
 }
-export function clearNativeSource(video: HTMLVideoElement) {
+export function clearNativeSource(
+    video: HTMLVideoElement,
+    tracks: MediaTracks
+) {
+    tracks.retire();
     video.removeAttribute('src');
     video.querySelectorAll('source').forEach((source) => source.remove());
 }

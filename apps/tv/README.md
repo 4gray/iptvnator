@@ -29,16 +29,19 @@ portraits. They are browser captures of the TV interface._
 - Optional TMDB artwork, descriptions, metadata chips, cast and filmographies
   using your own API key or read access token.
 - Native TV video playback, including live preview and fullscreen viewing.
+- Embedded subtitles and audio tracks on LG webOS, with subtitle size, colour,
+  background, position and timing in the player. Subtitles were
+  confirmed on a 2026 LG QNED70B (webOS TV 26).
 
 ## Compatibility
 
-| Platform | Status |
-| --- | --- |
-| LG webOS 5.x / Chromium 68 | Compatibility target. Hardware validation uses an LG BX (2020). |
-| Later LG webOS versions | Hardware testing pending. |
-| LG webOS 4.x and earlier | Below the current compatibility target. |
-| Samsung Tizen 5.5+ | Experimental build target. Community tested on Samsung Q60C (2023) with Tizen 9.0. See the [device test results](../../docs/development/tv-tizen-validation.md#community-device-test). |
-| Android TV and other TV platforms | No package available. |
+| Platform                          | Status                                                                                                                                                                                 |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LG webOS 5.x / Chromium 68        | Compatibility target. Hardware validation uses an LG BX (2020).                                                                                                                        |
+| Later LG webOS versions           | Hardware testing pending.                                                                                                                                                              |
+| LG webOS 4.x and earlier          | Below the current compatibility target.                                                                                                                                                |
+| Samsung Tizen 5.5+                | Experimental build target. Community tested on Samsung Q60C (2023) with Tizen 9.0. See the [device test results](../../docs/development/tv-tizen-validation.md#community-device-test). |
+| Android TV and other TV platforms | No package available.                                                                                                                                                                  |
 
 The build targets Chromium 68. LG lists the engine used by each platform in its
 [webOS compatibility table](https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine).
@@ -171,9 +174,9 @@ Remove any temporary IPTVnator repository first to avoid duplicate entries.
 1. Open **Homebrew Channel → Settings → Add repository**. Enter this URL
    once and confirm:
 
-   ```text
-   https://4gray.github.io/iptvnator/webos/repo.json
-   ```
+    ```text
+    https://4gray.github.io/iptvnator/webos/repo.json
+    ```
 
 2. Return to the app list, choose **IPTVnator TV → Install**, then **Launch**.
 3. After a new stable release, reopen Homebrew Channel and choose
@@ -192,9 +195,9 @@ development changes with older code.
 1. Open **Homebrew Channel → Settings → Add repository**. Add the following
    URL once. Keep the Stable repository if you use it.
 
-   ```text
-   https://4gray.github.io/iptvnator/webos/nightly/repo.json
-   ```
+    ```text
+    https://4gray.github.io/iptvnator/webos/nightly/repo.json
+    ```
 
 2. Select **IPTVnator TV Nightly → Install → Launch**. Set up sources again
    or connect to your home server. Local settings, playlists and history
@@ -266,13 +269,13 @@ separate address or token:
    for example `http://iptvnator.home.test:4333/api`.
 3. Choose **Connect library**. Manage shared source definitions in the PWA.
 
-| Data                                                                            | TV behavior                                              |
-| ------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| M3U URLs and uploaded/pasted M3U content, Xtream and Stalker source definitions | Read from the connected server library.                  |
-| Source edits and removals made in the PWA                                       | Applied to linked TV entries on refresh.                 |
-| A source entered locally on the TV                                              | Uploaded only when you select **Copy source to server**. |
+| Data                                                                            | TV behavior                                                                                 |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| M3U URLs and uploaded/pasted M3U content, Xtream and Stalker source definitions | Read from the connected server library.                                                     |
+| Source edits and removals made in the PWA                                       | Applied to linked TV entries on refresh.                                                    |
+| A source entered locally on the TV                                              | Uploaded only when you select **Copy source to server**.                                    |
 | Favorites, watch history and resume positions                                   | Favorites optionally sync with the server’s Default profile; history and resume stay local. |
-| TV settings and TMDB preferences                                                | Stay local to the TV.                                    |
+| TV settings and TMDB preferences                                                | Stay local to the TV.                                                                       |
 
 Sources refresh on launch, when returning to the app and every minute while
 the app is visible and not playing. **Refresh library now** requests an update
