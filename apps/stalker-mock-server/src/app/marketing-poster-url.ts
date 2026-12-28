@@ -1,3 +1,5 @@
+import { EDGE_LOGO_DIRECTORY } from '@iptvnator/shared/marketing-fixtures';
+
 type RequestOriginSource = {
     protocol: string;
     get(name: string): string | undefined;
@@ -23,7 +25,8 @@ export function resolveMarketingPosterUrls(
 ): unknown {
     if (
         typeof payload === 'string' &&
-        payload.startsWith(MARKETING_POSTER_PATH_PREFIX)
+        (payload.startsWith(MARKETING_POSTER_PATH_PREFIX) ||
+            payload.startsWith(EDGE_LOGO_DIRECTORY))
     ) {
         return origin ? new URL(payload, origin).href : payload;
     }

@@ -14,6 +14,12 @@
             "setup": ["open-cinematic-live-dashboard"]
         },
         {
+            "slug": "dashboard-discovery",
+            "title": "Recently added, recommendations and weekly trends",
+            "viewport": { "width": 1600, "height": 1200 },
+            "setup": ["open-cinematic-discovery"]
+        },
+        {
             "slug": "xtream-vod-details",
             "title": "Movie opened from the dashboard",
             "setup": ["open-cinematic-movie"]

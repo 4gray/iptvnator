@@ -1,106 +1,26 @@
 import type { Express } from 'express';
 import {
-    marketingHash,
     marketingPalette,
     marketingSlug,
 } from '@iptvnator/shared/marketing-fixtures';
+import { buildMarketingPortalFixture } from './generators/marketing.generator.js';
 import {
-    buildMarketingPortalFixture,
-    buildMarketingSeriesInfo,
-    buildMarketingVodDetails,
-} from './generators/marketing.generator.js';
-
-interface DemoTitle {
-    id: number;
-    kind: 'movie' | 'tv';
-    name: string;
-    date: string;
-    overview: string;
-    genre: string;
-    duration: number;
-    rating: number;
-    actors: string;
-    director: string;
-}
-
-function person(name: string) {
-    const id = marketingHash(`demo-person:${name}`) + 1;
-    return { id, name, profile_path: `/person/${id}.svg` };
-}
-
-function details(title: DemoTitle) {
-    const author = person(title.director);
-    return {
-        id: title.id,
-        media_type: title.kind,
-        title: title.name,
-        name: title.name,
-        release_date: title.date,
-        first_air_date: title.date,
-        overview: title.overview,
-        original_language: 'en',
-        poster_path: `/poster/${marketingSlug(title.name)}.svg`,
-        backdrop_path: `/backdrop/${marketingSlug(title.name)}.svg`,
-        genres: [{ id: 1, name: title.genre }],
-        production_countries: [{ iso_3166_1: 'XY', name: 'Meridian Union' }],
-        runtime: title.duration,
-        episode_run_time: [title.duration],
-        vote_average: title.rating,
-        vote_count: 250,
-        credits: {
-            cast: title.actors.split(', ').map((name, index) => ({
-                ...person(name),
-                character: ['Inspector', 'Dispatcher', 'Archivist', 'Pilot'][
-                    index % 4
-                ],
-                order: index,
-            })),
-            crew:
-                title.kind === 'movie'
-                    ? [{ ...author, job: 'Director', department: 'Directing' }]
-                    : [],
-        },
-        created_by: title.kind === 'tv' ? [author] : [],
-    };
-}
+    artworkPath,
+    demoCatalog,
+    demoDetails,
+    demoSeasons,
+    person,
+    resultPage,
+} from './tmdb-fixtures-catalog.js';
 
 /** Fictional TMDB-shaped API; installed only on the normal local fixture server. */
 export function installTmdbFixtures(app: Express): void {
     const catalog = buildMarketingPortalFixture();
-    const titles: DemoTitle[] = [
-        ...catalog.vodStreams.map((stream): DemoTitle => {
-            const info = buildMarketingVodDetails(stream).info;
-            if (Array.isArray(info)) throw new Error('Missing marketing movie');
-            return {
-                id: stream.stream_id,
-                kind: 'movie',
-                name: stream.name,
-                date: info.releasedate,
-                overview: info.plot,
-                genre: info.genre,
-                duration: info.duration_secs / 60,
-                rating: info.rating,
-                actors: info.actors,
-                director: info.director,
-            };
-        }),
-        ...catalog.seriesItems.map((series): DemoTitle => {
-            const info = buildMarketingSeriesInfo(series, 3, 6).info;
-            return {
-                id: series.series_id,
-                kind: 'tv',
-                name: series.name,
-                date: info.releaseDate,
-                overview: info.plot,
-                genre: info.genre,
-                duration: Number(info.episode_run_time),
-                rating: Number(info.rating),
-                actors: info.cast,
-                director: info.director,
-            };
-        }),
-    ];
-    const entries = titles.map(details);
+    const entries = demoCatalog(catalog);
+    const seasons = demoSeasons(catalog);
+    const summaries = entries
+        .map((entry) => entry.summary)
+        .sort((a, b) => b.popularity - a.popularity);
     const people = new Map(
         entries
             .flatMap((entry) => [
@@ -113,48 +33,88 @@ export function installTmdbFixtures(app: Express): void {
     app.get('/tmdb/3/configuration', (_request, response) => {
         response.json({ images: { secure_base_url: '/tmdb/t/p/' } });
     });
+    app.get('/tmdb/3/trending/:kind/week', (request, response) => {
+        response.json(
+            resultPage(
+                summaries.filter(
+                    (item) => item.media_type === request.params['kind']
+                ),
+                request.query['page']
+            )
+        );
+    });
+    app.get('/tmdb/3/discover/:kind', (request, response) => {
+        const kind = request.params['kind'];
+        const year =
+            request.query[
+                kind === 'movie'
+                    ? 'primary_release_year'
+                    : 'first_air_date_year'
+            ];
+        const genre = request.query['with_genres'];
+        const origin = request.query['with_origin_country'];
+        const matches = summaries.filter(
+            (item) =>
+                item.media_type === kind &&
+                (!year || item.release_date.slice(0, 4) === year) &&
+                (!genre || item.genre_ids.includes(Number(genre))) &&
+                (!origin || item.origin_country.includes(String(origin)))
+        );
+        response.json(resultPage(matches, request.query['page']));
+    });
     app.get('/tmdb/3/search/:kind', (request, response) => {
-        const query = String(request.query['query'] ?? '')
-            .trim()
-            .toLowerCase();
-        response.json({
-            page: 1,
-            total_pages: 1,
-            results: query
-                ? entries.filter(
-                      (entry) =>
-                          entry.media_type === request.params['kind'] &&
-                          entry.title.toLowerCase() === query
-                  )
-                : [],
-        });
+        // The metadata client removes punctuation such as "&" from its query.
+        // Compare both spellings through the same key used by this catalog's art.
+        const query = marketingSlug(String(request.query['query'] ?? ''));
+        const kind = request.params['kind'];
+        if (!query) {
+            response.json(resultPage([]));
+            return;
+        }
+        if (kind === 'multi') {
+            const matches = [
+                ...summaries,
+                ...Array.from(people.values(), (member) => ({
+                    ...member,
+                    media_type: 'person',
+                })),
+            ].filter((item) => marketingSlug(item.name).includes(query));
+            response.json(resultPage(matches, request.query['page']));
+            return;
+        }
+        const year =
+            request.query[kind === 'movie' ? 'year' : 'first_air_date_year'];
+        const matches = summaries.filter(
+            (item) =>
+                item.media_type === kind &&
+                marketingSlug(item.title) === query &&
+                (!year || item.release_date.slice(0, 4) === year)
+        );
+        response.json(resultPage(matches));
     });
     app.get('/tmdb/3/tv/:id/season/:season', (request, response) => {
-        const series = catalog.seriesItems.find(
-            (item) => item.series_id === Number(request.params['id'])
+        const series = seasons.get(Number(request.params['id']));
+        const key = request.params['season'];
+        const season = series?.summaries.find(
+            (item) => String(item.season_number) === key
         );
-        const season = String(request.params['season']);
-        const episodes =
-            series && ['1', '2', '3'].includes(season)
-                ? buildMarketingSeriesInfo(series, 3, 6).episodes[season]
-                : undefined;
-        if (!episodes) {
+        if (!series || !season) {
             response.status(404).json({ status_code: 34 });
             return;
         }
         response.json({
-            episodes: episodes.map((episode) => {
-                const artwork = new URL(episode.info.movie_image);
-                return {
-                    episode_number: episode.episode_num,
-                    name: episode.title,
-                    overview: episode.info.plot,
-                    still_path: artwork.pathname.replace(
-                        '/assets/marketing',
-                        ''
-                    ),
-                };
-            }),
+            ...season,
+            episodes: series.episodes[String(key)].map((episode) => ({
+                episode_number: episode.episode_num,
+                season_number: episode.season,
+                name: episode.title,
+                overview: episode.info.plot,
+                still_path: artworkPath(episode.info.movie_image),
+                air_date: episode.info.releasedate,
+                runtime: episode.info.duration_secs / 60,
+                vote_average: episode.info.rating,
+                vote_count: 100,
+            })),
         });
     });
     app.get('/tmdb/3/person/:id', (request, response) => {
@@ -163,15 +123,6 @@ export function installTmdbFixtures(app: Express): void {
             response.status(404).json({ status_code: 34 });
             return;
         }
-        const credit = (entry: (typeof entries)[number]) => ({
-            id: entry.id,
-            title: entry.title,
-            name: entry.name,
-            media_type: entry.media_type,
-            release_date: entry.release_date,
-            first_air_date: entry.first_air_date,
-            poster_path: entry.poster_path,
-        });
         response.json({
             ...member,
             biography: `${member.name} is a fictional performer in the IPTVnator demo catalog. All titles, roles and artwork in this profile are synthetic.`,
@@ -183,7 +134,7 @@ export function installTmdbFixtures(app: Express): void {
                         )
                     )
                     .map((entry) => ({
-                        ...credit(entry),
+                        ...entry.summary,
                         character: entry.credits.cast.find(
                             (actor) => actor.id === member.id
                         )?.character,
@@ -195,8 +146,11 @@ export function installTmdbFixtures(app: Express): void {
                         )
                     )
                     .map((entry) => ({
-                        ...credit(entry),
-                        job: entry.media_type === 'tv' ? 'Creator' : 'Director',
+                        ...entry.summary,
+                        job:
+                            entry.summary.media_type === 'tv'
+                                ? 'Creator'
+                                : 'Director',
                     })),
             },
         });
@@ -204,14 +158,17 @@ export function installTmdbFixtures(app: Express): void {
     app.get('/tmdb/3/:kind/:id', (request, response) => {
         const entry = entries.find(
             (item) =>
-                item.media_type === request.params['kind'] &&
-                item.id === Number(request.params['id'])
+                item.summary.media_type === request.params['kind'] &&
+                item.summary.id === Number(request.params['id'])
         );
         if (!entry) {
             response.status(404).json({ status_code: 34 });
             return;
         }
-        response.json(entry);
+        response.json({
+            ...demoDetails(entry, summaries),
+            seasons: seasons.get(entry.summary.id)?.summaries,
+        });
     });
     app.get('/tmdb/t/p/:size/:kind/:slug', (request, response) => {
         const { kind, slug } = request.params;

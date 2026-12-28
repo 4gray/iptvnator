@@ -4,10 +4,9 @@ The website is an Astro static site deployed to GitHub Pages at `https://4gray.g
 
 ## Homepage and README screenshots
 
-The homepage and root README share `public/screenshots/dashboard-themes.webp`,
-a static diagonal light/dark dashboard cover. Show the full 1600×1100 frame
-without cropping in the README. On the homepage it belongs to the Download
-channel of the hero.
+The homepage and screenshot gallery share `public/screenshots/dashboard-themes.webp`,
+a static diagonal light/dark dashboard cover. Keep the full 1600×1100 frame.
+On the homepage it belongs to the Download channel of the hero.
 
 The homepage works like a TV. `src/lib/channels.ts` lists its seven channels
 (name, ident colour, headline, screenshot); the hero's rail tunes the big screen
@@ -22,9 +21,11 @@ Every screenshot on these pages shows fictional demo data. Do not bring back
 playlists and are kept only for the pages that still reference them.
 The root README links to the full [screenshot gallery](../../docs/screenshots.md).
 
-The marketing WebP copies come from committed v0.25 cinematic captures:
+Generate the current marketing WebP copies with the
+[cinematic preset and theme preview](../../docs/development/cinematic-demo.md).
+Use a temporary release slug for both commands to preserve older articles.
 
-| Marketing asset in `public/screenshots/` | Source under `public/blog/v0-25/` |
+| Marketing asset in `public/screenshots/` | Source under `public/blog/<temporary-slug>/` |
 | --- | --- |
 | `dashboard-themes.webp` | `previews/dashboard-live-channels-themes-diagonal.png` |
 | `dashboard-cinematic.webp` | `screenshots/dashboard-live-channels-dark.png` |
@@ -32,14 +33,20 @@ The marketing WebP copies come from committed v0.25 cinematic captures:
 | `movie-details-cinematic.webp` | `screenshots/xtream-vod-details-dark.png` |
 | `series-details-cinematic.webp` | `screenshots/xtream-series-season-open-dark.png` |
 
-Four more come from other posts, scaled to 1600 px wide where they were larger:
+For `tv-home-cinematic.webp`, scale the [TV presentation capture](../../docs/development/tv-development.md#synthetic-screenshots)
+`cinema-home.png` to 1600×900. Capture `downloads-queue.webp` with the
+download manager open in a disposable profile at 1600×900. Use the same
+synthetic catalog for the completed movie and the queued episodes.
+For `favorites-cinematic.webp`, open the Movies tab in Favorites with
+the cinematic profile and the light theme at 1600×1000.
+
+Three more come from other posts, scaled to 1600 px wide where they were larger:
 
 | Marketing asset in `public/screenshots/` | Source under `public/blog/` |
 | --- | --- |
 | `programme-guide.webp` | `v0-26/screenshots/fullscreen-panel-timeline-dark.webp` |
 | `settings-appearance.webp` | `v0-26/screenshots/settings-appearance-accent-dark.webp` |
 | `live-channels.webp` | `feature-guides/screenshots/guide-fullscreen-channels-dark.png` |
-| `downloads-queue.webp` | `guides/screenshots/guide-downloads-manager-dark.png` |
 
 Encode these copies with `cwebp -q 84 -m 6`, retaining the source dimensions.
 Keep the versioned PNGs, preview provenance JSON and older images referenced by

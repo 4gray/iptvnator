@@ -3,9 +3,18 @@ import { getPortalData } from '../data-store.js';
 
 export function handleGetLiveStreams(req: Request, res: Response): void {
     const { username = '', password = '', category_id } = req.query as Record<string, string>;
-    let { liveStreams } = getPortalData(username, password);
+    const data = getPortalData(username, password);
+    let { liveStreams } = data;
     if (category_id) {
         liveStreams = liveStreams.filter(s => String(s.category_id) === category_id);
+    }
+    if (data.scenario.edgeFixture) {
+        // The proxy forwards headers but its synthetic request has no Express helpers.
+        const origin = `${req.protocol ?? 'http'}://${req.headers.host}`;
+        liveStreams = liveStreams.map((stream) => ({
+            ...stream,
+            stream_icon: stream.stream_icon ? origin + stream.stream_icon : '',
+        }));
     }
     res.json(liveStreams);
 }

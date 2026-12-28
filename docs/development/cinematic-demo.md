@@ -1,10 +1,9 @@
 # Cinematic release demo
 
-The release 0.25 preset shows the real Electron UI with original fictional
-films, series, cast names and artwork. It captures two dashboard variants, a movie
-opened from its favorites rail, and a series with its first season expanded,
-in dark and light themes. The application UI and normal account data are not
-modified by the preset.
+The preset shows the real Electron UI with fictional movies, series, cast,
+channels and artwork. Three Home views show watch activity, live programming
+and discovery. A movie opened from Favorites and a series with its first
+season expanded complete the set. Each view supports dark and light themes.
 
 ## Run and explore
 
@@ -12,7 +11,7 @@ Use the repository Node and pnpm versions, then build the capture runtime:
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm nx run electron-backend:build-e2e
+pnpm run check:local -- pnpm nx run electron-backend:build-e2e
 pnpm demo:cinematic
 
 # Alternate dashboard: Continue Watching, then live channels with current EPG
@@ -20,26 +19,85 @@ pnpm demo:cinematic:live
 ```
 
 The launcher starts or verifies the local Xtream mock on port 3211, creates
-a disposable Electron profile, imports the `marketing:marketing` catalog,
-seeds eight continue-watching items and twelve favorites, and opens the
-dashboard with Black Harbor selected. Explore the other carousel slides,
-favorites and series normally. Press Enter in the terminal, Ctrl+C, or close
-the demo window to finish; the temporary profile is removed. Changes made
-inside this preview do not persist between runs.
+a disposable Electron profile, imports the `marketing:marketing` catalog
+and opens Home. The standard screenshot profile and this preset both seed
+16 in-progress movies and episodes, two finished movies and 16 favorites.
+The live variant adds 12 favorite channels and recent live activity with
+current programs and local SVG logos. Close the window, press Enter in the
+terminal or use Ctrl+C to remove the temporary profile.
 
-The live variant additionally favorites eight fictional channels with original
-local SVG logos and the mock's rolling programme guide. News, sports, family,
-documentary and music channels lead the row. It uses the application's real
-EPG lookup, programme names, time ranges and progress bars; playback is not
-started. The original dashboard variant clears these extra live favorites
-before capture, including when both variants run sequentially in both themes.
+### Explore the sources directly
 
-To use the catalog in an existing development app instead, run
-`pnpm nx run xtream-mock-server:serve` and add an Xtream source with host
-`http://localhost:3211` and username/password `marketing`. This supplies the
-artwork, plots and episodes; the launcher additionally prepares dashboard
-activity and its offline enrichment cache. No image-generation key or TMDB
-account is needed to run either scenario.
+Start `pnpm nx run xtream-mock-server:serve` for the first two sources or
+`pnpm nx run stalker-mock-server:serve` for the third. In a development app
+each source can also be imported independently.
+
+| Source | Local configuration |
+| --- | --- |
+| Xtream | Host `http://localhost:3211`, user and password `marketing` |
+| M3U | `http://localhost:3211/demo/channels.m3u8` with XMLTV at `/demo/guide.xml` or `/demo/guide.xml.gz` |
+| Stalker | `http://localhost:3210/portal.php`, synthetic MAC `00:1A:79:00:00:07` |
+
+Both portals share 53 movies and 12 series with three six-episode seasons
+each. All three sources share 72 channels in eight groups. Stalker also has
+32 radio stations. The M3U file at `/demo/manual.m3u8` intentionally has
+unmatched guide IDs for the manual EPG mapping walkthrough. The URL above
+includes matching IDs and plays a rolling local HLS stream on each channel.
+Each of the 104 stations has a distinct SVG mark. Each TV schedule draws
+from eleven titles with morning, daytime, evening and overnight blocks.
+The guide reuses catalog descriptions for 24 scheduled movies and series.
+XMLTV carries their local poster URLs as programme icons. The TV app reads
+guides through Xtream or Stalker. Use the desktop player to test the M3U
+XMLTV link and guide-only logos.
+
+Importing a source supplies the catalog. Only a disposable demonstration
+profile preloads history and the offline metadata cache. Normal accounts,
+enrichment settings and stored favorites remain unchanged.
+
+## Diagnostic sources
+
+Start the same local servers as above. Add one of the following sources
+to explore intentional errors without changing the catalog used for captures.
+
+| Source | Local configuration |
+| --- | --- |
+| M3U | `http://localhost:3211/demo/edge.m3u8` declares `/demo/edge.xml` |
+| Xtream | Host `http://localhost:3211`, user and password `edge` |
+| Stalker | `http://localhost:3210/portal.php`, synthetic MAC `00:1A:79:00:00:17` |
+
+The four Live TV groups use the same order and IDs across all sources.
+For a direct probe on either server, open `/demo/live/<id>.<extension>`.
+Xtream players build their regular HLS or TS URLs. The M3U and Stalker
+entries can also select DASH and Matroska directly.
+
+| Group | IDs in order | Expected behavior |
+| --- | --- | --- |
+| Logo availability | 53000–53003 | Healthy image, empty URL, HTTP 404, malformed SVG with HTTP 200 |
+| Logo shapes | 53004–53007 | Wide and tall marks, white and black marks on transparent backgrounds |
+| Programme guide | 53008 | Long titles, DASH (`.mpd`) with VP9 and Opus |
+| Programme guide | 53009 | Icon supplied only by XMLTV, sparse listings, Matroska (`.mkv`) with two Vorbis tracks and SubRip text |
+| Programme guide | 53010 | Empty guide, HLS with 160×90 and 320×180 renditions |
+| Programme guide | 53011 | Future listings only at profile creation |
+| Playback | 53012 | HLS returns 403. Xtream Auto can recover using the playable TS URL. |
+| Playback | 53013 | Both HLS and TS return 403 |
+| Playback | 53014 | Response headers arrive, then the body stalls for 30 seconds or until cancellation |
+| Playback | 53015 | Invalid bytes labelled as MP4 |
+
+Both portals also include one movie (63000) with a title and Play action
+but no artwork, synopsis or credits. Its local MP4 supports byte ranges.
+
+### Local media
+
+The eight numbered test cards have animated markers and quiet test tones.
+HLS reuses 12-second H.264/AAC clips with explicit discontinuities and a
+sliding four-segment window. A direct TS URL returns one clip. The sample
+files ship in `libs/shared/marketing-fixtures/media/`. Both servers run
+without an encoder. To rebuild the media, use FFmpeg with libx264,
+libvpx, libvorbis and libopus and run the following from the workspace root.
+
+```sh
+pnpm run check:local -- node apps/xtream-mock-server/src/generate-marketing-media.mjs
+```
 
 ## Capture
 
@@ -47,22 +105,25 @@ account is needed to run either scenario.
 pnpm release:screenshots --cinematic --release v0-25
 pnpm release:screenshots --cinematic --release v0-25 --only dashboard --theme dark
 pnpm release:screenshots --cinematic --release v0-25 --only dashboard-live-channels
+pnpm release:screenshots --cinematic --release v0-25 --only dashboard-discovery
 ```
 
 The preset reads `tools/release/screenshots.cinematic.manifest.json`, uses a
-1600×1100 viewport, pauses the real hero carousel and selects its slide by
-accessible name. It expands detail synopses through their normal More button
-and waits for fonts, image decoding and transitions before saving PNGs.
-After source import, navigation explicitly selects the synthetic movie category;
-the app no longer assumes a category is selected on the first visit.
+1600×1100 viewport (1600×1200 for discovery), pauses the hero carousel and
+selects its slide by accessible name. It expands detail synopses through
+the More button and waits for fonts, image decoding and transitions before
+saving PNGs. After import the preset selects the Xtream movie category so
+the first movie detail view can match similar titles. The capture waits
+for eight posters in the Similar row.
 Outputs are in `apps/website/public/blog/v0-25/screenshots/`:
 
 - `dashboard-{dark,light}.png`
 - `dashboard-live-channels-{dark,light}.png`
+- `dashboard-discovery-{dark,light}.png`
 - `xtream-vod-details-{dark,light}.png`
 - `xtream-series-season-open-{dark,light}.png`
 
-Cinematic captures overlay those four pairs, preserving other release
+Cinematic captures overlay those five pairs, preserving other release
 screenshots. If producing the full release set, run the standard capture
 first, then the cinematic preset. The standard manifest remains unchanged.
 
@@ -73,27 +134,24 @@ visible below Continue Watching.
 
 ## Offline metadata and isolation
 
-The hero displays synopsis, rating, genre and year through the application's
-normal metadata-enrichment path. This preset fills the isolated SQLite cache
-with synthetic movie, series, title-match and season records derived solely
-from the verified local mock. Its image paths are null, so the provider's
-committed local artwork supplies every image. Named episodes and plots for
-all eighteen Skyline Sentinels episodes live in
-`apps/xtream-mock-server/src/app/generators/marketing-stories.ts`.
+The preset reads the verified local mock and fills the isolated SQLite
+metadata cache with movie, series, season, match and discovery records.
+The [fictional metadata API](../architecture/xtream-mock-server.md#fictional-tmdb-api)
+derives search results, credits, age ratings, recommendations and weekly
+trends from the catalog. The discovery capture exercises Recently Added,
+Recommended for You and weekly trends. Dashboard checks require at least
+12 distinct titles per expected row and decoded posters on visible cards.
+The capture also checks poster areas in the actual PNG, including the
+Similar row. If a lazy image is still blank after decoding, the tool retries
+the frame twice before failing the run.
 
-The tool's versioned cache keys follow the application's metadata wire contract.
-When that contract changes, update the fixture and validate the full Electron
-capture: the hero requires the seeded synopsis, so a stale cache key fails it.
-Classification and recommendation fields are explicitly cached as empty local
-results, preventing a legacy-cache upgrade from attempting a metadata request.
+Standard captures keep enrichment disabled and the key empty. Only the
+explicit cinematic preset accepts the fixed invalid key
+`iptvnator-synthetic-offline-fixture`. The client uses local artwork for
+the hero and details. Synthetic discovery poster paths resolve to the
+same loopback assets. The renderer and process network gates still
+reject external requests. No TMDB account, remote data or artwork is used.
 
-Regular captures require enrichment disabled and an empty key. Only the
-explicit `--cinematic` preset accepts the fixed invalid
-`iptvnator-synthetic-offline-fixture` key. It disables recommendation/trending
-rails, checks that exact setting before every frame, and keeps the existing
-process and renderer network gates. An attempted external request still fails
-the entire capture, even if it was blocked. There is no licensed-artwork
-allowlist. Frames are published only after all isolation checks pass.
 The interactive preview retains the network gates but publishes no frames;
 closing its window or process skips final request collection and proceeds to
 profile cleanup. The main-window close event is observed separately because
@@ -101,33 +159,34 @@ macOS can keep Electron running after its last window closes.
 
 ## Artwork and prompts
 
-`apps/xtream-mock-server/public/marketing/cinematic-artwork.json` records the
-ten final prompts, reference paths, generation mode, dimensions and byte
-sizes. This manifest is authoritative for the cinematic assets; the older
-`manifest.json` and Image API generator describe the legacy artwork pack.
-Avoid using that generator's `--force` to replace these manually curated
-images with legacy prompts.
-
-The new pack contains six landscape backdrops, two series posters and two
-episode stills. Original movie posters are reused as continuity references.
-All new images were generated with the built-in `image_gen` tool, reviewed
-visually and stored as optimized palette PNGs (quality 95). No TMDB artwork,
-real film titles, recognizable actors or studio marks were used as references.
-Backdrops keep their visual subjects on the right so the actual UI scrim can
-support readable copy on the left.
-
-Validate the committed assets and capture fixtures without any image API:
+The mock owns the artwork CLI in `apps/xtream-mock-server/src/generate-marketing-artwork.ts`.
+Its `apps/xtream-mock-server/public/marketing/manifest.json` records
+the prompts, provenance, sizes and review state of all 132 WebP files.
+Each title has an original 1024×1536 poster and a separate text-free
+1600×900 landscape. The first two episodes of Skyline Sentinels have
+individual stills. All other episodes use their own series backdrop.
+The original images were generated with the built-in image tool. The
+disposable profile and screenshot workflow read only local files.
 
 ```bash
+pnpm release:artwork:dry-run
+pnpm release:artwork:validate
 pnpm nx run release-tools:test-cinematic
 pnpm nx test xtream-mock-server
 pnpm nx test shared-marketing-fixtures
 ```
 
-Recreate an image by passing its saved prompt and optional committed reference
-to the built-in image tool, reviewing the result, copying it into the manifest
-path and refreshing dimensions/byte sizes. Generation is separate from normal
-demo startup and screenshot capture.
+The dry run and validation leave the manifest unchanged. When adding a
+title, run `pnpm release:artwork:manifest` to retain existing prompts and
+create drafts for new files. Review each portrait and landscape together.
+Check lettering at thumbnail size, visual continuity and space for the hero
+copy. Record the final prompt, tool, dimensions and byte count in the manifest
+and mark reviewed images `generated-and-visually-reviewed`.
+
+The optional `pnpm release:artwork:generate` command requires an
+`OPENAI_API_KEY` and uses the Image API for missing files. It writes
+`pending-human-review` for newly generated assets. The `--force` option
+overwrites existing work. No API key is needed for offline checks.
 
 ## Theme comparison preview
 

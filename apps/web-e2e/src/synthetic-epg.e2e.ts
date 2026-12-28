@@ -31,12 +31,26 @@ test('@xtream @epg marketing guide renders varied durations and staggered curren
         .click();
     await page.locator('[data-test-id="xtream-epg-guide"]').click();
     const guide = page.locator('app-epg-guide');
-    await expect(
-        guide.getByRole('grid', { name: 'Programme guide' })
-    ).toBeVisible();
+    const grid = guide.getByRole('grid', { name: 'Programme guide' });
+    await expect(grid).toBeVisible();
     await guide.locator('.guide-toolbar__scope').click();
     await page.getByRole('menuitemradio', { name: /All channels/ }).click();
-    await expect(guide.locator('.epg-guide-row__block.is-now')).toHaveCount(8);
+    // The full guide is virtualized. Visit every page and check each channel,
+    // including the last row, instead of counting only the mounted DOM nodes.
+    const count = 40;
+    await expect(grid).toHaveAttribute('aria-rowcount', String(count));
+    for (let first = 0; first < count; first += 8) {
+        await grid.evaluate((element, row) => {
+            element.scrollTop = (element.scrollHeight / 40) * row;
+        }, first);
+        for (let row = first + 1; row <= first + 8; row++) {
+            await expect(
+                grid.locator(
+                    `[aria-rowindex="${row}"] .epg-guide-row__block.is-now`
+                )
+            ).toHaveCount(1);
+        }
+    }
     const geometry = await guide
         .locator('.epg-guide-row__block')
         .evaluateAll((blocks) =>
