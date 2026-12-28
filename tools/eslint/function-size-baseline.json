@@ -1070,7 +1070,7 @@
     },
     "libs/tv/feature/src/use-content.ts": {
         "max-lines-per-function": {
-            "Function 'useContent'": [170]
+            "Function 'useContent'": [165]
         }
     },
     "libs/tv/feature/src/use-favorites-sync.ts": {
@@ -1114,7 +1114,7 @@
     },
     "libs/tv/feature/src/use-vod-sequence.ts": {
         "max-lines-per-function": {
-            "Function 'useVodSequence'": [195]
+            "Function 'useVodSequence'": [190]
         }
     },
     "libs/tv/ui/src/focus.ts": {

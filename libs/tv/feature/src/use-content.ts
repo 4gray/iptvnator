@@ -7,7 +7,10 @@ import {
     Program,
     ProviderClient,
 } from '@iptvnator/tv/util';
-import { exceedsSizeLimit } from '@iptvnator/tv/data-access';
+import {
+    exceedsSizeLimit,
+    tvLibraryReadOptimizations,
+} from '@iptvnator/tv/data-access';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import type { Route } from './navigation';
 import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
@@ -44,17 +47,12 @@ export function useContent(
     pendingScroll: { current?: number },
     sorts: CatalogSortPreferences
 ) {
-    const key = JSON.stringify([
+    const [retainHome] = useState(tvLibraryReadOptimizations);
+    const homeKey = JSON.stringify([
         sourceId,
-        route.view,
-        route.kind,
-        route.category,
-        route.page,
-        route.query,
-        route.item?.id,
         ready,
+        retainHome ? null : route.view,
     ]);
-    const homeKey = JSON.stringify([sourceId, ready]);
     const [homeState, setHomeState] = useState<{ key: string; value: Media[] }>(
         { key: '', value: [] }
     );

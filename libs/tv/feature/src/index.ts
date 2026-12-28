@@ -6,8 +6,11 @@ export { useCatalog } from './use-catalog';
 export { useCatalogSync } from './use-catalog-sync';
 export { useReconnect } from './use-reconnect';
 export type { TvModel } from './use-tv';
-export type { VodSequence } from './use-vod-sequence';
+export { useVodSequence, type VodSequence } from './use-vod-sequence';
 export { usePlayerControls } from './player-controls';
 export { useProfileSession } from './profile-session';
 export { useFavoritesSync } from './use-favorites-sync';
-export { createCatalogueArtworkCache, useCatalogueArtwork } from './use-catalogue-artwork';
+export {
+    createCatalogueArtworkCache,
+    useCatalogueArtwork,
+} from './use-catalogue-artwork';
