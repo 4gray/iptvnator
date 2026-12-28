@@ -3,7 +3,7 @@
  * square with the figure standing on its bottom edge; `waves` and `plug`
  * are points on it, in those units.
  */
-export type StandbyMascot = 'welcome' | 'sources' | 'favorites' | 'history';
+export type StandbyMascot = keyof typeof STANDBY_ART;
 
 /**
  * A small scene drawn above the mascot where the pane is tall enough:
@@ -34,7 +34,33 @@ export interface StandbyArt {
     readonly motif: StandbyMotif | null;
 }
 
-export const STANDBY_ART: Readonly<Record<StandbyMascot, StandbyArt>> = {
+/** Plain standby drawings share the wave rhythm, anchored to each antenna pair. */
+function drawing(
+    name: string,
+    [x, y]: [number, number],
+    [leftX, leftY]: [number, number]
+): StandbyArt {
+    return {
+        src: `assets/images/mascot/${name}.webp`,
+        waves: [
+            { x, y, reach: 1120, rings: 3, period: 12 },
+            { x: leftX, y: leftY, reach: 640, rings: 2, period: 9 },
+        ],
+        plug: null,
+        motif: null,
+    };
+}
+
+export const STANDBY_ART = {
+    search: drawing('search', [685, 98], [234, 201]),
+    'no-results': drawing('no-results', [694, 98], [234, 199]),
+    'tmdb-off': drawing('tmdb-off', [679, 98], [233, 199]),
+    downloads: drawing('downloads', [703, 100], [246, 196]),
+    sports: drawing('sports', [715, 100], [268, 195]),
+    'recently-added': drawing('recently-added', [689, 94], [227, 183]),
+    'channels-hidden': drawing('channels-hidden', [941, 132], [502, 151]),
+    categories: drawing('categories', [686, 94], [238, 194]),
+    'profiles-offline': drawing('profiles-offline', [679, 97], [229, 196]),
     welcome: {
         src: 'assets/images/mascot/welcome.webp',
         waves: [
@@ -68,7 +94,7 @@ export const STANDBY_ART: Readonly<Record<StandbyMascot, StandbyArt>> = {
         plug: null,
         motif: 'tape',
     },
-};
+} as const satisfies Record<string, StandbyArt>;
 
 /**
  * The peeking mascot of the compact standby panel: it looks over the bottom

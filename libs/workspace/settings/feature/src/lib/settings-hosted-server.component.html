@@ -335,7 +335,7 @@
                         <p>{{ 'HOSTED_SERVER.LAN_WARNING' | translate }}</p>
                     </div>
                 }
-                @if (mode() === 'cloudflare') {
+                @if (mode() === 'cloudflare' && !manualOnly()) {
                     <div class="setting-item setting-item--full-control">
                         <div
                             class="setting-item__control setting-item__control--stack"
@@ -343,6 +343,7 @@
                             @if (!advancedCloudflare()) {
                                 <app-cloudflare-browser-setup
                                     (connected)="onBrowserSetup($event)"
+                                    (unavailable)="onBrowserUnavailable()"
                                 />
                             }
                             <button
@@ -366,7 +367,9 @@
                     <div class="setting-item setting-item--full-control">
                         <div class="setting-item__meta">
                             @if (guidedSetup()) {
-                                <app-cloudflare-setup-guide />
+                                <app-cloudflare-setup-guide
+                                    [managed]="managed()"
+                                />
                             }
                             <button
                                 mat-button
@@ -380,7 +383,7 @@
                             >
                                 {{
                                     (guidedSetup()
-                                        ? 'HOSTED_SERVER.GUIDED_MANUAL'
+                                        ? 'HOSTED_SERVER.GUIDED_HIDE'
                                         : 'HOSTED_SERVER.GUIDED_SHOW'
                                     ) | translate
                                 }}
@@ -553,7 +556,10 @@
                         >
                             <mat-checkbox
                                 [checked]="!managed()"
-                                (change)="managed.set(!$event.checked)"
+                                (change)="
+                                    managed.set(!$event.checked);
+                                    guidedConfirmed.set(false)
+                                "
                                 [disabled]="
                                     busy() ||
                                     (!managed() && !canManageConnector())
@@ -609,7 +615,7 @@
                                             | translate
                                     }}
                                 </mat-checkbox>
-                                @if (!canManageConnector()) {
+                                @if (managed() && !canManageConnector()) {
                                     <p>
                                         {{
                                             'HOSTED_SERVER.CLOUDFLARE_STORAGE_UNAVAILABLE'

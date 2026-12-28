@@ -160,6 +160,26 @@ function fixture() {
         getCategories: jest.fn(async () => []),
     };
     const sourceRefresh = jest.fn(async () => undefined);
+    const sourceSync = {
+        refresh: sourceRefresh,
+        inventory: null as readonly actualSourceApi.SyncedSource[] | null,
+    };
+    const getAllPlaylists = jest.fn(() =>
+        of([
+            {
+                _id: address.sourceId,
+                serverUrl: 'http://synthetic.invalid',
+            },
+            {
+                _id: 'synthetic-stalker',
+                portalUrl: 'http://synthetic.invalid/portal',
+            },
+            {
+                _id: 'synthetic-m3u',
+                url: 'http://synthetic.invalid/list',
+            },
+        ])
+    );
     TestBed.configureTestingModule({
         providers: [
             {
@@ -171,28 +191,12 @@ function fixture() {
             },
             {
                 provide: actualSourceApi.SourceSyncService,
-                useValue: { refresh: sourceRefresh },
+                useValue: sourceSync,
             },
             { provide: PlaybackPositionRuntimeBridgeService, useValue: {} },
             {
                 provide: PlaylistsService,
-                useValue: {
-                    getAllPlaylists: () =>
-                        of([
-                            {
-                                _id: address.sourceId,
-                                serverUrl: 'http://synthetic.invalid',
-                            },
-                            {
-                                _id: 'synthetic-stalker',
-                                portalUrl: 'http://synthetic.invalid/portal',
-                            },
-                            {
-                                _id: 'synthetic-m3u',
-                                url: 'http://synthetic.invalid/list',
-                            },
-                        ]),
-                },
+                useValue: { getAllPlaylists },
             },
             { provide: PwaXtreamDataSource, useValue: raw },
         ],
@@ -215,6 +219,8 @@ function fixture() {
         adapter,
         raw,
         sourceRefresh,
+        sourceSync,
+        getAllPlaylists,
         entries,
         activate,
         refresh,
@@ -363,6 +369,39 @@ describe('activity runtime lifecycle and settings orchestration', () => {
         } finally {
             window.removeEventListener('iptvnator-activity-changed', announced);
         }
+    });
+
+    it('polls and summarizes checkpoints from the source inventory, reading stored playlists only for the opt-out mirror', async () => {
+        const f = fixture();
+        f.activate();
+        f.sourceSync.inventory = [
+            { id: address.sourceId, title: 'Portal', portal: true },
+            { id: 'synthetic-m3u', title: 'List', portal: false },
+        ];
+        const read = jest.spyOn(f.client.store, 'entries');
+        await f.runtime.start();
+        await f.runtime.refresh();
+        expect(f.refresh.mock.calls).toEqual([
+            [address.sourceId],
+            [address.sourceId],
+        ]);
+        expect(f.client.contexts.has('synthetic-removed')).toBe(false);
+        expect(f.runtime.state()).toBe('ready');
+        read.mockClear();
+        // A stored checkpoint and its delivery both end in this callback.
+        f.events().changed();
+        await jest.advanceTimersByTimeAsync(0);
+        expect(read.mock.calls).toEqual([[address.sourceId]]);
+        expect(f.getAllPlaylists).not.toHaveBeenCalled();
+        // Another of this window's sources waits for the next inventory.
+        f.sourceSync.inventory = null;
+        await f.runtime.refresh();
+        expect(f.refresh).toHaveBeenLastCalledWith('synthetic-stalker');
+        expect(f.getAllPlaylists).toHaveBeenCalledTimes(1);
+        f.sourceSync.inventory = [];
+        await f.runtime.setEnabled(false);
+        expect(f.adapter.keepLocal).toHaveBeenCalledTimes(2);
+        expect(f.getAllPlaylists).toHaveBeenCalledTimes(2);
     });
 
     it('stops polling and clears ready status when a sibling disables consent', async () => {

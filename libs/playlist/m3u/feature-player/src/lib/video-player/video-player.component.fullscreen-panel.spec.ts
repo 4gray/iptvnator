@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { StorageMap } from '@ngx-pwa/local-storage';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, EMPTY, of } from 'rxjs';
 import {
     ChannelActions,
     selectActive,
@@ -183,6 +183,7 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
                 {
                     provide: EpgService,
                     useValue: {
+                        epgDataRefreshed$: EMPTY,
                         currentEpgPrograms$: of([] as EpgProgram[]),
                         getChannelMetadataForChannels: () => of(new Map()),
                     },

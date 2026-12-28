@@ -6,7 +6,10 @@ import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util';
 import { DataService, PlaylistsService } from '@iptvnator/services';
-import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
+import {
+    streamRenewalFor,
+    PlaybackHistoryGate,
+} from '@iptvnator/playback/data-access';
 import { config, of, throwError } from 'rxjs';
 import { ProfileStateUnavailableError } from '@iptvnator/services/profiles';
 import {
@@ -243,6 +246,29 @@ describe('withStalkerPlayer', () => {
                 }),
             })
         );
+
+        // A new selection must not change the command captured by this
+        // episode, or force a re-read of its season or a favorite snapshot.
+        store.setSelectedItem({ id: '20', cmd: '/media/other.mpg' });
+        dataService.sendIpcEvent.mockResolvedValueOnce({
+            js: { cmd: 'https://cdn.example.test/fresh.mp4' },
+        });
+        const fresh = await streamRenewalFor({ ...result })?.();
+        expect(fresh?.streamUrl).toBe('https://cdn.example.test/fresh.mp4');
+        expect(dataService.sendIpcEvent).toHaveBeenCalledTimes(2);
+        expect(dataService.sendIpcEvent).toHaveBeenLastCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                params: expect.objectContaining({
+                    action: 'create_link',
+                    cmd: '/media/own-episode.mpg',
+                    series: '1',
+                }),
+            })
+        );
+        expect(
+            streamRenewalFor(JSON.parse(JSON.stringify(result)))
+        ).toBeUndefined();
     });
 
     it.each(['vod', 'itv'] as const)(

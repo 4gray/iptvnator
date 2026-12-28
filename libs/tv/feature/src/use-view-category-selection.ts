@@ -39,6 +39,12 @@ export function useViewCategorySelection(
                 categorySelection.reload,
                 'Retry category selections'
             );
+        else if (categorySelection.status === 'stale')
+            setError(
+                'Using last verified category selections. Reconnect or retry to edit.',
+                categorySelection.reload,
+                'Retry category selections'
+            );
         else clearError('Retry category selections');
     }, [categorySelection.status]);
     useEffect(() => {

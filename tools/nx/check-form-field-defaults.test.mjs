@@ -9,6 +9,9 @@ import {
     checkComponentSource,
     listScannedFiles,
 } from './check-form-field-defaults.mjs';
+import { testTrackedPaths } from './tracked-paths.test-helper.mjs';
+
+testTrackedPaths(listScannedFiles);
 
 const repoRoot = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),

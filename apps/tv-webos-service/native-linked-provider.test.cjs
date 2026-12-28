@@ -3,12 +3,12 @@ const assert=require('node:assert/strict');
 const {registerLinkedProvider}=require('./native-linked-provider.cjs');
 const app='com.iptvnator.tv.fixture', instanceId='fixture', key='a'.repeat(43);
 const input={backend:'https://library.example/api',instanceId,token:'synthetic-token',deviceKey:key,sourceId:'source',sourceEtag:'"revision"',mode:'server',action:'get_series_info',mediaId:'42'};
-function fixture(fast, refusal=200, expected=instanceId){
+function fixture(fast, refusal=200, expected=instanceId, auth="token"){
     const calls=[], handlers={};
     const send=(target,path,method,headers,body,max,timeout,callback)=>{
         calls.push({target,path,method,headers,body});
         let status=200, value;
-        if(path==='/v1/instance')value={service:'iptvnator',apiVersion:1,storage:'server',instanceId:expected,auth:'token',capabilities:['xtream-catalogue-v1'].concat(fast?['xtream-linked-provider-meta-v1']:[])};
+        if(path==='/v1/instance')value={service:'iptvnator',apiVersion:1,storage:'server',instanceId:expected,auth:auth,capabilities:['xtream-catalogue-v1'].concat(fast?['xtream-linked-provider-meta-v1']:[])};
         else if(path==='/v1/playlists/source')value={_id:'source',serverUrl:'https://provider.example',username:'synthetic-user',password:'synthetic-pass'};
         else if(path==='/provider-targets')value={targetId:'f'.repeat(64)};
         else {if(path.includes('/provider-meta'))status=refusal; value={payload:{info:{name:'Synthetic series'}}};}
@@ -40,4 +40,30 @@ test('identity change or foreign sender stops before device key or provider requ
 });
 test('account authentication still uses exact older path with no false server fence',async()=>{
     const f=fixture(true);const r=await f.call({...input,action:'account-default',mediaId:undefined});assert.equal(r.status,200);assert.equal(r.sourceFenced,undefined);assert.equal(f.calls.length,6);
+});
+
+test('tokenless ordinary auth:none metadata preserves exact modern and legacy source fences',async()=>{
+    for(const fast of [true,false]){
+        for(const token of ['',undefined]){
+            const f=fixture(fast,200,instanceId,'none');
+            const r=await f.call({...input,token,deviceKey:undefined});
+            assert.equal(r.status,200);
+            assert.equal(f.calls.length,fast?2:6);
+            assert.ok(f.calls.every(c=>!Object.hasOwn(c.headers,'Authorization')));
+            assert.ok(f.calls.every(c=>!Object.hasOwn(c.headers,'X-IPTVnator-Device-Key')));
+            if(fast)assert.equal(f.calls[1].headers['If-Match'],'"revision"');
+            else assert.equal(f.calls.filter(c=>c.path==='/v1/playlists/source').length,2);
+        }
+    }
+});
+test('tokenless protected ordinary connection stops at public identity; Access requires both credentials',async()=>{
+    const f=fixture(true);
+    const missing=await f.call({...input,token:'',deviceKey:undefined});
+    assert.equal(missing.returnValue,false);
+    assert.equal(f.calls.length,1);
+    assert.equal(f.calls[0].headers.Authorization,undefined);
+    for(const bad of [{...input,token:''},{...input,token:undefined},{...input,token:'',deviceKey:'invalid'}]){
+        assert.equal((await f.call(bad)).returnValue,false);
+    }
+    assert.equal(f.calls.length,1);
 });

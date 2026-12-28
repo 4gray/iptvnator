@@ -207,10 +207,15 @@ describe('M3U channel search index', () => {
             'Aurora padded',
             'Aurora exact',
             'Aurora star',
+            'Aurora missing group',
+            'Aurora missing title',
         ]);
         ['', '  ', 'Ungrouped', ' News ', 'News', '*'].forEach((group, i) => {
             fixture.playlist.items[i].group.title = group;
         });
+        // Older persisted M3U documents may omit a group or its title entirely.
+        Reflect.deleteProperty(fixture.playlist.items[6], 'group');
+        Reflect.deleteProperty(fixture.playlist.items[7].group, 'title');
         await upsertAppPlaylist(db, fixture);
         const run = (
             defaultEnabled: boolean,
@@ -240,8 +245,12 @@ describe('M3U channel search index', () => {
                 ],
             });
         const verify = async () => {
-            expect((await run(false, true)).map((row) => row.title)).toEqual([
+            expect(
+                (await run(false, true)).map((row) => row.title).sort()
+            ).toEqual([
                 'Aurora empty',
+                'Aurora missing group',
+                'Aurora missing title',
             ]);
             expect(
                 (await run(false, true, '  ')).map((row) => row.title)
@@ -272,6 +281,16 @@ describe('M3U channel search index', () => {
                 .get()
         ).toEqual({ exact: 1 });
         await verify();
+        // Previous exact-group indices serialized an absent group as null.
+        // Those ready rows must agree with fresh documents without reimporting.
+        expect(
+            sqlite
+                .prepare(
+                    "UPDATE m3u_search_fts SET channel=json_set(channel,'$.categoryGroupId',NULL) WHERE json_extract(channel,'$.name') LIKE 'Aurora missing%' AND json_extract(channel,'$.categoryGroupId') = ''"
+                )
+                .run().changes
+        ).toBe(2);
+        await verify();
         // Simulate a previous version's derived index including trimmed groups.
         sqlite.exec("UPDATE m3u_search_index SET hidden_groups='[]'");
         sqlite.exec(
@@ -285,7 +304,7 @@ describe('M3U channel search index', () => {
             legacy.filter(
                 (row) => row.source_type === 'm3u' && row.group_title === ''
             ).length
-        ).toBe(2);
+        ).toBe(4);
         build(2);
         expect(
             sqlite

@@ -125,17 +125,15 @@ describe('linked category selection', () => {
     });
 
     it('rejects a category response from a replaced source', async () => {
-        request
-            .mockResolvedValueOnce(context)
-            .mockResolvedValueOnce(
-                reply({
-                    ...fresh,
-                    address: {
-                        ...fresh.address,
-                        sourceIncarnation: 'replacement',
-                    },
-                })
-            );
+        request.mockResolvedValueOnce(context).mockResolvedValueOnce(
+            reply({
+                ...fresh,
+                address: {
+                    ...fresh.address,
+                    sourceIncarnation: 'replacement',
+                },
+            })
+        );
         await expect(client.read(target)).rejects.toThrow('identity changed');
         expect(client.peek(target)).toBeUndefined();
     });
