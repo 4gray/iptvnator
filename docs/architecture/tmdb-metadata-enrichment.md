@@ -423,7 +423,10 @@ Stalker copies, in one batched match (`DB_MATCH_TITLES`, sent in small
 requests, see "Sending a batched match"; Electron only,
 same two-tier + year rule). Stalker and Xtream detail views append these
 matches after matches from the current catalog and remove duplicates
-(`createSimilarInSources`). Once a rail holds a title of another source,
+(`createSimilarInSources`). The match runs once per recommendations array and
+excluded source, compared by reference: an item write that keeps the array
+(each enriched season) neither matches again nor empties the rail, so a writer
+must not copy the array. Once a rail holds a title of another source,
 every card names where it opens: the source, or "This source".
 
 #### Which source a title opens in
@@ -452,8 +455,25 @@ library holds.
   source that fails hands its titles to the next copy, which is then
   checked. The checks are desktop only and start with the first match.
 - Consumers: the four "Similar" rails, the dashboard's recommendation and
-  trending rails, the Actor and Discover pages. A new consumer of the title
+  trending rails, the Actor and Discover pages, the Explore lab. A new consumer of the title
   match should pass a `rankOf` too.
+- A page can still open in a source that has just died, or from Favorites,
+  history and search, which name one source. When its details fail,
+  `XtreamDetailLoadErrorComponent` asks that source once (`recheck`), names
+  the cause with the Source Signal Screen titles, and lists up to four other
+  sources that hold the title (`createTitleInOtherSources`, shown by
+  `app-title-other-sources`). The title comes from the saved catalog row, not
+  from the store: a page opened from Favorites has no catalog in memory. The
+  list sits below the error's hero, so its late arrival does not move Retry.
+  When the source answers, the page says that the details could not be
+  loaded; the request's own error is for developers and stays in the log.
+- A source with a saved catalog is not blocked as a whole when it is down or
+  expired, so its title pages always reach that screen. The Source
+  Signal Screen replaces a source only when nothing of it is saved, and then
+  there is no title to look for elsewhere.
+- Opening an Xtream source checks its account. When the answer and the status
+  disagree, `keepSourceStatusInStep` asks the source once, so that it moves in
+  the ranking at that moment.
 
 The Stalker catalog is paginated by the portal. With a finished local copy
 (background sync) `StalkerSimilarService` looks every recommendation up in
@@ -462,8 +482,8 @@ in the portal: Stalker details search the first page for up to four recommended 
 through the existing portal request flow. Film recommendations search
 VOD films. Series recommendations search the regular series catalog and
 VOD series, keeping the destination's catalog type for episode loading.
-Only unambiguous matches by normalized title, media type and compatible
-year appear. Without an explicit release year, a conflicting release tag
+Only matches by normalized title, media type and compatible year appear;
+of several copies of a title the first one opens, as with the local copy. Without an explicit release year, a conflicting release tag
 in a title alias can disqualify the row. The search works in Electron and
 the PWA, runs independently of details and playback, and stops starting
 new requests when the selection changes. Category locks are checked when
@@ -614,6 +634,9 @@ acting credits (`combined_credits.cast`) with directing/creating credits
 (`combined_credits.crew`, jobs `Director`/`Creator`) into one list —
 acting wins the per-title dedup, directing-only titles show the job in
 the character slot — so the page serves actors and directors alike.
+Only the latest request may update the page, even on a return to the same
+person. An invalid person id clears the page and replaces the current history
+entry with the default section of the same portal.
 
 Filmography has two scopes:
 
@@ -1028,7 +1051,7 @@ since shipped.)
   `MIN_RECOMMENDATION_MATCHES` (5) hides the rail — and resets
   the latch entirely, because an empty match result is indistinguishable
   from a transient worker failure (`matchTitles` maps failures to `[]`),
-  re-running is cheap (mirrors trending's retry-on-empty), and a
+  the next visit has to load again (mirrors trending's retry-on-empty), and a
   previously successful input set must be reloadable after a hidden
   interlude. The rail header names the seed ("Because you watched X")
   when exactly one seed contributed, else falls back to the generic
@@ -1036,8 +1059,19 @@ since shipped.)
   a seed that did not resolve may have failed transiently, and latching
   on its behalf would drop its recommendations for the session; a seed
   that has no TMDB match never resolves either, so that user's rail
-  re-runs each visit, which is bounded work (cached enrichment misses
-  plus one batched title match). Latched loads are keyed by the TMDB language
+  re-runs each visit. What such a re-run repeats is the seed lookup (cached
+  enrichment misses), not the catalog match: a batch of 60 to 120 ranked
+  searches is the expensive part (see "Sending a batched match").
+  `RecommendationMatchCache` (`dashboard-recommendation-match-cache.ts`)
+  keeps the last answer, one entry, for ten minutes, keyed by the
+  imported-playlist id set, `ParentalLockService.version()` and the exact
+  title list. The key is read again after the request and a changed one
+  keeps nothing; an empty answer is never kept, since it may be a failure.
+  The parental lock and the choice between sources apply on read, to a kept
+  answer as to a new one. A refreshed source keeps its id, so a card for a
+  title it just gained can come up to ten minutes later.
+  `localStorage['dashboard:recommendation-match-cache'] = 'off'` matches on
+  every load again (remove by 0.29.0). Latched loads are keyed by the TMDB language
   (payloads are localized; the facade exposes `language()` for this), the
   seed set, the watched/favorited exclusion set AND the imported-playlist
   id set — watching something new re-seeds on the next dashboard visit,

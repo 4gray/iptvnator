@@ -123,7 +123,10 @@
                 }
             </div>
             @if (localUrl && sync.connection?.apiUrl !== localUrl + '/api') {
-                <p class="settings-card__note" data-test-id="hosted-library-separate">
+                <p
+                    class="settings-card__note"
+                    data-test-id="hosted-library-separate"
+                >
                     {{ 'HOSTED_SERVER.LOCAL_LIBRARY_SEPARATE' | translate }}
                 </p>
             }

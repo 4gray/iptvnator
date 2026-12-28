@@ -4,7 +4,6 @@ import {
     DestroyRef,
     inject,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -18,7 +17,6 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DialogService } from '@iptvnator/ui/components';
-import { timer } from 'rxjs';
 import {
     type HostedServerMode,
     type HostedServerCommand,
@@ -29,6 +27,7 @@ import {
     RadioGroupDirective,
     RadioOptionDirective,
 } from '@iptvnator/ui/components/radio-group';
+import { pollHostedStatus } from './hosted-status-poll';
 import { SettingsHostedDevicesComponent } from './settings-hosted-devices.component';
 import { SettingsSyncStatusComponent } from './settings-sync-status.component';
 
@@ -78,7 +77,7 @@ export class SettingsHostedServerComponent extends HostedServerViewState {
     private readonly destroyRef = inject(DestroyRef);
     private readonly drafts = inject(HostedServerDrafts);
     private initialized = false;
-    private reading = false;
+    private readingRevision?: number;
     private revision = 0;
 
     constructor() {
@@ -86,22 +85,37 @@ export class SettingsHostedServerComponent extends HostedServerViewState {
         this.destroyRef.onDestroy(() => {
             if (this.initialized) this.rememberDraft();
         });
-        timer(0, 3000)
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => {
-                if (!this.busy()) void this.readStatus();
-            });
+        pollHostedStatus(0, 3000, (hidden) => {
+            // The first read fills the form, so it runs even while hidden.
+            if (hidden && this.initialized) return;
+            if (!this.busy()) void this.readStatus();
+        });
     }
 
     selectMode(mode: Mode): void {
         if (mode === this.mode()) return;
-        if (this.mode() === 'cloudflare')
+        if (this.mode() === 'cloudflare' && !this.advancedCloudflare())
             void window.electron
                 ?.hostedCloudflareSetupControl?.({ action: 'cancel' })
                 .catch(() => undefined);
         this.rememberDraft();
         this.showMode(mode, this.status());
     }
+    onBrowserUnavailable(): void {
+        this.manualOnly.set(true);
+        this.advancedCloudflare.set(true);
+        // Keep saved managed configurations intact when opening another build.
+        if (
+            this.connector()?.state === 'unavailable' &&
+            !this.connector()?.savedToken &&
+            this.status().configuration?.mode !== 'cloudflare' &&
+            !this.status().savedConfigurations?.cloudflare &&
+            !this.token()
+        ) {
+            this.managed.set(false);
+        }
+    }
+
     toggleCloudflareAdvanced(): void {
         const advanced = !this.advancedCloudflare();
         if (advanced)
@@ -134,7 +148,11 @@ export class SettingsHostedServerComponent extends HostedServerViewState {
     }
 
     onBrowserSetup(status: HostedServerStatus): void {
-        this.status.set(status);
+        this.revision++;
+        this.error.set('');
+        this.feedback.set('');
+        this.remoteFeedback.set('');
+        this.applyStatus(status);
         void this.readStatus();
     }
 
@@ -287,9 +305,9 @@ export class SettingsHostedServerComponent extends HostedServerViewState {
     }
 
     private async readStatus(): Promise<void> {
-        if (this.reading) return;
-        this.reading = true;
         const revision = this.revision;
+        if (this.readingRevision === revision) return;
+        this.readingRevision = revision;
         try {
             const [status, connector] = await Promise.all([
                 window.electron.hostedServerControl!('status'),
@@ -298,25 +316,37 @@ export class SettingsHostedServerComponent extends HostedServerViewState {
                     .catch(() => undefined),
             ]);
             if (revision !== this.revision || this.destroyRef.destroyed) return;
-            this.status.set(status);
             this.connector.set(connector);
-            if (!this.initialized) {
-                this.initialized = true;
-                const savedMode = status.configuration?.mode;
-                const supportedMode =
-                    savedMode === 'proxy'
-                        ? status.savedConfigurations?.https
-                            ? 'https'
-                            : 'lan'
-                        : (savedMode ?? 'lan');
-                this.showMode(this.drafts.mode ?? supportedMode, status);
-            }
+            this.applyStatus(status);
         } catch {
             if (revision === this.revision)
                 this.error.set('HOSTED_SERVER.ERROR_startup');
         } finally {
-            this.reading = false;
+            if (this.readingRevision === revision)
+                this.readingRevision = undefined;
         }
+    }
+
+    private applyStatus(status: HostedServerStatus): void {
+        const started =
+            this.status().state !== 'running' && status.state === 'running';
+        this.status.set(status);
+        const savedMode = status.configuration?.mode;
+        if (started && savedMode === 'cloudflare') {
+            // Browser sign-in may finish while Settings is closed. A manual
+            // restart must use the configuration that owns the saved token.
+            this.drafts.values.delete('cloudflare');
+            this.showMode('cloudflare', status);
+        } else if (!this.initialized) {
+            const supportedMode =
+                savedMode === 'proxy'
+                    ? status.savedConfigurations?.https
+                        ? 'https'
+                        : 'lan'
+                    : (savedMode ?? 'lan');
+            this.showMode(this.drafts.mode ?? supportedMode, status);
+        }
+        this.initialized = true;
     }
 
     private rememberDraft(): void {

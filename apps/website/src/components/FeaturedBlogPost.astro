@@ -1,6 +1,7 @@
 ---
 import BlogTagChip from './BlogTagChip.astro';
 import type { BlogTag } from '../lib/blog-tags';
+import { HERO_SIZES, heroSources } from '../lib/hero-variants';
 
 interface Props {
   title: string;
@@ -28,6 +29,7 @@ const formattedDate = pubDate.toLocaleDateString('en-US', {
       {heroImage ? (
         <img
           src={heroImage}
+          {...heroSources(heroImage, HERO_SIZES.featured)}
           alt=""
           class="aspect-video w-full object-cover"
           loading="lazy"

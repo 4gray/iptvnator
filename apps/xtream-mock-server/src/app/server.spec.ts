@@ -94,6 +94,36 @@ describe('Xtream mock server factory', () => {
         jest.restoreAllMocks();
     });
 
+    it('advertises the actual bound port for each relocated mock, not the Host header', async () => {
+        const first = await startLoopbackServer(
+            createXtreamMockApp({ host: '127.0.0.1', port: 0 })
+        );
+        try {
+            const second = await startLoopbackServer(
+                createXtreamMockApp({ host: '127.0.0.1', port: 0 })
+            );
+            try {
+                expect(new URL(first.origin).port).not.toBe(new URL(second.origin).port);
+                for (const running of [first, second]) {
+                    const port = new URL(running.origin).port;
+                    const response = await fetch(
+                        `${running.origin}/player_api.php?username=minimal&password=minimal`,
+                        { headers: { Host: 'untrusted.invalid:1234' } }
+                    );
+                    expect(response.ok).toBe(true);
+                    expect((await response.json()).server_info).toMatchObject({
+                        url: `http://localhost:${port}`,
+                        port,
+                    });
+                }
+            } finally {
+                await second.close();
+            }
+        } finally {
+            await first.close();
+        }
+    });
+
     it('scoped HTTP reset preserves another active account and every detail cache', async () => {
         const running = await startLoopbackServer(
             createXtreamMockApp({ host: '127.0.0.1', port: 0 })

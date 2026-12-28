@@ -44,18 +44,27 @@ export function createSimilarInSources(
     const matched = signal<CrossPortalSimilarItem[]>([]);
     let request = 0;
 
+    // Computed, so the effect re-runs only for new values: a series page
+    // rewrites its item for every enriched season and keeps the same
+    // recommendations. Reading the options in the effect itself would empty
+    // the rail and match the same titles again each time.
+    const recommendations = computed(() => options.recommendations());
+    const excludePlaylistId = computed(
+        () => options.excludePlaylistId?.() ?? null
+    );
+
     effect(() => {
-        const recommendations = options.recommendations();
-        const excludePlaylistId = options.excludePlaylistId?.() ?? null;
+        const titles = recommendations();
+        const excluded = excludePlaylistId();
         untracked(() => {
             const current = ++request;
             matched.set([]);
-            if (!recommendations?.length || !similar.isAvailable) {
+            if (!titles?.length || !similar.isAvailable) {
                 return;
             }
             void similar
-                .matchRecommendations(recommendations, options.type, {
-                    excludePlaylistId,
+                .matchRecommendations(titles, options.type, {
+                    excludePlaylistId: excluded,
                 })
                 .then((items) => {
                     if (current === request) {

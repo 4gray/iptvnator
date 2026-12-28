@@ -7,6 +7,10 @@ by the [release pipeline](../architecture/release-pipeline.md).
 
 ## References and inputs
 
+Core maintainers can also use the [private IPTVnator brand book and asset library](https://github.com/4gray/iptvnator-planning/tree/main/marketing)
+for logos, mascots, screenshots and past covers. Access is optional. All
+references needed for this recipe are available in this repository.
+
 - [Approved 0.24 cover](../../apps/website/public/blog/v0-24/announce.png):
   composition, material, lighting and typography reference.
 - [Application icon](../../apps/website/src/assets/logo.png): identity reference;
@@ -88,6 +92,9 @@ The usual path shapes are:
 apps/website/public/blog/<vX-Y>/announce-v<N>.png
 apps/website/public/blog/<vX-Y>/announce.png
 ```
+
+When the blog hero is this PNG, also add its two WebP siblings, see
+[heavy hero images](../../apps/website/README.md#heavy-hero-images).
 
 An imagegen cover complements the deterministic highlight cards and guarded
 screenshots; it does not replace their release-pipeline steps. Cover generation
