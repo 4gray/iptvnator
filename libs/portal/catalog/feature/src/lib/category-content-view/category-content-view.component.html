@@ -331,14 +331,16 @@
                     </mat-menu>
                 }
             </div>
-            <app-catalog-label-bar />
-            @if (showGenreBar()) {
-                <app-catalog-genre-bar
-                    [facets]="genreFacets()"
-                    [selected]="selectedGenre()"
-                    (selectedChange)="setGenre($event)"
-                />
-            }
+            <div class="catalog-filter-row">
+                <app-catalog-label-bar />
+                @if (showGenreBar()) {
+                    <app-catalog-genre-bar
+                        [facets]="genreFacets()"
+                        [selected]="selectedGenre()"
+                        (selectedChange)="setGenre($event)"
+                    />
+                }
+            </div>
             @if (hideWatched.error()) {
                 <div
                     class="catalog-progress-notice"

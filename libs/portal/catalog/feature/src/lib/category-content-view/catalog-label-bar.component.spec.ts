@@ -35,15 +35,18 @@ describe('CatalogLabelBarComponent', () => {
         setQuality: (value) => quality.set(value),
     };
 
-    const ids = () =>
-        Array.from<HTMLElement>(
-            fixture.nativeElement.querySelectorAll('.label-chip')
-        ).map((chip) => chip.dataset['testid']);
-    const click = (id: string) => {
-        fixture.nativeElement.querySelector(`[data-testid="${id}"]`).click();
+    const button = (id: string) =>
+        fixture.nativeElement.querySelector(
+            `[data-testid="${id}"]`
+        ) as HTMLElement | null;
+    /** Opens the menu of a button and lists its rows. */
+    const open = (id: string) => {
+        button(id)?.click();
         fixture.detectChanges();
+        return Array.from(
+            document.querySelectorAll<HTMLElement>('[mat-menu-item]')
+        );
     };
-
     function render(provided: PortalCatalogLabels | undefined = labels) {
         TestBed.configureTestingModule({
             imports: [CatalogLabelBarComponent, TranslateModule.forRoot()],
@@ -66,54 +69,79 @@ describe('CatalogLabelBarComponent', () => {
         facets.set(FACETS);
     });
 
-    it('shows the viewer’s languages in their order and hides the rest', () => {
+    it('lists the viewer’s languages first and "Not stated" last', () => {
         render();
 
-        expect(ids()).toEqual([
-            'label-chip-all',
-            'label-chip-de',
-            'label-chip-en',
-            'label-chip-none',
-            'label-chip-more',
-            'quality-chip-4K',
+        const rows = open('label-language');
+        expect(rows.map((row) => row.dataset['testid'])).toEqual([
+            'label-language-all',
+            'label-language-de',
+            'label-language-en',
+            'label-language-fr',
+            'label-language-none',
         ]);
-        expect(
-            fixture.nativeElement
-                .querySelector('[data-testid="label-chip-de"]')
-                .textContent.replace(/\s+/g, ' ')
-                .trim()
-        ).toBe('German 10');
+        expect(rows[1].textContent).toMatch(/German\s*10/);
+        expect(document.querySelectorAll('mat-divider')).toHaveLength(1);
     });
 
-    it('sets a filter and clears it on the second press', () => {
+    it('names the choice on the button and clears it from the menu', () => {
         render();
+        const german = open('label-language')[1];
+        german.click();
+        fixture.detectChanges();
 
-        click('label-chip-de');
         expect(language()).toBe('de');
-        click('label-chip-de');
+        expect(button('label-language')?.textContent).toContain('German');
+        expect(button('label-language')?.className).toContain('--active');
+
+        language.set('none');
+        fixture.detectChanges();
+        expect(button('label-language')?.textContent).toContain('NOT_STATED');
+        german.parentElement
+            ?.querySelector<HTMLElement>('[data-testid="label-language-all"]')
+            ?.click();
         expect(language()).toBeNull();
-        click('label-chip-none');
-        expect(language()).toBe('none');
-        click('quality-chip-4K');
-        expect(quality()).toBe('4K');
     });
 
-    it('keeps a language picked from the menu in the bar', () => {
-        language.set('fr');
+    it('offers the qualities only where titles state one', () => {
         render();
+        const [any, best] = open('label-quality');
+        best.click();
+        fixture.detectChanges();
+        expect(quality()).toBe('4K');
+        expect(button('label-quality')?.textContent).toContain('4K');
+        any.click();
+        expect(quality()).toBeNull();
 
-        expect(ids()).toContain('label-chip-fr');
-        expect(ids()).not.toContain('label-chip-more');
+        facets.set({ ...FACETS, qualities: [] });
+        fixture.detectChanges();
+        expect(button('label-quality')).toBeNull();
+        expect(button('label-language')).not.toBeNull();
+    });
+
+    it('offers no language where every title has the same one', () => {
+        facets.set({
+            ...FACETS,
+            languages: [{ key: 'de', count: 10 }],
+            notStated: 0,
+        });
+        render();
+        expect(button('label-language')).toBeNull();
+        expect(button('label-quality')).not.toBeNull();
+
+        facets.set({ ...facets(), notStated: 2 });
+        fixture.detectChanges();
+        expect(button('label-language')).not.toBeNull();
     });
 
     it('stays away without a choice to make', () => {
         facets.set({ ...FACETS, languages: [], qualities: [] });
         render();
-        expect(ids()).toEqual([]);
+        expect(button('label-language')).toBeNull();
 
         facets.set(FACETS);
         enabled.set(false);
         fixture.detectChanges();
-        expect(ids()).toEqual([]);
+        expect(button('label-language')).toBeNull();
     });
 });

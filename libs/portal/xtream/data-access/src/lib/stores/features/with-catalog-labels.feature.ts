@@ -76,7 +76,7 @@ export function withCatalogLabels() {
 }
 
 /**
- * Labels of the cards, the counts behind the chips and the list narrowed by
+ * Labels of the cards, the counts in the menus and the list narrowed by
  * them. Nothing is stored: the titles in memory are read when a list shows.
  *
  * With the lab off every signal passes the cards through untouched.

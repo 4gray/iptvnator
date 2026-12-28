@@ -542,6 +542,11 @@ The reader lives in `libs/portal/shared/util/src/lib/catalog-labels`.
 - `with-catalog-labels.feature.ts` in the Xtream data-access library runs
   after the version groups and before the genre bar. A film stays in the list
   when one copy has both the chosen language and the chosen quality.
+- The filters are two menu buttons, "Language" and "Quality", in one row with
+  the genre chips (`catalog-label-bar.component.ts`); a chosen value replaces
+  the button's name. "Language" shows only where the list has two answers or
+  more: a category that names its language usually holds nothing else. The genre counts follow the chosen language and quality,
+  the language counts do not follow the genre.
 - The filter finds a language in the sound and in the subtitles. It survives
   category and Movies/Series changes; a list without the language shows
   every item. The quality resets on a Movies/Series change.

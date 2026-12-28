@@ -2,15 +2,15 @@
 
 :host {
     display: block;
-    min-width: 0;
+    flex-shrink: 0;
 }
 
 .label-bar {
     @include chips.bar;
-    align-items: center;
+    padding-inline-end: 0;
 }
 
-.label-chip {
+.label-button {
     @include chips.chip;
 
     &--active {
@@ -22,23 +22,6 @@
         height: 16px;
         font-size: 16px;
     }
-}
-
-.label-chip__count {
-    @include chips.count;
-
-    .label-chip--active & {
-        color: inherit;
-        opacity: 0.8;
-    }
-}
-
-.label-bar__divider {
-    flex-shrink: 0;
-    width: 1px;
-    height: 16px;
-    margin-inline: var(--app-space-1);
-    background: var(--app-separator);
 }
 
 // Rendered in the menu overlay, inside this component's own template.

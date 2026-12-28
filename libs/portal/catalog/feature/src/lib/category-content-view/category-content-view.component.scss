@@ -306,3 +306,17 @@ app-grid-list {
         app-region: no-drag;
     }
 }
+
+// Language and quality stay in place while the genres scroll.
+.catalog-filter-row {
+    display: flex;
+}
+
+app-catalog-genre-bar {
+    flex: 1;
+}
+
+// Behind the language buttons the genres need no page margin of their own.
+app-catalog-label-bar:not(:empty) + app-catalog-genre-bar {
+    --catalog-chip-bar-start: var(--app-space-1-5);
+}

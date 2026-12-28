@@ -22,7 +22,7 @@ async function openMovies(page: Page, category: string) {
 }
 
 /**
- * Settings → Labs → Language and quality labels: the movie grid gets chips
+ * Settings → Labs → Language and quality labels: the movie grid gets menus
  * for the languages and qualities its titles state, a film in several
  * languages is one card, and the cards lose the provider's tags.
  */
@@ -39,10 +39,14 @@ test('@labs @electron @xtream filters movies by the language in their titles', a
         await waitForXtreamWorkspaceReady(page);
         await openMovies(page, 'Action & Mystery');
         const cards = page.locator('app-grid-list mat-card');
-        const chip = (id: string) => page.locator(`[data-testid="${id}"]`);
+        const byId = (id: string) => page.locator(`[data-testid="${id}"]`);
+        const choose = async (menu: 'language' | 'quality', key: string) => {
+            await byId(`label-${menu}`).click();
+            await byId(`label-${menu}-${key}`).click();
+        };
         await expect(cards.first()).toBeVisible();
         const copies = await cards.count();
-        await expect(chip('label-chip-all')).toHaveCount(0);
+        await expect(byId('label-language')).toHaveCount(0);
 
         await openSettings(page);
         await openSettingsSection(page, 'labs');
@@ -59,7 +63,7 @@ test('@labs @electron @xtream filters movies by the language in their titles', a
         await page.getByTestId('workspace-header-back').click();
 
         // The interface is English, so the English copy stands for the film.
-        await expect(chip('label-chip-en')).toBeVisible();
+        await expect(byId('label-language')).toBeVisible();
         const film = cards.filter({ hasText: 'Black Harbor' });
         await expect(film).toHaveCount(1);
         expect(await cards.count()).toBeLessThan(copies);
@@ -67,23 +71,22 @@ test('@labs @electron @xtream filters movies by the language in their titles', a
         await expect(film.getByTestId('grid-languages')).toContainText('EN');
         await expect(film.getByTestId('grid-languages')).toContainText('+2');
 
-        await chip('quality-chip-4K').click();
+        await choose('quality', '4K');
         await expect(film).toHaveCount(1);
         // The film is there in 4K, but only in German.
-        await chip('label-chip-en').click();
+        await choose('language', 'en');
         await expect(film).toHaveCount(0);
-        await chip('quality-chip-4K').click();
+        await choose('quality', 'all');
         await expect(film).toHaveCount(1);
-        await expect(chip('label-chip-en')).toHaveAttribute(
-            'aria-pressed',
-            'true'
-        );
+        await expect(byId('label-language')).toContainText('English');
         await expect(film).not.toContainText('4K');
-        await chip('label-chip-all').click();
-        await expect(chip('label-chip-en')).toHaveAttribute(
-            'aria-pressed',
-            'false'
-        );
+        // Genres stand in the same row and narrow the chosen language.
+        await byId('genre-chip-drama').click();
+        await expect(film).toHaveCount(1);
+        await expect(byId('label-language')).toContainText('English');
+        await byId('genre-chip-all').click();
+        await choose('language', 'all');
+        await expect(byId('label-language')).toContainText('Language');
     } finally {
         await closeElectronApp(app);
     }

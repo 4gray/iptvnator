@@ -2,6 +2,8 @@ import { faker } from '@faker-js/faker';
 import { RawCategory } from './categories.generator.js';
 
 export interface RawVodStream {
+    /** Most panels leave it out of the movie list. */
+    genre?: string;
     num: number;
     name: string;
     stream_type: 'movie';

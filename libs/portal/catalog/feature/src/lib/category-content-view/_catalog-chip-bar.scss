@@ -5,7 +5,8 @@
     display: flex;
     gap: var(--app-space-1-5);
     overflow-x: auto;
-    padding: var(--app-space-2) var(--app-space-5) var(--app-space-1);
+    padding: var(--app-space-2) var(--app-space-5) var(--app-space-1)
+        var(--catalog-chip-bar-start, var(--app-space-5));
     scrollbar-width: none;
 
     &::-webkit-scrollbar {
@@ -13,7 +14,8 @@
     }
 
     @media (max-width: 768px) {
-        padding-inline: var(--app-space-4);
+        padding-inline: var(--catalog-chip-bar-start, var(--app-space-4))
+            var(--app-space-4);
     }
 }
 

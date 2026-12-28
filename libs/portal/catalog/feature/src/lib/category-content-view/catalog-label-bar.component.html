@@ -1,91 +1,106 @@
-@if (visible()) {
+@if (hasLanguageChoice() || hasQualityChoice()) {
     <div
         class="label-bar"
         role="toolbar"
         [attr.aria-label]="'PORTALS.LABELS.BAR' | translate"
         (keydown)="onKeydown($event)"
-        (wheel)="onWheel($event)"
     >
-        <button
-            type="button"
-            class="label-chip"
-            data-testid="label-chip-all"
-            [class.label-chip--active]="language() === null"
-            [attr.aria-pressed]="language() === null"
-            (click)="setLanguage(null)"
-        >
-            {{ 'PORTALS.LABELS.ALL_LANGUAGES' | translate }}
-        </button>
-        @for (facet of chips(); track facet.key) {
+        @if (hasLanguageChoice()) {
             <button
                 type="button"
-                class="label-chip"
-                [attr.data-testid]="'label-chip-' + facet.key"
-                [class.label-chip--active]="language() === facet.key"
-                [attr.aria-pressed]="language() === facet.key"
-                (click)="setLanguage(facet.key)"
-            >
-                <span>{{ names()(facet.key) }}</span>
-                {{ ' ' }}
-                <span class="label-chip__count">{{ facet.count }}</span>
-            </button>
-        }
-        @if (facets().notStated > 0) {
-            <button
-                type="button"
-                class="label-chip"
-                data-testid="label-chip-none"
-                [class.label-chip--active]="language() === notStated"
-                [attr.aria-pressed]="language() === notStated"
-                (click)="setLanguage(notStated)"
-            >
-                <span>{{ 'PORTALS.LABELS.NOT_STATED' | translate }}</span>
-                {{ ' ' }}
-                <span class="label-chip__count">{{ facets().notStated }}</span>
-            </button>
-        }
-        @if (others().length > 0) {
-            <button
-                type="button"
-                class="label-chip"
-                data-testid="label-chip-more"
-                [matMenuTriggerFor]="moreMenu"
+                class="label-button"
+                data-testid="label-language"
+                [class.label-button--active]="language() !== null"
+                [attr.aria-label]="
+                    ('PORTALS.LABELS.LANGUAGE' | translate) +
+                    (language() === null
+                        ? ''
+                        : ': ' + nameOf()(language() ?? ''))
+                "
+                [matMenuTriggerFor]="languageMenu"
             >
                 <span>{{
-                    'PORTALS.LABELS.MORE'
-                        | translate: { count: others().length }
+                    language() === null
+                        ? ('PORTALS.LABELS.LANGUAGE' | translate)
+                        : nameOf()(language() ?? '')
                 }}</span>
                 <mat-icon aria-hidden="true">expand_more</mat-icon>
             </button>
         }
-        @if (facets().qualities.length > 0) {
-            <span class="label-bar__divider" aria-hidden="true"></span>
-            @for (facet of facets().qualities; track facet.key) {
-                <button
-                    type="button"
-                    class="label-chip"
-                    [attr.data-testid]="'quality-chip-' + facet.key"
-                    [class.label-chip--active]="quality() === facet.key"
-                    [attr.aria-pressed]="quality() === facet.key"
-                    (click)="setQuality(facet.key)"
-                >
-                    <span>{{ facet.key }}</span>
-                    {{ ' ' }}
-                    <span class="label-chip__count">{{ facet.count }}</span>
-                </button>
-            }
+        @if (hasQualityChoice()) {
+            <button
+                type="button"
+                class="label-button"
+                data-testid="label-quality"
+                [class.label-button--active]="quality() !== null"
+                [attr.aria-label]="
+                    ('PORTALS.LABELS.QUALITY' | translate) +
+                    (quality() === null ? '' : ': ' + quality())
+                "
+                [matMenuTriggerFor]="qualityMenu"
+            >
+                <span>{{
+                    quality() ?? ('PORTALS.LABELS.QUALITY' | translate)
+                }}</span>
+                <mat-icon aria-hidden="true">expand_more</mat-icon>
+            </button>
         }
     </div>
-    <mat-menu #moreMenu="matMenu" class="refine-menu label-languages-menu">
-        <div role="group" [attr.aria-label]="'PORTALS.LABELS.BAR' | translate">
-            @for (facet of others(); track facet.key) {
+    <mat-menu #languageMenu="matMenu" class="refine-menu">
+        <div
+            role="group"
+            [attr.aria-label]="'PORTALS.LABELS.LANGUAGE' | translate"
+        >
+            <button
+                mat-menu-item
+                data-testid="label-language-all"
+                [appMenuItemRadio]="language() === null"
+                (click)="setLanguage(null)"
+            >
+                <mat-icon appMenuItemRadioCheck>check</mat-icon>
+                <span>{{ 'PORTALS.LABELS.ALL_LANGUAGES' | translate }}</span>
+            </button>
+            @for (facet of languages(); track facet.key) {
+                @if ($index > 0 && $index === ownCount()) {
+                    <mat-divider />
+                }
                 <button
                     mat-menu-item
+                    [attr.data-testid]="'label-language-' + facet.key"
                     [appMenuItemRadio]="language() === facet.key"
                     (click)="setLanguage(facet.key)"
                 >
                     <mat-icon appMenuItemRadioCheck>check</mat-icon>
-                    <span>{{ names()(facet.key) }}</span>
+                    <span>{{ nameOf()(facet.key) }}</span>
+                    {{ ' ' }}
+                    <span class="label-menu-count">{{ facet.count }}</span>
+                </button>
+            }
+        </div>
+    </mat-menu>
+    <mat-menu #qualityMenu="matMenu" class="refine-menu">
+        <div
+            role="group"
+            [attr.aria-label]="'PORTALS.LABELS.QUALITY' | translate"
+        >
+            <button
+                mat-menu-item
+                data-testid="label-quality-all"
+                [appMenuItemRadio]="quality() === null"
+                (click)="setQuality(null)"
+            >
+                <mat-icon appMenuItemRadioCheck>check</mat-icon>
+                <span>{{ 'PORTALS.LABELS.ANY_QUALITY' | translate }}</span>
+            </button>
+            @for (facet of facets().qualities; track facet.key) {
+                <button
+                    mat-menu-item
+                    [attr.data-testid]="'label-quality-' + facet.key"
+                    [appMenuItemRadio]="quality() === facet.key"
+                    (click)="setQuality(facet.key)"
+                >
+                    <mat-icon appMenuItemRadioCheck>check</mat-icon>
+                    <span>{{ facet.key }}</span>
                     {{ ' ' }}
                     <span class="label-menu-count">{{ facet.count }}</span>
                 </button>

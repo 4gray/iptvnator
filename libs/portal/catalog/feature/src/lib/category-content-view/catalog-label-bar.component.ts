@@ -6,6 +6,7 @@ import {
     inject,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { MatDivider } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import {
@@ -20,7 +21,7 @@ import {
     PORTAL_CATALOG_FACADE,
 } from '@iptvnator/portal/shared/util';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { moveChipFocus, scrollChipBar } from './catalog-chip-bar';
+import { moveChipFocus } from './catalog-chip-bar';
 
 const NO_FACETS: CatalogLabelFacets = {
     languages: [],
@@ -29,10 +30,10 @@ const NO_FACETS: CatalogLabelFacets = {
 };
 
 /**
- * Language and quality chips above a movie or series grid, from the lab
- * "Language and quality labels". The viewer's own languages stand in the
- * bar, every other one in its menu, and "Not stated" is always offered, so
- * a title nobody labelled is never out of reach.
+ * Language and quality of a movie or series grid as two menu buttons, from
+ * the lab "Language and quality labels". They stand in front of the genre
+ * chips. "Not stated" is always offered, so a title nobody labelled is never
+ * out of reach.
  */
 @Component({
     selector: 'app-catalog-label-bar',
@@ -40,6 +41,7 @@ const NO_FACETS: CatalogLabelFacets = {
     styleUrl: './catalog-label-bar.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        MatDivider,
         MatIcon,
         MatMenuModule,
         MenuItemRadioCheckDirective,
@@ -53,8 +55,6 @@ export class CatalogLabelBarComponent {
     private readonly translate = inject(TranslateService);
     private readonly languageChange = toSignal(this.translate.onLangChange);
 
-    protected readonly notStated = LANGUAGE_NOT_STATED;
-    protected readonly onWheel = scrollChipBar;
     protected readonly facets = computed(() =>
         this.labels?.enabled() ? this.labels.facets() : NO_FACETS
     );
@@ -62,49 +62,53 @@ export class CatalogLabelBarComponent {
         () => this.labels?.language() ?? null
     );
     protected readonly quality = computed(() => this.labels?.quality() ?? null);
-    /** One answer for every title is no choice. */
-    protected readonly visible = computed(() => {
-        const { languages, notStated, qualities } = this.facets();
-        return (
-            languages.length > 0 &&
-            languages.length + Number(notStated > 0) + qualities.length > 1
-        );
-    });
-    protected readonly names = computed(() => {
+    /** A "DE | Action" category is all German: nothing to choose there. */
+    protected readonly hasLanguageChoice = computed(
+        () => this.languages().length > 1
+    );
+    protected readonly hasQualityChoice = computed(
+        () => this.facets().qualities.length > 0
+    );
+    protected readonly nameOf = computed(() => {
         this.languageChange();
-        return createCatalogLanguageNames(
+        const names = createCatalogLanguageNames(
             this.translate.currentLang || 'en',
             (key) => this.translate.instant(key)
         );
+        const notStated = this.translate.instant('PORTALS.LABELS.NOT_STATED');
+        return (key: string): string =>
+            key === LANGUAGE_NOT_STATED ? notStated : names(key);
     });
-    /** The viewer's languages in their order, and the chosen other one. */
-    protected readonly chips = computed(() => {
+    /** The viewer's languages in their order. */
+    private readonly own = computed(() => {
         const { languages } = this.facets();
-        const own = this.labels?.ownLanguages() ?? [];
-        const chosen = this.language();
-        return (own.includes(chosen ?? '') ? own : own.concat(chosen ?? ''))
+        return (this.labels?.ownLanguages() ?? [])
             .map((code) => languages.find(({ key }) => key === code))
             .filter((facet) => facet !== undefined);
     });
-    protected readonly others = computed(() => {
-        const shown = this.chips();
-        return this.facets().languages.filter(
-            (facet) => !shown.includes(facet)
-        );
+    protected readonly ownCount = computed(() => this.own().length);
+    /** The viewer's own first, "Not stated" last. */
+    protected readonly languages = computed(() => {
+        const own = this.own();
+        const { languages, notStated } = this.facets();
+        return [
+            ...own,
+            ...languages.filter((facet) => !own.includes(facet)),
+            ...(notStated > 0
+                ? [{ key: LANGUAGE_NOT_STATED, count: notStated }]
+                : []),
+        ];
     });
 
     protected setLanguage(language: string | null): void {
-        // Choosing the selected language again shows every item
-        this.labels?.setLanguage(
-            language === this.language() ? null : language
-        );
+        this.labels?.setLanguage(language);
     }
 
-    protected setQuality(quality: CatalogQuality): void {
-        this.labels?.setQuality(quality === this.quality() ? null : quality);
+    protected setQuality(quality: CatalogQuality | null): void {
+        this.labels?.setQuality(quality);
     }
 
     protected onKeydown(event: KeyboardEvent): void {
-        moveChipFocus(event, this.host.nativeElement, '.label-chip');
+        moveChipFocus(event, this.host.nativeElement, '.label-button');
     }
 }
