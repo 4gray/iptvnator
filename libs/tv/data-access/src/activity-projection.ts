@@ -1,3 +1,4 @@
+import { libraryCredentialKey } from './cloudflare-access-session';
 import { createRandomId } from '@iptvnator/shared/interfaces';
 import {
     activityAddressKey,
@@ -104,7 +105,8 @@ export function sameActivityView(current: UserData, started: UserData) {
         userDataOwner(current) === userDataOwner(started) &&
         current.activityReadConsent!.generation ===
             started.activityReadConsent?.generation &&
-        current.library?.token === started.library?.token &&
+        libraryCredentialKey(current.library) ===
+            libraryCredentialKey(started.library) &&
         current.library?.instanceId === started.library?.instanceId &&
         current.library?.url === started.library?.url &&
         userDataScope(current) === userDataScope(started)
@@ -116,7 +118,10 @@ export function sameActivitySource(data: UserData, source: Source) {
             s.id === source.id &&
             s.libraryId === source.libraryId &&
             sameLibrarySource(s, source) &&
-            s.password === source.password
+            s.password === source.password &&
+            s.userAgent === source.userAgent &&
+            s.referrer === source.referrer &&
+            s.origin === source.origin
     );
 }
 

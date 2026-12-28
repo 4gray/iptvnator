@@ -2,7 +2,7 @@ import { webOsDeviceServiceUri } from './device-service';
 import { hasLunaBus, lunaCall, type LunaReply } from './luna';
 import { needsNativePairing } from './native-pairing';
 
-async function readNativeLibraryReply(
+export async function readNativeLibraryReply(
     value: unknown,
     signal: AbortSignal,
     method: 'libraryReply' | 'secureReply' = 'libraryReply'

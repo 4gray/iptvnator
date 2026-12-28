@@ -1,3 +1,4 @@
+import { CloudflarePairingDialog } from './cloudflare-pairing-dialog';
 import { BrowsingSettings } from './browsing-settings';
 import { TvDialog, TvSelect } from '@iptvnator/tv/ui';
 import { phonePairingAvailable } from '@iptvnator/tv/util';
@@ -6,6 +7,8 @@ import type { TvModel } from './use-tv';
 import { DevicePairingDialog } from './device-pairing-dialog';
 import { ServerHistorySettings } from './server-history-settings';
 import { ServerActivitySettings } from './server-activity-settings';
+
+declare const __TV_SERVER_CLIENT_ENABLED__: boolean;
 
 export function LibrarySettings({ tv }: { tv: TvModel }) {
     if (tv.namedProfile)
@@ -75,6 +78,7 @@ function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
                 >
                     Connect library
                 </button>
+                <CloudflarePairingControl tv={tv} url={url} />
                 <PairWithPhone
                     disabled={!url.trim() || tv.library.busy || !!tv.playing}
                     pair={() => setPairing(url)}
@@ -132,6 +136,35 @@ function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
                 </>
             ) : null}
         </section>
+    );
+}
+
+function CloudflarePairingControl({ tv, url }: { tv: TvModel; url: string }) {
+    const [cloudflare, setCloudflare] = useState<string>();
+    if (
+        typeof __TV_SERVER_CLIENT_ENABLED__ === 'undefined' ||
+        !__TV_SERVER_CLIENT_ENABLED__
+    )
+        return null;
+    return (
+        <>
+            <button
+                type="button"
+                class="primary"
+                data-focus="library:cloudflare"
+                disabled={!url.trim() || tv.library.busy || !!tv.playing}
+                onClick={() => setCloudflare(url)}
+            >
+                Cloudflare sign-in (QR code)
+            </button>
+            {cloudflare && (
+                <CloudflarePairingDialog
+                    url={cloudflare}
+                    close={() => setCloudflare(undefined)}
+                    connect={tv.library.connectAccess}
+                />
+            )}
+        </>
     );
 }
 

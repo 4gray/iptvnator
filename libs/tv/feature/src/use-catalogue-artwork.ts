@@ -1,3 +1,4 @@
+import { libraryCredentialKey } from '@iptvnator/tv/data-access';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     catalogueArtwork,
@@ -22,7 +23,7 @@ export function useCatalogueArtwork(tv: TvModel, items: Media[]) {
             sources.some((s) => s.id === item.sourceId)
     );
     const key = JSON.stringify([
-        [data.library?.url, data.library?.token, data.library?.instanceId],
+        [data.library?.url, libraryCredentialKey(data.library), data.library?.instanceId],
         data.favoritesMode,
         data.favoritesConsent,
         data.historyReadConsent,
@@ -48,8 +49,8 @@ export function useCatalogueArtwork(tv: TvModel, items: Media[]) {
         if (!data.library || !targets.length || tv.fullscreen || !tv.ownsView())
             return;
         const abort = new AbortController();
-        const { url, token, instanceId } = data.library;
-        const library = new ServerCatalogueLibrary(url, token, instanceId);
+        const { url, token, instanceId, access } = data.library;
+        const library = new ServerCatalogueLibrary(url, token, instanceId, access);
         const owns = () =>
             !abort.signal.aborted && tv.ownsView() && latest.current === key;
         const run = async () => {

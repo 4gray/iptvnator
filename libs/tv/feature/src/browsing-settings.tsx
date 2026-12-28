@@ -1,4 +1,5 @@
 import {
+    libraryCredentialKey,
     ServerCatalogueLibrary,
     verifyCatalogueSource,
     sameLibrarySource,
@@ -21,9 +22,7 @@ export function BrowsingSettings({ tv }: { tv: TvModel }) {
     const [mode, setMode] = useState(persisted);
     const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState(false);
-    useEffect(() => {
-        setMode(persisted);
-    }, [sourceId, persisted]);
+    useEffect(() => setMode(persisted), [sourceId, persisted]);
     const library = tv.data.library;
     const available = useServerCatalogueAvailability(library, source);
     const save = async (event: SubmitEvent) => {
@@ -37,7 +36,8 @@ export function BrowsingSettings({ tv }: { tv: TvModel }) {
                     new ServerCatalogueLibrary(
                         library.url,
                         library.token,
-                        library.instanceId
+                        library.instanceId,
+                        library.access
                     ),
                     source,
                     new AbortController().signal
@@ -52,7 +52,8 @@ export function BrowsingSettings({ tv }: { tv: TvModel }) {
                     current.password !== source.password ||
                     data.library?.instanceId !== library?.instanceId ||
                     data.library?.url !== library?.url ||
-                    data.library?.token !== library?.token
+                    libraryCredentialKey(data.library) !==
+                        libraryCredentialKey(library)
                 )
                     return data;
                 applied = true;
@@ -170,7 +171,8 @@ function useServerCatalogueAvailability(
             const client = new ServerCatalogueLibrary(
                 library.url,
                 library.token,
-                library.instanceId
+                library.instanceId,
+                library.access
             );
             void verifyCatalogueSource(client, source, abort.signal).then(
                 () => {
@@ -180,6 +182,11 @@ function useServerCatalogueAvailability(
             );
         }
         return () => abort.abort();
-    }, [library?.url, library?.token, library?.instanceId, source]);
+    }, [
+        library?.url,
+        libraryCredentialKey(library),
+        library?.instanceId,
+        source,
+    ]);
     return available;
 }

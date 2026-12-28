@@ -91,7 +91,8 @@ export function createBrowsingProvider(
             new ServerCatalogueLibrary(
                 settings.url,
                 settings.token,
-                settings.instanceId
+                settings.instanceId,
+                settings.access
             )
     );
 }
@@ -151,3 +152,6 @@ export {
     createFreshStateDatabase,
     freshClientStateDatabase,
 } from './fresh-client-state-db';
+
+export { authorizeTv, TvPairingExpiredError } from './cloudflare-tv-enrollment';
+export { accessFor, libraryCredentialKey, subscribeAccessRenewal, validateAccess } from './cloudflare-access-session';
