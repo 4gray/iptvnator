@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { installImeGuard } from '@iptvnator/tv/ui';
+import { installImeGuard, installRemote, pointerMoved } from '@iptvnator/tv/ui';
 import { browser } from './dom';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -196,5 +196,173 @@ test('IME guard leaves range, checkbox and button inputs editable-free', (t) => 
         );
         control.remove();
     }
+    remove();
+});
+
+test('hover leaves an actively edited search focused, but ordinary pointer focus and explicit clicks still work', async (t) => {
+    const dom = browser(t);
+    const document = dom.window.document;
+    const input = document.querySelector('input');
+    assert.ok(input);
+    input.type = 'search';
+    const button = document.querySelector('button');
+    assert.ok(button);
+    const label = document.createElement('span');
+    button.append(label);
+    const remove = installImeGuard();
+    const hover = () => {
+        const event = new dom.window.MouseEvent('mousemove', { bubbles: true });
+        Object.defineProperty(event, 'movementX', { value: 5 });
+        label.dispatchEvent(event);
+    };
+    document.addEventListener('mousemove', pointerMoved);
+    input.focus();
+    hover();
+    assert.equal(
+        document.activeElement,
+        button,
+        'read-only navigation remains intact'
+    );
+    input.focus();
+    input.click();
+    assert.equal(input.readOnly, false);
+    input.value = `école d'été, Québec « test »`;
+    hover();
+    await tick();
+    assert.equal(
+        document.activeElement,
+        input,
+        'hover must not dismiss the keyboard'
+    );
+    assert.equal(input.readOnly, false, 'hover must not relock the search');
+    assert.equal(input.value, `école d'été, Québec « test »`);
+    let clicks = 0;
+    button.addEventListener('click', () => clicks++);
+    button.focus(); // native click focus in a browser
+    button.click();
+    await tick();
+    assert.equal(clicks, 1, 'intentional outside click still executes');
+    assert.equal(document.activeElement, button);
+    assert.equal(
+        input.readOnly,
+        true,
+        'deliberate departure still closes editing'
+    );
+    remove();
+});
+
+test('native IME composition owns navigation and printable legacy key collisions while editing', (t) => {
+    const dom = browser(t);
+    const input = dom.window.document.querySelector('input');
+    assert.ok(input);
+    let backs = 0;
+    let actions = 0;
+    const remove = installImeGuard();
+    const removeRemote = installRemote(
+        () => backs++,
+        () => false,
+        () => actions++
+    );
+    input.focus();
+    input.click();
+    for (const options of [
+        { key: 'ArrowDown', keyCode: 40, isComposing: true },
+        { key: 'Escape', keyCode: 27, isComposing: true },
+        { key: 'Escape', keyCode: 461, isComposing: true, repeat: true },
+        { key: 'é', keyCode: 461 },
+        { key: 'à', keyCode: 415 },
+        { key: 'œ', keyCode: 40 },
+        { key: ' ', keyCode: 32 },
+        { key: 'Process', keyCode: 229 },
+    ]) {
+        const event = new dom.window.KeyboardEvent('keydown', {
+            ...options,
+            bubbles: true,
+            cancelable: true,
+        });
+        input.dispatchEvent(event);
+        assert.equal(event.defaultPrevented, false, options.key);
+        assert.equal(dom.window.document.activeElement, input);
+    }
+    // Chromium 53 can omit isComposing; composition events still identify it.
+    input.dispatchEvent(
+        new dom.window.CompositionEvent('compositionstart', {
+            bubbles: true,
+        })
+    );
+    const legacyArrow = () => {
+        const event = new dom.window.KeyboardEvent('keydown', {
+            key: 'ArrowDown',
+            keyCode: 40,
+            bubbles: true,
+            cancelable: true,
+        });
+        input.dispatchEvent(event);
+        return event.defaultPrevented;
+    };
+    assert.equal(legacyArrow(), false);
+    input.dispatchEvent(
+        new dom.window.CompositionEvent('compositionend', {
+            bubbles: true,
+        })
+    );
+    assert.equal(legacyArrow(), true, 'D-pad resumes after composition ends');
+    assert.equal(backs, 0);
+    assert.equal(actions, 0);
+    const back = new dom.window.KeyboardEvent('keydown', {
+        key: 'Unidentified',
+        keyCode: 461,
+        bubbles: true,
+        cancelable: true,
+    });
+    input.dispatchEvent(back);
+    assert.equal(
+        back.defaultPrevented,
+        true,
+        'deliberate physical remote Back remains available'
+    );
+    assert.equal(backs, 1);
+    removeRemote();
+    remove();
+});
+
+test('legacy printable codes and French AltGr still unlock without consuming native input', async (t) => {
+    const dom = browser(t);
+    const input = dom.window.document.querySelector('input');
+    assert.ok(input);
+    const remove = installImeGuard();
+    for (const options of [
+        { key: 'é' },
+        { key: 'ç' },
+        { key: 'ù' },
+        { key: ' ' },
+        { key: "'" },
+        { key: '"' },
+        { key: '@', altKey: true, ctrlKey: true },
+        { key: 'Unidentified', keyCode: 186 },
+        { key: '', keyCode: 65 },
+    ]) {
+        input.focus();
+        assert.equal(input.readOnly, true);
+        const event = new dom.window.KeyboardEvent('keydown', {
+            ...options,
+            bubbles: true,
+            cancelable: true,
+        });
+        input.dispatchEvent(event);
+        assert.equal(input.readOnly, false, JSON.stringify(options));
+        assert.equal(event.defaultPrevented, false);
+        input.blur();
+        await tick();
+    }
+    input.focus();
+    input.dispatchEvent(
+        new dom.window.CompositionEvent('compositionstart', { bubbles: true })
+    );
+    assert.equal(
+        input.readOnly,
+        false,
+        'IME may start composition without a keydown'
+    );
     remove();
 });

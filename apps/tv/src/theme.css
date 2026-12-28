@@ -1065,6 +1065,16 @@ main.live-page {
     display: flex;
     align-items: center;
 }
+.channel-search {
+    display: block;
+    min-width: 0;
+    width: 100%;
+}
+.channel-search input {
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+}
 .channel-pane-header button {
     width: 100%;
     overflow: hidden;
@@ -1691,4 +1701,41 @@ main.live-page {
     background: var(--tv-surface);
     padding: 18px 24px;
     margin-bottom: 24px;
+}
+
+/* Use a block wrapper and custom search affordance on old TV WebKit, rather
+ * than relying on native search-field decoration or nested flex sizing. */
+label.tv-search-field {
+    display: block;
+    position: relative;
+    min-width: 0;
+}
+.tv-search-field input[type='search'] {
+    display: block;
+    width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+    padding-left: 52px;
+}
+.tv-search-field .tv-search-icon {
+    position: absolute;
+    top: 50%;
+    left: 16px;
+    transform: translateY(-50%);
+    color: var(--tv-text);
+    pointer-events: none;
+}
+.tv-search-field input:focus + .tv-search-icon {
+    color: var(--tv-on-focus);
+}
+.catalogue-page .catalog-filters label.catalog-search {
+    flex: 0 1 33%;
+    width: 33%;
+    min-width: 180px;
+}
+@media (max-width: 900px) {
+    .catalogue-page .catalog-filters label.catalog-search {
+        min-width: 0;
+        flex: 0 0 calc(50% - 6px);
+    }
 }
