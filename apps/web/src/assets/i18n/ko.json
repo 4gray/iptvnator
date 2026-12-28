@@ -406,6 +406,7 @@
         }
     },
     "SETTINGS": {
+        "ANDROID_SCAN_TV_QR": "TV QR 코드 스캔",
         "PORTAL_CONNECTIONS": "소스 연결",
         "PORTAL_CONNECTIVITY_GUARD": "사용할 수 없는 소스에 대한 요청 일시 중지",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "연결 오류가 반복되면 새 Xtream 및 Stalker 요청을 30초 동안 중지합니다. 소스를 간헐적으로 사용할 수 없다면 이 옵션을 꺼 보세요. 저장 후 재시작 없이 적용됩니다.",
@@ -3037,6 +3038,14 @@
         "REMOTE_TESTING": "보호된 원격 경로 테스트 중…",
         "REMOTE_PROTECTED": "Cloudflare Access가 예상대로 응답했습니다. 보호된 엔드포인트에 연결할 수 있지만 이 테스트에서는 로그인한 기기의 액세스는 확인하지 않습니다.",
         "REMOTE_UNVERIFIED": "보호된 원격 경로를 확인할 수 없습니다. 터널과 Access 설정을 확인하세요.",
+        "REVOKE_ALL": "페어링된 모든 기기의 권한 취소",
+        "REVOKE_ALL_CONFIRM": "모든 연결 모드의 페어링된 기기 권한을 취소하고 대기 중인 초대를 모두 취소하시겠습니까? 모든 기기를 다시 페어링해야 합니다. 라이브러리와 현재 서버 설정은 그대로 유지됩니다.",
+        "ALL_DEVICES_REVOKED": "페어링된 모든 기기의 권한과 대기 중인 초대가 취소되었습니다.",
+        "RESET_SETUP": "연결 설정 초기화",
+        "RESET_SETUP_DESCRIPTION": "라이브러리를 삭제하지 않고 서버를 중지하고 모든 기기의 권한을 취소하며 저장된 연결 설정을 제거합니다.",
+        "RESET_SETUP_CONFIRM": "호스팅을 중지하고 모든 페어링된 기기 및 초대를 취소하며 저장된 네트워크 설정, 로컬 액세스 코드, 브라우저 페어링 승인 암호 및 커넥터 토큰을 삭제하시겠습니까? 모든 기기를 다시 페어링해야 합니다. 소스, 프로필 및 PIN, 카테고리 환경설정, 즐겨찾기, 시청 기록, 재생 진행 상황, 서버 ID 및 Cloudflare 계정은 유지됩니다.",
+        "SETUP_RESET": "연결 설정이 초기화되었습니다. 라이브러리는 변경되지 않았습니다.",
+        "SETUP_RESET_FAILED": "연결 설정을 초기화할 수 없습니다. 서버 상태를 확인하고 다시 시도하세요.",
         "MODE": "서버 모드",
         "TUNNEL": "Cloudflare Tunnel",
         "PC_ONLY": "이 컴퓨터에서만 사용",

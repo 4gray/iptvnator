@@ -9,6 +9,8 @@
         "!/pair-device",
         "!/approve-device",
         "!/approve-device/**",
+        "!/approve-tv",
+        "!/api/v1/device-pairing/tv-oauth/callback",
         "!/cdn-cgi",
         "!/cdn-cgi/**",
         "!/.well-known",

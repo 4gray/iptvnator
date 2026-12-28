@@ -406,6 +406,7 @@
         }
     },
     "SETTINGS": {
+        "ANDROID_SCAN_TV_QR": "掃描電視 QR 碼",
         "PORTAL_CONNECTIONS": "來源連線",
         "PORTAL_CONNECTIVITY_GUARD": "暫停向無法使用的來源傳送請求",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "連線連續失敗後，暫停新的 Xtream 和 Stalker 請求 30 秒。如果來源間歇性無法使用，請嘗試關閉此選項。儲存後生效，無需重新啟動。",
@@ -3037,6 +3038,14 @@
         "REMOTE_TESTING": "正在測試受保護的遠端路由…",
         "REMOTE_PROTECTED": "Cloudflare Access 已如預期回應。可以存取受保護的端點；此測試不會驗證已登入裝置的存取權限。",
         "REMOTE_UNVERIFIED": "無法驗證受保護的遠端路由。請檢查通道及 Access 設定。",
+        "REVOKE_ALL": "撤銷所有已配對的裝置",
+        "REVOKE_ALL_CONFIRM": "是否撤銷所有連線模式下已配對的裝置，並取消所有待處理的邀請？所有裝置都必須重新配對。您的媒體庫及目前的伺服器設定將保持不變。",
+        "ALL_DEVICES_REVOKED": "所有已配對的裝置與待處理的邀請均已撤銷。",
+        "RESET_SETUP": "重設連線設定",
+        "RESET_SETUP_DESCRIPTION": "停止伺服器、撤銷所有裝置的存取權限，並移除已儲存的連線設定，但不刪除媒體庫。",
+        "RESET_SETUP_CONFIRM": "是否停止伺服器代管、撤銷所有已配對的裝置及邀請，並清除已儲存的網路設定、本機存取碼、瀏覽器配對核准密碼及連接器權杖？所有裝置都必須重新配對。來源、個人設定檔及其 PIN 碼、分類偏好設定、最愛、觀看記錄、播放進度、伺服器識別及 Cloudflare 帳戶都會保留。",
+        "SETUP_RESET": "連線設定已重設。您的媒體庫未變更。",
+        "SETUP_RESET_FAILED": "無法完成連線重設。請確認伺服器狀態並重試。",
         "MODE": "伺服器模式",
         "TUNNEL": "Cloudflare 隧道",
         "PC_ONLY": "僅此計算機",

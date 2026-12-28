@@ -804,4 +804,32 @@ describe('existing strict HTTPS tunnel compatibility', () => {
             routes: [{ origin, team: 'team', audience }],
         });
     });
+    it('discards a delayed tunnel credential even if its transport ignores cancellation', async () => {
+        const f = fixture();
+        await select(f);
+        const previous = f.req.getMockImplementation();
+        if (!previous) throw new Error('Missing request fixture');
+        let release!: (value: unknown) => void;
+        let tokenRequested!: () => void;
+        const reachedToken = new Promise<void>((resolve) => {
+            tokenRequested = resolve;
+        });
+        f.req.mockImplementation(async (args) => {
+            if (args.includes('token')) {
+                tokenRequested();
+                return new Promise((resolve) => {
+                    release = resolve;
+                });
+            }
+            return previous(args);
+        });
+        const pending = f.broker.command({ action: 'connect', origin });
+        await reachedToken;
+        const cancelled = f.broker.cancel();
+        release(secret);
+        await pending;
+        await expect(cancelled).resolves.toMatchObject({ stage: 'cancelled' });
+        expect(f.connect).not.toHaveBeenCalled();
+        expect(f.cli.dispose).toHaveBeenCalledTimes(1);
+    });
 });

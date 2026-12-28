@@ -406,6 +406,7 @@
         }
     },
     "SETTINGS": {
+        "ANDROID_SCAN_TV_QR": "QR-code van tv scannen",
         "PORTAL_CONNECTIONS": "Bronverbindingen",
         "PORTAL_CONNECTIVITY_GUARD": "Verzoeken aan onbereikbare bronnen pauzeren",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Pauzeer nieuwe Xtream- en Stalker-verzoeken 30 seconden na herhaalde verbindingsfouten. Probeer dit uit te schakelen als een bron af en toe onbereikbaar is. Geldt na opslaan, zonder herstart.",
@@ -3037,6 +3038,14 @@
         "REMOTE_TESTING": "Beveiligde externe route testen…",
         "REMOTE_PROTECTED": "Cloudflare Access heeft zoals verwacht gereageerd. Het beveiligde eindpunt is bereikbaar; deze test controleert niet de toegang van aangemelde apparaten.",
         "REMOTE_UNVERIFIED": "De beveiligde externe route kon niet worden geverifieerd. Controleer de tunnel- en Access-configuratie.",
+        "REVOKE_ALL": "Alle gekoppelde apparaten intrekken",
+        "REVOKE_ALL_CONFIRM": "Alle gekoppelde apparaten in alle verbindingsmodi intrekken en alle openstaande uitnodigingen annuleren? Elk apparaat moet opnieuw worden gekoppeld. Je bibliotheek en huidige serverconfiguratie blijven intact.",
+        "ALL_DEVICES_REVOKED": "Alle gekoppelde apparaten en openstaande uitnodigingen zijn ingetrokken.",
+        "RESET_SETUP": "Verbindingsinstellingen resetten",
+        "RESET_SETUP_DESCRIPTION": "Stop de server, trek alle apparaten in en verwijder opgeslagen verbindingsinstellingen zonder je bibliotheek te wissen.",
+        "RESET_SETUP_CONFIRM": "Hosting stoppen, alle gekoppelde apparaten en uitnodigingen intrekken en opgeslagen netwerkinstellingen, lokale toegangscode, wachtwoord voor goedkeuring van browserkoppeling en connectortoken wissen? Elk apparaat moet opnieuw worden gekoppeld. Bronnen, profielen en hun pincodes, categorievoorkeuren, favorieten, kijkgeschiedenis, afspeelvoortgang, serveridentiteit en het Cloudflare-account blijven behouden.",
+        "SETUP_RESET": "Verbindingsinstellingen gereset. Je bibliotheek is ongewijzigd.",
+        "SETUP_RESET_FAILED": "De verbinding kon niet worden gereset. Controleer de serverstatus en probeer het opnieuw.",
         "MODE": "Servermodus",
         "TUNNEL": "Cloudflare Tunnel",
         "PC_ONLY": "Alleen deze computer",

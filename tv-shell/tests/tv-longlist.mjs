@@ -81,21 +81,45 @@ f = await focused();
 const onVideo = /^video/.test(f || '');
 check(onVideo, 'picture reachable with Right: ' + f);
 if (onVideo) {
-    // Left returns to the playing channel. Touch rows put Favorite in More actions.
+    // Left returns to the playing channel. On this touch-capable shell the
+    // row's Favorite action is in More Actions, not a second inline button.
     const back = await key('ArrowLeft', 1, 300);
     const onPlaying = await page.evaluate(() => !!document.activeElement?.closest('.channel-list-item.active'));
     check(/channel-content/.test(back || '') && onPlaying, 'Left from the live picture returns to the playing channel: ' + back);
+    const row = page.locator('.channel-list-item.active');
+    const toggle = row.locator('.favorite-button[aria-pressed]');
+    const menuButton = row.locator('.context-menu-button[aria-haspopup="menu"]');
+    const menuFavorite = page.getByTestId('channel-toggle-favorite');
+    const focusedMenuFavorite = () => menuFavorite.evaluate((el) => el === document.activeElement);
     await key('ArrowRight', 1, 300);
-    const actions = page.locator('.channel-list-item.active .context-menu-button');
-    await expect(actions).toBeFocused();
+    await expect(menuButton).toBeFocused();
+    const originalFavorite = await toggle.getAttribute('aria-pressed');
+    check(originalFavorite === 'false' || originalFavorite === 'true', 'the playing channel exposes its Favorite state');
+    async function toggleFavoriteWithRemote() {
+        await key('Enter', 1, 300);
+        await expect(menuFavorite).toBeVisible();
+        for (let i = 0; i < 8 && !(await focusedMenuFavorite()); i++) await key('ArrowDown');
+        await expect(menuFavorite).toBeFocused();
+        await key('Enter', 1, 300);
+        await expect(menuFavorite).not.toBeVisible();
+        await expect(menuButton).toBeFocused();
+    }
+    await toggleFavoriteWithRemote();
+    await expect(toggle).toHaveAttribute('aria-pressed', originalFavorite === 'true' ? 'false' : 'true');
+    await toggleFavoriteWithRemote();
+    await expect(toggle).toHaveAttribute('aria-pressed', originalFavorite);
+    check(await toggle.getAttribute('aria-pressed') === originalFavorite &&
+        await menuButton.evaluate((el) => el === document.activeElement),
+        'Right and OK reach the Favorite action in the menu, toggle it, and restore both state and row focus');
     await key('Enter');
-    const favorite = page.getByTestId('channel-toggle-favorite');
-    await expect(favorite).toBeFocused();
-    await expect(favorite).toBeEnabled();
+    await expect(menuFavorite).toBeVisible();
+    for (let i = 0; i < 8 && !(await focusedMenuFavorite()); i++) await key('ArrowDown');
+    await expect(menuFavorite).toBeFocused();
+    await expect(menuFavorite).toBeEnabled();
     await key('Escape');
-    // Focus returns before the closing menu releases the D-pad.
-    await expect(favorite).toHaveCount(0);
-    await expect(actions).toBeFocused();
+    // Closing the menu also restores D-pad focus without toggling Favorite.
+    await expect(menuFavorite).toHaveCount(0);
+    await expect(menuButton).toBeFocused();
     const again = await key('ArrowRight', 1, 300);
     check(/^video/.test(again || ''), 'Right from the row actions reaches the picture: ' + again);
 }

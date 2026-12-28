@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.widget.Toast;
+import android.net.Uri;
 
 import com.google.zxing.integration.android.IntentIntegrator;
 import com.google.zxing.integration.android.IntentResult;
@@ -57,6 +58,7 @@ final class LibraryQrScanner {
         scanning = false;
         String contents = scan.getContents();
         if (contents == null) return true;
+        if (tryCloudflareTv(contents)) return true;
         PairingLink invite = PairingLink.scannedInvite(contents);
         if (invite != null) {
             pairing.confirmInvite(invite);
@@ -92,6 +94,108 @@ final class LibraryQrScanner {
             } catch (Exception e) { activity.runOnUiThread(() -> scanMessage(attempt, origin, scanError(e))); }
         }, "tv-approval-details").start();
         return true;
+    }
+
+    boolean openTvPairingLink(String contents) {
+        cancel();
+        pairing.cancel();
+        return tryCloudflareTv(contents);
+    }
+
+    private boolean tryCloudflareTv(String contents) {
+        Uri link = Uri.parse(contents);
+        if (!"/approve-tv".equals(link.getEncodedPath())) return false;
+        String origin = prefs.hostedOrigin();
+        if (!origin.startsWith("https://") || !HostedOrigin.sameOrigin(origin, contents)
+            || link.getUserInfo() != null || link.getEncodedQuery() != null
+            || link.getEncodedFragment() == null || contents.length() > 8192) {
+            scanMessage(R.string.scan_tv_invalid);
+            return true;
+        }
+
+        String state = link.getEncodedFragment();
+        if (!PairingLink.opaqueId(state)) {
+            scanMessage(R.string.scan_tv_invalid);
+            return true;
+        }
+        HostedAccessSession session = HostedAccessSession.load(activity, origin);
+        if (session == null) { scanMessage(R.string.scan_tv_unpaired); return true; }
+        long attempt = scanAttempts.begin();
+        new Thread(() -> {
+            try {
+                Uri authorization = Uri.parse(session.tvOAuthRequest(state).getString("authorize"));
+                if (!validTvAuthorization(origin, state, authorization)
+                    || !session.acceptsTvAuthorization(authorization.toString())) {
+                    activity.runOnUiThread(() -> scanMessage(attempt, origin, R.string.scan_tv_invalid));
+                    return;
+                }
+                activity.runOnUiThread(() -> {
+                    if (scanActive(attempt, origin))
+                        confirmCloudflareTv(attempt, session, state, authorization);
+                });
+            } catch (Exception e) {
+                activity.runOnUiThread(() -> scanMessage(attempt, origin, scanError(e)));
+            }
+        }, "tv-approval-request").start();
+        return true;
+    }
+
+    private static boolean validTvAuthorization(String origin, String state, Uri authorization) {
+        String host = authorization.getHost();
+        String callback = origin + "/api/v1/device-pairing/tv-oauth/callback";
+        boolean team = host != null && host.matches("[a-z0-9-]+[.]cloudflareaccess[.]com")
+            && authorization.getPort() == -1;
+        return "https".equals(authorization.getScheme()) && authorization.getUserInfo() == null
+            && authorization.getFragment() == null
+            && (team || HostedOrigin.sameOrigin(origin, authorization.toString()))
+            && hasQueryValue(authorization, "state", state)
+            && hasQueryValue(authorization, "resource", origin)
+            && (hasQueryValue(authorization, "redirect_uri", callback)
+                || hasQueryValue(authorization, "redirect_uri", TvOAuthCompletion.CALLBACK))
+            && hasQueryValue(authorization, "response_type", "code")
+            && hasQueryValue(authorization, "code_challenge_method", "S256");
+    }
+
+    private void confirmCloudflareTv(long attempt, HostedAccessSession session, String state, Uri authorization) {
+        scanDialog = new AlertDialog.Builder(activity).setTitle(R.string.scan_tv_approve)
+            .setMessage(activity.getString(R.string.scan_tv_confirm_host, session.origin))
+            .setPositiveButton(R.string.scan_tv_approve, (dialog, button) ->
+                new Thread(() -> approveCloudflareTv(attempt, session, state, authorization),
+                    "cloudflare-tv-approval").start())
+            .setNegativeButton(R.string.external_prompt_cancel, null).show();
+    }
+
+    private static boolean hasQueryValue(Uri uri, String key, String value) {
+        return uri.getQueryParameters(key).size() == 1
+            && value.equals(uri.getQueryParameter(key));
+    }
+
+    static Uri tvBrowserUri(String origin, Uri authorization) {
+        String path = authorization.getEncodedPath();
+        if (HostedOrigin.sameOrigin(origin, authorization.toString()) && path != null
+            && !path.startsWith("/cdn-cgi/") && !path.startsWith("/.well-known/")
+            && authorization.getQueryParameter("ngsw-bypass") == null)
+            return authorization.buildUpon().appendQueryParameter("ngsw-bypass", "true").build();
+        return authorization;
+    }
+
+    private void approveCloudflareTv(long attempt, HostedAccessSession session, String state, Uri authorization) {
+        try {
+            if (!scanActive(attempt, session.origin)) return;
+            session.approveTvOAuth(state);
+            if (TvOAuthCompletion.CALLBACK.equals(authorization.getQueryParameter("redirect_uri")))
+                TvOAuthCompletion.remember(activity, session, state);
+            activity.runOnUiThread(() -> {
+                if (!scanActive(attempt, session.origin)) return;
+                try {
+                    activity.startActivity(new Intent(Intent.ACTION_VIEW, tvBrowserUri(session.origin, authorization)));
+                } catch (ActivityNotFoundException e) {
+                    scanMessage(attempt, session.origin, R.string.scan_tv_failed);
+                }
+            });
+        } catch (Exception e) {
+            activity.runOnUiThread(() -> scanMessage(attempt, session.origin, scanError(e)));
+        }
     }
 
     private void approveTv(long attempt, String origin, String instance, String claim) {

@@ -126,7 +126,7 @@ export class HostedServerViewState {
             !!this.status().availableAddresses?.includes(this.lanShareAddress())
     );
     readonly canSubmit = computed(() => {
-        if (this.busy()) return false;
+        if (this.busy() || this.status().error === 'reset') return false;
         if (this.mode() === 'lan') return true;
         if (!this.origin().trim()) return false;
         if (this.mode() === 'https')

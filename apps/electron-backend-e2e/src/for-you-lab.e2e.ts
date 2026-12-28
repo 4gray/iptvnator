@@ -37,21 +37,30 @@ async function favoriteMovie(page: Page, category: string, title: string) {
     await page.getByRole('link', { name: 'Movies', exact: true }).click();
     await clickCategoryByNameExact(page, category);
     await clickGridListCardByTitle(page, title);
-    // The hero re-renders when the TMDB answer lands, so a click can be lost.
+    // A previous title's hero can remain mounted during navigation. Its
+    // Remove button is not proof that the newly selected title was favorited.
+    const detail = page.locator('app-portal-detail-shell').filter({
+        has: page.getByRole('heading', { name: title, exact: true, level: 1 }),
+    });
+    const add = detail.getByRole('button', {
+        name: 'Add to favorites',
+        exact: true,
+    });
+    const remove = detail.getByRole('button', {
+        name: 'Remove from favorites',
+        exact: true,
+    });
+    let clicked = false;
+    // The hero can also re-render when the TMDB answer arrives, so retry a
+    // lost click, but never accept Remove until we actually clicked Add.
     await expect(async () => {
-        const add = page.getByRole('button', {
-            name: 'Add to favorites',
-            exact: true,
-        });
-        if (await add.isVisible()) {
+        await expect(detail).toBeVisible({ timeout: 2_000 });
+        if (!clicked || (await add.isVisible())) {
+            await expect(add).toBeVisible({ timeout: 2_000 });
             await add.click();
+            clicked = true;
         }
-        await expect(
-            page.getByRole('button', {
-                name: 'Remove from favorites',
-                exact: true,
-            })
-        ).toBeVisible({ timeout: 2_000 });
+        await expect(remove).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 20_000 });
 }
 
