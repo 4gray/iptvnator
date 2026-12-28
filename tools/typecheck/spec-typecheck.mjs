@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { markCacheReady, prepareCache } from './spec-typecheck-cache.mjs';
 
 const SPEC_TSCONFIG = 'tsconfig.spec.json';
 const SEARCH_ROOTS = ['apps', 'libs', 'tools'];
@@ -227,7 +228,7 @@ export function parseArgs(argv, env) {
     return { concurrency, filters };
 }
 
-function runTsc(workspaceRoot, config) {
+function runTsc(workspaceRoot, config, buildInfo) {
     return new Promise((resolve, reject) => {
         const tscBin = path.join(
             workspaceRoot,
@@ -238,7 +239,17 @@ function runTsc(workspaceRoot, config) {
         );
         const child = spawn(
             process.execPath,
-            [tscBin, '-p', config, '--noEmit', '--pretty', 'false'],
+            [
+                tscBin,
+                '-p',
+                config,
+                '--noEmit',
+                '--pretty',
+                'false',
+                ...(buildInfo
+                    ? ['--incremental', '--tsBuildInfoFile', buildInfo]
+                    : []),
+            ],
             { cwd: workspaceRoot, stdio: ['ignore', 'pipe', 'pipe'] }
         );
         let output = '';
@@ -284,10 +295,32 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
     );
 
     const startedAt = Date.now();
+    let cache;
+    try {
+        cache = await prepareCache(env, configs);
+    } catch {
+        /* optional cache; all specs run cold */
+    }
+    let cacheAllSucceeded = Boolean(cache);
     const results = await runAll(
         configs.map((config) => ({
             name: config,
-            run: () => runTsc(workspaceRoot, config),
+            run: async () => {
+                if (!cache) return runTsc(workspaceRoot, config);
+                try {
+                    const outcome = await runTsc(
+                        workspaceRoot,
+                        config,
+                        cache.file(config)
+                    );
+                    if (outcome.status === 0 && outcome.errorCount === 0)
+                        return outcome;
+                } catch {
+                    /* cold retry below */
+                }
+                cacheAllSucceeded = false;
+                return runTsc(workspaceRoot, config);
+            },
         })),
         {
             concurrency,
@@ -308,6 +341,16 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
         }
     );
 
+    if (
+        cacheAllSucceeded &&
+        results.every((result) => result.errorCount === 0)
+    ) {
+        try {
+            await markCacheReady(env);
+        } catch {
+            /* optional cache */
+        }
+    }
     console.log('');
     console.log(formatSummary(results, Date.now() - startedAt));
     return results.some((result) => result.errorCount > 0) ? 1 : 0;

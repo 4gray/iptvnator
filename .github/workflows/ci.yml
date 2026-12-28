@@ -644,6 +644,7 @@ jobs:
             # suite. The allowlist lives in a unit-tested script; anything it
             # does not know runs everything, and so does a master run.
             - name: Typecheck Jest spec programs
+              if: vars.IPTVNATOR_SPEC_TYPECHECK_CACHE != 'true'
               run: pnpm run typecheck:spec:test && pnpm run typecheck:spec
 
             - name: Decide unit coverage scope
@@ -691,6 +692,8 @@ jobs:
             # it; pull requests restore it and never write, so a PR cannot plant
             # an entry that a later master run would read.
             - name: Restore Jest transform cache
+              id: restore-jest-cache
+              continue-on-error: true
               if: steps.scope.outputs.run == 'true' && github.event_name != 'push'
               uses: actions/cache/restore@v6
               with:
@@ -704,11 +707,22 @@ jobs:
             # If local recovery itself fails, all tests still run cold below.
             - name: Expand restored Jest transform cache
               id: expand-jest-cache
-              if: steps.scope.outputs.run == 'true' && github.event_name != 'push'
+              if: steps.scope.outputs.run == 'true' && github.event_name != 'push' && steps.restore-jest-cache.outcome == 'success'
               continue-on-error: true
               env:
                   JEST_CACHE_DIRECTORY: ${{ runner.temp }}/jest-cache
               run: node tools/coverage/compact-jest-cache.mjs expand
+
+            # Default off. Every spec runs even when restore, attestation or
+            # the coverage scope declines incremental compiler state.
+            - name: Typecheck Jest spec programs (optional compiler cache)
+              if: vars.IPTVNATOR_SPEC_TYPECHECK_CACHE == 'true'
+              env:
+                  IPTVNATOR_SPEC_TYPECHECK_CACHE: 'true'
+                  SPEC_CACHE_DIRECTORY: ${{ runner.temp }}/jest-cache
+                  SPEC_CACHE_SCOPE: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'push' || (steps.restore-jest-cache.outcome == 'success' && steps.expand-jest-cache.outcome == 'success')) }}
+                  SPEC_CACHE_MATCHED_KEY: ${{ steps.restore-jest-cache.outputs.cache-matched-key }}
+              run: pnpm run typecheck:spec:test && pnpm run typecheck:spec
 
             - name: Run Tier A unit coverage suite
               id: unit-coverage
@@ -722,7 +736,7 @@ jobs:
               env:
                   CI: true
                   NX_TASKS_RUNNER_DYNAMIC_OUTPUT: false
-                  JEST_CACHE_DIRECTORY: ${{ steps.expand-jest-cache.outcome == 'failure' && format('{0}/jest-cache-cold-fallback', runner.temp) || format('{0}/jest-cache', runner.temp) }}
+                  JEST_CACHE_DIRECTORY: ${{ (steps.restore-jest-cache.outcome == 'failure' || steps.expand-jest-cache.outcome == 'failure') && format('{0}/jest-cache-cold-fallback', runner.temp) || format('{0}/jest-cache', runner.temp) }}
 
             - name: Validate coverage tooling (suite skipped)
               if: steps.scope.outputs.run != 'true'
@@ -737,6 +751,7 @@ jobs:
               id: compact-jest-cache
               if: >-
                   steps.scope.outputs.run == 'true' &&
+                  steps.restore-jest-cache.outcome != 'failure' &&
                   steps.expand-jest-cache.outcome != 'failure' &&
                   ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') ||
                   (github.event_name == 'push' && github.ref == 'refs/heads/master'))
@@ -745,10 +760,20 @@ jobs:
                   JEST_CACHE_DIRECTORY: ${{ runner.temp }}/jest-cache
               run: node tools/coverage/compact-jest-cache.mjs compact
 
+            - name: Bound and attest optional compiler state
+              id: bound-spec-cache
+              if: steps.compact-jest-cache.outcome == 'success'
+              continue-on-error: true
+              env:
+                  IPTVNATOR_SPEC_TYPECHECK_CACHE: ${{ vars.IPTVNATOR_SPEC_TYPECHECK_CACHE }}
+                  SPEC_CACHE_DIRECTORY: ${{ runner.temp }}/jest-cache
+              run: node tools/typecheck/spec-typecheck-cache.mjs --finalize
+
             - name: Save Jest transform cache
               if: >-
                   steps.scope.outputs.run == 'true' &&
                   steps.compact-jest-cache.outcome == 'success' &&
+                  steps.bound-spec-cache.outcome == 'success' &&
                   ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') ||
                   (github.event_name == 'push' && github.ref == 'refs/heads/master'))
               uses: actions/cache/save@v6
