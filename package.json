@@ -227,6 +227,7 @@
         "saxes": "6.0.0",
         "shaka-player": "5.3.9",
         "shell-path": "3.1.0",
+        "socks": "^2.8.3",
         "socks-proxy-agent": "^8.0.5",
         "video.js": "8.24.2",
         "videojs-contrib-quality-levels": "4.1.0",

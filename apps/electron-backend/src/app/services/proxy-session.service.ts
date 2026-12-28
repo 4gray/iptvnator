@@ -9,6 +9,7 @@ import {
     readProxyConfigError,
     readResolvedProxy,
 } from './proxy-config';
+import { getPlayerProxyUrl } from './proxy-bridge.service';
 
 /**
  * Applies the manual proxy to the renderer (issue #153): the HTML5 player,
@@ -38,15 +39,22 @@ function toSessionProxyConfig(
     }
 
     // Manual. Chromium is given the proxy host without credentials: HTTP/HTTPS
-    // proxy authentication is answered by the `login` handler below, and
-    // Chromium cannot authenticate SOCKS5 at all (issue #153, point 3 — the
-    // local bridge that fixes SOCKS auth for the renderer and the players is a
-    // later PR).
+    // proxy authentication is answered by the `login` handler below. Chromium
+    // cannot authenticate SOCKS5 at all, so a SOCKS upstream with a username is
+    // routed through the local bridge, which authenticates it (issue #153,
+    // point 3). The players (external and embedded mpv/VLC) always use the
+    // bridge; see `proxy-bridge.service.ts`.
     const url = new URL(config.url as string);
+    const bridgeUrl = getPlayerProxyUrl();
+    if (url.protocol.startsWith('socks') && config.username && bridgeUrl) {
+        const bridgeBypass = (config.bypass ?? []).join(',');
+        return {
+            proxyRules: bridgeUrl,
+            ...(bridgeBypass ? { proxyBypassRules: bridgeBypass } : {}),
+        };
+    }
     // Scheme-qualify every rule: a bare `host` makes Chromium treat an HTTPS
-    // proxy as plain HTTP and lose TLS to the proxy (issue #153, point 5). The
-    // players (external and embedded mpv/VLC) still need their own `http-proxy`
-    // wiring in a FOLLOW-UP players PR (issue #153, point 4).
+    // proxy as plain HTTP and lose TLS to the proxy (issue #153, point 5).
     const rules = url.protocol.startsWith('socks')
         ? `socks5://${url.host}`
         : url.protocol === 'https:'

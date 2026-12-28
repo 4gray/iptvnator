@@ -217,6 +217,8 @@ export function buildFreshMpvArgs(
     options: {
         /** Reused instances idle forever; one-off launches exit at the end. */
         keepAlive?: boolean;
+        /** The local proxy bridge URL, when a manual proxy is active. */
+        proxyUrl?: string;
         userAgent?: string;
         referer?: string;
         headerArgument?: string;
@@ -229,6 +231,7 @@ export function buildFreshMpvArgs(
 ): string[] {
     const {
         keepAlive = false,
+        proxyUrl,
         userAgent,
         referer,
         headerArgument,
@@ -245,6 +248,7 @@ export function buildFreshMpvArgs(
               ]
             : []),
         '--ytdl=no',
+        ...(proxyUrl ? [`--http-proxy=${proxyUrl}`] : []),
         ...(mpvArgumentsSetForceWindow(customArguments)
             ? []
             : [MPV_FORCE_WINDOW_ARGUMENT]),

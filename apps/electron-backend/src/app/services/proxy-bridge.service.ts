@@ -1,0 +1,278 @@
+import { createServer, request as httpRequest, type Server } from 'node:http';
+import { connect as netConnect, type Socket } from 'node:net';
+import { connect as tlsConnect } from 'node:tls';
+import { URL } from 'node:url';
+import type { ResolvedProxy } from '@iptvnator/shared/interfaces';
+import { SocksClient } from 'socks';
+import { readProxyMode, readResolvedProxy } from './proxy-config';
+import { createProxyAgentFactory, proxyAppliesToUrl } from '../util/proxy-agent';
+
+/**
+ * A local HTTP proxy that the media players point at so their traffic reaches
+ * the manual upstream proxy (issue #153, point 3 and point 4). The external
+ * players (mpv, VLC) and the embedded libmpv take a single `http-proxy`
+ * setting, so they cannot speak SOCKS, cannot authenticate SOCKS5 and would
+ * expose a proxy password on their command line. This bridge removes all
+ * three limits: it listens without credentials on loopback, and chains each
+ * tunnel to the configured upstream — SOCKS or HTTP(S), with the password held
+ * in this process and never passed to a player.
+ *
+ * It binds to `127.0.0.1` only, so nothing off the machine can reach it, and
+ * it carries no authentication of its own for the same reason the renderer's
+ * blocked-proxy rule trusts loopback: any local process already runs as the
+ * user. The upstream, its credentials and the bypass list are read fresh from
+ * `proxy-config` on every connection, so a proxy change applies at once and a
+ * stale password is never reused.
+ */
+
+/** Loopback host for the listener; players connect here with no credentials. */
+const BRIDGE_HOST = '127.0.0.1';
+
+/** How long the chain to the upstream may take before the tunnel is abandoned. */
+const UPSTREAM_CONNECT_TIMEOUT_MS = 20000;
+
+let server: Server | null = null;
+let listeningPort: number | null = null;
+
+/** Whether the manual proxy is active and a player should use the bridge. */
+function manualProxyActive(): boolean {
+    return readProxyMode() === 'manual' && readResolvedProxy() !== null;
+}
+
+/**
+ * The URL a player's `http-proxy` is pointed at, or `null` when no manual proxy
+ * is active or the bridge is not listening.
+ */
+export function getPlayerProxyUrl(): string | null {
+    if (listeningPort === null || !manualProxyActive()) return null;
+    return `http://${BRIDGE_HOST}:${listeningPort}`;
+}
+
+/** The port the bridge listens on, for tests and diagnostics. */
+export function getProxyBridgePort(): number | null {
+    return listeningPort;
+}
+
+/** `true` when a bypass entry covers the target, so it is reached directly. */
+function targetIsBypassed(proxy: ResolvedProxy, host: string, port: number): boolean {
+    // `proxyAppliesToUrl` returns false when a bypass entry matches. The scheme
+    // is irrelevant to host/port matching; `https` keeps the default port 443
+    // out of the way of an explicit port.
+    try {
+        return !proxyAppliesToUrl(proxy, new URL(`https://${host}:${port}`));
+    } catch {
+        return false;
+    }
+}
+
+/** Parse `host:port` from a CONNECT target, defaulting the port to 443. */
+function parseConnectTarget(target: string): { host: string; port: number } {
+    const lastColon = target.lastIndexOf(':');
+    if (lastColon === -1) return { host: target, port: 443 };
+    const host = target.slice(0, lastColon).replace(/^\[|\]$/g, '');
+    const port = Number(target.slice(lastColon + 1));
+    return { host, port: Number.isFinite(port) ? port : 443 };
+}
+
+/** Open a raw TCP tunnel to `host:port` through a SOCKS upstream. */
+async function tunnelViaSocks(
+    proxy: ResolvedProxy,
+    host: string,
+    port: number
+): Promise<Socket> {
+    const url = new URL(proxy.url);
+    const info = await SocksClient.createConnection({
+        proxy: {
+            host: url.hostname.replace(/^\[|\]$/g, ''),
+            port: Number(url.port) || 1080,
+            type: 5,
+            ...(proxy.username ? { userId: proxy.username } : {}),
+            ...(proxy.password ? { password: proxy.password } : {}),
+        },
+        command: 'connect',
+        destination: { host, port },
+        timeout: UPSTREAM_CONNECT_TIMEOUT_MS,
+    });
+    return info.socket as Socket;
+}
+
+/** Open a raw TCP tunnel to `host:port` through an HTTP(S) upstream via CONNECT. */
+function tunnelViaHttp(
+    proxy: ResolvedProxy,
+    host: string,
+    port: number
+): Promise<Socket> {
+    const url = new URL(proxy.url);
+    const proxyHost = url.hostname.replace(/^\[|\]$/g, '');
+    const proxyPort = Number(url.port) || (url.protocol === 'https:' ? 443 : 80);
+    const target = `${host}:${port}`;
+    const headers = [`CONNECT ${target} HTTP/1.1`, `Host: ${target}`];
+    if (proxy.username) {
+        const credentials = Buffer.from(
+            `${proxy.username}:${proxy.password ?? ''}`
+        ).toString('base64');
+        headers.push(`Proxy-Authorization: Basic ${credentials}`);
+    }
+    const connectRequest = `${headers.join('\r\n')}\r\n\r\n`;
+
+    const isTls = url.protocol === 'https:';
+    return new Promise<Socket>((resolve, reject) => {
+        const upstream: Socket = isTls
+            ? tlsConnect({ host: proxyHost, port: proxyPort, servername: proxyHost })
+            : netConnect({ host: proxyHost, port: proxyPort });
+
+        const timer = setTimeout(() => {
+            upstream.destroy();
+            reject(new Error('Upstream proxy CONNECT timed out'));
+        }, UPSTREAM_CONNECT_TIMEOUT_MS);
+        timer.unref?.();
+
+        const fail = (error: Error) => {
+            clearTimeout(timer);
+            upstream.destroy();
+            reject(error);
+        };
+
+        upstream.once('error', fail);
+        // net.Socket signals readiness with `connect`; a TLS socket with
+        // `secureConnect`. Only then may the CONNECT request be written.
+        upstream.once(isTls ? 'secureConnect' : 'connect', () =>
+            upstream.write(connectRequest)
+        );
+
+        let banner = '';
+        const onData = (chunk: Buffer) => {
+            banner += chunk.toString('latin1');
+            const headerEnd = banner.indexOf('\r\n\r\n');
+            if (headerEnd === -1) return;
+            upstream.removeListener('data', onData);
+            upstream.removeListener('error', fail);
+            clearTimeout(timer);
+            const statusLine = banner.slice(0, banner.indexOf('\r\n'));
+            const status = Number(statusLine.split(' ')[1]);
+            if (status !== 200) {
+                upstream.destroy();
+                reject(new Error(`Upstream proxy refused CONNECT: ${statusLine}`));
+                return;
+            }
+            // CONNECT replies carry no body, so no buffered payload is lost.
+            resolve(upstream as unknown as Socket);
+        };
+        upstream.on('data', onData);
+    });
+}
+
+/** Open a raw TCP tunnel to `host:port` through the upstream, or directly if bypassed. */
+async function openTunnel(
+    proxy: ResolvedProxy,
+    host: string,
+    port: number
+): Promise<Socket> {
+    if (targetIsBypassed(proxy, host, port)) {
+        return netConnect({ host, port });
+    }
+    return new URL(proxy.url).protocol.startsWith('socks')
+        ? tunnelViaSocks(proxy, host, port)
+        : tunnelViaHttp(proxy, host, port);
+}
+
+/** Start the bridge if a manual proxy is active and it is not already running. */
+export async function ensureProxyBridge(): Promise<void> {
+    if (!manualProxyActive()) {
+        stopProxyBridge();
+        return;
+    }
+    if (server) return;
+
+    const bridge = createServer((clientRequest, clientResponse) => {
+        // A plain-HTTP (absolute-form) request: forward it through the upstream.
+        // The request layer's own agent factory handles SOCKS, HTTP(S) and the
+        // credentials, so plain HTTP reuses it rather than re-implementing it.
+        const proxy = readResolvedProxy();
+        if (!proxy || !clientRequest.url) {
+            clientResponse.writeHead(502).end();
+            return;
+        }
+        let targetUrl: URL;
+        try {
+            targetUrl = new URL(clientRequest.url);
+        } catch {
+            clientResponse.writeHead(400).end();
+            return;
+        }
+        const direct = targetIsBypassed(
+            proxy,
+            targetUrl.hostname,
+            Number(targetUrl.port) || 80
+        );
+        const agent = direct
+            ? undefined
+            : createProxyAgentFactory(proxy).createHttpAgent?.();
+        const upstream = httpRequest(
+            clientRequest.url,
+            {
+                method: clientRequest.method,
+                headers: clientRequest.headers,
+                ...(agent ? { agent } : {}),
+            },
+            (upstreamResponse) => {
+                clientResponse.writeHead(
+                    upstreamResponse.statusCode ?? 502,
+                    upstreamResponse.headers
+                );
+                upstreamResponse.pipe(clientResponse);
+            }
+        );
+        upstream.on('error', () => {
+            if (!clientResponse.headersSent) clientResponse.writeHead(502);
+            clientResponse.end();
+        });
+        clientRequest.pipe(upstream);
+    });
+
+    // A CONNECT (the players' route for https streams): open a raw tunnel to the
+    // target through the upstream and splice the two sockets together.
+    bridge.on('connect', (req, clientSocket, head) => {
+        const proxy = readResolvedProxy();
+        if (!proxy || !req.url) {
+            clientSocket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n');
+            return;
+        }
+        const { host, port } = parseConnectTarget(req.url);
+        openTunnel(proxy, host, port).then(
+            (upstream) => {
+                clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+                if (head.length) upstream.write(head);
+                upstream.pipe(clientSocket);
+                clientSocket.pipe(upstream);
+                const drop = () => {
+                    upstream.destroy();
+                    clientSocket.destroy();
+                };
+                upstream.on('error', drop);
+                clientSocket.on('error', drop);
+            },
+            () => clientSocket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n')
+        );
+    });
+
+    await new Promise<void>((resolve, reject) => {
+        bridge.once('error', reject);
+        bridge.listen(0, BRIDGE_HOST, () => {
+            bridge.removeListener('error', reject);
+            const address = bridge.address();
+            listeningPort =
+                address && typeof address === 'object' ? address.port : null;
+            server = bridge;
+            resolve();
+        });
+    });
+}
+
+/** Stop the bridge and forget its port. In-flight tunnels are dropped. */
+export function stopProxyBridge(): void {
+    if (!server) return;
+    server.close();
+    server = null;
+    listeningPort = null;
+}

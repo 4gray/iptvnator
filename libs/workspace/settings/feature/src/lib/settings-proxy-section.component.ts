@@ -26,8 +26,6 @@ import { SettingsProxyFacade } from './settings-proxy.facade';
 /** A manual proxy URL: http(s) or socks, `scheme://host[:port]`. */
 const PROXY_URL_PATTERN = /^(https?|socks|socks5|socks5h):\/\/[^\s/]+$/i;
 
-/** A SOCKS proxy URL (socks/socks5/socks5h), for the in-app-auth warning. */
-const SOCKS_URL_PATTERN = /^socks(5h?)?:\/\//i;
 
 @Component({
     selector: 'app-settings-proxy-section',
@@ -131,19 +129,6 @@ export class SettingsProxySectionComponent implements OnInit {
      * cleared-but-untouched field must stay `undefined` (issue #153, point 8c).
      */
     private readonly passwordDirty = signal(false);
-
-    /**
-     * A SOCKS proxy with a username set: the in-app player (Chromium) cannot
-     * authenticate SOCKS5 yet, so warn without blocking the save (issue #153,
-     * point 3 — a later PR adds a local bridge; playlist/EPG requests already
-     * use the credentials through the main-process agent).
-     */
-    protected readonly socksAuthWarning = computed(
-        () =>
-            this.isManual() &&
-            this.username().trim().length > 0 &&
-            SOCKS_URL_PATTERN.test(this.url().trim())
-    );
 
     /**
      * Whether the saved settings are in the form. Until then the fields and

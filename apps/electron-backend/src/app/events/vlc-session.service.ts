@@ -10,6 +10,7 @@ import {
     VLC_REUSE_INSTANCE,
     store,
 } from '../services/store.service';
+import { getPlayerProxyUrl } from '../services/proxy-bridge.service';
 import {
     buildExternalPlayerSpawnSpec,
     buildPlayerArgsWithCustomArguments,
@@ -339,6 +340,12 @@ export async function openVlcPlayer({
                 // Keep TCP control without VLC's separate DOS console.
                 args.push('--rc-quiet');
             }
+        }
+
+        const playerProxyUrl = getPlayerProxyUrl();
+        if (playerProxyUrl) {
+            // VLC takes host:port, not a URL; the bridge is credential-free.
+            args.push(`--http-proxy=${new URL(playerProxyUrl).host}`);
         }
 
         if (startTime) {
