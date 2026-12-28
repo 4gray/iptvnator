@@ -87,6 +87,11 @@ export type BackupFavoriteRestorer = (
     entry: PlaylistBackupEntry
 ) => Promise<void>;
 
+/** Restoring onto an existing playlist replaces its channels: a refresh. */
+function replacedChannelsDate(existing: Playlist | null): Partial<Playlist> {
+    return existing ? { updateDate: Date.now() } : {};
+}
+
 @Injectable({
     providedIn: 'root',
 })
@@ -1073,6 +1078,7 @@ export class PlaylistBackupService {
                 ? { origin: entry.source.origin }
                 : { origin: undefined }),
             filePath: undefined,
+            ...replacedChannelsDate(existing),
         };
     }
 

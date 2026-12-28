@@ -1,3 +1,4 @@
+import { detectTvPlatform } from '@iptvnator/tv/util';
 import { BackendRequestError } from './backend';
 import { webOsDeviceServiceUri } from './device-service';
 import { lunaCall, type LunaReply } from './luna';
@@ -10,11 +11,19 @@ export function needsNativePairing(): boolean {
             ? undefined
             : (window as Window & {
                   __IPTVNATOR_LEGACY_FETCH__?: boolean;
+                  PalmSystem?: object;
+                  webOSSystem?: object;
+                  tizen?: object;
               });
     return (
         !!host &&
         host.__IPTVNATOR_LEGACY_FETCH__ === true &&
-        host.location.protocol === 'file:'
+        host.location.protocol === 'file:' &&
+        !host.tizen &&
+        (!!host.PalmSystem ||
+            !!host.webOSSystem ||
+            detectTvPlatform(host.navigator?.userAgent ?? '', false) ===
+                'webos')
     );
 }
 

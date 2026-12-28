@@ -10,18 +10,21 @@ import {
     verifyReleaseAssets,
 } from './verify-draft-release.mjs';
 
-/** The asset list of a complete matrix build (v0.23.0 shape plus the webOS IPK). */
+/** The expected asset list for a complete stable release. */
 function completeAssets(version) {
     return [
         `iptvnator-${version}-linux-amd64.deb`,
         `iptvnator-${version}-linux-amd64.snap`,
         `iptvnator-${version}-linux-arm64.AppImage`,
+        `iptvnator-${version}-linux-arm64.AppImage.zsync`,
         `iptvnator-${version}-linux-arm64.deb`,
         `iptvnator-${version}-linux-armhf.snap`,
         `iptvnator-${version}-linux-armv7l.AppImage`,
+        `iptvnator-${version}-linux-armv7l.AppImage.zsync`,
         `iptvnator-${version}-linux-armv7l.deb`,
         `iptvnator-${version}-linux-x64.pacman`,
         `iptvnator-${version}-linux-x86_64.AppImage`,
+        `iptvnator-${version}-linux-x86_64.AppImage.zsync`,
         `iptvnator-${version}-linux-x86_64.flatpak`,
         `iptvnator-${version}-linux-x86_64.rpm`,
         `iptvnator-${version}-mac-arm64.dmg`,
@@ -79,7 +82,7 @@ function io(overrides = {}) {
 }
 
 describe('verifyReleaseAssets', () => {
-    it('accepts the complete real-world asset set with no extras', () => {
+    it('accepts the complete stable asset set with no extras', () => {
         const { missing, extras } = verifyReleaseAssets(
             completeAssets('0.24.0'),
             '0.24.0'
@@ -108,6 +111,21 @@ describe('verifyReleaseAssets', () => {
             'Snap (iptvnator-0.24.0-linux-amd64.snap)',
             'Snap (iptvnator-0.24.0-linux-armhf.snap)',
         ]);
+    });
+
+    it('requires a matching zsync file for each AppImage', () => {
+        for (const arch of ['x86_64', 'arm64', 'armv7l']) {
+            const expected = `iptvnator-0.24.0-linux-${arch}.AppImage.zsync`;
+            const stale = `iptvnator-0.23.0-linux-${arch}.AppImage.zsync`;
+            const assets = completeAssets('0.24.0').map((name) =>
+                name === expected ? stale : name
+            );
+
+            assert.deepEqual(verifyReleaseAssets(assets, '0.24.0'), {
+                missing: [`AppImage zsync (${expected})`],
+                extras: [stale],
+            });
+        }
     });
 
     it('rejects assets from a different version', () => {
@@ -199,7 +217,7 @@ describe('runVerification', () => {
         assert.match(result.lines[0], /Draft release v0\.24\.0 found\./);
         assert.match(
             result.lines.at(-2),
-            /All 28 required assets present \(28 attached\)\./
+            /All 31 required assets present \(31 attached\)\./
         );
         assert.match(result.lines.at(-1), /publish the release manually/);
     });
@@ -342,7 +360,7 @@ describe('runVerification', () => {
         // pre-publication gate must not pass after publication.
         assert.equal(result.exitCode, 1);
         assert.match(result.lines[0], /already published/);
-        assert.match(result.lines.at(-1), /All 28 required assets present/);
+        assert.match(result.lines.at(-1), /All 31 required assets present/);
         assert.ok(
             !result.lines.some((line) => /publish the release manually/.test(line))
         );

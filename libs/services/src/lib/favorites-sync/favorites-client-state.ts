@@ -3,6 +3,7 @@ import {
     parseFavoriteSnapshot,
     type FavoriteLocalRecord,
     type FavoriteSnapshot,
+    type FavoriteState,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 
 export function keepFavoriteImport(
@@ -45,6 +46,21 @@ export function localFavoriteRecord(
         base: current?.base ?? emptyFavoriteState(),
         pending: current?.pending ?? [],
     };
+}
+
+/** The record after a server listing: queued intents keep their visible state. */
+export function mirroredFavoriteRecord(
+    current: FavoriteLocalRecord | null,
+    server: FavoriteState
+): FavoriteLocalRecord {
+    if (current && current.base.revision > server.revision) return current;
+    return current?.pending.length
+        ? {
+              ...current,
+              base: server,
+              ...(current.conflict ? { conflict: server } : {}),
+          }
+        : { ...current, state: server, base: server, pending: [] };
 }
 
 /** Resolve against the newest known server copy, including retained conflicts. */

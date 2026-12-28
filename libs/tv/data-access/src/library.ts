@@ -35,7 +35,7 @@ import { validatedProfileList } from './validated-profile-list';
 import { HistoryRefusal, preserveRefusal } from './history-scope-refusal';
 import { librarySource, sourceDocument } from './library-sources';
 
-export { LibraryError } from './library-error';
+export { LibraryError, isTransientLibraryError } from './library-error';
 type LibraryInit = RequestInit & {
     readEtag?: (v: string | null) => void;
     requireCatalogueFence?: boolean;

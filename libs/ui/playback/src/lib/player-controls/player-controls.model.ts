@@ -95,6 +95,8 @@ export interface PlayerTimelineSegment {
     endSeconds: number;
     /** Shown in the hover label as `Title · 12:40`; null for a plain gap. */
     title: string | null;
+    /** A chapter of the file (a scene), as opposed to a programme. */
+    chapter?: true;
 }
 
 /**

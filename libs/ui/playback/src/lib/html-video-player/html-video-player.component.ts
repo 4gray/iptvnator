@@ -63,6 +63,7 @@ import {
     HtmlVideoPlayerControlsBridge,
     type HtmlVideoControlsSource,
 } from './html-video-player-controls.bridge';
+import { isFiniteWebSource } from '../web-video-support/finite-source';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import { injectWebVideoControls } from '../player-controls/web-video-picture.connect';
 
@@ -434,6 +435,11 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             timeline: () => this.archive.active(),
             resumeAt: (seconds, seekElement) =>
                 this.archive.resumeAt(seconds, seekElement),
+            isFiniteSource: () =>
+                isFiniteWebSource(
+                    this.controlsSource,
+                    this.videoPlayer.nativeElement
+                ),
             emitPlaybackIssue: (issue) => this.playbackIssue.emit(issue),
             emitTimeUpdate: (value) => this.timeUpdate.emit(value),
             emitPlaybackEnded: () => this.playbackEnded.emit(),

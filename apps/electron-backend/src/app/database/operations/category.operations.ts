@@ -110,11 +110,17 @@ function recoverRawCategoryIds(
                 (!row.rawCategoryId || row.rawCategoryId === witness.raw)
                     ? witness.raw
                     : '';
-            if (raw !== row.rawCategoryId)
-                tx.update(schema.categories)
-                    .set({ rawCategoryId: raw })
-                    .where(eq(schema.categories.id, row.id))
-                    .run();
+            if (raw === row.rawCategoryId) continue;
+            tx.update(schema.categories)
+                .set({ rawCategoryId: raw })
+                .where(eq(schema.categories.id, row.id))
+                .run();
+            // A changed category-only witness must not re-authorize retained
+            // media from a prior import or a previously collapsed alias.
+            tx.update(schema.content)
+                .set({ rawCategoryId: null })
+                .where(eq(schema.content.categoryId, row.id))
+                .run();
         }
     });
 }
@@ -149,7 +155,7 @@ function normalizeXtreamCategories(
                 name: category.category_name,
                 type,
                 xtreamId,
-                rawCategoryId: rawIds.get(xtreamId)?.raw ?? '',
+                rawCategoryId: rawIds.get(xtreamId)?.raw ?? null,
                 hidden: hiddenSet.has(xtreamId),
                 locked: lockedSet.has(xtreamId),
             },

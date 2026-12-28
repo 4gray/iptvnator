@@ -55,6 +55,7 @@ describe('playlist save as text', () => {
         serverUrl: 'https://portal.example.test',
         username: 'synthetic-user',
         password: 'synthetic-pass',
+        importDate: '2026-01-02T03:04:05.000Z',
         lastUsage: '2026-01-02T03:04:05.000Z',
     });
     const text = (playlist: Record<string, unknown>) =>
@@ -95,6 +96,14 @@ describe('playlist save as text', () => {
         );
     }
 
+    function setCreationDate(sqlite: Database.Database, createdAt: string) {
+        expect(
+            sqlite
+                .prepare('UPDATE playlists SET date_created = ?')
+                .run(createdAt).changes
+        ).toBe(1);
+    }
+
     beforeEach(() => {
         jest.spyOn(console, 'log').mockImplementation(() => undefined);
     });
@@ -120,17 +129,41 @@ describe('playlist save as text', () => {
                 upsertAppPlaylistWrite(asText.db, structuredClone(text(make())))
             ).resolves.toEqual({ success: true });
 
+            // Simulate independent inserts straddling the SQLite clock's
+            // one-second boundary, without relying on the runner wall clock.
+            setCreationDate(asObject.sqlite, '2026-01-02 03:04:06');
+            setCreationDate(asText.sqlite, '2026-01-02 03:04:07');
             const rows = stored(asText.sqlite);
             expect(rows['playlists']).toHaveLength(1);
             expect(rows['playlist_payloads']).toHaveLength(
                 make === m3u ? 1 : 0
             );
             expect(rows).toEqual(stored(asObject.sqlite));
-            expect(await getAppPlaylist(asText.db, make()._id)).toEqual(
+            const restored = await getAppPlaylist(asText.db, make()._id);
+            expect(restored).toEqual(
                 await getAppPlaylist(asObject.db, make()._id)
             );
+            expect(restored?.importDate).toBe(make().importDate);
         }
     );
+
+    it('uses each database creation date for a portal with no supplied import date', async () => {
+        const portal = { ...xtream(), importDate: undefined };
+        for (const [payload, createdAt] of [
+            [portal, '2026-01-02 03:04:06'],
+            [text(portal), '2026-01-02 03:04:07'],
+        ] as const) {
+            const { sqlite, db } = open();
+            await expect(upsertAppPlaylistWrite(db, payload)).resolves.toEqual({
+                success: true,
+            });
+            setCreationDate(sqlite, createdAt);
+            expect(await getAppPlaylist(db, portal._id)).toMatchObject({
+                importDate: createdAt,
+                title: portal.title,
+            });
+        }
+    });
 
     it('replaces a stored playlist like an object save does', async () => {
         const asObject = open();
