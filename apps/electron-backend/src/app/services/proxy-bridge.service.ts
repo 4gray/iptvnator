@@ -34,6 +34,19 @@ const UPSTREAM_CONNECT_TIMEOUT_MS = 20000;
 let server: Server | null = null;
 let listeningPort: number | null = null;
 
+/**
+ * Teardown callbacks for every live tunnel and forwarded request. Closing the
+ * listener with `server.close()` stops new connections but leaves established
+ * ones running, so each connection registers a callback here and the bridge
+ * destroys them all when it stops.
+ */
+const activeConnections = new Set<() => void>();
+
+/** Wrap a bare IPv6 address in brackets for use in a URL or `host:port` authority. */
+function hostForUrl(host: string): string {
+    return host.includes(':') ? `[${host}]` : host;
+}
+
 /** Whether the manual proxy is active and a player should use the bridge. */
 function manualProxyActive(): boolean {
     return readProxyMode() === 'manual' && readResolvedProxy() !== null;
@@ -59,7 +72,7 @@ function targetIsBypassed(proxy: ResolvedProxy, host: string, port: number): boo
     // is irrelevant to host/port matching; `https` keeps the default port 443
     // out of the way of an explicit port.
     try {
-        return !proxyAppliesToUrl(proxy, new URL(`https://${host}:${port}`));
+        return !proxyAppliesToUrl(proxy, new URL(`https://${hostForUrl(host)}:${port}`));
     } catch {
         return false;
     }
@@ -105,7 +118,7 @@ function tunnelViaHttp(
     const url = new URL(proxy.url);
     const proxyHost = url.hostname.replace(/^\[|\]$/g, '');
     const proxyPort = Number(url.port) || (url.protocol === 'https:' ? 443 : 80);
-    const target = `${host}:${port}`;
+    const target = `${hostForUrl(host)}:${port}`;
     const headers = [`CONNECT ${target} HTTP/1.1`, `Host: ${target}`];
     if (proxy.username) {
         const credentials = Buffer.from(
@@ -200,9 +213,17 @@ export async function ensureProxyBridge(): Promise<void> {
             clientResponse.writeHead(400).end();
             return;
         }
+        // `httpRequest` throws synchronously on a non-HTTP scheme (an absolute
+        // `https:` URL yields `ERR_INVALID_PROTOCOL`), which the later `error`
+        // listener cannot catch. Players reach https streams through CONNECT, so
+        // refuse anything but plain HTTP here instead of letting it throw.
+        if (targetUrl.protocol !== 'http:') {
+            clientResponse.writeHead(400).end();
+            return;
+        }
         const direct = targetIsBypassed(
             proxy,
-            targetUrl.hostname,
+            targetUrl.hostname.replace(/^\[|\]$/g, ''),
             Number(targetUrl.port) || 80
         );
         const agent = direct
@@ -223,10 +244,20 @@ export async function ensureProxyBridge(): Promise<void> {
                 upstreamResponse.pipe(clientResponse);
             }
         );
+        // Destroy the outbound request when the player disconnects or the bridge
+        // stops, so an abandoned stream does not keep the upstream connection and
+        // the provider's connection slot occupied.
+        const drop = () => {
+            activeConnections.delete(drop);
+            if (!upstream.destroyed) upstream.destroy();
+        };
+        activeConnections.add(drop);
         upstream.on('error', () => {
             if (!clientResponse.headersSent) clientResponse.writeHead(502);
             clientResponse.end();
         });
+        upstream.on('close', drop);
+        clientResponse.on('close', drop);
         clientRequest.pipe(upstream);
     });
 
@@ -246,11 +277,15 @@ export async function ensureProxyBridge(): Promise<void> {
                 upstream.pipe(clientSocket);
                 clientSocket.pipe(upstream);
                 const drop = () => {
+                    activeConnections.delete(drop);
                     upstream.destroy();
                     clientSocket.destroy();
                 };
+                activeConnections.add(drop);
                 upstream.on('error', drop);
                 clientSocket.on('error', drop);
+                upstream.on('close', drop);
+                clientSocket.on('close', drop);
             },
             () => clientSocket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n')
         );
@@ -269,10 +304,14 @@ export async function ensureProxyBridge(): Promise<void> {
     });
 }
 
-/** Stop the bridge and forget its port. In-flight tunnels are dropped. */
+/** Stop the bridge and forget its port. In-flight tunnels are destroyed. */
 export function stopProxyBridge(): void {
     if (!server) return;
     server.close();
+    // `server.close()` only refuses new connections; destroy the established
+    // tunnels and forwarded requests so none keeps using the old proxy.
+    for (const drop of [...activeConnections]) drop();
+    activeConnections.clear();
     server = null;
     listeningPort = null;
 }

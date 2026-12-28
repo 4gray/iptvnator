@@ -287,4 +287,31 @@ describe('proxy bridge', () => {
         target.close();
         upstream.close();
     });
+
+    it('refuses a non-HTTP absolute request instead of throwing in the main process', async () => {
+        const upstream = await startHttpConnectProxy();
+        useProxy({ url: `http://127.0.0.1:${upstream.port}`, bypass: [] });
+        await ensureProxyBridge();
+        const port = getProxyBridgePort();
+        if (port === null) throw new Error('bridge not listening');
+
+        // An absolute `https:` target would make `http.request` throw
+        // synchronously; the bridge must answer 400 and stay up.
+        const socket = createConnection(port, '127.0.0.1');
+        await once(socket, 'connect');
+        socket.write(
+            'GET https://example.com/ HTTP/1.1\r\nHost: example.com\r\n\r\n'
+        );
+        let banner = '';
+        for (;;) {
+            const [chunk] = (await once(socket, 'data')) as [Buffer];
+            banner += chunk.toString('latin1');
+            if (banner.includes('\r\n')) break;
+        }
+        expect(banner).toContain('400');
+        expect(getProxyBridgePort()).toBe(port);
+
+        socket.destroy();
+        upstream.close();
+    });
 });

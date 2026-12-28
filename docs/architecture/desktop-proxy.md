@@ -16,15 +16,15 @@ encrypted with Electron `safeStorage` and is never sent back to the renderer.
 | --- | --- |
 | Playlists, EPG, portals (main process) | `requestWithValidatedRedirects`; proxy choice in `util/validated-proxy.ts` |
 | Playlist and EPG workers | Resolved proxy and mode passed in `workerData` at spawn |
-| Renderer: web players, logos | `session.setProxy` in `services/proxy-session.service.ts` |
+| Renderer: web players, logos | `session.setProxy` in `services/proxy-session.service.ts`; a Manual SOCKS5 proxy with a username is given as `proxyRules` pointing at the local bridge below, so renderer SOCKS authentication works |
+| External mpv and VLC, Embedded MPV | `services/proxy-bridge.service.ts`: a credential-free loopback HTTP proxy the players' single `http-proxy` setting points at, chained to the manual upstream (HTTP(S) or SOCKS5, with the password held in the main process) |
 
 A manual proxy resolves hostnames itself (`socks5h`), so DNS pinning applies
 only to direct requests. **System** follows the OS in the renderer and the
 `HTTP_PROXY` / `HTTPS_PROXY` variables in Node. **Off** ignores both.
 
-Not covered yet: external mpv and VLC, Embedded MPV, SOCKS5 authentication in
-the renderer, the User-Agent probe before an external player starts, the update
-check and the hosted server.
+Not covered yet: the User-Agent probe before an external player starts, the
+update check and the hosted server.
 
 ## Unreadable `proxy.json`
 
@@ -42,4 +42,5 @@ have chosen a proxy to hide their address or reach a blocked provider:
   file is not an error.
 
 Coverage: `settings-proxy.e2e.ts` (Electron), `proxy-routing.spec.ts`,
-`proxy-config.spec.ts`, `proxy-session.service.spec.ts`.
+`proxy-config.spec.ts`, `proxy-session.service.spec.ts`,
+`proxy-bridge.service.spec.ts`.
