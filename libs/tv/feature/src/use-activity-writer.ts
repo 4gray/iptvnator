@@ -1,3 +1,4 @@
+import { libraryCredentialKey } from '@iptvnator/tv/data-access';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import {
     activityWriteEnabled,
@@ -70,7 +71,7 @@ export function useActivityWriter(user: ReturnType<typeof useUserData>) {
         consent?.generation,
         started.library?.url,
         started.library?.instanceId,
-        started.library?.token,
+        libraryCredentialKey(started.library),
         started.activityDeviceId,
         user.viewSignal,
     ]);

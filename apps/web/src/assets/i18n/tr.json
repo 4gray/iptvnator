@@ -137,6 +137,10 @@
             "XTREME_IMPORT": "Xtream Codes ekle"
         },
         "PLAYLISTS": {
+            "CONNECT_LIBRARY": "Kitaplığa bağlan",
+            "HANDHELD_WELCOME_DESCRIPTION": "Kaynaklarınızı ve profillerinizi ev sunucunuzdan alın.",
+            "LOCAL_SOURCE_ALTERNATIVE": "Yalnızca bu cihaza bir kaynak da ekleyebilirsiniz.",
+            "NO_SOURCES_YET": "Henüz kaynak yok",
             "SELECT_PLAYLIST": "Kaynak seçin",
             "UNTITLED_PLAYLIST": "Adsız kaynak",
             "PLAYLIST_ACTIONS": "Kaynak eylemleri",

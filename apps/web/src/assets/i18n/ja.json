@@ -137,6 +137,10 @@
             "XTREME_IMPORT": "Xtream Codesを追加"
         },
         "PLAYLISTS": {
+            "CONNECT_LIBRARY": "ライブラリに接続",
+            "HANDHELD_WELCOME_DESCRIPTION": "自宅のサーバーからソースとプロフィールを取得します。",
+            "LOCAL_SOURCE_ALTERNATIVE": "このデバイスだけにソースを追加することもできます。",
+            "NO_SOURCES_YET": "ソースはまだありません",
             "SELECT_PLAYLIST": "ソースを選択",
             "UNTITLED_PLAYLIST": "無題のソース",
             "PLAYLIST_ACTIONS": "ソースの操作",

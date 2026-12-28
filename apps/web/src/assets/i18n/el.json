@@ -137,6 +137,10 @@
             "XTREME_IMPORT": "Προσθήκη Xtream Codes"
         },
         "PLAYLISTS": {
+            "CONNECT_LIBRARY": "Σύνδεση στη βιβλιοθήκη",
+            "HANDHELD_WELCOME_DESCRIPTION": "Λάβετε τις πηγές και τα προφίλ σας από τον οικιακό διακομιστή σας.",
+            "LOCAL_SOURCE_ALTERNATIVE": "Μπορείτε επίσης να προσθέσετε μια πηγή μόνο σε αυτήν τη συσκευή.",
+            "NO_SOURCES_YET": "Δεν υπάρχουν ακόμη πηγές",
             "SELECT_PLAYLIST": "Επιλογή πηγής",
             "UNTITLED_PLAYLIST": "Πηγή χωρίς τίτλο",
             "PLAYLIST_ACTIONS": "Ενέργειες πηγής",

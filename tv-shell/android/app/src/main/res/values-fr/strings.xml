@@ -152,4 +152,9 @@
         <item>16:9</item>
         <item>4:3</item>
     </string-array>
+    <string name="phone_settings_title">Paramètres</string>
+    <string name="phone_native_playback">Lecteur intégré (expérimental)</string>
+    <string name="phone_prompt_external">Proposer un lecteur externe en cas d’échec</string>
+    <string name="phone_scan_instruction">Placez le code QR dans le cadre pour le scanner automatiquement.</string>
+    <string name="phone_scan_image_hint">Vous avez plutôt une capture d’écran ?</string>
 </resources>

@@ -137,6 +137,10 @@
             "XTREME_IMPORT": "زيد Xtream Codes"
         },
         "PLAYLISTS": {
+            "CONNECT_LIBRARY": "تّاصل بالمكتبة",
+            "HANDHELD_WELCOME_DESCRIPTION": "جيب المصادر والبروفايلات ديالك من السيرفر ديال الدار.",
+            "LOCAL_SOURCE_ALTERNATIVE": "تقدر حتى تزيد مصدر غير فهاد الجهاز.",
+            "NO_SOURCES_YET": "ما كاين حتى مصدر دابا",
             "SELECT_PLAYLIST": "اختار مصدر",
             "UNTITLED_PLAYLIST": "مصدر بلا عنوان",
             "PLAYLIST_ACTIONS": "إجراءات المصدر",

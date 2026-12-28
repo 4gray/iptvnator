@@ -137,6 +137,10 @@
             "XTREME_IMPORT": "Xtream Codes 추가"
         },
         "PLAYLISTS": {
+            "CONNECT_LIBRARY": "라이브러리에 연결",
+            "HANDHELD_WELCOME_DESCRIPTION": "홈 서버에서 소스와 프로필을 가져옵니다.",
+            "LOCAL_SOURCE_ALTERNATIVE": "이 기기에만 소스를 추가할 수도 있습니다.",
+            "NO_SOURCES_YET": "아직 소스가 없습니다",
             "SELECT_PLAYLIST": "소스 선택",
             "UNTITLED_PLAYLIST": "제목 없는 소스",
             "PLAYLIST_ACTIONS": "소스 작업",

@@ -166,6 +166,10 @@
     margin-block: auto;
 }
 
+:host(.app-standby-view--start) .standby__copy {
+    margin-block: 0;
+}
+
 .standby__plate {
     display: inline-flex;
     flex-wrap: wrap;

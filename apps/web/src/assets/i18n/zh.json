@@ -137,6 +137,10 @@
             "XTREME_IMPORT": "添加 Xtream Codes"
         },
         "PLAYLISTS": {
+            "CONNECT_LIBRARY": "连接到媒体库",
+            "HANDHELD_WELCOME_DESCRIPTION": "从您的家庭服务器获取来源和个人资料。",
+            "LOCAL_SOURCE_ALTERNATIVE": "您也可以仅在此设备上添加来源。",
+            "NO_SOURCES_YET": "尚无来源",
             "SELECT_PLAYLIST": "选择源",
             "UNTITLED_PLAYLIST": "未命名源",
             "PLAYLIST_ACTIONS": "源操作",

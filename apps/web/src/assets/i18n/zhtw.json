@@ -137,6 +137,10 @@
             "XTREME_IMPORT": "新增 Xtream Codes"
         },
         "PLAYLISTS": {
+            "CONNECT_LIBRARY": "連線至媒體庫",
+            "HANDHELD_WELCOME_DESCRIPTION": "從您的家庭伺服器取得來源和個人設定檔。",
+            "LOCAL_SOURCE_ALTERNATIVE": "您也可以只在此裝置上新增來源。",
+            "NO_SOURCES_YET": "尚無來源",
             "SELECT_PLAYLIST": "選擇來源",
             "UNTITLED_PLAYLIST": "未命名的來源",
             "PLAYLIST_ACTIONS": "來源操作",

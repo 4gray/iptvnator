@@ -17,6 +17,8 @@ import {
     xtreamMockServer,
 } from './electron-test-fixtures';
 import { fetchXtreamVodFixture, getXtreamTitle } from './portal-mock-fixtures';
+import { favoriteSelectedMovie } from './support/for-you-favorite';
+import { readSavedFavorites } from './support/xtream-favorites-catalog';
 
 const TMDB_ID_BASE = 910000;
 
@@ -33,35 +35,16 @@ async function enableForYou(page: Page) {
     );
 }
 
-async function favoriteMovie(page: Page, category: string, title: string) {
+async function favoriteMovie(
+    page: Page,
+    category: string,
+    title: string,
+    streamId: string
+) {
     await page.getByRole('link', { name: 'Movies', exact: true }).click();
     await clickCategoryByNameExact(page, category);
     await clickGridListCardByTitle(page, title);
-    // A previous title's hero can remain mounted during navigation. Its
-    // Remove button is not proof that the newly selected title was favorited.
-    const detail = page.locator('app-portal-detail-shell').filter({
-        has: page.getByRole('heading', { name: title, exact: true, level: 1 }),
-    });
-    const add = detail.getByRole('button', {
-        name: 'Add to favorites',
-        exact: true,
-    });
-    const remove = detail.getByRole('button', {
-        name: 'Remove from favorites',
-        exact: true,
-    });
-    let clicked = false;
-    // The hero can also re-render when the TMDB answer arrives, so retry a
-    // lost click, but never accept Remove until we actually clicked Add.
-    await expect(async () => {
-        await expect(detail).toBeVisible({ timeout: 2_000 });
-        if (!clicked || (await add.isVisible())) {
-            await expect(add).toBeVisible({ timeout: 2_000 });
-            await add.click();
-            clicked = true;
-        }
-        await expect(remove).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 20_000 });
+    await favoriteSelectedMovie(page, title, streamId);
 }
 
 /**
@@ -148,8 +131,22 @@ test('@for-you @electron @tmdb the For you lab groups suggestions by the title b
         await goToDashboard(page);
         await addXtreamPortal(page, credentials);
         await waitForXtreamWorkspaceReady(page);
-        await favoriteMovie(page, fixture.categoryName, first);
-        await favoriteMovie(page, fixture.categoryName, second);
+        const streamIds = fixture.items
+            .slice(0, 2)
+            .map((item) => String(item.stream_id));
+        await favoriteMovie(page, fixture.categoryName, first, streamIds[0]);
+        await favoriteMovie(page, fixture.categoryName, second, streamIds[1]);
+        const routeParts = new URL(page.url()).pathname.split('/');
+        expect(routeParts[routeParts.length - 5]).toBe('xtreams');
+        const playlistId = routeParts[routeParts.length - 4];
+        expect(playlistId).toBeTruthy();
+        await expect
+            .poll(async () =>
+                (await readSavedFavorites(page, playlistId))
+                    .map((row) => String(row.xtream_id))
+                    .sort()
+            )
+            .toEqual([...streamIds].sort());
 
         await openSettings(page);
         await openSettingsSection(page, 'labs');

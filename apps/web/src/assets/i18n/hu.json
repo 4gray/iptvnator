@@ -137,6 +137,10 @@
             "XTREME_IMPORT": "Xtream Codes hozzáadása"
         },
         "PLAYLISTS": {
+            "CONNECT_LIBRARY": "Csatlakozás a könyvtárhoz",
+            "HANDHELD_WELCOME_DESCRIPTION": "Szerezd be a forrásaidat és profiljaidat az otthoni szerveredről.",
+            "LOCAL_SOURCE_ALTERNATIVE": "Kizárólag ehhez az eszközhöz is hozzáadhatsz forrást.",
+            "NO_SOURCES_YET": "Még nincsenek források",
             "SELECT_PLAYLIST": "Forrás kiválasztása",
             "UNTITLED_PLAYLIST": "Névtelen forrás",
             "PLAYLIST_ACTIONS": "Forrás műveletei",

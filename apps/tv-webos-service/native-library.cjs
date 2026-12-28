@@ -104,7 +104,7 @@ function libraryBackend(raw, address) {
 }
 function decodeOperation(input, address) {
     if(!input || typeof input!=='object' ||
-        Object.keys(input).some(function(k){return ['backend','instanceId','path','method','token','body','ifMatch','ifNoneMatch'].indexOf(k)<0;})) invalid();
+        Object.keys(input).some(function(k){return ['backend','instanceId','path','method','token','deviceKey','body','ifMatch','ifNoneMatch'].indexOf(k)<0;})) invalid();
     var raw=input.path, method=input.method;
     if(typeof raw!=='string'||raw.length>80000||/[#\\\x00-\x1f\x7f]/.test(raw)) invalid();
     var parts=raw.split('?');
@@ -112,17 +112,22 @@ function decodeOperation(input, address) {
     var path=parts[0], rawQuery=parts[1], match, values, body=input.body;
     var headers={Accept:'application/json'}, timeout=15000;
     var target=libraryBackend(input.backend,address);
-    var publicRequest=path==='/v1/instance'&&method==='GET';
+    var access=input.deviceKey!==undefined;
+    if(access&&(target.protocol!=='https:'||typeof input.deviceKey!=='string'||!(/^[A-Za-z0-9_-]{43}$/).test(input.deviceKey)||typeof input.token!=='string'))invalid();
+    var publicRequest=path==='/v1/instance'&&method==='GET'&&!access;
     if(publicRequest) {
         if(rawQuery||input.token!==undefined||body!==undefined||input.ifMatch!==undefined||input.ifNoneMatch!==undefined) invalid();
     } else {
         if(typeof input.instanceId!=='string'||!input.instanceId||input.instanceId.length>256||/[\x00-\x1f\x7f]/.test(input.instanceId)) invalid();
         if(input.token!==undefined) {
-            if(typeof input.token!=='string'||!(/^[\x21-\x7e]+$/).test(input.token)||input.token.length>512) invalid();
+            if(typeof input.token!=='string'||!(/^[\x21-\x7e]+$/).test(input.token)||input.token.length>(access?16384:512)) invalid();
             headers.Authorization='Bearer '+input.token;
         }
         headers['X-IPTVnator-Instance-Id']=input.instanceId;
-        if(method==='GET' && path==='/v1/playlists') {
+        if(access)headers['X-IPTVnator-Device-Key']=input.deviceKey;
+        if(method==='GET'&&path==='/v1/instance'&&access){
+            if(rawQuery||body!==undefined||input.ifMatch!==undefined||input.ifNoneMatch!==undefined)invalid();
+        } else if(method==='GET' && path==='/v1/playlists') {
             values=query(rawQuery,['view']);
             if(values.view!=='meta') invalid();
             path+=canonicalQuery(values);
@@ -183,7 +188,7 @@ function decodeOperation(input, address) {
             headers['Content-Length']=Buffer.byteLength(body);
         }
     }
-    return {target:target,path:path,method:method,headers:headers,
+    return {target:target,access:access,path:path,method:method,headers:headers,
         body:body,publicRequest:publicRequest,timeout:timeout};
 }
 function validIdentity(text, expected) {
@@ -194,34 +199,37 @@ function validIdentity(text, expected) {
             (body.auth==='token'||body.auth==='none') ? body : null;
     } catch(_) {return null;}
 }
+function resolveLibraryHost(message, lookup, dispatch) {
+    var name = lanName((message.payload || {}).backend);
+    if (!name) return dispatch(message);
+    var pending = true;
+    function stop() {
+        if (!pending) return;
+        pending = false;
+        clearTimeout(timer);
+        message.respond({returnValue:false,errorText:'Library name resolution failed.'});
+    }
+    var timer = setTimeout(stop, 5000);
+    message.cancelLibrary = stop;
+    try {
+        (lookup || dns.lookup)(name[1], 4, function(error, address) {
+            if (!pending) return;
+            if (error || net.isIP(address) !== 4) return stop();
+            clearTimeout(timer);
+            pending = false;
+            dispatch(message, address);
+        });
+    } catch (_) { stop(); }
+}
 function registerNativeLibrary(service, appId, transport, lookup) {
     var store=createReplies(service,appId);
-
+    require('./native-linked-provider.cjs').registerLinkedProvider(service,appId,store,transport,lookup);
 
     service.register('libraryRequest',function(message){
         if(!appId||message.sender!==appId){
             message.respond({returnValue:false,errorText:'Native library caller is not the owning app.'});return;
         }
-        var name = lanName((message.payload || {}).backend);
-        if (!name) return dispatch(message);
-        var pending = true;
-        function stop() {
-            if (!pending) return;
-            pending = false;
-            clearTimeout(timer);
-            message.respond({returnValue:false,errorText:'Library name resolution failed.'});
-        }
-        var timer = setTimeout(stop, 5000);
-        message.cancelLibrary = stop;
-        try {
-            (lookup || dns.lookup)(name[1], 4, function(error, address) {
-                if (!pending) return;
-                if (error || net.isIP(address) !== 4) return stop();
-                clearTimeout(timer);
-                pending = false;
-                dispatch(message, address);
-            });
-        } catch (_) { stop(); }
+        resolveLibraryHost(message, lookup, dispatch);
     },function(message){if(message.cancelLibrary)message.cancelLibrary();});
     function dispatch(message, address) {
         var op;
@@ -250,12 +258,15 @@ function registerNativeLibrary(service, appId, transport, lookup) {
         }
         // Re-identify with a public GET before any bearer/PIN/scope crosses the wire.
         var identityHeaders={Accept:'application/json'};
+        if(op.access)identityHeaders.Authorization=op.headers.Authorization;
 
         send('/v1/instance','GET',identityHeaders,null,65536,12000,function(error,result){
             if(error)return answer(error);
             if(result.status<200||result.status>=300)return answer(null,result);
             var identity=validIdentity(result.body,message.payload.instanceId);
             if(!identity) return answer(new Error('Library identity changed.'));
+            if(/^\/v1\/profiles(?:\/|$)/.test(op.path)&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('profiles-v1')<0))
+                return answer(new Error('Server profiles are no longer available.'));
             if(identity.auth==='token'&&!op.headers.Authorization)return answer(new Error('Library access token required.'));
             var remaining=deadline-Date.now();
             if(remaining<=0)return answer(new Error('Native library request timed out.'));
@@ -263,4 +274,10 @@ function registerNativeLibrary(service, appId, transport, lookup) {
         });
     }
 }
-module.exports={registerNativeLibrary:registerNativeLibrary,decodeOperation:decodeOperation};
+module.exports = {
+    registerNativeLibrary: registerNativeLibrary,
+    decodeOperation: decodeOperation,
+    segment: segment,
+    libraryBackend: libraryBackend,
+    resolveLibraryHost: resolveLibraryHost
+};

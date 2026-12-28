@@ -137,6 +137,10 @@
             "XTREME_IMPORT": "Dodaj Xtream Codes"
         },
         "PLAYLISTS": {
+            "CONNECT_LIBRARY": "Połącz z biblioteką",
+            "HANDHELD_WELCOME_DESCRIPTION": "Pobierz źródła i profile z serwera domowego.",
+            "LOCAL_SOURCE_ALTERNATIVE": "Możesz też dodać źródło tylko na tym urządzeniu.",
+            "NO_SOURCES_YET": "Brak źródeł",
             "SELECT_PLAYLIST": "Wybierz źródło",
             "UNTITLED_PLAYLIST": "Źródło bez tytułu",
             "PLAYLIST_ACTIONS": "Akcje źródła",

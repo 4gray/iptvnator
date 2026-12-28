@@ -137,6 +137,10 @@
             "XTREME_IMPORT": "Xtream Codes toevoegen"
         },
         "PLAYLISTS": {
+            "CONNECT_LIBRARY": "Verbinden met bibliotheek",
+            "HANDHELD_WELCOME_DESCRIPTION": "Haal je bronnen en profielen op van je thuisserver.",
+            "LOCAL_SOURCE_ALTERNATIVE": "Je kunt ook een bron toevoegen die alleen op dit apparaat beschikbaar is.",
+            "NO_SOURCES_YET": "Nog geen bronnen",
             "SELECT_PLAYLIST": "Bron selecteren",
             "UNTITLED_PLAYLIST": "Naamloze bron",
             "PLAYLIST_ACTIONS": "Bronacties",

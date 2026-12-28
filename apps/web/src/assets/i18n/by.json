@@ -137,6 +137,10 @@
             "XTREME_IMPORT": "Дадаць Xtream Codes"
         },
         "PLAYLISTS": {
+            "CONNECT_LIBRARY": "Падключыцца да бібліятэкі",
+            "HANDHELD_WELCOME_DESCRIPTION": "Атрымайце крыніцы і профілі з хатняга сервера.",
+            "LOCAL_SOURCE_ALTERNATIVE": "Можна таксама дадаць крыніцу толькі на гэтай прыладзе.",
+            "NO_SOURCES_YET": "Пакуль няма крыніц",
             "SELECT_PLAYLIST": "Выберыце крыніцу",
             "UNTITLED_PLAYLIST": "Крыніца без назвы",
             "PLAYLIST_ACTIONS": "Дзеянні з крыніцай",

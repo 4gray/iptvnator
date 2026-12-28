@@ -657,8 +657,23 @@ encoded source IDs on the wire. The system profile ID `default` is valid for PIN
 unlock, while named profiles still require a UUID. Replies over 65,536 characters
 use ordered chunks that the owning client can discard after cancellation.
 The phone pairing button remains hidden on `file:` pending device verification.
-The standard package continues to use IndexedDB. The isolated DB8 adapter
-requires an explicit storage owner and does not migrate existing data.
+The standard and nightly packages continue to use IndexedDB. Setting
+`TV_SERVER_CLIENT_VERSION` to a numeric webOS version builds the separate LG
+app `com.iptvnator.tv.serverclient`. Only this app can open its private DB8
+state on the matching webOS origin. It does not import the standard app's data.
+The 256 KiB DB8 limit is independent of IndexedDB, so checkpoint recovery
+leaves downloaded catalogs intact. This build cannot target Tizen.
+
+In this separate build, **Library & sync → Cloudflare sign-in (QR code)**
+starts [phone approval](pwa-self-hosted.md#optional-tv-approval-through-cloudflare).
+The phone needs permission to approve devices. The TV displays the public
+request identifier and keeps the claim proof and PKCE verifier on the device.
+The private Luna service verifies the HTTPS token endpoint against discovery
+before exchanging or refreshing a grant. Concurrent requests share a refresh,
+and retrying a failed local save reuses the rotated grant. A token refresh
+keeps the same device and profile identity. Newly linked Xtream sources use
+server browsing when the library advertises the catalogue capability. Existing
+choices remain in effect.
 
 The Library & sync panel also supports the existing approved-device pairing API.
 The QR contains only the public claim ID; the claim secret stays on the TV. The
@@ -669,7 +684,7 @@ instance identity before sending the device token. The credential is committed t
 TV storage before any source refresh; a failed local save can retry the same
 approved credential in the dialog, and a failed refresh retains the saved pairing.
 Changing libraries detaches cached sources as with an explicit disconnect; viewing
-records survive. This does not introduce OAuth renewal or Cloudflare configuration.
+records survive. This ordinary pairing flow uses a device token.
 
 M3U URLs, stored file/pasted M3U payloads, Xtream and Stalker sources are supported.
 The mapper preserves provider credentials, explicit MAG identity and observed

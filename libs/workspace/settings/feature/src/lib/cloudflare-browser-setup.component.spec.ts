@@ -480,4 +480,224 @@ describe('Cloudflare browser setup UI', () => {
         );
         fixture.destroy();
     });
+
+    it('polls a busy backend until a result is available and stops polling on destruction', async () => {
+        vi.useFakeTimers();
+        try {
+            const invoke = vi.fn(async () => ({ stage: 'busy' }));
+            window.electron = {
+                hostedCloudflareSetupControl: invoke,
+            } as unknown as typeof window.electron;
+            setupTranslations();
+            const fixture = TestBed.createComponent(
+                CloudflareBrowserSetupComponent
+            );
+            await vi.advanceTimersByTimeAsync(0);
+            expect(invoke).toHaveBeenCalledTimes(1);
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(invoke).toHaveBeenCalledTimes(2);
+            fixture.destroy();
+            await vi.advanceTimersByTimeAsync(3000);
+            expect(invoke).toHaveBeenCalledTimes(2);
+            expect(invoke.mock.calls).toEqual([
+                [{ action: 'status' }],
+                [{ action: 'status' }],
+            ]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('recovers a rejected start from the backend status without showing bridge exception text', async () => {
+        const result = {
+            stage: 'routes',
+            routes: [
+                {
+                    origin: 'https://library.example.test',
+                    team: 'team',
+                    audience: 'a'.repeat(64),
+                },
+            ],
+            issue: 'route-changed',
+        } satisfies CloudflareSetupResult;
+        const invoke = vi
+            .fn()
+            .mockResolvedValueOnce({ stage: 'idle' })
+            .mockRejectedValueOnce(new Error('synthetic internal exception'))
+            .mockResolvedValueOnce(result);
+        window.electron = {
+            hostedCloudflareSetupControl: invoke,
+        } as unknown as typeof window.electron;
+        const translate = setupTranslations();
+        translate.use('fr');
+        const fixture = TestBed.createComponent(
+            CloudflareBrowserSetupComponent
+        );
+        await fixture.whenStable();
+        await fixture.componentInstance.send({ action: 'begin' });
+        fixture.detectChanges();
+        expect(fixture.componentInstance.state()).toEqual(result);
+        expect(invoke.mock.calls).toEqual([
+            [{ action: 'status' }],
+            [{ action: 'begin' }],
+            [{ action: 'status' }],
+        ]);
+        expect(fixture.nativeElement.textContent).toContain(
+            translate.instant('HOSTED_SERVER.BROWSER_ISSUE_ROUTE_CHANGED')
+        );
+        expect(fixture.nativeElement.textContent).not.toContain(
+            'synthetic internal exception'
+        );
+        fixture.destroy();
+    });
+
+    it.each(['idle', 'unavailable', 'rejected'] as const)(
+        'reports a bounded interrupted error when recovery status is %s',
+        async (recovery) => {
+            const invoke = vi
+                .fn()
+                .mockResolvedValueOnce({ stage: 'idle' })
+                .mockRejectedValueOnce(new Error('synthetic bridge failure'));
+            if (recovery === 'rejected') {
+                invoke.mockRejectedValueOnce(
+                    new Error('synthetic status failure')
+                );
+            } else {
+                invoke.mockResolvedValueOnce({ stage: recovery });
+            }
+            window.electron = {
+                hostedCloudflareSetupControl: invoke,
+            } as unknown as typeof window.electron;
+            const translate = setupTranslations();
+            const fixture = TestBed.createComponent(
+                CloudflareBrowserSetupComponent
+            );
+            await fixture.whenStable();
+            await fixture.componentInstance.send({
+                action: 'connect',
+                origin: 'https://library.example.test',
+            });
+            fixture.detectChanges();
+            expect(fixture.componentInstance.state()).toEqual({
+                stage: 'error',
+                issue: 'interrupted',
+            });
+            expect(fixture.nativeElement.textContent).toContain(
+                translate.instant('HOSTED_SERVER.BROWSER_ISSUE_INTERRUPTED')
+            );
+            expect(fixture.nativeElement.textContent).not.toContain(
+                'synthetic'
+            );
+            fixture.destroy();
+        }
+    );
+
+    it('ignores rejected superseded requests and a recovery response that arrives after cancel', async () => {
+        let rejectFirst!: (error: Error) => void;
+        let recover!: (result: CloudflareSetupResult) => void;
+        const invoke = vi
+            .fn()
+            .mockResolvedValueOnce({ stage: 'idle' })
+            .mockImplementationOnce(
+                () =>
+                    new Promise((_resolve, reject) => {
+                        rejectFirst = reject;
+                    })
+            )
+            .mockResolvedValueOnce({ stage: 'cancelled' })
+            .mockRejectedValueOnce(new Error('synthetic failure'))
+            .mockImplementationOnce(
+                () =>
+                    new Promise<CloudflareSetupResult>((resolve) => {
+                        recover = resolve;
+                    })
+            )
+            .mockResolvedValueOnce({ stage: 'cancelled' });
+        window.electron = {
+            hostedCloudflareSetupControl: invoke,
+        } as unknown as typeof window.electron;
+        setupTranslations();
+        const fixture = TestBed.createComponent(
+            CloudflareBrowserSetupComponent
+        );
+        await fixture.whenStable();
+        const component = fixture.componentInstance;
+        const pending = component.send({ action: 'begin' });
+        await component.send({ action: 'cancel' });
+        rejectFirst(new Error('superseded'));
+        await pending;
+        expect(invoke).toHaveBeenCalledTimes(3);
+        expect(component.state()).toEqual({ stage: 'cancelled' });
+
+        const recoveredPending = component.send({ action: 'begin' });
+        await Promise.resolve();
+        expect(invoke).toHaveBeenLastCalledWith({ action: 'status' });
+        await component.send({ action: 'cancel' });
+        recover({
+            stage: 'accounts',
+            choices: [{ id: 'stale', name: 'Stale' }],
+        });
+        await recoveredPending;
+        expect(component.state()).toEqual({ stage: 'cancelled' });
+        fixture.destroy();
+    });
+
+    it('returns to a previous selection without invoking IPC and clears history on cancel', async () => {
+        const accounts = {
+            stage: 'accounts',
+            choices: [{ id: 'a', name: 'Account' }],
+        };
+        const tunnels = { stage: 'tunnels', choices: [] };
+        const invoke = vi
+            .fn()
+            .mockResolvedValueOnce(accounts)
+            .mockResolvedValueOnce(tunnels)
+            .mockResolvedValueOnce({ stage: 'cancelled' });
+        window.electron = {
+            hostedCloudflareSetupControl: invoke,
+        } as unknown as typeof window.electron;
+        const translate = setupTranslations();
+        const fixture = TestBed.createComponent(
+            CloudflareBrowserSetupComponent
+        );
+        const component = fixture.componentInstance;
+        await fixture.whenStable();
+        await component.send({ action: 'account', id: 'a' });
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain(
+            translate.instant('HOSTED_SERVER.BROWSER_NO_TUNNELS')
+        );
+        expect(component.canGoBack()).toBe(true);
+        component.back();
+        expect(component.state()).toEqual(accounts);
+        expect(component.canGoBack()).toBe(false);
+        expect(invoke).toHaveBeenCalledTimes(2);
+        component.cancel();
+        await fixture.whenStable();
+        expect(component.state()).toEqual({ stage: 'cancelled' });
+        expect(invoke).toHaveBeenLastCalledWith({ action: 'cancel' });
+        fixture.destroy();
+    });
+
+    it('reports unavailable bridge without offering sign-in', async () => {
+        window.electron = {} as typeof window.electron;
+        const translate = setupTranslations();
+        const fixture = TestBed.createComponent(
+            CloudflareBrowserSetupComponent
+        );
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.state()).toEqual({
+            stage: 'unavailable',
+        });
+        expect(fixture.nativeElement.textContent).toContain(
+            translate.instant('HOSTED_SERVER.BROWSER_UNAVAILABLE')
+        );
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-test-id="cloudflare-browser-signin"]'
+            )
+        ).toBeNull();
+        fixture.destroy();
+    });
 });

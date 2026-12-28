@@ -137,6 +137,10 @@
             "XTREME_IMPORT": "إضافة Xtream Codes"
         },
         "PLAYLISTS": {
+            "CONNECT_LIBRARY": "الاتصال بالمكتبة",
+            "HANDHELD_WELCOME_DESCRIPTION": "احصل على مصادرك وملفاتك الشخصية من خادمك المنزلي.",
+            "LOCAL_SOURCE_ALTERNATIVE": "يمكنك أيضًا إضافة مصدر على هذا الجهاز فقط.",
+            "NO_SOURCES_YET": "لا توجد مصادر بعد",
             "SELECT_PLAYLIST": "اختر مصدرًا",
             "UNTITLED_PLAYLIST": "مصدر بدون عنوان",
             "PLAYLIST_ACTIONS": "إجراءات المصدر",
