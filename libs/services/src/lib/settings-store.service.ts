@@ -74,6 +74,12 @@ async function readStoredSettings(storage: StorageMap) {
 
 /** Stored settings over the defaults, each field brought to a valid value. */
 function settingsFromStorage(storedSettings: Partial<Settings>): Settings {
+    // Read the old switch before normalization drops retired Labs keys.
+    const { labs } = storedSettings;
+    const legacyMiniPlayer =
+        labs && typeof labs === 'object' && 'miniPlayer' in labs
+            ? labs.miniPlayer
+            : undefined;
     return {
         ...DEFAULT_SETTINGS,
         ...storedSettings,
@@ -83,7 +89,11 @@ function settingsFromStorage(storedSettings: Partial<Settings>): Settings {
         epgOffsetMinutes: normalizeEpgOffsetMinutes(
             storedSettings.epgOffsetMinutes
         ),
-        ...resolveDefaultOnSettings(storedSettings),
+        ...resolveDefaultOnSettings({
+            ...storedSettings,
+            miniPlayerEnabled:
+                storedSettings.miniPlayerEnabled ?? legacyMiniPlayer !== false,
+        }),
         dashboardRails: normalizeDashboardRailsSettings(
             storedSettings.dashboardRails
         ),

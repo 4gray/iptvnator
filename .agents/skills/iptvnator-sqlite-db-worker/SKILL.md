@@ -1,6 +1,6 @@
 ---
 name: iptvnator-sqlite-db-worker
-description: Use when changing Electron SQLite IPC, database-worker operations, request-scoped progress or cancellation, worker packaging, or runtime verification of non-EPG database work.
+description: Use when changing Electron SQLite IPC, database-worker operations, read-only EPG workers, request-scoped progress or cancellation, worker packaging or runtime verification.
 ---
 
 # IPTVnator SQLite DB Worker
@@ -28,9 +28,18 @@ to the originating renderer. Keep SQL-heavy logic in operation modules and the
 worker entrypoint focused on dispatch/orchestration.
 
 The build script produces three bundles: EPG parser, database, and playlist
-refresh. EPG parsing stays in its dedicated worker. Do not silently migrate
-lightweight download handlers or EPG-specific main-process query/mapping/fetch
-handlers as part of unrelated database work.
+refresh. EPG parsing stays in its dedicated worker. Programme search and
+current-programme batches use separate read-only instances of the database
+bundle. Oldest-start and airing scans belong on the search worker.
+Keep `EPG_READ_WORKER_OPERATIONS` off the writable worker. Main
+resolves mappings before batch reads and provides their fallback. Verify
+worker SQL functions with `database-worker-packaged.spec.ts`. Keep other
+main-process EPG and lightweight download handlers in place.
+
+Use `@iptvnator/shared/epg-parser` for streaming XMLTV,
+`@iptvnator/shared/epg-store` for import and publication, and
+`@iptvnator/shared/epg-store/queries` for injected reads. Keep authorization,
+writer coordination, cancellation and progress with the Electron host.
 
 ## Identity, Progress, and Cancellation
 

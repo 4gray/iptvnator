@@ -196,6 +196,13 @@ async function expectWidestHeadingOnOneLine(
     await openSettings(page);
     await page.getByTestId('select-language').click();
     await page.getByTestId(widestLocale).click();
+    // If the episode started playing, its floating window can cover Save.
+    const mini = page.getByTestId('mini-player');
+    if (await mini.isVisible()) {
+        await mini.hover();
+        await mini.getByTestId('mini-player-close').click();
+        await expect(mini).toHaveCount(0);
+    }
     await saveSettings(page);
     await page.goBack();
     await page.waitForURL(detailUrl);

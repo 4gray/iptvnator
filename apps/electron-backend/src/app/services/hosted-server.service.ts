@@ -48,9 +48,12 @@ import {
     startHostedCloudflare,
     shutdownHostedCloudflare,
 } from './hosted-cloudflare.service';
-import { registerHostedCloudflareSetup } from './hosted-cloudflare-setup-events';
 import { registerHostedServerControl } from './hosted-server-control-events';
 import { handleBridgeInvoke } from '../events/bridge-invoke-handler';
+import {
+    registerHostedCloudflareSetup,
+    stopHostedCloudflareSetup,
+} from './hosted-cloudflare-setup-events';
 const PORT = HOSTED_SERVER_PORT;
 
 let child: UtilityProcess | undefined;
@@ -319,13 +322,16 @@ export function restoreHostedServer(): Promise<HostedServerStatus> {
     });
 }
 
-export function stopHostedServerForRestart(): Promise<HostedServerStatus> {
+export async function stopHostedServerForRestart(): Promise<HostedServerStatus> {
+    // A confirmed local start may itself be waiting on the hosted queue.
+    await stopHostedCloudflareSetup();
     return run(shutdownWorker);
 }
 
-export function stopHostedServerOnQuit(): void {
+export function stopHostedServerOnQuit(): Promise<void> | undefined {
     stopHostedCloudflare();
     child?.kill();
+    return stopHostedCloudflareSetup();
 }
 
 export function registerHostedServerEvents(

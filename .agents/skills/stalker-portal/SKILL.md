@@ -1,91 +1,73 @@
 ---
 name: stalker-portal
-description: Use when changing Stalker or Ministra routes, stores, catalog or series shapes, playback progress, favorites and recent items, EPG, or remote control.
+description: Use when changing IPTVnator Stalker or Ministra discovery, MAC or MAG identity, authentication, API transport, stores, routes, catalogs, series, playback, progress, collections, EPG or remote control.
 ---
 
 # Stalker Portal
 
-## Read First
+Read `docs/architecture/stalker-portal.md` by topic,
+`docs/architecture/stalker-store-api-baseline.md` for store changes,
+`docs/architecture/stalker-epg.md` for ITV and
+`docs/architecture/remote-control.md` for remote playback.
 
-- `docs/architecture/stalker-portal.md`
-- `docs/architecture/stalker-epg.md` for ITV EPG
-- `docs/architecture/remote-control.md` for live remote control
+## Discovery and authentication
 
-## Ownership
+- Preserve observed mode in lightweight metadata across restarts.
+  `isFullStalkerPortalPlaylist()` uses URL shape only for legacy rows.
+  A tokenless `itv/get_genres` list proves simple mode. Shared auth markers,
+  HTTP 401/403 or a blank 200 body require authentication confirmation.
+  Preserve redirect restrictions. Drain cancelled authentication before
+  advancing to avoid invalidating the next candidate's session.
+- Default to MAC only. Serial prefill and device ID derivation are separate
+  import choices. Never invent identity fields or log credentials.
+- Serialize auth by normalized endpoint and MAC. Share tokens only for
+  matching wire MAC and session fingerprint. A new token or
+  `not_valid` requires `get_profile`. Only status 2 triggers `do_auth`
+  followed by another profile with `auth_second_step=1`. Preserve one auth
+  retry, watchdog cadence (120 s default) and final HTTP status.
+  Distinguish cancellation from empty responses.
+- Route playlist-backed catalog, guide and playback requests through
+  `executeStalkerRequest()`. Check exceptions in `stalker-request.utils.ts`.
+  Probe for repair only on qualifying failures, at most once per source
+  configuration per playlist per session. Retry only a proven change.
+  Health checks apply completed repairs without starting discovery.
+  Keep auth, discovery, profile refresh and row-less collection lookup
+  outside this routing. Playlist metadata takes precedence over snapshots.
 
-- Routed UI: `libs/portal/stalker/feature/src/lib/`
-- Session, store, and normalization:
-  `libs/portal/stalker/data-access/src/lib/`
-- Wire-format and identity contracts: `libs/shared/interfaces/src/lib/` —
-  portal-mode predicate, MAC/device-ID utils, auth-failure classifier, `cmd`
-  encoder, URL/identity builders. There because Electron main cannot import
-  renderer libs; never fork them.
-- Electron transport: `apps/electron-backend/src/app/events/stalker.events.ts`
-- Provider-neutral collections: `libs/portal/shared/data-access/src/lib/`
+## Implementation
 
-Keep Stalker shape and store rules in Stalker data access. Shared portal UI
-must remain provider-neutral.
+Keep routes in `libs/portal/stalker/feature`, normalization and store features
+in `libs/portal/stalker/data-access`, neutral collections in
+`libs/portal/shared/data-access`. Reuse identity, failure and `cmd` helpers
+from `@iptvnator/shared/interfaces` across Electron and the web proxy.
 
-## Portal Mode And Session
+- Load all regular season pages. Keep embedded VOD `series[]` separate
+  from lazy Ministra markers. `isStalkerSeriesFlag()` accepts only true,
+  1 and '1' for `is_series`. `isStalkerInlineSeriesFlag()` also accepts
+  case-insensitive 'true' for scalar `series`. Preserve normalized markers,
+  VOD origin, natural season order and quick-start parameters in collections.
+  Match history by canonical ID (including zero), type and series mode.
+- Key lazy progress by parent, provider episode, season key and episode
+  number. Exact scoped rows win. Match legacy aliases only within the
+  parent and compatible episode metadata. Clear confirmed legacy rows
+  only after a successful scoped save.
+  Carry `seriesXtreamId` and season/episode through handoff and writes.
+- Establish sessions even for streams from `resolveStalkerStaticPlaybackUrl()`.
+  Renew temporary links via `create_link` on reconnection, including
+  web mini-player handovers. Only downloads persist links.
+  Check playback headers and MAG User-Agent separately from authentication.
+- Follow `iptvnator-epg` for bulk and short guides. Radio uses inline audio,
+  skips EPG and external players, and retains `radio: 'true'`.
 
-Full vs. simple mode is decided by observed behavior, not URL shape, and read
-only through `isFullStalkerPortalPlaylist()`. Route playlist-backed catalog,
-content and playback calls through `executeStalkerRequest()`. Auth, discovery,
-account-profile refresh and row-less collection resolution go direct; read
-`stalker-request.utils.ts` before adding a fifth. Repair is lazy per session,
-never eager.
-Full portals reuse the persisted idempotent handshake token while its session
-fingerprint matches, and ping `get_events` at the profile cadence (default
-120 s). Auth failures are HTTP 200 plus plain text.
-
-## Series Contract
-
-Inside Stalker portal code, `isStalkerSeriesFlag()` is the canonical
-`is_series` predicate and accepts exactly `true`, `1`, and `'1'`;
-`normalizeStalkerSeriesFlag()` produces `true` or `undefined`. Shared
-interfaces keep the dependency-neutral equivalent. `isStalkerInlineSeriesFlag()`
-recognizes scalar `series` markers (`true`, `1`, `'1'`, case-insensitive
-`'true'`); arrays stay embedded episode lists. Preserve regular `/series`,
-embedded `series[]`, and lazy VOD series markers (`is_series` or scalar
-`series`).
-
-Favorites/recent preserve the normalized positive marker and VOD origin so
-reopening still uses the correct lazy or embedded mode. Keep quick-start
-translation parameters and the naturally ordered season fallback when
-`season_number` is absent.
-
-Lazy episodes use a deterministic tracking ID scoped by parent series,
-provider episode, season key, and episode number. `legacyTrackingId` is only a
-guarded compatibility alias. Reconciliation is limited to the current parent
-series and optional matching season/episode metadata; an exact scoped row
-always wins the resolved display position, while a compatible legacy row may
-remain tracked only for cleanup. The scoped ID is the in-memory key. At the
-strict migration boundary, save the scoped row before clearing a confirmed
-legacy row, and keep legacy progress when the save fails.
-
-Before inline or external handoff, attach parent `seriesXtreamId` and resolved
-season/episode numbers. Keep them on subsequent position writes.
-
-## Live Contract
-
-- Start bulk ITV EPG eagerly once channel rows exist. Rows read the bulk
-  cache, falling back to throttled `get_short_epg` previews when it lacks
-  "now".
-- Radio skips EPG and external players, preserves live collection identity
-  with `radio: 'true'`, and uses the shared inline audio player.
+Keep `withStalkerContent` loaders on one runtime. Preserve nested categories,
+locks, visibility and append retries. Read Local Catalog Copy before changing
+Electron browsing. Crawl sequentially, stop on auth refusal or 429 and keep
+paging tied to its source.
 
 ## Validation
 
-Run:
-
-- `pnpm nx test shared-interfaces`
-- `pnpm nx test portal-stalker-data-access`
-- `pnpm nx test portal-stalker-feature`
-- the affected `portal-shared-data-access` / `portal-shared-ui` target for
-  collection or radio behavior
-- the affected `workspace-dashboard-data-access` and
-  `workspace-dashboard-feature` test targets
-
-For the user workflow, run
-`pnpm nx run web-e2e:e2e-ci--src/stalker.e2e.ts` or document the strongest
-focused coverage available.
+Run affected `shared-interfaces`, `portal-stalker-data-access`,
+`portal-stalker-feature`, shared portal and dashboard tests. Use
+`web-e2e:e2e-ci--src/stalker.e2e.ts` for web. Choose relevant Electron discovery,
+restart, playback headers, embedded MPV or lazy VOD flows.
+See `docs/architecture/stalker-mock-server.md` for `reseller-panel`.

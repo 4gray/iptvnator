@@ -3,6 +3,12 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
+    addLiveFormatPortal,
+    expectLiveFormatPlaying,
+    liveChannels,
+    observeLiveFormatMedia,
+} from './xtream-live-format.fixture';
+import {
     addXtreamPortal,
     interceptXtreamRequests,
     MOCK_SERVER,
@@ -11,19 +17,10 @@ import {
     routeEpisodeClip,
     routeMovieClip,
     selectWebPlayer,
+    expectMiniPlayerEnabled,
 } from './xtream-series-playback.fixture';
 
 const miniPlayer = '[data-test-id="mini-player"]';
-
-async function setMiniPlayerLab(page: Page, on: boolean): Promise<void> {
-    await page.goto('/workspace/settings/labs');
-    const toggle = page.locator(
-        '[data-test-id="labs-miniPlayer-toggle"] [role="switch"]'
-    );
-    if ((await toggle.getAttribute('aria-checked')) !== String(on))
-        await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-checked', String(on));
-}
 
 /** Leaves the page through the app's own navigation, as a user would. */
 async function openDashboard(page: Page): Promise<void> {
@@ -37,6 +34,31 @@ function currentTime(page: Page, selector: string): Promise<number> {
         .evaluate((video: HTMLVideoElement) => video.currentTime);
 }
 
+async function resizeFromTopLeft(page: Page): Promise<void> {
+    const mini = page.locator(miniPlayer);
+    const bounds = () =>
+        mini.evaluate((el) => {
+            const { width, right, bottom } = el.getBoundingClientRect();
+            return { width, right, bottom };
+        });
+    const before = await bounds();
+    const grip = mini.locator('[data-floating-window-resize="top-left"]');
+    await grip.hover();
+    const { x, y } = await grip.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    });
+    await page.mouse.down();
+    await page.mouse.move(x - 48, y - 27, { steps: 4 });
+    await page.mouse.up();
+    await expect
+        .poll(async () => (await bounds()).width)
+        .toBeGreaterThan(before.width);
+    const after = await bounds();
+    expect(after.right).toBeCloseTo(before.right, 0);
+    expect(after.bottom).toBeCloseTo(before.bottom, 0);
+}
+
 test.describe('@xtream mini player', () => {
     test.beforeEach(async ({ page, request }) => {
         test.setTimeout(90_000);
@@ -48,13 +70,80 @@ test.describe('@xtream mini player', () => {
         await routeEpisodeClip(page);
         await rewriteSeriesEpisodesToMp4(page);
         await selectWebPlayer(page, 'HTML5 video player');
+        await expectMiniPlayerEnabled(page, true);
+    });
+
+    for (const [player, engine] of [
+        ['HTML5 video player', 'app-html-video-player'],
+        ['Video.js player', 'app-vjs-player'],
+        ['ArtPlayer', 'app-art-player'],
+    ]) {
+        test(`minimizes with ${player} only while playing`, async ({
+            page,
+            request,
+        }) => {
+            if (player !== 'HTML5 video player')
+                await selectWebPlayer(page, player);
+            const { playerView } = await playFirstSeriesEpisode(page, request);
+            const detail = page.url();
+            const controls = playerView.locator('app-player-controls');
+            const minimize = playerView.locator(
+                '[data-test-id="player-minimize"]'
+            );
+            await expect
+                .poll(() =>
+                    currentTime(page, `app-portal-inline-player ${engine}`)
+                )
+                .toBeGreaterThan(0.5);
+            await playerView.hover();
+            await expect(minimize).toBeEnabled();
+
+            await controls
+                .getByRole('button', { name: 'Pause', exact: true })
+                .click();
+            await expect(minimize).toBeDisabled();
+            await page.keyboard.press('i');
+            await expect(page).toHaveURL(detail);
+            await expect(page.locator(miniPlayer)).toHaveCount(0);
+
+            await controls
+                .getByRole('button', { name: 'Play', exact: true })
+                .click();
+            await expect(minimize).toBeEnabled();
+            await minimize.click();
+            await expect
+                .poll(() => currentTime(page, `${miniPlayer} ${engine}`))
+                .toBeGreaterThan(0.5);
+            await expect(
+                page.locator(`${miniPlayer} ${engine} video`)
+            ).toHaveJSProperty('paused', false);
+        });
+    }
+
+    test('carries the working TS stream over without retrying the rejected HLS manifest', async ({
+        page,
+        browserName,
+    }) => {
+        test.skip(browserName !== 'chromium', 'Chromium media engines');
+        await page.goto('/');
+        const media = observeLiveFormatMedia(page);
+        const rejected = () => media.filter(({ status }) => status === 403);
+        await addLiveFormatPortal(page);
+        await liveChannels(page).nth(1).click();
+        await expectLiveFormatPlaying(page, 'html5');
+        const failures = rejected();
+        expect(failures).toContainEqual({ file: '10001.m3u8', status: 403 });
+        await openDashboard(page);
+        await expect
+            .poll(() => currentTime(page, miniPlayer), { timeout: 50000 })
+            .toBeGreaterThan(0.5);
+        expect(rejected()).toEqual(failures);
     });
 
     test('keeps an episode playing on other pages and returns to it', async ({
         page,
         request,
     }) => {
-        await setMiniPlayerLab(page, true);
         const { video } = await playFirstSeriesEpisode(page, request);
         const detailUrl = page.url();
         await video.evaluate((element: HTMLVideoElement) => {
@@ -79,6 +168,8 @@ test.describe('@xtream mini player', () => {
                 .evaluate((v: HTMLVideoElement) => v.paused)
         ).toBe(false);
 
+        await resizeFromTopLeft(page);
+
         // A plain click on the picture leads back, like the button does.
         await mini.click({ position: { x: 160, y: 90 } });
 
@@ -89,11 +180,41 @@ test.describe('@xtream mini player', () => {
         await expect.poll(() => currentTime(page, inline)).toBeGreaterThan(13);
     });
 
+    test('closes at the end of an episode when autoplay is off', async ({
+        page,
+        request,
+    }) => {
+        const autoplay = page.locator(
+            '[data-setting-id="series-autoplay"] [role="switch"]'
+        );
+        await expect(autoplay).toBeChecked();
+        await autoplay.click();
+        const save = page.locator('[data-test-id="save-settings"]');
+        await save.click();
+        await expect(save).toBeHidden();
+        await playFirstSeriesEpisode(page, request);
+        await expect
+            .poll(() => currentTime(page, 'app-portal-inline-player'))
+            .toBeGreaterThan(0.5);
+        await openDashboard(page);
+        const mini = page.locator(miniPlayer);
+        await expect
+            .poll(() => currentTime(page, miniPlayer))
+            .toBeGreaterThan(0.5);
+        await mini.hover();
+        await expect(
+            mini.locator('[data-test-id="mini-player-next"]')
+        ).toBeVisible();
+        await mini.locator('video').evaluate((video: HTMLVideoElement) => {
+            video.currentTime = video.duration - 0.4;
+        });
+        await expect(mini).toHaveCount(0);
+    });
+
     test('plays the next episode in the window, on request and at the end', async ({
         page,
         request,
     }) => {
-        await setMiniPlayerLab(page, true);
         const { video } = await playFirstSeriesEpisode(page, request);
         await expect
             .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
@@ -138,7 +259,6 @@ test.describe('@xtream mini player', () => {
         page,
         request,
     }) => {
-        await setMiniPlayerLab(page, true);
         const { video } = await playFirstSeriesEpisode(page, request);
         await expect
             .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
@@ -161,11 +281,10 @@ test.describe('@xtream mini player', () => {
         ).toBeVisible();
     });
 
-    test('closes on request and stays away while the lab is off', async ({
+    test('closes on request and stays closed when disabled in Playback', async ({
         page,
         request,
     }) => {
-        await setMiniPlayerLab(page, true);
         const { video } = await playFirstSeriesEpisode(page, request);
         await expect
             .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
@@ -194,8 +313,16 @@ test.describe('@xtream mini player', () => {
         await openDashboard(page);
         await expect(mini).toHaveCount(0);
 
-        // Off by default: with the lab off nothing floats.
-        await setMiniPlayerLab(page, false);
+        // Turning the mini player off persists across page loads.
+        await page.goto('/workspace/settings/playback');
+        await page
+            .getByRole('switch', { name: 'Mini player', exact: true })
+            .click();
+        const save = page.locator('[data-test-id="save-settings"]');
+        await save.click();
+        await expect(save).toBeHidden();
+        await page.reload();
+        await expectMiniPlayerEnabled(page, false);
         await page.goto(detailUrl);
         await page.locator('.episode-item').first().click();
         await expect
@@ -211,7 +338,6 @@ test.describe('@xtream mini player', () => {
         page,
     }) => {
         await routeMovieClip(page);
-        await setMiniPlayerLab(page, true);
         await page.goto('/');
         await addXtreamPortal(page);
         await page.locator('.context-panel .category-item').nth(1).click();
@@ -246,7 +372,6 @@ test.describe('@xtream mini player', () => {
         page,
     }) => {
         await routeMovieClip(page);
-        await setMiniPlayerLab(page, true);
         await page.goto('/');
         await addXtreamPortal(page);
         await page.locator('.context-panel .category-item').nth(1).click();
@@ -306,7 +431,6 @@ test.describe('@xtream mini player', () => {
                           body: playlist,
                       })
         );
-        await setMiniPlayerLab(page, true);
         await page.goto('/');
         await addXtreamPortal(page);
         await page.goto(page.url().replace(/\/vod.*$/, '/live'));
@@ -344,15 +468,20 @@ test.describe('@xtream mini player', () => {
     });
 });
 
-test('@m3u mini player reopens a playlist entry by its URL', async ({
+test('@m3u mini player returns to the correct row of a shared URL and yields to radio', async ({
     page,
 }) => {
     test.setTimeout(90_000);
-    const host = 'https://mini-player-fixture.local';
-    const clip = readFileSync(
+    const host = 'https://mini-player-fixture.test';
+    const movie = readFileSync(
         join(__dirname, 'fixtures/playback/episode.webm')
     );
+    const radio = readFileSync(
+        join(__dirname, 'fixtures/playback/episode-languages.webm')
+    );
     await page.route(`${host}/**`, async (route) => {
+        const audio = route.request().url().endsWith('/radio.webm');
+        const clip = audio ? radio : movie;
         const range = /^bytes=(\d+)-(\d*)$/.exec(
             route.request().headers()['range'] ?? ''
         );
@@ -361,7 +490,7 @@ test('@m3u mini player reopens a playlist entry by its URL', async ({
         await route.fulfill({
             status: range ? 206 : 200,
             headers: {
-                'content-type': 'video/webm',
+                'content-type': audio ? 'audio/webm' : 'video/webm',
                 'accept-ranges': 'bytes',
                 'content-length': String(end - start + 1),
                 ...(range
@@ -375,7 +504,7 @@ test('@m3u mini player reopens a playlist entry by its URL', async ({
     });
     await page.goto('/');
     await selectWebPlayer(page, 'HTML5 video player');
-    await setMiniPlayerLab(page, true);
+    await expectMiniPlayerEnabled(page, true);
 
     await page.goto('/');
     await page.locator('[data-test-id="header-add-source"]').click();
@@ -387,9 +516,11 @@ test('@m3u mini player reopens a playlist entry by its URL', async ({
             [
                 '#EXTM3U',
                 '#EXTINF:-1 group-title="Movies",First Film (2020)',
-                `${host}/first.mp4`,
+                `${host}/movie.mp4`,
                 '#EXTINF:-1 group-title="Movies",Second Film (2021)',
-                `${host}/second.mp4`,
+                `${host}/movie.mp4`,
+                '#EXTINF:-1 radio="true" group-title="Radio",Synthetic Radio',
+                `${host}/radio.webm`,
             ].join('\n')
         );
     await Promise.all([
@@ -423,4 +554,24 @@ test('@m3u mini player reopens a playlist entry by its URL', async ({
     // An M3U movie keeps no position: the window's second comes back.
     await expect.poll(() => currentTime(page, pageVideo)).toBeGreaterThan(8);
     await expect(entry).toHaveClass(/active/);
+
+    // Two rows share this URL. Check the actual title that resumed.
+    await openDashboard(page);
+    await expect(mini).toContainText('Second Film (2021)');
+    await page.goBack();
+    await page.waitForURL(playlistUrl);
+    const station = page
+        .locator('[data-test-id="channel-item"]')
+        .filter({ hasText: 'Synthetic Radio' });
+    await expect(station).toBeVisible();
+    await expect(mini).toBeVisible();
+    await station.click();
+    await expect(mini).toHaveCount(0);
+    await expect
+        .poll(() =>
+            page
+                .locator('app-audio-player audio')
+                .evaluate((el: HTMLAudioElement) => el.currentTime)
+        )
+        .toBeGreaterThan(0);
 });

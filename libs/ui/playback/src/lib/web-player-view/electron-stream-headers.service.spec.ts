@@ -166,6 +166,19 @@ describe('ElectronStreamHeadersService', () => {
         );
     });
 
+    it('keeps the page headers when the mini player releases the same URL', async () => {
+        const mini = Symbol();
+        const page = Symbol();
+        await service.apply(GATED_PLAYBACK, mini);
+        const opening = service.apply(GATED_PLAYBACK, page);
+        service.clear(STREAM_URL, mini);
+
+        await expect(opening).resolves.toBe(true);
+        expect(setUserAgent).toHaveBeenCalledTimes(2);
+        service.clear(STREAM_URL, page);
+        expect(setUserAgent).toHaveBeenCalledTimes(3);
+    });
+
     it('does not clear twice for the same stream', async () => {
         await service.apply(GATED_PLAYBACK);
         service.clear(STREAM_URL);
