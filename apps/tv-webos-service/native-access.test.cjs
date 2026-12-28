@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const crypto=require('node:crypto');
-const {decode,registerNativeAccess}=require('./native-access.cjs');
+const {decode,registerNativeAccess,verifiedEndpoint}=require('./native-access.cjs');
 const {decodeOperation,registerNativeLibrary}=require('./native-library.cjs');
 const app='com.iptvnator.tv.fixture',origin='https://library.example',issuer='https://test.cloudflareaccess.com';
 const key='a'.repeat(43),token='synthetic-token';
@@ -13,6 +13,15 @@ function fixture(transport){
 function form(dest=issuer+'/token'){
     return {origin,url:dest,method:'POST',headers:{'content-type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'grant_type=refresh_token&client_id=fixture&refresh_token=synthetic-refresh&resource='+encodeURIComponent(origin)};
 }
+test('OAuth discovery matches the browser default HTTPS port and keeps other ports and paths distinct', () => {
+    const op = decode(form(origin + '/token'));
+    const matches = (endpoint) => verifiedEndpoint(
+        JSON.stringify({ issuer: origin, token_endpoint: endpoint }), op
+    );
+    assert.equal(matches(origin + ':443/token'), true);
+    assert.equal(matches(origin + ':8443/token'), false);
+    assert.equal(matches(origin + ':443/other'), false);
+});
 test('secure access verifies metadata endpoint before dispatch, never forwards tokens to unverified origins',async()=>{
     const calls=[];
     const api=fixture((target,path,method,headers,body,max,ms,cb)=>{
