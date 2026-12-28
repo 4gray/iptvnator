@@ -272,4 +272,4 @@ function registerNativeLibrary(service, appId, transport, lookup) {
         });
     }
 }
-module.exports={registerNativeLibrary:registerNativeLibrary,decodeOperation:decodeOperation};
+module.exports={registerNativeLibrary:registerNativeLibrary,decodeOperation:decodeOperation,segment:segment};

@@ -3,13 +3,13 @@ const assert=require('node:assert/strict');
 const {registerLinkedProvider}=require('./native-linked-provider.cjs');
 const app='com.iptvnator.tv.fixture', instanceId='fixture', key='a'.repeat(43);
 const input={backend:'https://library.example/api',instanceId,token:'synthetic-token',deviceKey:key,sourceId:'source',sourceEtag:'"revision"',mode:'server',action:'get_series_info',mediaId:'42'};
-function fixture(fast, refusal=200, expected=instanceId, auth="token"){
+function fixture(fast, refusal=200, expected=instanceId, auth="token", sourceId=input.sourceId){
     const calls=[], handlers={};
     const send=(target,path,method,headers,body,max,timeout,callback)=>{
         calls.push({target,path,method,headers,body});
         let status=200, value;
         if(path==='/v1/instance')value={service:'iptvnator',apiVersion:1,storage:'server',instanceId:expected,auth:auth,capabilities:['xtream-catalogue-v1'].concat(fast?['xtream-linked-provider-meta-v1']:[])};
-        else if(path==='/v1/playlists/source')value={_id:'source',serverUrl:'https://provider.example',username:'synthetic-user',password:'synthetic-pass'};
+        else if(path==='/v1/playlists/'+encodeURIComponent(sourceId))value={_id:sourceId,serverUrl:'https://provider.example',username:'synthetic-user',password:'synthetic-pass'};
         else if(path==='/provider-targets')value={targetId:'f'.repeat(64)};
         else {if(path.includes('/provider-meta'))status=refusal; value={payload:{info:{name:'Synthetic series'}}};}
         const timer=setTimeout(()=>callback(null,{status,headers:{etag:'"revision"'},body:JSON.stringify(value)}),80);
@@ -40,6 +40,28 @@ test('identity change or foreign sender stops before device key or provider requ
 });
 test('account authentication still uses exact older path with no false server fence',async()=>{
     const f=fixture(true);const r=await f.call({...input,action:'account-default',mediaId:undefined});assert.equal(r.status,200);assert.equal(r.sourceFenced,undefined);assert.equal(f.calls.length,6);
+});
+
+test('opaque source IDs stay one canonical path segment in account and metadata requests',async()=>{
+    const sourceId='group/synthetic% item';
+    const path='/v1/playlists/group%2Fsynthetic%25%20item';
+    for (const fast of [true,false]) {
+        const f=fixture(fast,200,instanceId,'token',sourceId);
+        const request=fast ? {...input,sourceId} : {...input,sourceId,action:'account-default',mediaId:undefined};
+        const result=await f.call(request);
+        assert.equal(result.status,200);
+        const paths=f.calls.map(c=>c.path).filter(p=>p.startsWith('/v1/playlists/'));
+        assert.deepEqual(paths,fast ? [path+'/provider-meta?action=get_series_info&mediaId=42'] : [path,path]);
+    }
+});
+
+test('invalid linked source segments stop before any network request',async()=>{
+    const f=fixture(true);
+    for(const sourceId of ['','.', '..', 'group/./item', 'group/../item', '/item', 'group/', 'group//item', 'group\\item', 'group\u0000item', ' item', 'item ', 'a'.repeat(513), 'é'.repeat(257)]) {
+        const result=await f.call({...input,sourceId});
+        assert.equal(result.returnValue,false);
+    }
+    assert.equal(f.calls.length,0);
 });
 
 test('tokenless ordinary auth:none metadata preserves exact modern and legacy source fences',async()=>{

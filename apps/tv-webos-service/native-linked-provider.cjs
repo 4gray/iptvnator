@@ -2,6 +2,7 @@
 // Only metadata of an explicitly selected, linked, server-assisted Xtream
 // source. This is not a generic provider registration or media relay.
 var pairingBackend=require('./native-pairing.cjs').pairingBackend;
+var segment=require('./native-library.cjs').segment;
 var nativeHttp=require('./native-library-http.cjs');
 var url=require('url');
 var DEFAULT_UA='VLC/3.0.18 LibVLC/3.0.18';
@@ -18,8 +19,9 @@ function decodeLinkedProvider(input){
     var token=input.token===undefined?'':input.token;
     if(access&&(!token||target.protocol!=='https:'||typeof input.deviceKey!=='string'||!(/^[A-Za-z0-9_-]{43}$/).test(input.deviceKey)))reject();
     if(input.mode!=='server'||!safe(input.instanceId,256)||(token!==''&&(!safe(token,access?16384:512)||!(/^[\x21-\x7e]+$/).test(token)))||!safe(input.sourceId,512)||
-        /[\/\\%]/.test(input.sourceId)||input.sourceId==='.'||input.sourceId==='..'||
         typeof input.sourceEtag!=='string'||!/^"[\x21\x23-\x7e]{1,510}"$/.test(input.sourceEtag)) reject();
+    var encodedId=encodeURIComponent(input.sourceId);
+    segment(encodedId);
     var action=input.action;
     var noMedia=['account-default','get_account_info','get_profile','get_live_categories','get_vod_categories','get_series_categories'].indexOf(action)>=0;
     var detail=['get_vod_info','get_series_info','get_short_epg'].indexOf(action)>=0;
@@ -28,7 +30,7 @@ function decodeLinkedProvider(input){
     if(detail&&(typeof input.mediaId!=='string'||!/^\d{1,15}$/.test(input.mediaId)||Number(input.mediaId)<=0))reject();
     if(action==='get_short_epg'?input.limit!==12:input.limit!==undefined)reject();
     return {target:target,instanceId:input.instanceId,token:token,deviceKey:input.deviceKey,sourceId:input.sourceId,
-        etag:input.sourceEtag,action:action,mediaId:input.mediaId};
+        sourcePath:'/v1/playlists/'+encodedId,etag:input.sourceEtag,action:action,mediaId:input.mediaId};
 }
 function selectedAccount(doc,op){
     if(!doc||doc._id!==op.sourceId||!safe(doc.serverUrl,2048)||
@@ -67,7 +69,7 @@ function registerLinkedProvider(service,appId,store,transport){
             message.respond({returnValue:false,errorText:'Unsupported linked provider metadata request.'});return;
         }
         var finished=false, deadline=Date.now()+35000, serverFenced=false;
-        var sourcePath='/v1/playlists/'+encodeURIComponent(op.sourceId);
+        var sourcePath=op.sourcePath;
         var auth={Accept:'application/json','X-IPTVnator-Instance-Id':op.instanceId};
         if(op.token)auth.Authorization='Bearer '+op.token;
         if(op.deviceKey)auth['X-IPTVnator-Device-Key']=op.deviceKey;
