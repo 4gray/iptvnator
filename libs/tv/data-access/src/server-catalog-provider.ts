@@ -140,6 +140,7 @@ export class ServerCatalogProvider implements ProviderClient {
     private readonly forceEpoch = new Map<Kind, number>();
     private readonly listeners = new Set<() => void>();
     private disposed = false;
+    private fencedAuthority?: { etag: string };
     private revisions = new Map<
         Kind,
         { sourceEtag: string; serverRevision: number; localRevision: number }
@@ -156,8 +157,19 @@ export class ServerCatalogProvider implements ProviderClient {
     }
     async connect(signal: AbortSignal) {
         if (!this.library) throw unavailable();
-        await verifyCatalogueSource(this.library, this.source, signal);
+        await this.authority(signal);
         return this.local.connect(signal);
+    }
+    private async authority(signal: AbortSignal) {
+        if (!this.library || signal.aborted || this.disposed)
+            throw unavailable();
+        if (this.fencedAuthority)
+            return { ...this.fencedAuthority, fenced: true };
+        const capability = await this.library.catalogueAuthority(signal);
+        if (!capability.catalogue) throw unavailable();
+        const etag = await verifyAccount(this.library, this.source, signal);
+        if (capability.fenced) this.fencedAuthority = { etag };
+        return { etag, fenced: capability.fenced };
     }
     sync(kind: Kind): CatalogSync | undefined {
         return kind === 'episode'
@@ -248,11 +260,7 @@ export class ServerCatalogProvider implements ProviderClient {
         const epoch = this.forceEpoch.get(kind) ?? 0;
         try {
             if (!this.library) throw unavailable();
-            const etag = await verifyCatalogueSource(
-                this.library,
-                this.source,
-                signal
-            );
+            const { etag, fenced } = await this.authority(signal);
             const result = await this.library.catalogue(
                 this.source.libraryId!,
                 {
@@ -265,14 +273,13 @@ export class ServerCatalogProvider implements ProviderClient {
                     refresh,
                 },
                 etag,
-                signal
+                signal,
+                fenced
             );
             // A stored source may change while the server index is being built.
-            const currentEtag = await verifyAccount(
-                this.library,
-                this.source,
-                signal
-            );
+            const currentEtag = fenced
+                ? etag
+                : await verifyAccount(this.library, this.source, signal);
             if (
                 signal.aborted ||
                 currentEtag !== etag ||
@@ -302,6 +309,7 @@ export class ServerCatalogProvider implements ProviderClient {
                 categories: result.categories,
             };
         } catch (error) {
+            this.fencedAuthority = undefined;
             if (signal.aborted || error instanceof ProviderUnavailableError)
                 throw error;
             throw unavailable();
@@ -352,6 +360,7 @@ export class ServerCatalogProvider implements ProviderClient {
     }
     dispose() {
         this.disposed = true;
+        this.fencedAuthority = undefined;
         this.requests.dispose();
         this.listeners.clear();
         this.local.dispose();

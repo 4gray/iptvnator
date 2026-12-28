@@ -38,7 +38,7 @@ const params = {
     password: source.password!,
 };
 const signal = () => new AbortController().signal;
-function mockLibrary(t: TestContext) {
+function mockLibrary(t: TestContext, fenced = false) {
     let instance = settings.library.instanceId;
     let password = source.password;
     let revision = 1;
@@ -60,7 +60,10 @@ function mockLibrary(t: TestContext) {
                     apiVersion: 1,
                     instanceId: instance,
                     auth: 'token',
-                    capabilities: ['xtream-catalogue-v1'],
+                    capabilities: [
+                        'xtream-catalogue-v1',
+                        ...(fenced ? ['xtream-linked-provider-meta-v1'] : []),
+                    ],
                 });
             }
             assert.equal(
@@ -80,6 +83,24 @@ function mockLibrary(t: TestContext) {
                     },
                     { headers: { ETag: `"generation-${revision}"` } }
                 );
+            if (url.pathname.endsWith('/provider-meta')) {
+                assert.equal(
+                    headers.get('if-match'),
+                    `"generation-${revision}"`
+                );
+                assert.deepEqual(Array.from(url.searchParams.keys()), [
+                    'action',
+                    'mediaId',
+                ]);
+                const before = revision;
+                afterProvider();
+                if (before !== revision)
+                    return new Response(null, { status: 412 });
+                return Response.json({
+                    action: 'get_vod_info',
+                    payload: { movie_data: { stream_id: 1 } },
+                });
+            }
             if (url.pathname.endsWith('/provider-targets')) {
                 assert.deepEqual(JSON.parse(String(init.body)), {
                     url: source.url,
@@ -254,5 +275,29 @@ test('legacy gateway sends the canonical Xtream user agent when no custom value 
     assert.equal(
         requests[1].searchParams.get('userAgent'),
         XTREAM_CLIENT_USER_AGENT
+    );
+});
+
+test('fenced metadata reuses verified source generation and makes only one warm browser HTTP request', async (t) => {
+    const mock = mockLibrary(t, true);
+    const transport = createProviderGateway(settings, source);
+    await transport.request(source, 'xtream', params, signal());
+    const first = mock.calls.length;
+    assert.deepEqual(
+        await transport.request(source, 'xtream', params, signal()),
+        { movie_data: { stream_id: 1 } }
+    );
+    assert.equal(mock.calls.length - first, 1);
+    assert.ok(
+        !mock.calls.some((url) => url.pathname.endsWith('/provider-targets'))
+    );
+    mock.onProvider(mock.bump);
+    await assert.rejects(transport.request(source, 'xtream', params, signal()));
+    mock.onProvider(() => undefined);
+    await transport.request(source, 'xtream', params, signal());
+    assert.ok(
+        mock.calls
+            .slice(first + 2)
+            .some((url) => url.pathname.endsWith('/v1/playlists/linked-source'))
     );
 });

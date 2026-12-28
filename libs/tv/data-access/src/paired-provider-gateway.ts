@@ -35,10 +35,44 @@ function matchesSelectedSource(source: Source, selected: Source) {
     );
 }
 
+function metadataOperation(params: Record<string, string | number>) {
+    const action = String(params.action ?? '');
+    const keys: Record<string, string> = {
+        get_series_info: 'series_id',
+        get_vod_info: 'vod_id',
+        get_short_epg: 'stream_id',
+    };
+    const key = keys[action];
+    const categories = [
+        'get_live_categories',
+        'get_vod_categories',
+        'get_series_categories',
+    ];
+    if (!key && !categories.includes(action)) return undefined;
+    const allowed = [
+        'username',
+        'password',
+        'action',
+        ...(key ? [key] : []),
+        ...(action === 'get_short_epg' ? ['limit'] : []),
+    ];
+    if (Object.keys(params).some((k) => !allowed.includes(k))) return undefined;
+    const mediaId = key ? String(params[key] ?? '') : undefined;
+    if (
+        mediaId !== undefined &&
+        (!/^\d{1,15}$/.test(mediaId) || Number(mediaId) <= 0)
+    )
+        return undefined;
+    if (action === 'get_short_epg' && Number(params.limit) !== 12)
+        return undefined;
+    return { action, mediaId };
+}
+
 /** Reuse the authenticated provider gateway only for the selected linked account. */
 export class PairedProviderGateway implements ProviderGateway {
     private library?: ServerCatalogueLibrary;
     private transport?: ProviderTransport;
+    private fencedRevision?: string;
     constructor(
         private readonly source: Source,
         private readonly settings?: LibrarySettings
@@ -76,6 +110,15 @@ export class PairedProviderGateway implements ProviderGateway {
             'userAgent' in params
         )
             throw unavailable();
+        const metadata = metadataOperation(params);
+        if (
+            metadata &&
+            (this.fencedRevision ||
+                (await this.library.supportsProviderMetadata(signal)))
+        ) {
+            return this.fencedMetadata(this.library, metadata, signal);
+        }
+        this.fencedRevision = undefined;
         const revision = await verifyCatalogueSource(
             this.library,
             this.source,
@@ -120,7 +163,32 @@ export class PairedProviderGateway implements ProviderGateway {
             this.source.url
         );
     }
+    private async fencedMetadata(
+        library: ServerCatalogueLibrary,
+        metadata: { action: string; mediaId?: string },
+        signal: AbortSignal
+    ) {
+        const etag =
+            this.fencedRevision ??
+            (await verifyCatalogueSource(library, this.source, signal));
+        try {
+            const payload = await library.providerMetadata(
+                this.source.libraryId!,
+                metadata.action,
+                metadata.mediaId,
+                etag,
+                signal
+            );
+            checkCancellation(signal);
+            this.fencedRevision = etag;
+            return payload;
+        } catch (error) {
+            this.fencedRevision = undefined;
+            throw error;
+        }
+    }
     clear() {
+        this.fencedRevision = undefined;
         this.transport?.clear();
     }
 }

@@ -1,12 +1,16 @@
 import type { IncomingMessage } from 'node:http';
-import type { Express, RequestHandler } from 'express';
+import type { Express, Request, RequestHandler } from 'express';
 import {
     isHostedWorkerRequest,
     type HostedIngressState,
 } from '../hosted-ingress';
 import { DevicePairingStore } from './device-pairing-store';
 import { createDevicePairingRouter } from './device-pairing-router';
-import { createAccessGuard } from './access-guard';
+import {
+    createAccessGuard,
+    matchesAccessToken,
+    readBearerToken,
+} from './access-guard';
 import { createInstanceRouter } from './instance-router';
 import { createPlaylistsRouter } from './playlists-router';
 import type { ServerStorage } from './server-storage';
@@ -25,6 +29,10 @@ import {
 } from './cloudflare-device-access';
 import { createProfilesRouter } from './profiles-router';
 import { createCatalogueRouter } from './catalogue-router';
+import {
+    createLinkedProviderMetaRouter,
+    type StoredMetaFetcher,
+} from './linked-provider-meta-router';
 import type { StoredCatalogueFetcher } from './catalogue-fetch';
 import { createTmdbTransferRouter } from '../tmdb-transfer/tmdb-transfer-router';
 
@@ -36,6 +44,7 @@ interface ServerStorageMountOptions {
     readonly accessToken: string | null;
     readonly maxDocumentBytes: number;
     readonly catalogueFetcher?: StoredCatalogueFetcher;
+    readonly linkedMetaFetcher?: StoredMetaFetcher;
     readonly devicePairingEnabled?: boolean;
     readonly hostedIngress?: HostedIngressState;
     readonly cloudflareAccess?: import('../cloudflare-access').CloudflareAccessCheck;
@@ -49,6 +58,7 @@ type ServerStorageConfig = Omit<
     | 'accessToken'
     | 'maxDocumentBytes'
     | 'catalogueFetcher'
+    | 'linkedMetaFetcher'
 > &
     Partial<
         Pick<
@@ -61,7 +71,8 @@ export function mountConfiguredServerStorage(
     app: Express,
     config: ServerStorageConfig,
     corsMiddleware: RequestHandler,
-    catalogueFetcher: StoredCatalogueFetcher
+    catalogueFetcher: StoredCatalogueFetcher,
+    linkedMetaFetcher: StoredMetaFetcher
 ) {
     mountServerStorage(app, {
         corsMiddleware,
@@ -73,6 +84,10 @@ export function mountConfiguredServerStorage(
         hostedMode: config.hostedMode,
         maxDocumentBytes: config.maxDocumentBytes ?? DEFAULT_MAX_DOCUMENT_BYTES,
         catalogueFetcher: config.storage ? catalogueFetcher : undefined,
+        linkedMetaFetcher:
+            config.storage && config.accessToken
+                ? linkedMetaFetcher
+                : undefined,
     });
 }
 
@@ -95,6 +110,83 @@ function mountServerStorage(
         options.hostedMode === 'cloudflare'
             ? options.cloudflareAccess
             : undefined;
+    const catalogueFenced =
+        !!options.catalogueFetcher &&
+        !!options.accessToken &&
+        (!options.hostedMode || !!pairing) &&
+        (options.hostedMode !== 'cloudflare' || !!cloudflare);
+    mountPairingAuthorization(app, options, pairing, cloudflare);
+
+    app.use(
+        '/v1',
+        createInstanceRouter({
+            storage: options.storage,
+            catalogue: !!options.catalogueFetcher,
+            catalogueFenced,
+            linkedMeta: !!options.linkedMetaFetcher && !!options.accessToken,
+            accessTokenRequired: !!options.accessToken,
+            cloudflareAccess: options.cloudflareAccess,
+            cloudflareDeviceRegistration: !!cloudflare && !!pairing,
+            browserPairing:
+                !!pairing &&
+                (options.hostedMode === 'lan' ||
+                    options.hostedMode === 'https'),
+            workerOnlyStatus: !!options.hostedMode,
+        })
+    );
+    if (options.storage) {
+        if (options.hostedMode) {
+            const instance = options.storage.database.instanceId;
+            app.use('/v1', (req, _res, next) => {
+                const expected = req.get('x-iptvnator-instance-id');
+                if (expected && expected !== instance)
+                    throw new StorageRequestError(
+                        409,
+                        'instance_changed',
+                        'The server identity changed. Reconnect before editing the library.'
+                    );
+                next();
+            });
+        }
+        app.use(
+            '/v1',
+            createTmdbTransferRouter(options.storage.database.instanceId)
+        );
+        app.use('/v1', createProfilesRouter(options.storage));
+        app.use('/v1', createActivityRouter(options.storage));
+        app.use('/v1', createFavoriteRouter(options.storage));
+        app.use('/v1', createHistoryRouter(options.storage));
+        if (options.catalogueFetcher)
+            app.use(
+                '/v1',
+                createCatalogueRouter(
+                    options.storage,
+                    options.catalogueFetcher,
+                    catalogueFenced
+                        ? pairedAuthorization(options, pairing, cloudflare)
+                        : undefined
+                )
+            );
+        mountLinkedMetadata(app, options, pairing, cloudflare);
+        app.use(
+            '/v1',
+            createSourcesRouter(options.storage, options.maxDocumentBytes)
+        );
+        app.use(
+            '/v1',
+            createPlaylistsRouter(options.storage, options.maxDocumentBytes)
+        );
+        app.use('/v1', createUserStateRouter(options.storage));
+    }
+    app.use('/v1', storageErrorHandler());
+}
+
+function mountPairingAuthorization(
+    app: Express,
+    options: ServerStorageMountOptions,
+    pairing: DevicePairingStore | null,
+    cloudflare: ServerStorageMountOptions['cloudflareAccess']
+): void {
     const enrolledRequests = new WeakSet<IncomingMessage>();
     if (pairing && options.accessToken && options.storage) {
         app.use(
@@ -145,58 +237,47 @@ function mountServerStorage(
             )
         );
     }
+}
 
+function mountLinkedMetadata(
+    app: Express,
+    options: ServerStorageMountOptions,
+    pairing: DevicePairingStore | null,
+    cloudflare: ServerStorageMountOptions['cloudflareAccess']
+) {
+    if (!options.linkedMetaFetcher || !options.storage || !options.accessToken)
+        return;
     app.use(
         '/v1',
-        createInstanceRouter({
-            storage: options.storage,
-            catalogue: !!options.catalogueFetcher,
-            accessTokenRequired: !!options.accessToken,
-            cloudflareAccess: options.cloudflareAccess,
-            cloudflareDeviceRegistration: !!cloudflare && !!pairing,
-            browserPairing:
-                !!pairing &&
-                (options.hostedMode === 'lan' ||
-                    options.hostedMode === 'https'),
-            workerOnlyStatus: !!options.hostedMode,
-        })
+        createLinkedProviderMetaRouter(
+            options.storage,
+            options.linkedMetaFetcher,
+            pairedAuthorization(options, pairing, cloudflare)!
+        )
     );
-    if (options.storage) {
-        if (options.hostedMode) {
-            const instance = options.storage.database.instanceId;
-            app.use('/v1', (req, _res, next) => {
-                const expected = req.get('x-iptvnator-instance-id');
-                if (expected && expected !== instance)
-                    throw new StorageRequestError(
-                        409,
-                        'instance_changed',
-                        'The server identity changed. Reconnect before editing the library.'
-                    );
-                next();
-            });
-        }
-        app.use(
-            '/v1',
-            createTmdbTransferRouter(options.storage.database.instanceId)
-        );
-        app.use('/v1', createProfilesRouter(options.storage));
-        app.use('/v1', createActivityRouter(options.storage));
-        app.use('/v1', createFavoriteRouter(options.storage));
-        app.use('/v1', createHistoryRouter(options.storage));
-        if (options.catalogueFetcher)
-            app.use(
-                '/v1',
-                createCatalogueRouter(options.storage, options.catalogueFetcher)
+}
+
+function pairedAuthorization(
+    options: ServerStorageMountOptions,
+    pairing: DevicePairingStore | null,
+    cloudflare: ServerStorageMountOptions['cloudflareAccess']
+) {
+    const accessToken = options.accessToken;
+    if (!accessToken) return;
+    return async (req: Request) => {
+        if (isHostedWorkerRequest(req)) return true;
+        if (cloudflare && pairing)
+            return (
+                (await cloudflare(req)) &&
+                cloudflareDeviceState(req, pairing) === 'active'
             );
-        app.use(
-            '/v1',
-            createSourcesRouter(options.storage, options.maxDocumentBytes)
+        const authorization = req.get('authorization');
+        const token = readBearerToken(authorization);
+        return (
+            !!token &&
+            (!!pairing?.accepts(token) ||
+                (!options.hostedMode &&
+                    matchesAccessToken(authorization, accessToken)))
         );
-        app.use(
-            '/v1',
-            createPlaylistsRouter(options.storage, options.maxDocumentBytes)
-        );
-        app.use('/v1', createUserStateRouter(options.storage));
-    }
-    app.use('/v1', storageErrorHandler());
+    };
 }

@@ -58,7 +58,7 @@ function nativeRequest(
     backend: string,
     path: string,
     instanceId: string,
-    init: RequestInit
+    init: RequestInit & { requireCatalogueFence?: boolean }
 ) {
     const headers =
         init.headers === undefined ? new Headers() : new Headers(init.headers);
@@ -92,6 +92,7 @@ function nativeRequest(
         body,
         ifMatch,
         ifNoneMatch,
+        ...(init.requireCatalogueFence ? { requireCatalogueFence: true } : {}),
     };
 }
 
@@ -129,7 +130,7 @@ export async function libraryFetch(
     backend: string,
     path: string,
     instanceId: string,
-    init: RequestInit = {},
+    init: RequestInit & { requireCatalogueFence?: boolean } = {},
     timeout = 15000
 ): Promise<Response> {
     const headers =
@@ -138,6 +139,8 @@ export async function libraryFetch(
         !needsNativePairing() &&
         !(hasLunaBus() && headers.has('x-iptvnator-device-key'))
     ) {
+        if (init.requireCatalogueFence)
+            throw new Error('Native catalogue fence unavailable.');
         return fetch(backend + path, init);
     }
     const signal = init.signal ?? new AbortController().signal;
@@ -154,10 +157,10 @@ export async function libraryFetch(
 }
 
 export function libraryRequestInit(
-    init: RequestInit,
+    init: RequestInit & { requireCatalogueFence?: boolean },
     signal: AbortSignal,
     token?: string
-): RequestInit {
+): RequestInit & { requireCatalogueFence?: boolean } {
     return {
         ...init,
         signal,
