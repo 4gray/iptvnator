@@ -61,7 +61,10 @@ export class ServerCatalogueLibrary extends ServerLibrary {
         };
     }
     supportsWarmArtwork(signal: AbortSignal) {
-        return this.supports(XTREAM_CATALOGUE_WARM_ARTWORK_CAPABILITY, signal);
+        return (
+            this.optimized &&
+            this.supports(XTREAM_CATALOGUE_WARM_ARTWORK_CAPABILITY, signal)
+        );
     }
     supportsCatalogue(signal: AbortSignal) {
         return this.supports(XTREAM_CATALOGUE_CAPABILITY, signal);

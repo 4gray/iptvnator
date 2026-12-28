@@ -958,6 +958,19 @@ never be saved to a favorite or playback checkpoint. Home retains its rails on
 detail return while refreshing the same source. Continue watching uses the
 effective synced position to decide which series need a next episode lookup.
 
+On a server advertising `xtream-catalogue-warm-artwork-v1`, artwork uses
+`cacheOnly=1` for batches of up to 40 exact IDs. A cold index never starts
+a full import for these requests. Up to four missing film or series covers
+per pass can use exact linked metadata. Unattempted IDs can be retried on
+the next ten-second tick while the TV is visible. A live channel waits for
+a warm catalogue. The saved views render their rows before the artwork
+arrives. Read-only history can display the first linked source while others
+are loading. A refresh keeps the previous snapshot until completion.
+
+Set `iptvnator.tv.disableCatalogueArtwork` to `1` in local storage and
+reload to stop catalogue artwork reads and retries. Existing images stored
+with personal records remain available. Remove the setting to re-enable reads.
+
 For rollback set `iptvnator.tv.disableLibraryReadOptimizations` to `1` in
 local storage and reload the TV app. This restores per-request source checks,
 the original provider route and view-local artwork. Remove the setting and
@@ -1048,6 +1061,18 @@ controls. Source changes clear source-owned route filters and Back history;
 stale details return Home. Detail and playback requests reject another source's
 media, and provider readiness is scoped to its source/backend identity before
 passive connection effects run.
+
+The audio and subtitle chooser follows the current video element's native
+track lists. It offers audio alternatives and captions or subtitles with
+an Off option. Unsupported changes leave the prior selection in place
+where the decoder permits. The list scrolls inside the dialog.
+Xtream Live offers HLS and MPEG-TS switching only when the account
+advertises both. Automatic recovery tries one alternative on a supported
+failure. A user pause or a replacement playback request cancels recovery.
+The stall monitor checks for a stopped media clock after 25 seconds or a
+stopped positive frame count after 12 seconds with at least four seconds of
+media progress. A missing or permanently zero frame counter cannot establish
+a frozen picture. These checks do not certify hardware codec support.
 
 Live shows three columns: categories, the channels of the open category, and
 the preview with the selected channel's programme. OK on a category loads it and
@@ -1637,6 +1662,12 @@ Changing key/language or disabling enrichment replaces the cache. No key or API
 response is logged. The settings section includes the official logo and attribution.
 
 ## Remote Back and connection ownership
+
+Movies, Series and Live share a remote-editable search field. Typing resets
+paging. Backspace edits the focused input and an active input method owns
+composition keys, including Escape. An open player dialog owns navigation
+even after the controls behind it fade. Tab navigation in the Live drawer
+includes the search field.
 
 Dialogs, channel and programme overlays, and the Up next card retain their
 existing Back priority. A pending Next episode activation also takes priority:
