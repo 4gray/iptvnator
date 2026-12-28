@@ -1,10 +1,10 @@
+import { isolatedCloudflareEnvironment } from './cloudflare-setup-environment';
 import { resolve } from 'node:path';
 import type { CloudflareSetupDiagnostic } from '@iptvnator/shared/interfaces';
 import { HostedCloudflareSetupBroker } from './hosted-cloudflare-setup-broker';
 import {
     CloudflareCliFailure,
     CloudflareCleanupFailure,
-    isolatedCloudflareEnvironment,
     type CloudflareSetupCli,
 } from './cloudflare-setup-cli';
 
@@ -20,7 +20,7 @@ function fixture(
 ) {
     const req = jest.fn(async (args: readonly string[]): Promise<unknown> => {
         const cmd = args.join(' ');
-        if (cmd === 'accounts list')
+        if (cmd === 'accounts list --page 1 --per-page 20')
             return [{ id: account, name: 'Synthetic account' }];
         if (cmd.startsWith('tunnels list'))
             return [
@@ -46,7 +46,9 @@ function fixture(
                     ],
                 },
             };
-        if (cmd === 'zero-trust access applications list')
+        if (
+            cmd === 'zero-trust access applications list --page 1 --per-page 20'
+        )
             return [
                 {
                     type: 'self_hosted',
@@ -130,7 +132,7 @@ describe('browser Cloudflare setup broker', () => {
         const otherAccount = 'b'.repeat(32);
         const otherTunnel = '33333333-3333-4333-8333-333333333333';
         f.req.mockImplementation(async (args) => {
-            if (args.join(' ') === 'accounts list')
+            if (args.join(' ') === 'accounts list --page 1 --per-page 20')
                 return [
                     { id: account, name: 'A' },
                     { id: otherAccount, name: 'B' },
@@ -503,6 +505,70 @@ describe('browser Cloudflare setup broker', () => {
             stage: 'idle',
         });
     });
+
+    it('shares cleanup across concurrent cancellations and blocks a new sign-in', async () => {
+        const f = fixture();
+        await select(f);
+        let release!: () => void;
+        const pending = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        f.cli.dispose = jest.fn(() => pending);
+        const first = f.broker.cancel();
+        const second = f.broker.command({ action: 'cancel' });
+        await Promise.resolve();
+        const status = await f.broker.command({ action: 'status' });
+        const restart = f.broker.command({ action: 'begin' });
+        release();
+        expect(await first).toEqual({ stage: 'cancelled' });
+        expect(await second).toEqual({ stage: 'cancelled' });
+        expect(await restart).toEqual({ stage: 'busy' });
+        expect(status.stage).toBe('busy');
+        expect(f.cli.dispose).toHaveBeenCalledTimes(1);
+        expect(f.broker.hasActiveSetup).toBe(false);
+    });
+
+    it.each([
+        ['profile-delete', 'error', 'error', 1],
+        ['local-files', 'cancelled', 'idle', 2],
+    ] as const)(
+        'handles %s failure when cancel arrives during connection cleanup',
+        async (reason, cancelStage, statusStage, attempts) => {
+            const f = fixture();
+            await select(f);
+            let entered!: () => void;
+            const disposing = new Promise<void>((resolve) => {
+                entered = resolve;
+            });
+            let fail!: (error: Error) => void;
+            f.cli.dispose = jest
+                .fn()
+                .mockImplementationOnce(
+                    () =>
+                        new Promise<void>((_, reject) => {
+                            fail = reject;
+                            entered();
+                        })
+                )
+                .mockResolvedValue(undefined);
+            const connect = f.broker.command({ action: 'connect', origin });
+            await disposing;
+            const cancel = f.broker.command({ action: 'cancel' });
+            fail(new CloudflareCleanupFailure(reason));
+
+            const issue = `session-${reason}`;
+            expect(await connect).toEqual({ stage: 'error', issue });
+            const details = reason === 'profile-delete' ? { issue } : {};
+            expect(await cancel).toEqual({ stage: cancelStage, ...details });
+            expect(await f.broker.command({ action: 'status' })).toMatchObject({
+                stage: statusStage,
+                ...details,
+            });
+            expect(f.cli.dispose).toHaveBeenCalledTimes(attempts);
+            expect(f.broker.hasActiveSetup).toBe(false);
+            expect(f.connect).not.toHaveBeenCalled();
+        }
+    );
 
     it('classifies failed session cleanup during cancellation and clears profile ownership', async () => {
         const f = fixture();

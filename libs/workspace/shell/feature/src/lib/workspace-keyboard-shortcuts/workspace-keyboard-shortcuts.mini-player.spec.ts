@@ -41,7 +41,7 @@ describe('WorkspaceKeyboardShortcutsService: the mini player key', () => {
                 { provide: Router, useValue: router },
             ],
         });
-        TestBed.inject(WorkspaceKeyboardShortcutsService);
+        const action = TestBed.inject(WorkspaceKeyboardShortcutsService);
         const press = (init: KeyboardEventInit = {}, target?: Element) => {
             const event = new KeyboardEvent('keydown', {
                 key: 'i',
@@ -52,7 +52,7 @@ describe('WorkspaceKeyboardShortcutsService: the mini player key', () => {
             (target ?? document).dispatchEvent(event);
             return event;
         };
-        return { miniPlayer, backGestures, router, press };
+        return { action, miniPlayer, backGestures, router, press };
     }
 
     afterEach(() => TestBed.resetTestingModule());
@@ -82,6 +82,54 @@ describe('WorkspaceKeyboardShortcutsService: the mini player key', () => {
         );
     });
 
+    it('checks the current playback and navigation state on a button press', () => {
+        const { action, miniPlayer, backGestures, router } = setup();
+        expect(action.minimize()).toBe(false);
+        expect(backGestures.goBack).not.toHaveBeenCalled();
+        miniPlayer.pagePlaying = true;
+        backGestures.goBack.mockReturnValue('blocked');
+        expect(action.minimize()).toBe(false);
+        expect(router.navigateByUrl).not.toHaveBeenCalled();
+        backGestures.goBack.mockReturnValue('back');
+        expect(action.minimize()).toBe(true);
+        miniPlayer.enabled.set(false);
+        expect(action.minimize()).toBe(false);
+        expect(backGestures.goBack).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+        '/workspace/playlists/p1/groups',
+        '/workspace/xtreams/p1/live?q=example',
+        '/workspace/xtreams/p1/live/7',
+    ])(
+        'leaves a reused player when Back could keep it mounted on %s',
+        (url) => {
+            const { action, miniPlayer, backGestures, router } = setup();
+            miniPlayer.pagePlaying = true;
+            router.url = url;
+            backGestures.peek.mockReturnValue('blocked');
+            expect(action.minimize()).toBe(false);
+            expect(router.navigateByUrl).not.toHaveBeenCalled();
+            backGestures.peek.mockReturnValue('back');
+            expect(action.minimize()).toBe(true);
+            expect(router.navigateByUrl).toHaveBeenCalledWith(
+                '/workspace/dashboard'
+            );
+            expect(backGestures.goBack).not.toHaveBeenCalled();
+        }
+    );
+
+    it('keeps a Stalker search detail open without a return target', () => {
+        const { action, miniPlayer, router, press, backGestures } = setup();
+        miniPlayer.pagePlaying = true;
+        router.url = '/workspace/stalker/p1/search?query=example';
+        expect(action.canMinimize()).toBe(false);
+        expect(action.minimize()).toBe(false);
+        press();
+        expect(backGestures.goBack).not.toHaveBeenCalled();
+        expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+
     it('stays out of the way when there is nothing to move', () => {
         const { miniPlayer, backGestures, press } = setup();
 
@@ -102,7 +150,7 @@ describe('WorkspaceKeyboardShortcutsService: the mini player key', () => {
         expect(press().defaultPrevented).toBe(false);
         backGestures.peek.mockReturnValue('back');
 
-        // The lab is off.
+        // The setting is off.
         miniPlayer.enabled.set(false);
         expect(press().defaultPrevented).toBe(false);
         expect(backGestures.goBack).not.toHaveBeenCalled();

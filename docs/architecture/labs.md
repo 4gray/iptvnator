@@ -123,7 +123,6 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
 ## Labs that exist
 
 - Explore, Sports and For you: described below.
-- Mini player: [mini-player.md](mini-player.md).
 - Local copy of Stalker catalogs (`stalkerCatalog`, desktop only, read
   through `SettingsStore.stalkerCatalogLab`):
   [stalker-portal.md](stalker-portal.md), "Local Catalog Copy".

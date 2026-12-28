@@ -1108,7 +1108,8 @@ describe('WebPlayerViewComponent recovery integration', () => {
         fixture.detectChanges();
 
         expect(streamHeaders.clear).toHaveBeenCalledWith(
-            'https://example.com/source-a.m3u8'
+            'https://example.com/source-a.m3u8',
+            expect.any(Symbol)
         );
         expect(component.activeBinding()).toBeNull();
         expect(component.playbackDiagnostic()).toBeNull();
@@ -1122,7 +1123,8 @@ describe('WebPlayerViewComponent recovery integration', () => {
         expect(streamHeaders.apply).toHaveBeenLastCalledWith(
             expect.objectContaining({
                 streamUrl: 'https://example.com/source-b.m3u8',
-            })
+            }),
+            expect.any(Symbol)
         );
         expect(vjs().options()).toEqual(
             expect.objectContaining({

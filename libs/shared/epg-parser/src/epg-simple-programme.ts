@@ -8,30 +8,54 @@ const time = `(${digit.repeat(14)} [+-]${digit.repeat(4)})`;
 const times = `start="${time}"(?: stop="${time}")?`;
 const channelId = String.raw`channel="([\w.:+-]+)"`;
 const attributes = `(?:${channelId} )?${times}(?: ${channelId})?`;
-// Exclude entities, markup (including ]]>), CR normalization, invalid XML 1.0
-// characters and surrogate pairs. SAX handles all of these cases.
-const text = String.raw`([^<>&\x00-\x08\x0B-\x1F\uD800-\uDFFF\uFFFE\uFFFF]*)`;
+// Leave CR normalization, invalid XML 1.0 characters and surrogate pairs to SAX.
+const unsupported = String.raw`\x00-\x08\x0B-\x1F\uD800-\uDFFF\uFFFE\uFFFF`;
+const plain = `[^<>&${unsupported}]*`;
+// A single whole-field section. Stop at the first ']' so we never cross
+// a CDATA terminator or combine adjacent sections. SAX handles the rest.
+const cdata = String.raw`<!\[CDATA\[[^\]${unsupported}]*\]\]>`;
+
 const lang = String.raw`(?: lang="([\w-]*)")?`;
-const field = (name: string) => `${lang}>${text}</${name}>`;
+const field = (name: string, text: string) => `${lang}>${text}</${name}>`;
 // Capture the empty tag separately. SAX emits one empty value for <desc/>
 // and no values at all for an omitted description (likewise for category).
-const optionalField = (name: string) =>
-    `(?:${space}<${name}(?:${field(name)}|${space}(/>)))?`;
+const optionalField = (name: string, text: string) =>
+    `(?:${space}<${name}(?:${field(name, text)}|${space}(/>)))?`;
 const icon = String.raw`${space}<icon src="([\w.:/%+?=~@#-]+)"${space}/>`;
-const episode = String.raw`${space}<episode-num system="([\w.-]*)">${text}</episode-num>`;
-const rating = String.raw`${space}<rating system="([\w.-]*)">${space}<value>${text}</value>${space}</rating>`;
 
-// Sticky matching consumes only complete records at the exact cursor.
-const simpleProgramme = new RegExp(
-    `${space}<programme ${attributes}>` +
-        `${space}<title${field('title')}` +
-        optionalField('desc') +
-        optionalField('category') +
-        `(?:${icon})?(?:${episode})?(?:${rating})?` +
-        space +
-        '</programme>',
-    'y'
-);
+function programmePattern(text: string): RegExp {
+    const episode = String.raw`${space}<episode-num system="([\w.-]*)">${text}</episode-num>`;
+    const rating = String.raw`${space}<rating system="([\w.-]*)">${space}<value>${text}</value>${space}</rating>`;
+
+    // Sticky matching consumes only complete records at the exact cursor.
+    return new RegExp(
+        `${space}<programme ${attributes}>` +
+            `${space}<title${field('title', text)}` +
+            optionalField('desc', text) +
+            optionalField('category', text) +
+            `(?:${icon})?(?:${episode})?(?:${rating})?` +
+            space +
+            '</programme>',
+        'y'
+    );
+}
+
+const simpleProgramme = programmePattern(`(${plain})`);
+const cdataProgramme = programmePattern(`(${plain}|${cdata})`);
+
+// The title, description, category, episode number and rating captures below.
+// Only a whole CDATA section can start with '<' in one of these fields.
+const textCaptures = [6, 8, 11, 15, 17];
+
+function unwrapCdata(pattern: RegExp, match: RegExpExecArray): void {
+    if (pattern === simpleProgramme) return;
+    for (const index of textCaptures) {
+        const raw = match[index];
+        if (raw?.[0] === '<') {
+            match[index] = raw.slice('<![CDATA['.length, -']]>'.length);
+        }
+    }
+}
 
 export function readSimpleProgrammes(
     chunk: string,
@@ -42,10 +66,18 @@ export function readSimpleProgrammes(
     // Adjacent listings often share a boundary. Only retain it for this chunk.
     let previousStop = '';
     let previousEnd = '';
+    let pattern = simpleProgramme;
     while (from < chunk.length) {
-        simpleProgramme.lastIndex = from;
-        const match = simpleProgramme.exec(chunk);
-        if (!match) break;
+        pattern.lastIndex = from;
+        const match = pattern.exec(chunk);
+        if (!match) {
+            // Retry this cursor once. Keep the broader pattern for the rest
+            // of the run so long CDATA feeds only pay one extra match.
+            if (pattern === cdataProgramme) break;
+            pattern = cdataProgramme;
+            continue;
+        }
+        unwrapCdata(pattern, match);
         // Index captures directly to avoid iterating the match for every listing.
         const leadingChannel = match[1];
         const start = match[2];
@@ -62,7 +94,7 @@ export function readSimpleProgrammes(
         const episodeNumber = match[15];
         const system = match[16];
         const value = match[17];
-        const next = simpleProgramme.lastIndex;
+        const next = pattern.lastIndex;
         // Exactly one channel is required, either before or after the times.
         if (Boolean(channel) === Boolean(leadingChannel)) break;
         const begin = start === previousStop ? previousEnd : timestamp(start);
