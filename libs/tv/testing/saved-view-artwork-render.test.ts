@@ -84,10 +84,9 @@ for (const screen of ['History', 'Favorites'] as const) {
                 const firstRowMs = performance.now() - started;
                 const card =
                     screen === 'History' ? '.resume-card' : '.poster-card';
-                assert.ok(
-                    rowRoot
-                        .querySelector(card + ' strong')
-                        ?.textContent?.startsWith('Fixture')
+                assert.equal(
+                    rowRoot.querySelector(card + ' strong')?.textContent,
+                    'Fixture 1'
                 );
                 assert.equal(rowRoot.querySelector(card + ' img'), null);
                 for (let i = 0; i < 30 && !entered; i++)
@@ -189,11 +188,14 @@ function savedViewFixture() {
         title: 'Fixture ' + (i + 1),
         raw: {},
     }));
-    const progress = rows.map((item) => ({
+    // History sorts by recency. Keep the fixture order independent of clock
+    // ticks while mapping rows, with row 1 intentionally the newest.
+    const newest = 1_700_000_000_000;
+    const progress = rows.map((item, index) => ({
         item,
         seconds: 10,
         duration: 60,
-        updated: Date.now(),
+        updated: newest - index,
     }));
     const data = {
         library,
