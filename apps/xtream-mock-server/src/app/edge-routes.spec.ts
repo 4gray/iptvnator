@@ -73,6 +73,31 @@ describe('diagnostic playlist and portal', () => {
         expect(guide).toContain('channel="edge-53011.fictional"');
     });
 
+    it('advertises direct DASH and Matroska sources without overriding the HLS fallback cases', async () => {
+        const live = await action('get_live_streams');
+        const proxy = await fetch(
+            `${server.origin}/xtream?username=edge&password=edge&action=get_live_streams&category_id=5403`
+        );
+        const { payload } = await proxy.json();
+        const dash = `${server.origin}/demo/live/53008.mpd`;
+        const mkv = `${server.origin}/demo/live/53009.mkv`;
+        expect(
+            live.filter((row: { direct_source: string }) => row.direct_source)
+        ).toEqual([
+            expect.objectContaining({ stream_id: 53008, direct_source: dash }),
+            expect.objectContaining({ stream_id: 53009, direct_source: mkv }),
+        ]);
+        expect(payload).toEqual(live.slice(8, 12));
+        for (const [url, type] of [
+            [dash, 'application/dash+xml'],
+            [mkv, 'video/x-matroska'],
+        ]) {
+            const response = await fetch(url, { method: 'HEAD' });
+            expect(response.status).toBe(200);
+            expect(response.headers.get('content-type')).toContain(type);
+        }
+    });
+
     it('returns real HTTP and decoder faults, including when requested through the proxy', async () => {
         const proxy = await fetch(
             `${server.origin}/xtream?username=edge&password=edge&action=get_live_streams&category_id=5401`

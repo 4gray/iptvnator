@@ -1,3 +1,4 @@
+import { edgeMediaExtension } from '@iptvnator/shared/marketing-fixtures';
 import { Request, Response } from 'express';
 import { getPortalData } from '../data-store.js';
 
@@ -11,10 +12,17 @@ export function handleGetLiveStreams(req: Request, res: Response): void {
     if (data.scenario.edgeFixture) {
         // The proxy forwards headers but its synthetic request has no Express helpers.
         const origin = `${req.protocol ?? 'http'}://${req.headers.host}`;
-        liveStreams = liveStreams.map((stream) => ({
-            ...stream,
-            stream_icon: stream.stream_icon ? origin + stream.stream_icon : '',
-        }));
+        liveStreams = liveStreams.map((stream) => {
+            const extension = edgeMediaExtension(stream.stream_id);
+            return {
+                ...stream,
+                stream_icon: stream.stream_icon ? origin + stream.stream_icon : '',
+                direct_source:
+                    extension === 'mpd' || extension === 'mkv'
+                        ? `${origin}/demo/live/${stream.stream_id}.${extension}`
+                        : '',
+            };
+        });
     }
     res.json(liveStreams);
 }

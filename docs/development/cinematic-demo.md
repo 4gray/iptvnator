@@ -67,8 +67,10 @@ to explore intentional errors without changing the catalog used for captures.
 
 The four Live TV groups use the same order and IDs across all sources.
 For a direct probe on either server, open `/demo/live/<id>.<extension>`.
-Xtream players build their regular HLS or TS URLs. The M3U and Stalker
-entries can also select DASH and Matroska directly.
+The Xtream mock advertises DASH and Matroska in `direct_source` for clients
+that support it on live channels. IPTVnator builds its Xtream live URLs
+using HLS or TS. Use M3U or Stalker to play the DASH and Matroska cases
+directly in the app.
 
 | Group | IDs in order | Expected behavior |
 | --- | --- | --- |
