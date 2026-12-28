@@ -360,7 +360,7 @@ jobs:
                   test -d "$root"
                   cp dist/electron-e2e-discovery/discovery-all.json "$root/discovery-all.json"
                   plan="$(node tools/testing/electron/e2e-parallel-experiment.mjs --plan)"
-                  read -r total unused <<< "$plan"
+                  read -r total _ <<< "$plan"
                   for shard in $(seq 1 "$total"); do
                       cp "dist/electron-e2e-discovery/discovery/shard-$shard/results.json" "$root/discovery-shard-$shard.json"
                   done
@@ -732,7 +732,7 @@ jobs:
                   printf '{"sha":"%s","runId":"%s","shard":%s,"total":5}\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$SHARD" > dist/web-e2e-discovery/identity.json
                   PLAYWRIGHT_JSON_OUTPUT_FILE="$PWD/dist/web-e2e-discovery/shard.json" pnpm exec playwright test --config=apps/web-e2e/playwright.config.ts --project=chromium --workers=2 --shard="$SHARD/5" --list --reporter=json
                   if [[ "$SHARD" == 1 ]]; then
-                      PWTEST_SHARD_WEIGHTS= PLAYWRIGHT_JSON_OUTPUT_FILE="$PWD/dist/web-e2e-discovery/all.json" pnpm exec playwright test --config=apps/web-e2e/playwright.config.ts --project=chromium --workers=2 --list --reporter=json
+                      PWTEST_SHARD_WEIGHTS='' PLAYWRIGHT_JSON_OUTPUT_FILE="$PWD/dist/web-e2e-discovery/all.json" pnpm exec playwright test --config=apps/web-e2e/playwright.config.ts --project=chromium --workers=2 --list --reporter=json
                   fi
 
             - name: Run Web E2E Tests
