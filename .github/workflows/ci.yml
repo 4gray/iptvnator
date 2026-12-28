@@ -699,6 +699,17 @@ jobs:
                   restore-keys: |
                       jest-transform-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'tsconfig.base.json', 'jest.preset.js', 'jest.web-esm.workspace.ts', 'apps/web/jest.config.ts') }}-
 
+            # Compacted master archives retain ordinary cache paths. Restore
+            # independent inodes before tests so later writes cannot alias.
+            # If local recovery itself fails, all tests still run cold below.
+            - name: Expand restored Jest transform cache
+              id: expand-jest-cache
+              if: steps.scope.outputs.run == 'true' && github.event_name != 'push'
+              continue-on-error: true
+              env:
+                  JEST_CACHE_DIRECTORY: ${{ runner.temp }}/jest-cache
+              run: node tools/coverage/compact-jest-cache.mjs expand
+
             - name: Run Tier A unit coverage suite
               id: unit-coverage
               if: steps.scope.outputs.run == 'true'
@@ -711,7 +722,7 @@ jobs:
               env:
                   CI: true
                   NX_TASKS_RUNNER_DYNAMIC_OUTPUT: false
-                  JEST_CACHE_DIRECTORY: ${{ runner.temp }}/jest-cache
+                  JEST_CACHE_DIRECTORY: ${{ steps.expand-jest-cache.outcome == 'failure' && format('{0}/jest-cache-cold-fallback', runner.temp) || format('{0}/jest-cache', runner.temp) }}
 
             - name: Validate coverage tooling (suite skipped)
               if: steps.scope.outputs.run != 'true'
@@ -719,9 +730,25 @@ jobs:
 
             # Master pushes start from an empty cache, so the saved cache holds
             # exactly this lane's current tree and does not grow run over run.
+            # Only byte-identical Jest transform files are compacted; maps,
+            # filenames and all content remain intact. Failure skips only this
+            # optional snapshot save, not any required unit or Tier B/C check.
+            - name: Compact master Jest transform snapshot
+              id: compact-jest-cache
+              if: >-
+                  steps.scope.outputs.run == 'true' &&
+                  steps.expand-jest-cache.outcome != 'failure' &&
+                  ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') ||
+                  (github.event_name == 'push' && github.ref == 'refs/heads/master'))
+              continue-on-error: true
+              env:
+                  JEST_CACHE_DIRECTORY: ${{ runner.temp }}/jest-cache
+              run: node tools/coverage/compact-jest-cache.mjs compact
+
             - name: Save Jest transform cache
               if: >-
                   steps.scope.outputs.run == 'true' &&
+                  steps.compact-jest-cache.outcome == 'success' &&
                   ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') ||
                   (github.event_name == 'push' && github.ref == 'refs/heads/master'))
               uses: actions/cache/save@v6
@@ -903,6 +930,17 @@ jobs:
                   restore-keys: |
                       jest-transform-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'tsconfig.base.json', 'jest.preset.js', 'jest.web-esm.workspace.ts', 'apps/web/jest.config.ts') }}-
 
+            # Compacted master archives retain ordinary cache paths. Restore
+            # independent inodes before tests so later writes cannot alias.
+            # If local recovery itself fails, all tests still run cold below.
+            - name: Expand restored Jest transform cache
+              id: expand-jest-cache
+              if: steps.scope.outputs.run == 'true' && github.event_name != 'push'
+              continue-on-error: true
+              env:
+                  JEST_CACHE_DIRECTORY: ${{ runner.temp }}/jest-cache
+              run: node tools/coverage/compact-jest-cache.mjs expand
+
             - name: Run Tier A unit coverage suite
               id: unit-coverage
               if: steps.scope.outputs.run == 'true'
@@ -913,7 +951,7 @@ jobs:
               env:
                   CI: true
                   NX_TASKS_RUNNER_DYNAMIC_OUTPUT: false
-                  JEST_CACHE_DIRECTORY: ${{ runner.temp }}/jest-cache
+                  JEST_CACHE_DIRECTORY: ${{ steps.expand-jest-cache.outcome == 'failure' && format('{0}/jest-cache-cold-fallback', runner.temp) || format('{0}/jest-cache', runner.temp) }}
 
             - name: Prepare coverage lane artifact
               env:
