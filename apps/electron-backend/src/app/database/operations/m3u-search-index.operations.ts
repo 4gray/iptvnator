@@ -261,7 +261,7 @@ function searchRowAllowed(
               row.id,
               'm3u',
               'live',
-              channel.categoryGroupId ?? undefined,
+              channel.categoryGroupId === null ? '' : channel.categoryGroupId,
               visibility?.groupHidden(channel) ?? false
           )
         : !(excludeHidden && (visibility?.groupHidden(channel) ?? false));

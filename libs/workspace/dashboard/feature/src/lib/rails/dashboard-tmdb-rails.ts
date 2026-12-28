@@ -25,7 +25,11 @@ export interface DashboardTmdbRailsHost {
         readonly playlists: () => unknown;
     };
     readonly trendingService: { load(): Promise<void> };
-    readonly recommendationsService: { load(): Promise<void> };
+    readonly recommendationsService: {
+        load(): Promise<void>;
+        /** Muted watched titles and dismissed cards; a change re-runs the load. */
+        readonly preferencesSignature?: () => unknown;
+    };
 }
 
 /**
@@ -78,6 +82,7 @@ export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
         host.data.playbackPositions$();
         host.data.globalFavoriteItems();
         host.data.playlists();
+        host.recommendationsService.preferencesSignature?.();
         // Language feeds the service's load key (localized payloads)
         host.languageTick();
         untracked(() => void host.recommendationsService.load());

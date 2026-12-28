@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     compileCategorySelection,
+    categorySelectionFenceKey,
     CATEGORY_SELECTION_MAX_CHOICES,
     type CategorySelectionSnapshot,
 } from '@iptvnator/shared/interfaces/category-selection';
@@ -60,7 +61,7 @@ export function useSelectionDraft(
     const [defaultDraft, setDefaultDraft] = useState<boolean>();
     const [error, setError] = useState('');
     const section = selection.sectionOf(kind);
-    const fence = snapshot ? selection.key + section : undefined;
+    const fence = snapshot ? categorySelectionFenceKey(snapshot) : undefined;
     const previous = useRef(fence);
     const pending = draft.size > 0 || defaultDraft !== undefined;
     const changed = previous.current !== fence;

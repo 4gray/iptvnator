@@ -18,6 +18,7 @@
 app-state-view {
     flex: 0 1 auto;
     --app-state-view-padding: 10px 22px;
+    --app-state-view-mascot-size: min(144px, 30cqh);
 }
 
 /* Short host (the inline panel under the player): drop the icon tile, so

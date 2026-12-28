@@ -1,3 +1,4 @@
+import { LibraryTransportError } from './library-error';
 import { webOsDeviceServiceUri } from './device-service';
 import { hasLunaBus, lunaCall, type LunaReply } from './luna';
 import { needsNativePairing } from './native-pairing';
@@ -100,6 +101,14 @@ async function nativeResponse(
     reply: LunaReply | undefined,
     signal: AbortSignal
 ): Promise<Response> {
+    if (
+        reply?.returnValue === false &&
+        reply.transportUnavailable === true &&
+        reply.status === undefined
+    )
+        throw new LibraryTransportError(
+            'Server library transport unavailable.'
+        );
     if (reply?.returnValue !== true || typeof reply.status !== 'number')
         throw new Error(
             typeof reply?.errorText === 'string'
@@ -141,7 +150,18 @@ export async function libraryFetch(
     ) {
         if (init.requireCatalogueFence)
             throw new Error('Native catalogue fence unavailable.');
-        return fetch(backend + path, init);
+        try {
+            return await fetch(backend + path, init);
+        } catch (error) {
+            if (
+                error instanceof TypeError ||
+                (error instanceof Error && error.name === 'AbortError')
+            )
+                throw new LibraryTransportError(
+                    'Server library transport unavailable.'
+                );
+            throw error;
+        }
     }
     const signal = init.signal ?? new AbortController().signal;
     if (signal.aborted) throw new DOMException('Cancelled.', 'AbortError');

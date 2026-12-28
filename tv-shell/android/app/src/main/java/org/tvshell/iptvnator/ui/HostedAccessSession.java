@@ -2,10 +2,12 @@ package org.tvshell.iptvnator.ui;
 
 import android.content.Context;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import okhttp3.Call;
 import okhttp3.MediaType;
 import okhttp3.RequestBody;
@@ -129,18 +131,35 @@ final class HostedAccessSession {
         requireCurrentPairing();
         return HostedApiRequest.tvApproval(origin, instance, token, deviceKey, input, body);
     }
-    synchronized boolean acceptsTvAuthorization(String address) {
-        if (HostedOrigin.sameOrigin(origin, address)) return true;
-        try {
-            java.net.URI provider = new java.net.URI(credential.optString("tokenEndpoint"));
-            java.net.URI authority = new java.net.URI(provider.getScheme(), null,
-                provider.getHost(), provider.getPort(), null, null, null);
-            return HostedOrigin.sameOrigin(HostedOrigin.normalize(authority.toString()), address);
-        } catch (java.net.URISyntaxException | IllegalArgumentException invalid) {
-            return false;
-        }
+
+    synchronized boolean acceptsTvAuthorization(String address) throws Exception {
+        boolean accepted = acceptsTvAuthorization(origin, credential, address, () -> HostedAccessOAuth.discover(origin));
+        requireCurrentPairing();
+        return accepted;
     }
 
+    static boolean acceptsTvAuthorization(String origin, JSONObject credential, String address,
+                                           Callable<JSONObject> discovery) throws Exception {
+        URI target = new URI(address);
+        if (!"https".equals(target.getScheme()) || target.getHost() == null
+            || target.getRawUserInfo() != null || target.getRawFragment() != null) return false;
+        String verified = credential.optString("authorizationEndpoint");
+        if (verified.isEmpty()) {
+            // Legacy credentials kept only the token endpoint. A different team
+            // cannot be the issuer if tokens already come from a team domain.
+            if (HostedOrigin.sameOrigin(origin, address)) return true;
+            URI token = new URI(credential.getString("tokenEndpoint"));
+            String tokenOrigin = endpointOrigin(token);
+            if (!origin.equals(tokenOrigin)) return HostedOrigin.sameOrigin(tokenOrigin, address);
+            verified = HostedAccessOAuth.verifiedAuthorizationEndpoint(origin, discovery.call());
+        }
+        URI endpoint = new URI(verified);
+        return HostedOrigin.sameOrigin(endpointOrigin(endpoint), address) && endpoint.getRawPath().equals(target.getRawPath());
+    }
+
+    private static String endpointOrigin(URI endpoint) {
+        return HostedOrigin.normalize(endpoint.getScheme() + "://" + endpoint.getRawAuthority());
+    }
 
     JSONObject tvOAuthRequest(String state) throws Exception {
         if (!PairingLink.opaqueId(state)) throw new IOException("Invalid TV request");

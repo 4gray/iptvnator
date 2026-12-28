@@ -2043,7 +2043,9 @@ Not enforced, with the reason:
   iterations of its three dispatched runs. J1 `renderer.cdTicksToFirstCard`
   read 5 in those 15 too, but after #1931 moved Angular Material off the
   startup path one iteration in six read 6: the lazy chunk resolves on either
-  side of a render. It is enforced at 5 with `slack: 1`.
+  side of a render. On 2026-12-26 it read 6 in 292 of 293 iterations of 59 CI
+  runs (5 in the other one), and a run of #2826 read 7 once. It is enforced at
+  6 with `slack: 1`.
 - J2 `renderer.domMutationsToFirstPage`: 1,602 or 1,603 between runs of
   recent commits.
 - J3 `renderer.ipcCallsToPlaying` (4 or 5): not identical. (J3

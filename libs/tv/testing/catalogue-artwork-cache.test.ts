@@ -121,3 +121,90 @@ test('app-owned artwork retains verified hits and misses across views, but not a
         dom.window.close();
     }
 });
+
+test('catalogue artwork kill switch preserves incoming posters and stops requests, retries and late results', async (t) => {
+    const { requests } = fixture(t);
+    const dom = new JSDOM('<div id="root"></div>', { url: 'https://tv.test' });
+    const previous = {
+        document: globalThis.document,
+        window: globalThis.window,
+    };
+    Object.assign(globalThis, {
+        document: dom.window.document,
+        window: dom.window,
+    });
+    const root = document.getElementById('root');
+    assert.ok(root);
+    const cache = createCatalogueArtworkCache();
+    const target = item('1');
+    const withPoster = {
+        ...item('other'),
+        poster: 'https://art.test/original.jpg',
+    };
+    const owner = new AbortController();
+    const key = 'iptvnator.tv.disableCatalogueArtwork';
+    let resolve!: ReturnType<typeof useCatalogueArtwork>;
+    const fetchFixture = globalThis.fetch;
+    let release!: () => void;
+    let entered = false;
+    const held = new Promise<void>((done) => {
+        release = done;
+    });
+    globalThis.fetch = async (input, init) => {
+        const response = await fetchFixture(input, init);
+        if (new URL(String(input)).pathname.endsWith('/catalog')) {
+            entered = true;
+            await held;
+        }
+        return response;
+    };
+    function View() {
+        resolve = useCatalogueArtwork(
+            {
+                data: { library, sources: [source] },
+                viewSignal: owner.signal,
+                ownsView: () => !owner.signal.aborted,
+                fullscreen: false,
+            } as unknown as TvModel,
+            [target, withPoster],
+            cache
+        );
+        return null;
+    }
+    const show = () => act(() => render(h(View, {}), root));
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    try {
+        window.localStorage.setItem(key, '1');
+        await show();
+        t.mock.timers.tick(30000);
+        await act(() => Promise.resolve());
+        assert.equal(requests.length, 0);
+        assert.equal(cache.entries.size, 0);
+        assert.equal(resolve(target), target);
+        assert.equal(resolve(withPoster), withPoster);
+        window.localStorage.removeItem(key);
+        await show();
+        for (let i = 0; i < 100 && !entered; i++)
+            await act(() => new Promise<void>((done) => setTimeout(done, 5)));
+        assert.equal(entered, true);
+        const count = requests.length;
+        // Even without a render, a switch set while a lookup is outstanding
+        // cannot publish that result or schedule another provider request.
+        window.localStorage.setItem(key, '1');
+        release();
+        await act(() => new Promise<void>((done) => setTimeout(done, 10)));
+        t.mock.timers.tick(30000);
+        await act(() => Promise.resolve());
+        assert.equal(requests.length, count);
+        assert.equal(resolve(target), target);
+        await show();
+        assert.equal(cache.entries.size, 0);
+        assert.equal(resolve(withPoster), withPoster);
+    } finally {
+        release();
+        await act(() => render(null, root));
+        t.mock.timers.reset();
+        Object.assign(globalThis, previous);
+        dom.window.close();
+    }
+});

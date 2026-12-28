@@ -23,8 +23,10 @@ module.exports = function nativeLibraryHttp(target, route, method, headers, body
         clearTimeout(timer);
         callback(error,result);
     }
-    function fail(message) {
-        finish(new Error(message));
+    function fail(message, transient) {
+        var error = new Error(message);
+        if (transient) error.transportUnavailable = true;
+        finish(error);
         if (request) request.abort();
     }
     try {
@@ -50,8 +52,8 @@ module.exports = function nativeLibraryHttp(target, route, method, headers, body
                 finish(null,{ status:status, body:text, headers:metadata });
             });
         });
-        request.on('error',function(){fail('Native library connection failed.');});
-        timer=setTimeout(function(){fail('Native library request timed out.');},timeout);
+        request.on('error',function(error){fail('Native library connection failed.', ['ECONNREFUSED','ETIMEDOUT','ENETUNREACH','EHOSTUNREACH','EAI_AGAIN'].indexOf(error && error.code)>=0);});
+        timer=setTimeout(function(){fail('Native library request timed out.', true);},timeout);
         request.end(body || '');
     } catch (_) { fail('Native library connection failed.'); }
     return function(){fail('Native library request cancelled.');};
