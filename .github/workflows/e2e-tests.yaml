@@ -488,15 +488,40 @@ jobs:
         timeout-minutes: 10
 
         steps:
-            - uses: actions/checkout@v7
-              if: env.WIP_ELECTRON_PAIR != 'true'
-
-            - uses: actions/checkout@v7
-              if: env.WIP_ELECTRON_PAIR == 'true'
+            # Bound a stalled checkout without changing the history required for
+            # paired ancestry verification or the exact GitHub event commit.
+            - name: Checkout Electron summary source
+              id: electron-summary-checkout
+              uses: actions/checkout@v7
+              timeout-minutes: 3
+              continue-on-error: true
               with:
                   ref: ${{ github.sha }}
                   persist-credentials: false
-                  fetch-depth: 0
+                  fetch-depth: ${{ env.WIP_ELECTRON_PAIR == 'true' && '0' || '1' }}
+
+            - name: Retry Electron summary checkout once
+              id: electron-summary-checkout-retry
+              if: ${{ !cancelled() && steps.electron-summary-checkout.outcome == 'failure' }}
+              uses: actions/checkout@v7
+              timeout-minutes: 3
+              with:
+                  ref: ${{ github.sha }}
+                  persist-credentials: false
+                  fetch-depth: ${{ env.WIP_ELECTRON_PAIR == 'true' && '0' || '1' }}
+
+            - name: Verify exact Electron summary checkout
+              if: ${{ !cancelled() }}
+              env:
+                  FIRST_CHECKOUT: ${{ steps.electron-summary-checkout.outcome }}
+                  RETRY_CHECKOUT: ${{ steps.electron-summary-checkout-retry.outcome }}
+              run: |
+                  set -euo pipefail
+                  test "$FIRST_CHECKOUT" = success || test "$RETRY_CHECKOUT" = success
+                  test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+                  if [ "$WIP_ELECTRON_PAIR" = true ]; then
+                      test "$(git rev-parse --is-shallow-repository)" = false
+                  fi
 
             - name: Verify exact upstream witness for WIP summary
               if: env.WIP_ELECTRON_PAIR == 'true'

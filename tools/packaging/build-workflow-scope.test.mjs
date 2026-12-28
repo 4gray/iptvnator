@@ -571,6 +571,127 @@ test(
     }
 );
 
+test(
+    'Electron summary checkout has one bounded exact retry and preserves full paired history',
+    posixOnly,
+    (t) => {
+        const { jobs } = parse(
+            fs.readFileSync(
+                new URL(
+                    '../../.github/workflows/e2e-tests.yaml',
+                    import.meta.url
+                ),
+                'utf8'
+            )
+        );
+        const job = jobs['electron-e2e-summary'];
+        const [first, retry, verify, witness] = job.steps;
+        assert.equal(job['timeout-minutes'], 10);
+        assert.deepEqual(job.needs, [
+            'build-electron-e2e',
+            'electron-e2e-tests',
+        ]);
+        assert.equal(first.id, 'electron-summary-checkout');
+        assert.equal(retry.id, 'electron-summary-checkout-retry');
+        assert.equal(first.uses, 'actions/checkout@v7');
+        assert.equal(retry.uses, first.uses);
+        assert.equal(first['timeout-minutes'], 3);
+        assert.equal(retry['timeout-minutes'], 3);
+        assert.equal(first['continue-on-error'], true);
+        assert.equal(retry['continue-on-error'], undefined);
+        assert.equal(
+            retry.if,
+            "${{ !cancelled() && steps.electron-summary-checkout.outcome == 'failure' }}"
+        );
+        assert.deepEqual(first.with, {
+            ref: '${{ github.sha }}',
+            'persist-credentials': false,
+            'fetch-depth':
+                "${{ env.WIP_ELECTRON_PAIR == 'true' && '0' || '1' }}",
+        });
+        assert.deepEqual(retry.with, first.with);
+        assert.equal(verify.if, '${{ !cancelled() }}');
+        assert.equal(
+            witness.name,
+            'Verify exact upstream witness for WIP summary'
+        );
+        assert.equal(witness.if, "env.WIP_ELECTRON_PAIR == 'true'");
+        assert.equal(
+            job.steps.filter((step) =>
+                step.uses?.startsWith('actions/checkout')
+            ).length,
+            2
+        );
+
+        const root = fs.mkdtempSync(
+            path.join(os.tmpdir(), 'electron-summary-checkout-')
+        );
+        t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+        const full = path.join(root, 'full');
+        const shallow = path.join(root, 'shallow');
+        fs.mkdirSync(full);
+        const git = (cwd, ...args) => {
+            const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+            assert.equal(result.status, 0, result.stderr);
+            return result.stdout.trim();
+        };
+        git(full, 'init', '-q');
+        git(
+            full,
+            '-c',
+            'user.name=CI fixture',
+            '-c',
+            'user.email=ci@example.test',
+            'commit',
+            '--allow-empty',
+            '-qm',
+            'fixture'
+        );
+        const sha = git(full, 'rev-parse', 'HEAD');
+        git(
+            root,
+            'clone',
+            '-q',
+            '--depth=1',
+            new URL('file://' + full).href,
+            shallow
+        );
+        assert.equal(
+            git(shallow, 'rev-parse', '--is-shallow-repository'),
+            'true'
+        );
+        for (const [
+            cwd,
+            paired,
+            firstOutcome,
+            retryOutcome,
+            expectedSha,
+            status,
+        ] of [
+            [full, 'true', 'success', 'skipped', sha, 0],
+            [full, 'true', 'failure', 'success', sha, 0],
+            [full, 'true', 'failure', 'skipped', sha, 1],
+            [full, 'true', 'failure', 'failure', sha, 1],
+            [full, 'true', 'cancelled', 'skipped', sha, 1],
+            [full, 'true', 'success', 'skipped', '0'.repeat(40), 1],
+            [shallow, 'true', 'success', 'skipped', sha, 1],
+            [shallow, 'false', 'success', 'skipped', sha, 0],
+        ]) {
+            const result = spawnSync('bash', ['-c', verify.run], {
+                cwd,
+                env: {
+                    ...process.env,
+                    WIP_ELECTRON_PAIR: paired,
+                    FIRST_CHECKOUT: firstOutcome,
+                    RETRY_CHECKOUT: retryOutcome,
+                    GITHUB_SHA: expectedSha,
+                },
+            });
+            assert.equal(result.status, status);
+        }
+    }
+);
+
 test('CI and E2E workflows abort a stalled git fetch so checkout can retry', () => {
     // A caller's env does not reach a reusable workflow, so both files set it.
     for (const name of ['ci.yml', 'e2e-tests.yaml']) {
