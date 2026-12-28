@@ -202,7 +202,7 @@ describe('Cloudflare browser setup UI', () => {
         await second.componentInstance.send({ action: 'status' });
         second.detectChanges();
         expect(second.nativeElement.textContent).toContain(
-            'Windows could not remove'
+            'IPTVnator could not remove'
         );
         expect(second.nativeElement.textContent).toContain(
             'Closing temporary authorization'
@@ -266,6 +266,167 @@ describe('Cloudflare browser setup UI', () => {
         });
         fixture.destroy();
     });
+    it('keeps TLS errors and files on the selected route in a mixed tunnel', async () => {
+        const first = {
+            origin: 'https://first.example.test',
+            team: 'team',
+            audience: 'a'.repeat(64),
+            tlsHostname: 'one.example.test',
+        };
+        const second = {
+            ...first,
+            origin: 'https://second.example.test',
+            tlsHostname: 'two.example.test',
+        };
+        const routes = [
+            first,
+            second,
+            {
+                ...first,
+                origin: 'https://third.example.test',
+                tlsHostname: undefined,
+            },
+        ];
+        const invoke = vi.fn(async (command: CloudflareSetupCommand) => ({
+            stage: 'routes',
+            routes,
+            tlsError: command.action === 'connect',
+        }));
+        window.electron = {
+            hostedCloudflareSetupControl: invoke,
+        } as unknown as typeof window.electron;
+        setupTranslations();
+        const fixture = TestBed.createComponent(
+            CloudflareBrowserSetupComponent
+        );
+        const host = fixture.nativeElement as HTMLElement;
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const start = async (index: number) => {
+            host.querySelectorAll<HTMLButtonElement>('section > div > button')[
+                index
+            ].click();
+            await fixture.whenStable();
+            fixture.detectChanges();
+        };
+        await start(0);
+        expect(host.querySelectorAll('[role="alert"]')).toHaveLength(1);
+        expect(host.textContent).toContain(first.tlsHostname);
+        expect(host.textContent).not.toContain(second.tlsHostname);
+        const inputs = host.querySelectorAll('input');
+        expect(inputs).toHaveLength(2);
+        inputs[0].value = '/test/first-cert.pem';
+        inputs[1].value = '/test/first-key.pem';
+        for (const input of Array.from(inputs))
+            input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        await start(1);
+        expect(invoke).toHaveBeenLastCalledWith({
+            action: 'connect',
+            origin: second.origin,
+        });
+        expect(host.textContent).toContain(second.tlsHostname);
+        expect(host.textContent).not.toContain(first.tlsHostname);
+        expect(
+            Array.from(host.querySelectorAll('input'), (input) => input.value)
+        ).toEqual(['', '']);
+        await start(0);
+        expect(invoke).toHaveBeenLastCalledWith({
+            action: 'connect',
+            origin: first.origin,
+            certificatePath: '/test/first-cert.pem',
+            keyPath: '/test/first-key.pem',
+        });
+        fixture.destroy();
+    });
+
+    it.each(['account', 'tunnel'] as const)(
+        'clears TLS paths when changing the %s even for the same hostname',
+        async (action) => {
+            const origin = 'https://library.example.test';
+            const invoke = vi.fn(async (command: CloudflareSetupCommand) => {
+                if (command.action === 'status')
+                    return {
+                        stage: action === 'account' ? 'accounts' : 'tunnels',
+                        choices: [
+                            { id: 'a', name: 'First' },
+                            { id: 'b', name: 'Second' },
+                        ],
+                    };
+                return {
+                    stage: 'routes',
+                    tlsError: command.action === 'connect',
+                    routes: [
+                        {
+                            origin,
+                            team: 'team',
+                            audience: 'a'.repeat(64),
+                            tlsHostname: 'origin.example.test',
+                        },
+                    ],
+                };
+            });
+            window.electron = {
+                hostedCloudflareSetupControl: invoke,
+            } as unknown as typeof window.electron;
+            setupTranslations();
+            const fixture = TestBed.createComponent(
+                CloudflareBrowserSetupComponent
+            );
+            const host = fixture.nativeElement as HTMLElement;
+            const wizard = fixture.componentInstance;
+            await fixture.whenStable();
+            await wizard.send({ action, id: 'a' });
+            await wizard.send({ action: 'connect', origin });
+            fixture.detectChanges();
+            const input = host.querySelector('input')!;
+            input.value = '/test/previous-cert.pem';
+            input.dispatchEvent(new Event('input'));
+            wizard.back();
+            await wizard.send({ action, id: 'b' });
+            fixture.detectChanges();
+            const start = host.querySelector<HTMLButtonElement>(
+                'section > div > button'
+            );
+            start!.click();
+            await fixture.whenStable();
+            expect(invoke).toHaveBeenLastCalledWith({
+                action: 'connect',
+                origin,
+            });
+            fixture.destroy();
+        }
+    );
+
+    it('offers sign-in recovery when a changed route has no earlier choice', async () => {
+        const invoke = vi.fn(async (command: CloudflareSetupCommand) =>
+            command.action === 'status'
+                ? { stage: 'routes', issue: 'route-changed', routes: [] }
+                : { stage: 'cancelled' }
+        );
+        window.electron = {
+            hostedCloudflareSetupControl: invoke,
+        } as unknown as typeof window.electron;
+        setupTranslations();
+        const fixture = TestBed.createComponent(
+            CloudflareBrowserSetupComponent
+        );
+        const host = fixture.nativeElement as HTMLElement;
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(host.querySelectorAll('[role="alert"]')).toHaveLength(1);
+        const back = host.querySelector('button')!;
+        expect(back.textContent).toContain('Back to browser sign-in');
+        back.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(invoke).toHaveBeenLastCalledWith({ action: 'cancel' });
+        expect(
+            host.querySelector('[data-test-id="cloudflare-browser-signin"]')
+        ).not.toBeNull();
+        fixture.destroy();
+    });
+
     it('renders diagnostic recovery, steps and TLS instructions in French with exact placeholders', async () => {
         const invoke = vi.fn(async () => ({
             stage: 'error',

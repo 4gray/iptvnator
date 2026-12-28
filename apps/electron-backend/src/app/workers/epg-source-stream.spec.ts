@@ -21,6 +21,7 @@ jest.mock('../util/epg-logger', () => ({
     epgLogger: { log: jest.fn(), error: jest.fn(), warn: jest.fn() },
 }));
 
+import { XTREAM_CLIENT_USER_AGENT } from '@iptvnator/shared/interfaces';
 import { openEpgSourceStream } from './epg-source-stream';
 
 const LOCAL = { allowLocalFile: true };
@@ -179,6 +180,28 @@ describe('openEpgSourceStream', () => {
             'https://epg.example.org/guide.xml',
             expect.objectContaining({ responseType: 'stream' }),
             { allowPrivateNetworks: false }
+        );
+    });
+
+    it.each([
+        'https://provider.example/xmltv.php?username=user&password=pass',
+        'https://epg.example.org/guide.xml.gz',
+    ])('identifies as an IPTV player when it downloads %s', async (url) => {
+        requestWithValidatedRedirects.mockResolvedValue({
+            config: { url },
+            data: Readable.from([Buffer.from(xmltv)]),
+            headers: {},
+            status: 200,
+        });
+
+        await readAll(await openEpgSourceStream(url));
+
+        expect(requestWithValidatedRedirects).toHaveBeenCalledWith(
+            url,
+            expect.objectContaining({
+                headers: { 'User-Agent': XTREAM_CLIENT_USER_AGENT },
+            }),
+            expect.anything()
         );
     });
 
