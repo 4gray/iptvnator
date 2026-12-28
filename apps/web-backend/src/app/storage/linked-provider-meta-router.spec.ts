@@ -348,6 +348,17 @@ describe('linked provider metadata: narrow authenticated series resume route', (
                             })
                         ).status
                     ).toBe(403);
+                    const stale = await fetch(url + vod, {
+                        headers: {
+                            ...base,
+                            'X-IPTVnator-Device-Key': key,
+                            'X-IPTVnator-Instance-Id': 'previous-instance',
+                        },
+                    });
+                    expect(stale.status).toBe(409);
+                    expect(await stale.json()).toMatchObject({
+                        code: 'instance_changed',
+                    });
                     expect(count).toBe(0);
                     const pending = fetch(url + vod, {
                         headers: { ...base, 'X-IPTVnator-Device-Key': key },
@@ -423,6 +434,40 @@ describe('linked provider metadata: narrow authenticated series resume route', (
 });
 
 describe('linked provider metadata route boundary', () => {
+    it('rejects invalid stored provider URLs before contacting the provider', () =>
+        withTempStorage(async (storage) => {
+            const transport = new StubHttpClient();
+            const app = createWebBackendApp({
+                storage,
+                httpClient: transport,
+                resolveHostname: resolvePublicHost,
+                accessToken: 'synthetic-token',
+            });
+            await withServer(app, async (url) => {
+                for (const serverUrl of [
+                    'invalid',
+                    'ftp://provider.invalid',
+                    'https://fixture@provider.invalid',
+                ]) {
+                    storage.playlists.upsert(
+                        { ...source, serverUrl },
+                        { keepPayload: false }
+                    );
+                    const result = await fetch(url + path, {
+                        headers: headers(
+                            storage.database.instanceId,
+                            storage.revisions.etag(source._id)
+                        ),
+                    });
+                    expect(result.status).toBe(400);
+                    expect(await result.json()).toMatchObject({
+                        code: 'unsupported_catalogue',
+                    });
+                }
+                expect(transport.requests).toHaveLength(0);
+            });
+        }));
+
     it('retains only an exact requested direct-only movie signed playback address, without exposing account credentials or other signed metadata', () =>
         withTempStorage(async (storage) => {
             storage.playlists.upsert(source, { keepPayload: false });
