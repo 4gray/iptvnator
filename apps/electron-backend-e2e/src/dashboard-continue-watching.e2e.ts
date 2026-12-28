@@ -42,6 +42,20 @@ const RAIL = 'dashboard-continue-watching-rail';
 
 type MoviePick = { title: string; playlistId: string; vodId: number };
 
+async function pauseAndGoBack(page: Page): Promise<void> {
+    // Leaving while playing hands the stream to the mini player, which would
+    // keep updating the positions these tests set through the SQLite bridge.
+    const video = page.locator('app-portal-inline-player video');
+    await expect(video).toHaveJSProperty('paused', false, { timeout: 20_000 });
+    await video.evaluate((element: HTMLVideoElement) => element.pause());
+    const backButton = page.getByTestId('workspace-header-back');
+    await expect(backButton).toBeVisible({ timeout: 20_000 });
+    await backButton.click();
+    await expect(page.locator('app-web-player-view')).toHaveCount(0, {
+        timeout: 20_000,
+    });
+}
+
 async function playMovieAt(page: Page, index: number): Promise<MoviePick> {
     const card = page.locator('.category-content-layout mat-card').nth(index);
     await expect(card).toBeVisible({ timeout: 20_000 });
@@ -63,12 +77,7 @@ async function playMovieAt(page: Page, index: number): Promise<MoviePick> {
         await expect(playButton).toBeVisible({ timeout: 20_000 });
         await playButton.click();
     });
-    const backButton = page.getByTestId('workspace-header-back');
-    await expect(backButton).toBeVisible({ timeout: 20_000 });
-    await backButton.click();
-    await expect(page.locator('app-web-player-view')).toHaveCount(0, {
-        timeout: 20_000,
-    });
+    await pauseAndGoBack(page);
     return { title, playlistId, vodId: Number(vodId) };
 }
 
@@ -198,10 +207,7 @@ test.describe('Dashboard Continue Watching', () => {
                 if (!played) throw new Error('Expected a saved episode');
                 expect(played.seriesXtreamId).toBe(Number(seriesId));
                 expect(played.contentXtreamId).not.toBe(Number(seriesId));
-                await page.getByTestId('workspace-header-back').click();
-                await expect(page.locator('app-web-player-view')).toHaveCount(
-                    0
-                );
+                await pauseAndGoBack(page);
 
                 const foreignSeries = fixture.items.find(
                     (item) => Number(item.series_id) !== Number(seriesId)
@@ -588,12 +594,7 @@ test.describe('Dashboard Continue Watching', () => {
             }
             expect(played).toMatchObject({ seasonNumber: 1, episodeNumber: 1 });
 
-            const backButton = page.getByTestId('workspace-header-back');
-            await expect(backButton).toBeVisible({ timeout: 20_000 });
-            await backButton.click();
-            await expect(page.locator('app-web-player-view')).toHaveCount(0, {
-                timeout: 20_000,
-            });
+            await pauseAndGoBack(page);
             // Stopped during the end credits.
             await page.evaluate(
                 ({ id, row }) =>
@@ -625,10 +626,7 @@ test.describe('Dashboard Continue Watching', () => {
             // Skipping ahead: episode 3 is finished after episode 2 was
             // left. The series goes on after the episode watched last, not
             // back to the one left behind.
-            await backButton.click();
-            await expect(page.locator('app-web-player-view')).toHaveCount(0, {
-                timeout: 20_000,
-            });
+            await pauseAndGoBack(page);
             const seasonOne = await fetchSeasonOneEpisodeIds(
                 request,
                 Number(played.seriesXtreamId)

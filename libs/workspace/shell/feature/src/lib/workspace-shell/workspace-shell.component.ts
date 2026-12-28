@@ -16,7 +16,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { map } from 'rxjs';
 import { SettingsStore } from '@iptvnator/services';
 import { ExternalPlaybackDockComponent } from '@iptvnator/ui/components/external-playback-dock';
-import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
+import {
+    MINI_PLAYER_ACTION,
+    MiniPlayerService,
+} from '@iptvnator/ui/playback/mini-player';
 import { MiniPlayerComponent } from '@iptvnator/ui/playback/mini-player-window';
 import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback/embedded-mpv-player';
 import { loadWebPlaybackEngine } from '@iptvnator/ui/playback/web-engines';
@@ -79,6 +82,10 @@ import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
         WorkspaceShellStalkerCatalogSyncService,
         WorkspaceShellCommandPaletteService,
         WorkspaceKeyboardShortcutsService,
+        {
+            provide: MINI_PLAYER_ACTION,
+            useExisting: WorkspaceKeyboardShortcutsService,
+        },
         // Mouse Back, the Back chord and the Electron window gestures; the
         // shortcuts service creates it for the chord.
         WorkspaceBackGesturesService,

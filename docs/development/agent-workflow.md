@@ -371,6 +371,12 @@ Repository skills live under `.agents/skills/`. Descriptions are trigger-only,
 begin with `Use when`, and each skill is at most 500 words. Frontmatter owns
 trigger descriptions; avoid copying them into navigation prose. Skills provide
 workflow and links to authoritative contracts, not a second contract copy.
+When a personal protocol skill overlaps a repository skill, follow the
+repository's provider contracts for IPTVnator. For example, a generic Stalker
+example may assume every portal requires login and every stream needs a link.
+Check [portal mode](../architecture/stalker-portal.md#portal-mode-and-endpoint-discovery)
+and [link resolution](../architecture/stalker-portal.md#playback-link-resolution)
+before applying those assumptions.
 Codex discovers this directory directly. Claude Code discovers the relative
 symlinks in `.claude/skills/`; do not keep separate skill copies or restore the
 old Codex skills directory. Edit only the canonical sources. When adding a skill,

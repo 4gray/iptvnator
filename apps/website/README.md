@@ -121,8 +121,8 @@ the site from needing a consent banner.
 `/download/` plus `/download/windows/`, `/download/macos/`, `/download/linux/`
 and `/download/docker/` (the self-hosted browser version: quick start, variables,
 tags, FAQ, with `docker/README.md` as the reference behind it) are landing pages (`apps/website/src/pages/download/`). They exist for
-search visibility on "IPTVnator <OS> download" style queries and to spare users
-the 28-asset GitHub release page; each carries OS-specific install steps,
+search visibility on "IPTVnator <OS> download" style queries and help users
+choose among the GitHub release assets. Each carries OS-specific install steps,
 requirements, an FAQ and `SoftwareApplication` / `FAQPage` / `BreadcrumbList`
 structured data. Shared pieces live in `src/components/download/` and reuse the
 blog components (`StepRail`, `Alert`, `FaqAccordion`, `CopyCommand`).
