@@ -6,17 +6,3 @@ export function rawCategoryEvidence(value: unknown): string | null {
         ? raw
         : null;
 }
-
-export function uniqueRawCategoryEvidence(
-    categories: readonly { category_id: string | number }[]
-): Map<number, string | null> {
-    const ids = new Map<number, string | null>();
-    for (const category of categories) {
-        const numeric = Number.parseInt(String(category.category_id), 10);
-        if (Number.isNaN(numeric)) continue;
-        const raw = rawCategoryEvidence(category.category_id);
-        if (!ids.has(numeric)) ids.set(numeric, raw);
-        else if (ids.get(numeric) !== raw) ids.set(numeric, null);
-    }
-    return ids;
-}

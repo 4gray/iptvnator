@@ -99,6 +99,14 @@ keeps tokens in Android Keystore-backed storage and runs the bundled UI with
 a native bridge for the selected server's API. A manually entered Access URL
 can still open the web player in the system browser.
 
+Before pairing a TV, configure the [two TV enrollment paths](../docs/architecture/pwa-self-hosted.md#optional-tv-approval-through-cloudflare).
+For a TV that shows a phone approval QR, use **Scan TV QR** on a phone
+already paired with that server. Enable **Allow this device to approve
+pairing** for the phone on the desktop first. Check the server address,
+approve the TV and complete browser sign-in. A link from a different server
+cannot switch the phone's library. If the code expires, request a new one
+on the TV. A manually entered protected server address offers the QR scanner.
+
 Each Access library uses its own HTTP `.localhost` origin for the bundled UI.
 The WebView can play plain HTTP streams directly. The native bridge sends Access
 and device credentials only to the selected server's HTTPS API.
