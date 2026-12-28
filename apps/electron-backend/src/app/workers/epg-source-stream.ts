@@ -4,19 +4,20 @@ import { PassThrough, Readable, pipeline } from 'stream';
 import {
     ElectronBridgeTrustOptions,
     ResolvedProxy,
+    XTREAM_CLIENT_USER_AGENT,
 } from '@iptvnator/shared/interfaces';
 import { isPrivateNetworkUrlAccessAllowed } from '../events/url-safety';
 import { epgLogger } from '../util/epg-logger';
 import { resolveLocalEpgSourcePath } from '../util/epg-local-source-path';
 import { createPlaylistAgentFactory } from '../util/secure-https';
 import { requestWithValidatedRedirects } from '../util/validated-axios';
-import { createOptionalEpgGunzip } from './epg-optional-gunzip';
 import {
+    createDecodedEpgStream,
+    createOptionalEpgGunzip,
     getEpgResponseContentEncoding,
     shouldGunzipEpgResponse,
-} from './epg-response-utils';
-import { createDecodedEpgStream } from './epg-stream-decoder';
-import type { EpgRevalidation } from './epg-revalidation';
+    type EpgRevalidation,
+} from '@iptvnator/shared/epg-store';
 
 const loggerLabel = '[EPG Worker]';
 
@@ -129,6 +130,8 @@ async function openRemoteEpgSource(
                 trustedInsecureTlsHosts: options.trustedInsecureTlsHosts,
             }),
             decompress: false,
+            // Some panels refuse the Axios default on xmltv.php (#2914).
+            headers: { 'User-Agent': XTREAM_CLIENT_USER_AGENT },
             method: 'GET',
             ifNoneMatch: conditional
                 ? (hop) => validation?.ifNoneMatch(hop)

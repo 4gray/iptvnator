@@ -92,6 +92,7 @@ export function parseM3uPlaylistPayload(
 /** Historical search presentation trims group names; retain raw exact category
  * identity separately for synchronized selection, including a genuine ''. */
 export interface IndexedM3uChannel extends Channel {
+    // null is retained in older exact-group index rows for missing groups.
     readonly categoryGroupId: string | null;
 }
 
@@ -115,7 +116,7 @@ function normalizeM3uChannel(value: unknown): IndexedM3uChannel | null {
             title: normalizeSearchText(source.group?.title),
         },
         categoryGroupId:
-            typeof source.group?.title === 'string' ? source.group.title : null,
+            typeof source.group?.title === 'string' ? source.group.title : '',
         tvg: {
             id: normalizeSearchText(source.tvg?.id),
             name: normalizeSearchText(source.tvg?.name),
@@ -215,7 +216,9 @@ export function buildScoredM3uGlobalSearchResults(
                           row.id,
                           'm3u',
                           'live',
-                          channel.categoryGroupId ?? undefined,
+                          channel.categoryGroupId === null
+                              ? ''
+                              : channel.categoryGroupId,
                           visibility.groupHidden(channel)
                       )
                     : excludeHidden && visibility.groupHidden(channel))

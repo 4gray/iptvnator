@@ -6,12 +6,14 @@ import {
     getFilenameFromUrl,
 } from '@iptvnator/shared/m3u-utils';
 import { createPlaylistAgentFactory } from '../util/secure-https';
-import type {
-    Playlist,
-    PlaylistRefreshEvent,
-    PlaylistRefreshPayload,
-    RequestProxyMode,
-    ResolvedProxy,
+import {
+    toPlaylistRefreshText,
+    type Playlist,
+    type PlaylistRefreshEvent,
+    type PlaylistRefreshPayload,
+    type PlaylistRefreshTextResult,
+    type RequestProxyMode,
+    type ResolvedProxy,
 } from '@iptvnator/shared/interfaces';
 import type {
     PlaylistRefreshWorkerIncomingMessage,
@@ -58,7 +60,9 @@ if (!parentPort) {
     );
 }
 
-function postMessage(message: PlaylistRefreshWorkerMessage<Playlist>): void {
+function postMessage(
+    message: PlaylistRefreshWorkerMessage<Playlist | PlaylistRefreshTextResult>
+): void {
     parentPort?.postMessage(message);
 }
 
@@ -252,7 +256,9 @@ parentPort.on(
                 postMessage({
                     type: 'response',
                     success: true,
-                    result: execution.result,
+                    result: payload.textResult
+                        ? toPlaylistRefreshText(execution.result)
+                        : execution.result,
                     performance: stampWorkerPerformanceResponsePostedEpoch(
                         performanceCapture,
                         execution.performance

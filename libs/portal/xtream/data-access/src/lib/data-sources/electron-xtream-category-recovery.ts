@@ -110,8 +110,10 @@ export async function recoverRawCategoryIds(
         section: type === 'movies' ? ('movie' as const) : type,
     };
     const snapshot = await client.read(target, true);
+    requireScope();
     if (!snapshot) return categoryRecoveryUnavailable(rows, refreshRawIdentity);
     const local = await deps.getPlaylist(playlistId);
+    requireScope();
     if (!local) throw new Error('Linked source is unavailable');
     if (
         credentials &&
@@ -151,5 +153,7 @@ export async function recoverRawCategoryIds(
     if (!Array.isArray(remote) || !remote.length) return rows;
     await deps.db.saveXtreamCategories(playlistId, remote, type);
     requireScope();
-    return deps.db.getAllXtreamCategories(playlistId, type);
+    const recovered = await deps.db.getAllXtreamCategories(playlistId, type);
+    requireScope();
+    return recovered;
 }

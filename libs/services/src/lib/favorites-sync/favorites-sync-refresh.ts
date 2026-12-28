@@ -1,18 +1,62 @@
 import {
     assertFavoriteState,
+    favoriteAddressKey,
     parseFavoriteAddress,
+    type FavoriteAddress,
     type FavoriteList,
+    type FavoriteLocalRecord,
+    type FavoriteState,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     DEFAULT_PERSONAL_SCOPE,
     type PersonalScope,
 } from '@iptvnator/shared/interfaces/profiles';
+import { mirroredFavoriteRecord } from './favorites-client-state';
+import type { FavoriteClientContext } from './favorites-client-context';
 import type { FavoritesSyncClient } from './favorites-sync-client';
 import { FavoriteSupersededError } from './favorites-sync-errors';
 
 /** Only a non-Default scope travels on the wire; the Default's requests stay byte-identical. */
 const scopeRequest = (scope: PersonalScope): { scope?: PersonalScope } =>
     scope === DEFAULT_PERSONAL_SCOPE ? {} : { scope };
+
+const sameRecord = (
+    next: FavoriteLocalRecord,
+    current: FavoriteLocalRecord | null
+): boolean => JSON.stringify(next) === JSON.stringify(current);
+
+const alreadyMirrored = (
+    local: FavoriteLocalRecord,
+    server: FavoriteState
+): boolean => sameRecord(mirroredFavoriteRecord(local, server), local);
+
+const localRecords = async (client: FavoritesSyncClient, sourceId: string) =>
+    new Map(
+        (await client.entries(sourceId)).map(
+            (row) => [favoriteAddressKey(row.address), row.record] as const
+        )
+    );
+
+/** The local address of a listed entry; anything outside this scope and source is refused. */
+function listedAddress(
+    client: FavoritesSyncClient,
+    source: FavoriteClientContext,
+    entry: FavoriteList['entries'][number]
+): FavoriteAddress {
+    const remote = parseFavoriteAddress(entry.address);
+    assertFavoriteState(entry.state);
+    if (
+        remote.instanceId !== client.options.instanceId ||
+        remote.scope !== client.scope ||
+        remote.sourceId !== source.sourceId ||
+        source.unverified ||
+        remote.sourceIncarnation !==
+            (source.serverIncarnation ?? source.sourceIncarnation) ||
+        remote.content.provider !== source.provider
+    )
+        throw new Error('Favorite scope mismatch');
+    return { ...remote, sourceIncarnation: source.sourceIncarnation };
+}
 
 /** Pull one source's entries for this client's scope into the local store. */
 export async function refreshFavorites(
@@ -29,6 +73,16 @@ export async function refreshFavorites(
     // it may have mirrored the change first.
     const polled: unknown[] = [source];
     let changed = false;
+    // One read of the source's rows; an idle poll writes and re-reads nothing.
+    let known: Map<string, FavoriteLocalRecord> | undefined;
+    const assertOwned = () => {
+        client.current(generation);
+        if (
+            client.contexts.get(sourceId)?.sourceIncarnation !==
+            source.sourceIncarnation
+        )
+            throw new FavoriteSupersededError();
+    };
     do {
         const page = (await client.request(
             {
@@ -43,49 +97,22 @@ export async function refreshFavorites(
             throw new Error('Invalid favorite list');
         polled.push(page.entries);
         for (const entry of page.entries) {
-            const remote = parseFavoriteAddress(entry.address);
-            const address = {
-                ...remote,
-                sourceIncarnation: source.sourceIncarnation,
-            };
-            assertFavoriteState(entry.state);
-            if (
-                address.instanceId !== client.options.instanceId ||
-                address.scope !== client.scope ||
-                address.sourceId !== sourceId ||
-                source.unverified ||
-                remote.sourceIncarnation !==
-                    (source.serverIncarnation ?? source.sourceIncarnation) ||
-                address.content.provider !== source.provider
-            )
-                throw new Error('Favorite scope mismatch');
-            await client.store.mutate(address, (current) => {
-                client.current(generation);
-                if (
-                    client.contexts.get(sourceId)?.sourceIncarnation !==
-                    source.sourceIncarnation
-                )
-                    throw new FavoriteSupersededError();
-                if (current && current.base.revision > entry.state.revision)
-                    return current;
-                const next = current?.pending.length
-                    ? {
-                          ...current,
-                          base: entry.state,
-                          ...(current.conflict
-                              ? { conflict: entry.state }
-                              : {}),
-                      }
-                    : {
-                          ...current,
-                          state: entry.state,
-                          base: entry.state,
-                          pending: [],
-                      };
-                if (JSON.stringify(next) !== JSON.stringify(current))
-                    changed = true;
+            const address = listedAddress(client, source, entry);
+            known ??= await localRecords(client, sourceId);
+            // Also fences the entries skipped below, not only the written ones.
+            assertOwned();
+            const key = favoriteAddressKey(address);
+            const local = known.get(key);
+            // Compares whole records: an edit made while opted out keeps the
+            // server revision, so revisions alone would miss it.
+            if (local && alreadyMirrored(local, entry.state)) continue;
+            const written = await client.store.mutate(address, (current) => {
+                assertOwned();
+                const next = mirroredFavoriteRecord(current, entry.state);
+                if (!sameRecord(next, current)) changed = true;
                 return next;
             });
+            known.set(key, written);
         }
         cursor = page.cursor;
         if (cursor && (typeof cursor !== 'string' || seen.has(cursor)))

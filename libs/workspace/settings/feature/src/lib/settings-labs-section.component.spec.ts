@@ -105,7 +105,7 @@ describe('SettingsLabsSectionComponent', () => {
     });
 
     it('keeps the count of ready requirements on the closed row', () => {
-        const { host } = setup(false);
+        const { host } = setup(false, true, true);
         const readiness = host.querySelector(
             '[data-test-id="labs-explore-readiness"]'
         );
@@ -115,7 +115,7 @@ describe('SettingsLabsSectionComponent', () => {
             readiness?.classList.contains('lab-item__readiness--blocked')
         ).toBe(true);
         expect(
-            host.querySelector('[data-test-id="labs-miniPlayer-readiness"]')
+            host.querySelector('[data-test-id="labs-webCatchUp-readiness"]')
         ).toBeNull();
     });
 
@@ -181,12 +181,12 @@ describe('SettingsLabsSectionComponent', () => {
     });
 
     it('names what blocks a lab that is on, without opening its details', () => {
-        const { host } = setup(true);
+        const { host } = setup(true, true, true);
         expect(
             host.querySelector('[data-test-id="labs-explore-blocker"]')
         ).not.toBeNull();
         expect(
-            host.querySelector('[data-test-id="labs-miniPlayer-blocker"]')
+            host.querySelector('[data-test-id="labs-webCatchUp-blocker"]')
         ).toBeNull();
         expect(
             setupOff().querySelector('[data-test-id="labs-explore-blocker"]')

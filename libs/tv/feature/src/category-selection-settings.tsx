@@ -2,7 +2,7 @@ import {
     useCategoryInventory,
     useSelectionDraft,
 } from './category-selection-editor-state';
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import type { Category, Kind, ProviderClient } from '@iptvnator/tv/util';
 import { CategoryRows } from './category-selection-rows';
 import type { TvCategorySelection } from './use-category-selection';
@@ -13,6 +13,17 @@ type Props = {
     client?: ProviderClient;
     m3u: boolean;
 };
+/** Lazily mount once during the Settings visit. The owning tabpanel is
+ * hidden by Settings rather than unmounted on remote focus changes. */
+export function CategorySelectionPanel({
+    active,
+    ...props
+}: Props & { active: boolean }) {
+    const visited = useRef(false);
+    if (active) visited.current = true;
+    return visited.current ? <CategorySelectionSettings {...props} /> : null;
+}
+
 export function CategorySelectionSettings(props: Props) {
     const { selection } = props;
     if (!selection.linked)
@@ -52,7 +63,8 @@ function CategoryEditor({ selection, client, m3u }: Props) {
     const snapshot = selection.snapshots[section];
     const inventory = useCategoryInventory(client, kind, m3u, expanded);
     const draft = useSelectionDraft(selection, snapshot, kind);
-    const disabled = selection.saving || draft.changed;
+    const disabled =
+        selection.status !== 'ready' || selection.saving || draft.changed;
     const selectedCount = inventory.rows.filter((row) =>
         draft.effective(row.id)
     ).length;
@@ -142,29 +154,15 @@ function CategoryEditor({ selection, client, m3u }: Props) {
                             More categories
                         </button>
                     )}
-                    <div>
-                        <button
-                            disabled={!draft.pending || disabled}
-                            onClick={() => void draft.save()}
-                        >
-                            Save selections ({draft.count})
-                        </button>
-                        <button
-                            disabled={!draft.pending || selection.saving}
-                            onClick={draft.cancel}
-                        >
-                            Cancel changes
-                        </button>
-                        <button
-                            disabled={selection.saving || draft.pending}
-                            onClick={() => {
-                                selection.reload();
-                                inventory.reload();
-                            }}
-                        >
-                            Refresh
-                        </button>
-                    </div>
+                    <EditorActions
+                        draft={draft}
+                        selection={selection}
+                        disabled={disabled}
+                        refresh={() => {
+                            selection.reload();
+                            inventory.reload();
+                        }}
+                    />
                 </div>
             )}
             {(draft.error || inventory.error || selection.error) && (
@@ -202,6 +200,43 @@ function SectionButtons({
     );
 }
 type Draft = ReturnType<typeof useSelectionDraft>;
+function EditorActions({
+    draft,
+    selection,
+    disabled,
+    refresh,
+}: {
+    draft: Draft;
+    selection: TvCategorySelection;
+    disabled: boolean;
+    refresh: () => void;
+}) {
+    return (
+        <div>
+            <button
+                disabled={!draft.pending || disabled}
+                onClick={() => void draft.save()}
+            >
+                Save selections ({draft.count})
+            </button>
+            <button
+                disabled={!draft.pending || selection.saving}
+                onClick={draft.cancel}
+            >
+                Cancel changes
+            </button>
+            <button
+                disabled={
+                    selection.saving ||
+                    (draft.pending && selection.status !== 'stale')
+                }
+                onClick={refresh}
+            >
+                Refresh
+            </button>
+        </div>
+    );
+}
 function DefaultButtons({
     draft,
     disabled,

@@ -33,6 +33,15 @@ describe('normalizeEmbeddedMpvChapters', () => {
         ).toEqual([{ timeSeconds: 5 }]);
     });
 
+    it('keeps the first chapter of a file whose streams start late', () => {
+        expect(
+            normalizeEmbeddedMpvChapters([
+                { timeSeconds: -0.021, title: 'Intro' },
+                { timeSeconds: 12.5 },
+            ])
+        ).toEqual([{ timeSeconds: 0, title: 'Intro' }, { timeSeconds: 12.5 }]);
+    });
+
     it('bounds the chapter count and title length', () => {
         const chapters = normalizeEmbeddedMpvChapters(
             Array.from({ length: MAX_EMBEDDED_MPV_CHAPTERS + 50 }, (_, i) => ({

@@ -27,11 +27,7 @@ import {
     HOSTED_SERVER_LOCAL_URL,
     setHostedServerSession,
 } from './hosted-server-session';
-import {
-    hostedAccessCode,
-    hostedDataDir,
-    hostedWorkerPaths,
-} from './hosted-server-files';
+import * as files from './hosted-server-files';
 import { registerHostedDeviceEvents } from './hosted-device-control';
 import { createHostedWorkerClient } from './hosted-worker-client';
 import {
@@ -48,9 +44,12 @@ import {
     startHostedCloudflare,
     shutdownHostedCloudflare,
 } from './hosted-cloudflare.service';
-import { registerHostedCloudflareSetup } from './hosted-cloudflare-setup-events';
 import { registerHostedServerControl } from './hosted-server-control-events';
 import { handleBridgeInvoke } from '../events/bridge-invoke-handler';
+import {
+    registerHostedCloudflareSetup,
+    stopHostedCloudflareSetup,
+} from './hosted-cloudflare-setup-events';
 const PORT = HOSTED_SERVER_PORT;
 
 let child: UtilityProcess | undefined;
@@ -59,9 +58,11 @@ let transition = Promise.resolve();
 let checkingRoute: Promise<void> | undefined;
 
 function status(): HostedServerStatus {
-    const { entry, assets } = hostedWorkerPaths();
+    const { entry, assets } = files.hostedWorkerPaths();
     if (!existsSync(entry) || !existsSync(join(assets, 'index.html')))
         return { state: 'unavailable' };
+    if (files.hostedResetPending())
+        return { state: 'error', error: 'reset', autoStart: false };
     const availableAddresses = privateLanAddresses();
     const lanAddress = store.get(HOSTED_SERVER_LAN_ADDRESS, '') || undefined;
     const lanUrl =
@@ -96,13 +97,13 @@ async function start(
             : configuration;
     let failure: HostedServerStatus['error'] = 'startup';
     try {
-        const { entry, assets } = hostedWorkerPaths();
-        const code = hostedAccessCode();
+        const { entry, assets } = files.hostedWorkerPaths();
+        const code = files.hostedAccessCode();
         const process = utilityProcess.fork(entry, [], {
             env: {
                 ...globalThis.process.env,
                 IPTVNATOR_STORAGE: 'server',
-                IPTVNATOR_DATA_DIR: hostedDataDir(),
+                IPTVNATOR_DATA_DIR: files.hostedDataDir(),
                 // The E2E data root would take precedence over the hosted directory.
                 IPTVNATOR_E2E_DATA_DIR: '',
                 IPTVNATOR_SOURCE_PROFILE: '',
@@ -319,13 +320,16 @@ export function restoreHostedServer(): Promise<HostedServerStatus> {
     });
 }
 
-export function stopHostedServerForRestart(): Promise<HostedServerStatus> {
+export async function stopHostedServerForRestart(): Promise<HostedServerStatus> {
+    // A confirmed local start may itself be waiting on the hosted queue.
+    await stopHostedCloudflareSetup();
     return run(shutdownWorker);
 }
 
-export function stopHostedServerOnQuit(): void {
+export function stopHostedServerOnQuit(): Promise<void> | undefined {
     stopHostedCloudflare();
     child?.kill();
+    return stopHostedCloudflareSetup();
 }
 
 export function registerHostedServerEvents(
@@ -357,16 +361,18 @@ export function registerHostedServerEvents(
         )
             throw new Error('Invalid hosted server request');
     };
-    registerHostedCloudflareSetup(
+    const stopped = () =>
+        !child &&
+        !files.hostedResetPending() &&
+        (state.state === 'stopped' || state.state === 'error');
+    const setup = registerHostedCloudflareSetup(
         checkSender,
-        () => state.state === 'stopped' || state.state === 'error',
+        stopped,
         (configuration, token) =>
             run(async () => {
-                if (
-                    child ||
-                    (state.state !== 'stopped' && state.state !== 'error')
-                )
-                    throw new Error('Stop hosting first');
+                if (setup.isResetting())
+                    throw new Error('Hosted setup reset in progress');
+                if (!stopped()) throw new Error('Stop hosting first');
                 const mode = validateHostedMode(
                     configuration,
                     privateLanAddresses()
@@ -395,6 +401,8 @@ export function registerHostedServerEvents(
         stop: shutdownWorker,
         start,
         run,
+        resetSetup: setup.reset,
+        isResetting: setup.isResetting,
     });
     handleBridgeInvoke(ipcMain, 'hostedServerAccessCode', (event) => {
         checkSender(event);

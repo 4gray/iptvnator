@@ -236,6 +236,7 @@ describe('UnifiedRecentDataService', () => {
             logo: 'two.png',
             radio: 'true',
             m3uChannel: channels[1],
+            m3uUpdateDate: null,
         });
     });
 

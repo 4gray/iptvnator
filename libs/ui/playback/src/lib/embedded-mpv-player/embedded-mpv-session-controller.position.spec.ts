@@ -125,14 +125,25 @@ describe('EmbeddedMpvSessionController position drift poll', () => {
         await vi.advanceTimersByTimeAsync(2000);
         expect(electron.setEmbeddedMpvBounds).not.toHaveBeenCalled();
 
-        // Teardown stops the poll: later drift must not reach the bridge.
+        // A native child follows an ancestor scroll before the next poll.
+        rect.top = 50;
+        document.dispatchEvent(new Event('scroll'));
+        await vi.advanceTimersByTimeAsync(16);
+        expect(electron.setEmbeddedMpvBounds).toHaveBeenLastCalledWith(
+            'mpv-1',
+            { x: 29, y: 50, width: 640, height: 360 }
+        );
+        electron.setEmbeddedMpvBounds.mockClear();
+
+        // Teardown stops the poll and the scroll listener.
         teardown();
         rect.left = 100;
+        document.dispatchEvent(new Event('scroll'));
         await vi.advanceTimersByTimeAsync(2000);
         expect(electron.setEmbeddedMpvBounds).not.toHaveBeenCalled();
     });
 
-    it('skips drift measurement for the frame-copy engine', async () => {
+    it('skips scroll and drift measurements for frame-copy, but still sends size changes', async () => {
         // Frame-copy paints into a DOM canvas that moves with the layout, so
         // a position-only shift needs no re-sync (size changes still arrive
         // through ResizeObserver).
@@ -145,8 +156,9 @@ describe('EmbeddedMpvSessionController position drift poll', () => {
         electron.detachEmbeddedMpvFrameView = vi.fn();
 
         const rect = { left: 10, top: 20, width: 640, height: 360 };
+        const measure = vi.fn(() => ({ ...rect }));
         const host = Object.assign(document.createElement('div'), {
-            getBoundingClientRect: () => ({ ...rect }),
+            getBoundingClientRect: measure,
         });
 
         const controller = TestBed.inject(EmbeddedMpvSessionController);
@@ -164,11 +176,24 @@ describe('EmbeddedMpvSessionController position drift poll', () => {
             'initial bounds sync'
         );
         electron.setEmbeddedMpvBounds.mockClear();
+        measure.mockClear();
 
         rect.left = 29;
+        document.dispatchEvent(new Event('scroll'));
         await vi.advanceTimersByTimeAsync(2000);
+        expect(measure).not.toHaveBeenCalled();
         expect(electron.setEmbeddedMpvBounds).not.toHaveBeenCalled();
 
+        rect.width = 320;
+        rect.height = 180;
+        window.dispatchEvent(new Event('resize'));
+        await vi.advanceTimersByTimeAsync(16);
+        expect(electron.setEmbeddedMpvBounds).toHaveBeenCalledWith('mpv-1', {
+            x: 29,
+            y: 20,
+            width: 320,
+            height: 180,
+        });
         teardown();
     });
 });

@@ -97,6 +97,7 @@ export class DashboardSourceExpiryService {
                 return {
                     expiresAtSeconds: result.expiresAtSeconds ?? null,
                     reportedExpired: result.state === 'expired',
+                    pastDateIsStale: isXtreamAccountPlaylist(playlist),
                 };
             if (isStalkerAccountPlaylist(playlist))
                 return this.loadStalkerFacts(playlist);
@@ -134,6 +135,7 @@ export class DashboardSourceExpiryService {
             return {
                 expiresAtSeconds: details.expiresAtSeconds,
                 reportedExpired: details.status === 'expired',
+                pastDateIsStale: true,
             };
         } catch {
             return null;

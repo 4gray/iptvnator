@@ -66,7 +66,10 @@ describe('hosted server settings', () => {
             imports: [SettingsHostedServerComponent, TranslateModule.forRoot()],
             providers: [
                 { provide: Clipboard, useValue: { copy } },
-                { provide: DialogService, useValue: { openConfirmDialog: confirm } },
+                {
+                    provide: DialogService,
+                    useValue: { openConfirmDialog: confirm },
+                },
             ],
         });
         fixture = TestBed.createComponent(SettingsHostedServerComponent);
@@ -80,6 +83,33 @@ describe('hosted server settings', () => {
         fixture.destroy();
         window.electron = originalElectron;
         vi.useRealTimers();
+    });
+
+    it('only offers a retry after an interrupted reset, including after reopening settings', async () => {
+        setStatus({ state: 'error', error: 'reset' });
+        expect(root.querySelector('[role=alert]')?.textContent).toContain(
+            'HOSTED_SERVER.SETUP_RESET_FAILED'
+        );
+        expect(
+            root.querySelector('[data-test-id="hosted-access-method"]')
+        ).toBeNull();
+        expect(
+            root.querySelector('[data-test-id="hosted-server-start"]')
+        ).toBeNull();
+        const retry = root.querySelector<HTMLButtonElement>(
+            '[data-test-id="hosted-server-reset-setup"]'
+        )!;
+        expect(retry.disabled).toBe(false);
+        retry.click();
+        control.mockResolvedValue({ state: 'stopped' });
+        confirm.mock.lastCall![0].onConfirm();
+        await vi.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        expect(control).toHaveBeenCalledWith('reset-setup');
+        expect(root.querySelector('[role=alert]')).toBeNull();
+        expect(
+            root.querySelector('[data-test-id="hosted-server-start"]')
+        ).not.toBeNull();
     });
 
     it('requires confirmation before clearing setup and remembers no old connection drafts', async () => {
@@ -192,6 +222,88 @@ describe('hosted server settings', () => {
         expect(component.team()).toBe(tunnel.team);
     });
 
+    it('keeps the browser-selected tunnel for a manual restart despite an older poll', async () => {
+        const previous: HostedServerStatus = {
+            state: 'stopped',
+            configuration: tunnel,
+        };
+        setStatus(previous);
+        component.selectMode('cloudflare');
+        component.token.set('synthetic-old-token');
+        component.error.set('HOSTED_SERVER.MODE_INVALID');
+        const selected = {
+            ...tunnel,
+            origin: 'https://second.example.test',
+            team: 'second-team',
+            audience: 'b'.repeat(64),
+            certificatePath: '',
+            keyPath: '',
+        };
+        let finishPoll!: (status: HostedServerStatus) => void;
+        control.mockReturnValueOnce(
+            new Promise<HostedServerStatus>((resolve) => {
+                finishPoll = resolve;
+            })
+        );
+        const visible = vi
+            .spyOn(document, 'hidden', 'get')
+            .mockReturnValue(false);
+        document.dispatchEvent(new Event('visibilitychange'));
+        visible.mockRestore();
+        const connected: HostedServerStatus = {
+            state: 'running',
+            mode: 'cloudflare',
+            endpoint: selected.origin,
+            configuration: selected,
+        };
+        control.mockResolvedValue(connected);
+        component.onBrowserSetup(connected);
+        finishPoll(previous);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(component.endpoint()).toBe(selected.origin);
+        expect(component.errorLabel()).toBe('');
+
+        connector.mockResolvedValue({
+            state: 'stopped',
+            secureStorage: true,
+            savedToken: true,
+        });
+        control.mockResolvedValue({
+            state: 'stopped',
+            configuration: selected,
+        });
+        await component.stop();
+        await vi.advanceTimersByTimeAsync(0);
+        component.toggleCloudflareAdvanced();
+        fixture.detectChanges();
+        expect(component.origin()).toBe(selected.origin);
+        expect(component.token()).toBe('');
+        await component.start();
+        expect(control).toHaveBeenCalledWith({
+            start: true,
+            configuration: selected,
+        });
+    });
+
+    it('drops the old Cloudflare draft if browser setup finished while Settings was closed', async () => {
+        component.selectMode('cloudflare');
+        component.origin.set('https://previous.example.test');
+        component.token.set('synthetic-old-token');
+        fixture.destroy();
+        control.mockResolvedValue({
+            state: 'running',
+            mode: 'cloudflare',
+            endpoint: origin,
+            configuration: tunnel,
+        } satisfies HostedServerStatus);
+        fixture = TestBed.createComponent(SettingsHostedServerComponent);
+        component = fixture.componentInstance;
+        await vi.advanceTimersByTimeAsync(0);
+        expect(component.origin()).toBe(origin);
+        expect(component.team()).toBe(tunnel.team);
+        expect(component.token()).toBe('');
+    });
+
     it('sets the certificate and key independently from the file pickers', () => {
         component.selectMode('https');
         fixture.detectChanges();
@@ -272,7 +384,10 @@ describe('hosted server settings', () => {
             imports: [SettingsHostedServerComponent, TranslateModule.forRoot()],
             providers: [
                 { provide: Clipboard, useValue: { copy } },
-                { provide: DialogService, useValue: { openConfirmDialog: confirm } },
+                {
+                    provide: DialogService,
+                    useValue: { openConfirmDialog: confirm },
+                },
             ],
         });
         control.mockResolvedValue({
@@ -376,6 +491,42 @@ describe('hosted server settings', () => {
             connector.mock.calls.every(([command]) => command === 'status')
         ).toBe(true);
     });
+
+    it.each([false, true])(
+        'opens manual setup without a CLI and preserves saved managed settings (%s)',
+        async (saved) => {
+            if (saved)
+                setStatus({
+                    state: 'stopped',
+                    savedConfigurations: { cloudflare: tunnel },
+                });
+            component.connector.set({
+                state: 'unavailable',
+                savedToken: saved,
+                secureStorage: true,
+            });
+            window.electron = {
+                ...window.electron,
+                hostedCloudflareSetupControl: async () => ({
+                    stage: 'unavailable' as const,
+                }),
+            };
+            component.selectMode('cloudflare');
+            fixture.detectChanges();
+            await vi.advanceTimersByTimeAsync(0);
+            fixture.detectChanges();
+            expect(
+                root.querySelector(
+                    '[data-test-id="cloudflare-advanced-toggle"]'
+                )
+            ).toBeNull();
+            expect(
+                root.querySelector('[data-test-id="hosted-https-origin"]')
+            ).not.toBeNull();
+            expect(component.managed()).toBe(saved);
+            expect(component.origin()).toBe(saved ? tunnel.origin : '');
+        }
+    );
 
     it('guides first-time setup through protected Access and one scoped token, without changing existing settings', async () => {
         component.selectMode('cloudflare');
@@ -701,5 +852,165 @@ describe('hosted server settings', () => {
         expect(component.feedback()).toBe('HOSTED_SERVER.ADDRESS_COPIED');
         component.copyAddress(lanUrl);
         expect(component.feedback()).toBe('HOSTED_SERVER.COPY_FAILED');
+    });
+
+    it('cancels browser setup when choosing manual configuration or leaving Cloudflare', async () => {
+        const setup = vi
+            .fn()
+            .mockRejectedValue(new Error('synthetic cancel failure'));
+        window.electron = {
+            ...window.electron,
+            hostedCloudflareSetupControl: setup,
+        } as typeof window.electron;
+        component.selectMode('cloudflare');
+        component.toggleCloudflareAdvanced();
+        expect(component.advancedCloudflare()).toBe(true);
+        expect(setup).toHaveBeenCalledWith({ action: 'cancel' });
+        component.toggleCloudflareAdvanced();
+        expect(component.advancedCloudflare()).toBe(false);
+        expect(setup).toHaveBeenCalledTimes(1);
+        component.selectMode('https');
+        expect(setup).toHaveBeenCalledTimes(2);
+        expect(component.mode()).toBe('https');
+        await vi.advanceTimersByTimeAsync(0);
+    });
+
+    it('refreshes hosted status when browser setup completes', async () => {
+        const running: HostedServerStatus = {
+            state: 'running',
+            mode: 'cloudflare',
+            endpoint: origin,
+            configuration: tunnel,
+            publicRoute: 'access-protected',
+        };
+        control.mockResolvedValue(running);
+        control.mockClear();
+        component.onBrowserSetup(running);
+        expect(component.status()).toEqual(running);
+        expect(control).toHaveBeenCalledWith('status');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(component.endpoint()).toBe(origin);
+    });
+
+    it('releases busy state and reports a setup reset failure without discarding local drafts', async () => {
+        component.selectMode('https');
+        component.origin.set('https://draft.example.test');
+        control.mockRejectedValueOnce(new Error('synthetic reset failure'));
+        component.confirmResetSetup();
+        confirm.mock.lastCall![0].onConfirm();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(component.error()).toBe('HOSTED_SERVER.SETUP_RESET_FAILED');
+        expect(component.origin()).toBe('https://draft.example.test');
+        expect(component.mode()).toBe('https');
+        expect(component.busy()).toBe(false);
+    });
+
+    it('reports a rejected connector retry and leaves the failed state retryable', async () => {
+        setStatus({
+            state: 'running',
+            mode: 'cloudflare',
+            endpoint: origin,
+            configuration: tunnel,
+        });
+        const failed: HostedCloudflareStatus = {
+            state: 'error',
+            savedToken: true,
+            secureStorage: true,
+        };
+        component.connector.set(failed);
+        connector.mockRejectedValueOnce(new Error('synthetic retry failure'));
+        connector.mockResolvedValue(failed);
+        await component.retryConnector();
+        expect(component.error()).toBe('HOSTED_SERVER.ERROR_connector');
+        expect(component.connector()).toEqual(failed);
+        expect(component.busy()).toBe(false);
+        expect(component.canRetryConnector()).toBe(true);
+    });
+
+    it('forgets a token only while the server is stopped and retains it on failure', async () => {
+        const saved: HostedCloudflareStatus = {
+            state: 'stopped',
+            savedToken: true,
+            secureStorage: true,
+        };
+        component.connector.set(saved);
+        component.token.set('synthetic-token');
+        setStatus({ state: 'running', mode: 'lan', endpoint: lanUrl });
+        connector.mockClear();
+        await component.forgetToken();
+        expect(connector).not.toHaveBeenCalled();
+        setStatus({ state: 'stopped' });
+        connector.mockRejectedValueOnce(new Error('synthetic forget failure'));
+        await component.forgetToken();
+        expect(component.error()).toBe(
+            'HOSTED_SERVER.CLOUDFLARE_FORGET_FAILED'
+        );
+        expect(component.token()).toBe('synthetic-token');
+        expect(component.connector()).toEqual(saved);
+        connector.mockResolvedValueOnce({ ...saved, savedToken: false });
+        await component.forgetToken();
+        expect(connector).toHaveBeenLastCalledWith('forget');
+        expect(component.token()).toBe('');
+        expect(component.connector()?.savedToken).toBe(false);
+        expect(component.busy()).toBe(false);
+    });
+
+    it('does not probe a stopped host and ignores a stale remote verification result', async () => {
+        control.mockClear();
+        await component.testRemote();
+        expect(control).not.toHaveBeenCalledWith('test-remote');
+        const running: HostedServerStatus = {
+            state: 'running',
+            mode: 'cloudflare',
+            endpoint: origin,
+            publicRoute: 'access-protected',
+        };
+        setStatus(running);
+        let finish!: (status: HostedServerStatus) => void;
+        control.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    finish = resolve;
+                })
+        );
+        const pending = component.testRemote();
+        expect(component.testingRemote()).toBe(true);
+        await component.testRemote();
+        expect(
+            control.mock.calls.filter(([command]) => command === 'test-remote')
+        ).toHaveLength(1);
+        setStatus({ ...running, endpoint: 'https://different.example.test' });
+        finish(running);
+        await pending;
+        expect(component.remoteFeedback()).toBe('');
+        expect(component.testingRemote()).toBe(false);
+        control.mockRejectedValueOnce(new Error('synthetic probe failure'));
+        await component.testRemote();
+        expect(component.remoteFeedback()).toBe(
+            'HOSTED_SERVER.REMOTE_UNVERIFIED'
+        );
+        expect(component.testingRemote()).toBe(false);
+    });
+
+    it('reports a rejected hosted-server operation and can read new status afterwards', async () => {
+        control.mockRejectedValueOnce(new Error('synthetic stop failure'));
+        await component.stop();
+        expect(component.error()).toBe('HOSTED_SERVER.MODE_INVALID');
+        expect(component.busy()).toBe(false);
+        await vi.advanceTimersByTimeAsync(0);
+        control.mockRejectedValueOnce(new Error('synthetic status failure'));
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(component.error()).toBe('HOSTED_SERVER.ERROR_startup');
+        connector.mockRejectedValueOnce(
+            new Error('synthetic connector status failure')
+        );
+        control.mockResolvedValue({
+            state: 'running',
+            mode: 'lan',
+            endpoint: lanUrl,
+        });
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(component.status().state).toBe('running');
+        expect(component.connector()).toBeUndefined();
     });
 });

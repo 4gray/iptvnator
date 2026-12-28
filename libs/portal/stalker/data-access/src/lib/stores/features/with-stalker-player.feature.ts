@@ -1,3 +1,4 @@
+import { stalkerPlaybackWithRenewal } from '../utils/stalker-renewable-playback';
 import { ProfileStateUnavailableError } from '@iptvnator/services/profiles';
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
@@ -214,15 +215,15 @@ export function withStalkerPlayer() {
                         }
                     }
 
+                    const link = {
+                        playlist,
+                        selectedContentType: storeState.selectedContentType(),
+                        cmd: cmdToUse,
+                        series: episodeNum,
+                        linkFlags: item,
+                    };
                     const { streamUrl, requiresFreshStreamUrl } =
-                        await resolveStalkerPlaybackLink(requestDeps, {
-                            playlist,
-                            selectedContentType:
-                                storeState.selectedContentType(),
-                            cmd: cmdToUse,
-                            series: episodeNum,
-                            linkFlags: item,
-                        });
+                        await resolveStalkerPlaybackLink(requestDeps, link);
 
                     recordRecent(streamUrl, item, cmd, thumbnail, title);
 
@@ -231,40 +232,13 @@ export function withStalkerPlayer() {
                     const selectedItemId =
                         normalizeStalkerEntityIdAsNumber(item?.id) ?? 0;
 
-                    // VOD and series streams sit behind the same portal gate
-                    // as ITV: without the mac cookie/Bearer token an
-                    // auth-enforcing portal answers 403 (they previously
-                    // carried no portal headers at all — audit finding 5).
-                    const token = stalkerSession.getCachedToken(playlist._id);
-                    const headers = buildStalkerExternalPlaybackHeaders(
-                        playlist,
-                        token,
-                        streamUrl
-                    );
-                    const crossOriginStream = isCrossOriginStalkerStream(
-                        playlist,
-                        streamUrl
-                    );
-                    const portalOrigin = getStalkerPortalOrigin(playlist);
-
-                    return {
+                    return stalkerPlaybackWithRenewal(requestDeps, link, {
                         streamUrl,
                         requiresFreshStreamUrl:
                             isEpisode || requiresFreshStreamUrl,
                         title: title ?? '',
                         thumbnail,
                         startTime,
-                        headers,
-                        userAgent:
-                            headers['User-Agent'] ||
-                            playlist.userAgent ||
-                            STALKER_MAG_USER_AGENT,
-                        referer: crossOriginStream
-                            ? undefined
-                            : playlist.referrer || portalOrigin,
-                        origin: crossOriginStream
-                            ? undefined
-                            : playlist.origin || portalOrigin,
                         catalogIdentity:
                             !isEpisode &&
                             item?.id != null &&
@@ -286,7 +260,7 @@ export function withStalkerPlayer() {
                                 ? selectedItemId
                                 : undefined,
                         },
-                    };
+                    });
                 };
 
                 const resolveItvPlaybackInternal = async (
@@ -322,32 +296,16 @@ export function withStalkerPlayer() {
                         throw new Error('nothing_to_play');
                     }
 
+                    const link = {
+                        playlist,
+                        selectedContentType: storeState.selectedContentType(),
+                        cmd: item.cmd,
+                        forcedContentType: 'itv' as const,
+                        linkFlags: item,
+                        freshLink,
+                    };
                     const { streamUrl, requiresFreshStreamUrl } =
-                        await resolveStalkerPlaybackLink(requestDeps, {
-                            playlist,
-                            selectedContentType:
-                                storeState.selectedContentType(),
-                            cmd: item.cmd,
-                            forcedContentType: 'itv',
-                            linkFlags: item,
-                            freshLink,
-                        });
-
-                    const playbackPlaylist = freshLink
-                        ? portalRepair.applyOverride(playlist)
-                        : playlist;
-                    const token = stalkerSession.getCachedToken(playlist._id);
-                    const headers = buildStalkerExternalPlaybackHeaders(
-                        playbackPlaylist,
-                        token,
-                        streamUrl
-                    );
-                    const crossOriginStream = isCrossOriginStalkerStream(
-                        playbackPlaylist,
-                        streamUrl
-                    );
-                    const portalOrigin =
-                        getStalkerPortalOrigin(playbackPlaylist);
+                        await resolveStalkerPlaybackLink(requestDeps, link);
 
                     recordRecent?.(
                         streamUrl,
@@ -357,7 +315,7 @@ export function withStalkerPlayer() {
                         item.o_name || item.name || item.title
                     );
 
-                    return {
+                    return stalkerPlaybackWithRenewal(requestDeps, link, {
                         streamUrl,
                         requiresFreshStreamUrl,
                         title: item.o_name || item.name || item.title || '',
@@ -370,18 +328,7 @@ export function withStalkerPlayer() {
                                 normalizeStalkerEntityId(item.id) ||
                                 normalizeStalkerEntityId(item.stream_id),
                         },
-                        headers,
-                        userAgent:
-                            headers['User-Agent'] ||
-                            playbackPlaylist.userAgent ||
-                            STALKER_MAG_USER_AGENT,
-                        referer: crossOriginStream
-                            ? undefined
-                            : playbackPlaylist.referrer || portalOrigin,
-                        origin: crossOriginStream
-                            ? undefined
-                            : playbackPlaylist.origin || portalOrigin,
-                    };
+                    });
                 };
 
                 const resolveRadioPlaybackInternal = async (
