@@ -82,6 +82,33 @@ describe('hosted server settings', () => {
         vi.useRealTimers();
     });
 
+    it('only offers a retry after an interrupted reset, including after reopening settings', async () => {
+        setStatus({ state: 'error', error: 'reset' });
+        expect(root.querySelector('[role=alert]')?.textContent).toContain(
+            'HOSTED_SERVER.SETUP_RESET_FAILED'
+        );
+        expect(
+            root.querySelector('[data-test-id="hosted-access-method"]')
+        ).toBeNull();
+        expect(
+            root.querySelector('[data-test-id="hosted-server-start"]')
+        ).toBeNull();
+        const retry = root.querySelector<HTMLButtonElement>(
+            '[data-test-id="hosted-server-reset-setup"]'
+        )!;
+        expect(retry.disabled).toBe(false);
+        retry.click();
+        control.mockResolvedValue({ state: 'stopped' });
+        confirm.mock.lastCall![0].onConfirm();
+        await vi.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        expect(control).toHaveBeenCalledWith('reset-setup');
+        expect(root.querySelector('[role=alert]')).toBeNull();
+        expect(
+            root.querySelector('[data-test-id="hosted-server-start"]')
+        ).not.toBeNull();
+    });
+
     it('requires confirmation before clearing setup and remembers no old connection drafts', async () => {
         setStatus({
             state: 'stopped',

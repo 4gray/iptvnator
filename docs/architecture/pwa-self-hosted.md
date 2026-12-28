@@ -80,6 +80,22 @@ keeps the public request ID in its history entry so a refresh can resume the
 pending request. The TV keeps the claim secret needed to retrieve its device
 credential.
 
+In **Paired devices**, **Revoke all paired devices** cancels invitations,
+pending approvals and existing device access across all connection modes.
+Hosting continues. **Reset connection setup** also stops the server, disables
+automatic startup and clears the local access code, phone approval password,
+saved network settings and local connector credential. The library, profiles
+and server identity stay in place. The reset does not delete the remote tunnel.
+
+The desktop stops the worker and any pending sign-in before resetting the
+connection. It clears credentials inside a SQLite transaction and keeps a
+`.connection-reset-pending` directory in the hosted data directory until file
+and settings cleanup and the transaction commit finish. A failed cleanup
+rolls back database changes, but files already removed cannot be restored.
+If setup is interrupted, correct any file access problem and choose **Reset
+connection setup** again. Hosting stays off until the retry succeeds, including
+after restarting the desktop app.
+
 ### Cloudflare Tunnel
 
 Under **Settings → Connectivity**, select **Cloudflare Tunnel**. Builds
@@ -139,6 +155,14 @@ The host can enable **Allow this device to approve pairing** for a paired
 Cloudflare device. Its Android **Pair a device** action creates a short-lived,
 single-use QR. The recipient still signs in through Access. Removing permission
 or revoking the issuing device invalidates its outstanding invitations.
+
+For a TV that offers phone approval, scan its QR on a phone paired with
+the same library. The approval link carries a short-lived request ID. The
+phone gets the sign-in URL from its paired server and asks for confirmation.
+The TV keeps the private claim proof and the PKCE verifier. Only the matching
+proof can collect the authorization code and invitation, once, after approval
+and sign-in. Removing the phone's approval permission also cancels pending
+handoffs it approved. The server discards pending requests on restart.
 
 Desktop builds with `IPTVNATOR_BUNDLE_CLOUDFLARED=1` include the connector.
 Native Windows x64, macOS x64/arm64, and glibc Linux x64/arm64 builds with this
@@ -228,6 +252,11 @@ for a source. Each web engine also loads on demand when playback needs it.
 The PWA service worker can fetch the same assets independently for offline use.
 
 ## Service Worker Build
+
+The hosted pairing pages and the TV OAuth callback are server routes.
+Keep `/approve-tv` and `/api/v1/device-pairing/tv-oauth/callback` outside
+Angular service worker navigation so an installed PWA does not serve the
+player in place of the approval page or consume the browser callback.
 
 Use the PWA build configuration for browser deployments:
 

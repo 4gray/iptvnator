@@ -7,6 +7,7 @@ import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { DevicePairingStore } from './device-pairing-store';
 import { mountTvOAuthHandoff } from './tv-oauth-handoff';
 import { createDeviceAdminGuard } from './device-pairing-admin-guard';
+import { mountDevicePairingLimits } from './device-pairing-limits';
 import { readBearerToken } from './access-guard';
 import type { CloudflareAccessCheck } from '../cloudflare-access';
 import {
@@ -29,36 +30,7 @@ export function createDevicePairingRouter(
     cloudflareAccess?: CloudflareAccessCheck
 ) {
     const router = express.Router();
-    const pairingPaths = ['/device-pairing', '/devices'];
-    router.use(pairingPaths, (_req, res, next) => {
-        res.set('Cache-Control', 'no-store');
-        next();
-    });
-    const json = express.json({ limit: '4kb' });
-    const pairingLimit = rateLimit({
-        windowMs: 60_000,
-        limit: 120,
-        standardHeaders: 'draft-8',
-        legacyHeaders: false,
-        keyGenerator: (req, res) =>
-            res.locals.claimPollKey ??
-            ipKeyGenerator(req.socket.remoteAddress ?? 'unknown'),
-    });
-    // Devices behind one tunnel share a peer address. Only a live claim's owner gets its polling budget.
-    router.post('/device-pairing/complete', (req, res, next) => {
-        json(req, res, (error) => {
-            if (error) {
-                void pairingLimit(req, res, (limitError) =>
-                    next(limitError ?? error)
-                );
-                return;
-            }
-            if (store.ownsClaim(req.body?.claimId, req.body?.claimSecret))
-                res.locals.claimPollKey = 'claim:' + req.body.claimId;
-            next();
-        });
-    });
-    router.use(pairingPaths, pairingLimit, json);
+    mountDevicePairingLimits(router, store, !!cloudflareAccess);
     const admin = createDeviceAdminGuard(sharedToken, workerOnly);
     router.get('/device-pairing/browser-settings', admin, (_req, res) => {
         res.json({ passwordConfigured: store.passwordConfigured() });

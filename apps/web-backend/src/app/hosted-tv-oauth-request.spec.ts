@@ -222,7 +222,8 @@ it('enrolls a webOS device through the hosted listener and keeps library access 
                 );
                 const legacy = await post(enrollment + '/start', {}, tv);
                 assert.equal(legacy.status, 201);
-                const legacyState = (await legacy.json()).state;
+                const { state: legacyState, proof: legacyProof } =
+                    await legacy.json();
                 assert.equal(
                     (
                         await post(
@@ -244,6 +245,22 @@ it('enrolls a webOS device through the hosted listener and keeps library access 
                     native.redirectUri,
                     'org.tvshell.iptvnator://oauth/callback'
                 );
+                const poll = (state: string, proof: string) =>
+                    post(enrollment + '/claim', { state, proof }, tv);
+                const peer = nativeStart.headers.get('ratelimit-policy');
+                const first = await poll(legacyState, legacyProof);
+                const second = await poll(native.state, native.proof);
+                assert.ok(peer);
+                assert.deepEqual(await first.json(), { status: 'pending' });
+                assert.deepEqual(await second.json(), { status: 'pending' });
+                const firstPolicy = first.headers.get('ratelimit-policy');
+                const secondPolicy = second.headers.get('ratelimit-policy');
+                assert.notEqual(firstPolicy, peer);
+                assert.notEqual(secondPolicy, peer);
+                assert.notEqual(firstPolicy, secondPolicy);
+                const mismatch = await poll(native.state, legacyProof);
+                assert.equal(mismatch.status, 404);
+                assert.equal(mismatch.headers.get('ratelimit-policy'), peer);
                 const nativeDetails = await (
                     await post(
                         enrollment + '/request',
@@ -306,13 +323,24 @@ it('enrolls a webOS device through the hosted listener and keeps library access 
                     ).status,
                     204
                 );
+                const nativeCode = 'q'.repeat(8192);
+                assert.equal(
+                    (
+                        await post(
+                            enrollment + '/complete',
+                            { state: native.state, code: nativeCode + 'x' },
+                            phoneAuth
+                        )
+                    ).status,
+                    400
+                );
                 assert.equal(
                     (
                         await post(
                             enrollment + '/complete',
                             {
                                 state: native.state,
-                                code: 'fixture-native-code',
+                                code: nativeCode,
                             },
                             phoneAuth
                         )
@@ -327,7 +355,10 @@ it('enrolls a webOS device through the hosted listener and keeps library access 
                     )
                 ).json();
                 assert.equal(nativeClaim.status, 'authorized');
-                assert.equal(nativeClaim.code, 'fixture-native-code');
+                assert.equal(nativeClaim.code, nativeCode);
+                const replay = await poll(native.state, native.proof);
+                assert.equal(replay.status, 404);
+                assert.equal(replay.headers.get('ratelimit-policy'), peer);
                 assert.equal(
                     (
                         await post(
@@ -415,15 +446,12 @@ it('enrolls a webOS device through the hosted listener and keeps library access 
                     (await read('/api/v1/playlists', tvAuth)).status,
                     403
                 );
+                const callback = enrollment + '/callback?state=' + state;
+                const denied = callback + '&error=access_denied';
+                assert.equal((await read(denied)).status, 400);
+                assert.equal((await read(denied + '&code=ignored')).status, 400);
                 assert.equal(
-                    (
-                        await read(
-                            enrollment +
-                                '/callback?state=' +
-                                state +
-                                '&code=fixture-code'
-                        )
-                    ).status,
+                    (await read(callback + '&code=fixture-code')).status,
                     200
                 );
                 assert.deepEqual(
