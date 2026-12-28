@@ -176,6 +176,15 @@ export function shutdownVlcSession(): void {
     stopVlcPositionPolling();
 }
 
+/**
+ * The VLC `--http-proxy` argument for the active player proxy, or none.
+ * VLC takes host:port, not a URL; the loopback bridge is credential-free.
+ */
+function vlcProxyArgs(): string[] {
+    const playerProxyUrl = getPlayerProxyUrl();
+    return playerProxyUrl ? [`--http-proxy=${new URL(playerProxyUrl).host}`] : [];
+}
+
 export async function openVlcPlayer({
     url,
     title,
@@ -324,7 +333,7 @@ export async function openVlcPlayer({
             }
         }
 
-        const args: string[] = [];
+        const args: string[] = [...vlcProxyArgs()];
 
         if (typeof rcPort === 'string') {
             args.push(
@@ -340,12 +349,6 @@ export async function openVlcPlayer({
                 // Keep TCP control without VLC's separate DOS console.
                 args.push('--rc-quiet');
             }
-        }
-
-        const playerProxyUrl = getPlayerProxyUrl();
-        if (playerProxyUrl) {
-            // VLC takes host:port, not a URL; the bridge is credential-free.
-            args.push(`--http-proxy=${new URL(playerProxyUrl).host}`);
         }
 
         if (startTime) {
