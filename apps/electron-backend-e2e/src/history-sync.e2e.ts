@@ -25,6 +25,15 @@ test.skip(
 test.use({ actionTimeout: 20000, navigationTimeout: 30000 });
 async function settings(page: Page, enabled?: boolean) {
     await openSettings(page);
+    // Playback has already been confirmed before these settings checks. The
+    // default floating player can cover settings controls as the viewport
+    // changes; dismiss it through its normal user-visible close action.
+    const miniPlayer = page.getByTestId('mini-player');
+    if (await miniPlayer.isVisible()) {
+        await miniPlayer.hover();
+        await miniPlayer.getByTestId('mini-player-close').click();
+        await expect(miniPlayer).toHaveCount(0);
+    }
     await openSettingsSection(page, 'server');
     if (enabled !== undefined)
         await page

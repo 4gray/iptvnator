@@ -6,7 +6,10 @@ import {
     interceptStalkerRequests,
     MOCK_SERVER,
 } from './stalker-portal.fixture';
-import { selectWebPlayer } from './xtream-series-playback.fixture';
+import {
+    selectWebPlayer,
+    expectMiniPlayerEnabled,
+} from './xtream-series-playback.fixture';
 
 const miniPlayer = '[data-test-id="mini-player"]';
 const inlineVideo = 'app-portal-inline-player app-web-player-view video';
@@ -17,15 +20,6 @@ function currentTime(page: Page, selector: string): Promise<number> {
     return page
         .locator(selector)
         .evaluate((video: HTMLVideoElement) => video.currentTime);
-}
-
-async function enableMiniPlayer(page: Page): Promise<void> {
-    await page.goto('/workspace/settings/labs');
-    const toggle = page.locator(
-        '[data-test-id="labs-miniPlayer-toggle"] [role="switch"]'
-    );
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
 }
 
 test.describe('@stalker mini player', () => {
@@ -40,15 +34,18 @@ test.describe('@stalker mini player', () => {
         await configureMockProviderBackend(page);
         await interceptStalkerRequests(page);
         const mediaUrl = `${MOCK_SERVER}/stream/tv-video.webm`;
+        let issue = 0;
         await page.route('**/stalker?**', async (route) => {
             const params = new URL(route.request().url()).searchParams;
             if (params.get('action') !== 'create_link') return route.fallback();
             return route.fulfill({
-                json: { payload: { js: { cmd: mediaUrl } } },
+                json: {
+                    payload: { js: { cmd: `${mediaUrl}?issue=${++issue}` } },
+                },
             });
         });
         await selectWebPlayer(page, 'HTML5 video player');
-        await enableMiniPlayer(page);
+        await expectMiniPlayerEnabled(page, true);
         await page.goto('/');
         await addStalkerPortal(page, {
             name: 'Mini player portal',
@@ -58,6 +55,9 @@ test.describe('@stalker mini player', () => {
 
     async function leaveAndReturn(page: Page): Promise<void> {
         const detailUrl = page.url();
+        const original = await page
+            .locator(inlineVideo)
+            .evaluate((video: HTMLVideoElement) => video.currentSrc);
         await page.locator('a[href="/workspace/dashboard"]').first().click();
         await page.waitForURL(/\/workspace\/dashboard/);
         const mini = page.locator(miniPlayer);
@@ -65,6 +65,13 @@ test.describe('@stalker mini player', () => {
         await expect
             .poll(() => currentTime(page, `${miniPlayer} video`))
             .toBeGreaterThan(13);
+
+        if (original.includes('issue=')) {
+            const fresh = await mini
+                .locator('video')
+                .evaluate((video: HTMLVideoElement) => video.currentSrc);
+            expect(fresh).not.toBe(original);
+        }
 
         // A plain click on the picture leads back to the page.
         await mini.click({ position: { x: 160, y: 90 } });

@@ -1,4 +1,4 @@
-import { app, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
+import { ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 import { join } from 'node:path';
 import type {
     HostedServerMode,
@@ -12,6 +12,14 @@ import {
 import { HostedCloudflareSetupBroker } from './hosted-cloudflare-setup-broker';
 import { createCloudflareSetupDiagnosticStore } from './cloudflare-setup-diagnostic';
 import { hostedDataDir } from './hosted-server-files';
+
+let registeredBroker: HostedCloudflareSetupBroker | undefined;
+
+/** Both will-quit and the source profile restart must await CLI cleanup. */
+export function stopHostedCloudflareSetup(): Promise<void> | undefined {
+    if (!registeredBroker?.hasActiveSetup) return;
+    return registeredBroker.cancel().then(() => undefined);
+}
 
 function boundedPath(
     command: object,
@@ -66,6 +74,7 @@ export function registerHostedCloudflareSetup(
         diagnostics.write,
         diagnostics.read()
     );
+    registeredBroker = broker;
     handleBridgeInvoke(
         ipcMain,
         'hostedCloudflareSetupControl',
@@ -105,11 +114,6 @@ export function registerHostedCloudflareSetup(
             throw new Error('Invalid Cloudflare setup command');
         }
     );
-    app?.once?.('will-quit', (event) => {
-        if (!broker.hasActiveSetup) return;
-        event.preventDefault();
-        void broker.cancel().finally(() => app.quit());
-    });
     return {
         isResetting: () => resetting,
         async reset(operation) {
