@@ -1,4 +1,8 @@
-import { useCatalogueArtwork } from './use-catalogue-artwork';
+import {
+    useCatalogueArtwork,
+    type CatalogueArtworkCache,
+} from './use-catalogue-artwork';
+import { useState } from 'preact/hooks';
 import { storedMediaPoster } from '@iptvnator/tv/data-access';
 import {
     Empty,
@@ -7,7 +11,7 @@ import {
     VirtualCollection,
     restoreFocus,
 } from '@iptvnator/tv/ui';
-import { Kind, Media } from '@iptvnator/tv/util';
+import { Kind, Media, seriesForEpisode } from '@iptvnator/tv/util';
 import { TvModel } from './use-tv';
 export function favoritesFor(tv: TvModel, kind: Kind) {
     return tv
@@ -84,13 +88,27 @@ export function FavoriteSources({
 export function Favorites({
     tv,
     actions,
+    artworkCache,
 }: {
     tv: TvModel;
     actions: { open: (item: Media) => void; leave: () => void };
+    artworkCache: CatalogueArtworkCache;
 }) {
     const kind = tv.route.kind;
     const items = favoritesFor(tv, kind);
-    const artwork = useCatalogueArtwork(tv, items);
+    const windowKey = `${tv.data.favoriteScope === 'current' ? tv.data.activeId : 'all'}:${kind}`;
+    const [range, setRange] = useState({ key: '', start: 0, end: 0 });
+    const anchor = Math.max(
+        0,
+        items.findIndex((item) => item.id === tv.restoreKey) - 14
+    );
+    const visible =
+        range.key === windowKey
+            ? items.slice(range.start, range.end)
+            : items.slice(anchor, anchor + 60);
+    const parents = [...tv.home, ...tv.favoriteItems()];
+    const target = (item: Media) => seriesForEpisode(item, parents) ?? item;
+    const artwork = useCatalogueArtwork(tv, visible.map(target), artworkCache);
     return (
         <>
             <div class="favorite-types" role="group" aria-label="Favorite type">
@@ -112,21 +130,32 @@ export function Favorites({
                 ))}
             </div>
             <VirtualCollection
-                key={`${tv.data.favoriteScope === 'current' ? tv.data.activeId : 'all'}:${kind}`}
+                key={windowKey}
                 items={items}
                 layout={kind === 'live' ? 'stations' : 'posters'}
                 restoreKey={tv.restoreKey}
                 restoreScroll={tv.restoreScroll}
+                onWindow={(start, end) =>
+                    setRange((previous) =>
+                        previous.key === windowKey &&
+                        previous.start === start &&
+                        previous.end === end
+                            ? previous
+                            : { key: windowKey, start, end }
+                    )
+                }
                 render={(item) => (
                     <Poster
                         item={{
                             ...item,
-                            poster: storedMediaPoster(
-                                artwork(item),
-                                tv.data.sources.find(
-                                    (s) => s.id === item.sourceId
-                                )
-                            ),
+                            poster:
+                                storedMediaPoster(
+                                    item,
+                                    tv.data.sources.find(
+                                        (s) => s.id === item.sourceId
+                                    ),
+                                    parents
+                                ) || artwork(target(item)).poster,
                         }}
                         open={() => actions.open(item)}
                         sourceName={

@@ -1,40 +1,187 @@
+/* Full-screen chooser: simple flat surfaces, flexbox only (webOS Chromium 53).
+ * The dialog still owns focus, keyboard, pointer and cancellation as before. */
+.tv-dialog.profile-picker {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-width: none;
+    max-height: none;
+    padding: 80px var(--tv-safe-x) 48px;
+    align-items: center;
+    justify-content: center;
+    background: var(--tv-bg);
+}
+.profile-picker .tv-dialog-header {
+    flex-shrink: 0;
+    justify-content: center;
+    margin: 0 0 32px;
+}
+.profile-picker .tv-dialog-header h2 {
+    margin: 0;
+    font-family: var(--tv-font-display);
+    font-size: 54px;
+    line-height: 1.15;
+    text-align: center;
+}
+.profile-picker .tv-dialog-header button {
+    position: absolute;
+    top: var(--tv-safe-y);
+    right: var(--tv-safe-x);
+    font-size: var(--tv-type-meta);
+}
+.profile-picker-busy .tv-dialog-header button {
+    z-index: 2;
+}
+.profile-picker .profile-opening {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--tv-bg);
+    color: var(--tv-muted);
+    font-size: var(--tv-type-body);
+    text-align: center;
+}
+.profile-picker .profile-opening-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 128px;
+    height: 128px;
+    border-radius: 16px;
+    font-size: 48px;
+    color: white;
+    margin-bottom: 14px;
+}
+.profile-picker .profile-opening strong {
+    color: var(--tv-text);
+}
+.profile-picker .profile-opening-spinner {
+    width: 36px;
+    height: 36px;
+    margin: 26px 0 12px;
+    border: 3px solid var(--tv-muted);
+    border-top-color: var(--tv-text);
+    border-radius: 50%;
+    animation: profile-opening-spin 900ms linear infinite;
+}
+@keyframes profile-opening-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .profile-picker .profile-opening-spinner {
+        animation: none;
+    }
+}
 .profile-picker .profile-cards {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
+    align-content: flex-start;
+    width: 100%;
+    max-width: 1120px;
+    max-height: calc(100vh - 280px);
     overflow-y: auto;
     min-height: 0;
     padding: var(--tv-focus-reach);
 }
 .profile-picker .profile-card {
     display: flex;
+    flex: 0 0 224px;
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
-    width: 190px;
-    min-height: 220px;
-    margin: 8px;
-    padding: 18px 12px;
+    width: 224px;
+    min-width: 0;
+    min-height: 250px;
+    margin: 12px 16px;
+    padding: 10px 8px;
     text-align: center;
-    overflow-wrap: break-word;
+    border: 0;
+    background: transparent;
+    color: var(--tv-muted);
 }
-.profile-card .profile-avatar {
+.profile-picker .profile-card:hover,
+.profile-picker .profile-card:focus {
+    background: transparent;
+    color: var(--tv-text);
+}
+.profile-picker .profile-avatar {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    width: 90px;
-    height: 90px;
-    margin-bottom: 16px;
-    border-radius: 16px;
+    width: 174px;
+    height: 174px;
+    margin-bottom: 14px;
+    border: 3px solid transparent;
+    border-radius: 18px;
     color: white;
-    font-size: 36px;
+    font-size: 64px;
     font-weight: 600;
 }
-.profile-card small {
-    margin-top: 6px;
-    font-size: var(--tv-type-eyebrow);
+.profile-picker .profile-card:focus .profile-avatar {
+    border-color: var(--tv-focus-bg);
+}
+.profile-picker .profile-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--tv-type-body);
 }
 .profile-picker .profile-card:disabled {
-    opacity: 0.55;
+    opacity: 0.42;
+    filter: grayscale(1);
+}
+.profile-picker .profile-pin-form {
+    width: 380px;
+    max-width: 100%;
+    text-align: center;
+}
+.profile-picker .profile-pin-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin: 0 0 20px;
+    font-size: var(--tv-type-heading);
+}
+.profile-picker .profile-pin-form label {
+    margin: 0 0 16px;
+}
+.profile-picker .profile-pin-form input {
+    width: 100%;
+    text-align: center;
+    letter-spacing: 8px;
+}
+.profile-picker .filters {
+    justify-content: center;
+    margin: 16px 0 0;
+}
+.profile-picker .filters button {
+    margin: 0 6px;
+    text-align: center;
+}
+.profile-picker .profile-status {
+    flex-shrink: 0;
+    max-width: 760px;
+    margin: 12px 0 0;
+    color: var(--tv-muted);
+    text-align: center;
+}
+.profile-picker .profile-status[role='alert'] {
+    color: var(--tv-text);
 }
 .profile-landing {
     display: flex;
@@ -42,4 +189,42 @@
     align-items: center;
     justify-content: center;
     min-height: 100vh;
+}
+@media (max-width: 1400px) {
+    .tv-dialog.profile-picker {
+        padding: 60px var(--tv-safe-x) 30px;
+    }
+    .profile-picker .tv-dialog-header {
+        margin-bottom: 20px;
+    }
+    .profile-picker .tv-dialog-header h2 {
+        font-size: 42px;
+    }
+    .profile-picker .profile-cards {
+        max-width: 840px;
+        max-height: calc(100vh - 220px);
+    }
+    .profile-picker .profile-card {
+        flex-basis: 174px;
+        width: 174px;
+        min-height: 194px;
+        margin: 8px 12px;
+    }
+    .profile-picker .profile-avatar {
+        width: 128px;
+        height: 128px;
+        border-radius: 14px;
+        font-size: 48px;
+    }
+}
+@media (max-width: 900px) {
+    .profile-picker .profile-card {
+        flex-basis: 142px;
+        width: 142px;
+        margin: 8px;
+    }
+    .profile-picker .profile-avatar {
+        width: 112px;
+        height: 112px;
+    }
 }
