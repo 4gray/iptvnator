@@ -440,6 +440,7 @@ test('master pushes run the unit suite and the journeys on the newest commit onl
         'lint',
         'unit-primary',
         'unit-auxiliary',
+        'unit-tertiary',
     ]);
     for (const gate of ['fast-gates', 'lint']) {
         assert.ok(
@@ -496,7 +497,9 @@ test(
         );
         const job = jobs['web-e2e-tests'];
         assert.equal(job['timeout-minutes'], 25);
-        assert.deepEqual(job.strategy.matrix.shard, [1, 2, 3]);
+        assert.match(job.strategy.matrix, /"shard":\[1,2,3,4,5\],"total":\[5\]/);
+        assert.match(job.strategy.matrix, /"shard":\[1,2,3\],"total":\[3\]/);
+        assert.equal(job.strategy['max-parallel'], 5);
         const [first, retry, verify] = job.steps;
         assert.equal(first.id, 'web-checkout');
         assert.equal(retry.id, 'web-checkout-retry');
@@ -615,14 +618,14 @@ test('PR E2E starts after fast gates independently of the unchanged Lint gate', 
     );
 });
 
-test('both unit lanes retain scope and the original required aggregate fails closed', () => {
+test('unit lanes retain scope and the original required aggregate fails closed', () => {
     const ci = parse(
         fs.readFileSync(
             new URL('../../.github/workflows/ci.yml', import.meta.url),
             'utf8'
         )
     );
-    for (const lane of ['unit-primary', 'unit-auxiliary']) {
+    for (const lane of ['unit-primary', 'unit-auxiliary', 'unit-tertiary']) {
         const unitSteps = ci.jobs[lane].steps;
         const scopeIndex = unitSteps.findIndex(({ id }) => id === 'scope');
         const chromiumIndex = unitSteps.findIndex(
@@ -639,6 +642,22 @@ test('both unit lanes retain scope and the original required aggregate fails clo
     // Independent validation commands remain unconditional and appear once.
     const primary = ci.jobs['unit-primary'].steps;
     const auxiliary = ci.jobs['unit-auxiliary'].steps;
+    const tertiary = ci.jobs['unit-tertiary'];
+    assert.deepEqual(tertiary.needs, ['fast-gates', 'lint']);
+    assert.equal(tertiary['runs-on'], 'ubuntu-latest');
+    for (const guard of [
+        "github.event_name == 'pull_request'",
+        "github.repository == '4gray/iptvnator'",
+        "github.event.pull_request.base.ref == 'master'",
+        "github.event.pull_request.head.repo.full_name == 'keodime/iptvnator'",
+        "github.event.pull_request.head.ref == 'review/ci-standard-shard-pilot'",
+    ]) {
+        assert.ok(tertiary.if.includes(guard));
+        assert.ok(ci.env.STANDARD_SHARD_PILOT.includes(guard));
+    }
+    const cacheRestores = steps => steps.filter(step=>step.uses === 'actions/cache/restore@v6');
+    assert.deepEqual(cacheRestores(tertiary.steps),cacheRestores(auxiliary));
+    assert.ok(!tertiary.steps.some(step=>/actions\/cache(?:\/save)?@/.test(step.uses ?? '')));
     const placement = [
         [
             primary,
@@ -673,6 +692,7 @@ test('both unit lanes retain scope and the original required aggregate fails clo
     ];
     for (const [lane, other, name, command] of placement) {
         assert.equal(other.filter((step) => step.name === name).length, 0);
+        assert.equal(tertiary.steps.filter((step) => step.name === name).length, 0);
         const matches = lane.filter((step) => step.name === name);
         assert.equal(matches.length, 1);
         assert.equal(matches[0].run, command);
@@ -693,6 +713,8 @@ test('both unit lanes retain scope and the original required aggregate fails clo
         AUXILIARY: '${{ needs.unit-auxiliary.result }}',
         PRIMARY_SCOPE: '${{ needs.unit-primary.outputs.run-coverage }}',
         AUXILIARY_SCOPE: '${{ needs.unit-auxiliary.outputs.run-coverage }}',
+        TERTIARY: '${{ needs.unit-tertiary.result }}',
+        TERTIARY_SCOPE: '${{ needs.unit-tertiary.outputs.run-coverage }}',
     });
     if (process.platform === 'win32') return;
     for (const [primary, auxiliary, primaryScope, auxiliaryScope, expected] of [
@@ -713,10 +735,30 @@ test('both unit lanes retain scope and the original required aggregate fails clo
                     AUXILIARY: auxiliary,
                     PRIMARY_SCOPE: primaryScope,
                     AUXILIARY_SCOPE: auxiliaryScope,
+                    STANDARD_SHARD_PILOT: 'false',
+                    TERTIARY: 'skipped',
+                    TERTIARY_SCOPE: '',
                 },
                 encoding: 'utf8',
             }
         );
+        assert.equal(result.status, expected, result.stderr);
+    }
+    for (const [pilot, tertiaryResult, scope, tertiaryScope, expected] of [
+        ['true', 'success', 'true', 'true', 0],
+        ['true', 'skipped', 'true', '', 1],
+        ['true', 'failure', 'true', 'true', 1],
+        ['true', 'success', 'true', 'false', 1],
+        ['true', 'success', 'false', 'false', 1],
+        ['false', 'success', 'true', 'true', 1],
+        ['invalid', 'skipped', 'true', '', 1],
+    ]) {
+        const result = spawnSync('bash', ['-eo', 'pipefail', '-c', requireLanes.run], {
+            env: {...process.env, PRIMARY:'success', AUXILIARY:'success',
+                PRIMARY_SCOPE:scope, AUXILIARY_SCOPE:scope, STANDARD_SHARD_PILOT:pilot,
+                TERTIARY:tertiaryResult, TERTIARY_SCOPE:tertiaryScope},
+            encoding:'utf8',
+        });
         assert.equal(result.status, expected, result.stderr);
     }
 });
@@ -764,6 +806,7 @@ test(
         for (const id of [
             'unit-primary',
             'unit-auxiliary',
+            'unit-tertiary',
             'initial-bytes-ratchet',
             'performance-journeys',
         ]) {
@@ -876,7 +919,7 @@ test(
             fontSteps.find(
                 ({ name }) => name === 'Install fonts for vertical CJK text'
             ).if,
-            "steps.cjk-fonts.outputs.cache-hit != 'true'"
+            "(matrix.shard <= 3 && steps.cjk-fonts.outputs.cache-hit != 'true') || (matrix.shard > 3 && steps.cjk-fonts-readonly.outputs.cache-hit != 'true')"
         );
 
         for (const id of [
@@ -904,6 +947,7 @@ test(
         for (const id of [
             'unit-primary',
             'unit-auxiliary',
+            'unit-tertiary',
             'unit-and-typecheck',
         ]) {
             assert.ok(
@@ -977,6 +1021,7 @@ test(
                     encoding: 'utf8',
                     env: {
                         ...process.env,
+                        CI_STANDARD_PARALLEL_PILOT: 'false',
                         EVENT_NAME: eventName,
                         INPUT_CROSS_PLATFORM: inputFlag,
                         INPUT_FULL_MATRIX: fullFlag,
@@ -1035,6 +1080,26 @@ test(
                     );
                 }
             }
+            fs.writeFileSync(planOut, '');
+            const pilotResult = spawnSync('bash', ['-c', planStep.run], {
+                encoding: 'utf8',
+                env: {
+                    ...process.env, EVENT_NAME: 'pull_request',
+                    INPUT_CROSS_PLATFORM: 'false', INPUT_FULL_MATRIX: 'false',
+                    CI_STANDARD_PARALLEL_PILOT: 'true', WIP_ELECTRON_PAIR: 'true',
+                    RUNNER_ARCH: 'X64', GITHUB_OUTPUT: planOut,
+                },
+            });
+            assert.equal(pilotResult.status, 0, pilotResult.stderr);
+            const pilotLines = Object.fromEntries(fs.readFileSync(planOut, 'utf8').trim().split('\n').map(line => {
+                const index = line.indexOf('=');
+                return [line.slice(0, index), line.slice(index + 1)];
+            }));
+            assert.equal(pilotLines.pilot, 'true');
+            assert.equal(pilotLines['cross-platform'], 'false');
+            assert.deepEqual(JSON.parse(pilotLines.matrix).include, Array.from({ length: 6 }, (_, i) => ({
+                os: 'ubuntu-latest', suite: 'full', shard: i + 1, 'shard-total': 6,
+            })));
         } finally {
             fs.rmSync(planOut, { force: true });
         }
@@ -1043,6 +1108,7 @@ test(
         for (const id of [
             'unit-primary',
             'unit-auxiliary',
+            'unit-tertiary',
             'unit-and-typecheck',
         ]) {
             assert.equal(
@@ -1141,10 +1207,11 @@ test(
         }
 
         // Web E2E sharding and isolated PWA-update artifact.
-        assert.deepEqual(
-            e2e.jobs['web-e2e-tests'].strategy.matrix.shard,
-            [1, 2, 3]
-        );
+        const webMatrix = e2e.jobs['web-e2e-tests'].strategy.matrix;
+        assert.match(webMatrix, /"shard":\[1,2,3,4,5\],"total":\[5\]/);
+        assert.match(webMatrix, /"shard":\[1,2,3\],"total":\[3\]/);
+        assert.ok(webMatrix.includes("head.ref == 'review/ci-standard-shard-pilot'"));
+        assert.ok(webMatrix.includes("!contains(github.event.pull_request.labels.*.name, 'cross-platform-e2e')"));
         const pwaStep = e2e.jobs['web-e2e-tests'].steps.find(
             ({ name }) => name === 'Run production PWA update recovery'
         );
@@ -1209,10 +1276,12 @@ test('Ubuntu Electron E2E shards are weighted, one weight per shard', () => {
     );
     const [, pairWeights] = /export const weights = '([\d:]+)'/.exec(harness);
     const discovery = jobs['build-electron-e2e'].steps.find(
-        ({ name }) => name === 'Discover full WIP Linux eight-way partition'
+        ({ name }) => name === 'Discover full WIP Linux partition'
     );
     assert.ok(
-        discovery.run.includes("PWTEST_SHARD_WEIGHTS='" + pairWeights + "'")
+        discovery.run.includes('--plan') &&
+        discovery.run.includes('read -r total PWTEST_SHARD_WEIGHTS') &&
+        discovery.run.includes('--shard="$shard/$total"')
     );
     assert.equal(pairWeights.split(':').length, 2 * ubuntu.length);
     const [, weights] =

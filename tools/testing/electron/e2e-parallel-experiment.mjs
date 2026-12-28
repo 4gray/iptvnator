@@ -31,20 +31,55 @@ import {
 export const weights = '53:106:74:61:77:70:45:43';
 export const shardTotal = 8;
 const require = createRequire(import.meta.url);
+export const standardPlan = Object.freeze({ total: shardTotal, weights });
+export const expandedPlan = Object.freeze({
+    total: 12,
+    weights: '40:48:73:41:55:31:61:46:52:32:19:31',
+});
 
-export function portsForShard(shard) {
-    if (!Number.isInteger(shard) || shard < 1 || shard > shardTotal)
+export function selectPairPlan(event, env, platform) {
+    if (env.CI_STANDARD_PARALLEL_PILOT !== 'true') return standardPlan;
+    const pr = event?.pull_request;
+    if (
+        platform !== 'linux' || env.RUNNER_ARCH !== 'X64' ||
+        env.GITHUB_ACTIONS !== 'true' || env.GITHUB_EVENT_NAME !== 'pull_request' ||
+        env.GITHUB_REPOSITORY !== '4gray/iptvnator' ||
+        event?.repository?.full_name !== '4gray/iptvnator' ||
+        pr?.base?.repo?.full_name !== '4gray/iptvnator' ||
+        pr?.base?.ref !== 'master' || env.GITHUB_BASE_REF !== 'master' ||
+        pr?.head?.repo?.full_name !== 'keodime/iptvnator' ||
+        pr?.head?.ref !== 'review/ci-standard-shard-pilot' ||
+        pr?.labels?.some((label) => ['cross-platform-e2e', 'package-build'].includes(label.name)) ||
+        env.GITHUB_HEAD_REF !== pr.head.ref ||
+        !Number.isSafeInteger(pr.number) || pr.number <= 0 ||
+        event.number !== pr.number || env.GITHUB_REF !== `refs/pull/${pr.number}/merge`
+    ) throw new Error('Not the exact public standard shard pilot');
+    return expandedPlan;
+}
+
+function currentPairPlan() {
+    return selectPairPlan(
+        process.env.CI_STANDARD_PARALLEL_PILOT === 'true'
+            ? JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'))
+            : undefined,
+        process.env,
+        process.platform
+    );
+}
+
+export function portsForShard(shard, plan = standardPlan) {
+    if (!Number.isInteger(shard) || shard < 1 || shard > plan.total)
         throw new Error('Invalid Electron subshard');
     return {
         MOCK_PORT: String(3320 + 2 * (shard - 1)),
         XTREAM_MOCK_PORT: String(3321 + 2 * (shard - 1)),
-        SOURCE_SYNC_PORT: String(3340 + shard),
+        SOURCE_SYNC_PORT: String((plan === expandedPlan ? 3380 : 3340) + shard),
     };
 }
 
-export function planPair(pair, root, privateRoot, environment = {}) {
-    if (!Number.isInteger(pair) || pair < 1 || pair > 4) {
-        throw new Error('pair must be an integer from 1 to 4');
+export function planPair(pair, root, privateRoot, environment = {}, plan = standardPlan) {
+    if (!Number.isInteger(pair) || pair < 1 || pair > plan.total / 2) {
+        throw new Error('pair must be an integer within the configured matrix');
     }
     return [2 * pair - 1, 2 * pair].map((shard) => {
         const lane = `shard-${shard}`;
@@ -72,7 +107,7 @@ export function planPair(pair, root, privateRoot, environment = {}) {
             CI: 'true',
             HOST: '127.0.0.1',
             IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS: '1',
-            ...portsForShard(shard),
+            ...portsForShard(shard, plan),
             HOME: home,
             TMPDIR: tmp,
             TMP: tmp,
@@ -81,13 +116,14 @@ export function planPair(pair, root, privateRoot, environment = {}) {
             XDG_CACHE_HOME: join(home, 'cache'),
             XDG_DATA_HOME: join(home, 'data'),
             XDG_RUNTIME_DIR: run,
-            PWTEST_SHARD_WEIGHTS: weights,
+            PWTEST_SHARD_WEIGHTS: plan.weights,
             PLAYWRIGHT_HTML_OUTPUT_DIR: report,
             PLAYWRIGHT_JSON_OUTPUT_FILE: join(result, 'results.json'),
             PLAYWRIGHT_HTML_OPEN: 'never',
         });
         return {
             shard,
+            total: plan.total,
             home,
             tmp,
             run,
@@ -182,8 +218,8 @@ function verifySameOutcomes(baseline, experiment, expected) {
     return expected.size;
 }
 
-export function verifyDiscoveryPartition(discovery, shards) {
-    checkReports(shards, 8);
+export function verifyDiscoveryPartition(discovery, shards, plan = standardPlan) {
+    checkReports(shards, plan.total);
     const expected = testMap([{ report: discovery }]);
     const discovered = testMap(shards);
     if (expected.size !== discovered.size)
@@ -274,7 +310,7 @@ function launch(lane, cli, workspace, children) {
             'test',
             '--config=apps/electron-backend-e2e/playwright.config.ts',
             '--workers=1',
-            `--shard=${lane.shard}/${shardTotal}`,
+            `--shard=${lane.shard}/${lane.total}`,
             '--max-failures=3',
             '--reporter=list,html,json,' +
                 join(
@@ -390,6 +426,7 @@ async function run() {
     if (process.env.IPTVNATOR_EXPERIMENTAL_E2E !== '1')
         throw new Error('Explicit WIP pilot opt-in required');
     const context = verifyWipContext();
+    const plan = currentPairPlan();
     if (availableParallelism() < 4 || totalmem() < 8 * 1024 ** 3) {
         throw new Error(
             'Insufficient runner CPU or memory for concurrency experiment'
@@ -406,14 +443,14 @@ async function run() {
         mode,
         `pair-${pair}`
     );
-    if (!Number.isInteger(pair) || pair < 1 || pair > 4)
-        throw new Error('Expected one of four WIP pairs');
+    if (!Number.isInteger(pair) || pair < 1 || pair > plan.total / 2)
+        throw new Error('Invalid WIP pair');
     mkdirSync(dirname(root), { recursive: true });
     mkdirSync(root, { mode: 0o700 }); // no stale/overwritten evidence
     const privateRoot = mkdtempSync(
         join(process.env.RUNNER_TEMP, 'electron-e2e-experiment-')
     );
-    const lanes = planPair(pair, root, privateRoot, process.env);
+    const lanes = planPair(pair, root, privateRoot, process.env, plan);
     const cli = require.resolve('@playwright/test/cli');
     const budgetDir = join(privateRoot, 'failure-budget');
     mkdirSync(budgetDir);
@@ -506,7 +543,7 @@ async function run() {
                     runAttempt: context.runAttempt,
                     pair,
                     mode,
-                    weights,
+                    weights: plan.weights,
                     cpus: availableParallelism(),
                     memoryBytes: totalmem(),
                     minFreeMemoryBytes,
@@ -648,9 +685,9 @@ export function verifyPilotProvenance(serial, parallel, context, pair) {
         throw new Error('Mixed pilot runs or attempts');
 }
 
-export function verifyQualifiedResults(discovery, reports, discoveryShards) {
-    checkReports(reports, 8);
-    verifyDiscoveryPartition(discovery, discoveryShards);
+export function verifyQualifiedResults(discovery, reports, discoveryShards, plan = standardPlan) {
+    checkReports(reports, plan.total);
+    verifyDiscoveryPartition(discovery, discoveryShards, plan);
     for (const report of reports) {
         const declared = testMap(
             discoveryShards.filter(
@@ -700,8 +737,8 @@ export function verifyQualifiedResults(discovery, reports, discoveryShards) {
     return expected.size;
 }
 
-export function verifyQualifiedProvenance(records, context) {
-    if (records.length !== 4) throw new Error('Expected four pair records');
+export function verifyQualifiedProvenance(records, context, plan = standardPlan) {
+    if (records.length !== plan.total / 2) throw new Error('Wrong number of pair records');
     const seen = new Set();
     for (const record of records) {
         if (
@@ -719,17 +756,17 @@ export function verifyQualifiedProvenance(records, context) {
             context.prNumber <= 0 ||
             record.pr !== context.prNumber ||
             record.mode !== 'parallel' ||
-            record.weights !== weights ||
+            record.weights !== plan.weights ||
             !Number.isInteger(record.pair) ||
             record.pair < 1 ||
-            record.pair > 4 ||
+            record.pair > plan.total / 2 ||
             seen.has(record.pair) ||
             record.cancelled !== false ||
             record.finalFailures !== 0 ||
             record.ports?.length !== 2 ||
             record.ports.some((ports, i) => {
                 const shard = 2 * record.pair - 1 + i;
-                const expected = portsForShard(shard);
+                const expected = portsForShard(shard, plan);
                 return (
                     ports.shard !== shard ||
                     Object.entries(expected).some(
@@ -760,6 +797,7 @@ export function verifyQualifiedProvenance(records, context) {
 
 function verifyQualifiedFiles(root) {
     const context = verifyWipContext();
+    const plan = currentPairPlan();
     const directories = readdirSync(root, { withFileTypes: true }).filter((e) =>
         e.isDirectory()
     );
@@ -781,9 +819,9 @@ function verifyQualifiedFiles(root) {
                 return false;
             }
         },
-    });
-    if (directories.length !== 4)
-        throw new Error('Expected four runner artifacts');
+    }, plan);
+    if (directories.length !== plan.total / 2)
+        throw new Error('Wrong number of runner artifacts');
     const full = directories.flatMap((e) => {
         const file = join(root, e.name, 'discovery-all.json');
         return existsSync(file) ? [file] : [];
@@ -791,29 +829,32 @@ function verifyQualifiedFiles(root) {
     if (full.length !== 1)
         throw new Error('Expected one exact full discovery manifest');
     const discovery = JSON.parse(readFileSync(full[0], 'utf8'));
-    const manifests = Array.from({ length: 8 }, (_, i) =>
+    const manifests = Array.from({ length: plan.total }, (_, i) =>
         join(full[0], '..', `discovery-shard-${i + 1}.json`)
     );
     const count = verifyQualifiedResults(
         discovery,
         loadPlaywrightReports(findPlaywrightJsonReports(root)),
-        loadPlaywrightReports(manifests)
+        loadPlaywrightReports(manifests),
+        plan
     );
     console.log(
-        `WIP full qualification: ${count} exact outcomes in eight subshards across four runners`
+        `WIP full qualification: ${count} exact outcomes in ${plan.total} subshards across ${plan.total / 2} runners`
     );
 }
 
 function verifyDiscoveryFiles(root) {
+    const plan = currentPairPlan();
     const reports = loadPlaywrightReports(
         findPlaywrightJsonReports(join(root, 'discovery'))
     );
     const whole = verifyDiscoveryPartition(
         JSON.parse(readFileSync(join(root, 'discovery-all.json'), 'utf8')),
-        reports
+        reports,
+        plan
     );
     console.log(
-        `Verified exact ${process.platform} discovery partition: ${whole} tests in 8 shards`
+        `Verified exact ${process.platform} discovery partition: ${whole} tests in ${plan.total} shards`
     );
 }
 
@@ -871,7 +912,9 @@ if (
 ) {
     Promise.resolve()
         .then(() =>
-            process.argv[2] === '--verify'
+            process.argv[2] === '--plan'
+                ? console.log(currentPairPlan().total + ' ' + currentPairPlan().weights)
+                : process.argv[2] === '--verify'
                 ? verifyFromFiles(...process.argv.slice(3))
                 : process.argv[2] === '--verify-wip-context'
                   ? console.log(

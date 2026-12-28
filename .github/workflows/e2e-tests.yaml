@@ -64,6 +64,7 @@ permissions:
 env:
     GIT_HTTP_LOW_SPEED_LIMIT: '1000'
     GIT_HTTP_LOW_SPEED_TIME: '60'
+    CI_STANDARD_PARALLEL_PILOT: ${{ github.repository == '4gray/iptvnator' && github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'master' && github.event.pull_request.head.repo.full_name == 'keodime/iptvnator' && github.event.pull_request.head.ref == 'review/ci-standard-shard-pilot' && !contains(github.event.pull_request.labels.*.name, 'cross-platform-e2e') && !contains(github.event.pull_request.labels.*.name, 'package-build') && 'true' || 'false' }}
     WIP_ELECTRON_PAIR: >-
         ${{ github.repository == '4gray/iptvnator' &&
             github.event_name == 'pull_request' &&
@@ -93,6 +94,7 @@ jobs:
         outputs:
             matrix: ${{ steps.plan.outputs.matrix }}
             cross-platform: ${{ steps.plan.outputs.cross-platform }}
+            pilot: ${{ steps.plan.outputs.pilot }}
         env:
             CI: true
             NX_SKIP_NX_CACHE: true
@@ -113,6 +115,18 @@ jobs:
               run: |
                   set -euo pipefail
                   ubuntu='{"os":"ubuntu-latest","suite":"full","shard":1,"shard-total":4},{"os":"ubuntu-latest","suite":"full","shard":2,"shard-total":4},{"os":"ubuntu-latest","suite":"full","shard":3,"shard-total":4},{"os":"ubuntu-latest","suite":"full","shard":4,"shard-total":4}'
+                  if [ "${CI_STANDARD_PARALLEL_PILOT:-false}" = true ]; then
+                      test "$WIP_ELECTRON_PAIR" = true
+                      test "$INPUT_CROSS_PLATFORM" != true
+                      test "$INPUT_FULL_MATRIX" != true
+                      test "$RUNNER_ARCH" = X64
+                      ubuntu=''
+                      for pair in $(seq 1 6); do
+                          [ "$pair" = 1 ] || ubuntu="$ubuntu,"
+                          ubuntu="$ubuntu{\"os\":\"ubuntu-latest\",\"suite\":\"full\",\"shard\":$pair,\"shard-total\":6}"
+                      done
+                  fi
+                  echo "pilot=${CI_STANDARD_PARALLEL_PILOT:-false}" >> "$GITHUB_OUTPUT"
                   if [ "${EVENT_NAME}" = "schedule" ] || [ "${INPUT_FULL_MATRIX}" = "true" ]; then
                       cross_platform="true"
                       others=',{"os":"macos-latest","suite":"full","shard":1,"shard-total":3},{"os":"macos-latest","suite":"full","shard":2,"shard-total":3},{"os":"macos-latest","suite":"full","shard":3,"shard-total":3},{"os":"windows-latest","suite":"full","shard":1,"shard-total":4},{"os":"windows-latest","suite":"full","shard":2,"shard-total":4},{"os":"windows-latest","suite":"full","shard":3,"shard-total":4},{"os":"windows-latest","suite":"full","shard":4,"shard-total":4}'
@@ -149,7 +163,7 @@ jobs:
                   test -f dist/apps/web/index.html
                   test -d dist/apps/remote-control-web
 
-            - name: Discover full WIP Linux eight-way partition
+            - name: Discover full WIP Linux partition
               if: env.WIP_ELECTRON_PAIR == 'true'
               run: |
                   set -euo pipefail
@@ -158,11 +172,13 @@ jobs:
                   mkdir -p "$root/discovery"
                   PLAYWRIGHT_JSON_OUTPUT_FILE="$root/discovery-all.json" \
                       pnpm exec playwright test --config=apps/electron-backend-e2e/playwright.config.ts --workers=1 --list --reporter=json
-                  export PWTEST_SHARD_WEIGHTS='53:106:74:61:77:70:45:43'
-                  for shard in $(seq 1 8); do
+                  plan="$(node tools/testing/electron/e2e-parallel-experiment.mjs --plan)"
+                  read -r total PWTEST_SHARD_WEIGHTS <<< "$plan"
+                  export PWTEST_SHARD_WEIGHTS
+                  for shard in $(seq 1 "$total"); do
                       mkdir -p "$root/discovery/shard-$shard"
                       PLAYWRIGHT_JSON_OUTPUT_FILE="$root/discovery/shard-$shard/results.json" \
-                          pnpm exec playwright test --config=apps/electron-backend-e2e/playwright.config.ts --workers=1 --list --reporter=json --shard="$shard/8"
+                          pnpm exec playwright test --config=apps/electron-backend-e2e/playwright.config.ts --workers=1 --list --reporter=json --shard="$shard/$total"
                   done
                   node tools/testing/electron/e2e-parallel-experiment.mjs --verify-discovery "$root"
                   printf '%s\n' "$GITHUB_SHA" > "$root/merge-sha.txt"
@@ -203,6 +219,7 @@ jobs:
             NX_SKIP_NX_CACHE: true
         strategy:
             fail-fast: false
+            max-parallel: ${{ needs.build-electron-e2e.outputs.pilot == 'true' && 6 || 256 }}
             matrix: ${{ fromJson(needs.build-electron-e2e.outputs.matrix) }}
 
         steps:
@@ -230,7 +247,24 @@ jobs:
               uses: actions/setup-node@v7.2.0
               with:
                   node-version-file: '.nvmrc'
-                  cache: 'pnpm'
+                  cache: ${{ matrix.shard <= 4 && 'pnpm' || '' }}
+                  package-manager-cache: ${{ matrix.shard <= 4 }}
+
+            # The additional pilot jobs restore the existing store key only.
+            - name: Locate pnpm store for additional Electron pairs
+              id: pair-store
+              if: matrix.shard > 4
+              run: |
+                  set -euo pipefail
+                  echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+                  echo "arch=$(node -p process.arch)" >> "$GITHUB_OUTPUT"
+
+            - name: Restore pnpm store (read-only) for additional Electron pairs
+              if: matrix.shard > 4
+              uses: actions/cache/restore@v6
+              with:
+                  path: ${{ steps.pair-store.outputs.path }}
+                  key: node-cache-${{ runner.os }}-${{ steps.pair-store.outputs.arch }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
 
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
@@ -325,7 +359,9 @@ jobs:
                   root=dist/electron-e2e-experiment/parallel/pair-1
                   test -d "$root"
                   cp dist/electron-e2e-discovery/discovery-all.json "$root/discovery-all.json"
-                  for shard in $(seq 1 8); do
+                  plan="$(node tools/testing/electron/e2e-parallel-experiment.mjs --plan)"
+                  read -r total unused <<< "$plan"
+                  for shard in $(seq 1 "$total"); do
                       cp "dist/electron-e2e-discovery/discovery/shard-$shard/results.json" "$root/discovery-shard-$shard.json"
                   done
 
@@ -561,7 +597,7 @@ jobs:
                   retention-days: 7
 
     web-e2e-tests:
-        name: Web E2E on Ubuntu Chromium (${{ matrix.shard }}/3)
+        name: Web E2E on Ubuntu Chromium (${{ matrix.shard }}/${{ matrix.total }})
         if: github.event_name != 'schedule' || github.repository == '4gray/iptvnator'
         runs-on: ubuntu-latest
         timeout-minutes: 25
@@ -569,8 +605,8 @@ jobs:
             NX_SKIP_NX_CACHE: true
         strategy:
             fail-fast: false
-            matrix:
-                shard: [1, 2, 3]
+            max-parallel: 5
+            matrix: ${{ fromJSON(github.repository == '4gray/iptvnator' && github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'master' && github.event.pull_request.head.repo.full_name == 'keodime/iptvnator' && github.event.pull_request.head.ref == 'review/ci-standard-shard-pilot' && !contains(github.event.pull_request.labels.*.name, 'cross-platform-e2e') && !contains(github.event.pull_request.labels.*.name, 'package-build') && '{"shard":[1,2,3,4,5],"total":[5]}' || '{"shard":[1,2,3],"total":[3]}') }}
 
         steps:
             # The Git low-speed guard catches stalled connections, but a slow
@@ -611,7 +647,25 @@ jobs:
               uses: actions/setup-node@v7.2.0
               with:
                   node-version-file: '.nvmrc'
-                  cache: 'pnpm'
+                  cache: ${{ matrix.shard <= 3 && 'pnpm' || '' }}
+                  package-manager-cache: ${{ matrix.shard <= 3 }}
+
+            # setup-node v7.2.0 uses this exact store path and key. The two
+            # extra pilot shards restore it without creating new cache writes.
+            - name: Locate pnpm store for additional pilot shards
+              id: web-pnpm-store
+              if: matrix.shard > 3
+              run: |
+                  set -euo pipefail
+                  echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+                  echo "arch=$(node -p 'process.arch')" >> "$GITHUB_OUTPUT"
+
+            - name: Restore pnpm store without saving on additional pilot shards
+              if: matrix.shard > 3
+              uses: actions/cache/restore@v6
+              with:
+                  path: ${{ steps.web-pnpm-store.outputs.store }}
+                  key: node-cache-${{ runner.os }}-${{ steps.web-pnpm-store.outputs.arch }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
 
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
@@ -633,13 +687,23 @@ jobs:
             # only when the cache is empty.
             - name: Restore fonts for vertical CJK text
               id: cjk-fonts
+              if: matrix.shard <= 3
               uses: actions/cache@v6
               with:
                   path: ~/.local/share/fonts/noto-cjk
                   key: fonts-noto-cjk-${{ runner.os }}-${{ runner.arch }}-v1
 
+            # Extra WIP-only shards may restore the existing font key, never save it.
+            - name: Restore fonts without saving on additional pilot shards
+              id: cjk-fonts-readonly
+              if: matrix.shard > 3
+              uses: actions/cache/restore@v6
+              with:
+                  path: ~/.local/share/fonts/noto-cjk
+                  key: fonts-noto-cjk-${{ runner.os }}-${{ runner.arch }}-v1
+
             - name: Install fonts for vertical CJK text
-              if: steps.cjk-fonts.outputs.cache-hit != 'true'
+              if: (matrix.shard <= 3 && steps.cjk-fonts.outputs.cache-hit != 'true') || (matrix.shard > 3 && steps.cjk-fonts-readonly.outputs.cache-hit != 'true')
               run: |
                   set -euo pipefail
                   sudo apt-get install -y fonts-noto-cjk
@@ -654,15 +718,33 @@ jobs:
                   fc-list :lang=ja family | grep -q . ||
                       { echo "::error::No CJK font is registered"; exit 1; }
 
-            - name: Run Web E2E Tests
-              run: pnpm nx run web-e2e:e2e -- --project=chromium --workers=2 --shard=${{ matrix.shard }}/3 --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
+            # The pilot proves full discovery and the five exact executed ID sets.
+            # Ordinary Web E2E remains on three unweighted shards.
+            - name: Record pilot Web test identities
+              if: matrix.total == 5
               env:
                   CI: true
+                  SHARD: ${{ matrix.shard }}
+                  PWTEST_SHARD_WEIGHTS: '85:78:141:108:78'
+              run: |
+                  set -euo pipefail
+                  mkdir -p dist/web-e2e-discovery
+                  printf '{"sha":"%s","runId":"%s","shard":%s,"total":5}\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$SHARD" > dist/web-e2e-discovery/identity.json
+                  PLAYWRIGHT_JSON_OUTPUT_FILE="$PWD/dist/web-e2e-discovery/shard.json" pnpm exec playwright test --config=apps/web-e2e/playwright.config.ts --project=chromium --workers=2 --shard="$SHARD/5" --list --reporter=json
+                  if [[ "$SHARD" == 1 ]]; then
+                      PWTEST_SHARD_WEIGHTS= PLAYWRIGHT_JSON_OUTPUT_FILE="$PWD/dist/web-e2e-discovery/all.json" pnpm exec playwright test --config=apps/web-e2e/playwright.config.ts --project=chromium --workers=2 --list --reporter=json
+                  fi
+
+            - name: Run Web E2E Tests
+              run: pnpm nx run web-e2e:e2e -- --project=chromium --workers=2 --shard=${{ matrix.shard }}/${{ matrix.total }} --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
+              env:
+                  CI: true
+                  PWTEST_SHARD_WEIGHTS: ${{ matrix.total == 5 && '85:78:141:108:78' || '' }}
 
             # Production PWA update recovery runs its own standalone config and
             # does not shard; run it once on shard 1 and keep its unsharded
             # results.json in a separate artifact so web-e2e-summary merges
-            # only the three sharded web-e2e reports.
+            # only the sharded web-e2e reports.
             - name: Run production PWA update recovery
               if: matrix.shard == 1
               run: pnpm nx run web-e2e:pwa-updates -- --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
@@ -675,6 +757,7 @@ jobs:
                   path: |
                       dist/playwright-report/web-e2e/
                       dist/test-results/web-e2e/
+                      dist/web-e2e-discovery/
                   retention-days: 7
 
             - name: Upload PWA update recovery results
@@ -706,6 +789,10 @@ jobs:
               with:
                   pattern: playwright-report-web-ubuntu-*
                   path: dist/e2e-shards/web-e2e
+
+            - name: Verify five exact pilot Web shard reports
+              if: github.repository == '4gray/iptvnator' && github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'master' && github.event.pull_request.head.repo.full_name == 'keodime/iptvnator' && github.event.pull_request.head.ref == 'review/ci-standard-shard-pilot' && !contains(github.event.pull_request.labels.*.name, 'cross-platform-e2e') && !contains(github.event.pull_request.labels.*.name, 'package-build')
+              run: node tools/coverage/verify-web-pilot-shards.mjs dist/e2e-shards/web-e2e
 
             - name: Summarize Web E2E semantic coverage
               run: node tools/coverage/e2e-semantic-summary.mjs --project=web-e2e --input=dist/e2e-shards/web-e2e --output-dir=coverage/e2e/web-e2e

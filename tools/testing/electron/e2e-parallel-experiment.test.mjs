@@ -14,6 +14,9 @@ import {
     verifyQualifiedResults,
     verifyQualifiedProvenance,
     weights,
+    standardPlan,
+    expandedPlan,
+    selectPairPlan,
 } from './e2e-parallel-experiment.mjs';
 
 function fixture() {
@@ -618,4 +621,77 @@ test('shared listener port RED and distinct listener ports GREEN without using a
                 )
         );
     }
+});
+
+test('expanded plan requires exact public PR branch and standard Linux x64', () => {
+    const event = {
+        number: 2999,
+        repository: { full_name: '4gray/iptvnator' },
+        pull_request: {
+            number: 2999,
+            head: { ref: 'review/ci-standard-shard-pilot', repo: { full_name: 'keodime/iptvnator' } },
+            base: { ref: 'master', repo: { full_name: '4gray/iptvnator' } },
+            labels: [],
+        },
+    };
+    const env = {
+        CI_STANDARD_PARALLEL_PILOT: 'true',
+        GITHUB_ACTIONS: 'true',
+        GITHUB_EVENT_NAME: 'pull_request',
+        GITHUB_REPOSITORY: '4gray/iptvnator',
+        GITHUB_BASE_REF: 'master',
+        GITHUB_HEAD_REF: event.pull_request.head.ref,
+        GITHUB_REF: 'refs/pull/2999/merge',
+        RUNNER_ARCH: 'X64',
+    };
+    assert.equal(selectPairPlan(event, env, 'linux'), expandedPlan);
+    assert.equal(selectPairPlan(undefined, {}, 'win32'), standardPlan);
+    for (const change of [
+        { RUNNER_ARCH: 'ARM64' }, { GITHUB_EVENT_NAME: 'workflow_dispatch' },
+        { GITHUB_REPOSITORY: 'foreign/iptvnator' }, { GITHUB_REF: 'refs/pull/2998/merge' },
+        { GITHUB_HEAD_REF: 'other' }, { GITHUB_BASE_REF: 'other' },
+    ]) assert.throws(() => selectPairPlan(event, { ...env, ...change }, 'linux'));
+    for (const change of [
+        { labels: [{ name: 'cross-platform-e2e' }] },
+        { labels: [{ name: 'package-build' }] },
+        { head: { ...event.pull_request.head, repo: { full_name: 'other/iptvnator' } } },
+        { base: { ...event.pull_request.base, ref: 'other' } },
+        { number: 123 },
+    ]) assert.throws(() => selectPairPlan({ ...event, pull_request: { ...event.pull_request, ...change } }, env, 'linux'));
+    assert.throws(() => selectPairPlan(event, env, 'darwin'));
+});
+
+test('six pairs have twelve unique children and 36 disjoint exact port identities', () => {
+    const lanes = Array.from({ length: 6 }, (_, i) =>
+        planPair(i + 1, '/reports', '/isolated', {}, expandedPlan)).flat();
+    assert.deepEqual(lanes.map((lane) => lane.shard), Array.from({ length: 12 }, (_, i) => i + 1));
+    const ports = lanes.flatMap((lane) => Object.values(portsForShard(lane.shard, expandedPlan)));
+    assert.equal(new Set(ports).size, 36);
+    for (const lane of lanes) {
+        assert.equal(lane.total, 12);
+        assert.equal(lane.env.PWTEST_SHARD_WEIGHTS, expandedPlan.weights);
+    }
+    assert.throws(() => planPair(7, '/reports', '/isolated', {}, expandedPlan));
+    assert.throws(() => planPair(5, '/reports', '/isolated'));
+});
+
+test('expanded discovery and execution reject missing, duplicate and wrong-lane identities', () => {
+    const specs = Array.from({ length: 24 }, (_, i) => ({
+        id: 'expanded-' + i, file: 'fixture.e2e.ts',
+        tests: [{ projectId: 'electron', expectedStatus: 'passed', results: [{ status: 'passed' }] }],
+    }));
+    const discovery = { suites: [{ specs }] };
+    const cohorts = Array.from({ length: 12 }, (_, i) => ({
+        path: 'lane-' + i,
+        shard: { current: i + 1, total: 12 },
+        report: { suites: [{ specs: structuredClone(specs.slice(i * 2, i * 2 + 2)) }] },
+    }));
+    assert.equal(verifyDiscoveryPartition(discovery, cohorts, expandedPlan), 24);
+    assert.equal(verifyQualifiedResults(discovery, cohorts, cohorts, expandedPlan), 24);
+    assert.throws(() => verifyDiscoveryPartition(discovery, cohorts.slice(1), expandedPlan));
+    assert.throws(() => verifyDiscoveryPartition(discovery, [...cohorts.slice(1), cohorts[1]], expandedPlan));
+    const wrong = structuredClone(cohorts);
+    [wrong[0].report, wrong[1].report] = [wrong[1].report, wrong[0].report];
+    assert.throws(() => verifyQualifiedResults(discovery, wrong, cohorts, expandedPlan));
+    assert.throws(() => verifyQualifiedResults(discovery, cohorts, cohorts.slice(1), expandedPlan));
 });

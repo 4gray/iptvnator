@@ -30,6 +30,7 @@ permissions:
 env:
     GIT_HTTP_LOW_SPEED_LIMIT: '1000'
     GIT_HTTP_LOW_SPEED_TIME: '60'
+    STANDARD_SHARD_PILOT: ${{ github.event_name == 'pull_request' && github.repository == '4gray/iptvnator' && github.event.pull_request.base.ref == 'master' && github.event.pull_request.head.repo.full_name == 'keodime/iptvnator' && github.event.pull_request.head.ref == 'review/ci-standard-shard-pilot' && !contains(github.event.pull_request.labels.*.name, 'cross-platform-e2e') && !contains(github.event.pull_request.labels.*.name, 'package-build') && 'true' || 'false' }}
 
 jobs:
     # Combines the dependency-free PR/workflow gates and merge-diff scope
@@ -652,6 +653,11 @@ jobs:
                   EVENT_NAME: ${{ github.event_name }}
               run: |
                   set -euo pipefail
+                  if [ "$STANDARD_SHARD_PILOT" = true ]; then
+                      echo "Exact pilot requires the full Tier A suite."
+                      echo "run=true" >> "$GITHUB_OUTPUT"
+                      exit 0
+                  fi
                   if [ "$EVENT_NAME" != "pull_request" ]; then
                       echo "Not a pull request; running the full suite."
                       echo "run=true" >> "$GITHUB_OUTPUT"
@@ -855,6 +861,11 @@ jobs:
                   EVENT_NAME: ${{ github.event_name }}
               run: |
                   set -euo pipefail
+                  if [ "$STANDARD_SHARD_PILOT" = true ]; then
+                      echo "Exact pilot requires the full Tier A suite."
+                      echo "run=true" >> "$GITHUB_OUTPUT"
+                      exit 0
+                  fi
                   if [ "$EVENT_NAME" != "pull_request" ]; then
                       echo "Not a pull request; running the full suite."
                       echo "run=true" >> "$GITHUB_OUTPUT"
@@ -951,8 +962,169 @@ jobs:
 
 
 
+    unit-tertiary:
+        needs: [fast-gates, lint]
+        if: >-
+            ${{ !cancelled() &&
+                needs.fast-gates.result == 'success' &&
+                needs.lint.result == 'success' &&
+                needs.fast-gates.outputs.superseded != 'true' &&
+                needs.lint.outputs.superseded != 'true' &&
+                github.event_name == 'pull_request' && github.repository == '4gray/iptvnator' && github.event.pull_request.base.ref == 'master' && github.event.pull_request.head.repo.full_name == 'keodime/iptvnator' && github.event.pull_request.head.ref == 'review/ci-standard-shard-pilot' && !contains(github.event.pull_request.labels.*.name, 'cross-platform-e2e') && !contains(github.event.pull_request.labels.*.name, 'package-build') }}
+        name: Tertiary unit coverage (standard-runner pilot)
+        # Same rule as the performance-journeys job.
+        concurrency:
+            group: ci-unit-tertiary-${{ github.event_name == 'push' && github.run_attempt == 1 && 'master' || github.run_id }}
+            cancel-in-progress: false
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        permissions:
+            contents: read
+            # pick-codecov-base.mjs reads Codecov's status on master commits.
+            statuses: read
+
+        outputs:
+            run-coverage: ${{ steps.scope.outputs.run }}
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v7
+              with:
+                  # The first parent is the base of the tested PR merge tree.
+                  fetch-depth: 2
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.1
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7.2.0
+              with:
+                  node-version-file: '.nvmrc'
+                  package-manager-cache: false
+
+            - name: Locate existing pnpm cache
+              id: store
+              run: |
+                  echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+                  echo "arch=$(node -p process.arch)" >> "$GITHUB_OUTPUT"
+
+            - name: Restore existing pnpm cache (read-only)
+              uses: actions/cache/restore@v6
+              with:
+                  path: ${{ steps.store.outputs.path }}
+                  key: node-cache-${{ runner.os }}-${{ steps.store.outputs.arch }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Decide unit coverage scope
+              id: scope
+              env:
+                  EVENT_NAME: ${{ github.event_name }}
+              run: |
+                  set -euo pipefail
+                  if [ "$STANDARD_SHARD_PILOT" = true ]; then
+                      echo "Exact pilot requires the full Tier A suite."
+                      echo "run=true" >> "$GITHUB_OUTPUT"
+                      exit 0
+                  fi
+                  if [ "$EVENT_NAME" != "pull_request" ]; then
+                      echo "Not a pull request; running the full suite."
+                      echo "run=true" >> "$GITHUB_OUTPUT"
+                      exit 0
+                  fi
+                  # Compare the checkout, even if a newer push changes the PR.
+                  # Treat renames as deletions and additions to check both paths.
+                  git diff --name-only -z --no-renames --ignore-submodules=none HEAD^1 HEAD -- |
+                      node tools/coverage/unit-coverage-scope.mjs --null --base HEAD^1 --github-output
+
+
+            # pnpm only runs build scripts for allow-listed packages
+            # (pnpm-workspace.yaml), so electron's postinstall never fetches
+            # its binary. `require('electron')` then downloads it lazily, and
+            # parallel Jest workers and Tier A projects that spawn Electron
+            # race on the same download: one executes the half-written binary
+            # (ETXTBSY). Fetch it once before the Tier A suite, the only step
+            # here whose specs spawn Electron. Unlike a bare install.js, the
+            # helper also runs the binary, so a partial extraction fails here.
+            # The Tier A runner calls it too; this step only separates a
+            # download failure from test failures.
+            - name: Install the Electron binary
+              if: steps.scope.outputs.run == 'true'
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: node tools/testing/electron/ensure-electron-binary.mjs
+
+            # Only Tier A IndexedDB unit contracts launch Playwright Chromium,
+            # so skip the ~50s download when the suite is out of scope or when
+            # an earlier validation step fails.
+            - name: Install Chromium for IndexedDB unit contracts
+              if: steps.scope.outputs.run == 'true'
+              run: pnpm exec playwright install --with-deps chromium
+
+            # Jest's transform cache (TypeScript/Angular transpilation plus
+            # coverage instrumentation, keyed by file content) is persisted
+            # between runs. Only master pushes and maintainer dispatches save
+            # it; pull requests restore it and never write, so a PR cannot plant
+            # an entry that a later master run would read.
+            - name: Restore Jest transform cache
+              if: steps.scope.outputs.run == 'true' && github.event_name != 'push'
+              uses: actions/cache/restore@v6
+              with:
+                  path: ${{ runner.temp }}/jest-cache
+                  key: jest-transform-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'tsconfig.base.json', 'jest.preset.js', 'jest.web-esm.workspace.ts', 'apps/web/jest.config.ts') }}-${{ github.run_id }}
+                  restore-keys: |
+                      jest-transform-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'tsconfig.base.json', 'jest.preset.js', 'jest.web-esm.workspace.ts', 'apps/web/jest.config.ts') }}-
+
+            - name: Run Tier A unit coverage suite
+              id: unit-coverage
+              if: steps.scope.outputs.run == 'true'
+              run: |
+                  projects="$(node tools/coverage/coverage-lanes.mjs projects tertiary)"
+                  test -n "$projects"
+                  node tools/coverage/run-tier-a-coverage.mjs --projects="$projects"
+              env:
+                  CI: true
+                  NX_TASKS_RUNNER_DYNAMIC_OUTPUT: false
+                  JEST_CACHE_DIRECTORY: ${{ runner.temp }}/jest-cache
+
+            - name: Prepare coverage lane artifact
+              env:
+                  RUN_UNIT_COVERAGE: ${{ steps.scope.outputs.run }}
+              run: node tools/coverage/coverage-lanes.mjs pack tertiary
+
+            - name: Upload lane artifact
+              uses: actions/upload-artifact@v7
+              with:
+                  name: unit-coverage-tertiary
+                  path: ci-coverage-lane/
+                  retention-days: 3
+                  if-no-files-found: error
+                  overwrite: true
+
+            - name: Preserve failed lane test reports
+              if: failure() && hashFiles('coverage/**/junit.xml') != ''
+              uses: actions/upload-artifact@v7
+              with:
+                  name: failed-unit-tertiary
+                  path: coverage/**/junit.xml
+                  retention-days: 14
+                  overwrite: true
+
+            - name: Upload failed lane unit test results to Codecov
+              if: failure() && hashFiles('coverage/**/junit.xml') != ''
+              uses: codecov/codecov-action@v7
+              with:
+                  report_type: test_results
+                  directory: ./coverage
+                  flags: unit
+                  name: iptvnator-unit-tests-tertiary
+                  override_branch: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' && format('dependabot:{0}', github.head_ref) || '' }}
+                  token: ${{ secrets.CODECOV_TOKEN }}
+
+
+
     unit-and-typecheck:
-        needs: [fast-gates, lint, unit-primary, unit-auxiliary]
+        needs: [fast-gates, lint, unit-primary, unit-auxiliary, unit-tertiary]
         if: >-
             ${{ !cancelled() &&
                 needs.fast-gates.result == 'success' &&
@@ -966,17 +1138,28 @@ jobs:
             contents: read
             statuses: read
         steps:
-            - name: Require both exact unit lanes
+            - name: Require exact unit lanes
               env:
                   PRIMARY: ${{ needs.unit-primary.result }}
                   AUXILIARY: ${{ needs.unit-auxiliary.result }}
                   PRIMARY_SCOPE: ${{ needs.unit-primary.outputs.run-coverage }}
                   AUXILIARY_SCOPE: ${{ needs.unit-auxiliary.outputs.run-coverage }}
+                  TERTIARY: ${{ needs.unit-tertiary.result }}
+                  TERTIARY_SCOPE: ${{ needs.unit-tertiary.outputs.run-coverage }}
               run: |
+                  set -euo pipefail
                   test "$PRIMARY" = success
                   test "$AUXILIARY" = success
                   test "$PRIMARY_SCOPE" = "$AUXILIARY_SCOPE"
                   test "$PRIMARY_SCOPE" = true || test "$PRIMARY_SCOPE" = false
+                  if [ "$STANDARD_SHARD_PILOT" = true ]; then
+                      test "$TERTIARY" = success
+                      test "$PRIMARY_SCOPE" = true
+                      test "$PRIMARY_SCOPE" = "$TERTIARY_SCOPE"
+                  else
+                      test "$STANDARD_SHARD_PILOT" = false
+                      test "$TERTIARY" = skipped
+                  fi
 
             - name: Checkout code
               uses: actions/checkout@v7
@@ -1017,6 +1200,13 @@ jobs:
               with:
                   name: unit-coverage-auxiliary
                   path: ci-coverage-lanes/auxiliary
+
+            - name: Download tertiary coverage (pilot only)
+              if: env.STANDARD_SHARD_PILOT == 'true'
+              uses: actions/download-artifact@v8
+              with:
+                  name: unit-coverage-tertiary
+                  path: ci-coverage-lanes/tertiary
 
             - name: Verify and collect exact coverage lanes
               env:

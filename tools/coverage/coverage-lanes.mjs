@@ -17,17 +17,52 @@ const auxiliary = new Set([
 const fail = (message) => { throw new Error(message); };
 const digest = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
 const lanes = ['primary', 'auxiliary'];
+const pilotLanes = ['primary', 'auxiliary', 'tertiary'];
+// Fixed measured whole-project partition for the temporary public runner pilot.
+const pilotAssignments = {
+    primary: [
+        'portal-channel-editor-feature', 'shared-sync', 'shared-tmdb-runtime',
+        'shared-epg-store', 'shared-host-health', 'shared-logging',
+        'playback-data-access', 'shared-epg', 'ui-breakpoints',
+        '@iptvnator/pipes',
+    ],
+    auxiliary: [
+        'ui-playback', 'portal-xtream-feature', 'components',
+        'web', 'workspace-shell-feature', 'workspace-runtime-data-access',
+        'workspace-settings-feature', 'playback-util', 'ui-state',
+        'shared-tmdb', 'shared-server-storage', 'portal-catalog-feature',
+        'workspace-release-notes-ui', 'playlist-shared-util', 'shared-epg-parser',
+        'workspace-profiles-ui', 'shared-interfaces', 'portal-shared-util',
+        'm3u-state',
+    ],
+    tertiary: [
+        'electron-backend', 'web-backend', 'portal-stalker-feature',
+        'playlist-shared-ui', 'portal-stalker-data-access', 'services',
+        'workspace-shell-util', 'workspace-dashboard-data-access', 'portal-shared-ui',
+        'playlist-m3u-feature-player', 'ui-epg', 'portal-downloads-feature',
+        'portal-xtream-data-access', 'database', 'portal-shared-data-access',
+        'shared-portals', 'ui-motion', 'epg-data-access',
+        'ui-dialog', 'm3u-utils', 'workspace-dashboard-feature',
+        'workspace-profiles-util', 'playlist-import-feature',
+    ],
+};
+
 const safePath = (value) => typeof value === 'string' &&
     /^[\w@./-]+$/.test(value) && !value.startsWith('/') &&
     value.split('/').every((part) => part && part !== '.' && part !== '..');
 
-export function partition(policy, extra = auxiliary) {
+function validatePolicy(policy) {
     const tier = policy.unitCoverage.tierA;
     const all = [...tier, ...policy.unitCoverage.tierB, ...policy.unitCoverage.tierC];
     const roots = all.filter(p => p.root).map(p => p.root);
     if (new Set(tier.map(p => p.name)).size !== tier.length ||
         new Set(roots).size !== roots.length || roots.some(root => !safePath(root)))
         fail('Invalid or duplicate coverage policy project');
+    return tier;
+}
+
+export function partition(policy, extra = auxiliary) {
+    const tier = validatePolicy(policy);
     if ([...extra].some(name => !tier.some(p => p.name === name)))
         fail('Auxiliary project is no longer Tier A; update the lane assignment');
     const result = Object.fromEntries(lanes.map(lane => [lane,
@@ -37,8 +72,37 @@ export function partition(policy, extra = auxiliary) {
     return result;
 }
 
+export function partitionPilot(policy, assignments = pilotAssignments) {
+    const tier = validatePolicy(policy);
+    if (!same(Object.keys(assignments).sort(), [...pilotLanes].sort()) ||
+        Object.values(assignments).some(items => !Array.isArray(items)))
+        fail('Missing or unexpected pilot lane assignment');
+    const selected = Object.values(assignments).flat();
+    if (selected.length !== tier.length || new Set(selected).size !== tier.length ||
+        selected.some(name => !tier.some(p => p.name === name)))
+        fail('Pilot assignment must own every Tier A project exactly once');
+    const result = Object.fromEntries(pilotLanes.map(lane => [lane,
+        tier.filter(p => assignments[lane].includes(p.name))]));
+    validateSplit(policy, result);
+    return result;
+}
+
+function validateSplit(policy, split) {
+    const tier = validatePolicy(policy);
+    const names = Object.keys(split).sort();
+    const expectedLanes = same(names, [...pilotLanes].sort()) ? pilotLanes : lanes;
+    if (!same(names, [...expectedLanes].sort()))
+        fail('Missing or unexpected lane partition');
+    const all = Object.values(split).flat();
+    if (Object.values(split).some(items => !Array.isArray(items) || !items.length) ||
+        all.length !== tier.length || new Set(all.map(p => p.name)).size !== tier.length ||
+        all.some(p => !tier.some(expected => same(p, expected))))
+        fail('Lane partition must own every exact Tier A project once');
+    return expectedLanes;
+}
+
 function expectedPaths(policy, lane, run, split) {
-    if (!lanes.includes(lane)) fail('Unknown lane');
+    if (!Object.hasOwn(split, lane)) fail('Unknown lane');
     const projects = run ? split[lane] : [];
     return {
         required: projects.flatMap(p => [
@@ -100,6 +164,7 @@ function tree(root, directory = '') {
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export function pack({ policy, lane, run, identity, source, output, split = partition(policy) }) {
+    validateSplit(policy, split);
     if (existsSync(output)) fail('Lane artifact already exists');
     const { required, optional, projects } = expectedPaths(policy, lane, run, split);
     const files = [...required, ...optional.filter(file => existsSync(path.join(source, file)))].sort();
@@ -119,11 +184,12 @@ export function pack({ policy, lane, run, identity, source, output, split = part
 }
 
 export function collect({ policy, run, identity, input, output, split = partition(policy) }) {
+    const expectedLanes = validateSplit(policy, split);
     if (existsSync(path.join(output, 'coverage'))) fail('Refusing to overwrite coverage');
     const pending = [];
     const seen = new Set();
-    if (!same(readdirSync(input).sort(), [...lanes].sort())) fail('Missing or unexpected lane');
-    for (const lane of lanes) {
+    if (!same(readdirSync(input).sort(), [...expectedLanes].sort())) fail('Missing or unexpected lane');
+    for (const lane of expectedLanes) {
         const directory = path.join(input, lane);
         if (!lstatSync(directory).isDirectory() || lstatSync(directory).isSymbolicLink())
             fail('Invalid lane directory');
@@ -156,8 +222,10 @@ export function collect({ policy, run, identity, input, output, split = partitio
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const [command, lane] = process.argv.slice(2);
     const policy = JSON.parse(readFileSync('tools/coverage/coverage-policy.json', 'utf8'));
-    const split = partition(policy);
-    if (command === 'projects' && lanes.includes(lane)) {
+    const pilot = process.env.STANDARD_SHARD_PILOT ?? 'false';
+    if (!['true', 'false'].includes(pilot)) fail('Invalid coverage pilot scope');
+    const split = pilot === 'true' ? partitionPilot(policy) : partition(policy);
+    if (command === 'projects' && Object.hasOwn(split, lane)) {
         console.log(split[lane].map(p => p.name).join(','));
     } else {
         const identity = { head: process.env.GITHUB_SHA, runId: process.env.GITHUB_RUN_ID };

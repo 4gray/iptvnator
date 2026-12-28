@@ -247,12 +247,13 @@ test(
         const workflow = parse(
             await readFile(path.join(workspaceRoot, '.github/workflows/ci.yml'), 'utf8')
         );
-        const scripts = ['unit-primary', 'unit-auxiliary'].map((lane) => {
+        const scripts = ['unit-primary', 'unit-auxiliary', 'unit-tertiary'].map((lane) => {
             const steps = workflow.jobs[lane].steps;
             assert.equal(steps.find((step) => step.name === 'Checkout code').with?.['fetch-depth'], 2);
             return steps.find((step) => step.id === 'scope').run;
         });
         assert.equal(scripts[0], scripts[1], 'lanes must use the identical merge-tree scope');
+        assert.equal(scripts[0], scripts[2], 'pilot lane must use the identical merge-tree scope');
         const script = scripts[0];
         const repo = path.join(workDir, 'merge-fixture');
         await mkdir(repo);
@@ -297,7 +298,7 @@ test(
         const result = spawnSync(
             'bash',
             ['-c', 'node() { printf "%s\\n" "$@"; cat; }\n' + script],
-            { cwd: repo, encoding: 'utf8', env: { ...env, EVENT_NAME: 'pull_request' } }
+            { cwd: repo, encoding: 'utf8', env: { ...env, EVENT_NAME: 'pull_request', STANDARD_SHARD_PILOT: 'false' } }
         );
         assert.equal(result.status, 0, result.stderr);
         const [tool, delimiter, baseFlag, base, outputFlag, diff] = result.stdout.split('\n');
@@ -309,6 +310,15 @@ test(
         assert.deepEqual(decision.blocking, ['HEAD', 'fixture.ts']);
         assert.equal(decision.run, true);
         assert.equal(decideUnitCoverageScope(['docs/later.md']).run, false);
+        // The exact isolated pilot intentionally exercises every project.
+        const pilotOutput = path.join(workDir,'pilot-output');
+        const pilotResult = spawnSync(
+            'bash', ['-c', 'node() { return 99; }\n' + script],
+            { cwd: repo, encoding: 'utf8', env: { ...env, EVENT_NAME: 'pull_request',
+                STANDARD_SHARD_PILOT: 'true', GITHUB_OUTPUT: pilotOutput } }
+        );
+        assert.equal(pilotResult.status,0,pilotResult.stderr);
+        assert.equal(await readFile(pilotOutput,'utf8'),'run=true\n');
     }
 );
 

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { partition, pack, collect } from './coverage-lanes.mjs';
+import { partition, partitionPilot, pack, collect } from './coverage-lanes.mjs';
 
 const require = createRequire(import.meta.url);
 const { createCoverageMap } = require('istanbul-lib-coverage');
@@ -14,14 +14,14 @@ const project = (name) => ({ name, root: 'libs/' + name });
 const policy = {unitCoverage:{tierA:[project('first'),project('second')],tierB:[project('third')],tierC:[]}};
 const split = partition(policy, new Set(['second']));
 const identity = {head:'a'.repeat(40),runId:'123'};
-function fixture(t, run = true) {
+function fixture(t, run = true, activePolicy = policy, activeSplit = split) {
     const root = mkdtempSync(path.join(os.tmpdir(), 'coverage-lanes-'));
     t.after(() => rmSync(root,{recursive:true,force:true}));
     const input=path.join(root,'lanes'), output=path.join(root,'union');
-    for (const lane of ['primary','auxiliary']) {
+    for (const lane of Object.keys(activeSplit)) {
         const source=path.join(root,lane);
         mkdirSync(source);
-        for (const item of (run ? split[lane] : [])) {
+        for (const item of (run ? activeSplit[lane] : [])) {
             const dir=path.join(source,'coverage',item.root);
             mkdirSync(dir,{recursive:true});
             writeFileSync(path.join(dir,'coverage-final.json'),JSON.stringify({
@@ -38,9 +38,9 @@ function fixture(t, run = true) {
             mkdirSync(dir,{recursive:true});
             writeFileSync(path.join(dir,'junit.xml'),'<testsuites tests="2"></testsuites>');
         }
-        pack({policy,lane,run,identity,source,output:path.join(input,lane),split});
+        pack({policy:activePolicy,lane,run,identity,source,output:path.join(input,lane),split:activeSplit});
     }
-    return {root,input,output,runJoin:()=>collect({policy,run,identity,input,output,split})};
+    return {root,input,output,runJoin:()=>collect({policy:activePolicy,run,identity,input,output,split:activeSplit})};
 }
 test('every current Tier A project appears once in stable policy order',()=>{
     const current=JSON.parse(readFileSync(new URL('./coverage-policy.json',import.meta.url),'utf8'));
@@ -113,3 +113,68 @@ test('refuses coverage with non-workspace source path even with a matching diges
     assert.throws(f.runJoin,/outside the checked-out workspace/);
     assert.ok(!existsSync(path.join(f.output,'coverage')));
 });
+
+
+const pilotPolicy = {unitCoverage:{...policy.unitCoverage,tierA:[...policy.unitCoverage.tierA,project('fourth')]}};
+const assignments = {primary:['first'],auxiliary:['second'],tertiary:['fourth']};
+const pilotSplit = partitionPilot(pilotPolicy, assignments);
+
+test('pilot assigns all 52 exact current Tier A projects once, in policy order', () => {
+    const current = JSON.parse(readFileSync(new URL('./coverage-policy.json', import.meta.url), 'utf8'));
+    const parts = partitionPilot(current);
+    assert.deepEqual(Object.values(parts).map(items=>items.length), [10,19,23]);
+    const names = Object.values(parts).flat().map(p=>p.name);
+    assert.equal(new Set(names).size,52);
+    assert.deepEqual([...names].sort(),current.unitCoverage.tierA.map(p=>p.name).sort());
+    for (const items of Object.values(parts))
+        assert.deepEqual(items, current.unitCoverage.tierA.filter(p=>items.includes(p)));
+    assert.throws(()=>partitionPilot(pilotPolicy,{...assignments,tertiary:['second']}),/exactly once/);
+    assert.throws(()=>partitionPilot(pilotPolicy,{...assignments,tertiary:['missing']}),/exactly once/);
+    assert.throws(()=>partitionPilot(pilotPolicy,{...assignments,tertiary:[]}),/exactly once/);
+    assert.throws(()=>partitionPilot(pilotPolicy,{primary:['first'],auxiliary:['second','fourth']}),/unexpected pilot lane/);
+});
+
+test('pilot combines all three exact coverage maps and JUnit reports byte for byte', t => {
+    const f = fixture(t, true, pilotPolicy, pilotSplit);
+    f.runJoin();
+    const original = createCoverageMap({});
+    const restored = createCoverageMap({});
+    for (const [name,lane] of [['first','primary'],['second','auxiliary'],['fourth','tertiary'],['third','primary']]) {
+        const dir = path.join('coverage','libs',name);
+        for (const file of readdirSync(path.join(f.root,lane,dir))) {
+            const before = readFileSync(path.join(f.root,lane,dir,file));
+            const after = readFileSync(path.join(f.output,dir,file));
+            assert.deepEqual(before,after);
+            if (file === 'coverage-final.json') {
+                original.merge(JSON.parse(before));
+                restored.merge(JSON.parse(after));
+            }
+        }
+    }
+    assert.deepEqual(restored.toJSON(),original.toJSON());
+    assert.deepEqual(restored.getCoverageSummary().toJSON(),original.getCoverageSummary().toJSON());
+    assert.equal(restored.fileCoverageFor('libs/shared/src/fixture.ts').s[0],5);
+});
+
+for (const scenario of ['missing tertiary','extra lane','wrong head','wrong scope','duplicate project','wrong lane','missing report','wrong partition']) {
+    test(`pilot fails closed: ${scenario}`,t=>{
+        const f=fixture(t,true,pilotPolicy,pilotSplit);
+        const dir=path.join(f.input,'tertiary'), manifest=path.join(dir,'manifest.json');
+        const state=JSON.parse(readFileSync(manifest,'utf8'));
+        if(scenario==='missing tertiary') rmSync(dir,{recursive:true});
+        else if(scenario==='extra lane') mkdirSync(path.join(f.input,'extra'));
+        else if(scenario==='missing report') rmSync(path.join(dir,'coverage/libs/fourth/junit.xml'));
+        else if(scenario==='wrong partition') {
+            assert.throws(()=>collect({policy:pilotPolicy,run:true,identity,input:f.input,output:f.output,
+                split:{...pilotSplit,tertiary:pilotSplit.auxiliary}}),/exact Tier A project once/);
+        } else {
+            if(scenario==='wrong head') state.head='b'.repeat(40);
+            if(scenario==='wrong scope') state.run=false;
+            if(scenario==='duplicate project') state.projects=['second'];
+            if(scenario==='wrong lane') state.lane='auxiliary';
+            writeFileSync(manifest,JSON.stringify(state));
+        }
+        if(scenario!=='wrong partition')assert.throws(f.runJoin);
+        assert.ok(!existsSync(path.join(f.output,'coverage')));
+    });
+}
