@@ -21,6 +21,7 @@ import {
     ANDROID_PLAYBACK_ACTIONS,
     bindAndroidPlaybackChrome,
 } from './android-playback-actions';
+import { injectMiniPlayerAction } from '../mini-player/mini-player-action';
 import { ControlsChromeInteractions } from './controls-chrome-interactions';
 import { ControlsFeedback } from './controls-feedback';
 import { ControlsFullscreen } from './controls-fullscreen';
@@ -229,6 +230,7 @@ export class PlayerControlsComponent implements OnDestroy {
 
     readonly displayVolume = this.volume.value;
     readonly isFullscreen = this.fullscreen.isFullscreen;
+    protected readonly miniPlayer = injectMiniPlayerAction();
 
     private readonly topChrome = createTopChrome({
         showControls: this.showControls,
@@ -355,9 +357,7 @@ export class PlayerControlsComponent implements OnDestroy {
     }
     togglePlay(): void {
         this.reveal();
-        if (!this.vm.canTogglePlay()) {
-            return;
-        }
+        if (!this.vm.canTogglePlay()) return;
         this.controller().commands.togglePlay();
     }
     onTimelineInput(event: Event): void {
@@ -375,16 +375,12 @@ export class PlayerControlsComponent implements OnDestroy {
     }
     requestPreviousEpisode(): void {
         this.reveal();
-        if (!this.state().canPreviousEpisode) {
-            return;
-        }
+        if (!this.state().canPreviousEpisode) return;
         this.previousEpisodeRequested.emit();
     }
     requestNextEpisode(): void {
         this.reveal();
-        if (!this.state().canNextEpisode) {
-            return;
-        }
+        if (!this.state().canNextEpisode) return;
         this.nextEpisodeRequested.emit();
     }
     toggleMenu(menu: ControlsMenu): void {
@@ -393,9 +389,7 @@ export class PlayerControlsComponent implements OnDestroy {
     }
 
     toggleRecording(): void {
-        if (!this.vm.canRecord()) {
-            return;
-        }
+        if (!this.vm.canRecord()) return;
         this.reveal({ scheduleHide: false });
         this.controller().commands.toggleRecording();
     }
