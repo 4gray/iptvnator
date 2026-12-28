@@ -4,7 +4,12 @@ import {
     toNativeViewBounds,
 } from './embedded-mpv-bounds.util';
 
-const CSS_BOUNDS: EmbeddedMpvBounds = { x: 372, y: 60, width: 578, height: 330 };
+const CSS_BOUNDS: EmbeddedMpvBounds = {
+    x: 372,
+    y: 60,
+    width: 578,
+    height: 330,
+};
 
 function context(
     overrides: Partial<NativeViewBoundsContext> = {}
@@ -22,6 +27,15 @@ describe('toNativeViewBounds', () => {
         const result = toNativeViewBounds(CSS_BOUNDS, context());
 
         expect(result).toBe(CSS_BOUNDS);
+    });
+
+    it('scales the controls strip with the page zoom', () => {
+        const result = toNativeViewBounds(
+            { ...CSS_BOUNDS, controlsInset: 64 },
+            context({ platform: 'darwin', zoomFactor: 1.5 })
+        );
+
+        expect(result.controlsInset).toBe(96);
     });
 
     // Regression for #1145: CSS bounds were handed to XMoveResizeWindow as-is,
@@ -121,7 +135,12 @@ describe('toNativeViewBounds', () => {
     });
 
     it('treats non-finite or non-positive factors as 100%', () => {
-        for (const zoomFactor of [Number.NaN, 0, -1, Number.POSITIVE_INFINITY]) {
+        for (const zoomFactor of [
+            Number.NaN,
+            0,
+            -1,
+            Number.POSITIVE_INFINITY,
+        ]) {
             expect(
                 toNativeViewBounds(
                     CSS_BOUNDS,
