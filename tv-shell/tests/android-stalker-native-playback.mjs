@@ -13,7 +13,7 @@ assert.ok(
     serial?.startsWith('emulator-') && process.env.ANDROID_HOME,
     'Set ANDROID_HOME and pass a dedicated emulator serial.'
 );
-const app = 'org.tvshell.iptvnator';
+const app = 'com.fourgray.iptvnator';
 const adb = (...args) =>
     execFileSync(
         join(process.env.ANDROID_HOME, 'platform-tools/adb'),
@@ -375,7 +375,7 @@ try {
     mediaPort = mediaServer.address().port;
     adb('reverse', `tcp:${port}`, `tcp:${port}`);
     adb('reverse', `tcp:${mediaPort}`, `tcp:${mediaPort}`);
-    adb('shell', 'am', 'start', '-W', '-n', `${app}/.ui.MainActivity`);
+    adb('shell', 'am', 'start', '-W', '-n', `${app}/org.tvshell.iptvnator.ui.MainActivity`);
     let devtoolsSocket;
     await expect
         .poll(() => {
@@ -422,7 +422,7 @@ try {
                         '--compressed',
                         '/dev/tty'
                     ).match(
-                        /<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/native_playback"[^>]*>/
+                        /<node [^>]*resource-id="com\.fourgray\.iptvnator:id\/native_playback"[^>]*>/
                     )?.[0];
                     // TV settings initially focus Done at the bottom of the scroll view.
                     if (!checkbox && !handheld)
@@ -583,7 +583,7 @@ try {
                 )
                     .split('\n')
                     .findLast((line) =>
-                        line.includes(`${app}.ui.NativePlayerActivity`)
+                        line.includes(`org.tvshell.iptvnator.ui.NativePlayerActivity`)
                     );
             const previousCreate = lastCreate();
             assert.ok(

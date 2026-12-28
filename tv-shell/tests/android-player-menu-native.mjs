@@ -13,7 +13,7 @@ const serial = process.argv[2];
 assert.ok(serial?.startsWith('emulator-') && process.env.ANDROID_HOME);
 const adb = (...args) => execFileSync(join(process.env.ANDROID_HOME, 'platform-tools/adb'),
     ['-s', serial, ...args], { encoding: 'utf8', timeout: 20000 });
-const app = 'org.tvshell.iptvnator';
+const app = 'com.fourgray.iptvnator';
 const activity = () => adb('shell', 'dumpsys', 'activity', 'activities')
     .split('\n').find(line => line.includes('topResumedActivity')) || '';
 const directory = mkdtempSync(join(tmpdir(), 'iptvnator-player-menu-'));
@@ -22,7 +22,7 @@ let page;
 let initiallyEnabled;
 let port;
 const checkbox = () => adb('exec-out', 'uiautomator', 'dump', '--compressed', '/dev/tty')
-    .match(/<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/native_playback"[^>]*>/)?.[0];
+    .match(/<node [^>]*resource-id="com\.fourgray\.iptvnator:id\/native_playback"[^>]*>/)?.[0];
 function tapCheckbox() {
     const [left, top, right, bottom] = checkbox().match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/).slice(1).map(Number);
     adb('shell', 'input', 'tap', String((left + right) / 2), String((top + bottom) / 2));
@@ -58,7 +58,7 @@ try {
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     port = server.address().port;
     adb('reverse', `tcp:${port}`, `tcp:${port}`);
-    adb('shell', 'am', 'start', '-n', `${app}/.ui.MainActivity`);
+    adb('shell', 'am', 'start', '-n', `${app}/org.tvshell.iptvnator.ui.MainActivity`);
     device = (await _android.devices({ omitDriverInstall: true })).find(d => d.serial() === serial);
     assert.ok(device);
     page = await (await device.webView({ pkg: app })).page();

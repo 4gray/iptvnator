@@ -27,7 +27,7 @@ const adb = (...args) =>
             timeout: 90000,
         }
     ).trim();
-const pkg = 'org.tvshell.iptvnator';
+const pkg = 'com.fourgray.iptvnator';
 const origin = (port) => 'http://127.0.0.1:' + port;
 const ports = scenario === 'hosted' ? [43453, 43454] : [43451, 43452];
 const profile = mkdtempSync(join(tmpdir(), 'iptvnator-android-fixture-'));
@@ -37,7 +37,7 @@ const reversed = [];
 const field = (id) => page.locator('[data-test-id="' + id + '"]');
 
 async function attach() {
-    adb('shell', 'am', 'start', '-n', pkg + '/.ui.MainActivity');
+    adb('shell', 'am', 'start', '-n', pkg + '/org.tvshell.iptvnator.ui.MainActivity');
     const appPid = () => adb('shell', 'pidof', pkg);
     await expect
         .poll(

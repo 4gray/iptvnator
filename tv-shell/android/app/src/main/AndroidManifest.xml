@@ -39,10 +39,14 @@
     <!-- Cleartext traffic is required: the app's own origin is http://127.0.0.1 (Android's
          cleartext policy has no loopback exemption) and most IPTV portals and streams are
          plain http. A network-security-config scoped to 127.0.0.1 would break those providers.
-         Backups are off: the WebView storage holds portal credentials. -->
+         Backups are off: the WebView storage holds portal credentials.
+         Predictive back stays off: with targetSdk 36 it would stop KEYCODE_BACK from
+         reaching dispatchKeyEvent, which drives the WebView's Back and the long-press
+         settings shortcut. -->
     <application
         android:name=".ShellApp"
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="false"
         android:banner="@drawable/banner"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"

@@ -5,19 +5,41 @@ plugins {
 def ffmpegBuildScript = rootProject.file('../scripts/build-media3-ffmpeg.sh')
 def ffmpegOutput = layout.buildDirectory.dir('generated/media3Ffmpeg')
 
+// versionCode: CI passes the commit time in minutes since the epoch, so every build
+// upgrades the previous one, whichever repository built it, and Google Play sees a
+// strictly increasing code (its ceiling, 2100000000, is millennia away). Local builds: 1.
+def tvShellVersionCode() {
+    def code = Integer.parseInt(System.getenv('TVSHELL_VERSION_CODE') ?: '1')
+    if (code < 1 || code > 2100000000) {
+        throw new GradleException("TVSHELL_VERSION_CODE $code is outside Google Play's 1..2100000000")
+    }
+    return code
+}
+
+// versionName: the IPTVnator release version from the root package.json. The build
+// workflow passes a nightly name (0.26.1-nightly.20261211.42) for builds that are not
+// a release tag; see tools/release/nightly-version.mjs.
+def tvShellVersionName() {
+    def fromEnv = System.getenv('TVSHELL_VERSION_NAME')
+    if (fromEnv) return fromEnv
+    def pkg = new groovy.json.JsonSlurper().parse(rootProject.file('../../package.json'))
+    return pkg.version
+}
+
 android {
     namespace 'org.tvshell.iptvnator'
     compileSdk 36
     ndkVersion '28.2.13676358'
 
     defaultConfig {
-        applicationId 'org.tvshell.iptvnator'
+        // Permanent once published on Google Play. The Java namespace and the OAuth
+        // callback scheme (org.tvshell.iptvnator://) stay as they are.
+        applicationId 'com.fourgray.iptvnator'
         minSdk 25          // Fire OS 6 (Android 7.1) and newer
-        targetSdk 35
-        // CI derives this from the commit time (minutes since the epoch) so every published
-        // APK upgrades the previous one, whichever repository built it. Local builds: 1.
-        versionCode = Integer.parseInt(System.getenv('TVSHELL_VERSION_CODE') ?: '1')
-        versionName '0.1.0'
+        // Google Play: new apps and updates must target API 36 since 2026-08-31.
+        targetSdk 36
+        versionCode = tvShellVersionCode()
+        versionName tvShellVersionName()
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
