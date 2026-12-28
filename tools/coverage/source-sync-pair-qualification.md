@@ -1,14 +1,15 @@
-# Source-sync pair qualification (WIP only)
+# Source-sync pair qualification
 
-Run 52156309464 completed 36/36 source-sync tests in 609.55s, with
-563.24s of test durations. Exact ordinary discovery and new two-way file
-partition match 36 IDs once: shard 1 has 12 tests / 294.00 historical seconds,
-shard 2 has 24 tests / 269.24 historical seconds. This gives a modeled
-5.7–6.5 minute E2E window under measured Electron contention versus
-10.18 minutes, not yet a real source-sync measurement.
+[Run 52156309464](https://github.com/4gray/iptvnator/actions/runs/52156309464)
+completed 36 source-sync tests in 609.55 seconds. In the
+[paired Linux run](https://github.com/4gray/iptvnator/actions/runs/52206827657/job/161442237659)
+the supervisor verified the same 36 test identities in two groups of 12
+and 24. The pair took 384.66 seconds. The whole job including setup took
+461 seconds. Queue and runner load can change those timings.
 
-Only the exact existing WIP PR uses the new child config, after the same
-Chromium installation. The original dev server is started once by the
+The Linux source-sync job for pull requests targeting upstream master uses
+the paired configuration after installing Chromium. Pushes and manual runs
+keep the ordinary configuration. The original dev server is started once by the
 supervisor and kept on the original origin. Browser contexts, backend
 storage and ports, provider mocks, HOME/TMP/XDG/DBus/Xvfb, report output
 and Playwright child processes are independent. The already downloaded
@@ -17,7 +18,3 @@ budget stops both child processes without weakening their existing
 per-test retries. Discovery and actual outcomes are checked per shard,
 and missing/failed/interrupted reports fail the same required job.
 No cache saves or additional hosted runner are introduced.
-
-The front-end development server and independent source-sync child
-processes have not been validated together on Linux yet. This is a
-temporary WIP qualification candidate, not an enabled general change.

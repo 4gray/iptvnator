@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { parse } from 'yaml';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
@@ -112,4 +114,55 @@ test('refuses coverage with non-workspace source path even with a matching diges
     writeFileSync(manifest,JSON.stringify(state));
     assert.throws(f.runJoin,/outside the checked-out workspace/);
     assert.ok(!existsSync(path.join(f.output,'coverage')));
+});
+
+const ci = parse(readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8'));
+const primary = ci.jobs['unit-primary'].steps;
+
+test('a failed tooling command stops the primary lane before running coverage', {
+    skip: process.platform === 'win32' && 'workflow uses Bash',
+}, () => {
+    const { run } = primary.find(step => step.run?.includes('coverage:tools:test'));
+    // Exercise the real workflow script under the runner's Bash error handling.
+    for (const fail of ['coverage:tools:test', 'coverage:policy:check', 'electron']) {
+        const result = spawnSync('bash', ['-eo', 'pipefail', '-c', `
+            pnpm() {
+                if [[ "$2" == "$FAIL" ]]; then return 13; fi
+            }
+            node() {
+                if [[ "$FAIL" == electron && "$*" == *tools/testing/electron/* ]]; then return 13; fi
+                echo success
+            }
+            ${run}
+            echo continued
+        `], { encoding: 'utf8', env: { ...process.env, FAIL: fail } });
+        assert.equal(result.status, 13, fail + ': ' + result.stdout + result.stderr);
+    }
+});
+
+test('coverage and Electron tooling always run once, even when Tier A is skipped', () => {
+    const checks = primary.filter(step => step.run?.includes('coverage:tools:test'));
+    assert.equal(checks.length, 1);
+    const [step] = checks;
+    assert.equal(step.if, undefined);
+    assert.equal(step['continue-on-error'], undefined);
+    assert.ok(primary.indexOf(step) < primary.findIndex(s => s.id === 'scope'));
+    assert.match(step.run, /node --test tools\/coverage\/coverage-lanes\.test\.mjs/);
+    assert.match(step.run, /node --test tools\/testing\/electron\/\*\.test\.mjs/);
+});
+
+test('both lanes preserve JUnit independently of the other lane and the merge', () => {
+    for (const lane of ['primary', 'auxiliary']) {
+        const steps = ci.jobs['unit-' + lane].steps;
+        const archive = steps.find(s => s.with?.path === 'coverage/**/junit.xml');
+        const analytics = steps.find(s => s.with?.report_type === 'test_results');
+        for (const step of [archive, analytics]) {
+            assert.equal(step.if, "!cancelled() && hashFiles('coverage/**/junit.xml') != ''");
+        }
+        assert.equal(archive.with['retention-days'], 14);
+        assert.equal(archive.with.name, 'unit-tests-' + lane);
+        assert.equal(analytics.with.name, 'iptvnator-unit-tests-' + lane);
+    }
+    const join = ci.jobs['unit-and-typecheck'].steps;
+    assert.ok(!join.some(s => s.with?.report_type === 'test_results'), 'avoid duplicate results');
 });

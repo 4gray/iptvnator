@@ -8,9 +8,9 @@ selected or skipped within a project: the existing Tier A runner executes the
 whole project, with the same coverage options, instrumentation and thresholds.
 
 `coverage-lanes.mjs` partitions the policy in stable policy order. Twelve
-heavier projects run in the auxiliary lane; the remaining projects and all
-previous typechecks, source policy checks, tools tests and Tier B/C validation
-run in the primary lane. The assignment must match current policy. A new Tier A
+heavier projects run in the auxiliary lane along with the performance harness,
+unused code, function size and console checks. The primary lane runs the
+remaining projects, typechecks, tooling tests and Tier B/C validation. The assignment must match current policy. A new Tier A
 project automatically belongs to primary; removal of a specifically assigned
 auxiliary project fails closed until its assignment is updated. Both jobs use
 the same scope decision. Failed, missing, corrupt, wrong-run, wrong-head or

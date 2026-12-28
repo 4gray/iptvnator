@@ -249,6 +249,16 @@ Docs-only changes (Markdown, `docs/`, `.plans/`, `.codex/`, `.claude/`) and
 which is intentional: they cannot affect app
 behavior.
 
+The primary unit job always runs the coverage tooling and policy checks,
+`node --test tools/coverage/coverage-lanes.test.mjs` and
+`node --test tools/testing/electron/*.test.mjs` before deciding whether to
+run Tier A. A failure in any command stops that job. For a full run, CI
+[partitions Tier A by project](../../tools/coverage/coverage-lanes.md) between
+two Ubuntu jobs. The required **Unit Tests and Typechecks** job verifies both
+uploads, merges their complete reports and checks both job results. A later
+Tier B/C failure leaves the completed Tier A results available for diagnosis
+and still fails the required check.
+
 Tier A coverage is fail-closed. `coverage:unit:ci` relays test output but exits
 nonzero on a `Failed to collect coverage` marker, a missing or invalid project
 report, or a runtime-owning production TypeScript file absent from that report.
@@ -375,9 +385,11 @@ or Vitest's JUnit reporter. Both use repository-relative file paths as test
 class names for Codecov Test Analytics.
 The report lives inside the test target's coverage output so Nx cache restores
 include it, and concurrent projects cannot overwrite one another's results.
-CI uploads available JUnit reports with `codecov-action@v7` and
-`report_type: test_results`, including after test failures, and keeps them in
-the `unit-coverage` artifact. Cancelled runs and runs without reports skip the
+Each unit job uploads its available JUnit reports to Codecov with
+`report_type: test_results` and keeps them for 14 days in `unit-tests-primary`
+or `unit-tests-auxiliary`, even if the other job fails. The combined
+`unit-coverage` artifact also includes the reports when both uploads are
+available. Cancelled runs and runs without reports skip the
 test-results upload. Upload errors are non-blocking for this analytics step;
 test failures and the existing coverage upload remain blocking. Analytics
 covers executed Tier A tests only: projects skipped after the first failure
@@ -431,6 +443,14 @@ packaged suites use their existing window behavior.
 The Windows hosted server job runs the dedicated Electron target. It checks
 that the server's instance ID matches the one in its dedicated SQLite database
 after restarting the desktop with an active source profile.
+
+For pull requests targeting upstream master, four Linux Electron jobs each
+run two isolated groups. The [source-sync job](../../tools/coverage/source-sync-pair-qualification.md)
+also runs two groups, sharing a frontend server and using independent mock
+servers and data directories. CI checks the combined test identities against
+ordinary Playwright discovery. A paired run shares a budget of three final
+failures across both processes. For a partially rerun Electron matrix with
+mixed attempt IDs, rerun the full workflow to obtain a consistent report.
 
 PR E2E commands set Playwright `--max-failures=3` for each invocation,
 including Web/Electron shards, source-sync, hosted-server and PWA-update checks.

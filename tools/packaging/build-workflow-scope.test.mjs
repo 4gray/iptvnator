@@ -808,7 +808,29 @@ test('both unit lanes retain scope and the original required aggregate fails clo
     assert.match(aggregate.if, /!cancelled\(\)/);
     assert.match(aggregate.if, /needs\.fast-gates\.result == 'success'/);
     assert.match(aggregate.if, /needs\.lint\.result == 'success'/);
-    const requireLanes = aggregate.steps[0];
+    const reports = aggregate.steps[0];
+    assert.deepEqual(reports.env, {
+        PRIMARY: '${{ needs.unit-primary.outputs.report }}',
+        AUXILIARY: '${{ needs.unit-auxiliary.outputs.report }}',
+    });
+    for (const lane of ['unit-primary', 'unit-auxiliary']) {
+        assert.equal(
+            ci.jobs[lane].outputs.report,
+            '${{ steps.upload-lane.outcome }}'
+        );
+        assert.ok(ci.jobs[lane].steps.some((s) => s.id === 'upload-lane'));
+    }
+    const pack = primary.find((step) => step.id === 'pack');
+    assert.match(pack.if, /steps.unit-coverage.outcome == 'success'/);
+    assert.match(pack.if, /steps.non-tier-a.outcome == 'failure'/);
+    assert.equal(
+        primary.find((step) => step.id === 'upload-lane').if,
+        "!cancelled() && steps.pack.outcome == 'success'"
+    );
+    // A Tier B/C failure can still produce complete Tier A reports. It
+    // must fail the required check even after the coverage upload succeeds.
+    const requireLanes = aggregate.steps.at(-1);
+    assert.equal(requireLanes.if, 'always()');
     assert.deepEqual(requireLanes.env, {
         PRIMARY: '${{ needs.unit-primary.result }}',
         AUXILIARY: '${{ needs.unit-auxiliary.result }}',
@@ -816,6 +838,18 @@ test('both unit lanes retain scope and the original required aggregate fails clo
         AUXILIARY_SCOPE: '${{ needs.unit-auxiliary.outputs.run-coverage }}',
     });
     if (process.platform === 'win32') return;
+    for (const [first, second, expected] of [
+        ['success', 'success', 0],
+        ['success', 'failure', 1],
+        ['skipped', 'success', 1],
+        ['', 'success', 1],
+    ]) {
+        const result = spawnSync('bash', ['-e', '-c', reports.run], {
+            env: { ...process.env, PRIMARY: first, AUXILIARY: second },
+            encoding: 'utf8',
+        });
+        assert.equal(result.status, expected, result.stderr);
+    }
     for (const [primary, auxiliary, primaryScope, auxiliaryScope, expected] of [
         ['success', 'success', 'true', 'true', 0],
         ['success', 'success', 'false', 'false', 0],

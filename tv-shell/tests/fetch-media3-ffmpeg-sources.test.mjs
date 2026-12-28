@@ -191,11 +191,8 @@ test('workflow restores exact source key, verifies bytes and saves only on trust
         new URL('../scripts/build-media3-ffmpeg.sh', import.meta.url),
         'utf8'
     );
-    assert.ok(
-        script.indexOf('shasum -a 256 --check') < script.indexOf('tar -xf')
-    );
-    assert.ok(
-        script.indexOf('shasum -a 256 --check') <
-            script.indexOf('build_abi arm64-v8a')
-    );
+    const verifyAt = script.indexOf('shasum -a 256 --check');
+    assert.ok(verifyAt >= 0);
+    assert.ok(verifyAt < script.indexOf('tar -xf'));
+    assert.ok(verifyAt < script.indexOf('build_abi arm64-v8a'));
 });

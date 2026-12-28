@@ -499,6 +499,7 @@ jobs:
 
         outputs:
             run-coverage: ${{ steps.scope.outputs.run }}
+            report: ${{ steps.upload-lane.outcome }}
         steps:
             - name: Checkout code
               uses: actions/checkout@v7
@@ -638,14 +639,23 @@ jobs:
             - name: Check i18n drift and untranslated values
               run: pnpm run i18n:validate
 
+            # Tooling must pass even when the scope check skips Tier A.
+            - name: Validate coverage and Electron tooling
+              shell: bash
+              run: |
+                  pnpm run coverage:tools:test
+                  pnpm run coverage:policy:check
+                  node --test tools/coverage/coverage-lanes.test.mjs
+                  node --test tools/testing/electron/*.test.mjs
+
+            - name: Typecheck Jest spec programs
+              run: pnpm run typecheck:spec:test && pnpm run typecheck:spec
+
             # A pull request whose changes cannot reach any Tier A test (docs,
             # notes, other workflows, website, E2E and mock-server apps, release
             # and packaging tooling, a scripts-only package.json edit) skips the
             # suite. The allowlist lives in a unit-tested script; anything it
             # does not know runs everything, and so does a master run.
-            - name: Typecheck Jest spec programs
-              run: pnpm run typecheck:spec:test && pnpm run typecheck:spec
-
             - name: Decide unit coverage scope
               id: scope
               env:
@@ -703,8 +713,6 @@ jobs:
               id: unit-coverage
               if: steps.scope.outputs.run == 'true'
               run: |
-                  pnpm run coverage:tools:test && pnpm run coverage:policy:check
-                  node --test tools/coverage/coverage-lanes.test.mjs
                   projects="$(node tools/coverage/coverage-lanes.mjs projects primary)"
                   test -n "$projects"
                   node tools/coverage/run-tier-a-coverage.mjs --projects="$projects"
@@ -712,10 +720,6 @@ jobs:
                   CI: true
                   NX_TASKS_RUNNER_DYNAMIC_OUTPUT: false
                   JEST_CACHE_DIRECTORY: ${{ runner.temp }}/jest-cache
-
-            - name: Validate coverage tooling (suite skipped)
-              if: steps.scope.outputs.run != 'true'
-              run: pnpm run coverage:tools:test && pnpm run coverage:policy:check && node --test tools/coverage/coverage-lanes.test.mjs
 
             # Master pushes start from an empty cache, so the saved cache holds
             # exactly this lane's current tree and does not grow run over run.
@@ -730,17 +734,26 @@ jobs:
                   key: jest-transform-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'tsconfig.base.json', 'jest.preset.js', 'jest.web-esm.workspace.ts', 'apps/web/jest.config.ts') }}-${{ github.run_id }}
 
             - name: Run Tier B/C validation commands
+              id: non-tier-a
               run: node tools/coverage/check-coverage-policy.mjs --run-non-tier-a
               env:
                   CI: true
                   NX_TASKS_RUNNER_DYNAMIC_OUTPUT: false
 
+            # A later Tier B/C failure must not discard completed Tier A reports.
+            # The required job still checks both lane results after reporting.
             - name: Prepare coverage lane artifact
+              id: pack
+              if: >-
+                  !cancelled() && (success() ||
+                  (steps.unit-coverage.outcome == 'success' && steps.non-tier-a.outcome == 'failure'))
               env:
                   RUN_UNIT_COVERAGE: ${{ steps.scope.outputs.run }}
               run: node tools/coverage/coverage-lanes.mjs pack primary
 
             - name: Upload lane artifact
+              id: upload-lane
+              if: "!cancelled() && steps.pack.outcome == 'success'"
               uses: actions/upload-artifact@v7
               with:
                   name: unit-coverage-primary
@@ -749,17 +762,17 @@ jobs:
                   if-no-files-found: error
                   overwrite: true
 
-            - name: Preserve failed lane test reports
-              if: failure() && hashFiles('coverage/**/junit.xml') != ''
+            - name: Preserve lane test reports
+              if: "!cancelled() && hashFiles('coverage/**/junit.xml') != ''"
               uses: actions/upload-artifact@v7
               with:
-                  name: failed-unit-primary
+                  name: unit-tests-primary
                   path: coverage/**/junit.xml
                   retention-days: 14
                   overwrite: true
 
-            - name: Upload failed lane unit test results to Codecov
-              if: failure() && hashFiles('coverage/**/junit.xml') != ''
+            - name: Upload lane unit test results to Codecov
+              if: "!cancelled() && hashFiles('coverage/**/junit.xml') != ''"
               uses: codecov/codecov-action@v7
               with:
                   report_type: test_results
@@ -768,7 +781,6 @@ jobs:
                   name: iptvnator-unit-tests-primary
                   override_branch: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' && format('dependabot:{0}', github.head_ref) || '' }}
                   token: ${{ secrets.CODECOV_TOKEN }}
-
 
     unit-auxiliary:
         needs: [fast-gates, lint]
@@ -792,6 +804,7 @@ jobs:
 
         outputs:
             run-coverage: ${{ steps.scope.outputs.run }}
+            report: ${{ steps.upload-lane.outcome }}
         steps:
             - name: Checkout code
               uses: actions/checkout@v7
@@ -921,6 +934,7 @@ jobs:
               run: node tools/coverage/coverage-lanes.mjs pack auxiliary
 
             - name: Upload lane artifact
+              id: upload-lane
               uses: actions/upload-artifact@v7
               with:
                   name: unit-coverage-auxiliary
@@ -929,17 +943,17 @@ jobs:
                   if-no-files-found: error
                   overwrite: true
 
-            - name: Preserve failed lane test reports
-              if: failure() && hashFiles('coverage/**/junit.xml') != ''
+            - name: Preserve lane test reports
+              if: "!cancelled() && hashFiles('coverage/**/junit.xml') != ''"
               uses: actions/upload-artifact@v7
               with:
-                  name: failed-unit-auxiliary
+                  name: unit-tests-auxiliary
                   path: coverage/**/junit.xml
                   retention-days: 14
                   overwrite: true
 
-            - name: Upload failed lane unit test results to Codecov
-              if: failure() && hashFiles('coverage/**/junit.xml') != ''
+            - name: Upload lane unit test results to Codecov
+              if: "!cancelled() && hashFiles('coverage/**/junit.xml') != ''"
               uses: codecov/codecov-action@v7
               with:
                   report_type: test_results
@@ -948,8 +962,6 @@ jobs:
                   name: iptvnator-unit-tests-auxiliary
                   override_branch: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' && format('dependabot:{0}', github.head_ref) || '' }}
                   token: ${{ secrets.CODECOV_TOKEN }}
-
-
 
     unit-and-typecheck:
         needs: [fast-gates, lint, unit-primary, unit-auxiliary]
@@ -966,17 +978,14 @@ jobs:
             contents: read
             statuses: read
         steps:
-            - name: Require both exact unit lanes
+            # Never collect a previous attempt's artifact for a failed lane.
+            - name: Require reports from both lanes
               env:
-                  PRIMARY: ${{ needs.unit-primary.result }}
-                  AUXILIARY: ${{ needs.unit-auxiliary.result }}
-                  PRIMARY_SCOPE: ${{ needs.unit-primary.outputs.run-coverage }}
-                  AUXILIARY_SCOPE: ${{ needs.unit-auxiliary.outputs.run-coverage }}
+                  PRIMARY: ${{ needs.unit-primary.outputs.report }}
+                  AUXILIARY: ${{ needs.unit-auxiliary.outputs.report }}
               run: |
                   test "$PRIMARY" = success
                   test "$AUXILIARY" = success
-                  test "$PRIMARY_SCOPE" = "$AUXILIARY_SCOPE"
-                  test "$PRIMARY_SCOPE" = true || test "$PRIMARY_SCOPE" = false
 
             - name: Checkout code
               uses: actions/checkout@v7
@@ -1038,17 +1047,6 @@ jobs:
                       coverage/**/junit.xml
                   retention-days: 14
 
-            - name: Upload unit test results to Codecov
-              if: ${{ !cancelled() && hashFiles('coverage/**/junit.xml') != '' }}
-              uses: codecov/codecov-action@v7
-              with:
-                  report_type: test_results
-                  directory: ./coverage
-                  flags: unit
-                  name: iptvnator-unit-tests
-                  override_branch: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' && format('dependabot:{0}', github.head_ref) || '' }}
-                  token: ${{ secrets.CODECOV_TOKEN }}
-
             # Skipped and still queued master commits have no coverage report.
             # Without a base Codecov passes the project check unseen, so name
             # the newest master commit under this branch that has one. Forks and
@@ -1087,6 +1085,19 @@ jobs:
                   fail_ci_if_error: true
                   disable_search: true
                   token: ${{ secrets.CODECOV_TOKEN }}
+
+            - name: Require both exact unit lanes
+              if: always()
+              env:
+                  PRIMARY: ${{ needs.unit-primary.result }}
+                  AUXILIARY: ${{ needs.unit-auxiliary.result }}
+                  PRIMARY_SCOPE: ${{ needs.unit-primary.outputs.run-coverage }}
+                  AUXILIARY_SCOPE: ${{ needs.unit-auxiliary.outputs.run-coverage }}
+              run: |
+                  test "$PRIMARY" = success
+                  test "$AUXILIARY" = success
+                  test "$PRIMARY_SCOPE" = "$AUXILIARY_SCOPE"
+                  test "$PRIMARY_SCOPE" = true || test "$PRIMARY_SCOPE" = false
 
     # Master pushes write a new run-scoped jest-transform-* snapshot (~205 MB)
     # on every commit. Prune older master snapshots in a separate
