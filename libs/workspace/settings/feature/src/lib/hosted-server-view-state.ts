@@ -56,6 +56,7 @@ export class HostedServerViewState {
     readonly token = signal('');
     readonly guidedSetup = signal(false);
     readonly advancedCloudflare = signal(false);
+    readonly manualOnly = signal(false);
     readonly guidedConfirmed = signal(false);
     readonly endpoint = computed(
         () =>

@@ -146,9 +146,9 @@ test('@xtream get_account_info — expired account returns Expired status', asyn
     );
     expect(response.ok()).toBeTruthy();
     const body = await response.json();
-    // Expired scenario: still returns 'Active' but exp_date is in the past
-    // The app's portal-status.service.ts detects expiry via exp_date, not status string
-    expect(body.user_info.status).toBe('Active');
+    // The app takes expiry from the status the panel reports; a past
+    // exp_date beside an accepted login does not block the source.
+    expect(body.user_info.status).toBe('Expired');
     const expDate = new Date(parseInt(body.user_info.exp_date) * 1000);
     expect(expDate.getFullYear()).toBe(2020);
 });

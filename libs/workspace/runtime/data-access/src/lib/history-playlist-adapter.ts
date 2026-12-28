@@ -6,7 +6,6 @@ import {
     type PlaylistRecentlyViewedItem,
     type PlaylistRecentIdentity,
     type M3uRecentlyViewedItem,
-    type Channel,
 } from '@iptvnator/shared/interfaces';
 import type { HistorySyncClient } from '@iptvnator/shared/sync/history';
 import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
@@ -18,29 +17,21 @@ import {
 } from '@iptvnator/shared/interfaces/history-sync';
 import {
     favoriteReferenceKey,
-    m3uFavoriteReference,
     stalkerFavoriteReference,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     playlistFavorite,
     stalkerFavorite,
 } from './favorites-reference-adapters';
+import { M3uChannelUrlIndex } from './m3u-channel-url-index';
 export interface LocalHistoryItem {
     reference: HistoryReference;
     snapshot: HistorySnapshot;
     original: PlaylistRecentlyViewedItem;
     viewedAt: number;
 }
-type HistoryChannel = Partial<Channel> & Pick<Channel, 'url'>;
 export class HistoryPlaylistAdapter {
-    private readonly indexes = new Map<
-        string,
-        {
-            stamp: string;
-            channels: object;
-            value: Promise<Map<string, HistoryChannel>>;
-        }
-    >();
+    private readonly urlIndex = new M3uChannelUrlIndex();
     constructor(
         private readonly client: HistorySyncClient,
         private readonly catalog: (playlist: Playlist) => Promise<Playlist>
@@ -102,11 +93,11 @@ export class HistoryPlaylistAdapter {
                 : (playlist.recentlyViewed ?? []).filter(
                       (item) => !originals.has(item)
                   );
-        const urls = state.items.some(
+        const channelOf = state.items.some(
             (item) => item.reference.provider === 'm3u'
         )
-            ? await this.urls(source)
-            : new Map();
+            ? await this.urlIndex.lookup(source)
+            : () => undefined;
         const visible = new Map(
             visibleHistory(state).map((item) => [
                 favoriteReferenceKey(item.reference),
@@ -130,7 +121,7 @@ export class HistoryPlaylistAdapter {
                     added_at: date,
                 });
             else if (ref.provider === 'm3u') {
-                const channel = urls.get(key);
+                const channel = channelOf(key);
                 const archived = isM3uRecentlyViewedItem(original)
                     ? original
                     : undefined;
@@ -162,43 +153,6 @@ export class HistoryPlaylistAdapter {
                     (Date.parse(normalizeStalkerDate(a.added_at)) || 0)
             ),
         };
-    }
-    private urls(source: Playlist): Promise<Map<string, HistoryChannel>> {
-        const channels = (source.playlist?.items ??
-            source.items ??
-            []) as Partial<Channel>[];
-        const stamp = JSON.stringify([
-            source.sourceSyncRevision,
-            source.updateDate,
-            source.count,
-            this.client.contexts.get(source._id)?.sourceIncarnation,
-        ]);
-        const cached = this.indexes.get(source._id);
-        if (
-            cached?.stamp === stamp &&
-            (source.sourceSyncRevision !== undefined ||
-                source.updateDate !== undefined ||
-                cached.channels === channels)
-        )
-            return cached.value;
-        const value = (async () => {
-            const urls = new Map<string, HistoryChannel>();
-            for (const channel of channels)
-                if (channel.url)
-                    urls.set(
-                        favoriteReferenceKey(
-                            await m3uFavoriteReference(channel.url)
-                        ),
-                        { ...channel, url: channel.url }
-                    );
-            return urls;
-        })();
-        this.indexes.set(source._id, { stamp, channels, value });
-        value.catch(() => {
-            if (this.indexes.get(source._id)?.value === value)
-                this.indexes.delete(source._id);
-        });
-        return value;
     }
     private matches(
         item: LocalHistoryItem,

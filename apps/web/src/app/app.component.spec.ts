@@ -229,10 +229,6 @@ describe('AppComponent', () => {
         component = fixture.componentInstance;
     });
 
-    it('should create the component', () => {
-        expect(component).toBeTruthy();
-    });
-
     describe('couch mode', () => {
         // The couch mode loads on demand; once loaded, it reads the saved setting.
         const start = async () => {

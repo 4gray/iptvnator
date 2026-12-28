@@ -32,7 +32,7 @@ const target = (itemId: string) => ({
 });
 
 describe('MiniPlayerPreviewService', () => {
-    function setup({ labOn = false, player = VideoPlayer.VideoJs } = {}) {
+    function setup({ enabled = false, player = VideoPlayer.VideoJs } = {}) {
         const events = new Subject<RouterEvent>();
         const router = {
             events,
@@ -40,13 +40,13 @@ describe('MiniPlayerPreviewService', () => {
             navigateByUrl: vi.fn(async () => true),
         };
         const locked = signal(false);
-        const labs = signal<unknown>({ miniPlayer: labOn });
+        const miniPlayerEnabled = signal(enabled);
         TestBed.configureTestingModule({
             providers: [
                 { provide: Router, useValue: router },
                 {
                     provide: SettingsStore,
-                    useValue: { labs, player: () => player },
+                    useValue: { miniPlayerEnabled, player: () => player },
                 },
                 { provide: ParentalLockService, useValue: { active: locked } },
             ],
@@ -76,7 +76,7 @@ describe('MiniPlayerPreviewService', () => {
         return { preview, service, router, resolve, locked, go };
     }
 
-    it('plays in the window without the lab and names the channel', async () => {
+    it('plays in the window without the setting and names the channel', async () => {
         const { preview, service, router } = setup();
         const opened = preview.open(channel('a'), target('a'));
         // The row answers the click before the stream is known.
@@ -140,7 +140,7 @@ describe('MiniPlayerPreviewService', () => {
         expect(await opened).toBe(true);
     });
 
-    it('ends with its page while the lab is off', async () => {
+    it('ends with its page while the setting is off', async () => {
         const { preview, service, go } = setup();
         await preview.open(channel('a'), target('a'));
         await go(`${sports}?q=arena`);
@@ -149,8 +149,8 @@ describe('MiniPlayerPreviewService', () => {
         expect(service.session()).toBeNull();
     });
 
-    it('stays over the next page with the lab on', async () => {
-        const { preview, service, go } = setup({ labOn: true });
+    it('stays over the next page with the setting on', async () => {
+        const { preview, service, go } = setup({ enabled: true });
         await preview.open(channel('a'), target('a'));
         await go('/workspace/dashboard');
         expect(service.session()).not.toBeNull();

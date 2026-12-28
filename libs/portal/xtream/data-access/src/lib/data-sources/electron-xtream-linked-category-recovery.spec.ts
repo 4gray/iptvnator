@@ -105,4 +105,18 @@ describe('desktop old category raw-identity recovery', () => {
         ).rejects.toThrow('source changed');
         expect(harness.dbService.saveXtreamCategories).not.toHaveBeenCalled();
     });
+    it('discards provider response after the selected owner connection changes even with the same account', async () => {
+        const harness = build();
+        harness.apiService.getCategories.mockImplementation(async () => {
+            (sourceConnection as jest.Mock).mockReturnValue({
+                instanceId: 'fixture',
+                apiUrl: 'https://replacement.synthetic.invalid/api',
+            });
+            return [{ category_id: '007', category_name: 'Synthetic' }];
+        });
+        await expect(
+            harness.dataSource.getAllCategories(id, 'live')
+        ).rejects.toThrow('source changed');
+        expect(harness.dbService.saveXtreamCategories).not.toHaveBeenCalled();
+    });
 });

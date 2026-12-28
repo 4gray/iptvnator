@@ -813,6 +813,96 @@ describe('source synchronization lifecycle', () => {
         expect(changed).toHaveBeenCalledTimes(2);
     });
 
+    it('lists the accepted sources without connection details, unchanged by a 304 and renamed by a new inventory', async () => {
+        inventory = [
+            source,
+            {
+                id: 'stalker',
+                title: 'Synthetic portal',
+                kind: 'stalker',
+                portalUrl: 'https://portal.test/c',
+                macAddress: '00:1A:79:00:00:01',
+            },
+            {
+                id: 'list',
+                title: 'Synthetic list',
+                kind: 'm3u-text',
+                rawM3u: '#EXTM3U',
+            },
+        ];
+        expect(service.inventory).toBeNull();
+        await service.initialize();
+        await service.refresh();
+        const accepted = [
+            { id: 'a', title: 'NAS source', portal: true },
+            { id: 'stalker', title: 'Synthetic portal', portal: true },
+            { id: 'list', title: 'Synthetic list', portal: false },
+        ];
+        expect(service.inventory).toEqual(accepted);
+        await service.refresh();
+        expect(service.inventory).toEqual(accepted);
+        inventory = [{ ...source, title: 'Renamed elsewhere' }];
+        revision = '"inventory-2"';
+        await service.refresh();
+        expect(service.inventory).toEqual([
+            { id: 'a', title: 'Renamed elsewhere', portal: true },
+        ]);
+    });
+
+    it('has no source list on an offline start, although the cached library is readable', async () => {
+        receipt = '1';
+        rows.set('a', applySourceDefinition(source));
+        request.mockResolvedValueOnce({ status: 503 });
+        await service.initialize();
+        await service.refresh();
+        expect(service.hasCachedLibrary).toBe(true);
+        expect(service.inventory).toBeNull();
+        inventory = [source];
+        await service.refresh();
+        expect(service.inventory).toHaveLength(1);
+    });
+
+    it('withholds the source list from an accepted create or delete until the next inventory', async () => {
+        inventory = [source];
+        await service.initialize();
+        await service.refresh();
+        const implementation = request.getMockImplementation()!;
+        let hold: Promise<void> | undefined;
+        request.mockImplementation(async (command: SourceServerRequest) => {
+            if (command.operation === 'instance') await hold;
+            if (command.operation === 'create') {
+                inventory = [...inventory, command.source!];
+                revision = '"created"';
+                return { status: 200, body: command.source, etag: revision };
+            }
+            if (command.operation === 'delete') {
+                inventory = inventory.filter(({ id }) => id !== command.id);
+                revision = '"deleted"';
+                return { status: 204 };
+            }
+            return implementation(command);
+        });
+        const mutate = async (change: () => Promise<unknown>) => {
+            let release!: () => void;
+            hold = new Promise((resolve) => (release = resolve));
+            await change();
+            expect(service.inventory).toBeNull();
+            release();
+            await service.refresh();
+        };
+        await mutate(() =>
+            store.dbUpsertAppPlaylist(
+                applySourceDefinition({ ...source, id: 'created' })
+            )
+        );
+        expect(service.inventory?.map(({ id }) => id)).toEqual([
+            'a',
+            'created',
+        ]);
+        await mutate(() => store.dbDeletePlaylist('a'));
+        expect(service.inventory?.map(({ id }) => id)).toEqual(['created']);
+    });
+
     it('notifies a sibling tab when another tab already changed or deleted the shared projection', async () => {
         inventory = [source];
         await service.initialize();

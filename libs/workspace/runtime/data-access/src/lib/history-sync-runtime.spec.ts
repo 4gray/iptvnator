@@ -2,6 +2,11 @@ import { historyContextsKey } from './history-contexts-key';
 import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { PlaylistsService } from '@iptvnator/services';
+import {
+    SourceSyncService,
+    type SyncedSource,
+} from '@iptvnator/services/source-sync';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
     favoriteSourceRetirementKey,
@@ -510,6 +515,37 @@ describe('history consent, recovery and user actions', () => {
         finish();
         await polling;
         expect(f.runtime.lastSync()).toBe(synced);
+    });
+
+    it('polls the sources of the inventory it just refreshed without reading stored playlists', async () => {
+        const f = await historyRuntimeFixture();
+        const getAllPlaylists = jest.spyOn(
+            TestBed.inject(PlaylistsService),
+            'getAllPlaylists'
+        );
+        const list = (inventory: readonly SyncedSource[] | null) =>
+            Object.assign(TestBed.inject(SourceSyncService), { inventory });
+        await f.runtime.setEnabled(true);
+        expect(getAllPlaylists).toHaveBeenCalledTimes(1);
+        f.refresh.mockImplementationOnce(async () => {
+            list([
+                { id: f.portal._id, title: 'Synthetic portal', portal: true },
+            ]);
+        });
+        f.request.mockClear();
+        await f.runtime.refresh();
+        await f.runtime.refresh();
+        expect(
+            f.request.mock.calls.map(([input]) => [input.operation, input.id])
+        ).toEqual([
+            ['history-read', f.portal._id],
+            ['history-read', f.portal._id],
+        ]);
+        expect(getAllPlaylists).toHaveBeenCalledTimes(1);
+        // A source added in this window withholds the list until it is accepted.
+        list(null);
+        await f.runtime.refresh();
+        expect(getAllPlaylists).toHaveBeenCalledTimes(2);
     });
 
     it('does not record a sync time when the source server could not be reached', async () => {

@@ -1,7 +1,7 @@
 # SQLite DB Worker
 
-This document records the current non-EPG SQLite worker implementation in the
-Electron app.
+This document covers Electron's writable database worker and the read-only
+EPG workers that reuse its bundle.
 
 Related:
 
@@ -10,9 +10,9 @@ Related:
 
 ## Summary
 
-- Heavy non-EPG SQLite work no longer runs on Electron's main thread. The
-  explicitly lightweight download and EPG-specific SQLite handlers remain in
-  main.
+- Main retains lightweight download handlers and EPG coordination. Programme
+  search and current-programme batches run on separate read-only workers.
+  The XMLTV parser/import worker has its own bundle.
 - A dedicated long-lived database worker now handles the slow Xtream and
   playlist database operations that were freezing the UI.
 - Renderer APIs stay stable. The main change is that progress and long-running
@@ -86,7 +86,7 @@ Keep SQL-heavy logic here so the worker entry remains a thin dispatcher:
 5. `apps/electron-backend/src/app/database/operations/favorites.operations.ts`
 6. `apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts`
 7. `apps/electron-backend/src/app/database/operations/playback-position.operations.ts`
-8. `apps/electron-backend/src/app/database/operations/content-backdrop.operations.ts`
+8. `apps/electron-backend/src/app/database/operations/content-metadata.operations.ts`
 9. `apps/electron-backend/src/app/database/operations/title-match.operations.ts`
 10. `apps/electron-backend/src/app/database/operations/tmdb.operations.ts`
 11. `apps/electron-backend/src/app/database/operations/epg-mapping.operations.ts`
@@ -246,9 +246,12 @@ searches and current-programme lookups without waiting for their workers, so
 those reads cannot delay the writable worker's drain.
 
 `app/startup/quit-teardown.ts` holds the first `will-quit` while
-`shutdownDeferredServices()` drains, then resumes the quit; the windows are
-already closed, so the close guard and the `quitAndInstall()` path see nothing
-new. `QUIT_TEARDOWN_TIMEOUT_MS` (4 s) caps the wait. The teardown stays on
+`shutdownDeferredServices()` drains. The windows are already closed, so the
+close guard and the `quitAndInstall()` path see nothing new.
+`QUIT_TEARDOWN_TIMEOUT_MS` (4 s) caps the database wait. An active Cloudflare
+setup session releases its temporary credentials in parallel with a separate
+30 s deadline. Quit resumes as soon as both tasks settle or reach their
+respective deadlines. The teardown stays on
 `will-quit` because the close guard can still cancel a quit at `before-quit`.
 A request that misses the budget is cut off between transactions, never
 inside one: a single-transaction write is lost whole, while a batched write
@@ -728,8 +731,9 @@ EPG-specific is not migrated incidentally:
 3. `apps/electron-backend/src/app/events/epg-fetch.service.ts`,
    `apps/electron-backend/src/app/events/epg-mapping.service.ts`, and
    `apps/electron-backend/src/app/events/epg-query.service.ts` keep EPG
-   freshness, mapping, and lookup behavior in their focused main-process
-   owners, while EPG parsing/import remains in its dedicated worker.
+   freshness orchestration, mapping and guide connection selection in Electron.
+   The shared store owns the SQL. EPG parsing and import stay in the dedicated
+   worker.
 
 Do not move these paths as part of unrelated database work. Reassess the
 boundary if a handler becomes heavy enough to block the main process.
@@ -987,6 +991,14 @@ It resolves a playlist's favorite IDs to matching channel payloads inside the
 DB worker and returns only the matched channels plus favorite order metadata.
 Renderer code must still fall back to `DB_GET_APP_PLAYLIST` when the fast path
 is unavailable or the SQLite playlist migration has not completed.
+It answers with the first entry of a URL listed twice; the Favorites page
+shows the last one, so it does not use this operation.
+
+`DB_GET_M3U_FAVORITES_DOCUMENT(playlistId)` returns `{ favorites, updateDate,
+playlist: { items } }` with only the channels whose id or URL is a favorite,
+every entry of a repeated URL included, or `null` when the playlist is missing
+or has no channel list. The Favorites page resolves it like a whole playlist:
+[M3U favorites without the other channels](m3u-playlist-module.md#m3u-favorites-without-the-other-channels-electron).
 
 `DB_TOUCH_M3U_HISTORY(playlistId, item)` is the same kind of write for the
 watch history: it moves the watched channel to the front of
@@ -1188,12 +1200,18 @@ Main-process EPG ownership is split across focused event modules:
 4. `apps/electron-backend/src/app/events/epg-worker.service.ts` owns EPG
    worker creation, renderer progress updates, fetch worker lifecycle, and
    clear-worker lifecycle.
-5. `apps/electron-backend/src/app/events/epg-query.service.ts` owns EPG
-   channel/program database lookups, metadata resolution, and DB row mapping.
+5. `apps/electron-backend/src/app/events/epg-query.service.ts` supplies the
+   active connection, desktop mapping lookup, clock and redacting logger to
+   `EpgQueries`. Keep playlist and Xtream catalogue joins in this adapter.
+6. `@iptvnator/shared/epg-store/queries` owns schedule, current programme,
+   metadata, guide window, coverage, search and source freshness queries.
+   A dedicated guide can be queried without a catalogue. The host resolves
+   batch and window mappings before each call. Electron still applies access
+   checks and retries failed read-worker requests on the main connection.
 
-Keep worker lifecycle state out of the IPC registration layer. Add new EPG DB
-lookup behavior to `epg-query.service.ts`; add new EPG worker/progress behavior
-to `epg-worker.service.ts`.
+Keep worker lifecycle state out of IPC registration. Extend reusable reads
+under `libs/shared/epg-store/src/queries`. Keep worker progress and lifecycle
+changes in `epg-worker.service.ts`.
 
 EPG fetch workers use an inactivity watchdog. `EpgWorkerService` starts it
 when the worker is created. Fetch and clear workers pause their deadlines

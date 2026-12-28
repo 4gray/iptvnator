@@ -53,6 +53,7 @@ import {
     XTREAM_DATA_SOURCE,
     XtreamRecentItem,
 } from '@iptvnator/portal/xtream/data-access';
+import { m3uRowUpdateDate } from './m3u-row-source.service';
 
 type PlaylistWithChannels = Omit<Playlist, 'playlist'> & {
     readonly playlist?: { readonly items?: Channel[] };
@@ -848,6 +849,7 @@ export class UnifiedRecentDataService {
             return [];
         }
 
+        const m3uUpdateDate = m3uRowUpdateDate(playlist);
         const channels = playlist?.playlist?.items ?? [];
         const channelsByUrl = new Map<string, Channel>(
             channels
@@ -898,6 +900,7 @@ export class UnifiedRecentDataService {
                     channelId: channel.id,
                     radio: channel.radio,
                     m3uChannel: channel,
+                    m3uUpdateDate,
                     tvgId:
                         channel.tvg?.id ||
                         recentItem.tvg_id ||

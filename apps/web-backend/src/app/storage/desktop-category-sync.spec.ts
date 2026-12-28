@@ -19,7 +19,10 @@ import {
 import {
     getContent,
     searchContent,
+    saveContent,
 } from '../../../../electron-backend/src/app/database/operations/content.operations';
+// eslint-disable-next-line @nx/enforce-module-boundaries -- exercise authorized desktop refresh.
+import { armXtreamCatalogMerge } from '../../../../electron-backend/src/app/database/operations/xtream-catalog-merge-state';
 const source = {
     _id: 'synthetic',
     title: 'Synthetic',
@@ -153,6 +156,63 @@ describe('desktop and TV share server category choices with exact raw provider k
                             false
                         );
                         const inherited = await read(viewer);
+                        // Recovering category metadata alone must not grant stale content.
+                        expect(
+                            (
+                                await getCategories(
+                                    db,
+                                    'synthetic',
+                                    'movies',
+                                    undefined,
+                                    shared
+                                )
+                            ).map((c) => c.rawCategoryId)
+                        ).toEqual(['007']);
+                        expect(
+                            await getContent(
+                                db,
+                                'synthetic',
+                                'movie',
+                                undefined,
+                                shared
+                            )
+                        ).toEqual([]);
+                        expect(
+                            await searchContent(
+                                db,
+                                'synthetic',
+                                'synthetic',
+                                ['movie'],
+                                true,
+                                undefined,
+                                { categorySelections: [shared] }
+                            )
+                        ).toEqual([]);
+                        armXtreamCatalogMerge(db, 'synthetic', ['movie']);
+                        await saveCategories(
+                            db,
+                            'synthetic',
+                            categories,
+                            'movies'
+                        );
+                        await saveContent(
+                            db,
+                            'synthetic',
+                            [
+                                {
+                                    stream_id: 100,
+                                    name: 'Synthetic French',
+                                    category_id: '007',
+                                },
+                                {
+                                    stream_id: 200,
+                                    name: 'Synthetic other',
+                                    category_id: '8',
+                                },
+                            ],
+                            'movie'
+                        );
+
                         const compare = async (
                             snapshot: CategorySelectionSnapshot,
                             title: string,

@@ -62,6 +62,7 @@ import { VodDetailsMenuService } from './vod-details-menu.service';
 import { VodDetailsSelectionService } from './vod-details-selection.service';
 import { VodDetailsSimilarService } from './vod-details-similar.service';
 import { VodMultiSourceHostService } from './vod-multi-source-host.service';
+import { XtreamDetailLoadErrorComponent } from '../xtream-detail-load-error/xtream-detail-load-error.component';
 import {
     createXtreamDetailsInitGate,
     isXtreamDetailsIdle,
@@ -104,6 +105,7 @@ import {
         SimilarRailComponent,
         VodMoreMenuComponent,
         VodSourcesChipComponent,
+        XtreamDetailLoadErrorComponent,
     ],
 })
 export class VodDetailsRouteComponent implements OnInit, OnDestroy {

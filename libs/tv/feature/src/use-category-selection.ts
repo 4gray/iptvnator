@@ -6,7 +6,10 @@ import {
     type CategorySelectionSnapshot,
 } from '@iptvnator/shared/interfaces/category-selection';
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
-import { CategorySelectionLibrary } from '@iptvnator/tv/data-access';
+import {
+    CategorySelectionLibrary,
+    isTransientLibraryError,
+} from '@iptvnator/tv/data-access';
 import type {
     CategoryProjections,
     Kind,
@@ -14,11 +17,13 @@ import type {
     LibrarySettings,
 } from '@iptvnator/tv/util';
 
+import { useSelectionRefresh } from './use-category-selection-refresh';
+
 type Section = CategorySelectionSnapshot['address']['section'];
 type Snapshots = Partial<Record<Section, CategorySelectionSnapshot>>;
 type State = {
     key: string;
-    status: 'loading' | 'legacy' | 'ready' | 'blocked';
+    status: 'loading' | 'legacy' | 'ready' | 'stale' | 'blocked';
     snapshots: Snapshots;
     error?: string;
 };
@@ -91,7 +96,12 @@ export function useCategorySelection(
             library!.access
         );
     const reload = () => setRevision((value) => value + 1);
-    const onConflict = useSelectionConflict(key, owns, reload);
+    const onConflict = useSelectionConflict(key, owns, () => {
+        setState((old) =>
+            old.key === key ? { ...old, status: 'blocked' } : old
+        );
+        reload();
+    });
     useEffect(() => {
         if (!linked || !source || !library) return;
         const controller = new AbortController();
@@ -100,19 +110,16 @@ export function useCategorySelection(
             !controller.signal.aborted &&
             current.current.key === key &&
             current.current.owns();
-        const known =
-            current.current.state.key === key &&
-            current.current.state.status === 'ready'
-                ? current.current.state.snapshots
-                : undefined;
+        const known = knownSnapshots(current.current.state, key);
         void readSelections(client(), source, scope, controller.signal, known)
             .then((snapshots) => {
                 if (!owned()) return;
                 if (snapshots) setState({ key, status: 'ready', snapshots });
                 else setState((old) => unsupportedState(old, key));
             })
-            .catch(() => {
-                if (owned()) setState((old) => blockedState(old, key));
+            .catch((error) => {
+                if (owned())
+                    setState((old) => blockedState(old, key, source, error));
             });
         return () => controller.abort();
     }, [key, revision, source?.m3uItems, linked]);
@@ -131,7 +138,7 @@ export function useCategorySelection(
         };
     }, [key]);
     const shown = stateForKey(state, key);
-    const status = linked ? shown.status : 'legacy';
+    const status = linked ? (owns() ? shown.status : 'blocked') : 'legacy';
     async function save(
         section: Section,
         changes: CategorySelectionPatch['changes'],
@@ -202,12 +209,19 @@ export function useCategorySelection(
             .map(categorySelectionFenceKey)
             .join('|'),
         projections: projections(shown.snapshots, source, onConflict),
-        ready: status === 'ready' || status === 'legacy',
+        ready: status === 'ready' || status === 'legacy' || status === 'stale',
         sectionOf: (kind: Kind): Section =>
             source?.provider === 'm3u' || kind === 'episode' ? 'live' : kind,
     };
 }
 export type TvCategorySelection = ReturnType<typeof useCategorySelection>;
+
+function knownSnapshots(state: State, key: string): Snapshots | undefined {
+    return state.key === key &&
+        (state.status === 'ready' || state.status === 'stale')
+        ? state.snapshots
+        : undefined;
+}
 
 async function readSelections(
     server: CategorySelectionLibrary,
@@ -222,21 +236,47 @@ async function readSelections(
     const before = previouslyVerified
         ? undefined
         : await server.verifySource(source, signal);
-    // At most the three independent section snapshots. All still share the
-    // validated source-incarnation and exact personal scope before publication.
-    const entries = (
-        await Promise.all(
-            sections(source).map(
-                async (section) =>
-                    [
+    const snapshots: Snapshots = {};
+    // At most three independent section requests. Check all settled witnesses
+    // even if a transient failure races a changed or refused sibling.
+    const results = await Promise.all(
+        sections(source).map(async (section) => {
+            try {
+                return {
+                    section,
+                    snapshot: await server.selection(
+                        source,
                         section,
-                        await server.selection(source, section, scope, signal),
-                    ] as const
+                        scope,
+                        signal
+                    ),
+                } as const;
+            } catch (error) {
+                return { error } as const;
+            }
+        })
+    );
+    const failures: unknown[] = [];
+    for (const result of results) {
+        if ('error' in result) failures.push(result.error);
+        else snapshots[result.section] = result.snapshot;
+    }
+    if (failures.length) {
+        if (
+            known &&
+            Object.entries(snapshots).some(
+                ([section, next]) =>
+                    !known[section as Section] ||
+                    categorySelectionFenceKey(known[section as Section]!) !==
+                        categorySelectionFenceKey(next)
             )
         )
-    );
-    const snapshots: Snapshots = {};
-    for (const [section, snapshot] of entries) snapshots[section] = snapshot;
+            throw new Error('Category selections changed during refresh.');
+        // Any non-transient failure blocks rather than falling back to stale.
+        for (const error of failures)
+            if (!isTransientLibraryError(error)) throw error;
+        throw failures[0];
+    }
     const incarnations = new Set(
         Object.values(snapshots).map((s) => s.address.sourceIncarnation)
     );
@@ -263,64 +303,30 @@ function unsupportedState(old: State, key: string): State {
             : undefined,
     };
 }
-function blockedState(old: State, key: string): State {
+function blockedState(
+    old: State,
+    key: string,
+    source: Source,
+    error: unknown
+): State {
+    const snapshots = old.key === key ? old.snapshots : {};
+    if (
+        isTransientLibraryError(error) &&
+        (old.status === 'ready' || old.status === 'stale') &&
+        sections(source).every((section) => !!snapshots[section])
+    )
+        return {
+            key,
+            status: 'stale',
+            snapshots,
+            error: 'Using last verified category selections. Reconnect or retry to edit.',
+        };
     return {
         key,
         status: 'blocked',
         snapshots: old.key === key ? old.snapshots : {},
         error: 'Could not refresh category selections. Retry in Settings.',
     };
-}
-
-function useSelectionRefresh(
-    key: string,
-    linked: boolean,
-    allowed: () => boolean,
-    reload: () => void,
-    browseView: string
-) {
-    const callbacks = useRef({ allowed, reload });
-    callbacks.current = { allowed, reload };
-    const previous = useRef({ key, browseView, at: Date.now() });
-    useEffect(() => {
-        const old = previous.current;
-        const at = Date.now();
-        if (old.key !== key) {
-            previous.current = { key, browseView, at };
-            return;
-        }
-        if (browseView !== old.browseView) {
-            previous.current = { ...old, browseView };
-            if (
-                linked &&
-                ['home', 'movies', 'series', 'live', 'settings'].includes(
-                    browseView
-                ) &&
-                at - old.at >= 15000 &&
-                callbacks.current.allowed() &&
-                document.visibilityState !== 'hidden'
-            ) {
-                previous.current.at = at;
-                callbacks.current.reload();
-            }
-        }
-    }, [key, linked, browseView]);
-    useEffect(() => {
-        if (!linked) return;
-        const refresh = () => {
-            if (
-                callbacks.current.allowed() &&
-                document.visibilityState !== 'hidden'
-            )
-                callbacks.current.reload();
-        };
-        const timer = setInterval(refresh, 60_000);
-        document.addEventListener('visibilitychange', refresh);
-        return () => {
-            clearInterval(timer);
-            document.removeEventListener('visibilitychange', refresh);
-        };
-    }, [key, linked]);
 }
 
 function stateForKey(state: State, key: string): State {
