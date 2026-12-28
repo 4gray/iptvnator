@@ -1,11 +1,11 @@
 import { webOsDeviceServiceUri } from './device-service';
-import { lunaCall, type LunaReply } from './luna';
+import { hasLunaBus, lunaCall, type LunaReply } from './luna';
 import { needsNativePairing } from './native-pairing';
 
-async function readNativeLibraryReply(
+export async function readNativeLibraryReply(
     value: unknown,
     signal: AbortSignal,
-    method: 'libraryReply' = 'libraryReply'
+    method: 'libraryReply' | 'secureReply' = 'libraryReply'
 ): Promise<string> {
     const reply = value as { id?: unknown; length?: unknown };
     if (
@@ -58,7 +58,7 @@ function nativeRequest(
     backend: string,
     path: string,
     instanceId: string,
-    init: RequestInit
+    init: RequestInit & { requireCatalogueFence?: boolean }
 ) {
     const headers =
         init.headers === undefined ? new Headers() : new Headers(init.headers);
@@ -70,6 +70,9 @@ function nativeRequest(
     if (authorization !== null && !token)
         throw new Error('Invalid native library access token.');
 
+    const deviceKey = headers.get('x-iptvnator-device-key') ?? undefined;
+    if (deviceKey !== undefined && !/^[A-Za-z0-9_-]{43}$/.test(deviceKey))
+        throw new Error('Invalid native library device key.');
     const ifMatch = headers.get('if-match') ?? undefined;
     const ifNoneMatch = headers.get('if-none-match') ?? undefined;
     const forwardedInstance = headers.get('x-iptvnator-instance-id');
@@ -84,10 +87,12 @@ function nativeRequest(
         method: init.method ?? 'GET',
         instanceId,
         token,
+        deviceKey,
 
         body,
         ifMatch,
         ifNoneMatch,
+        ...(init.requireCatalogueFence ? { requireCatalogueFence: true } : {}),
     };
 }
 
@@ -125,10 +130,19 @@ export async function libraryFetch(
     backend: string,
     path: string,
     instanceId: string,
-    init: RequestInit = {},
+    init: RequestInit & { requireCatalogueFence?: boolean } = {},
     timeout = 15000
 ): Promise<Response> {
-    if (!needsNativePairing()) return fetch(backend + path, init);
+    const headers =
+        init.headers === undefined ? new Headers() : new Headers(init.headers);
+    if (
+        !needsNativePairing() &&
+        !(hasLunaBus() && headers.has('x-iptvnator-device-key'))
+    ) {
+        if (init.requireCatalogueFence)
+            throw new Error('Native catalogue fence unavailable.');
+        return fetch(backend + path, init);
+    }
     const signal = init.signal ?? new AbortController().signal;
     if (signal.aborted) throw new DOMException('Cancelled.', 'AbortError');
     const params = nativeRequest(backend, path, instanceId, init);
@@ -143,10 +157,10 @@ export async function libraryFetch(
 }
 
 export function libraryRequestInit(
-    init: RequestInit,
+    init: RequestInit & { requireCatalogueFence?: boolean },
     signal: AbortSignal,
     token?: string
-): RequestInit {
+): RequestInit & { requireCatalogueFence?: boolean } {
     return {
         ...init,
         signal,

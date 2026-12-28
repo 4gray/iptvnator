@@ -43,11 +43,9 @@ test('linked server browsing carries details through its own authenticated gatew
     await page
         .getByRole('button', { name: 'Connect library', exact: true })
         .click();
-    const pane = page
-        .locator('form')
-        .filter({
-            has: page.getByRole('heading', { name: 'Search and browsing' }),
-        });
+    const pane = page.locator('form').filter({
+        has: page.getByRole('heading', { name: 'Search and browsing' }),
+    });
     await expect(
         pane.getByRole('combobox', { name: 'Search and browsing' })
     ).toHaveText('Use this TV');
@@ -65,7 +63,11 @@ test('linked server browsing carries details through its own authenticated gatew
     expect((await account).ok()).toBeTruthy();
     const details = page.waitForResponse(
         (res) =>
-            res.url().startsWith(server + '/xtream?') &&
+            res
+                .url()
+                .startsWith(
+                    server + '/v1/playlists/paired-source/provider-meta?'
+                ) &&
             new URL(res.url()).searchParams.get('action') === 'get_vod_info'
     );
     await nav(page, 'Movies');
@@ -75,7 +77,20 @@ test('linked server browsing carries details through its own authenticated gatew
     expect(reply.request().headers().authorization).toBe(
         'Bearer tv-library-test'
     );
-    expect(new URL(reply.url()).searchParams.get('targetId')).toBeTruthy();
+    const query = new URL(reply.url()).searchParams;
+    expect([...query.keys()].sort()).toEqual(['action', 'mediaId']);
+    expect(query.get('mediaId')).toMatch(/^[0-9]+$/);
+    const instance = await request.get(server + '/v1/instance');
+    const stored = await request.get(server + '/v1/playlists/paired-source', {
+        headers,
+    });
+    expect(stored.ok()).toBeTruthy();
+    expect(reply.request().headers()['x-iptvnator-instance-id']).toBe(
+        (await instance.json()).instanceId
+    );
+    expect(reply.request().headers()['if-match']).toBe(
+        stored.headers()['etag']
+    );
     await settings();
     const direct = page.waitForResponse(
         (res) =>

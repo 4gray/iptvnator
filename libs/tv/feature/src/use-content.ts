@@ -7,10 +7,33 @@ import {
     Program,
     ProviderClient,
 } from '@iptvnator/tv/util';
-import { exceedsSizeLimit } from '@iptvnator/tv/data-access';
+import {
+    exceedsSizeLimit,
+    tvLibraryReadOptimizations,
+} from '@iptvnator/tv/data-access';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import type { Route } from './navigation';
 import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
+const EMPTY_HOME: Media[] = [];
+
+async function homeTitles(client: ProviderClient, signal: AbortSignal) {
+    const failures: unknown[] = [];
+    const lists = await loadHomeCatalogues(client, signal, (kind) =>
+        client
+            .catalog(kind, '', 0, '', signal)
+            .then((c) => c.items.slice(0, 12))
+            .catch((error: unknown) => {
+                failures.push(error);
+                return [];
+            })
+    );
+    if (failures.length === 3)
+        throw failures.every(exceedsSizeLimit)
+            ? failures[0]
+            : new Error('Catalog unavailable');
+    return [...lists[0], ...lists[1], ...lists[2]];
+}
+
 export function useContent(
     route: Route,
     provider: { current?: ProviderClient },
@@ -24,21 +47,17 @@ export function useContent(
     pendingScroll: { current?: number },
     sorts: CatalogSortPreferences
 ) {
-    const key = JSON.stringify([
+    const [retainHome] = useState(tvLibraryReadOptimizations);
+    const homeKey = JSON.stringify([
         sourceId,
-        route.view,
-        route.kind,
-        route.category,
-        route.page,
-        route.query,
-        route.item?.id,
         ready,
+        retainHome ? null : route.view,
     ]);
     const [homeState, setHomeState] = useState<{ key: string; value: Media[] }>(
         { key: '', value: [] }
     );
-    const home = homeState.key === key ? homeState.value : [];
-    const setHome = (value: Media[]) => setHomeState({ key, value });
+    const home = homeState.key === homeKey ? homeState.value : EMPTY_HOME;
+    const setHome = (value: Media[]) => setHomeState({ key: homeKey, value });
     const [episodes, setEpisodes] = useState<Media[]>([]);
     const [busy, setBusy] = useState(false);
     const browse = useRef(new LatestRequest());
@@ -80,25 +99,8 @@ export function useContent(
         setBusy(true);
         const load = async () => {
             if (route.view === 'home') {
-                const failures: unknown[] = [];
-                const lists = await loadHomeCatalogues(
-                    client,
-                    job.signal,
-                    (kind) =>
-                        client
-                            .catalog(kind, '', 0, '', job.signal)
-                            .then((c) => c.items.slice(0, 12))
-                            .catch((error: unknown) => {
-                                failures.push(error);
-                                return [];
-                            })
-                );
-                if (failures.length === 3)
-                    throw failures.every(exceedsSizeLimit)
-                        ? failures[0]
-                        : new Error('Catalog unavailable');
+                const items = await homeTitles(client, job.signal);
                 if (lane.owns(job)) {
-                    const items = [...lists[0], ...lists[1], ...lists[2]];
                     setHome(items);
                     // Catalog rows often have only posters. Fill the featured
                     // title's actual provider backdrop without holding the page.
@@ -111,7 +113,16 @@ export function useContent(
                                     setHome(
                                         items.map((item) =>
                                             item.id === detail.id
-                                                ? detail
+                                                ? {
+                                                      ...item,
+                                                      ...detail,
+                                                      poster:
+                                                          detail.poster ||
+                                                          item.poster,
+                                                      backdrop:
+                                                          detail.backdrop ||
+                                                          item.backdrop,
+                                                  }
                                                 : item
                                         )
                                     );

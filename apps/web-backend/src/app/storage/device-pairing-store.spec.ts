@@ -40,7 +40,12 @@ it('closes the used Cloudflare invitation when a registered browser reconnects',
             return created.inviteId;
         };
         const register = (inviteId: string) =>
-            store.registerCloudflareDevice(inviteId, origin, 'Test browser', key);
+            store.registerCloudflareDevice(
+                inviteId,
+                origin,
+                'Test browser',
+                key
+            );
 
         expect(register(invite())).toBe('active');
         const [browser] = store.list(true).devices;
@@ -56,4 +61,34 @@ it('closes the used Cloudflare invitation when a registered browser reconnects',
             devices: [{ ...browser, canApprove: true }],
         });
         expect(store.list(true, unused).inviteActive).toBe(true);
+    }));
+
+it('leaves all credentials and pending approvals unchanged when the revocation transaction fails', () =>
+    withTempStorage(({ database }) => {
+        const store = new DevicePairingStore(database.sqlite);
+        const initial = store.start('Synthetic TV')!;
+        store.approve(initial.claimId);
+        const local = store.complete(initial.claimId, initial.claimSecret);
+        if (local?.status !== 'approved') throw new Error('Missing token');
+        const origin = 'https://host.example.test';
+        const invite = store.invite(origin, true)!;
+        const key = 'synthetic-browser-key';
+        expect(
+            store.registerCloudflareDevice(
+                invite.inviteId,
+                origin,
+                'Browser',
+                key
+            )
+        ).toBe('active');
+        const pending = store.start('Pending TV')!;
+        const unused = store.invite()!;
+        database.sqlite.exec(
+            "CREATE TRIGGER reject_local_revocation BEFORE DELETE ON server_paired_devices WHEN OLD.cloudflare = 0 BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END;"
+        );
+        expect(() => store.revokeAll()).toThrow('synthetic failure');
+        expect(store.accepts(local.token)).toBe(true);
+        expect(store.cloudflareDevice(key)).toBe('active');
+        expect(store.approve(pending.claimId)).toBe(true);
+        expect(store.claim(unused.inviteId, 'Invited TV')).not.toBeNull();
     }));

@@ -1,11 +1,15 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { findParentSeries } from '@iptvnator/tv/data-access';
+import {
+    findParentSeries,
+    tvLibraryReadOptimizations,
+} from '@iptvnator/tv/data-access';
 import {
     LatestRequest,
     Media,
     nextEpisode,
     recoverSeriesContext,
     seriesForEpisode,
+    watchState,
 } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 
@@ -28,59 +32,32 @@ export function useVodSequence(tv: TvModel) {
         tv.fullscreen && tv.playing?.kind === 'episode'
             ? tv.playing
             : undefined;
-    const home = tv.route.view === 'home' && !tv.fullscreen;
-    const targets = useMemo(() => {
-        const candidates = current
-            ? [current]
-            : home
-              ? tv.data.history
-                    .map((progress, ordinal) => ({ progress, ordinal }))
-                    .sort(
-                        (a, b) =>
-                            b.progress.updated - a.progress.updated ||
-                            a.ordinal - b.ordinal
-                    )
-                    .map(({ progress }) => progress.item)
-              : [];
-        const parents = [...tv.home, ...tv.favoriteItems()];
-        if (tv.selected) parents.push(tv.selected);
-        const result = new Map<string, { episode: Media; parent?: Media }>();
-        for (const episode of candidates) {
-            const id = episode.parentId;
-            if (
-                episode.kind !== 'episode' ||
-                episode.sourceId !== tv.data.activeId ||
-                !id ||
-                result.has(id)
-            )
-                continue;
-            result.set(id, {
-                episode,
-                parent: seriesForEpisode(episode, parents),
-            });
-            if (result.size === 3) break;
-        }
-        return result;
-    }, [
-        current,
-        home,
-        tv.data.history,
-        tv.data.activeId,
-        tv.home,
-        tv.data.favorites,
-        tv.data.sharedFavorites,
-        tv.data.favoritesMode,
-        tv.selected,
-    ]);
-    // A delayed catalog can make an exact parent available without changing the episode.
-    const key = JSON.stringify(
-        Array.from(targets, ([id, { episode, parent }]) => [
-            id,
-            episode.id,
-            episode.seriesTitle,
-            parent?.id,
-        ])
+    const [optimize] = useState(tvLibraryReadOptimizations);
+    const serverBrowsing = optimize && tv.guideClient?.serverBrowsing === true;
+    // The local progress card is immediately usable. On a paired server, defer
+    // optional next-episode discovery until the first bounded Home pages finish,
+    // and do not fetch full season metadata just to render unfinished episodes.
+    const home =
+        tv.route.view === 'home' &&
+        !tv.fullscreen &&
+        (!serverBrowsing || !tv.busy);
+    const targets = useMemo(
+        () => sequenceTargets(tv, current, home, serverBrowsing),
+        [
+            current,
+            home,
+            serverBrowsing,
+            tv.data.history,
+            tv.data.positions,
+            tv.data.activeId,
+            tv.home,
+            tv.data.favorites,
+            tv.data.sharedFavorites,
+            tv.data.favoritesMode,
+            tv.selected,
+        ]
     );
+    const key = sequenceKey(targets);
     useLayoutEffect(() => {
         const client = tv.guideClient;
         const source = tv.data.sources.find((s) => s.id === tv.data.activeId);
@@ -234,3 +211,64 @@ export function useVodSequence(tv: TvModel) {
     };
 }
 export type VodSequence = ReturnType<typeof useVodSequence>;
+
+function sequenceTargets(
+    tv: TvModel,
+    current: Media | undefined,
+    home: boolean,
+    serverBrowsing: boolean
+) {
+    const candidates = current
+        ? [current]
+        : home
+          ? tv.data.history
+                // Synced activity can complete a local episode without editing history.
+                .map((entry, ordinal) => ({
+                    progress: serverBrowsing
+                        ? (tv.data.positions[entry.item.id] ?? entry)
+                        : entry,
+                    ordinal,
+                }))
+                .filter(
+                    ({ progress }) =>
+                        !serverBrowsing || watchState(progress) === 'watched'
+                )
+                .sort(
+                    (a, b) =>
+                        b.progress.updated - a.progress.updated ||
+                        a.ordinal - b.ordinal
+                )
+                .map(({ progress }) => progress.item)
+          : [];
+    const parents = [...tv.home, ...tv.favoriteItems()];
+    if (tv.selected) parents.push(tv.selected);
+    const result = new Map<string, { episode: Media; parent?: Media }>();
+    for (const episode of candidates) {
+        const id = episode.parentId;
+        if (
+            episode.kind !== 'episode' ||
+            episode.sourceId !== tv.data.activeId ||
+            !id ||
+            result.has(id)
+        )
+            continue;
+        result.set(id, {
+            episode,
+            parent: seriesForEpisode(episode, parents),
+        });
+        if (result.size === 3) break;
+    }
+    return result;
+}
+
+function sequenceKey(targets: ReturnType<typeof sequenceTargets>) {
+    // A delayed catalog can make an exact parent available without changing the episode.
+    return JSON.stringify(
+        Array.from(targets, ([id, { episode, parent }]) => [
+            id,
+            episode.id,
+            episode.seriesTitle,
+            parent?.id,
+        ])
+    );
+}

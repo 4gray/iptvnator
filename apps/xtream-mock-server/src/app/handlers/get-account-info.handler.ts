@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { getPortalData } from '../data-store.js';
+import { resolveXtreamMockPortString } from '../mock-port.js';
 
 export function handleGetAccountInfo(req: Request, res: Response): void {
     const { username = '', password = '' } = req.query as Record<string, string>;
@@ -19,6 +20,12 @@ export function handleGetAccountInfo(req: Request, res: Response): void {
         .replace('T', ' ')
         .replace('.000Z', '');
 
+    // Advertise the actual socket, not a fixed default or untrusted Host.
+    // Independent mock processes can serve the same account on different ports.
+    const port = String(
+        req.socket?.localPort ?? resolveXtreamMockPortString(process.env)
+    );
+
     res.json({
         user_info: {
             username,
@@ -34,8 +41,8 @@ export function handleGetAccountInfo(req: Request, res: Response): void {
             allowed_output_formats: ['m3u8', 'ts', 'rtmp'],
         },
         server_info: {
-            url: `http://localhost:3211`,
-            port: '3211',
+            url: `http://localhost:${port}`,
+            port,
             https_port: '',
             server_protocol: 'http',
             rtmp_port: '',

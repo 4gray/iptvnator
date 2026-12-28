@@ -1043,8 +1043,10 @@ Compatibility rules:
 3. `auth` values `0`, `'0'`, and `false` mark the response inactive.
 4. `exp_date` values `0`, negative numbers, missing values, or invalid values
    are treated as no expiry.
-5. A past positive `exp_date` marks the account expired even when status is
-   active.
+5. A past positive `exp_date` does not expire an account whose login the
+   panel accepts (status `Active`, or `auth` 1 with no status): panels leave
+   stale dates on accounts they still serve. Only the status `Expired` marks
+   the account expired. Stalker expiry dates stay authoritative.
 
 Status probes try account-info-compatible Xtream variants in this order:
 

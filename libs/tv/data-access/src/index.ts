@@ -8,6 +8,7 @@ import { defaultCatalogCache } from './catalog-store';
 import { XtreamProvider } from './xtream';
 import { StalkerProvider } from './stalker';
 import { M3uProvider } from './m3u';
+export { tvLibraryReadOptimizations } from './library-read-optimizations';
 export * from './storage';
 export * from './player';
 export { ProviderTransport };
@@ -91,7 +92,8 @@ export function createBrowsingProvider(
             new ServerCatalogueLibrary(
                 settings.url,
                 settings.token,
-                settings.instanceId
+                settings.instanceId,
+                settings.access
             )
     );
 }
@@ -138,7 +140,7 @@ export * from './tv-history-store';
 export * from './tv-history-writer';
 
 export { ServerCatalogueLibrary } from './server-catalogue-library';
-export { catalogueArtwork } from './catalogue-artwork';
+export { catalogueArtwork, safeCataloguePoster } from './catalogue-artwork';
 export { checkpointFingerprint } from './playback-journal';
 
 export { libraryFetch } from './native-library-fetch';
@@ -151,3 +153,11 @@ export {
     createFreshStateDatabase,
     freshClientStateDatabase,
 } from './fresh-client-state-db';
+
+export { authorizeTv, TvPairingExpiredError } from './cloudflare-tv-enrollment';
+export {
+    accessFor,
+    libraryCredentialKey,
+    subscribeAccessRenewal,
+    validateAccess,
+} from './cloudflare-access-session';

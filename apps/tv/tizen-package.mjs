@@ -17,6 +17,10 @@ export function stageTizenPackage(workspace) {
     const build = resolve(workspace, 'dist/apps/tv');
     const input = resolve(workspace, tizenInput);
     const app = JSON.parse(readFileSync(build + '/appinfo.json', 'utf8'));
+    if (app.id === 'com.iptvnator.tv.serverclient')
+        throw new Error(
+            'The native server-client storage package requires webOS.'
+        );
     // The staging directory is fixed under this workspace; never mutate the LG input.
     rmSync(input, { recursive: true, force: true });
     cpSync(build, input, {

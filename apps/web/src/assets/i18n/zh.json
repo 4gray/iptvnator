@@ -137,6 +137,10 @@
             "XTREME_IMPORT": "添加 Xtream Codes"
         },
         "PLAYLISTS": {
+            "CONNECT_LIBRARY": "连接到媒体库",
+            "HANDHELD_WELCOME_DESCRIPTION": "从您的家庭服务器获取来源和个人资料。",
+            "LOCAL_SOURCE_ALTERNATIVE": "您也可以仅在此设备上添加来源。",
+            "NO_SOURCES_YET": "尚无来源",
             "SELECT_PLAYLIST": "选择源",
             "UNTITLED_PLAYLIST": "未命名源",
             "PLAYLIST_ACTIONS": "源操作",
@@ -406,6 +410,7 @@
         }
     },
     "SETTINGS": {
+        "ANDROID_SCAN_TV_QR": "扫描电视二维码",
         "PORTAL_CONNECTIONS": "源连接",
         "PORTAL_CONNECTIVITY_GUARD": "暂停向不可用的源发送请求",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "连接连续失败后，暂停新的 Xtream 和 Stalker 请求 30 秒。如果源间歇性不可用，请尝试关闭此选项。保存后生效，无需重启。",
@@ -3037,6 +3042,14 @@
         "REMOTE_TESTING": "正在测试受保护的远程路由…",
         "REMOTE_PROTECTED": "Cloudflare Access 已按预期响应。受保护的端点可以访问；此测试未验证已登录设备的访问权限。",
         "REMOTE_UNVERIFIED": "无法验证受保护的远程路由。请检查隧道和 Access 配置。",
+        "REVOKE_ALL": "撤销所有已配对设备",
+        "REVOKE_ALL_CONFIRM": "是否撤销所有连接模式下的已配对设备，并取消所有待处理邀请？所有设备均需重新配对。您的媒体库和当前服务器配置将保持不变。",
+        "ALL_DEVICES_REVOKED": "所有已配对设备及待处理邀请均已撤销。",
+        "RESET_SETUP": "重置连接设置",
+        "RESET_SETUP_DESCRIPTION": "停止服务器、撤销所有设备的访问权限，并移除保存的连接设置，而不删除媒体库。",
+        "RESET_SETUP_CONFIRM": "是否停止服务器托管，撤销所有已配对设备及邀请，并清除已保存的网络设置、本地访问码、浏览器配对批准密码和连接器令牌？所有设备均需重新配对。来源、个人资料及其 PIN、分类偏好、收藏、观看历史、播放进度、服务器标识和 Cloudflare 账户将予以保留。",
+        "SETUP_RESET": "连接设置已重置。您的媒体库保持不变。",
+        "SETUP_RESET_FAILED": "无法完成连接重置。请检查服务器状态并重试。",
         "MODE": "服务器模式",
         "TUNNEL": "Cloudflare Tunnel",
         "PC_ONLY": "仅限本机",
