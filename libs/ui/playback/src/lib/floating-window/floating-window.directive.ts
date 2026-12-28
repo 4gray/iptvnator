@@ -1,5 +1,8 @@
 import { Directive, input } from '@angular/core';
-import type { FloatingWindowPosition } from './floating-window-position';
+import type {
+    FloatingWindowCorner,
+    FloatingWindowPosition,
+} from './floating-window-position';
 
 /**
  * Moves a floating window: drag anywhere outside its buttons and resize
@@ -24,7 +27,7 @@ export class FloatingWindowMoveDirective {
     });
 }
 
-/** A bottom corner that resizes a floating window by pointer or keyboard. */
+/** A corner that resizes a floating window by pointer or keyboard. */
 @Directive({
     selector: '[appFloatingWindowResize]',
     host: {
@@ -32,8 +35,9 @@ export class FloatingWindowMoveDirective {
         tabindex: '0',
         '[attr.data-floating-window-resize]': 'corner()',
         '[attr.aria-valuemin]': 'position().minimumWidth()',
-        '[attr.aria-valuemax]': 'position().maximumWidth()',
+        '[attr.aria-valuemax]': 'position().resizeLimit(corner())',
         '[attr.aria-valuenow]': 'position().geometry().width',
+        '(click)': '$event.stopPropagation()',
         '(pointerdown)': 'position().down($event, corner())',
         '(pointermove)': 'position().move($event)',
         '(pointerup)': 'position().up($event)',
@@ -43,7 +47,7 @@ export class FloatingWindowMoveDirective {
     },
 })
 export class FloatingWindowResizeDirective {
-    readonly corner = input.required<'left' | 'right'>({
+    readonly corner = input.required<FloatingWindowCorner>({
         alias: 'appFloatingWindowResize',
     });
     readonly position = input.required<FloatingWindowPosition>({

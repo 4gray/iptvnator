@@ -31,6 +31,7 @@ interface WebPlayerPlaybackEventDeps {
     readonly miniPlayer?: MiniPlayerSource;
     /** Defaults to the real one, which needs an injection context. */
     readonly finiteStreams?: Pick<FiniteStreamsService, 'report'>;
+    readonly canMoveToMiniPlayer?: () => boolean;
 }
 
 /** Records and forwards playback events from owned web and Android players. */
@@ -45,7 +46,9 @@ export class WebPlayerPlaybackEvents {
             deps.miniPlayer ??
             createMiniPlayerSource(
                 () => deps.resolvedPlayback().streamUrl,
-                () => deps.recovery.selectedPlayer()
+                () => deps.recovery.selectedPlayer(),
+                deps.canMoveToMiniPlayer,
+                deps.token
             );
     }
 
@@ -110,8 +113,10 @@ export class WebPlayerPlaybackEvents {
     }
 
     private start(): void {
-        const playback = this.deps.playback() ?? this.deps.resolvedPlayback();
-        this.miniPlayer.started(playback);
-        this.deps.started.emit(playback);
+        // Keep the page's original identity for its listeners. The window
+        // must open the working transport, including a recovered URL or kind.
+        const resolved = this.deps.resolvedPlayback();
+        this.miniPlayer.started(resolved);
+        this.deps.started.emit(this.deps.playback() ?? resolved);
     }
 }

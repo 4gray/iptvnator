@@ -51,6 +51,18 @@ export class EmbeddedMpvSessionHandover {
         return this.expected;
     }
 
+    /** Only frame-copy controllers park sessions. A recording is never parked. */
+    hasPlayingSession(streamUrl: string): boolean {
+        for (const entry of this.parked.values()) {
+            if (
+                entry.streamUrl === streamUrl &&
+                entry.snapshot.status === 'playing'
+            )
+                return true;
+        }
+        return false;
+    }
+
     /** Keeps a session without an owner alive for the next player. */
     park(streamUrl: string, snapshot: EmbeddedMpvSession): void {
         const id = snapshot.id;

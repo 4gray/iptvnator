@@ -1104,6 +1104,43 @@ test('macOS builds play a clip with the packaged native-view runtime', () => {
     assert.doesNotMatch(smoke, /continue-on-error/);
 });
 
+test('only stable portable builds embed update information before packaging and generate zsync files afterwards', () => {
+    const linux = buildWorkflowConfig.jobs['build-linux'];
+    assert.equal(
+        linux.env.STABLE_APPIMAGE_UPDATES,
+        "${{ matrix.linux_profile == 'portable' && github.repository == '4gray/iptvnator' && startsWith(github.ref, 'refs/tags/v') }}"
+    );
+    const dependencies = workflowStep('Install Linux system dependencies');
+    assert.match(
+        dependencies,
+        /STABLE_APPIMAGE_UPDATES.*\n\s+extra_packages\+=\(zsync\)/
+    );
+    const prepare = workflowStep('Prepare stable AppImage updates');
+    const generate = workflowStep('Generate AppImage zsync files');
+    for (const step of [prepare, generate]) {
+        assert.ok(step.includes("if: env.STABLE_APPIMAGE_UPDATES == 'true'"));
+    }
+    const order = [
+        'Prepare stable AppImage updates',
+        'Make Electron app',
+        'Verify AppImage payloads and bundled runtime',
+        'Generate AppImage zsync files',
+        'Upload portable-runtime Linux artifacts',
+    ];
+    assert.deepEqual(
+        linux.steps
+            .map(({ name }) => name)
+            .filter((name) => order.includes(name)),
+        order
+    );
+    assert.match(
+        prepare,
+        /appimage-updates\.mjs prepare .*\n.*APPIMAGE_TOOLS_PATH=.*GITHUB_ENV/
+    );
+    assert.match(generate, /appimage-updates\.mjs generate dist\/executables/);
+    assert.doesNotMatch(workflowStep('Publish nightly release'), /\.zsync/);
+});
+
 test('draft release consumes split Linux artifacts and source compliance', () => {
     for (const artifactName of [
         'linux-system-artifacts',
@@ -1127,6 +1164,7 @@ test('draft release consumes split Linux artifacts and source compliance', () =>
     );
     for (const artifactGlob of [
         'dist/executables/*.AppImage',
+        'dist/executables/*.AppImage.zsync',
         'dist/executables/*.snap',
         'dist/executables/**/latest-linux*.yml',
         'dist/executables/**/*.blockmap',
@@ -1145,6 +1183,7 @@ test('draft release consumes split Linux artifacts and source compliance', () =>
         'artifacts/linux-system-artifacts/*.pacman',
         'artifacts/linux-system-artifacts/*.pkg.tar.*',
         'artifacts/linux-portable-artifacts/*.AppImage',
+        'artifacts/linux-portable-artifacts/*.AppImage.zsync',
         'artifacts/linux-portable-artifacts/*.snap',
         'artifacts/linux-flatpak-artifacts/*.flatpak',
         'artifacts/linux-frame-copy-runtime-sources/linux-frame-copy-runtime-sources.tar.xz',
