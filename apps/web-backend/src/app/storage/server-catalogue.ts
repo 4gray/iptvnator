@@ -262,6 +262,20 @@ export class ServerCatalogue {
         if (this.entries.get(slot)?.key !== captured.key) this.discard(slot);
         let entry = this.entries.get(slot),
             stale = false;
+        if (query.cacheOnly && (!entry || Date.now() - entry.at > TTL)) {
+            this.requireGeneration(id, sourceEtag);
+            return {
+                items: [],
+                total: 0,
+                page: query.page,
+                limit: query.limit,
+                categories: [],
+                revision: 0,
+                sourceEtag,
+                lookup: true as const,
+                uncached: true as const,
+            };
+        }
         if (query.refresh || !entry || Date.now() - entry.at > TTL) {
             try {
                 await this.start(slot, id, captured, query, sourceEtag);

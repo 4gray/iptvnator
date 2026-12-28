@@ -1,6 +1,7 @@
 import { librarySource } from './library-sources';
 import {
     XTREAM_CATALOGUE_CAPABILITY,
+    XTREAM_CATALOGUE_WARM_ARTWORK_CAPABILITY,
     type XtreamCatalogueQuery,
     type Playlist,
 } from '@iptvnator/shared/interfaces';
@@ -59,6 +60,9 @@ export class ServerCatalogueLibrary extends ServerLibrary {
                 capabilities.includes('xtream-catalogue-fenced-v1'),
         };
     }
+    supportsWarmArtwork(signal: AbortSignal) {
+        return this.supports(XTREAM_CATALOGUE_WARM_ARTWORK_CAPABILITY, signal);
+    }
     supportsCatalogue(signal: AbortSignal) {
         return this.supports(XTREAM_CATALOGUE_CAPABILITY, signal);
     }
@@ -92,7 +96,7 @@ export class ServerCatalogueLibrary extends ServerLibrary {
             if (key !== 'refresh' || value)
                 params.set(
                     key,
-                    key === 'refresh'
+                    key === 'refresh' || key === 'cacheOnly'
                         ? '1'
                         : key === 'ids'
                           ? JSON.stringify(value)

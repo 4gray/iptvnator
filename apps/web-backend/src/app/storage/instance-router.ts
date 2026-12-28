@@ -6,6 +6,7 @@ import {
     SERVER_STORAGE_API_VERSION,
     SOURCE_SYNC_CAPABILITY,
     XTREAM_CATALOGUE_CAPABILITY,
+    XTREAM_CATALOGUE_WARM_ARTWORK_CAPABILITY,
     type ServerInstanceInfo,
     type ServerStorageStatusResponse,
 } from '@iptvnator/shared/interfaces';
@@ -41,7 +42,10 @@ export function createInstanceRouter(deps: {
                               ? [XTREAM_CATALOGUE_CAPABILITY]
                               : []),
                           ...(deps.catalogueFenced
-                              ? [XTREAM_CATALOGUE_FENCED_CAPABILITY]
+                              ? [
+                                    XTREAM_CATALOGUE_FENCED_CAPABILITY,
+                                    XTREAM_CATALOGUE_WARM_ARTWORK_CAPABILITY,
+                                ]
                               : []),
                           ...(deps.linkedMeta
                               ? [LINKED_PROVIDER_META_CAPABILITY]

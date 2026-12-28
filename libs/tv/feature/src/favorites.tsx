@@ -2,7 +2,7 @@ import {
     useCatalogueArtwork,
     type CatalogueArtworkCache,
 } from './use-catalogue-artwork';
-import { useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import { storedMediaPoster } from '@iptvnator/tv/data-access';
 import {
     Empty,
@@ -95,7 +95,24 @@ export function Favorites({
     artworkCache: CatalogueArtworkCache;
 }) {
     const kind = tv.route.kind;
-    const items = favoritesFor(tv, kind);
+    const all = tv.favoriteItems();
+    const grouped = useMemo(() => {
+        const result: Record<'movie' | 'series' | 'live', Media[]> = {
+            movie: [],
+            series: [],
+            live: [],
+        };
+        for (const item of all) {
+            if (
+                tv.data.favoriteScope !== 'all' &&
+                item.sourceId !== tv.data.activeId
+            )
+                continue;
+            result[item.kind === 'episode' ? 'series' : item.kind].push(item);
+        }
+        return result;
+    }, [all, tv.data.favoriteScope, tv.data.activeId]);
+    const items = grouped[kind === 'episode' ? 'series' : kind];
     const windowKey = `${tv.data.favoriteScope === 'current' ? tv.data.activeId : 'all'}:${kind}`;
     const [range, setRange] = useState({ key: '', start: 0, end: 0 });
     const anchor = Math.max(
@@ -106,7 +123,7 @@ export function Favorites({
         range.key === windowKey
             ? items.slice(range.start, range.end)
             : items.slice(anchor, anchor + 60);
-    const parents = [...tv.home, ...tv.favoriteItems()];
+    const parents = [...tv.home, ...all];
     const target = (item: Media) => seriesForEpisode(item, parents) ?? item;
     const artwork = useCatalogueArtwork(tv, visible.map(target), artworkCache);
     return (
@@ -116,16 +133,14 @@ export function Favorites({
                     <button
                         data-focus={`favorites:${value}`}
                         aria-pressed={kind === value}
-                        disabled={
-                            kind !== value && !favoritesFor(tv, value).length
-                        }
+                        disabled={kind !== value && !grouped[value].length}
                         onClick={() => {
                             actions.leave();
                             tv.setRoute({ ...tv.route, kind: value, page: 0 });
                             document.querySelector('main')?.scrollTo(0, 0);
                         }}
                     >
-                        {label} <span>{favoritesFor(tv, value).length}</span>
+                        {label} <span>{grouped[value].length}</span>
                     </button>
                 ))}
             </div>
@@ -167,7 +182,11 @@ export function Favorites({
                     />
                 )}
             />
-            {!items.length ? (
+            {!items.length && tv.favoritesSync.busy ? (
+                <Empty>
+                    <p role="status">Loading favorites…</p>
+                </Empty>
+            ) : !items.length ? (
                 <Empty>
                     {tv.data.favoriteScope === 'current' ? (
                         <>

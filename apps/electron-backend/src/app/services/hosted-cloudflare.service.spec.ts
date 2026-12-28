@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { createServer } from 'node:http';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -147,16 +148,16 @@ describe('hosted Cloudflare connector', () => {
         try {
             expect(await invoke({ start: true, token })).toMatchObject({
                 state: 'running',
-                ready: false,
+                ready: null,
             });
             stderr.emit(
                 'data',
                 'Starting metrics server on 0.0.0.0:1234/metrics\n'
             );
-            expect(await invoke('status')).toMatchObject({ ready: false });
+            expect(await invoke('status')).toMatchObject({ ready: null });
             expect(probe).not.toHaveBeenCalled();
             stderr.emit('data', 'Starting metrics server on 127.0.0.');
-            stderr.emit('data', '1:20242/metrics\n');
+            stderr.emit('data', '1:20242/metrics\n' + 'x'.repeat(6000));
             probe.mockResolvedValueOnce(new Response(null, { status: 503 }));
             expect(await invoke('status')).toMatchObject({ ready: false });
             probe.mockResolvedValueOnce(new Response(null, { status: 200 }));
@@ -178,6 +179,84 @@ describe('hosted Cloudflare connector', () => {
         }
     });
 
+    it.each(['text', 'json'])(
+        'probes the exact owned %s announcement over real loopback HTTP',
+        async (format) => {
+            let responseStatus = 200;
+            let requests = 0;
+            const server = createServer((request, response) => {
+                expect(request.url).toBe('/ready');
+                requests++;
+                response.writeHead(responseStatus).end();
+            });
+            await new Promise<void>((resolve) =>
+                server.listen(0, '127.0.0.1', resolve)
+            );
+            const port = (server.address() as { port: number }).port;
+            const stderr = new EventEmitter();
+            const processChild = Object.assign(new EventEmitter(), {
+                kill: jest.fn(),
+                stderr,
+            });
+            jest.mocked(spawn).mockImplementationOnce(() => {
+                queueMicrotask(() => processChild.emit('spawn'));
+                return processChild as never;
+            });
+            try {
+                await invoke({ start: true, token });
+                stderr.emit(
+                    'data',
+                    'Starting metrics server on 127.0.0.1:65536/metrics\n'
+                );
+                stderr.emit(
+                    'data',
+                    'Starting metrics server on 127.0.0.1:0/metrics\n'
+                );
+                stderr.emit(
+                    'data',
+                    'Starting metrics server on 127.0.0.1:1234/metrics/other\n'
+                );
+                stderr.emit(
+                    'data',
+                    'Starting metrics server on 0.0.0.0:1234/metrics\n'
+                );
+                stderr.emit(
+                    'data',
+                    JSON.stringify({
+                        other: `Starting metrics server on 127.0.0.1:${port}/metrics`,
+                    }) + '\n'
+                );
+                expect(await invoke('status')).toMatchObject({ ready: null });
+                expect(requests).toBe(0);
+                const message = `Starting metrics server on 127.0.0.1:${port}/metrics`;
+                const line =
+                    format === 'json'
+                        ? JSON.stringify({ level: 'info', message })
+                        : '2026-12-24T22:00:00Z INF ' + message;
+                stderr.emit(
+                    'data',
+                    'x'.repeat(6000) + '\n' + line.slice(0, 20)
+                );
+                stderr.emit('data', line.slice(20) + '\n' + 'y'.repeat(6000));
+                expect(await invoke('status')).toMatchObject({ ready: true });
+                responseStatus = 503;
+                expect(await invoke('status')).toMatchObject({ ready: false });
+                expect(requests).toBe(2);
+                processChild.emit('exit', 1);
+                stderr.emit('data', line + '\n');
+                expect(await invoke('status')).toMatchObject({
+                    state: 'error',
+                    ready: false,
+                });
+                expect(requests).toBe(2);
+            } finally {
+                processChild.emit('exit', 0);
+                await new Promise<void>((resolve) =>
+                    server.close(() => resolve())
+                );
+            }
+        }
+    );
     it('retries an exited connector with the saved token without stopping the server', async () => {
         const first = Object.assign(new EventEmitter(), { kill: jest.fn() });
         const second = Object.assign(new EventEmitter(), { kill: jest.fn() });
@@ -196,7 +275,7 @@ describe('hosted Cloudflare connector', () => {
         expect(await invoke({ start: true })).toMatchObject({
             state: 'running',
             savedToken: true,
-            ready: false,
+            ready: null,
         });
         expect(jest.mocked(spawn).mock.calls[1][2]?.env).toMatchObject({
             TUNNEL_TOKEN: token,

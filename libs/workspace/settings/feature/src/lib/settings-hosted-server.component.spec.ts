@@ -718,6 +718,16 @@ describe('hosted server settings', () => {
             state: 'running',
             savedToken: true,
             secureStorage: true,
+            ready: null,
+        });
+        fixture.detectChanges();
+        expect(pair.disabled).toBe(true);
+        expect(component.connectorState()).toBe('starting');
+        expect(devices).not.toHaveBeenCalled();
+        component.connector.set({
+            state: 'running',
+            savedToken: true,
+            secureStorage: true,
             ready: false,
         });
         fixture.detectChanges();
