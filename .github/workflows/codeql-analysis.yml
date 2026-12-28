@@ -43,6 +43,12 @@ jobs:
     name: Analyze
     runs-on: ubuntu-latest
 
+    # Default-branch-only scans have no pull-request overlay consumer. Keep the
+    # complete conventional scan and avoid exporting a new ~900 MB base on each
+    # master update. Non-master manual scans retain CodeQL's automatic mode.
+    env:
+      CODEQL_OVERLAY_DATABASE_MODE: ${{ github.ref == 'refs/heads/master' && 'none' || '' }}
+
     strategy:
       fail-fast: false
       matrix:
@@ -65,6 +71,8 @@ jobs:
         # Excludes the localhost dev/E2E mock servers from analysis; see the
         # config file for why.
         config-file: ./.github/codeql/codeql-config.yml
+        # Preserve the existing no-TRAP-cache policy on master when overlay is off.
+        trap-caching: ${{ github.ref == 'refs/heads/master' && 'false' || '' }}
         # If you wish to specify custom queries, you can do so here or in a config file.
         # By default, queries listed here will override any specified in a config file.
         # Prefix the list here with "+" to use these queries and those in the config file.
