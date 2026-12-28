@@ -363,11 +363,13 @@ export function registerHostedServerEvents(
         )
             throw new Error('Invalid hosted server request');
     };
-    registerHostedCloudflareSetup(
+    const setup = registerHostedCloudflareSetup(
         checkSender,
         () => state.state === 'stopped' || state.state === 'error',
         (configuration, token) =>
             run(async () => {
+                if (setup.isResetting())
+                    throw new Error('Hosted setup reset in progress');
                 if (
                     child ||
                     (state.state !== 'stopped' && state.state !== 'error')
@@ -401,6 +403,8 @@ export function registerHostedServerEvents(
         stop: shutdownWorker,
         start,
         run,
+        resetSetup: setup.reset,
+        isResetting: setup.isResetting,
     });
     handleBridgeInvoke(ipcMain, 'hostedServerAccessCode', (event) => {
         checkSender(event);

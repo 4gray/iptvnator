@@ -69,6 +69,30 @@ public final class HostedServerDiscoveryTest {
             if (!"access".equals(HostedServerDiscovery.classify(access, saved))) throw new AssertionError("Access challenge");
             Response unrelated = access.newBuilder().header("WWW-Authenticate", "Basic realm=\"other\"").build();
             if (!"unknown".equals(HostedServerDiscovery.classify(unrelated, saved))) throw new AssertionError("Unrelated challenge");
+            if (HostedServerDiscovery.manualPairingRoute(access) != HostedServerDiscovery.PairingRoute.ACCESS_QR)
+                throw new AssertionError("Primary Pair did not offer QR on Access metadata");
+            Response redirect = access.newBuilder().code(302).header("Location",
+                "https://team.cloudflareaccess.com/cdn-cgi/access/login/library.example.test").build();
+            if (HostedServerDiscovery.manualPairingRoute(redirect) != HostedServerDiscovery.PairingRoute.ACCESS_QR)
+                throw new AssertionError("Trusted Access redirect did not offer QR");
+            Response unrelatedRedirect = redirect.newBuilder().header("Location", "https://unrelated.example/login").build();
+            if (HostedServerDiscovery.manualPairingRoute(unrelatedRedirect) != HostedServerDiscovery.PairingRoute.INCOMPATIBLE)
+                throw new AssertionError("Unknown redirect incorrectly allowed pairing");
+            String advertised = INFO.replace("\"none\"", "\"token\"").replace("\"sources-v1\"", "\"sources-v1\",\"cloudflare-device-v1\"");
+            Response cloudflare = access.newBuilder().code(200).removeHeader("WWW-Authenticate")
+                .body(okhttp3.ResponseBody.create(advertised, okhttp3.MediaType.get("application/json"))).build();
+            try (Response closed = cloudflare) {
+                if (HostedServerDiscovery.manualPairingRoute(closed) != HostedServerDiscovery.PairingRoute.ACCESS_QR)
+                    throw new AssertionError("Cloudflare device capability did not offer QR");
+            }
+            status.set(200);
+            payload.set(INFO.replace("\"none\"", "\"token\"").replace("\"sources-v1\"", "\"sources-v1\",\"browser-pairing-v1\""));
+            try (Response lan = HostedServerDiscovery.instanceRequest(root).execute()) {
+                if (HostedServerDiscovery.manualPairingRoute(lan) != HostedServerDiscovery.PairingRoute.ORDINARY)
+                    throw new AssertionError("LAN manual pairing changed");
+            }
+            if (HostedServerDiscovery.manualPairingRoute(unrelated) != HostedServerDiscovery.PairingRoute.AUTH_REQUIRED)
+                throw new AssertionError("Unsupported authentication should not start pairing");
         } finally { server.stop(0); }
         System.out.println("Hosted server discovery checks passed");
     }

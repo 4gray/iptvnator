@@ -8,6 +8,8 @@ import { SettingsHostedDevicesComponent } from './settings-hosted-devices.compon
 
 describe('hosted device settings', () => {
     const originalElectron = window.electron;
+    const shellWindow = window as Window & { __tvShell?: unknown };
+    const originalShell = shellWindow.__tvShell;
     const control = vi.fn();
     const copy = vi.fn(() => true);
     const confirm = vi.fn();
@@ -54,7 +56,7 @@ describe('hosted device settings', () => {
                     };
                 if (action === 'approve')
                     snapshot = { pending: [], devices: [device] };
-                if (action === 'revoke')
+                if (action === 'revoke' || action === 'revoke-all')
                     snapshot = { pending: [], devices: [] };
                 if (action === 'set-device-approval') {
                     snapshot = {
@@ -93,7 +95,53 @@ describe('hosted device settings', () => {
     afterEach(() => {
         fixture.destroy();
         window.electron = originalElectron;
+        shellWindow.__tvShell = originalShell;
         vi.useRealTimers();
+    });
+
+    it('requires destructive confirmation and clears the visible invite and device list after bulk revoke', async () => {
+        snapshot = { pending: [], devices: [device] };
+        clickButton('[data-test-id="hosted-device-pair"]');
+        await vi.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        clickButton('[data-test-id="hosted-devices-revoke-all"]');
+        expect(control).not.toHaveBeenCalledWith({ action: 'revoke-all' });
+        expect(confirm.mock.lastCall?.[0]).toMatchObject({
+            tone: 'destructive',
+            message: 'HOSTED_SERVER.REVOKE_ALL_CONFIRM',
+        });
+        confirm.mock.lastCall![0].onConfirm();
+        await vi.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        expect(control).toHaveBeenCalledWith({ action: 'revoke-all' });
+        expect(root.querySelector('qrcode')).toBeNull();
+        expect(root.textContent).toContain('HOSTED_SERVER.ALL_DEVICES_REVOKED');
+        expect(root.textContent).not.toContain(device.name);
+    });
+
+    it('offers a separate incoming TV scanner without generating an outgoing invite', () => {
+        const scanLibraryQr = vi.fn();
+        shellWindow.__tvShell = {
+            handheld: true,
+            openDeviceSettings: vi.fn(),
+            openExternal: vi.fn(),
+            libraryConnection: () => ({ canScanQr: true }),
+            scanLibraryQr,
+            disconnectLibrary: vi.fn(),
+            pairLibrary: vi.fn(),
+            connectLibrary: vi.fn(),
+        };
+        fixture.destroy();
+        fixture = TestBed.createComponent(SettingsHostedDevicesComponent);
+        fixture.componentRef.setInput('lanAvailable', true);
+        fixture.detectChanges();
+        root = fixture.nativeElement;
+        clickButton('[data-test-id="hosted-device-scan-tv"]');
+        expect(scanLibraryQr).toHaveBeenCalledTimes(1);
+        expect(control).not.toHaveBeenCalled();
+        expect(
+            root.querySelector('[data-test-id="hosted-device-pair"]')
+        ).not.toBeNull();
     });
 
     it('shows a single-use QR, allows copying it, and requires approval and revocation actions', async () => {

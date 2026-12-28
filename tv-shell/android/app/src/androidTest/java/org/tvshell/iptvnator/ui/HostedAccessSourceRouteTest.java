@@ -122,6 +122,24 @@ public class HostedAccessSourceRouteTest extends TestCase {
             assertEquals(ORIGIN + "/api/v1/app-state/layout", request("app-state/layout", method).toString());
     }
 
+    public void testPairedProfileRequestsKeepExactLibraryIdentity() throws Exception {
+        String profile = "11111111-2222-3333-4444-555555555555";
+        for (String[] route : new String[][]{{"profiles", "GET"}, {"profiles", "PATCH"},
+                {"profiles", "POST"}, {"profiles/order", "PUT"},
+                {"profiles/" + profile, "PATCH"}, {"profiles/default", "PATCH"},
+                {"profiles/" + profile, "DELETE"}, {"profiles/" + profile + "/unlock", "POST"}}) {
+            JSONObject input = new JSONObject().put("path", "/api/v1/" + route[0]).put("method", route[1]);
+            Request request = session.call(input, "example-token", EMPTY).request();
+            assertEquals(ORIGIN + "/api/v1/" + route[0], request.url().toString());
+            assertEquals(route[1], request.method());
+            assertEquals("example-library", request.header("X-IPTVnator-Instance-Id"));
+        }
+        assertUnlisted("profiles", "DELETE");
+        assertUnlisted("profiles/" + profile + "/unlock", "GET");
+        assertUnlisted("profiles/family%2Fnews", "PATCH");
+        assertUnlisted("profiles/../sources", "GET");
+    }
+
     private HttpUrl request(String path, String method) throws Exception {
         JSONObject input = new JSONObject().put("path", "/api/v1/" + path).put("method", method);
         return session.call(input, "example-token", EMPTY).request().url();
