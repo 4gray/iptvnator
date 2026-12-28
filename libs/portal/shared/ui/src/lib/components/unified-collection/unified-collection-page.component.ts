@@ -194,10 +194,11 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         scope: this.effectiveScope,
         playlistId: this.playlistId,
         portalType: this.portalType,
-        loaded: this.data.loadedRequest,
-        items: this.allItems,
+        mode: this.mode,
+        search: this.workspaceSearchTerm,
     });
     readonly scopedItems = this.requests.scopedItems;
+    readonly otherFavorites = this.requests.otherFavorites;
     private readonly scrollState = createCollectionScrollState(
         this.hostElement
     );
@@ -216,7 +217,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     protected readonly labels = createCollectionModeLabels(this.mode);
     readonly title = this.labels.title;
     readonly clearButtonTooltipKey = this.labels.clearTooltipKey;
-    readonly emptyStateIcon = this.labels.emptyStateIcon;
     readonly emptyStateTitleKey = this.labels.emptyStateTitleKey;
     readonly emptyStateBodyKey = this.labels.emptyStateBodyKey;
     /**

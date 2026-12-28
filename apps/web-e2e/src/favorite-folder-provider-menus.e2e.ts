@@ -108,19 +108,19 @@ for (const provider of providers) {
             name: 'All sources',
             exact: true,
         });
-        await expect(allPlaylists).toBeVisible();
+        const heart = empty.locator('img[src$="/mascot/favorites.webp"]');
+        await expect(heart).toBeVisible();
+        await expect(allPlaylists).toHaveCount(0);
         await page.locator('.collection-sidebar-toggle').press('Enter');
         const restore = page.locator('.collection-sidebar-toggle');
         await expect(restore).toHaveAccessibleName('Show channels list');
-        await expect(allPlaylists).toBeVisible();
+        await expect(heart).toBeVisible();
         await restore.press('Enter');
 
         const desktopViewport = page.viewportSize();
         await page.setViewportSize({ width: 600, height: 360 });
-        await empty.hover();
-        await page.mouse.wheel(0, 600);
-        await expect(allPlaylists).toBeInViewport({ ratio: 1 });
-        await allPlaylists.click();
+        await expect(empty.getByRole('heading')).toBeVisible();
+        await page.locator('.scope-toggle [value="all"] button').click();
         await expect(empty).toBeHidden();
         await page.locator('.scope-toggle [value="playlist"] button').click();
         await expect(empty).toBeVisible();

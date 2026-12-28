@@ -2811,7 +2811,7 @@
             "NO_ITEMS_BODY": "Tap the heart icon on any channel, movie, or series to save it here.",
             "EMPTY_PLATE": "Favorites: 0",
             "PLAYLIST_EMPTY_TITLE": "No favorites in this source",
-            "PLAYLIST_EMPTY_BODY": "Your other sources may have some. Switch to All sources to see them.",
+            "PLAYLIST_EMPTY_BODY": "You have favorites in other sources. Switch to All sources to see them.",
             "UNKNOWN_CHANNEL": "Unknown",
             "ITEM_ACTIONS": "More actions for {{name}}",
             "EXPORT_M3U": "Export as M3U playlist",

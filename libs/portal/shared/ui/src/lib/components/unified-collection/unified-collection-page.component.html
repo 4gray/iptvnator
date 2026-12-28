@@ -93,17 +93,23 @@
         !hasLive() &&
         !hasMovies() &&
         !hasSeries();
-    <!-- "This playlist" can be empty while other sources hold items: say so
-         and offer the wider scope, instead of the "nothing saved yet" copy. -->
     <ng-template #scopeEmptyState>
+        @let favorites = mode() === 'favorites';
+        @let offerAll = !favorites || otherFavorites();
         <app-state-view
             class="collection-scope-empty"
             data-test-id="collection-playlist-scope-empty"
             data-scope-focus-origin
-            [icon]="emptyStateIcon()"
+            [mascot]="favorites ? 'favorites' : null"
+            [icon]="labels.emptyStateIcon()"
             [heading]="labels.playlistEmptyTitleKey() | translate"
-            [description]="labels.playlistEmptyBodyKey() | translate"
-            [actionLabel]="'PORTALS.ALL_PLAYLISTS' | translate"
+            [description]="
+                (offerAll ? labels.playlistEmptyBodyKey() : emptyStateBodyKey())
+                    | translate
+            "
+            [actionLabel]="
+                offerAll ? ('PORTALS.ALL_PLAYLISTS' | translate) : null
+            "
             actionIcon="public"
             (action)="onScopeChange('all')"
         />

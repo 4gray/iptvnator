@@ -1,6 +1,7 @@
 import {
     computed,
     effect,
+    resource,
     inject,
     Signal,
     untracked,
@@ -16,6 +17,7 @@ import {
     CollectionLoadRequest,
     CollectionMode,
     UnifiedCollectionDataService,
+    UnifiedFavoritesDataService,
 } from '@iptvnator/portal/shared/data-access';
 import {
     CollectionScope,
@@ -107,27 +109,72 @@ export function createCollectionRequests(options: {
     scope: Signal<CollectionScope>;
     playlistId: Signal<string | undefined>;
     portalType: Signal<string | undefined>;
-    loaded: Signal<CollectionLoadRequest | null>;
-    items: Signal<UnifiedCollectionItem[]>;
+    mode: Signal<CollectionMode>;
+    search: Signal<string>;
 }) {
+    const data = inject(UnifiedCollectionDataService);
     const requested = computed<CollectionLoadRequest>(() => ({
         scope: options.scope(),
         playlistId: options.playlistId(),
         portalType: options.portalType(),
     }));
     // Clear and drag reorder still target the visible rows while a new scope loads.
-    const mutation = computed(() => options.loaded() ?? requested());
+    const mutation = computed(() => data.loadedRequest() ?? requested());
     const scopedItems = computed(() => {
-        const loaded = options.loaded();
+        const loaded = data.loadedRequest();
         const { scope, playlistId, portalType } = requested();
         return loaded?.scope === scope &&
             (scope === 'all' ||
                 (loaded.playlistId === playlistId &&
                     loaded.portalType === portalType))
-            ? options.items()
+            ? data.allItems()
             : EMPTY_ITEMS;
     });
-    return { requested, mutation, scopedItems };
+    const otherFavorites = createOtherFavoritesHint(
+        options.mode,
+        requested,
+        options.search
+    );
+    return { requested, mutation, scopedItems, otherFavorites };
+}
+
+/** Check the actual All sources result without replacing the visible collection. */
+function createOtherFavoritesHint(
+    mode: Signal<CollectionMode>,
+    request: Signal<CollectionLoadRequest>,
+    search: Signal<string>
+) {
+    const data = inject(UnifiedCollectionDataService);
+    const favorites = inject(UnifiedFavoritesDataService);
+    const sources = inject(Store).selectSignal(selectAllPlaylistsMeta);
+    const hint = resource({
+        params: () => {
+            const { scope, playlistId } = request();
+            const loaded = data.loadedRequest();
+            if (
+                mode() !== 'favorites' ||
+                scope !== 'playlist' ||
+                !playlistId ||
+                loaded?.scope !== 'playlist' ||
+                loaded.playlistId !== playlistId ||
+                search() ||
+                data.isLoading() ||
+                data.allItems().length ||
+                !sources().some(
+                    (source) => source._id && source._id !== playlistId
+                )
+            ) {
+                return undefined;
+            }
+            // A new load or profile invalidates any pending result.
+            return loaded;
+        },
+        loader: async ({ params }) => {
+            const items = await favorites.getFavorites('all');
+            return items.some((item) => item.playlistId !== params.playlistId);
+        },
+    });
+    return computed(() => hint.hasValue() && hint.value());
 }
 
 export function setupCollectionProfileSwitch(options: {
