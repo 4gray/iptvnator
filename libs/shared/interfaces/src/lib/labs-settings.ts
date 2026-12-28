@@ -34,8 +34,6 @@ export interface LabsSettings {
     sports: boolean;
     /** For you: what to watch next, built from the watch history. */
     forYou: boolean;
-    /** Mini player: playback continues in a small window on other pages. */
-    miniPlayer: boolean;
     /** Stalker catalog copy: movies and series of a portal kept on disk. */
     stalkerCatalog: boolean;
     /** Xtream catch-up in the browser and self-hosted web version. */
@@ -250,20 +248,6 @@ const FOR_YOU_LAB: LabDefinition = {
 };
 
 /**
- * Mini player: leaving a page with a playing channel, movie or episode
- * collapses the player into a floating window owned by the workspace shell
- * (`MiniPlayerService`, docs/architecture/mini-player.md).
- */
-const MINI_PLAYER_LAB: LabDefinition = {
-    id: 'miniPlayer',
-    icon: 'picture_in_picture_alt',
-    titleKey: 'SETTINGS.LABS.MINI_PLAYER',
-    descriptionKey: 'SETTINGS.LABS.MINI_PLAYER_DESCRIPTION',
-    requirements: [],
-    searchKeywords: ['mini player', 'floating', 'picture in picture', 'pip'],
-};
-
-/**
  * Local copy of Stalker catalogs: a sync button on Stalker sources saves a
  * portal's movies and series in the desktop database, and search, similar
  * titles and the stream picker read it
@@ -321,7 +305,6 @@ export const LAB_DEFINITIONS: readonly LabDefinition[] = [
     EXPLORE_LAB,
     SPORTS_LAB,
     FOR_YOU_LAB,
-    MINI_PLAYER_LAB,
     STALKER_CATALOG_LAB,
     WEB_CATCHUP_LAB,
 ];

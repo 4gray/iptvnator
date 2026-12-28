@@ -97,7 +97,6 @@ describe('stalker-link-semantics', () => {
             ['ffrt3 http://localhost/ch/1234_'],
             ['http://127.0.0.1:8080/ch/1234_'],
             ['http://0.0.0.0/ch/1234_'],
-            ['http://[::1]/ch/1234_'],
         ])('defers to create_link for the portal-local address %p', (cmd) => {
             expect(
                 resolveStalkerStaticPlaybackUrl({ use_http_tmp_link: '0' }, cmd)

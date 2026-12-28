@@ -6,9 +6,9 @@ export interface ScenarioConfig {
     itemsPerCategory: number;
     seasonsPerSeries: number;
     episodesPerSeason: number;
-    /** 'Active' | 'Disabled' — mirrors real Xtream user status values.
-     *  Expired accounts still have status 'Active' but exp_date is in the past. */
-    accountStatus: 'Active' | 'Disabled';
+    /** Mirrors real Xtream user status values. A panel can also leave a past
+     *  exp_date on an 'Active' account it still serves; that is not an expiry. */
+    accountStatus: 'Active' | 'Disabled' | 'Expired';
     /** ISO date string for subscription expiry */
     expiryDate: string;
     /** Optional deterministic EPG fixture profile for scenario-specific tests. */
@@ -319,7 +319,7 @@ const SCENARIOS: Record<string, ScenarioConfig> = {
         itemsPerCategory: 10,
         seasonsPerSeries: 2,
         episodesPerSeason: 5,
-        accountStatus: 'Active', // Active but exp_date is in the past → service treats as expired
+        accountStatus: 'Expired',
         expiryDate: '2020-01-01',
     },
     'inactive:inactive': {

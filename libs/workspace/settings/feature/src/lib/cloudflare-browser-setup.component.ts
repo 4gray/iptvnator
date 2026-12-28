@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    computed,
     DestroyRef,
     inject,
     output,
@@ -14,11 +15,10 @@ import {
 } from '@iptvnator/ui/components/form-field';
 import type {
     CloudflareSetupCommand,
-    CloudflareSetupIssue,
-    CloudflareSetupPhase,
     CloudflareSetupResult,
     HostedServerStatus,
 } from '@iptvnator/shared/interfaces';
+import { issueText, phaseLabel } from './cloudflare-setup-labels';
 
 @Component({
     selector: 'app-cloudflare-browser-setup',
@@ -129,16 +129,21 @@ import type {
                 }
             }
             @if (current.stage === 'routes') {
-                <p>{{ 'HOSTED_SERVER.BROWSER_ROUTE' | translate }}</p>
+                @if (current.routes.length) {
+                    <p>{{ 'HOSTED_SERVER.BROWSER_ROUTE' | translate }}</p>
+                }
                 @if (current.issue) {
                     <p role="alert">
                         {{ issueText(current.issue) | translate }}
                     </p>
                 }
                 @for (route of current.routes; track route.origin) {
+                    @let files = tlsFiles()[route.origin];
                     <div>
                         <strong>{{ route.origin }}</strong> ({{ route.team }})
-                        @if (route.tlsHostname && current.tlsError) {
+                        @if (
+                            route.tlsHostname && failedOrigin() === route.origin
+                        ) {
                             <p>
                                 {{
                                     'HOSTED_SERVER.BROWSER_TLS_ORIGIN'
@@ -153,9 +158,11 @@ import type {
                             >
                                 <input
                                     appFieldControl
-                                    [value]="certificatePath()"
+                                    [value]="files?.certificatePath ?? ''"
                                     (input)="
-                                        certificatePath.set(
+                                        setPath(
+                                            route.origin,
+                                            'certificatePath',
                                             $any($event.target).value
                                         )
                                     "
@@ -166,14 +173,16 @@ import type {
                             >
                                 <input
                                     appFieldControl
-                                    [value]="keyPath()"
+                                    [value]="files?.keyPath ?? ''"
                                     (input)="
-                                        keyPath.set($any($event.target).value)
+                                        setPath(
+                                            route.origin,
+                                            'keyPath',
+                                            $any($event.target).value
+                                        )
                                     "
                                 />
                             </app-field>
-                        }
-                        @if (current.tlsError) {
                             <p role="alert">
                                 {{
                                     'HOSTED_SERVER.BROWSER_TLS_INVALID'
@@ -188,13 +197,7 @@ import type {
                                 send({
                                     action: 'connect',
                                     origin: route.origin,
-                                    ...(route.tlsHostname
-                                        ? {
-                                              certificatePath:
-                                                  certificatePath(),
-                                              keyPath: keyPath(),
-                                          }
-                                        : {}),
+                                    ...(route.tlsHostname ? files : {}),
                                 })
                             "
                         >
@@ -205,9 +208,11 @@ import type {
                         </button>
                     </div>
                 } @empty {
-                    <p role="alert">
-                        {{ 'HOSTED_SERVER.BROWSER_NO_MATCH' | translate }}
-                    </p>
+                    @if (!current.issue) {
+                        <p role="alert">
+                            {{ 'HOSTED_SERVER.BROWSER_NO_MATCH' | translate }}
+                        </p>
+                    }
                 }
             }
             @if (
@@ -222,7 +227,14 @@ import type {
                     </button>
                 }
                 <button mat-button type="button" (click)="cancel()">
-                    {{ 'CANCEL' | translate }}
+                    {{
+                        (current.stage === 'routes' &&
+                        current.issue === 'route-changed' &&
+                        !canGoBack()
+                            ? 'HOSTED_SERVER.BROWSER_BACK'
+                            : 'CANCEL'
+                        ) | translate
+                    }}
                 </button>
             }
         </section>
@@ -250,8 +262,28 @@ import type {
 export class CloudflareBrowserSetupComponent {
     private previous: CloudflareSetupResult[] = [];
     readonly state = signal<CloudflareSetupResult>({ stage: 'busy' });
-    readonly certificatePath = signal('');
-    readonly keyPath = signal('');
+    private attemptedOrigin?: string;
+    protected readonly tlsFiles = signal<
+        Partial<Record<string, { certificatePath?: string; keyPath?: string }>>
+    >({});
+    protected readonly failedOrigin = computed(() => {
+        const current = this.state();
+        if (current.stage !== 'routes' || !current.tlsError) return;
+        if (this.attemptedOrigin) return this.attemptedOrigin;
+        // A remounted wizard only knows the failing origin if it is unique.
+        const tls = current.routes.filter((route) => route.tlsHostname);
+        return tls.length === 1 ? tls[0].origin : undefined;
+    });
+    protected setPath(
+        origin: string,
+        key: 'certificatePath' | 'keyPath',
+        value: string
+    ): void {
+        this.tlsFiles.update((files) => ({
+            ...files,
+            [origin]: { ...files[origin], [key]: value },
+        }));
+    }
     stepNumber(): number | undefined {
         const stage = this.state().stage;
         if (stage === 'busy') return undefined;
@@ -269,40 +301,9 @@ export class CloudflareBrowserSetupComponent {
             ? 'HOSTED_SERVER.BROWSER_WAITING'
             : 'HOSTED_SERVER.BROWSER_SIGNIN';
     }
-    issueText(issue: CloudflareSetupIssue): string {
-        return {
-            interrupted: 'HOSTED_SERVER.BROWSER_ISSUE_INTERRUPTED',
-            'route-check': 'HOSTED_SERVER.BROWSER_ISSUE_ROUTE_CHECK',
-            'route-changed': 'HOSTED_SERVER.BROWSER_ISSUE_ROUTE_CHANGED',
-            'token-permission': 'HOSTED_SERVER.BROWSER_ISSUE_TOKEN_PERMISSION',
-            'token-timeout': 'HOSTED_SERVER.BROWSER_ISSUE_TOKEN_TIMEOUT',
-            'token-command': 'HOSTED_SERVER.BROWSER_ISSUE_TOKEN_COMMAND',
-            'token-response': 'HOSTED_SERVER.BROWSER_ISSUE_TOKEN_RESPONSE',
-            'session-cleanup': 'HOSTED_SERVER.BROWSER_ISSUE_SESSION_CLEANUP',
-            'session-profile-delete':
-                'HOSTED_SERVER.BROWSER_ISSUE_SESSION_PROFILE_DELETE',
-            'session-local-files':
-                'HOSTED_SERVER.BROWSER_ISSUE_SESSION_LOCAL_FILES',
-            'host-start': 'HOSTED_SERVER.BROWSER_ISSUE_HOST_START',
-            'host-tls': 'HOSTED_SERVER.BROWSER_ISSUE_HOST_TLS',
-            'host-port': 'HOSTED_SERVER.BROWSER_ISSUE_HOST_PORT',
-            'host-connector': 'HOSTED_SERVER.BROWSER_ISSUE_HOST_CONNECTOR',
-        }[issue];
-    }
-    phaseLabel(phase: CloudflareSetupPhase): string {
-        return {
-            authorization: 'HOSTED_SERVER.BROWSER_PHASE_AUTHORIZATION',
-            accounts: 'HOSTED_SERVER.BROWSER_PHASE_ACCOUNTS',
-            tunnels: 'HOSTED_SERVER.BROWSER_PHASE_TUNNELS',
-            'route-discovery': 'HOSTED_SERVER.BROWSER_PHASE_ROUTE_DISCOVERY',
-            'route-recheck': 'HOSTED_SERVER.BROWSER_PHASE_ROUTE_RECHECK',
-            'tls-check': 'HOSTED_SERVER.BROWSER_PHASE_TLS_CHECK',
-            'credential-request':
-                'HOSTED_SERVER.BROWSER_PHASE_CREDENTIAL_REQUEST',
-            'session-cleanup': 'HOSTED_SERVER.BROWSER_PHASE_SESSION_CLEANUP',
-            'local-start': 'HOSTED_SERVER.BROWSER_PHASE_LOCAL_START',
-        }[phase];
-    }
+    protected readonly issueText = issueText;
+    protected readonly phaseLabel = phaseLabel;
+    readonly unavailable = output<void>();
     readonly connected = output<HostedServerStatus>();
     private readonly destroyRef = inject(DestroyRef);
     private revision = 0;
@@ -316,6 +317,7 @@ export class CloudflareBrowserSetupComponent {
     }
     private applySetupResult(result: CloudflareSetupResult): void {
         this.state.set(result);
+        if (result.stage === 'unavailable') this.unavailable.emit();
         if (result.stage === 'busy')
             this.poll = setTimeout(
                 () => void this.send({ action: 'status' }),
@@ -337,6 +339,11 @@ export class CloudflareBrowserSetupComponent {
             return;
         }
         const old = this.state();
+        if (command.action === 'connect') this.attemptedOrigin = command.origin;
+        else if (command.action !== 'status') {
+            this.attemptedOrigin = undefined;
+            this.tlsFiles.set({});
+        }
         if (command.action === 'begin' || command.action === 'cancel')
             this.previous = [];
         if (command.action === 'account' || command.action === 'tunnel')

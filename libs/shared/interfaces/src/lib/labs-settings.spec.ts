@@ -36,7 +36,6 @@ describe('normalizeLabsSettings', () => {
             exploreOptions: { maxLinks: 16, availableOnly: true },
             sports: false,
             forYou: false,
-            miniPlayer: false,
             stalkerCatalog: false,
             webCatchUp: false,
         });
@@ -49,16 +48,6 @@ describe('normalizeLabsSettings', () => {
             normalizeLabsSettings({ exploreOptions: { maxLinks: 99 } })
                 .exploreOptions
         ).toEqual(DEFAULT_LABS_SETTINGS.exploreOptions);
-    });
-});
-
-describe('a lab without options', () => {
-    it('stores only its switch', () => {
-        expect(normalizeLabsSettings({ miniPlayer: true })).toEqual({
-            ...DEFAULT_LABS_SETTINGS,
-            miniPlayer: true,
-        });
-        expect(DEFAULT_LABS_SETTINGS).not.toHaveProperty('miniPlayerOptions');
     });
 });
 

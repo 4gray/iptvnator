@@ -2062,11 +2062,15 @@ The worker owns authorization, proxy and trust settings, the cancellation
 signal, progress IPC and the writer permit.
 
 The parser keeps a bounded timestamp cache and reads adjacent simple records
-directly after a confirmed SAX programme boundary. Other input, including
-CDATA and split records, goes through SAX. `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1`
-disables the fast path. The database imports the timestamp helpers from
-`@iptvnator/shared/epg-parser/time` so legacy timestamps and XMLTV use
-the same normalization without loading the SAX parser in the database worker.
+directly after a confirmed SAX programme boundary. A title, description,
+category, episode number or rating value may consist of one complete CDATA
+section. Its contents stay literal, including XML entities. Mixed text,
+adjacent sections, a closing bracket or carriage return in CDATA, surrogate
+pairs and records split across chunks stay with SAX.
+`IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` disables the fast path. The database
+imports the timestamp helpers from `@iptvnator/shared/epg-parser/time` so
+legacy timestamps and XMLTV use the same normalization without loading the
+SAX parser in the database worker.
 
 ### XMLTV import and publication
 
@@ -2093,6 +2097,11 @@ in a finally block. Preflight archive decisions apply only when the SQLite
 data version still matches. If it has changed, reconcile against current data
 under the writer lock. Import and clear use the same surviving channel
 metadata rules.
+
+Every remote XMLTV download in Electron sends `XTREAM_CLIENT_USER_AGENT`,
+whatever its URL or origin (Settings or a playlist): some panels refuse the
+Axios default on `xmltv.php`, and such a feed can also sit behind another
+address. A playlist's own User-Agent is not applied to its guides.
 
 ### XMLTV response compression
 
