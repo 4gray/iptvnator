@@ -252,7 +252,8 @@ export class PortalStatusService {
             const result = accountHealth(
                 info.status,
                 resolveXtreamPortalExpiration(response) ?? undefined,
-                info.auth === true || info.auth === 1 || info.auth === '1'
+                info.auth === true || info.auth === 1 || info.auth === '1',
+                true
             );
             this.healthEvidence?.results.next({
                 playlist: { _id: '', ...connection },

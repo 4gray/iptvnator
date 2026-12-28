@@ -18,6 +18,7 @@ describe('CloudflareSetupGuideComponent', () => {
                 GUIDED_TUNNEL: 'Create a protected tunnel',
                 GUIDED_TUNNEL_DOC: 'Tunnel instructions',
                 GUIDED_VALUES: 'Copy the required values',
+                GUIDED_EXTERNAL: 'Run your own connector',
                 GUIDED_LIMITATION: 'Never paste an account API key',
             },
         });
@@ -41,6 +42,15 @@ describe('CloudflareSetupGuideComponent', () => {
         expect(steps[2].textContent).toContain('Copy the required values');
         expect(section.textContent).toContain('Reuse saved credentials');
         expect(section.textContent).toContain('Never paste an account API key');
+
+        fixture.componentRef.setInput('managed', false);
+        fixture.detectChanges();
+        expect(section.textContent).toContain('Run your own connector');
+        expect(section.textContent).not.toContain('Copy the required values');
+        expect(section.textContent).not.toContain('Reuse saved credentials');
+        expect(section.textContent).not.toContain(
+            'Never paste an account API key'
+        );
 
         const links = Array.from(section.querySelectorAll('a'));
         expect(links.map((link) => link.href)).toEqual([

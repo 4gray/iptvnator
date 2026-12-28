@@ -1,12 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { emptyActivityState } from '@iptvnator/shared/interfaces/activity-sync';
 import {
-    libraryFetch,
+    createActivityReadConsent,
     isTransientLibraryError,
+    libraryFetch,
+    TvActivityWriter,
 } from '@iptvnator/tv/data-access';
+import { initialData } from '@iptvnator/tv/util';
 
 type Call = { uri: string; payload: Record<string, unknown> };
-const backend = 'http://10.0.0.5:4334/api';
+const backend = 'https://library.example.test/api';
 const instanceId = 'synthetic-instance';
 const requestUri = 'luna://com.iptvnator.tv.synthetic.service/libraryRequest';
 const replyUri = 'luna://com.iptvnator.tv.synthetic.service/libraryReply';
@@ -107,6 +111,124 @@ test('native library request forwards only typed inputs and modern fetch is unch
         fixture.restore();
     }
 });
+
+for (const secure of [false, true])
+    test(`legacy webOS reads and writes individual playback progress through Luna (${secure ? 'Cloudflare Access' : 'direct'})`, async (t) => {
+        const data = initialData();
+        const context = {
+            localId: 'local-source',
+            sourceId: 'linked-source',
+            sourceIncarnation: 'synthetic-incarnation',
+        };
+        const token = 'synthetic-device-token';
+        const deviceKey = 'd'.repeat(43);
+        const accessToken = 'synthetic-access-token';
+        data.library = {
+            url: backend,
+            instanceId,
+            ...(secure
+                ? {
+                      token: '',
+                      access: {
+                          origin: new URL(backend).origin,
+                          instanceId,
+                          deviceKey,
+                          provider:
+                              'https://fixture.cloudflareaccess.com/oauth/token',
+                          clientId: 'synthetic-client',
+                          accessToken,
+                          refreshToken: 'synthetic-refresh',
+                          expiresAt: Date.now() + 500000,
+                      },
+                  }
+                : { token }),
+            lastSync: 0,
+            originals: {},
+        };
+        data.sources = [
+            {
+                id: context.localId,
+                libraryId: context.sourceId,
+                name: 'Synthetic source',
+                provider: 'xtream',
+                url: 'https://source.example.test/',
+                username: 'synthetic-user',
+                password: 'synthetic-password',
+            },
+        ];
+        data.activityDeviceId = 'synthetic-tv';
+        data.activityReadConsent = {
+            ...createActivityReadConsent(data, true),
+            contexts: [context],
+        };
+        const address = {
+            instanceId,
+            scope: 'shared',
+            sourceId: context.sourceId,
+            sourceIncarnation: context.sourceIncarnation,
+            content: { provider: 'xtream', kind: 'vod', id: '101' },
+        } as const;
+        const operation = {
+            operationId: 'synthetic-reset',
+            deviceId: data.activityDeviceId,
+            kind: 'reset',
+            expectedRevision: 0,
+        } as const;
+        const state = emptyActivityState();
+        const receipt = { status: 'applied', state: { ...state, revision: 1 } };
+        const fixture = mockNative(({ payload }) => ({
+            returnValue: true,
+            status: 200,
+            body: JSON.stringify(
+                payload.path === '/v1/activity/read' ? state : receipt
+            ),
+        }));
+        t.after(fixture.restore);
+        const writer = new TvActivityWriter({
+            started: data,
+            current: () => data,
+            owns: () => true,
+            signal: new AbortController().signal,
+            status: () => undefined,
+            changed: () => undefined,
+            remember: () => undefined,
+        });
+        t.after(() => writer.dispose());
+        assert.deepEqual(
+            await writer.client.request({
+                operation: 'activity-read',
+                activity: { address },
+            }),
+            state
+        );
+        assert.deepEqual(
+            await writer.client.request({
+                operation: 'activity-apply',
+                activity: { address, operation },
+            }),
+            receipt
+        );
+        assert.equal(fixture.calls.length, 2);
+        for (const [index, call] of fixture.calls.entries()) {
+            assert.equal(call.uri, requestUri);
+            assert.equal(call.payload.method, 'POST');
+            assert.equal(call.payload.backend, backend);
+            assert.equal(call.payload.instanceId, instanceId);
+            assert.equal(call.payload.token, secure ? accessToken : token);
+            assert.equal(
+                call.payload.deviceKey,
+                secure ? deviceKey : undefined
+            );
+            assert.equal(
+                call.payload.path,
+                index ? '/v1/activity/operations' : '/v1/activity/read'
+            );
+            assert.deepEqual(
+                JSON.parse(String(call.payload.body)),
+                index ? { address, operation } : { address }
+            );
+        }
+    });
 
 test('native library validates credentials, identity, body and cancellation before dispatch', async () => {
     const fixture = mockNative(() => ({
