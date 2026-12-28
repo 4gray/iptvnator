@@ -1047,7 +1047,7 @@
     },
     "libs/tv/feature/src/settings-navigation.ts": {
         "complexity": {
-            "Arrow function": [41]
+            "Arrow function": [39]
         }
     },
     "libs/tv/feature/src/up-next-card.tsx": {
