@@ -67,12 +67,15 @@ env:
     WIP_ELECTRON_PAIR: >-
         ${{ github.repository == '4gray/iptvnator' &&
             github.event_name == 'pull_request' &&
-            github.event.pull_request.number == 2932 &&
-            github.event.pull_request.head.repo.full_name == 'keodime/iptvnator' &&
-            github.event.pull_request.head.ref == 'review/ci-parallel-gates' &&
+            github.event.pull_request.number > 0 &&
+            github.event.number == github.event.pull_request.number &&
+            github.event.pull_request.head.repo.full_name != '' &&
+            github.event.pull_request.head.ref != '' &&
+            github.event.pull_request.head.ref == github.head_ref &&
             github.event.pull_request.base.repo.full_name == '4gray/iptvnator' &&
             github.event.pull_request.base.ref == 'master' &&
-            github.ref == 'refs/pull/2932/merge' }}
+            github.base_ref == 'master' &&
+            github.ref == format('refs/pull/{0}/merge', github.event.pull_request.number) }}
 
 # Bound final test failures per Playwright invocation on PRs. Successful retries
 # do not count; master/manual runs use 0 (unlimited) for complete diagnostics.
@@ -275,7 +278,9 @@ jobs:
             # run them once per OS.
             - name: Verify Electron window readiness and process cleanup
               if: matrix.shard == 1
-              run: pnpm exec tsx --test apps/electron-backend-e2e/src/performance/electron-main-window.spec.ts apps/electron-backend-e2e/src/performance/electron-process-lifecycle.spec.ts apps/electron-backend-e2e/src/performance/electron-process-termination.spec.ts
+              env:
+                  TSX_TSCONFIG_PATH: apps/electron-backend-e2e/tsconfig.json
+              run: node --import tsx --test apps/electron-backend-e2e/src/performance/electron-main-window.spec.ts apps/electron-backend-e2e/src/performance/electron-process-lifecycle.spec.ts apps/electron-backend-e2e/src/performance/electron-process-termination.spec.ts
 
             - name: Run isolated WIP Linux pair
               if: runner.os == 'Linux' && env.WIP_ELECTRON_PAIR == 'true'
