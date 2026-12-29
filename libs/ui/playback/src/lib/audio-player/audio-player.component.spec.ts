@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
+import { MiniPlayerService } from '../mini-player/mini-player.service';
 import { AudioPlayerComponent } from './audio-player.component';
 
 describe('AudioPlayerComponent', () => {
@@ -12,10 +13,12 @@ describe('AudioPlayerComponent', () => {
     let playSpy: MockInstance;
     let pauseSpy: MockInstance;
     let loadSpy: MockInstance;
+    let miniPlayer: { pageStreamOpened: Mock; pageStreamClosed: Mock };
 
     beforeEach(async () => {
         localStorage.clear();
         store = { dispatch: vi.fn() };
+        miniPlayer = { pageStreamOpened: vi.fn(), pageStreamClosed: vi.fn() };
         playSpy = vi
             .spyOn(HTMLMediaElement.prototype, 'play')
             .mockResolvedValue(undefined);
@@ -28,7 +31,10 @@ describe('AudioPlayerComponent', () => {
 
         await TestBed.configureTestingModule({
             imports: [AudioPlayerComponent, TranslateModule.forRoot()],
-            providers: [{ provide: Store, useValue: store }],
+            providers: [
+                { provide: Store, useValue: store },
+                { provide: MiniPlayerService, useValue: miniPlayer },
+            ],
         }).compileComponents();
     });
 
@@ -46,6 +52,27 @@ describe('AudioPlayerComponent', () => {
         fixture.detectChanges();
         return fixture.nativeElement.querySelector('audio') as HTMLAudioElement;
     }
+
+    it('takes playback before starting radio and never offers a station on exit', () => {
+        createComponent('');
+        expect(miniPlayer.pageStreamOpened).not.toHaveBeenCalled();
+
+        fixture.componentRef.setInput('url', 'https://radio.example.test/one');
+        fixture.detectChanges();
+        expect(miniPlayer.pageStreamOpened).toHaveBeenCalledBefore(playSpy);
+        expect(miniPlayer.pageStreamClosed).not.toHaveBeenCalled();
+
+        fixture.componentRef.setInput('url', 'https://radio.example.test/two');
+        fixture.detectChanges();
+        expect(miniPlayer.pageStreamOpened).toHaveBeenCalledTimes(2);
+        expect(miniPlayer.pageStreamClosed).toHaveBeenCalledExactlyOnceWith(
+            null
+        );
+
+        fixture.destroy();
+        expect(miniPlayer.pageStreamClosed).toHaveBeenCalledTimes(2);
+        expect(miniPlayer.pageStreamClosed).toHaveBeenLastCalledWith(null);
+    });
 
     it('restores the persisted volume and applies it when a stream loads', () => {
         localStorage.setItem('volume', '0.42');

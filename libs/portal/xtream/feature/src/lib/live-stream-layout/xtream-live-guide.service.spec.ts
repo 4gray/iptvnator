@@ -12,7 +12,7 @@ import { XtreamLiveGuideService } from './xtream-live-guide.service';
 
 it('hides the header and palette contribution and closes the guide when EPG is disabled', () => {
     const enabled = signal(false);
-    const playing = signal(false);
+    const canTune = signal(false);
     const source = {
         playlist: signal({ id: 'synthetic-portal' }),
         open: jest.fn(),
@@ -39,13 +39,13 @@ it('hides the header and palette contribution and closes the guide when EPG is d
     });
     const guide = TestBed.inject(XtreamLiveGuideService);
     const header = TestBed.inject(WorkspaceHeaderContextService);
-    guide.bind(playing);
+    guide.bind(signal(false), canTune);
     TestBed.flushEffects();
     expect(header.action()).toBeNull();
     enabled.set(true);
     TestBed.flushEffects();
     expect(header.action()?.disabled?.()).toBe(true);
-    playing.set(true);
+    canTune.set(true);
     guide.handleKey(new KeyboardEvent('keydown', { key: 'g', repeat: true }));
     expect(guide.isOpen()).toBe(false);
     header.action()?.run();
@@ -53,6 +53,7 @@ it('hides the header and palette contribution and closes the guide when EPG is d
     guide.handleKey(new KeyboardEvent('keydown', { key: 'g', repeat: true }));
     expect(guide.isOpen()).toBe(true);
     expect(source.open).toHaveBeenCalledTimes(1);
+    expect(guide.idle()).toBe(true);
     const originalAction = header.action();
     source.playlist.set({ id: 'synthetic-portal' });
     TestBed.flushEffects();
@@ -73,7 +74,7 @@ it.each([true, false])(
         const trigger = document.createElement('button');
         const overlay = document.createElement('button');
         const dialogClosed = new Subject<void>();
-        const playing = signal(true);
+        const canTune = signal(true);
         surface.append(trigger);
         document.body.append(surface, overlay);
         TestBed.configureTestingModule({
@@ -109,11 +110,11 @@ it.each([true, false])(
         });
         try {
             const guide = TestBed.inject(XtreamLiveGuideService);
-            guide.bind(playing);
+            guide.bind(signal(true), canTune);
             trigger.focus();
             guide.open();
             overlay.focus();
-            playing.set(false);
+            canTune.set(false);
             TestBed.flushEffects();
             expect(guide.isOpen()).toBe(false);
             expect(document.activeElement).toBe(overlay);

@@ -62,7 +62,9 @@ provider URLs; hosted-server URLs stay inside the app.
 In Android, choose **Settings → Connectivity** and tap **Scan QR code** under
 **Library connection**. Scan the **Pair a device** QR from the
 server's **Paired devices** section, or tap **Choose image** in the scanner to
-read it from a saved screenshot or photo. A phone camera also opens the QR's landing
+read it from a saved screenshot or photo. This option stays available if you
+deny camera permission. On an empty phone library, **Connect to library** opens
+the same connection settings. A phone camera also opens the QR's landing
 page, where **Open IPTVnator** opens the same pairing flow using
 `iptvnator://pair?server=<encoded-origin>&invite=<invite-id>`. Android shows
 the exact server address and asks for confirmation before contacting it. Compare
@@ -98,6 +100,14 @@ and dynamic client registration on the Access application. Allow exactly
 keeps tokens in Android Keystore-backed storage and runs the bundled UI with
 a native bridge for the selected server's API. A manually entered Access URL
 can still open the web player in the system browser.
+
+Before pairing a TV, configure the [two TV enrollment paths](../docs/architecture/pwa-self-hosted.md#optional-tv-approval-through-cloudflare).
+For a TV that shows a phone approval QR, use **Scan QR code** on a phone
+already paired with that server. Enable **Allow this device to approve
+pairing** for the phone on the desktop first. Check the server address,
+approve the TV and complete browser sign-in. A link from a different server
+cannot switch the phone's library. If the code expires, request a new one
+on the TV. A manually entered protected server address offers the QR scanner.
 
 Each Access library uses its own HTTP `.localhost` origin for the bundled UI.
 The WebView can play plain HTTP streams directly. The native bridge sends Access
@@ -177,9 +187,10 @@ from the configured `--www` directory, with symbolic links confined to that dire
   Up/Down can leave a native radio group; Left/Right retain native radio selection.
   In a dialog, Down visits the controls scrolled past the bottom of its body
   before the footer buttons.
-  In the source switcher, Up/Down highlight sources; horizontal arrows move the
-  search caret and leave it at the boundary. Menu opens the highlighted source's
-  actions through the app's keyboard handler, with a mouse context-menu fallback.
+  In the source switcher, Up/Down highlight sources. Left/Right move the search
+  caret. At the end of the field, Right opens the highlighted source's actions
+  on Android TV. Menu opens the same actions through the app's keyboard handler,
+  with a mouse context-menu fallback.
   Visible trailer iframes can receive remote focus and handle their own keys;
   hidden background embeds remain excluded. Leaving the Android activity closes
   the trailer dialog and unloads its player. HTTP protocol discovery requires
@@ -413,7 +424,7 @@ an air mouse. The D-pad still moves the focus ring.
 
 | Remote | Action |
 | --- | --- |
-| D-pad | move between elements (landing on a text field does not open the keyboard); on the picture: ◀ ▶ seek, ▲ ▼ leave the picture / reach the controls; in a text field the arrows move the caret until it cannot move further; in the source switcher's search: ▲ ▼ highlight a source without leaving the field |
+| D-pad | move between elements (landing on a text field does not open the keyboard). On the picture ◀ ▶ seek and ▲ ▼ leave the picture or reach the controls. In a text field the arrows move the caret until it cannot move further. In the source search ▲ ▼ highlight a source and ▶ at the end of the text opens its actions |
 | OK | activate; on the picture: fullscreen; on a text field: keyboard. A held OK is one activation |
 | Back | close dialog/menu → leave fullscreen → previous page → (twice) exit the app; **hold**: IPTVnator settings (remotes without a Menu key) |
 | Menu | context menu of the focused item; on the picture: **Open in another player**, including when Media3 is disabled; older libraries fall back to external playback; **long press**: IPTVnator settings. The HDMI-CEC context-menu key and Y on a game controller do the same |

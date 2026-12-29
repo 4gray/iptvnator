@@ -70,7 +70,7 @@ export function createFavoritesRuntimeClient(
         deviceId: consent.deviceId,
         contexts,
         readContexts,
-        serializeContexts: (change) => contextStore.serialize(change),
+        serializeContexts: (change) => contextStore.serialize(change, key),
         contextRefusal: sourceVerificationRefusal,
         request: requestSourceServer,
         consent: () =>

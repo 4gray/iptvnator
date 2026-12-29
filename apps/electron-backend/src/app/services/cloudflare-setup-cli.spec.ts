@@ -1,3 +1,4 @@
+import { isolatedCloudflareEnvironment } from './cloudflare-setup-environment';
 import { mkdtempSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -21,6 +22,73 @@ const authorizationLine = 'Visit this link to authenticate: ' + oauthUrl.href;
 const syntheticAuthorize = `if(process.argv[3]==='create'){if(!process.argv.includes('--no-browser')||process.argv.includes('--browser'))process.exit(1);console.error(${JSON.stringify(authorizationLine)});setTimeout(()=>{},50);}`;
 
 describe('Cloudflare CLI subprocess boundary', () => {
+    it('keeps only local Linux session bus settings for the secret service', () => {
+        const desktop = {
+            DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1034/bus',
+            XDG_RUNTIME_DIR: '/run/user/1034',
+            CLOUDFLARE_API_TOKEN: 'synthetic',
+            NODE_OPTIONS: '--inspect',
+            PATH: '/synthetic',
+            HOME: '/synthetic',
+        };
+        const env = isolatedCloudflareEnvironment('fixture', 'linux', desktop);
+        expect(env.DBUS_SESSION_BUS_ADDRESS).toBe(
+            desktop.DBUS_SESSION_BUS_ADDRESS
+        );
+        expect(env.XDG_RUNTIME_DIR).toBe(desktop.XDG_RUNTIME_DIR);
+        expect(env.CLOUDFLARE_API_TOKEN).toBeUndefined();
+        expect(env.NODE_OPTIONS).toBeUndefined();
+        expect(env.PATH).not.toBe(desktop.PATH);
+        expect(env.HOME).toBe('fixture');
+        expect(
+            isolatedCloudflareEnvironment('fixture', 'darwin', desktop)
+                .DBUS_SESSION_BUS_ADDRESS
+        ).toBeUndefined();
+        expect(
+            isolatedCloudflareEnvironment('fixture', 'linux', {
+                DBUS_SESSION_BUS_ADDRESS:
+                    'tcp:host=invalid.example.test,port=1234',
+            }).DBUS_SESSION_BUS_ADDRESS
+        ).toBeUndefined();
+    });
+
+    it.each([true, false])(
+        'only tolerates the uncreated profile when cancelling (matches %s)',
+        async (matches) => {
+            const root = mkdtempSync(join(tmpdir(), 'iptvnator-cli-test-'));
+            try {
+                const entry = join(root, 'synthetic-cli.cjs');
+                writeFileSync(
+                    entry,
+                    `${syntheticAuthorize}
+                if (process.argv[3] === 'delete') {
+                    const profile = ${matches} ? process.argv[4] : 'unrelated';
+                    console.error('┌ Error\\r\\n│ Profile "' + profile + '" does not exist.\\r\\n└');
+                    process.exitCode = 1;
+                }`
+                );
+                const abort = new AbortController();
+                const cli = createCloudflareSetupCli(
+                    { node: process.execPath, entry },
+                    root,
+                    async () => abort.abort()
+                );
+                await expect(cli.authorize(abort.signal)).rejects.toMatchObject(
+                    { reason: 'cancelled' }
+                );
+                if (matches)
+                    await expect(cli.dispose()).resolves.toBeUndefined();
+                else
+                    await expect(cli.dispose()).rejects.toMatchObject({
+                        reason: 'profile-delete',
+                    });
+                expect(readdirSync(root)).toEqual(['synthetic-cli.cjs']);
+            } finally {
+                rmSync(root, { recursive: true, force: true });
+            }
+        }
+    );
+
     it('parses realistic JSON string token and removes only owned temporary session', async () => {
         const root = mkdtempSync(join(tmpdir(), 'iptvnator-cli-test-'));
         try {

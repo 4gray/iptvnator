@@ -22,6 +22,9 @@ const WEB_PLAYER_SHARED_CONTROLS_LABEL =
 describe('SettingsPlaybackSectionComponent', () => {
     let fixture: ComponentFixture<SettingsPlaybackSectionComponent>;
 
+    // The picture store loads settings lazily. Finish before Vitest closes this VM.
+    afterAll(() => vi.dynamicImportSettled());
+
     const queryByTestId = (testId: string): Element | null =>
         fixture.nativeElement.querySelector(`[data-test-id="${testId}"]`);
 
@@ -103,6 +106,23 @@ describe('SettingsPlaybackSectionComponent', () => {
             ).toBe(input);
         }
     );
+
+    it.each([
+        VideoPlayer.Html5Player,
+        VideoPlayer.VideoJs,
+        VideoPlayer.ArtPlayer,
+        VideoPlayer.EmbeddedMpv,
+    ])('stages mini player changes for %s', (player) => {
+        const form = createForm(player);
+        fixture.componentRef.setInput('form', form);
+        fixture.detectChanges();
+        const toggle =
+            queryByTestId('mini-player-toggle')?.querySelector('button');
+        expect(toggle?.getAttribute('aria-checked')).toBe('true');
+        toggle?.click();
+        expect(form.get('miniPlayerEnabled')?.value).toBe(false);
+        expect(form.dirty).toBe(true);
+    });
 
     it('shows saved picture adjustments for shared web controls and resets them', () => {
         const picture = TestBed.inject(PlayerPictureStore);
@@ -864,6 +884,7 @@ function createForm(player = VideoPlayer.VideoJs): FormGroup {
     return new FormGroup({
         player: new FormControl(player),
         webPlayerSharedControls: new FormControl(false),
+        miniPlayerEnabled: new FormControl(true),
         playerAmbientMode: new FormControl(false),
         playerSkipIntro: new FormControl(true),
         playerAutoSkipIntro: new FormControl(false),

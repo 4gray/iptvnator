@@ -32,8 +32,8 @@ export interface LabsSettings {
     exploreOptions: ExploreLabOptions;
     /** Sports: matches found in the imported XMLTV guide. */
     sports: boolean;
-    /** Mini player: playback continues in a small window on other pages. */
-    miniPlayer: boolean;
+    /** For you: what to watch next, built from the watch history. */
+    forYou: boolean;
     /** Stalker catalog copy: movies and series of a portal kept on disk. */
     stalkerCatalog: boolean;
     /** Xtream catch-up in the browser and self-hosted web version. */
@@ -204,17 +204,47 @@ export const SPORTS_LAB: LabDefinition = {
 };
 
 /**
- * Mini player: leaving a page with a playing channel, movie or episode
- * collapses the player into a floating window owned by the workspace shell
- * (`MiniPlayerService`, docs/architecture/mini-player.md).
+ * For you: the dashboard's "Because you watched" rail as a page. It shows
+ * the watched titles the recommendations start from, lets the viewer switch
+ * one off and hide a card (docs/architecture/labs.md, "The For you lab").
  */
-const MINI_PLAYER_LAB: LabDefinition = {
-    id: 'miniPlayer',
-    icon: 'picture_in_picture_alt',
-    titleKey: 'SETTINGS.LABS.MINI_PLAYER',
-    descriptionKey: 'SETTINGS.LABS.MINI_PLAYER_DESCRIPTION',
-    requirements: [],
-    searchKeywords: ['mini player', 'floating', 'picture in picture', 'pip'],
+const FOR_YOU_LAB: LabDefinition = {
+    id: 'forYou',
+    icon: 'recommend',
+    titleKey: 'SETTINGS.LABS.FOR_YOU',
+    descriptionKey: 'SETTINGS.LABS.FOR_YOU_DESCRIPTION',
+    route: '/workspace/for-you',
+    openLabelKey: 'SETTINGS.LABS.OPEN_FOR_YOU',
+    // The rail names the page as the Labs page does.
+    railLabelKey: 'SETTINGS.LABS.FOR_YOU',
+    requirements: [
+        {
+            check: 'for-you-runtime',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.SPORTS_RUNTIME`,
+            hintKey: `${REQUIREMENTS}.FOR_YOU_RUNTIME_HINT`,
+        },
+        {
+            check: 'tmdb',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.TMDB`,
+            hintKey: `${REQUIREMENTS}.FOR_YOU_TMDB_HINT`,
+            link: '/workspace/settings/tmdb',
+        },
+        {
+            check: 'history',
+            level: 'recommended',
+            labelKey: `${REQUIREMENTS}.HISTORY`,
+            hintKey: `${REQUIREMENTS}.FOR_YOU_HISTORY_HINT`,
+        },
+    ],
+    searchKeywords: [
+        'recommendations',
+        'recommended',
+        'suggestions',
+        'watch next',
+        'taste',
+    ],
 };
 
 /**
@@ -274,7 +304,7 @@ const WEB_CATCHUP_LAB: LabDefinition = {
 export const LAB_DEFINITIONS: readonly LabDefinition[] = [
     EXPLORE_LAB,
     SPORTS_LAB,
-    MINI_PLAYER_LAB,
+    FOR_YOU_LAB,
     STALKER_CATALOG_LAB,
     WEB_CATCHUP_LAB,
 ];
