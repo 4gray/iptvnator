@@ -954,11 +954,6 @@
             "Function 'librarySource'": [24]
         }
     },
-    "libs/tv/data-access/src/parent-series.ts": {
-        "complexity": {
-            "Async function 'findParentSeries'": [26]
-        }
-    },
     "libs/tv/data-access/src/tmdb.ts": {
         "complexity": {
             "Async arrow function": [33]
@@ -1151,7 +1146,7 @@
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-player.component.ts": {
         "max-lines-per-function": {
-            "Constructor": [186]
+            "Constructor": [179]
         }
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-shortcuts.ts": {

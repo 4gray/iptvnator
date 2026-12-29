@@ -169,6 +169,14 @@ export const PINNED_SOURCE_PACKAGE_IDENTITIES = {
             'a8c0d28a529ca480f9f36cf5792e2cd21984552a3c8e4aa11a24aa31aeac98e8',
         license: 'Apache-2.0',
     },
+    libxml2: {
+        version: '2.15.4',
+        sourceUrl:
+            'https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz',
+        sourceSha256:
+            '98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821',
+        license: 'MIT and ISC-style notices',
+    },
     ffmpeg: {
         version: '8.1',
         sourceUrl: 'https://ffmpeg.org/releases/ffmpeg-8.1.tar.xz',

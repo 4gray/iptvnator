@@ -95,6 +95,9 @@ function readSelection(
     sourceId: string,
     query: XtreamCatalogueQuery
 ) {
+    // Saved artwork never uses the Default browsing filter. Only an explicit
+    // scope should tie an exact-ID lookup to a selection revision.
+    if (query.ids && !query.scope) return undefined;
     if (!service) {
         if (query.scope || query.categorySelectionEtag)
             throw new StorageRequestError(

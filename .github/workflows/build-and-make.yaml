@@ -1099,6 +1099,8 @@ jobs:
                   tools="${RUNNER_TEMP}/appimage-tools"
                   node tools/packaging/appimage-updates.mjs prepare "${tools}"
                   echo "APPIMAGE_TOOLS_PATH=${tools}" >> "${GITHUB_ENV}"
+                  # Snap's core22 builder otherwise looks for legacy AppImage tools in that directory.
+                  echo "MKSQUASHFS_PATH=/usr/bin/mksquashfs" >> "${GITHUB_ENV}"
 
             - name: Make Electron app
               if: matrix.os != 'macos' || github.event_name == 'pull_request'

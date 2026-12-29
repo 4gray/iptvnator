@@ -837,6 +837,10 @@ Global search used to parse the document of every M3U playlist whose text
 contained the term, on every search and every further page. It now reads a
 channel index next to the documents, which stay the source of truth.
 
+Selection uses the raw group key before ranking or limiting results. Indexes
+created before the raw group field was added use the document fallback until
+the index is rebuilt. The normalized title remains a search field only.
+
 - `m3u_search_fts` (FTS5, trigram) holds one row per channel: name,
   `tvg.name` and group title folded by `normalizeSearchMatchText`, and the
   channel as search returns it (no `raw`). A playlist's rows are one
@@ -1306,9 +1310,16 @@ channel-list-container/
 - The groups rail header also owns an inline search toggle that filters the
   currently visible groups without mutating the workspace-level route search
   term used by the broader channel views.
-- The dialog operates on the full grouped dataset, while the left rail and
-  channel pane render only groups whose titles are not listed in
-  `hiddenGroupTitles`.
+- The dialog lists the full grouped dataset. For linked sources with an
+  initialized [category selection](category-selection.md), All and Groups
+  apply the active profile's effective choices before searching. Saving a
+  linked edit leaves local `hiddenGroupTitles` intact. A pending or failed
+  linked read cannot reveal groups from a previous profile.
+
+Local visibility for standalone playlists and uninitialized sections follows
+the existing playlist metadata.
+
+- The left rail and channel pane in Groups omit locally hidden titles.
 - `ChannelListContainerComponent` reads `hiddenGroupTitles` from the active M3U
   playlist metadata and passes it into the groups view. Saving dialog changes
   dispatches `PlaylistActions.updatePlaylistMeta`.

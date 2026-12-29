@@ -1817,13 +1817,14 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
-            "RAW_ID_UNAVAILABLE": "Synced selections require original provider category IDs. This local cache cannot verify them yet.",
+            "RAW_ID_UNAVAILABLE": "Refresh the source to verify the original category IDs. Sync requires a unique ID for each category.",
+            "IMPORT_REVIEW_SCOPE": "Linked sources · {{sources}}. Sections to update · {{sections}} ({{linkedSections}} from the linked cache). Existing server selections and profile overrides will stay the same.",
             "IMPORT_REVIEW_COUNTS": "Review: {{verified}} existing categories verified ({{enabled}} enabled), {{unavailable}} previous categories unavailable or changed, {{unverifiedCurrent}} current categories unverified.",
-            "IMPORT_REVIEW_DETAIL": "Only verified enabled standalone categories will be imported. In those sections, unverified and new categories stay hidden until selected. {{linkedSections}} other linked sections use their existing verified cached choices. Existing server selections and profile overrides are kept.",
+            "IMPORT_REVIEW_DETAIL": "Only previously selected categories verified against the local library will be enabled. In those sections, unverified and new categories stay hidden until selected.",
             "IMPORT_CONFIRM_VERIFIED": "Import verified choices",
             "IMPORT_EXISTING": "Use my existing category selections",
-            "IMPORT_RESULT": "Synced {{imported}} category sections. {{skipped}} sections have no local categories yet. Existing server selections were preserved.",
-            "IMPORT_FAILED": "Could not finish importing categories. {{imported}} sections synced. Previously saved selections are preserved; reopen and review before retrying.",
+            "IMPORT_RESULT": "Sections synced · {{imported}}. Skipped · {{skipped}}.",
+            "IMPORT_FAILED": "Could not finish importing categories. Sections synced · {{imported}}. Previously saved selections are preserved. Reopen and review before retrying.",
             "SHARED_SELECTION": "Save the default selection for this source for profiles that inherit it. The displayed choices will be synced.",
             "PROFILE_SELECTION": "Save the displayed choices for this profile only. Other profiles remain unchanged.",
             "TITLE": "Manage categories",
@@ -2994,7 +2995,7 @@
         }
     },
     "HOSTED_SERVER": {
-        "LOCAL_LIBRARY_SEPARATE": "Connect to the server on this computer to manage the shared sources and profiles used by paired devices. The local library is separate and its changes are not synced automatically.",
+        "LOCAL_LIBRARY_SEPARATE": "Connect to manage the shared sources and profiles on paired devices. Changes in your local library stay on this computer.",
         "MODE": "Server mode",
         "TUNNEL": "Cloudflare Tunnel",
         "PC_ONLY": "This computer only",
