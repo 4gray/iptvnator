@@ -197,6 +197,11 @@ function ProfileCards({
                         {profile.emoji || profile.name.slice(0, 1)}
                     </span>
                     <span class="profile-name">{profile.name}</span>
+                    {profile.kids || profile.hasPin ? (
+                        <span class="profile-hint" aria-hidden="true">
+                            {profile.kids ? 'Unavailable' : 'PIN required'}
+                        </span>
+                    ) : null}
                 </button>
             ))}
         </div>
@@ -226,7 +231,6 @@ function ProfileFeedback({
                         {opening.emoji || opening.name.slice(0, 1)}
                     </span>
                     <strong>{opening.name}</strong>
-                    <span class="profile-opening-spinner" aria-hidden="true" />
                     <span>Opening profile…</span>
                 </div>
             )}

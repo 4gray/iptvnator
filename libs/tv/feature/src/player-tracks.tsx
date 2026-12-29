@@ -82,7 +82,7 @@ export function PlayerTracks({
                             reveal();
                         }}
                     >
-                        {track.label}
+                        <span>{track.label}</span>
                     </button>
                 ))}
             </section>
@@ -110,8 +110,10 @@ export function PlayerTracks({
                     close={close}
                     className="tv-card-menu"
                 >
-                    {list('Audio', options.audio)}
-                    {list('Subtitles', options.subtitles)}
+                    <div class="tv-picker-options">
+                        {list('Audio', options.audio)}
+                        {list('Subtitles', options.subtitles)}
+                    </div>
                     {failed ? (
                         <p role="alert">Track unavailable. Choose another.</p>
                     ) : null}

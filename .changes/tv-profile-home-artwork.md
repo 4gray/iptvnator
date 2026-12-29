@@ -3,4 +3,4 @@ type: perf
 area: tv
 ---
 
-Profile tiles are simpler, profile opening gives immediate feedback, and Home keeps loaded artwork while you open details and return.
+The TV profile picker shows which profiles need a PIN and which one is opening. Home keeps covers visible when you return from details, and Continue watching picks up completed episodes from your synced progress.

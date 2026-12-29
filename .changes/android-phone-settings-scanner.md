@@ -3,4 +3,4 @@ type: feature
 area: android
 ---
 
-Android phone settings now use cleaner grouped controls with an explicit QR scanning action. The scanner centers the actual scan frame, keeps instructions readable, and retains image selection when camera access is unavailable.
+Android phones now show grouped settings and a shortcut to connect an empty library to a server. Select Scan QR code to use the centered scanner or choose an image if you deny camera permission.
