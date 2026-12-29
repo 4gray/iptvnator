@@ -238,6 +238,8 @@ describe('PlaylistBackupService', () => {
                 filePath: undefined,
                 favorites: ['https://example.com/stream-1'],
                 hiddenGroupTitles: ['Sports'],
+                // The replaced channels count as a refresh.
+                updateDate: expect.any(Number),
             })
         );
     });

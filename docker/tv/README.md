@@ -5,7 +5,8 @@ alongside an existing self-hosted IPTVnator. It never mounts the existing databa
 `/api` serves the new TV backend; `/library/v1` forwards only GET/PUT/OPTIONS to the
 existing library API. Its server token passes through unchanged. CORS allows the
 packaged Stable and Nightly TV origins, `null` for webOS file origins and the configured web origin.
-Access logging is disabled because provider requests can carry credentials.
+Access logging is disabled because provider requests can carry credentials, and
+only critical nginx errors reach the container log for the same reason.
 This is a trusted-LAN deployment; do not expose the unauthenticated TV proxy to
 the Internet. It is not a media relay or an Electron synchronization feature.
 

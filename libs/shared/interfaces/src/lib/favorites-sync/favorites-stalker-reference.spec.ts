@@ -16,6 +16,19 @@ describe('historical Stalker favorite references', () => {
             id: '42',
         });
     });
+    it('ignores blank series IDs and keeps numeric zero as a series ID', () => {
+        const movie = { id: '', movie_id: '101', series_id: ' ' };
+        expect(stalkerFavoriteReference(movie)).toMatchObject({
+            kind: 'movie',
+            id: '101',
+        });
+        expect(
+            stalkerFavoriteReference({ ...movie, series_id: 0 })
+        ).toMatchObject({
+            kind: 'series',
+            id: '0',
+        });
+    });
     it.each([
         [{ id: '42', category_id: 'series', series: [1, 2] }, 'embedded'],
         [{ id: '42', category_id: 'series', is_series: '1' }, 'lazy'],

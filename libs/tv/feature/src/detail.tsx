@@ -17,11 +17,17 @@ import {
 import { MetadataCredits } from './metadata-credits';
 import { MetadataChips } from './metadata-chips';
 import { useEpisodeMetadata } from './use-episode-metadata';
-function DetailPoster({ item }: { item: Media }) {
+function DetailPoster({
+    item,
+    poster = item.poster,
+}: {
+    item: Media;
+    poster?: string;
+}) {
     return (
         <div class="detail-poster">
-            {item.poster ? (
-                <ArtworkImage key={item.poster} src={item.poster} lazy={false} />
+            {poster ? (
+                <ArtworkImage key={poster} src={poster} lazy={false} />
             ) : (
                 <span>{item.title}</span>
             )}
@@ -35,7 +41,7 @@ export function Detail({
     season,
     selectSeason,
 }: {
-    tv: TvModel;
+    tv: TvModel & { detailPoster?: string };
     metadataClient: TvMetadata;
     metadataLoading: boolean;
     season?: number;
@@ -84,7 +90,7 @@ export function Detail({
     return (
         <>
             <section class="detail-hero">
-                <DetailPoster item={item} />
+                <DetailPoster item={item} poster={tv.detailPoster} />
                 <div>
                     <span class="eyebrow">{item.kind.toUpperCase()}</span>
                     <h1>{mediaTitle(item)}</h1>

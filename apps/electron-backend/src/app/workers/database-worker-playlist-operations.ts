@@ -28,6 +28,7 @@ import {
     upsertAppPlaylists,
 } from '../database/operations/playlist.operations';
 import { upsertAppPlaylistWrite } from '../database/operations/playlist-text-write.operations';
+import { getM3uFavoritesDocument } from '../database/operations/m3u-favorites-document.operations';
 import { setPlaylistServerTimezone } from '../database/operations/playlist-server-timezone.operations';
 import { getAppPlaylistSplit } from '../database/operations/playlist-split-read.operations';
 import { checkXtreamCatalogConnection } from '../database/operations/xtream-catalog-state';
@@ -130,6 +131,10 @@ export const PLAYLIST_OPERATIONS: WorkerOperationTable = {
     DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS: ({ db, message }) => {
         const payload = message.payload as { playlistId: string };
         return getAppPlaylistFavoriteChannels(db, payload.playlistId);
+    },
+    DB_GET_M3U_FAVORITES_DOCUMENT: ({ db, message }) => {
+        const payload = message.payload as { playlistId: string };
+        return getM3uFavoritesDocument(db, payload.playlistId);
     },
     DB_GET_PLAYLIST: ({ db, message }) => {
         const payload = message.payload as { playlistId: string };

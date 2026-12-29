@@ -28,6 +28,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ResizableDirective } from '@iptvnator/ui/components';
 import {
     applyChannelNameStrip,
+    canBeM3uMovie,
     getM3uArchiveDays,
     getM3uCatchupWindowEndSeconds,
     extractDrmFromRaw,
@@ -92,8 +93,6 @@ import {
     PORTAL_EXTERNAL_PLAYBACK,
     isLiveExternalPlayerSession,
     REMOTE_CONTROL_RESET_STATUS,
-    isOpenM3uChannelTarget,
-    resolveOpenM3uChannelUrl,
     WorkspaceHeaderContextService,
     connectRemoteControl,
 } from '@iptvnator/portal/shared/util';
@@ -129,7 +128,10 @@ import {
 } from '@iptvnator/services';
 import { RecordingsService } from '@iptvnator/services/recordings';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
-import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
+import {
+    FiniteStreamsService,
+    PlaybackHistoryGate,
+} from '@iptvnator/playback/data-access';
 import {
     Channel,
     channelHiddenTest,
@@ -154,15 +156,19 @@ import {
     recordingStopPrograms,
 } from '@iptvnator/shared/interfaces';
 import { M3uEpgGuideSourceService } from '../epg-guide/m3u-epg-guide-source.service';
+import { createM3uGuideMeta } from '../epg-guide/m3u-guide-stability';
 import { M3uVodDetailComponent } from '../m3u-vod-detail/m3u-vod-detail.component';
 import { M3uFullscreenChannelListComponent } from './fullscreen-channel-list/m3u-fullscreen-channel-list.component';
 import { createM3uChannelPlaybackRequest } from './m3u-channel-playback-actions';
 import { createM3uPanelTimeline } from './m3u-panel-timeline';
+import { connectM3uMiniPlayer } from './m3u-mini-player';
 import { createLogger } from '@iptvnator/shared/logging';
 
 const logger = createLogger('Player');
 
 const M3U_EPG_GUIDE_HEADER_ACTION_ID = 'm3u-epg-guide';
+/** Shorter found VOD (a clip, a music video) keeps the channel layout. */
+const FOUND_MOVIE_MIN_SECONDS = 600;
 const M3U_SIDEBAR_STORAGE_KEY = 'm3u-sidebar-width';
 const M3U_GROUPS_SIDEBAR_STORAGE_KEY = 'm3u-groups-sidebar-width';
 const M3U_SIDEBAR_MIN_WIDTH = 200;
@@ -241,6 +247,7 @@ export class VideoPlayerComponent
     private readonly dataService = inject(DataService);
     private readonly playlistsService = inject(PlaylistsService);
     private readonly historyGate = inject(PlaybackHistoryGate);
+    private readonly finiteStreams = inject(FiniteStreamsService);
     private readonly playlistContext = inject(PlaylistContextFacade);
     private readonly router = inject(Router);
     private readonly runtime = inject(RuntimeCapabilitiesService);
@@ -353,8 +360,8 @@ export class VideoPlayerComponent
     /** Guide mode: sidebar and timeline give way to the multi-channel grid. */
     readonly guideOpen = signal(false);
     readonly guideDockCollapsed = signal(restoreEpgGuideDockCollapsed());
-    private readonly hiddenGroupTitleSet = computed(
-        () => new Set(this.activePlaylistMeta()?.hiddenGroupTitles ?? [])
+    private readonly guideMeta = createM3uGuideMeta(() =>
+        this.activePlaylistMeta()
     );
     private readonly channelVisibility = injectChannelVisibility(
         () => this.activePlaylistMeta()?._id
@@ -365,7 +372,7 @@ export class VideoPlayerComponent
                 [
                     this.parentalLock.version?.() ?? 0,
                     this.parentalLock.withholdsEverything?.() ?? false,
-                    this.hiddenGroupTitleSet(),
+                    this.guideMeta.hiddenGroups(),
                     this.channelVisibility(),
                 ] as const
         )
@@ -392,8 +399,7 @@ export class VideoPlayerComponent
         const channel = this.activeChannel();
         return (
             this.supportsEpg &&
-            !!channel &&
-            channel.radio !== 'true' &&
+            channel?.radio !== 'true' &&
             !this.showMovieDetail()
         );
     });
@@ -440,15 +446,41 @@ export class VideoPlayerComponent
             : VideoPlayer.Html5Player
     );
     /**
-     * The active channel is a movie FILE (URL-shape heuristic) and the user
-     * has TMDB enrichment plus the recognition toggle on — the content area
-     * shows the VOD detail experience instead of the player + EPG zone.
-     * Synchronous on purpose: the layout is chosen at activation, and the
-     * TMDB lookup inside the detail host only patches metadata afterwards.
+     * The active channel is a movie and the user has TMDB enrichment plus the
+     * recognition toggle on — the content area shows the VOD detail
+     * experience instead of the player + EPG zone. The URL shape decides at
+     * activation; a film whose URL looks like a channel switches once, when
+     * the player finds its length. The TMDB lookup never decides the layout.
      */
-    readonly showMovieDetail = computed(() => {
-        const channel = this.activeChannel();
-        return !!channel && this.opensMovieDetail(channel);
+    readonly showMovieDetail = computed(
+        () => this.contentLayout() === 'movie-detail'
+    );
+
+    /**
+     * Opening the movie page replaces the player, which would end fullscreen,
+     * and doing it afterwards would restart the film from the beginning. So a
+     * film found in fullscreen keeps the player until another channel opens.
+     */
+    private readonly contentLayout = linkedSignal<
+        { url: string | undefined; opens: boolean },
+        'player' | 'kept-player' | 'movie-detail'
+    >({
+        source: () => {
+            const channel = this.activeChannel();
+            return {
+                url: channel?.url,
+                opens: !!channel && this.opensMovieDetail(channel),
+            };
+        },
+        computation: ({ url, opens }, previous) => {
+            const before =
+                previous?.source.url === url ? previous?.value : undefined;
+            if (before === 'kept-player') return before;
+            if (!opens) return 'player';
+            return before === 'player' && document.fullscreenElement
+                ? 'kept-player'
+                : 'movie-detail';
+        },
     });
 
     /**
@@ -460,7 +492,10 @@ export class VideoPlayerComponent
         return (
             this.settingsStore.m3uVodDetails?.() !== false &&
             this.tmdbEnrichment.isEnabled() &&
-            isLikelyM3uMovie(channel)
+            (isLikelyM3uMovie(channel) ||
+                (canBeM3uMovie(channel) &&
+                    (this.finiteStreams.durationOf(channel.url) ?? 0) >=
+                        FOUND_MOVIE_MIN_SECONDS))
         );
     }
     /** Full multi-day programme window for the active channel (timeline). */
@@ -589,6 +624,8 @@ export class VideoPlayerComponent
         }
 
         const streamUrl = `${playbackTarget.url}${playbackTarget.epgParams ?? ''}`;
+        const looksLive =
+            !this.activePlaybackUrl() && !isLikelyM3uVod(activeChannel);
         return {
             streamUrl,
             // Back from the mini player: an M3U movie has no saved position.
@@ -598,7 +635,9 @@ export class VideoPlayerComponent
                 activeChannel.tvg?.name ||
                 playbackTarget.url,
             thumbnail: activeChannel.tvg?.logo ?? null,
-            isLive: !this.activePlaybackUrl() && !isLikelyM3uVod(activeChannel),
+            isLive:
+                looksLive && this.finiteStreams.durationOf(streamUrl) === null,
+            isLiveAssumed: looksLive,
             catalogIdentity:
                 playlist && !this.activePlaybackUrl()
                     ? {
@@ -807,8 +846,8 @@ export class VideoPlayerComponent
             selectedGroup: this.selectedSidebarGroup.asReadonly(),
             activePlaybackUrl: this.activePlaybackUrl,
         });
-        // Radio, a recognised movie, or a lost channel takes the guide's host
-        // (and its player) away — close instead of leaving it stranded.
+        // Radio and a recognised movie take the guide's host (and its player)
+        // away — close instead of leaving it stranded.
         effect(() => {
             const enabled = this.supportsEpg;
             untracked(() => {
@@ -919,52 +958,23 @@ export class VideoPlayerComponent
             );
         });
 
+        const openChannel = connectM3uMiniPlayer(this);
         effect(() => {
+            // During a route change the previous playlist's rows can still
+            // be in the store while the new playlist id is already active.
+            if (this.channelsLoading()) return;
             const currentView = this.activeView();
             const channels = this.channels();
             const activeChannel = this.activeChannel();
+            const reopen = this.miniPlayer.reopenInPlace();
             const state =
+                reopen?.state ??
                 this.router.currentNavigation()?.extras?.state ??
                 window.history.state;
-            const recentTargetUrl =
-                typeof state?.openRecentChannelUrl === 'string'
-                    ? state.openRecentChannelUrl.trim()
-                    : '';
-            const globalSearchTargetUrl = resolveOpenM3uChannelUrl(
-                state,
-                channels
-            );
-            const targetUrl = globalSearchTargetUrl || recentTargetUrl;
-            const canOpenGlobalSearchTarget =
-                !!globalSearchTargetUrl && currentView === 'all';
-            const canOpenRecentTarget =
-                !!recentTargetUrl && currentView === 'recent';
-
-            if (
-                (!canOpenGlobalSearchTarget && !canOpenRecentTarget) ||
-                !targetUrl ||
-                channels.length === 0
-            ) {
+            if (!openChannel(state, channels, currentView, activeChannel))
                 return;
-            }
-
-            // An id target is that very row: another may share its URL.
-            const isTarget = (channel: Channel) =>
-                isOpenM3uChannelTarget(state, channel, targetUrl);
-            if (activeChannel && isTarget(activeChannel)) {
-                this.clearConsumedChannelOpenState();
-                return;
-            }
-
-            const matchedChannel = channels.find(isTarget);
-            if (!matchedChannel) {
-                return;
-            }
-
-            this.store.dispatch(
-                ChannelActions.setActiveChannel({ channel: matchedChannel })
-            );
-            this.clearConsumedChannelOpenState();
+            if (reopen) this.miniPlayer.takeReopenInPlace();
+            else this.clearConsumedChannelOpenState();
         });
 
         effect(() => {
@@ -1533,8 +1543,7 @@ export class VideoPlayerComponent
         if (this.parentalLock.withholdsEverything?.()) {
             return true;
         }
-        const playlistId =
-            this.activePlaylistMeta()?._id ?? this.activePlaylistId();
+        const playlistId = this.guideMeta.id() ?? this.activePlaylistId();
         return (
             !!playlistId &&
             this.parentalLock.isM3uGroupLocked(
@@ -1546,7 +1555,7 @@ export class VideoPlayerComponent
 
     private isHidden(channel: Channel): boolean {
         return (
-            this.hiddenGroupTitleSet().has(channel.group?.title ?? '') ||
+            this.guideMeta.hiddenGroups().has(channel.group?.title ?? '') ||
             (channelHiddenTest(this.channelVisibility())?.(
                 m3uChannelIdentity(channel)
             ) ??
@@ -1772,7 +1781,7 @@ export class VideoPlayerComponent
         return `${session.id}:${session.status}:${lifecycle}`;
     }
 
-    private isExternalPlayer(
+    isExternalPlayer(
         player: VideoPlayer | null | undefined
     ): player is VideoPlayer.MPV | VideoPlayer.VLC {
         return player === VideoPlayer.MPV || player === VideoPlayer.VLC;
@@ -1795,7 +1804,7 @@ export class VideoPlayerComponent
             tooltipKey: 'TOP_MENU.OPEN_EPG_GUIDE',
             ariaLabelKey: 'TOP_MENU.OPEN_EPG_GUIDE',
             active: () => this.guideOpen(),
-            // Nothing to dock (no channel, radio, a recognised movie): the
+            // Nothing to dock (radio, a recognised movie): the
             // header button and the palette command would both open nothing.
             disabled: () => !this.canOpenGuide(),
             palette: {

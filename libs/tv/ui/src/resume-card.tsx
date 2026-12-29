@@ -43,9 +43,7 @@ export function ResumeCard({
                             }
                         />
                     </span>
-                    {poster ? (
-                        <ArtworkImage key={poster} src={poster} />
-                    ) : null}
+                    {poster ? <ArtworkImage key={poster} src={poster} /> : null}
                     <span class="resume-options" aria-hidden="true">
                         <TvIcon name="more" />
                     </span>

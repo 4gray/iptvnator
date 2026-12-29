@@ -24,6 +24,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     streamFormat: 'playback',
     showCaptions: 'playback',
     webPlayerSharedControls: 'playback',
+    miniPlayerEnabled: 'playback',
     playerAmbientMode: 'playback',
     playerUpNextRail: 'playback',
     seriesAutoplay: 'playback',

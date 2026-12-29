@@ -4,7 +4,14 @@ import {
     trackWorkspaceDrawer,
 } from './handheld-settings-controller';
 import { TestBed } from '@angular/core/testing';
-import { NavigationEnd, NavigationStart, Router } from '@angular/router';
+import {
+    NavigationCancel,
+    NavigationEnd,
+    NavigationSkipped,
+    NavigationSkippedCode,
+    NavigationStart,
+    Router,
+} from '@angular/router';
 import { Subject } from 'rxjs';
 import { WorkspaceShellContextDrawerService } from './workspace-shell-context-drawer.service';
 
@@ -44,6 +51,42 @@ describe('WorkspaceShellContextDrawerService', () => {
 
     it('starts closed', () => {
         expect(service.isOpen()).toBe(false);
+    });
+
+    it('keeps startup drawer state independent of a lazy handheld controller', () => {
+        expect(service.handheldSettings()).toBe(false);
+        expect(service.settingsIndexOpen()).toBe(false);
+        expect(service.openSettingsIndex()).toBe(false);
+        service.open();
+        service.selectSettingsSection();
+        expect(service.isOpen()).toBe(false);
+    });
+
+    it('detaches only the matching workspace lifecycle owner', () => {
+        const first = {
+            handheldSettings: () => true,
+            settingsIndexOpen: () => false,
+            openSettingsIndex: jest.fn(() => true),
+            selectSettingsSection: jest.fn(),
+        };
+        const second = {
+            ...first,
+            settingsIndexOpen: () => true,
+            selectSettingsSection: jest.fn(),
+        };
+        const detachFirst = service.attachHandheldSettings(first);
+        expect(service.handheldSettings()).toBe(true);
+        expect(service.openSettingsIndex()).toBe(true);
+        expect(first.openSettingsIndex).toHaveBeenCalledTimes(1);
+        const detachSecond = service.attachHandheldSettings(second);
+        detachFirst();
+        expect(service.settingsIndexOpen()).toBe(true);
+        service.selectSettingsSection();
+        expect(second.selectSettingsSection).toHaveBeenCalledTimes(1);
+        expect(first.selectSettingsSection).not.toHaveBeenCalled();
+        detachSecond();
+        expect(service.handheldSettings()).toBe(false);
+        expect(service.settingsIndexOpen()).toBe(false);
     });
 
     it('toggles open and closed', () => {
@@ -147,6 +190,7 @@ describe('compact Android settings index', () => {
     const originalMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
     let events: Subject<unknown>;
     let service: WorkspaceShellContextDrawerService;
+    let compactChange: ((event: { matches: boolean }) => void) | undefined;
 
     beforeEach(() => {
         Object.defineProperty(window, '__tvShell', {
@@ -159,9 +203,12 @@ describe('compact Android settings index', () => {
         });
         Object.defineProperty(window, 'matchMedia', {
             configurable: true,
-            value: jest.fn(() => ({
+            value: jest.fn((query: string) => ({
                 matches: true,
-                addEventListener: jest.fn(),
+                addEventListener: jest.fn((_event, listener) => {
+                    if (query === '(max-width: 899px)')
+                        compactChange = listener;
+                }),
                 removeEventListener: jest.fn(),
             })),
         });
@@ -223,6 +270,85 @@ describe('compact Android settings index', () => {
             new NavigationEnd(3, '/workspace/dashboard', '/workspace/dashboard')
         );
         expect(service.settingsIndexOpen()).toBe(false);
+    });
+    it('closes the modal drawer and recomputes handheld settings on a viewport change', () => {
+        events.next(
+            new NavigationEnd(
+                1,
+                '/workspace/settings',
+                '/workspace/settings/general'
+            )
+        );
+        expect(service.settingsIndexOpen()).toBe(true);
+        service.open();
+        compactChange?.({ matches: false });
+        expect(service.handheldSettings()).toBe(false);
+        expect(service.settingsIndexOpen()).toBe(false);
+        expect(service.isOpen()).toBe(false);
+        compactChange?.({ matches: true });
+        expect(service.settingsIndexOpen()).toBe(true);
+    });
+    it('reveals a section selected by a successful settings command without a search query', () => {
+        events.next(
+            new NavigationEnd(
+                1,
+                '/workspace/settings',
+                '/workspace/settings/general'
+            )
+        );
+        expect(service.settingsIndexOpen()).toBe(true);
+        events.next(new NavigationStart(2, '/workspace/settings/server'));
+        events.next(
+            new NavigationCancel(2, '/workspace/settings/server', 'cancelled')
+        );
+        expect(service.settingsIndexOpen()).toBe(true);
+        events.next(
+            new NavigationEnd(
+                3,
+                '/workspace/settings/server',
+                '/workspace/settings/server'
+            )
+        );
+        expect(service.settingsIndexOpen()).toBe(false);
+        expect(service.handheldSettings()).toBe(true);
+        expect(service.openSettingsIndex()).toBe(true);
+        events.next(
+            new NavigationEnd(
+                4,
+                '/workspace/settings/general',
+                '/workspace/settings/general'
+            )
+        );
+        expect(service.settingsIndexOpen()).toBe(false);
+    });
+    it('reveals the already active section when the router skips the same settings URL', () => {
+        events.next(
+            new NavigationEnd(
+                1,
+                '/workspace/settings',
+                '/workspace/settings/general'
+            )
+        );
+        expect(service.settingsIndexOpen()).toBe(true);
+        events.next(
+            new NavigationSkipped(
+                2,
+                '/workspace/settings/general',
+                'ignored by URL strategy',
+                NavigationSkippedCode.IgnoredByUrlHandlingStrategy
+            )
+        );
+        expect(service.settingsIndexOpen()).toBe(true);
+        events.next(
+            new NavigationSkipped(
+                3,
+                '/workspace/settings/general',
+                'already active',
+                NavigationSkippedCode.IgnoredSameUrlNavigation
+            )
+        );
+        expect(service.settingsIndexOpen()).toBe(false);
+        expect(service.handheldSettings()).toBe(true);
     });
     it('keeps explicit deep links and search in the detail view', () => {
         events.next(

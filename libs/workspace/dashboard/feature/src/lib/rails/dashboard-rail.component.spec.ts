@@ -78,6 +78,7 @@ describe('DashboardRailComponent', () => {
         localStorage.setItem('ui:rail-chevron-blur', 'legacy');
         try {
             const legacy = await chevrons();
+            expect(legacy).toHaveLength(2);
             expect(
                 legacy.every((el) =>
                     el.classList.contains('rail__chev--legacy-blur')

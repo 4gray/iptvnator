@@ -111,6 +111,42 @@ describe('FloatingWindowPosition', () => {
             expect(position.resizing()).toBe(false);
         }
     );
+    it('resizes from the upper left on either axis without moving the bottom right', () => {
+        const position = new FloatingWindowPosition();
+        position.area.set({ width: 1280, height: 720 });
+        position.point.set({ x: 1, y: 1 });
+        position.down(pointer(952, 532), 'top-left');
+        for (const [x, y, width] of [
+            [856, 532, 416],
+            [952, 460, 448],
+            [984, 550, 288],
+            [0, 0, 640],
+            [1200, 680, 240],
+        ]) {
+            position.move(pointer(x, y));
+            const rect = position.geometry();
+            expect(rect.width).toBe(width);
+            expect(rect.height).toBe((width * 9) / 16);
+            expect(rect.left + rect.width).toBeCloseTo(1272);
+            expect(rect.top + rect.height).toBeCloseTo(712);
+        }
+        position.up(pointer(1200, 680));
+        expect(position.resizing()).toBe(false);
+    });
+
+    it('stops at the top inset when enlarging a window near the top', () => {
+        const position = new FloatingWindowPosition();
+        position.area.set({ width: 1280, height: 720 });
+        position.point.set({ x: 0.5, y: 0.1 });
+        const before = position.geometry();
+        position.down(pointer(before.left, before.top), 'top-left');
+        position.move(pointer(-1000, -1000));
+        const rect = position.geometry();
+        expect(rect.top).toBeCloseTo(8);
+        expect(rect.left + rect.width).toBeCloseTo(before.left + before.width);
+        expect(rect.top + rect.height).toBeCloseTo(before.top + before.height);
+    });
+
     it('clamps resize, ignores another pointer, and preserves the preferred size after viewport shrink', () => {
         const position = new FloatingWindowPosition();
         position.area.set({ width: 1280, height: 720 });

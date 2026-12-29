@@ -125,7 +125,11 @@ export async function getSelectedContent(
     assertCurrent();
     return selection
         ? window.electron.dbGetContent(playlistId, type, selection)
-        : window.electron.dbGetContent(playlistId, type);
+        : (await import('../xtream-content-read-join')).readXtreamContent(
+              window.electron,
+              playlistId,
+              type
+          );
 }
 export async function searchSelectedContent(
     injector: Injector,

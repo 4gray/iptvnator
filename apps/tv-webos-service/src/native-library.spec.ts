@@ -54,6 +54,94 @@ test('scoped library operation allows only existing server routes and generated 
         })
     );
 });
+test('profile PIN unlock accepts Default and UUIDs only with an exact PIN body', () => {
+    const unlock = {
+        ...base,
+        method: 'POST',
+        body: '{"pin":"1234"}',
+    };
+    for (const id of ['default', '85a3e9fd-d91b-4752-ac3d-676ec17aab23']) {
+        const path = `/v1/profiles/${id}/unlock`;
+        assert.equal(decodeOperation({ ...unlock, path }).path, path);
+    }
+    for (const path of [
+        '/v1/profiles/other/unlock',
+        '/v1/profiles/Default/unlock',
+        '/v1/profiles/default/unlock?scope=shared',
+        '/v1/profiles/default%2Fother/unlock',
+    ])
+        assert.throws(
+            () => decodeOperation({ ...unlock, path }),
+            /Unsupported|Invalid/
+        );
+    const path = '/v1/profiles/default/unlock';
+    for (const body of [
+        '{"pin":"123"}',
+        '{"pin":1234}',
+        '{"pin":"1234","other":true}',
+    ])
+        assert.throws(
+            () => decodeOperation({ ...unlock, path, body }),
+            /Unsupported|Invalid/
+        );
+});
+test('opaque source IDs keep canonical encoded route segments and reject traversal', () => {
+    for (const id of ['family/news', '100% news', 'Émissions/été']) {
+        const encoded = encodeURIComponent(id);
+        for (const path of [
+            `/v1/playlists/${encoded}`,
+            `/v1/history/sources/${encoded}`,
+            `/v1/favorites/sources/${encoded}/items?scope=shared`,
+            `/v1/activity/sources/${encoded}/items?scope=shared`,
+        ]) {
+            assert.equal(decodeOperation({ ...base, path }).path, path);
+        }
+        const path = `/v1/playlists/${encoded}`;
+        const body = JSON.stringify({ _id: id });
+        assert.equal(
+            decodeOperation({
+                ...base,
+                path,
+                method: 'PUT',
+                body,
+                ifNoneMatch: '*',
+            }).path,
+            path
+        );
+        assert.throws(() =>
+            decodeOperation({
+                ...base,
+                path,
+                method: 'PUT',
+                body: '{"_id":"different"}',
+                ifNoneMatch: '*',
+            })
+        );
+    }
+    for (const id of [
+        '.',
+        '..',
+        '../secret',
+        'family/../secret',
+        'family/./news',
+        '/secret',
+        'family//news',
+        'family\\news',
+        'family\u0000news',
+    ]) {
+        assert.throws(() =>
+            decodeOperation({
+                ...base,
+                path: `/v1/playlists/${encodeURIComponent(id)}`,
+            })
+        );
+    }
+    for (const segment of ['family%2fnews', 'bad%', 'raw/slash', '%2E%2E']) {
+        assert.throws(() =>
+            decodeOperation({ ...base, path: `/v1/playlists/${segment}` })
+        );
+    }
+});
 type Handler = (message: {
     sender: string;
     payload: unknown;
@@ -268,7 +356,279 @@ test('native category reads and conditional writes accept only exact scoped oper
         { ...patch, ifMatch: '*' },
         { ...patch, body: '{}' },
         { ...patch, token: undefined },
-        { ...base, path: '/v1/playlists/source/catalog?kind=live&scope=shared' },
+        {
+            ...base,
+            path: '/v1/playlists/source/catalog?kind=live&scope=shared',
+        },
     ])
         assert.throws(() => decodeOperation(bad));
+});
+
+test('native owning service propagates positively classified unavailable transport but not identity/auth failures', async () => {
+    const methods = new Map<string, Handler>();
+    let err: unknown = Object.assign(
+        new Error('synthetic connection unavailable'),
+        { transportUnavailable: true }
+    );
+    registerNativeLibrary(
+        {
+            register(name: string, handler: Handler) {
+                methods.set(name, handler);
+            },
+        },
+        owner,
+        (
+            _target: unknown,
+            _path: string,
+            _method: string,
+            _headers: unknown,
+            _body: unknown,
+            _max: number,
+            _timeout: number,
+            callback: (error: unknown, result: unknown) => void
+        ) => {
+            queueMicrotask(() => callback(err, undefined));
+        }
+    );
+    const call = (sender = owner) =>
+        new Promise((resolve) =>
+            methods.get('libraryRequest')!({
+                sender,
+                payload: base,
+                respond: resolve,
+            })
+        );
+    assert.deepEqual(await call(), {
+        returnValue: false,
+        errorText: 'synthetic connection unavailable',
+        transportUnavailable: true,
+    });
+    err = new Error('Library identity changed.');
+    assert.deepEqual(await call(), {
+        returnValue: false,
+        errorText: 'Library identity changed.',
+    });
+    assert.deepEqual(await call('foreign'), {
+        returnValue: false,
+        errorText: 'Native library caller is not the owning app.',
+    });
+});
+
+test('native HTTP transport distinguishes connection refusal from security and unknown errors without networking', async () => {
+    const http = require('http'),
+        { EventEmitter } = require('events');
+    const nativeHttp = require('./native-library-http.cjs');
+    const original = http.request;
+    let code = 'ECONNREFUSED';
+    http.request = () => {
+        const request = new EventEmitter();
+        request.end = () =>
+            queueMicrotask(() => request.emit('error', { code }));
+        request.abort = () => undefined;
+        return request;
+    };
+    try {
+        const request = () =>
+            new Promise<{ transportUnavailable?: boolean }>((resolve) => {
+                nativeHttp(
+                    {
+                        protocol: 'http:',
+                        hostname: '127.0.0.1',
+                        port: 80,
+                        base: '',
+                    },
+                    '/v1/instance',
+                    'GET',
+                    {},
+                    undefined,
+                    65536,
+                    1000,
+                    resolve
+                );
+            });
+        for (const transient of [
+            'ECONNREFUSED',
+            'ETIMEDOUT',
+            'ENETUNREACH',
+            'EHOSTUNREACH',
+            'EAI_AGAIN',
+        ]) {
+            code = transient;
+            assert.equal((await request()).transportUnavailable, true);
+        }
+        for (const rejected of [
+            'CERT_HAS_EXPIRED',
+            'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+            'EUNKNOWN',
+        ]) {
+            code = rejected;
+            assert.equal((await request()).transportUnavailable, undefined);
+        }
+    } finally {
+        http.request = original;
+    }
+});
+
+test('only the owner can discard a reply after losing an in-flight chunk', () => {
+    const methods = new Map<string, Handler>();
+    const store = require('./native-library-replies.cjs')(
+        {
+            register(name: string, handler: Handler) {
+                methods.set(name, handler);
+            },
+        },
+        owner
+    );
+    const handler = methods.get('libraryReply');
+    if (!handler) throw new Error('Missing reply handler');
+    const { id } = store('x'.repeat(65537));
+    const send = (sender: string, offset: number, discard = false) => {
+        let ok = false;
+        handler({
+            sender,
+            payload: { id, offset, discard },
+            respond: (reply) => {
+                ok = reply.returnValue;
+            },
+        });
+        return ok;
+    };
+    assert.equal(send(owner, 0), true);
+    assert.equal(send(owner, 0), false);
+    assert.equal(send('com.foreign', 0, true), false);
+    assert.equal(send(owner, 0, true), true);
+    assert.equal(send(owner, 65536), false);
+});
+
+test('companion library pins a private address for both requests and keeps its Host', async () => {
+    const backend = 'http://companion.example.test:4335/library';
+    const methods = new Map<string, Handler>();
+    let address = '192.0.2.1';
+    let lookups = 0;
+    const calls: string[] = [];
+    registerNativeLibrary(
+        {
+            register(name: string, handler: Handler) {
+                methods.set(name, handler);
+            },
+        },
+        owner,
+        (
+            target: { hostname: string; port: string; base: string },
+            path: string,
+            _method: string,
+            headers: Record<string, string>,
+            _body: unknown,
+            _max: number,
+            _timeout: number,
+            callback: (error: unknown, result: unknown) => void
+        ) => {
+            assert.equal(target.hostname, '10.0.0.42');
+            assert.equal(target.port, '4335');
+            assert.equal(headers.Host, 'companion.example.test:4335');
+            calls.push(target.base + path);
+            queueMicrotask(() =>
+                callback(null, {
+                    status: 200,
+                    body: JSON.stringify({
+                        service: 'iptvnator',
+                        apiVersion: 1,
+                        storage: 'server',
+                        auth: 'token',
+                        instanceId: base.instanceId,
+                    }),
+                })
+            );
+            return () => undefined;
+        },
+        (
+            host: string,
+            family: number,
+            done: (error: Error | null, resolved: string) => void
+        ) => {
+            lookups++;
+            assert.equal(host, 'companion.example.test');
+            assert.equal(family, 4);
+            queueMicrotask(() => done(null, address));
+        }
+    );
+    const handler = methods.get('libraryRequest');
+    assert.ok(handler);
+    const call = (path = base.path) =>
+        new Promise<{ returnValue: boolean }>((resolve) =>
+            handler({
+                sender: owner,
+                payload: { ...base, backend, path },
+                respond: resolve,
+            })
+        );
+    assert.equal((await call()).returnValue, false);
+    assert.deepEqual(calls, []);
+    address = '10.0.0.42';
+    assert.equal((await call()).returnValue, true);
+    assert.equal(lookups, 2);
+    assert.deepEqual(calls, [
+        '/library/v1/instance',
+        '/library/v1/playlists?view=meta',
+    ]);
+    // Opaque playlist IDs remain legal without a metadata capability.
+    assert.equal((await call('/v1/playlists/provider-meta')).returnValue, true);
+    assert.deepEqual(calls.slice(2), [
+        '/library/v1/instance',
+        '/library/v1/playlists/provider-meta',
+    ]);
+});
+
+test('native library accepts companion prefixes without widening the pairing backend', () => {
+    const { pairingBackend } = require('./native-pairing.cjs');
+    const backend = 'https://companion.example.test/library/';
+    assert.equal(decodeOperation({ ...base, backend }).target.base, '/library');
+    assert.throws(() => pairingBackend(backend));
+    assert.equal(
+        decodeOperation({ ...base, backend: 'https://library' }).target.base,
+        ''
+    );
+    for (const invalid of [
+        'http://192.0.2.1/library',
+        'https://companion.example.test/library/../api',
+        'https://user@companion.example.test/library',
+        'https://companion.example.test/library?query',
+        'https://companion.example.test/api/library',
+        'https://companion.example.test//library',
+    ])
+        assert.throws(() => decodeOperation({ ...base, backend: invalid }));
+});
+
+test('cancelling name resolution prevents a delayed library request', async () => {
+    let calls = 0;
+    let handler!: Handler;
+    let cancel!: Handler;
+    registerNativeLibrary(
+        {
+            register(name: string, start: Handler, stop: Handler) {
+                if (name !== 'libraryRequest') return;
+                handler = start;
+                cancel = stop;
+            },
+        },
+        owner,
+        () => calls++,
+        (
+            _host: string,
+            _family: number,
+            done: (error: null, ip: string) => void
+        ) => queueMicrotask(() => done(null, '10.0.0.42'))
+    );
+    const replies: boolean[] = [];
+    const message = {
+        sender: owner,
+        payload: { ...base, backend: 'http://companion.example.test/api' },
+        respond: (reply: { returnValue: boolean }) =>
+            replies.push(reply.returnValue),
+    };
+    handler(message);
+    cancel(message);
+    await Promise.resolve();
+    assert.equal(calls, 0);
+    assert.deepEqual(replies, [false]);
 });

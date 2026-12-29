@@ -41,10 +41,6 @@ describe('EpgItemDescriptionComponent', () => {
         fixture.detectChanges();
     });
 
-    it('should create', () => {
-        expect(component).toBeTruthy();
-    });
-
     it('starts keyboard reading in the named scroll region rather than jumping to footer actions', () => {
         // The shell's header has no tabbable before the body, so Material's
         // first-tabbable autofocus lands on the named body region.
