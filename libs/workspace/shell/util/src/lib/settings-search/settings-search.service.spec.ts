@@ -169,6 +169,17 @@ describe('SettingsSearchService', () => {
         });
     });
 
+    it('finds the mini player in Playback through its old Labs keywords', () => {
+        const { service } = setup();
+        expect(service.search('floating')[0].entry).toMatchObject({
+            id: 'mini-player',
+            section: 'playback',
+        });
+        expect(service.visibleEntries().map(({ id }) => id)).not.toContain(
+            'labs-miniPlayer'
+        );
+    });
+
     it('gives every entry a unique id and a known section', () => {
         const ids = SETTINGS_SEARCH_ENTRIES.map((entry) => entry.id);
         const sectionIds = new Set(

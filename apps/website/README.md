@@ -47,6 +47,23 @@ published release articles intact. Capture and preview regeneration is documente
 in the [cinematic demo workflow](../../docs/development/cinematic-demo.md).
 The application OG image also points to the deployed diagonal cover.
 
+## Heavy hero images
+
+A post's `heroImage` is also its link preview (`og:image`, JSON-LD), so it stays
+the original PNG or JPG. When that file is larger than about 500 KB, add two WebP
+siblings next to it; cards and the post hero then offer them through `srcset`:
+
+```bash
+cwebp -q 84 -m 6 -resize 800 0 announce.png -o announce-800w.webp
+cwebp -q 84 -m 6 -resize 1600 0 announce.png -o announce-1600w.webp
+```
+
+`src/lib/hero-variants.ts` finds them by name at build time and leaves the
+original alone when there are none. A post whose body repeats its hero keeps the
+original there, because the page loads that file anyway. Regenerate both files
+when the original changes. Do not make copies of old covers that show real
+channels or provider content (`epg.png`, `v0-19-xtream-category-grid.png`).
+
 ## Blog Comments
 
 Blog posts render Giscus comments from `apps/website/src/components/GiscusComments.astro`.
@@ -104,8 +121,8 @@ the site from needing a consent banner.
 `/download/` plus `/download/windows/`, `/download/macos/`, `/download/linux/`
 and `/download/docker/` (the self-hosted browser version: quick start, variables,
 tags, FAQ, with `docker/README.md` as the reference behind it) are landing pages (`apps/website/src/pages/download/`). They exist for
-search visibility on "IPTVnator <OS> download" style queries and to spare users
-the 28-asset GitHub release page; each carries OS-specific install steps,
+search visibility on "IPTVnator <OS> download" style queries and help users
+choose among the GitHub release assets. Each carries OS-specific install steps,
 requirements, an FAQ and `SoftwareApplication` / `FAQPage` / `BreadcrumbList`
 structured data. Shared pieces live in `src/components/download/` and reuse the
 blog components (`StepRail`, `Alert`, `FaqAccordion`, `CopyCommand`).

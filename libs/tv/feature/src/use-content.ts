@@ -8,7 +8,10 @@ import {
     Program,
     ProviderClient,
 } from '@iptvnator/tv/util';
-import { exceedsSizeLimit } from '@iptvnator/tv/data-access';
+import {
+    exceedsSizeLimit,
+    tvLibraryReadOptimizations,
+} from '@iptvnator/tv/data-access';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import type { Route } from './navigation';
 import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
@@ -35,6 +38,18 @@ async function homeTitles(
             : new Error('Catalog unavailable');
     return [...lists[0], ...lists[1], ...lists[2]];
 }
+function mergeHomeArtwork(items: Media[], detail: Media): Media[] {
+    return items.map((item) =>
+        item.id === detail.id
+            ? {
+                  ...item,
+                  ...detail,
+                  poster: detail.poster || item.poster,
+                  backdrop: detail.backdrop || item.backdrop,
+              }
+            : item
+    );
+}
 export function useContent(
     route: Route,
     provider: { current?: ProviderClient },
@@ -51,9 +66,16 @@ export function useContent(
     selectionKey = '',
     selectionReady = true
 ) {
-    // Home is a bounded snapshot of this provider/category generation, not
-    // the current route. Keep it across detail/back and while refreshing.
-    const key = JSON.stringify([sourceId, ready, selectionKey, selectionReady]);
+    // Keep Home across navigation only while the upstream optimization is
+    // enabled, and always fence it by the exact provider/category generation.
+    const [retainHome] = useState(tvLibraryReadOptimizations);
+    const key = JSON.stringify([
+        sourceId,
+        ready,
+        selectionKey,
+        selectionReady,
+        retainHome ? null : route.view,
+    ]);
     const [homeState, setHomeState] = useState<{ key: string; value: Media[] }>(
         { key: '', value: [] }
     );
@@ -112,22 +134,7 @@ export function useContent(
                             .details(hero, job.signal)
                             .then((detail) => {
                                 if (lane.owns(job))
-                                    setHome(
-                                        items.map((item) =>
-                                            item.id === detail.id
-                                                ? {
-                                                      ...item,
-                                                      ...detail,
-                                                      poster:
-                                                          detail.poster ||
-                                                          item.poster,
-                                                      backdrop:
-                                                          detail.backdrop ||
-                                                          item.backdrop,
-                                                  }
-                                                : item
-                                        )
-                                    );
+                                    setHome(mergeHomeArtwork(items, detail));
                             })
                             .catch(() => undefined);
                 }

@@ -25,8 +25,11 @@ jest.mock('drizzle-orm', () => ({
     eq: (left: unknown, right: unknown) => eqMock(left, right),
     inArray: (left: unknown, values: unknown[]) => inArrayMock(left, values),
     or: (...conditions: unknown[]) => orMock(...conditions),
-    sql: (strings: TemplateStringsArray, ...values: unknown[]) =>
-        sqlMock(strings, ...values),
+    sql: Object.assign(
+        (strings: TemplateStringsArray, ...values: unknown[]) =>
+            sqlMock(strings, ...values),
+        { raw: jest.requireActual('drizzle-orm').sql.raw }
+    ),
 }));
 
 import * as schema from '@iptvnator/shared/database/schema';

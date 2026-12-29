@@ -277,15 +277,13 @@ export class TvActivityTransport {
                                   Authorization: 'Bearer ' + access.accessToken,
                                   'x-iptvnator-device-key': access.deviceKey,
                               }
-                            : this.started.library!.token
+                            : library.token
                               ? {
-                                    Authorization:
-                                        'Bearer ' + this.started.library!.token,
+                                    Authorization: 'Bearer ' + library.token,
                                 }
                               : {}),
                         'Content-Type': 'application/json',
-                        'x-iptvnator-instance-id':
-                            this.started.library!.instanceId,
+                        'x-iptvnator-instance-id': library.instanceId,
                     },
                     body: JSON.stringify({
                         address,

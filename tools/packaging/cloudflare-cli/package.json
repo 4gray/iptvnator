@@ -1,0 +1,9 @@
+{
+  "name": "iptvnator-cloudflare-cli",
+  "version": "0.0.0",
+  "private": true,
+  "dependencies": {
+    "@napi-rs/keyring": "1.3.0",
+    "cf": "1.0.0"
+  }
+}
