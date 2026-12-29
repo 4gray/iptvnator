@@ -47,7 +47,7 @@ import { libraryLanguageNames } from './library-language-names';
 import { LibraryPageState, type LibraryYearSpan } from './library-page.state';
 
 /** Language chips shown before the rest folds into "More". */
-const MAX_LANGUAGE_CHIPS = 10;
+const MAX_LANGUAGE_CHIPS = 5;
 const SORTS: readonly LibrarySort[] = ['new', 'title', 'year', 'rating'];
 const QUALITIES: readonly LibraryQuality[] = ['4K', 'FHD', 'HD', 'SD'];
 
@@ -130,6 +130,10 @@ export class LibraryComponent {
 
     readonly sourcesOn = computed(
         () => this.page.sources().filter((source) => source.on).length
+    );
+
+    readonly allSourcesOn = computed(
+        () => this.sourcesOn() === this.page.sources().length
     );
 
     /** The viewer's languages first, then the most common ones. */

@@ -290,7 +290,49 @@ $_sizes: (
         }
     }
 
+    // The caption stays; only the rows scroll.
+    &.app-menu--anchored {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+
+        .mat-mdc-menu-content,
+        .mat-mdc-menu-content > [role='group'] {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+    }
+
+    .app-menu__list {
+        min-height: 0;
+        overflow-y: auto;
+        scrollbar-width: thin;
+    }
+
+    .app-menu__header {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    // A text action beside the caption, for the whole list.
+    .app-menu__action.mat-mdc-menu-item {
+        width: auto;
+        min-height: 26px;
+        padding: 0 var(--app-space-2-5);
+        color: var(--app-selection-text-color);
+
+        .mat-mdc-menu-item-text {
+            font-size: var(--app-text-xs);
+            font-weight: 600;
+            white-space: nowrap;
+        }
+    }
+
     .app-menu__title {
+        flex: none;
         padding: var(--app-space-2) var(--app-space-2-5) var(--app-space-1-5);
         font-size: var(--app-text-2xs);
         font-weight: 600;

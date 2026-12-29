@@ -41,7 +41,7 @@
                     }}</mat-button-toggle>
                 </mat-button-toggle-group>
                 <button
-                    mat-flat-button
+                    mat-button
                     class="library__trigger"
                     type="button"
                     [matMenuTriggerFor]="sortMenu"
@@ -54,7 +54,7 @@
                     >
                 </button>
                 <button
-                    mat-flat-button
+                    mat-button
                     class="library__trigger"
                     type="button"
                     [matMenuTriggerFor]="sourcesMenu"
@@ -277,44 +277,69 @@
         <div class="app-menu__title" aria-hidden="true">
             {{ 'WORKSPACE.REFINE_SORT_SECTION' | translate }}
         </div>
-        @for (sort of sorts; track sort) {
-            <button
-                mat-menu-item
-                type="button"
-                [appMenuItemRadio]="preferences().sort === sort"
-                (click)="page.update({ sort })"
-            >
-                <mat-icon appMenuItemRadioCheck>check</mat-icon>
-                {{ 'LIBRARY.SORT.' + sort | translate }}
-            </button>
-        }
+        <div class="app-menu__list" role="none">
+            @for (sort of sorts; track sort) {
+                <button
+                    mat-menu-item
+                    type="button"
+                    [appMenuItemRadio]="preferences().sort === sort"
+                    (click)="page.update({ sort })"
+                >
+                    <mat-icon appMenuItemRadioCheck>check</mat-icon>
+                    {{ 'LIBRARY.SORT.' + sort | translate }}
+                </button>
+            }
+        </div>
     </div>
 </mat-menu>
 
 <mat-menu #sourcesMenu="matMenu" class="app-menu--anchored">
     <div role="group" [attr.aria-label]="'WORKSPACE.SOURCES.TITLE' | translate">
-        <div class="app-menu__title" aria-hidden="true">
-            {{ 'WORKSPACE.SOURCES.TITLE' | translate }}
-        </div>
-        @for (source of page.sources(); track source.id) {
+        <div class="app-menu__header" role="none">
+            <div class="app-menu__title" aria-hidden="true">
+                {{ 'WORKSPACE.SOURCES.TITLE' | translate }}
+            </div>
             <button
                 mat-menu-item
                 type="button"
-                role="menuitemcheckbox"
-                [attr.aria-checked]="source.on"
-                (click)="$event.stopPropagation(); page.toggleSource(source)"
+                class="app-menu__action"
+                data-test-id="library-sources-all"
+                (click)="
+                    $event.stopPropagation();
+                    page.setAllSources(!allSourcesOn())
+                "
             >
-                <mat-icon>{{
-                    source.on ? 'check_box' : 'check_box_outline_blank'
-                }}</mat-icon>
-                <span>{{ source.name }}</span>
-                @if (!source.plays) {
-                    <span class="library__menu-note">{{
-                        'LIBRARY.SOURCE_EXPIRED' | translate
-                    }}</span>
-                }
+                {{
+                    (allSourcesOn()
+                        ? 'XTREAM.CATEGORY_MANAGEMENT.DESELECT_ALL'
+                        : 'XTREAM.CATEGORY_MANAGEMENT.SELECT_ALL'
+                    ) | translate
+                }}
             </button>
-        }
+        </div>
+        <div class="app-menu__list" role="none">
+            @for (source of page.sources(); track source.id) {
+                <button
+                    mat-menu-item
+                    type="button"
+                    role="menuitemcheckbox"
+                    [attr.aria-checked]="source.on"
+                    (click)="
+                        $event.stopPropagation(); page.toggleSource(source)
+                    "
+                >
+                    <mat-icon>{{
+                        source.on ? 'check_box' : 'check_box_outline_blank'
+                    }}</mat-icon>
+                    <span>{{ source.name }}</span>
+                    @if (!source.plays) {
+                        <span class="library__menu-note">{{
+                            'LIBRARY.SOURCE_EXPIRED' | translate
+                        }}</span>
+                    }
+                </button>
+            }
+        </div>
     </div>
 </mat-menu>
 
@@ -323,40 +348,42 @@
         <div class="app-menu__title" aria-hidden="true">
             {{ 'LIBRARY.LANGUAGE' | translate }}
         </div>
-        @if (page.facets()?.notStated; as count) {
-            <button
-                mat-menu-item
-                type="button"
-                role="menuitemcheckbox"
-                [attr.aria-checked]="
-                    preferences().languages.includes(notStated)
-                "
-                (click)="
-                    $event.stopPropagation(); page.toggleLanguage(notStated)
-                "
-            >
-                <mat-icon>{{
-                    preferences().languages.includes(notStated)
-                        ? 'check_box'
-                        : 'check_box_outline_blank'
-                }}</mat-icon>
-                {{ 'LIBRARY.NOT_STATED' | translate }}
-                <span class="library__menu-note">{{ count }}</span>
-            </button>
-        }
-        @for (chip of languageChips().more; track chip.code) {
-            <button
-                mat-menu-item
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked="false"
-                (click)="page.toggleLanguage(chip.code)"
-            >
-                <mat-icon>check_box_outline_blank</mat-icon>
-                {{ chip.name }}
-                <span class="library__menu-note">{{ chip.count }}</span>
-            </button>
-        }
+        <div class="app-menu__list" role="none">
+            @if (page.facets()?.notStated; as count) {
+                <button
+                    mat-menu-item
+                    type="button"
+                    role="menuitemcheckbox"
+                    [attr.aria-checked]="
+                        preferences().languages.includes(notStated)
+                    "
+                    (click)="
+                        $event.stopPropagation(); page.toggleLanguage(notStated)
+                    "
+                >
+                    <mat-icon>{{
+                        preferences().languages.includes(notStated)
+                            ? 'check_box'
+                            : 'check_box_outline_blank'
+                    }}</mat-icon>
+                    {{ 'LIBRARY.NOT_STATED' | translate }}
+                    <span class="library__menu-note">{{ count }}</span>
+                </button>
+            }
+            @for (chip of languageChips().more; track chip.code) {
+                <button
+                    mat-menu-item
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked="false"
+                    (click)="page.toggleLanguage(chip.code)"
+                >
+                    <mat-icon>check_box_outline_blank</mat-icon>
+                    {{ chip.name }}
+                    <span class="library__menu-note">{{ chip.count }}</span>
+                </button>
+            }
+        </div>
     </div>
 </mat-menu>
 
@@ -365,27 +392,31 @@
         <div class="app-menu__title" aria-hidden="true">
             {{ 'PORTALS.GENRES.LABEL' | translate }}
         </div>
-        <button
-            mat-menu-item
-            type="button"
-            [appMenuItemRadio]="!page.genre()"
-            (click)="page.genre.set(null)"
-        >
-            <mat-icon appMenuItemRadioCheck>check</mat-icon>
-            {{ 'PORTALS.GENRES.ALL' | translate }}
-        </button>
-        @for (genre of genres(); track genre.key) {
+        <div class="app-menu__list" role="none">
             <button
                 mat-menu-item
                 type="button"
-                [appMenuItemRadio]="page.genre() === genre.key"
-                (click)="page.genre.set(genre.key)"
+                [appMenuItemRadio]="!page.genre()"
+                (click)="page.genre.set(null)"
             >
                 <mat-icon appMenuItemRadioCheck>check</mat-icon>
-                {{ 'PORTALS.GENRES.' + genre.key.toUpperCase() | translate }}
-                <span class="library__menu-note">{{ genre.count }}</span>
+                {{ 'PORTALS.GENRES.ALL' | translate }}
             </button>
-        }
+            @for (genre of genres(); track genre.key) {
+                <button
+                    mat-menu-item
+                    type="button"
+                    [appMenuItemRadio]="page.genre() === genre.key"
+                    (click)="page.genre.set(genre.key)"
+                >
+                    <mat-icon appMenuItemRadioCheck>check</mat-icon>
+                    {{
+                        'PORTALS.GENRES.' + genre.key.toUpperCase() | translate
+                    }}
+                    <span class="library__menu-note">{{ genre.count }}</span>
+                </button>
+            }
+        </div>
     </div>
 </mat-menu>
 
@@ -394,26 +425,28 @@
         <div class="app-menu__title" aria-hidden="true">
             {{ 'LIBRARY.YEAR' | translate }}
         </div>
-        <button
-            mat-menu-item
-            type="button"
-            [appMenuItemRadio]="!page.years()"
-            (click)="page.years.set(null)"
-        >
-            <mat-icon appMenuItemRadioCheck>check</mat-icon>
-            {{ 'LIBRARY.ANY_YEAR' | translate }}
-        </button>
-        @for (span of yearSpans; track $index) {
+        <div class="app-menu__list" role="none">
             <button
                 mat-menu-item
                 type="button"
-                [appMenuItemRadio]="page.years() === span"
-                (click)="page.years.set(span)"
+                [appMenuItemRadio]="!page.years()"
+                (click)="page.years.set(null)"
             >
                 <mat-icon appMenuItemRadioCheck>check</mat-icon>
-                {{ yearLabel(span) }}
+                {{ 'LIBRARY.ANY_YEAR' | translate }}
             </button>
-        }
+            @for (span of yearSpans; track $index) {
+                <button
+                    mat-menu-item
+                    type="button"
+                    [appMenuItemRadio]="page.years() === span"
+                    (click)="page.years.set(span)"
+                >
+                    <mat-icon appMenuItemRadioCheck>check</mat-icon>
+                    {{ yearLabel(span) }}
+                </button>
+            }
+        </div>
     </div>
 </mat-menu>
 
@@ -422,25 +455,27 @@
         <div class="app-menu__title" aria-hidden="true">
             {{ 'LIBRARY.QUALITY' | translate }}
         </div>
-        <button
-            mat-menu-item
-            type="button"
-            [appMenuItemRadio]="!preferences().quality"
-            (click)="page.update({ quality: null })"
-        >
-            <mat-icon appMenuItemRadioCheck>check</mat-icon>
-            {{ 'LIBRARY.ANY_QUALITY' | translate }}
-        </button>
-        @for (quality of qualities; track quality) {
+        <div class="app-menu__list" role="none">
             <button
                 mat-menu-item
                 type="button"
-                [appMenuItemRadio]="preferences().quality === quality"
-                (click)="page.update({ quality })"
+                [appMenuItemRadio]="!preferences().quality"
+                (click)="page.update({ quality: null })"
             >
                 <mat-icon appMenuItemRadioCheck>check</mat-icon>
-                {{ quality }}
+                {{ 'LIBRARY.ANY_QUALITY' | translate }}
             </button>
-        }
+            @for (quality of qualities; track quality) {
+                <button
+                    mat-menu-item
+                    type="button"
+                    [appMenuItemRadio]="preferences().quality === quality"
+                    (click)="page.update({ quality })"
+                >
+                    <mat-icon appMenuItemRadioCheck>check</mat-icon>
+                    {{ quality }}
+                </button>
+            }
+        </div>
     </div>
 </mat-menu>

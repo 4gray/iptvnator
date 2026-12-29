@@ -98,6 +98,15 @@ test('@library @electron the Library lab shows every source as one catalog', asy
         await page.getByTestId('workspace-header-back').click();
         await expect(library).toBeVisible();
         await library.getByTestId('library-sources').click();
+        // One button switches the whole list; the menu stays open.
+        const all = page.getByTestId('library-sources-all');
+        await all.click();
+        await expect(library.getByTestId('library-sources')).toContainText(
+            'Sources: 0 of 2'
+        );
+        await expect(all).toHaveText('Select all');
+        await all.click();
+        await expect(all).toHaveText('Deselect all');
         await page
             .getByRole('menuitemcheckbox', { name: 'Library Two' })
             .click();

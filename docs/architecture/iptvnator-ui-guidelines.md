@@ -391,7 +391,10 @@ A menu that belongs to one filter or sort button may name itself and point at
 that button: `class="app-menu--anchored"` on the `mat-menu` adds the pointer,
 and an `app-menu__title` inside a labelled `role="group"` is its caption. In
 such a menu `menuitemcheckbox` rows keep a plain background; the checkbox
-carries the state. The Library page is the reference.
+carries the state. Its rows sit in an `app-menu__list`, the only part that
+scrolls; an `app-menu__header` around the caption may hold one
+`app-menu__action` for the whole list, such as Select all. The Library page is
+the reference.
 
 A `mat-menu` that picks one value, such as a sort order, a rating threshold,
 a season or a guide scope, uses `appMenuItemRadio` and

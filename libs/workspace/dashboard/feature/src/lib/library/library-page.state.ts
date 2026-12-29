@@ -154,6 +154,12 @@ export class LibraryPageState {
         });
     }
 
+    setAllSources(on: boolean): void {
+        const sources = { ...this.preferences().sources };
+        for (const source of this.sources()) sources[source.id] = on;
+        this.update({ sources });
+    }
+
     clearFilters(): void {
         this.genre.set(null);
         this.years.set(null);

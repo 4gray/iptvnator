@@ -52,7 +52,12 @@
 }
 
 .library__trigger {
-    @include controls.secondary-button(sm);
+    @include controls.ghost-button(sm);
+
+    // Filled only while its menu is open.
+    &[aria-expanded='true'] {
+        background: color-mix(in srgb, var(--app-on-surface) 10%, transparent);
+    }
 }
 
 // Outweighs the icon size the button sets.
@@ -71,10 +76,25 @@
 .library__filters {
     display: flex;
     align-items: flex-start;
-    justify-content: space-between;
     flex-wrap: wrap;
-    gap: var(--app-space-2) var(--app-space-4);
-    padding: 0 var(--app-space-6) var(--app-space-3);
+    gap: var(--app-space-2) var(--app-space-6);
+    margin: 0 var(--app-space-6) var(--app-space-3);
+    // Leaves room for focus rings and hides the divider below once the menus
+    // wrap to a row of their own.
+    clip-path: inset(-6px);
+}
+
+.library__menus {
+    position: relative;
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset-block: 6px;
+        inset-inline-start: calc(var(--app-space-3) * -1);
+        width: 1px;
+        background: var(--app-line-strong);
+    }
 }
 
 .library__chips,
