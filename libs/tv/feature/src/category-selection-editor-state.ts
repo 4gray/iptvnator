@@ -99,9 +99,11 @@ export function useSelectionDraft(
             setError('Save these changes before editing more categories.');
             return;
         }
+        setError('');
         setDraft((old) => new Map(old).set(id, choice));
     };
     const all = (enabled: boolean) => {
+        setError('');
         setDefaultDraft(enabled);
         setDraft(
             new Map(snapshot?.baseline.choices.map((c) => [c.categoryId, null]))
@@ -130,7 +132,10 @@ export function useSelectionDraft(
         choose,
         all,
         defaultEnabled,
-        changeDefault: () => setDefaultDraft(!defaultEnabled),
+        changeDefault: () => {
+            setError('');
+            setDefaultDraft(!defaultEnabled);
+        },
         save,
         changed,
         pending,

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -12,7 +13,7 @@ import {
 const targets = [
     ['runtime-x64', 'x86_64'],
     ['runtime-arm64', 'arm64'],
-    ['runtime-armv7l', 'armv7l'],
+    ['runtime-arm32', 'armv7l'],
 ];
 const section =
     '[27] .upd_info PROGBITS 0000000000000000 000010 000400 00 0 0 1';
@@ -21,24 +22,31 @@ function fixture(t) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'appimage-'));
     t.after(() => fs.rmSync(root, { force: true, recursive: true }));
     const cache = path.join(root, 'cache');
-    fs.mkdirSync(cache);
+    fs.mkdirSync(path.join(cache, 'runtimes'), { recursive: true });
     const original = Buffer.concat([
         Buffer.alloc(16, 1),
         Buffer.alloc(1024),
         Buffer.from('end'),
     ]);
     for (const [file] of targets) {
-        fs.writeFileSync(path.join(cache, file), original);
+        fs.writeFileSync(path.join(cache, 'runtimes', file), original);
     }
     return { cache, original, tools: path.join(root, 'tools') };
 }
+
+test('AppImages use the static toolset instead of loading libfuse.so.2 on the host', () => {
+    const config = createRequire(import.meta.url)(
+        '../../electron-builder.json'
+    );
+    assert.equal(config.toolsets?.appimage, '1.0.3');
+});
 
 test('only the reserved bytes of each staged runtime get a stable, architecture-specific update source', (t) => {
     const { cache, original, tools } = fixture(t);
     stageAppImageTools(cache, tools, (command, [flag, file]) => {
         assert.equal(command, 'readelf');
         assert.equal(flag, '-SW');
-        return file.endsWith('armv7l')
+        return file.endsWith('arm32')
             ? section.replace('0000000000000000', '00000000')
             : section;
     });
@@ -49,8 +57,14 @@ test('only the reserved bytes of each staged runtime get a stable, architecture-
             `gh-releases-zsync|4gray|iptvnator|latest|iptvnator-*-linux-${arch}.AppImage.zsync`,
             16
         );
-        assert.deepEqual(fs.readFileSync(path.join(tools, file)), expected);
-        assert.deepEqual(fs.readFileSync(path.join(cache, file)), original);
+        assert.deepEqual(
+            fs.readFileSync(path.join(tools, 'runtimes', file)),
+            expected
+        );
+        assert.deepEqual(
+            fs.readFileSync(path.join(cache, 'runtimes', file)),
+            original
+        );
     }
 });
 

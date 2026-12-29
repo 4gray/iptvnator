@@ -107,6 +107,22 @@ describe('sourceRequestRoute', () => {
             method,
         });
     });
+    it('keeps transfer credentials and connection metadata outside the transfer body', () => {
+        const request = { action: 'start' } as const;
+        expect(
+            sourceRequestPayload({
+                operation: 'tmdb-transfer',
+                tmdbTransfer: {
+                    connection: {
+                        instanceId: 'nas',
+                        apiUrl: 'https://example.test/api',
+                    },
+                    request,
+                },
+            })
+        ).toBe(request);
+    });
+
     it('keeps the category patch envelope exact, and sends no patch for read', () => {
         const patch = {
             sourceIncarnation: 'incarnation-1',

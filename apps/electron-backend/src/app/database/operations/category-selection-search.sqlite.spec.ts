@@ -10,8 +10,8 @@ import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/cat
 import type { AppDatabase } from '../database.types';
 import { setParentalLockActive } from '../parental-lock-state';
 import {
-    getCategories,
     getAllCategories,
+    getCategories,
     saveCategories,
 } from './category.operations';
 import {
@@ -205,6 +205,131 @@ describe('category selection before local search candidate limits', () => {
             ).map((x) => x.title)
         ).toEqual(['TV Aurora Z 1', 'TV Aurora Z 2']);
     });
+    it('applies local hidden-channel rules independently of selected groups on FTS, prefix and fallback reads', async () => {
+        sqlite.prepare('UPDATE playlists SET payload = ? WHERE id = ?').run(
+            JSON.stringify({
+                channelVisibility: {
+                    version: 1,
+                    entries: {},
+                    rules: [{ id: 'hide-one', pattern: 'Z 1' }],
+                    onlySelected: [],
+                },
+            }),
+            'a'
+        );
+        const policy = { categorySelections: [snapshot()] };
+        const titles = (rows: { title: string }[]) =>
+            rows.map((row) => row.title);
+        const verify = async (term: string, excludeHidden: boolean) => {
+            const expected = excludeHidden
+                ? ['TV Aurora Z 2']
+                : ['TV Aurora Z 1', 'TV Aurora Z 2'];
+            expect(
+                titles(
+                    await globalSearch(
+                        db,
+                        term,
+                        ['live'],
+                        excludeHidden,
+                        ['xtream'],
+                        policy
+                    )
+                )
+            ).toEqual(expected);
+            expect(
+                titles(
+                    await searchContent(
+                        db,
+                        'a',
+                        term,
+                        ['live'],
+                        excludeHidden,
+                        undefined,
+                        policy
+                    )
+                )
+            ).toEqual(expected);
+        };
+        await verify('tv', true);
+        await verify('aurora', true);
+        await verify('aurora', false);
+        sqlite.exec('DROP TABLE content_title_fts');
+        await verify('aurora', true);
+        await verify('aurora', false);
+    });
+
+    it('keeps movie and series IDs separate across category reads and search', async () => {
+        for (const kind of ['movie', 'series'] as const) {
+            const type = kind === 'movie' ? 'movies' : 'series';
+            await saveCategories(
+                db,
+                'a',
+                [{ category_id: '0020', category_name: 'Synthetic group' }],
+                type
+            );
+            await saveContent(
+                db,
+                'a',
+                [
+                    {
+                        category_id: '0020',
+                        stream_id: 1,
+                        series_id: 1,
+                        name: 'Synthetic ' + kind,
+                    },
+                ],
+                kind
+            );
+        }
+        sqlite.exec(
+            "INSERT INTO content_title_fts(content_title_fts) VALUES ('rebuild')"
+        );
+        const movie: CategorySelectionSnapshot = {
+            ...snapshot(),
+            address: { ...snapshot().address, section: 'movie' },
+            baseline: {
+                revision: 1,
+                defaultEnabled: false,
+                choices: [{ categoryId: '0020', enabled: true }],
+            },
+        };
+        expect(
+            await getCategories(db, 'a', 'movies', undefined, movie)
+        ).toEqual([expect.objectContaining({ xtream_id: 20 })]);
+        expect(await getContent(db, 'a', 'series', undefined, movie)).toEqual(
+            []
+        );
+        expect(
+            await globalSearch(
+                db,
+                'synthetic',
+                ['movie', 'series'],
+                true,
+                ['xtream'],
+                {
+                    categorySelections: [movie],
+                }
+            )
+        ).toEqual([
+            expect.objectContaining({
+                type: 'movie',
+                title: 'Synthetic movie',
+            }),
+        ]);
+    });
+
+    it.each([
+        { sourceId: '', provider: 'xtream', section: 'movie' },
+        { sourceId: 'a', provider: 'm3u', section: 'movie' },
+    ] as const)('rejects invalid legacy scopes %o', async (legacy) => {
+        await expect(
+            globalSearch(db, 'aurora', ['live'], true, ['xtream'], {
+                categorySelections: [snapshot()],
+                categorySelectionLegacySources: [legacy],
+            })
+        ).rejects.toThrow('Invalid legacy category search scope');
+    });
+
     it('refuses duplicate and mixed-incarnation policy fragments', async () => {
         const second = snapshot();
         expect(
@@ -306,6 +431,26 @@ describe('category selection before local search candidate limits', () => {
             (x) => x.title
         );
 
+    it('projects only proven raw IDs for the editor and keeps local hidden choices separate from linked reads', async () => {
+        await seedRaw(['007', '8', '08', 'legacy']);
+        expect(await getAllCategories(db, 'raw', 'live')).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ xtream_id: 7, rawCategoryId: '007' }),
+                expect.objectContaining({ xtream_id: 8 }),
+            ])
+        );
+        const ambiguous = (await getAllCategories(db, 'raw', 'live')).find(
+            (row) => row.xtream_id === 8
+        );
+        expect(ambiguous).not.toHaveProperty('rawCategoryId');
+        expect(
+            await getCategories(db, 'a', 'live', undefined, snapshot())
+        ).toEqual([expect.objectContaining({ xtream_id: 20, hidden: false })]);
+        expect(await getAllCategories(db, 'a', 'live')).toContainEqual(
+            expect.objectContaining({ xtream_id: 20, hidden: true })
+        );
+    });
+
     it.each(['007', '7'])(
         'keeps exact raw provider ID %s across selection defaults',
         async (raw) => {
@@ -349,6 +494,9 @@ describe('category selection before local search candidate limits', () => {
             "UPDATE categories SET raw_category_id=NULL WHERE playlist_id='raw'"
         );
         expect(await linkedTitles(rawSelection(true, '9', false))).toEqual([]);
+        const editorRows = await getAllCategories(db, 'raw', 'live');
+        expect(editorRows).toHaveLength(1);
+        expect(editorRows[0]).not.toHaveProperty('rawCategoryId');
         armXtreamCatalogMerge(db, 'raw', ['live']);
         await saveCategories(
             db,
@@ -451,6 +599,22 @@ describe('category selection before local search candidate limits', () => {
         ).toEqual([]);
     });
 
+    it('keeps proof for repeated exact rows and refuses malformed numeric prefixes and unsafe integers', async () => {
+        await seedRaw(['007', '007', '8suffix', '9007199254740992']);
+        const active = rawSelection(true, '7', false);
+        expect(await linkedTitles(active)).toEqual([
+            'Synthetic 007',
+            'Synthetic 007',
+        ]);
+        const categories = await getAllCategories(db, 'raw', 'live');
+        expect(categories).toHaveLength(3);
+        expect(
+            categories.flatMap((row) =>
+                'rawCategoryId' in row ? [row.rawCategoryId] : []
+            )
+        ).toEqual(['007']);
+    });
+
     it('does not infer content proof across ambiguous duplicate stream identity', async () => {
         db.insert(schema.playlists)
             .values({ id: 'raw', name: 'Raw fixture', type: 'xtream' })
@@ -466,6 +630,11 @@ describe('category selection before local search candidate limits', () => {
             'raw',
             [
                 { category_id: '7', stream_id: 400001, name: 'Synthetic 7' },
+                {
+                    category_id: '7',
+                    stream_id: 400001,
+                    name: 'Synthetic duplicate',
+                },
                 {
                     category_id: '007',
                     stream_id: 400001,
@@ -493,6 +662,9 @@ describe('category selection before local search candidate limits', () => {
         ))
             sqlite.exec(statement);
         expect(await linkedTitles(rawSelection(true, '9', false))).toEqual([]);
+        const editorRows = await getAllCategories(db, 'raw', 'live');
+        expect(editorRows).toHaveLength(1);
+        expect(editorRows[0]).not.toHaveProperty('rawCategoryId');
         expect(
             (await getContent(db, 'raw', 'live')).map((x) => x.title)
         ).toEqual(['Synthetic 007']);
@@ -510,6 +682,20 @@ describe('category selection before local search candidate limits', () => {
                 )
                 .all()
         ).toEqual([{ category: null, content: null }]);
+        const results = await globalSearch(
+            db,
+            'aurora',
+            ['live'],
+            true,
+            ['xtream'],
+            {
+                categorySelections: [snapshot()],
+                categorySelectionLegacySources: [
+                    { sourceId: 'b', provider: 'xtream', section: 'live' },
+                ],
+            }
+        );
+        expect(results.map((row) => row.playlist_id)).toEqual(['b']);
     });
 
     it('enriches migrated numeric-only rows without rewriting media; preserves leading zeros and refuses collisions', async () => {
@@ -557,8 +743,19 @@ describe('category selection before local search candidate limits', () => {
             'live'
         );
         const rows = await getAllCategories(db, 'a', 'live');
-        expect(rows.find((r) => r.xtream_id === 20)?.rawCategoryId).toBe('020');
-        expect(rows.find((r) => r.xtream_id === 10)?.rawCategoryId).toBe('');
+        expect(rows.find((r) => r.xtream_id === 20)).toMatchObject({
+            rawCategoryId: '020',
+        });
+        expect(rows.find((r) => r.xtream_id === 10)).not.toHaveProperty(
+            'rawCategoryId'
+        );
+        expect(
+            sqlite
+                .prepare(
+                    'SELECT raw_category_id FROM categories WHERE playlist_id=? AND xtream_id=?'
+                )
+                .get('a', 10)
+        ).toEqual({ raw_category_id: '' });
         expect(rows.find((r) => r.xtream_id === 30)?.locked).toBe(true);
         expect(
             (await getCategories(db, 'a', 'live', undefined, raw)).map(
@@ -599,8 +796,15 @@ describe('category selection before local search candidate limits', () => {
         expect(
             (await getAllCategories(db, 'a', 'live')).find(
                 (r) => r.xtream_id === 10
-            )?.rawCategoryId
-        ).toBe('');
+            )
+        ).not.toHaveProperty('rawCategoryId');
+        expect(
+            sqlite
+                .prepare(
+                    'SELECT raw_category_id FROM categories WHERE playlist_id=? AND xtream_id=?'
+                )
+                .get('a', 10)
+        ).toEqual({ raw_category_id: '' });
         expect(
             sqlite
                 .prepare(

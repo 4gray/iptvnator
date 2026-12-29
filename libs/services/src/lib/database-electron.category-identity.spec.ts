@@ -3,6 +3,10 @@ import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/cat
 import { DatabaseService } from './database-electron.service';
 import { PlaylistStorageBackend } from './playlist-storage-backend';
 import { CategorySelectionService } from './category-selection/category-selection.service';
+import {
+    PersonalScopeChangedError,
+    setActivePersonalScope,
+} from './profiles/active-scope';
 import { sourceConnection } from './source-sync/source-connection';
 
 jest.mock('./source-sync/source-connection', () => ({
@@ -36,10 +40,12 @@ describe('cached Xtream synchronized selection identity fence', () => {
     const calls = {
         dbGetCategories: jest.fn(),
         dbGetContent: jest.fn(),
+        dbGetContentHead: jest.fn(),
         dbSearchContent: jest.fn(),
         dbGlobalSearch: jest.fn(),
+        dbGetGlobalRecentlyAdded: jest.fn(),
     };
-    const client = { read: jest.fn(), supports: jest.fn() };
+    const client = { read: jest.fn(), mayRequireSelection: jest.fn() };
     const listMetas = jest.fn();
     let service: DatabaseService;
     beforeEach(() => {
@@ -48,7 +54,7 @@ describe('cached Xtream synchronized selection identity fence', () => {
             instanceId: 'nas',
             apiUrl: 'https://example.test',
         });
-        client.supports.mockReturnValue(true);
+        client.mayRequireSelection.mockReturnValue(true);
         client.read.mockResolvedValue(snapshot);
         listMetas.mockResolvedValue([
             {
@@ -86,6 +92,180 @@ describe('cached Xtream synchronized selection identity fence', () => {
             value: originalElectron,
         })
     );
+    it('sends exact choices to category, content and search reads without trusting the unfiltered first batch', async () => {
+        const selected = {
+            ...snapshot,
+            baseline: {
+                ...snapshot.baseline,
+                choices: [{ categoryId: '007', enabled: true }],
+            },
+        };
+        client.read.mockResolvedValue(selected);
+        const policy = {
+            categorySelections: [selected],
+            categorySelectionLegacySources: [],
+        };
+        await service.getXtreamCategories(sourceId, 'movies');
+        expect(calls.dbGetCategories).toHaveBeenCalledWith(
+            sourceId,
+            'movies',
+            selected
+        );
+        await service.getXtreamContent(sourceId, 'movie');
+        expect(calls.dbGetContent).toHaveBeenCalledWith(
+            sourceId,
+            'movie',
+            selected
+        );
+        await expect(
+            service.getXtreamContentHead(sourceId, 'movie', 8)
+        ).resolves.toEqual([]);
+        expect(calls.dbGetContentHead).not.toHaveBeenCalled();
+        await service.searchXtreamContent(sourceId, 'test', ['movie'], false);
+        expect(calls.dbSearchContent).toHaveBeenCalledWith(
+            sourceId,
+            'test',
+            ['movie'],
+            true,
+            policy
+        );
+        await service.globalSearchContent(
+            'test',
+            ['movie'],
+            false,
+            ['xtream'],
+            { limit: 15, offset: 2 }
+        );
+        expect(calls.dbGlobalSearch).toHaveBeenCalledWith(
+            'test',
+            ['movie'],
+            true,
+            ['xtream'],
+            { ...policy, limit: 15, offset: 2 }
+        );
+    });
+    it('limits Recently Added to the requested sections and keeps uninitialized sections local', async () => {
+        client.read.mockImplementation(async ({ section }) =>
+            section === 'movie' ? snapshot : undefined
+        );
+        await service.getGlobalRecentlyAdded('all', 20, 'xtream');
+        expect(calls.dbGetGlobalRecentlyAdded).toHaveBeenCalledWith(
+            'all',
+            20,
+            'xtream',
+            {
+                categorySelections: [snapshot],
+                categorySelectionLegacySources: [
+                    { sourceId, provider: 'xtream', section: 'series' },
+                ],
+            }
+        );
+        client.read.mockClear();
+        await service.getGlobalRecentlyAdded('vod', 10);
+        expect(client.read).toHaveBeenCalledTimes(1);
+        expect(calls.dbGetGlobalRecentlyAdded).toHaveBeenCalledWith(
+            'vod',
+            10,
+            undefined,
+            {
+                categorySelections: [snapshot],
+                categorySelectionLegacySources: [],
+            }
+        );
+        await service.getGlobalRecentlyAdded('series', 10, 'stalker');
+        expect(client.read).toHaveBeenCalledTimes(1);
+        expect(calls.dbGetGlobalRecentlyAdded).toHaveBeenLastCalledWith(
+            'series',
+            10,
+            'stalker'
+        );
+    });
+    it('does not fetch an unrestricted first batch while a linked selection is active', async () => {
+        calls.dbGetContentHead.mockResolvedValueOnce([{ id: 1 }]);
+        await expect(
+            service.getXtreamContentHead(sourceId, 'movie', 1)
+        ).resolves.toEqual([]);
+        expect(calls.dbGetContentHead).not.toHaveBeenCalled();
+    });
+    it('rejects a missing source inventory before issuing a global query', async () => {
+        listMetas.mockResolvedValueOnce(undefined);
+        await expect(
+            service.globalSearchContent('query', ['live'])
+        ).rejects.toThrow();
+        expect(calls.dbGlobalSearch).not.toHaveBeenCalled();
+    });
+    it('keeps legacy sources separate and skips unrelated providers in global search', async () => {
+        const [linked] = await listMetas();
+        listMetas.mockResolvedValueOnce([
+            linked,
+            {
+                _id: 'stalker-a',
+                portalUrl: 'https://portal.example.test',
+                macAddress: 'synthetic',
+            },
+            { _id: 'm3u-a' },
+            { ...linked, _id: 'local' },
+        ]);
+        client.read.mockImplementation(async ({ sourceId: id }) =>
+            id === sourceId ? snapshot : undefined
+        );
+        await service.globalSearchContent('query', ['movie'], false, [
+            'xtream',
+        ]);
+        expect(client.read).toHaveBeenCalledTimes(2);
+        expect(calls.dbGlobalSearch).toHaveBeenCalledWith(
+            'query',
+            ['movie'],
+            true,
+            ['xtream'],
+            {
+                categorySelections: [snapshot],
+                categorySelectionLegacySources: [
+                    { provider: 'xtream', sourceId: 'local', section: 'movie' },
+                ],
+            }
+        );
+    });
+    it('keeps standalone IPC arguments without category policy', async () => {
+        (sourceConnection as jest.Mock).mockReturnValue(undefined);
+        await service.getXtreamCategories(sourceId, 'live');
+        await service.getXtreamContentHead(sourceId, 'series', 10);
+        await service.searchXtreamContent(sourceId, 'query', ['series'], false);
+        await service.globalSearchContent(
+            'query',
+            ['series'],
+            false,
+            undefined,
+            { limit: 1 }
+        );
+        await service.getGlobalRecentlyAdded('all', 20, 'xtream');
+        expect(calls.dbGetGlobalRecentlyAdded).toHaveBeenCalledWith(
+            'all',
+            20,
+            'xtream'
+        );
+        expect(client.read).not.toHaveBeenCalled();
+        expect(listMetas).not.toHaveBeenCalled();
+        expect(calls.dbGetCategories).toHaveBeenCalledWith(sourceId, 'live');
+        expect(calls.dbGetContentHead).toHaveBeenCalledWith(
+            sourceId,
+            'series',
+            10
+        );
+        expect(calls.dbSearchContent).toHaveBeenCalledWith(
+            sourceId,
+            'query',
+            ['series'],
+            false
+        );
+        expect(calls.dbGlobalSearch).toHaveBeenCalledWith(
+            'query',
+            ['series'],
+            false,
+            undefined,
+            { limit: 1 }
+        );
+    });
     it('passes exact initialized selection to native database for raw-ID filtering', async () => {
         await service.getXtreamCategories(sourceId, 'movies');
         await service.getXtreamContent(sourceId, 'movie');
@@ -132,6 +312,61 @@ describe('cached Xtream synchronized selection identity fence', () => {
         expect(calls.dbGetCategories).toHaveBeenCalledWith(sourceId, 'movies');
         expect(calls.dbGetContent).toHaveBeenCalledWith(sourceId, 'movie');
     });
+    it('keeps linked sources with no initialized choices on the legacy read paths', async () => {
+        client.read.mockResolvedValue(undefined);
+        client.mayRequireSelection.mockReturnValue(false);
+        await service.getXtreamCategories(sourceId, 'live');
+        await service.getXtreamContentHead(sourceId, 'movie', 2);
+        await service.searchXtreamContent(sourceId, 'sample', ['movie'], false);
+        await service.globalSearchContent('sample', ['movie'], false);
+        expect(calls.dbGetCategories).toHaveBeenCalledWith(sourceId, 'live');
+        expect(calls.dbGetContentHead).toHaveBeenCalledWith(
+            sourceId,
+            'movie',
+            2
+        );
+        expect(calls.dbSearchContent).toHaveBeenCalledWith(
+            sourceId,
+            'sample',
+            ['movie'],
+            false
+        );
+        expect(calls.dbGlobalSearch).toHaveBeenCalledWith(
+            'sample',
+            ['movie'],
+            false,
+            undefined,
+            undefined
+        );
+    });
+
+    it('discards a late response from a replaced source connection', async () => {
+        calls.dbGetContent.mockImplementationOnce(async () => {
+            (sourceConnection as jest.Mock).mockReturnValue(null);
+            return [{ id: 1 }];
+        });
+        await expect(
+            service.getXtreamContent(sourceId, 'movie')
+        ).rejects.toThrow('owner changed');
+    });
+
+    it('does not send a previous profile’s choices if the active profile changes during lookup', async () => {
+        client.read.mockImplementationOnce(async () => {
+            setActivePersonalScope(
+                'profile:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+            );
+            return snapshot;
+        });
+        try {
+            await expect(
+                service.getXtreamCategories(sourceId, 'movies')
+            ).rejects.toBeInstanceOf(PersonalScopeChangedError);
+            expect(calls.dbGetCategories).not.toHaveBeenCalled();
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
     it('passes exact initialized M3U keys to the corrected global-search index', async () => {
         const m3u = {
             ...snapshot,

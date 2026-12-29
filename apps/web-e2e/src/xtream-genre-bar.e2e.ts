@@ -26,7 +26,9 @@ test('@xtream series genre bar counts provider genres and filters the grid', asy
     const all = bar.getByTestId('genre-chip-all');
     await expect(all).toHaveAttribute('aria-pressed', 'true');
     const cards = page.locator('app-grid-list mat-card');
-    await expect(cards.first()).toBeVisible();
+    // Both catalogs have genre chips. Wait for a series before reading counts.
+    const series = cards.filter({ hasText: 'Skyline Sentinels' });
+    await expect(series).toBeVisible();
     const total = await page.locator('.category-subtitle').textContent();
 
     const drama = bar.getByTestId('genre-chip-drama');
@@ -38,6 +40,8 @@ test('@xtream series genre bar counts provider genres and filters the grid', asy
 
     await drama.click();
     await expect(drama).toHaveAttribute('aria-pressed', 'true');
+    await expect(cards).toHaveCount(dramaCount);
+    await expect(series).toBeVisible();
     await expect(page.locator('.category-subtitle')).not.toHaveText(
         total ?? ''
     );

@@ -11,7 +11,6 @@ import {
     type CategorySelectionProvider,
     type CategorySelectionSection,
     type CategorySelectionSnapshot,
-    compileCategorySelection,
     parseCategorySelectionSnapshot,
 } from '@iptvnator/shared/interfaces/category-selection';
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
@@ -28,6 +27,9 @@ import {
     sourceVerificationEpoch,
 } from '../source-sync/source-connection';
 import { SourceSyncService } from '../source-sync/source-sync.service';
+import { categorySelectionInitialized } from './category-selection-draft';
+
+export * from './category-selection-draft';
 
 export interface CategorySelectionTarget {
     readonly sourceId: string;
@@ -35,47 +37,11 @@ export interface CategorySelectionTarget {
     readonly section: CategorySelectionSection;
 }
 
-export interface CategorySelectionDraftRow {
-    readonly categoryId: string;
-    readonly enabled: boolean;
-}
-
 interface CachedSelection {
     readonly snapshot: CategorySelectionSnapshot;
     readonly inventoryStamp: number | null;
     readonly scopeGeneration: number;
     readonly verificationEpoch: number;
-}
-
-/** Never treat a user's presentation preference as an authorization/parental lock. */
-export function categorySelectionInitialized(
-    snapshot: CategorySelectionSnapshot
-): boolean {
-    return (
-        snapshot.baseline.revision > 0 ||
-        (snapshot.overrides?.revision ?? 0) > 0
-    );
-}
-
-/** A first explicit Save imports the reviewed local draft; reads never upload. */
-export function categorySelectionChanges(
-    snapshot: CategorySelectionSnapshot,
-    rows: readonly CategorySelectionDraftRow[]
-): CategorySelectionPatch {
-    const enabled = compileCategorySelection(snapshot);
-    return {
-        sourceIncarnation: snapshot.address.sourceIncarnation,
-        changes: rows
-            .filter((row) => enabled(row.categoryId) !== row.enabled)
-            .map((row) => ({
-                categoryId: row.categoryId,
-                enabled: row.enabled,
-            })),
-        ...(!categorySelectionInitialized(snapshot) &&
-        snapshot.address.scope === 'shared'
-            ? { defaultEnabled: snapshot.baseline.defaultEnabled }
-            : {}),
-    };
 }
 
 /** The renderer keeps remote selections separate from legacy local source metadata. */
@@ -115,9 +81,21 @@ export class CategorySelectionService {
         return observePersonalScope();
     }
 
+    private get discovered(): boolean {
+        return (
+            this.source.connection === sourceConnection() &&
+            this.source.lastSync() !== null
+        );
+    }
+
+    mayRequireSelection(sourceId: string): boolean {
+        return !this.discovered || this.supports(sourceId);
+    }
+
     supports(sourceId: string): boolean {
         return (
             !!sourceConnection() &&
+            this.discovered &&
             this.source.sourceIds().has(sourceId) &&
             this.source.capabilities().has(CATEGORY_SELECTION_CAPABILITY)
         );
@@ -152,6 +130,14 @@ export class CategorySelectionService {
                 throw new Error('Category selection owner changed');
             }
         };
+    }
+
+    private discardRefused(key: string, status: number): void {
+        if (
+            [401, 403, 404, 409, 412].includes(status) &&
+            this.cache.delete(key)
+        )
+            this.version.update((value) => value + 1);
     }
 
     private parse(
@@ -215,6 +201,15 @@ export class CategorySelectionService {
         target: CategorySelectionTarget,
         fresh = false
     ): Promise<CategorySelectionSnapshot | undefined> {
+        if (!this.discovered) {
+            // A cached library can open during the initial, coalesced refresh.
+            const requireScope = capturePersonalScopeGuard();
+            if (this.source.state() === 'connecting')
+                await this.source.refresh();
+            requireScope();
+            if (!this.discovered)
+                throw new Error('Category selection support unknown');
+        }
         if (!this.supports(target.sourceId)) return undefined;
         const scope = activePersonalScope();
         const key = this.key(target, scope);
@@ -265,6 +260,9 @@ export class CategorySelectionService {
             id: target.sourceId,
         });
         assertCurrent();
+        if (this.latest.get(key) !== sequence)
+            throw new Error('Category selection read superseded');
+        this.discardRefused(key, context.status);
         const identity = context.body as
             | {
                   sourceId?: unknown;
@@ -289,6 +287,7 @@ export class CategorySelectionService {
         assertCurrent();
         if (this.latest.get(key) !== sequence)
             throw new Error('Category selection read superseded');
+        this.discardRefused(key, response.status);
         const snapshot = this.parse(
             response,
             target,
@@ -319,16 +318,20 @@ export class CategorySelectionService {
         const scope = activePersonalScope();
         const requireOwner = this.currentOwner(target, scope);
         requireOwner();
+        const current = this.peek(target);
         if (
             address.scope !== scope ||
             address.instanceId !== sourceConnection()?.instanceId ||
-            this.peek(target)?.etag !== snapshot.etag ||
-            this.peek(target)?.address.sourceIncarnation !==
-                address.sourceIncarnation ||
+            current?.etag !== snapshot.etag ||
+            current.address.sourceIncarnation !== address.sourceIncarnation ||
             patch.sourceIncarnation !== address.sourceIncarnation ||
             this.source.state() !== 'connected'
         )
             throw new Error('Category selection editor is stale');
+        // A lock-only edit may have no selection changes. The first explicit
+        // household Save still writes defaultEnabled to establish revision 1.
+        if (!patch.changes.length && patch.defaultEnabled === undefined)
+            return current;
         const key = this.key(target, scope);
         const sequence = ++this.sequence;
         this.latest.set(key, sequence);
@@ -342,6 +345,7 @@ export class CategorySelectionService {
         requireOwner();
         if (this.latest.get(key) !== sequence)
             throw new Error('Category selection update superseded');
+        this.discardRefused(key, response.status);
         const result = this.parse(
             response,
             target,
@@ -387,7 +391,10 @@ export async function categorySelectionSearchPolicy(
     targets: readonly CategorySelectionSearchTarget[]
 ) {
     const client = categorySelectionClientFor(injector);
-    if (!client || !targets.some((target) => client.supports(target.sourceId)))
+    if (
+        !client ||
+        !targets.some((target) => client.mayRequireSelection(target.sourceId))
+    )
         return undefined;
     const requireScope = capturePersonalScopeGuard();
     const resolved = await Promise.all(

@@ -5,6 +5,7 @@ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import { FavoriteFolderDialogs } from '@iptvnator/portal/shared/ui';
 import { ParentalLockService } from '@iptvnator/services';
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { emptyChannelVisibility } from '@iptvnator/shared/interfaces';
 import { TranslateModule } from '@ngx-translate/core';
@@ -152,6 +153,27 @@ describe('ChannelEditorPageComponent', () => {
         expect(view().query()).toBe('');
         expect(store().lastChange()).toBeNull();
         expect(view().active()).toBeNull();
+    });
+
+    it('retires the previous catalogue when only the active profile changes', async () => {
+        setActivePersonalScope('profile:11111111-2222-3333-4444-555555555555');
+        try {
+            await open();
+            view().search('sd');
+            const next = editorCatalog({ channels: [], categories: [] });
+            load.mockResolvedValue(next);
+            setActivePersonalScope(
+                'profile:66666666-7777-4888-9999-000000000000'
+            );
+            await fixture.whenStable();
+            await fixture.whenStable();
+            expect(load).toHaveBeenCalledTimes(2);
+            expect(store().catalog()).toBe(next);
+            expect(view().query()).toBe('');
+            expect(view().shown()).toEqual([]);
+        } finally {
+            setActivePersonalScope('shared');
+        }
     });
 
     it('stays on the channel when the same source loads again', async () => {
