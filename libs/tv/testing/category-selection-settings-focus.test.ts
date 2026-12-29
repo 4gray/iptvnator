@@ -33,7 +33,7 @@ test('expanded category chooser keeps remote focus on the new page and does not 
                 root
             )
         );
-        await act(() => button('category-selection:open').click());
+        await act(() => button('categories:open').click());
         await flush();
         const next = button('categories:next');
         next.focus();

@@ -45,7 +45,10 @@ const snapshot: CategorySelectionSnapshot = {
 };
 const success = { status: 200, etag: '"fixture-source"', body: server };
 describe('desktop old category raw-identity recovery', () => {
-    const client = { supports: jest.fn(() => true), read: jest.fn() };
+    const client = {
+        mayRequireSelection: jest.fn(() => true),
+        read: jest.fn(),
+    };
     beforeEach(() => {
         jest.clearAllMocks();
         (sourceConnection as jest.Mock).mockReturnValue({
@@ -76,10 +79,12 @@ describe('desktop old category raw-identity recovery', () => {
         expect(await harness.dataSource.getAllCategories(id, 'live')).toEqual([
             { ...category, rawCategoryId: '007' },
         ]);
-        expect(harness.dbService.saveXtreamCategories).toHaveBeenCalledWith(
+        expect(harness.dbService.saveXtreamCategories).not.toHaveBeenCalled();
+        expect(harness.dbService.recoverXtreamCategoryIds).toHaveBeenCalledWith(
             id,
             [{ category_id: '007', category_name: 'Synthetic' }],
-            'live'
+            'live',
+            'fixture'
         );
         expect(requestSourceServer).toHaveBeenCalledTimes(2);
     });
@@ -97,7 +102,9 @@ describe('desktop old category raw-identity recovery', () => {
                 rawCategoryId: '007',
             },
         ]);
-        expect(harness.dbService.saveXtreamCategories).not.toHaveBeenCalled();
+        expect(
+            harness.dbService.recoverXtreamCategoryIds
+        ).not.toHaveBeenCalled();
         expect(requestSourceServer).toHaveBeenCalledTimes(2);
     });
 
@@ -112,10 +119,45 @@ describe('desktop old category raw-identity recovery', () => {
                 harness.dataSource.getAllCategories(id, 'live', true)
             ).rejects.toThrow('Provider category identity is unavailable');
             expect(
-                harness.dbService.saveXtreamCategories
+                harness.dbService.recoverXtreamCategoryIds
             ).not.toHaveBeenCalled();
         }
     );
+
+    it('respects the account gate before any recovery fetch on a cached read', async () => {
+        const harness = build();
+        harness.dbService.getXtreamImportStatus.mockResolvedValue('completed');
+        await expect(
+            harness.dataSource.getCategories(id, credentials, 'live', {
+                beforeRemote: async () => {
+                    throw new Error('Synthetic gate closed');
+                },
+            })
+        ).rejects.toThrow('Synthetic gate closed');
+        expect(harness.apiService.getCategories).not.toHaveBeenCalled();
+        expect(
+            harness.dbService.recoverXtreamCategoryIds
+        ).not.toHaveBeenCalled();
+    });
+
+    it('never applies an aborted category metadata response', async () => {
+        const harness = build();
+        harness.dbService.getXtreamImportStatus.mockResolvedValue('completed');
+        const controller = new AbortController();
+        harness.apiService.getCategories.mockImplementation(async () => {
+            controller.abort();
+            return [{ category_id: '007', category_name: 'Synthetic' }];
+        });
+        await expect(
+            harness.dataSource.getCategories(id, credentials, 'live', {
+                signal: controller.signal,
+                sessionId: 'fixture-session',
+            })
+        ).rejects.toThrow();
+        expect(
+            harness.dbService.recoverXtreamCategoryIds
+        ).not.toHaveBeenCalled();
+    });
 
     it('refuses different server account before requesting provider data', async () => {
         const harness = build();
@@ -127,7 +169,9 @@ describe('desktop old category raw-identity recovery', () => {
             harness.dataSource.getAllCategories(id, 'live')
         ).rejects.toThrow('could not be verified');
         expect(harness.apiService.getCategories).not.toHaveBeenCalled();
-        expect(harness.dbService.saveXtreamCategories).not.toHaveBeenCalled();
+        expect(
+            harness.dbService.recoverXtreamCategoryIds
+        ).not.toHaveBeenCalled();
     });
     it('discards late provider response when server source revision changes', async () => {
         const harness = build();
@@ -137,7 +181,9 @@ describe('desktop old category raw-identity recovery', () => {
         await expect(
             harness.dataSource.getAllCategories(id, 'live')
         ).rejects.toThrow('source changed');
-        expect(harness.dbService.saveXtreamCategories).not.toHaveBeenCalled();
+        expect(
+            harness.dbService.recoverXtreamCategoryIds
+        ).not.toHaveBeenCalled();
     });
     it('discards provider response after the selected owner connection changes even with the same account', async () => {
         const harness = build();
@@ -151,6 +197,8 @@ describe('desktop old category raw-identity recovery', () => {
         await expect(
             harness.dataSource.getAllCategories(id, 'live')
         ).rejects.toThrow('source changed');
-        expect(harness.dbService.saveXtreamCategories).not.toHaveBeenCalled();
+        expect(
+            harness.dbService.recoverXtreamCategoryIds
+        ).not.toHaveBeenCalled();
     });
 });

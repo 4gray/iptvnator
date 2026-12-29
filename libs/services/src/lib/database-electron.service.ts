@@ -621,6 +621,20 @@ export class DatabaseService {
         );
     }
 
+    recoverXtreamCategoryIds(
+        playlistId: string,
+        categories: XtreamCategory[],
+        type: 'live' | 'movies' | 'series',
+        instanceId: string
+    ): Promise<void> {
+        return window.electron.dbRecoverXtreamCategoryIds(
+            playlistId,
+            categories,
+            type,
+            instanceId
+        );
+    }
+
     /**
      * Re-stamps the parental lock index of one playlist/type from provider
      * category ids. False when the bridge is missing or the write failed.

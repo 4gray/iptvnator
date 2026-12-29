@@ -26,7 +26,10 @@ import {
 } from '@iptvnator/services';
 import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { CategorySelectionService } from '@iptvnator/services/category-selection';
-import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import {
+    invalidateSourceVerification,
+    sourceConnection,
+} from '@iptvnator/services/source-sync/connection';
 import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 import { XtreamDeferredCatalogRestoreService } from '@iptvnator/services/xtream-catalog-restore';
 import {
@@ -172,7 +175,8 @@ describe('CategoryManagementDialogComponent', () => {
     async function openLinked(
         rows: XCategoryFromDb[],
         cached = false,
-        scope: CategorySelectionSnapshot['address']['scope'] = 'shared'
+        scope: CategorySelectionSnapshot['address']['scope'] = 'shared',
+        fresh = false
     ) {
         TestBed.resetTestingModule();
         dialogRef.close.mockClear();
@@ -191,11 +195,14 @@ describe('CategoryManagementDialogComponent', () => {
                 scope,
             },
             baseline: {
-                revision: 1,
+                revision: fresh ? 0 : 1,
                 defaultEnabled: true,
-                choices: [{ categoryId: '007', enabled: false }],
+                choices: fresh ? [] : [{ categoryId: '007', enabled: false }],
             },
-            overrides: scope === 'shared' ? null : { revision: 1, choices: [] },
+            overrides:
+                scope === 'shared'
+                    ? null
+                    : { revision: fresh ? 0 : 1, choices: [] },
             etag: '"raw"',
         };
         setActivePersonalScope(scope);
@@ -375,6 +382,73 @@ describe('CategoryManagementDialogComponent', () => {
         });
         expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
     });
+    it('keeps new profiles on the server baseline and excludes device-wide import', async () => {
+        await openLinked(
+            [{ ...categories[0], rawCategoryId: '101', hidden: true }],
+            true,
+            'profile:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+            true
+        );
+        expect(component.categories()[0].selected).toBe(true);
+        expect(component.canImportDefaults()).toBe(false);
+        await component.importExistingDefaults();
+        expect(playlists.getAllPlaylists).not.toHaveBeenCalled();
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+    });
+
+    it('preserves a dirty category draft instead of importing over it', async () => {
+        await openLinked([{ ...categories[0], rawCategoryId: '101' }], true);
+        editor.deselectAll();
+        expect(component.canImportDefaults()).toBe(false);
+        await component.importExistingDefaults();
+        expect(playlists.getAllPlaylists).not.toHaveBeenCalled();
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+        editor.selectAll();
+        expect(component.canImportDefaults()).toBe(true);
+    });
+
+    it.each(['profile', 'connection', 'verification', 'repointed', 'removed'])(
+        'refuses a stale import when the editor owner changes (%s)',
+        async (reason) => {
+            const row = { ...categories[0], rawCategoryId: '101' };
+            const original = await openLinked([row], true, 'shared', true);
+            playlists.getAllPlaylists.mockReturnValue(
+                of([
+                    { _id: 'mock-playlist', serverUrl: 'https://example.test' },
+                    { _id: 'other', serverUrl: 'https://example.test' },
+                ])
+            );
+            linkedSelection.supports.mockImplementation(
+                (id) => reason !== 'removed' || id !== 'mock-playlist'
+            );
+            linkedSelection.read.mockImplementation(async (target) => ({
+                ...original,
+                address: {
+                    ...original.address,
+                    ...target,
+                    sourceIncarnation: reason === 'repointed' ? 'new' : 'inc',
+                },
+            }));
+            if (reason === 'profile') {
+                setActivePersonalScope(
+                    'profile:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+                );
+                setActivePersonalScope('shared');
+            } else if (reason === 'connection') {
+                (sourceConnection as jest.Mock).mockReturnValue({
+                    instanceId: 'nas',
+                    apiUrl: 'https://replacement.test',
+                });
+            } else if (reason === 'verification')
+                invalidateSourceVerification();
+
+            await component.importExistingDefaults();
+            expect(component.importReview()).toBeNull();
+            expect(linkedSelection.save).not.toHaveBeenCalled();
+            expect(dialogRef.close).toHaveBeenCalledWith(false);
+        }
+    );
+
     it('explicitly imports all witnessed linked Xtream source defaults, without replacing existing server selections', async () => {
         const row = {
             ...categories[0],
@@ -415,6 +489,24 @@ describe('CategoryManagementDialogComponent', () => {
         expect(button).not.toBeNull();
         button.click();
         await fixture.whenStable();
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+        expect(component.importReview()).toMatchObject({
+            sources: 2,
+            sections: 4,
+            linkedSections: 4,
+        });
+        await component.save();
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+        fixture.detectChanges();
+        const review = fixture.nativeElement.querySelector(
+            '[data-test-id="category-import-review"]'
+        );
+        expect(review.textContent).toContain('IMPORT_REVIEW_SCOPE');
+        expect(review.textContent).not.toContain('IMPORT_REVIEW_COUNTS');
+        fixture.nativeElement
+            .querySelector('[data-test-id="import-existing-category-defaults"]')
+            .click();
+        await fixture.whenStable();
         expect(linkedSelection.save).toHaveBeenCalledTimes(4);
         for (const [snapshot, patch] of linkedSelection.save.mock.calls) {
             expect(snapshot.baseline.revision).toBe(0);
@@ -426,7 +518,9 @@ describe('CategoryManagementDialogComponent', () => {
         }
         expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
         expect(parentalLock.setXtreamLocks).not.toHaveBeenCalled();
-        expect(dialogRef.close).toHaveBeenCalledWith(true);
+        expect(dialogRef.close).toHaveBeenCalledWith({
+            remoteSelectionSaved: true,
+        });
     });
 
     it('imports the old standalone hidden choice using the fresh exact linked witness, not the linked default', async () => {
@@ -528,6 +622,8 @@ describe('CategoryManagementDialogComponent', () => {
             );
             expect(linkedSelection.save).not.toHaveBeenCalled();
             expect(component.importReview()).toEqual({
+                sources: 1,
+                sections: 1,
                 verified: 2,
                 enabled: 1,
                 unavailable: 2,
@@ -538,8 +634,8 @@ describe('CategoryManagementDialogComponent', () => {
             expect(
                 fixture.nativeElement.querySelector(
                     '[data-test-id="category-import-review"]'
-                )
-            ).not.toBeNull();
+                ).textContent
+            ).toContain('IMPORT_REVIEW_COUNTS');
             expect(
                 fixture.nativeElement.querySelector(
                     '[data-test-id="import-existing-category-defaults"]'
@@ -561,6 +657,9 @@ describe('CategoryManagementDialogComponent', () => {
                 .click();
             await fixture.whenStable();
             expect(linkedSelection.save).toHaveBeenCalledTimes(1);
+            expect(dialogRef.close).toHaveBeenCalledWith({
+                remoteSelectionSaved: true,
+            });
             expect(linkedSelection.save.mock.calls[0][1]).toEqual({
                 sourceIncarnation: 'inc',
                 defaultEnabled: false,
@@ -631,8 +730,12 @@ describe('CategoryManagementDialogComponent', () => {
             .mockResolvedValueOnce(existing)
             .mockRejectedValueOnce(new Error('412'));
         await component.importExistingDefaults();
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+        await component.importExistingDefaults();
         expect(linkedSelection.save).toHaveBeenCalledTimes(2);
-        expect(dialogRef.close).toHaveBeenCalledWith(true);
+        expect(dialogRef.close).toHaveBeenCalledWith({
+            remoteSelectionSaved: true,
+        });
         expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
     });
 

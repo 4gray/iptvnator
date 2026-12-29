@@ -21,6 +21,7 @@ import {
     saveContent,
 } from './content.operations';
 
+import { recoverRawCategoryIds } from './xtream-raw-category-evidence';
 import { armXtreamCatalogMerge } from './xtream-catalog-merge-state';
 
 const snapshot = (
@@ -698,6 +699,49 @@ describe('category selection before local search candidate limits', () => {
         expect(results.map((row) => row.playlist_id)).toEqual(['b']);
     });
 
+    it('never applies an identity-only response as a pending catalogue refresh', async () => {
+        armXtreamCatalogMerge(db, 'a', ['live']);
+        recoverRawCategoryIds(
+            db,
+            'a',
+            [{ category_id: '20', category_name: 'Selected' }],
+            'live'
+        );
+        expect(await getAllCategories(db, 'a', 'live')).toHaveLength(3);
+        expect(
+            sqlite.prepare('SELECT COUNT(*) AS count FROM content').get()
+        ).toEqual({ count: 5104 });
+    });
+
+    it('keeps already verified IDs and media when another category needs recovery and a provider name changed', async () => {
+        sqlite.exec('UPDATE categories SET raw_category_id=NULL WHERE id=1');
+        recoverRawCategoryIds(
+            db,
+            'a',
+            [
+                { category_id: '10', category_name: 'Suppressed' },
+                { category_id: '20', category_name: 'Synthetic renamed' },
+            ],
+            'live'
+        );
+        expect(
+            await getContent(db, 'a', 'live', undefined, snapshot())
+        ).toHaveLength(2);
+    });
+
+    it('does not reassign an ambiguous first import when only one alias survives', async () => {
+        await seedRaw(['007', '7']);
+        recoverRawCategoryIds(
+            db,
+            'raw',
+            [{ category_id: '7', category_name: 'Same Name' }],
+            'live'
+        );
+        expect(
+            (await getAllCategories(db, 'raw', 'live'))[0]
+        ).not.toHaveProperty('rawCategoryId');
+    });
+
     it('enriches migrated numeric-only rows without rewriting media; preserves leading zeros and refuses collisions', async () => {
         // Simulate a retained media witness from a previously collapsed alias.
         // Category-only evidence must not revive it, even if the raw ID matches.
@@ -731,7 +775,7 @@ describe('category selection before local search candidate limits', () => {
             },
         };
         expect(await getContent(db, 'a', 'live', undefined, raw)).toEqual([]);
-        await saveCategories(
+        recoverRawCategoryIds(
             db,
             'a',
             [
@@ -783,7 +827,7 @@ describe('category selection before local search candidate limits', () => {
                 )
             ).map((r) => r.title)
         ).toEqual([]);
-        await saveCategories(
+        recoverRawCategoryIds(
             db,
             'a',
             [

@@ -1,4 +1,7 @@
+import type { CategoryImportReview } from '@iptvnator/ui/components';
+import { firstValueFrom } from 'rxjs';
 import {
+    type PlaylistsService,
     type SourceActivityService,
     type XCategoryFromDb,
 } from '@iptvnator/services';
@@ -24,58 +27,83 @@ type Plan = {
     snapshot: CategorySelectionSnapshot;
     patch: CategorySelectionPatch;
 };
-export type ExistingCategoryReview = {
-    verified: number;
-    enabled: number;
-    unavailable: number;
-    unverifiedCurrent: number;
-    linkedSections: number;
-};
 export type ExistingCategoryProjection = {
     rows: XCategoryFromDb[];
-    review: ExistingCategoryReview;
+    review: Omit<
+        CategoryImportReview,
+        'sources' | 'sections' | 'linkedSections'
+    >;
 };
 export type ExistingCategoryImportPlan = {
     plans: Plan[];
     skipped: number;
-    review: ExistingCategoryReview | null;
+    review: CategoryImportReview | null;
 };
 
 /** Import only witnessed old source defaults, never local locks or activity. */
 export async function planExistingCategoryDefaults(
-    client: Pick<CategorySelectionService, 'read'>,
-    sourceIds: readonly string[],
-    rowsFor: (
-        id: string,
-        section: DbSection,
-        snapshot: CategorySelectionSnapshot
-    ) => Promise<XCategoryFromDb[] | ExistingCategoryProjection>,
+    client: Pick<CategorySelectionService, 'read' | 'supports'>,
+    editor: CategorySelectionSnapshot,
+    playlists: Pick<PlaylistsService, 'getAllPlaylists'>,
+    sourceActivity: Pick<SourceActivityService, 'runWhenIdle'>,
+    dataSource: Pick<IXtreamDataSource, 'getAllCategories'>,
     assertCurrent: () => void
 ): Promise<ExistingCategoryImportPlan> {
     const plans: Plan[] = [];
     let skipped = 0;
-    const review: ExistingCategoryReview = {
+    const review: CategoryImportReview = {
+        sources: 0,
+        sections: 0,
         verified: 0,
         enabled: 0,
         unavailable: 0,
         unverifiedCurrent: 0,
         linkedSections: 0,
     };
-    let reviewed = false;
-    for (const sourceId of new Set(sourceIds)) {
+    const sources = await firstValueFrom(playlists.getAllPlaylists());
+    assertCurrent();
+    const sourceIds = new Set(
+        sources
+            .filter(
+                (p) => p.serverUrl && !p.macAddress && client.supports(p._id)
+            )
+            .map((p) => p._id)
+    );
+    if (!sourceIds.has(editor.address.sourceId))
+        throw new Error('Category selection source is no longer linked');
+    for (const sourceId of sourceIds) {
+        let incarnation =
+            sourceId === editor.address.sourceId
+                ? editor.address.sourceIncarnation
+                : undefined;
         for (const [section, dbSection] of sections) {
             assertCurrent();
             const snapshot = await client.read(
                 { sourceId, provider: 'xtream', section },
                 true
             );
-            if (!snapshot || snapshot.address.scope !== 'shared')
+            assertCurrent();
+            if (
+                !snapshot ||
+                snapshot.address.scope !== 'shared' ||
+                snapshot.address.instanceId !== editor.address.instanceId ||
+                (incarnation !== undefined &&
+                    incarnation !== snapshot.address.sourceIncarnation)
+            )
                 throw new Error('Category selection owner changed');
+            incarnation = snapshot.address.sourceIncarnation;
             if (snapshot.baseline.revision !== 0) {
                 skipped++;
                 continue;
             }
-            const projection = await rowsFor(sourceId, dbSection, snapshot);
+            const projection = await readExistingCategoryDefaults(
+                sourceId,
+                dbSection,
+                snapshot,
+                sourceActivity,
+                dataSource,
+                assertCurrent
+            );
             const rows = Array.isArray(projection)
                 ? projection
                 : projection.rows;
@@ -85,7 +113,6 @@ export async function planExistingCategoryDefaults(
                 review.enabled += delta.enabled;
                 review.unavailable += delta.unavailable;
                 review.unverifiedCurrent += delta.unverifiedCurrent;
-                reviewed = true;
             }
             assertCurrent();
             if (!rows.length) {
@@ -131,11 +158,15 @@ export async function planExistingCategoryDefaults(
             plans.push({ snapshot, patch });
         }
     }
-    return { plans, skipped, review: reviewed ? review : null };
+    review.sections = plans.length;
+    review.sources = new Set(
+        plans.map(({ snapshot }) => snapshot.address.sourceId)
+    ).size;
+    return { plans, skipped, review: plans.length ? review : null };
 }
 
 /** Read under the existing source-activity lease and editor ownership fence. */
-export function readExistingCategoryDefaults(
+function readExistingCategoryDefaults(
     id: string,
     type: DbSection,
     snapshot: CategorySelectionSnapshot,
@@ -157,45 +188,6 @@ export function readExistingCategoryDefaults(
         requireCurrent();
         return previewStandaloneCategorySelection(legacy, inventory);
     });
-}
-
-/** Match old lossy numeric IDs only with one fresh same-account provider row
- * and the exact old category name. A previously witnessed raw ID remains exact. */
-export function projectStandaloneCategorySelection(
-    legacy: readonly ExistingCategorySelectionRow[],
-    inventory: readonly XCategoryFromDb[]
-): XCategoryFromDb[] {
-    const byNumber = new Map<number, XCategoryFromDb[]>();
-    for (const row of inventory) {
-        if (
-            !Number.isSafeInteger(row.xtream_id) ||
-            typeof row.rawCategoryId !== 'string' ||
-            !row.rawCategoryId ||
-            typeof row.name !== 'string'
-        )
-            throw new Error('Provider category identity is unavailable');
-        const found = byNumber.get(row.xtream_id) ?? [];
-        found.push(row);
-        byNumber.set(row.xtream_id, found);
-    }
-    const choices = new Map<string, boolean>();
-    for (const old of legacy) {
-        const matches = byNumber.get(old.xtreamId) ?? [];
-        if (
-            matches.length !== 1 ||
-            (old.rawCategoryId !== null
-                ? matches[0].rawCategoryId !== old.rawCategoryId
-                : matches[0].name !== old.name) ||
-            choices.has(matches[0].rawCategoryId!)
-        )
-            throw new Error('Standalone category identity cannot be verified');
-        choices.set(matches[0].rawCategoryId!, old.hidden);
-    }
-    // New categories inherit the server's enabled default, not guessed old preferences.
-    return inventory.map((row) => ({
-        ...row,
-        hidden: choices.get(row.rawCategoryId!) ?? false,
-    }));
 }
 
 /** An explicit review can carry witnessed preferences despite provider drift.
@@ -252,7 +244,6 @@ export function previewStandaloneCategorySelection(
             enabled: [...choices.values()].filter((hidden) => !hidden).length,
             unavailable,
             unverifiedCurrent: inventory.length - choices.size,
-            linkedSections: 0,
         },
     };
 }

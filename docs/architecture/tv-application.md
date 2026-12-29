@@ -925,9 +925,16 @@ uses the same group selection across sections. Ungrouped represents a missing
 or empty group name. The editor shows each leading, trailing or repeated space
 as `␠` and saves the original group name. The Default profile sets the
 household choices, including how to handle new categories. A named profile can
-override a choice or use Inherit to follow Default again. The TV does not offer
-the Stalker editor yet. A restrictive Stalker selection cannot be applied to a
-partial page, so the TV explains the limitation.
+override a choice or use Inherit to follow Default again. Choose categories
+opens a searchable checklist of up to 25 rows per page and refreshes the
+server selection. Only the expanded checklist requests a category inventory.
+
+The TV can apply an existing Stalker selection but cannot edit it. It verifies
+membership, item identity and counts across all provider pages of the selected
+groups before presenting results. Later TV pages reuse the same snapshot.
+If the portal response is incomplete or exceeds the bounds, show an
+unavailable message and keep the restriction. See the [Stalker request and
+paging limits](../../apps/tv/docs/stalker-selected-categories.md).
 
 Only Save writes changes. Moving between Settings tabs retains the draft.
 An update to the section being edited requires reviewing the new values.

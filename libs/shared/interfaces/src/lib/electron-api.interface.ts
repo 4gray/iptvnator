@@ -1337,6 +1337,12 @@ export interface ElectronBridgeApi {
         playlistId: string,
         type: string
     ) => Promise<ElectronBridgeCategoryRow[]>;
+    dbRecoverXtreamCategoryIds: (
+        playlistId: string,
+        categories: XtreamCategory[],
+        type: 'live' | 'movies' | 'series',
+        instanceId: string
+    ) => Promise<void>;
     dbReadStandaloneCategorySelection: (
         playlistId: string,
         type: 'live' | 'movies' | 'series',

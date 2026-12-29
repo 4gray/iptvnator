@@ -260,7 +260,7 @@ test('M3U editor saves ungrouped display row using the exact empty category ID',
     );
     await flush();
     const open = root.querySelector<HTMLButtonElement>(
-        '[data-focus="category-selection:open"]'
+        '[data-focus="categories:open"]'
     )!;
     await act(() => open.click());
     await flush();
@@ -327,7 +327,7 @@ test('opening the TV dropdown refreshes exact preselection, and newer remote rev
     await act(() =>
         root
             .querySelector<HTMLButtonElement>(
-                '[data-focus="category-selection:open"]'
+                '[data-focus="categories:open"]'
             )!
             .click()
     );

@@ -114,14 +114,17 @@ function CategoryEditor({ selection, client, m3u }: Props) {
                 type="button"
                 aria-expanded={expanded}
                 aria-controls="category-editor-choices"
-                data-focus="category-selection:open"
+                data-focus="categories:open"
                 disabled={selection.saving}
                 onClick={() => {
                     if (expanded && draft.pending) {
                         draft.setError('Save or cancel changes first.');
                         return;
                     }
-                    if (!expanded) selection.reload();
+                    if (!expanded) {
+                        setPage(0);
+                        selection.reload();
+                    }
                     setExpanded(!expanded);
                 }}
             >
@@ -186,6 +189,7 @@ function CategoryEditor({ selection, client, m3u }: Props) {
                         selection={selection}
                         disabled={disabled}
                         refreshCategories={() => {
+                            setPage(0);
                             selection.reload();
                             inventory.reload();
                         }}
