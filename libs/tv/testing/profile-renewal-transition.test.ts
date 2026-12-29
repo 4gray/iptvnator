@@ -20,7 +20,7 @@ test(
             origin: 'https://library.example',
             instanceId: 'inst-1',
             deviceKey: 'd'.repeat(43),
-            provider: 'https://fixture.cloudflareaccess.com/oauth/token',
+            provider: 'https://library.example/oauth/token',
             clientId: 'synthetic-client',
             accessToken: 'old-access',
             refreshToken: 'old-refresh',

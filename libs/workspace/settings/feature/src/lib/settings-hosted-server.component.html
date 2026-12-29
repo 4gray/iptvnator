@@ -32,7 +32,7 @@
                         >
                             {{ 'HOSTED_SERVER.STOP' | translate }}
                         </button>
-                    } @else {
+                    } @else if (status().error !== 'reset') {
                         @if (status().state === 'error' && status().autoStart) {
                             <button
                                 mat-button
@@ -260,7 +260,7 @@
                         </div>
                     }
                 }
-            } @else {
+            } @else if (status().error !== 'reset') {
                 <div class="setting-item">
                     <div class="setting-item__meta">
                         <div

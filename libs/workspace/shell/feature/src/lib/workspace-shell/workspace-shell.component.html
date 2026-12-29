@@ -99,6 +99,7 @@
                  hear that a named modal surface opened; the desktop sidebar
                  is an always-visible complementary landmark, not a dialog. -->
             <app-workspace-shell-context-sidebar
+                #contextSidebar
                 [hidden]="
                     handheldSettings
                         ? !settingsIndex
@@ -118,7 +119,10 @@
                 [class.drawer-open]="drawerOpen"
                 [cdkTrapFocus]="drawerOpen"
                 [cdkTrapFocusAutoCapture]="drawerOpen"
-                [attr.role]="drawerOpen ? 'dialog' : null"
+                [attr.role]="
+                    settingsIndex ? 'main' : drawerOpen ? 'dialog' : null
+                "
+                [attr.tabindex]="settingsIndex ? -1 : null"
                 [attr.aria-modal]="drawerOpen ? 'true' : null"
                 [attr.aria-label]="
                     drawerOpen
@@ -160,7 +164,7 @@
                 #workspaceContent
                 class="workspace-content"
                 tabindex="-1"
-                [attr.inert]="drawerOpen ? '' : null"
+                [attr.inert]="drawerOpen || settingsIndex ? '' : null"
             >
                 <router-outlet />
             </main>

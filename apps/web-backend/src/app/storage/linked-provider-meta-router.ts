@@ -120,36 +120,38 @@ function safeMetadata(
     // Only the exact requested VOD's direct playback field may carry the
     // provider's signed token. It remains a client playback address, never
     // another server-side fetch or a general exemption for metadata URLs.
-    const movie =
-        query.action === 'get_vod_info' &&
-        payload &&
-        typeof payload === 'object' &&
-        !Array.isArray(payload)
+    const movieData =
+        payload && typeof payload === 'object'
             ? (payload as { movie_data?: unknown }).movie_data
             : undefined;
-    const streamId =
-        movie && typeof movie === 'object' && !Array.isArray(movie)
-            ? (movie as { stream_id?: unknown }).stream_id
-            : undefined;
-    const matchingMovie =
-        (typeof streamId === 'number' || typeof streamId === 'string') &&
-        /^\d{1,15}$/.test(String(streamId)) &&
-        Number(streamId) === Number(query.vod_id)
-            ? movie
-            : undefined;
+    const isRequestedMovie = (candidate: unknown) => {
+        if (
+            query.action !== 'get_vod_info' ||
+            !candidate ||
+            typeof candidate !== 'object' ||
+            Array.isArray(candidate)
+        )
+            return false;
+        const id = (candidate as { stream_id?: unknown }).stream_id;
+        return (
+            (typeof id === 'number' || typeof id === 'string') &&
+            /^\d{1,15}$/.test(String(id)) &&
+            Number(id) === Number(query.vod_id)
+        );
+    };
     const body = JSON.stringify(
         { action: query.action, payload },
         function (key, value) {
             if (sensitive.has(key.toLowerCase())) return undefined;
             if (typeof value !== 'string') return value;
-            if (credentials.includes(value)) return undefined;
-            if (!/^https?:\/\//i.test(value)) return value;
+            if (credentials.includes(value.trim())) return undefined;
+            if (!/^https?:\/\//i.test(value.trim())) return value;
             try {
                 const url = new URL(value);
                 const playback =
                     key === 'direct_source' &&
-                    matchingMovie !== undefined &&
-                    this === matchingMovie;
+                    (this === payload || this === movieData) &&
+                    isRequestedMovie(this);
                 const tokenOnly =
                     playback &&
                     !url.hash &&

@@ -3,4 +3,4 @@ type: fix
 area: tv
 ---
 
-Switch between supported live formats, and recover from a stream that starts but stops advancing without hiding playback controls too early.
+On TV, you can switch between HLS and MPEG-TS when your source offers both. If a live stream freezes, the player tries the other format once and shows recovery controls if playback still fails.

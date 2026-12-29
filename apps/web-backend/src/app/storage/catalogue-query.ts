@@ -99,27 +99,25 @@ export function catalogueQuery(
 
 function exactIds(input: Record<string, unknown>): string[] | undefined {
     if (input.ids === undefined) return undefined;
-    {
-        try {
-            const parsed: unknown = JSON.parse(scalar(input, 'ids', '', 6000));
-            if (
-                !Array.isArray(parsed) ||
-                !parsed.length ||
-                parsed.length > XTREAM_CATALOGUE_PAGE_SIZE ||
-                parsed.some(
-                    (id) =>
-                        typeof id !== 'string' ||
-                        !id.length ||
-                        id.length > 128 ||
-                        containsControl(id)
-                ) ||
-                new Set(parsed).size !== parsed.length
-            )
-                throw invalid();
-            return parsed as string[];
-        } catch {
+    try {
+        const parsed: unknown = JSON.parse(scalar(input, 'ids', '', 6000));
+        if (
+            !Array.isArray(parsed) ||
+            !parsed.length ||
+            parsed.length > XTREAM_CATALOGUE_PAGE_SIZE ||
+            parsed.some(
+                (id) =>
+                    typeof id !== 'string' ||
+                    !id.length ||
+                    id.length > 128 ||
+                    containsControl(id)
+            ) ||
+            new Set(parsed).size !== parsed.length
+        )
             throw invalid();
-        }
+        return parsed as string[];
+    } catch {
+        throw invalid();
     }
 }
 

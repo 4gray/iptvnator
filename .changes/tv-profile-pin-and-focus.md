@@ -3,4 +3,4 @@ type: fix
 area: tv
 ---
 
-Unlock a protected Default profile with its PIN, and keep remote focus inside the active connection settings pane.
+In TV settings, the remote keeps the focused control visible without scrolling the whole page.
