@@ -1,9 +1,11 @@
 import {
     effect,
+    inject,
     untracked,
     type Signal,
     type WritableSignal,
 } from '@angular/core';
+import { SourcePlaybackStatusService } from '@iptvnator/playback/data-access';
 import type { Channel, VideoPlayer } from '@iptvnator/shared/interfaces';
 import type { VideoPlayerOptions } from '../vjs-player/vjs-player.types';
 import type { PlaybackRecoverySession } from './playback-recovery-session';
@@ -24,6 +26,9 @@ export function bindWebPlayerApplication(options: {
 }): void {
     const { recovery, session, handoff, channel, vjsOptions, application } =
         options;
+    inject(SourcePlaybackStatusService).track(() =>
+        options.pending() ? null : recovery.sourcePlaybackStatus()
+    );
     effect(() => {
         // Session sync can clear a temporary override before we track intent.
         recovery.syncSession();

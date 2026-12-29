@@ -3,6 +3,7 @@ import {
     SHAKA_ERROR_CODE,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
+import { playbackHttpErrorKey } from './playback-http-error';
 
 /** Read evidence only from the engine that owns this diagnostic. */
 export function getDiagnosticEvidence(issue: PlaybackDiagnostic) {
@@ -56,5 +57,6 @@ export function getDiagnosticSummaryKey(
     if (issue.code === 'network-error' && evidence?.stage === 'license') {
         return prefix + 'LICENSE_REQUEST_FAILED';
     }
+    if (issue.code === 'network-error') return playbackHttpErrorKey(status);
     return undefined;
 }

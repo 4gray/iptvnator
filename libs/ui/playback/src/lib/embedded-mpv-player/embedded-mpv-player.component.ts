@@ -51,6 +51,10 @@ import {
     injectEmbeddedMpvSkipSegments,
 } from './embedded-mpv-chapter-segments';
 import { EmbeddedMpvControlsAdapter } from './embedded-mpv-controls.adapter';
+import {
+    embeddedMpvErrorLabel,
+    embeddedMpvHttpStatus,
+} from './embedded-mpv-controls-status';
 import { EmbeddedMpvDockPanelComponent } from './embedded-mpv-dock-panel.component';
 import {
     EmbeddedMpvDockLayout,
@@ -268,6 +272,12 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     );
     readonly isPlaying = computed(() => this.session()?.status === 'playing');
     readonly isErrored = computed(() => this.session()?.status === 'error');
+    readonly httpError = computed(
+        () =>
+            this.isErrored() &&
+            !this.isReconnecting() &&
+            embeddedMpvHttpStatus(this.session()?.error)
+    );
     /**
      * The main process is waiting to reload a dropped stream or has the
      * reload in flight (see embedded-mpv-reconnect.ts); shown like an error
@@ -317,10 +327,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             });
         }
         if (session?.status === 'error') {
-            return (
-                session.error ||
-                this.translate.instant('EMBEDDED_MPV.PLAYER.PLAYBACK_FAILED')
-            );
+            return embeddedMpvErrorLabel(session.error, this.translate);
         }
         if (session?.status === 'ended' && this.isLivePlayback()) {
             return this.translate.instant('EMBEDDED_MPV.PLAYER.STREAM_ENDED');

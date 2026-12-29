@@ -1347,6 +1347,12 @@
             "TITLE": "浏览器播放器无法解码此流",
             "DESCRIPTION": "播放已开始，但媒体管线在解码时失败。外部播放器可能能更好地处理此流。"
         },
+        "HTTP_NOT_FOUND": "服务器找不到此流。请选择其他来源或稍后重试。",
+        "HTTP_DENIED": "服务器拒绝访问此流。请向提供商确认你是否有访问权限。",
+        "HTTP_NETWORK_AUTH": "可能需要登录网络。请检查网络连接或联系提供商。",
+        "HTTP_RATE_LIMIT": "请求过多。请稍等片刻再试。",
+        "HTTP_SERVER": "流媒体服务器出错。请稍后重试。",
+        "HTTP_REJECTED": "服务器拒绝了播放请求。请联系提供商。",
         "NETWORK_ERROR": {
             "TITLE": "无法加载此流",
             "DESCRIPTION": "播放器报告了网络或提供商加载错误。请检查流 URL、请求头或提供商可用性。"
@@ -2891,6 +2897,9 @@
     },
     "SOURCE_HEALTH": {
         "RECHECK": "再次检查",
+        "XTREAM_ACCOUNT_ACTIVE": "账号有效。系统会单独检查流是否可用。",
+        "PLAYBACK_FAILED": "播放失败",
+        "PLAYING": "已开始播放",
         "M3U_SCOPE": "仅检查播放列表 URL，不检查单个频道",
         "REASON": {
             "available": "可用",

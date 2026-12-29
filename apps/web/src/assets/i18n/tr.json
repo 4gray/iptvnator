@@ -1347,6 +1347,12 @@
             "TITLE": "Tarayıcı oynatıcısı bu akışın kodunu çözemedi",
             "DESCRIPTION": "Oynatma başladı, ancak medya işlem hattı kod çözme sırasında başarısız oldu. Harici bir oynatıcı bu akışı daha iyi işleyebilir."
         },
+        "HTTP_NOT_FOUND": "Sunucu bu yayını bulamadı. Başka bir kaynak seçin veya daha sonra tekrar deneyin.",
+        "HTTP_DENIED": "Sunucu bu yayına erişimi reddetti. Erişim hakkınızı sağlayıcınızdan doğrulayın.",
+        "HTTP_NETWORK_AUTH": "Ağda oturum açmanız gerekebilir. Bağlantınızı kontrol edin veya sağlayıcınızla iletişime geçin.",
+        "HTTP_RATE_LIMIT": "Çok fazla istek gönderildi. Biraz bekleyip tekrar deneyin.",
+        "HTTP_SERVER": "Yayın sunucusunda bir hata oluştu. Daha sonra tekrar deneyin.",
+        "HTTP_REJECTED": "Sunucu yayın isteğini reddetti. Sağlayıcınızla iletişime geçin.",
         "NETWORK_ERROR": {
             "TITLE": "Akış yüklenemedi",
             "DESCRIPTION": "Oynatıcı bir ağ veya sağlayıcı yükleme hatası bildirdi. Akış URL’sini, başlıkları veya sağlayıcı erişilebilirliğini kontrol edin."
@@ -2891,6 +2897,9 @@
     },
     "SOURCE_HEALTH": {
         "RECHECK": "Tekrar denetle",
+        "XTREAM_ACCOUNT_ACTIVE": "Hesap etkin. Yayınların kullanılabilirliği ayrıca kontrol edilir.",
+        "PLAYBACK_FAILED": "Oynatma başarısız",
+        "PLAYING": "Oynatma başladı",
         "M3U_SCOPE": "Oynatma listesi URL’si, tek tek kanallar değil",
         "REASON": {
             "available": "Kullanılabilir",

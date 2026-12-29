@@ -1347,6 +1347,12 @@
             "TITLE": "O leitor do navegador não conseguiu descodificar esta transmissão.",
             "DESCRIPTION": "A reprodução começou, mas o processamento de multimédia falhou durante a descodificação. Um leitor externo pode reproduzir melhor esta transmissão."
         },
+        "HTTP_NOT_FOUND": "O servidor não encontrou esta transmissão. Escolhe outra fonte ou tenta novamente mais tarde.",
+        "HTTP_DENIED": "O servidor negou o acesso a esta transmissão. Confirma com o teu fornecedor se tens acesso.",
+        "HTTP_NETWORK_AUTH": "A rede pode exigir autenticação. Verifica a ligação ou contacta o teu fornecedor.",
+        "HTTP_RATE_LIMIT": "Demasiados pedidos. Aguarda um momento e tenta novamente.",
+        "HTTP_SERVER": "Ocorreu um erro no servidor de transmissão. Tenta novamente mais tarde.",
+        "HTTP_REJECTED": "O servidor recusou o pedido de reprodução. Contacta o teu fornecedor.",
         "NETWORK_ERROR": {
             "TITLE": "Não foi possível carregar a transmissão.",
             "DESCRIPTION": "O leitor indicou um erro de rede ou de carregamento no fornecedor. Verifica o URL da transmissão, os cabeçalhos e a disponibilidade do fornecedor."
@@ -2891,6 +2897,9 @@
     },
     "SOURCE_HEALTH": {
         "RECHECK": "Verificar novamente",
+        "XTREAM_ACCOUNT_ACTIVE": "Conta ativa. A disponibilidade das transmissões é verificada separadamente.",
+        "PLAYBACK_FAILED": "Falha na reprodução",
+        "PLAYING": "Reprodução iniciada",
         "M3U_SCOPE": "URL da playlist, não canais individuais",
         "REASON": {
             "available": "Disponível",

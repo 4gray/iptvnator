@@ -1347,6 +1347,12 @@
             "TITLE": "El reproductor del navegador no pudo decodificar este stream",
             "DESCRIPTION": "La reproducción empezó, pero la canalización multimedia falló durante la decodificación. Un reproductor externo puede manejar mejor este stream."
         },
+        "HTTP_NOT_FOUND": "El servidor no encontró este stream. Prueba con otra fuente o inténtalo más tarde.",
+        "HTTP_DENIED": "El servidor denegó el acceso a este stream. Consulta con tu proveedor si tienes acceso.",
+        "HTTP_NETWORK_AUTH": "Es posible que la red requiera iniciar sesión. Comprueba tu conexión o contacta con tu proveedor.",
+        "HTTP_RATE_LIMIT": "Demasiadas solicitudes. Espera un momento y vuelve a intentarlo.",
+        "HTTP_SERVER": "Se produjo un error en el servidor de streaming. Inténtalo más tarde.",
+        "HTTP_REJECTED": "El servidor rechazó la solicitud de reproducción. Consulta con tu proveedor.",
         "NETWORK_ERROR": {
             "TITLE": "No se pudo cargar el stream",
             "DESCRIPTION": "El reproductor reportó un error de red o de carga del proveedor. Comprueba la URL del stream, los encabezados o la disponibilidad del proveedor."
@@ -2891,6 +2897,9 @@
     },
     "SOURCE_HEALTH": {
         "RECHECK": "Comprobar de nuevo",
+        "XTREAM_ACCOUNT_ACTIVE": "Cuenta activa. La disponibilidad de los streams se comprueba por separado.",
+        "PLAYBACK_FAILED": "Error de reproducción",
+        "PLAYING": "Reproducción iniciada",
         "M3U_SCOPE": "URL de la lista de reproducción, no cada canal",
         "REASON": {
             "available": "Disponible",

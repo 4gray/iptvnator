@@ -1041,8 +1041,7 @@ external MPV launch path (`--ytdl=no` in `mpv-session.service.ts`): with
 mpv's youtube-dl hook enabled, a refused HTTP open falls through to yt-dlp
 before it fails, which delays the `error` transition and can leave the
 session error reading `youtube-dl failed: unexpected error occurred`
-instead of the load error (the helper stores every error-level libmpv log
-line as the snapshot error, so whichever line lands last wins). A user
+instead of the load error. A user
 `ytdl=yes` line overrides it like every other built-in.
 
 The list never appears on a command line: an option such as
@@ -1097,6 +1096,23 @@ adjustments".
 - **Capability.** `pictureAdjust` is always true for frame-copy and true for
   native-view when the loaded addon exports `setPictureAdjustments`. An older
   addon hides the controls instead of failing.
+
+## HTTP errors during startup
+
+The native-view libmpv addons on macOS and Windows and the frame-copy
+helper share `MpvHttpOpenError`. Between `START_FILE` and `FILE_LOADED`,
+an HTTP 4xx or 5xx from curl or FFmpeg can refine an `END_FILE` with
+`MPV_ERROR_LOADING_FAILED`. The diagnostic may arrive just after the end
+event. A new start resets the evidence. Successful opens and unrelated
+decoder failures do not use it. The Linux native-view subprocess has no
+libmpv log event feed.
+
+Only the bounded `HTTP NNN` string reaches the session error field. Raw
+libmpv log messages can contain credentials and are excluded from the
+snapshot, helper log transport and native stderr. An engine fatal event
+retains engine attribution. The renderer translates the explanation,
+including the generic load failure when no code is available. No extra
+network request is made to infer a status.
 
 ## Network Auto-Reconnect
 

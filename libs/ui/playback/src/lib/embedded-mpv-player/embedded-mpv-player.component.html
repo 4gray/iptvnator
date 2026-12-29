@@ -44,7 +44,9 @@
                 <mat-icon>{{
                     isReconnecting() ? 'sync' : 'error_outline'
                 }}</mat-icon>
-                <p>{{ statusLabel() }}</p>
+                <p [class.embedded-mpv-player__http-error]="httpError()">
+                    {{ statusLabel() }}
+                </p>
                 <button
                     mat-flat-button
                     class="embedded-mpv-player__retry"

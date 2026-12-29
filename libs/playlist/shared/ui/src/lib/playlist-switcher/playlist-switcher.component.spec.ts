@@ -7,6 +7,10 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
+import {
+    type SourcePlaybackStatus,
+    SourcePlaybackStatusService,
+} from '@iptvnator/playback/data-access';
 import { SourceStatusService } from '@iptvnator/portal/shared/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
@@ -97,6 +101,65 @@ describe('PlaylistSwitcherComponent', () => {
         expect(trigger().getAttribute('aria-keyshortcuts')).toBe(
             'Meta+P Control+P'
         );
+    });
+
+    it('shows only the active Xtream player result and clears it on teardown', () => {
+        const account = {
+            ...URL_NAMED,
+            url: undefined,
+            serverUrl: 'https://portal.test',
+        };
+        const report = signal<SourcePlaybackStatus | null>({
+            playlistId: account._id,
+            result: 'failed',
+        });
+        TestBed.runInInjectionContext(() =>
+            TestBed.inject(SourcePlaybackStatusService).track(report)
+        );
+        const subtitle = () => {
+            fixture.detectChanges();
+            return trigger().querySelector('.channels-count')?.textContent;
+        };
+        expect(subtitle()).toContain('M3U');
+        active.set(account);
+        expect(subtitle()).toContain('SOURCE_HEALTH.PLAYBACK_FAILED');
+        active.set({ ...account, _id: 'other' });
+        expect(subtitle()).toContain('Xtream');
+        active.set(account);
+        report.set({ playlistId: account._id, result: 'started' });
+        expect(subtitle()).toContain('SOURCE_HEALTH.PLAYING');
+        report.set(null);
+        expect(subtitle()).toContain('Xtream');
+    });
+
+    it('scopes a successful check to the account only for Xtream', () => {
+        const statusLabel = () =>
+            trigger()
+                .querySelector('.source-tile__dot')
+                ?.getAttribute('aria-label');
+        expect(statusLabel()).toBe(
+            'SOURCE_HEALTH.REASON.available · SOURCE_HEALTH.M3U_SCOPE'
+        );
+
+        const account = {
+            ...URL_NAMED,
+            title: 'Test account',
+            url: undefined,
+        };
+        active.set({
+            ...account,
+            serverUrl: 'https://portal.test',
+        });
+        fixture.detectChanges();
+        expect(statusLabel()).toBe('SOURCE_HEALTH.XTREAM_ACCOUNT_ACTIVE');
+
+        active.set({
+            ...account,
+            portalUrl: 'https://portal.test',
+            macAddress: '02:00:00:00:00:01',
+        });
+        fixture.detectChanges();
+        expect(statusLabel()).toBe('SOURCE_HEALTH.REASON.available');
     });
 
     it('shows the source count when no source is active', () => {
