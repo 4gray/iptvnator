@@ -1096,7 +1096,10 @@
                 "SPORTS_CHANNELS_HINT": "Les chaînes sont reliées au guide par leur identifiant, ce qui permet de lancer un match directement. Les chaînes Stalker ne sont pas encore reliées.",
                 "STALKER_CATALOG_RUNTIME_HINT": "La copie est enregistrée dans la base de données de l'application de bureau.",
                 "STALKER_SOURCE": "Une source Stalker",
-                "STALKER_SOURCE_HINT": "Ajoutez un portail Stalker, puis lancez la copie avec le bouton de synchronisation dans son en-tête."
+                "STALKER_SOURCE_HINT": "Ajoutez un portail Stalker, puis lancez la copie avec le bouton de synchronisation dans son en-tête.",
+                "LIBRARY_RUNTIME_HINT": "La Médiathèque lit les catalogues enregistrés par l'application de bureau.",
+                "LIBRARY_SOURCE": "Source Xtream",
+                "LIBRARY_SOURCE_HINT": "Ajoutez une source Xtream et laissez-la charger ses films et séries. Les sources Stalker et M3U ne font pas encore partie de la Médiathèque."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Les matchs trouvés dans votre guide TV, regroupés par chaînes : ce qui est en direct, ce qui est une rediffusion et où le regarder. Fonctionne avec le guide seul, sans service sportif.",
@@ -1107,7 +1110,10 @@
             "STALKER_CATALOG": "Copie locale des catalogues Stalker",
             "STALKER_CATALOG_DESCRIPTION": "Ajoute un bouton de synchronisation aux sources Stalker. Il permet d'enregistrer les films et séries d'une source sur cet appareil, lentement et page par page, pour ne pas surcharger le portail. Une fois la copie terminée, les listes de films et de séries et la recherche sont lues depuis celle-ci.",
             "SHOW_DETAILS": "Afficher les détails",
-            "HIDE_DETAILS": "Masquer les détails"
+            "HIDE_DETAILS": "Masquer les détails",
+            "LIBRARY": "Médiathèque",
+            "LIBRARY_DESCRIPTION": "Les films et séries de toutes vos sources Xtream en un seul catalogue. Une carte par titre, avec des filtres par langue, genre, année et qualité, et les sources qui le proposent. Crée un index dans la base de l'application, qui occupe de l'espace disque.",
+            "OPEN_LIBRARY": "Ouvrir la Médiathèque"
         },
         "EXPLORE": {
             "TITLE": "Explorer",
@@ -3730,5 +3736,44 @@
         "LOAD_FAILED": "Impossible de charger les chaînes",
         "LOAD_FAILED_HINT": "Vérifiez la connexion et réessayez.",
         "SAVE_FAILED": "Impossible d'enregistrer la modification"
+    },
+    "LIBRARY": {
+        "LEAD": "Les films et séries de toutes vos sources Xtream, une carte par titre.",
+        "SUMMARY": "Titres : {{titles}} · Copies : {{copies}} · Sources : {{sources}}",
+        "UPDATING": "recherche de changements dans les sources",
+        "KIND": "Films ou séries",
+        "MOVIES": "Films",
+        "SERIES": "Séries",
+        "SORT": {
+            "new": "Ajouts récents",
+            "title": "Titre A-Z",
+            "year": "Sorties les plus récentes",
+            "rating": "Mieux notés"
+        },
+        "SOURCES": "Sources : {{on}} sur {{all}}",
+        "SOURCE_EXPIRED": "Compte expiré",
+        "REFRESH": "Rechercher des changements dans les sources",
+        "LANGUAGE": "Langue",
+        "ALL_LANGUAGES": "Toutes les langues",
+        "MORE_LANGUAGES": "Plus",
+        "NOT_STATED": "Langue non indiquée",
+        "YEAR": "Année",
+        "ANY_YEAR": "Toutes les années",
+        "YEAR_FROM": "{{year}} et après",
+        "YEAR_UNTIL": "{{year}} et avant",
+        "QUALITY": "Qualité",
+        "ANY_QUALITY": "Toutes les qualités",
+        "CLEAR_FILTERS": "Effacer les filtres",
+        "EMPTY": "Aucun résultat",
+        "EMPTY_DESCRIPTION": "Aucun titre des sources choisies ne correspond à ces filtres.",
+        "UNAVAILABLE": "La Médiathèque nécessite l'application de bureau",
+        "NO_SOURCES": "Pas encore de source Xtream",
+        "BUILDING": "Création de votre médiathèque",
+        "BUILDING_PROGRESS": "Sources lues : {{done}} sur {{all}} · Titres jusqu'ici : {{items}}",
+        "BUILDING_HINT": "Cela n'arrive qu'une fois. Ensuite, seules les sources modifiées sont lues.",
+        "CARD_SOURCES": "{{count}} sources proposées",
+        "COPIES_LEAD": "Plusieurs de vos sources ont ce titre. Choisissez la copie à ouvrir.",
+        "SUBTITLES": "Sous-titres : {{language}}",
+        "SWITCHER_NOTE": "Toutes les sources réunies"
     }
 }

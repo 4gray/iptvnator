@@ -1096,7 +1096,10 @@
                 "SPORTS_CHANNELS_HINT": "頻道透過節目表 ID 與節目表關聯，因此可以直接從比賽開始觀看。暫不比對 Stalker 頻道。",
                 "STALKER_CATALOG_RUNTIME_HINT": "副本儲存在桌面應用程式的資料庫中。",
                 "STALKER_SOURCE": "一個 Stalker 來源",
-                "STALKER_SOURCE_HINT": "新增 Stalker 入口網站，然後用其標題列中的同步按鈕開始複製。"
+                "STALKER_SOURCE_HINT": "新增 Stalker 入口網站，然後用其標題列中的同步按鈕開始複製。",
+                "LIBRARY_RUNTIME_HINT": "媒體庫會讀取桌面應用程式儲存的目錄。",
+                "LIBRARY_SOURCE": "Xtream 來源",
+                "LIBRARY_SOURCE_HINT": "新增一個 Xtream 來源並讓它載入電影和影集。Stalker 和 M3U 來源暫不包含在媒體庫中。"
             },
             "SPORTS": "體育",
             "SPORTS_DESCRIPTION": "從您的節目表中找到的比賽，跨頻道彙整：哪些是直播、哪些是重播，以及可以在哪裡觀看。只靠節目表運作，不需要體育資料服務。",
@@ -1107,7 +1110,10 @@
             "STALKER_CATALOG": "Stalker 目錄本機副本",
             "STALKER_CATALOG_DESCRIPTION": "為 Stalker 來源加入同步按鈕。它可以把來源的電影和影集儲存到此裝置，緩慢地逐頁進行，以免入口網站過載。副本完成後，電影和影集清單以及搜尋會從副本讀取。",
             "SHOW_DETAILS": "顯示詳細資料",
-            "HIDE_DETAILS": "隱藏詳細資料"
+            "HIDE_DETAILS": "隱藏詳細資料",
+            "LIBRARY": "媒體庫",
+            "LIBRARY_DESCRIPTION": "將所有 Xtream 來源的電影和影集合併為一個目錄。每個標題一張卡片，可依語言、類型、年份和畫質篩選，並顯示擁有該標題的來源。會在應用程式資料庫中建立索引，佔用額外磁碟空間。",
+            "OPEN_LIBRARY": "開啟媒體庫"
         },
         "EXPLORE": {
             "TITLE": "探索",
@@ -3730,5 +3736,44 @@
         "LOAD_FAILED": "無法載入頻道",
         "LOAD_FAILED_HINT": "請檢查連線後再試一次。",
         "SAVE_FAILED": "無法儲存變更"
+    },
+    "LIBRARY": {
+        "LEAD": "所有 Xtream 來源的電影和影集，每個標題一張卡片。",
+        "SUMMARY": "標題：{{titles}} · 副本：{{copies}} · 來源：{{sources}}",
+        "UPDATING": "正在檢查來源的變更",
+        "KIND": "電影或影集",
+        "MOVIES": "電影",
+        "SERIES": "影集",
+        "SORT": {
+            "new": "最近新增",
+            "title": "標題 A-Z",
+            "year": "最新上映",
+            "rating": "評分最高"
+        },
+        "SOURCES": "來源：{{on}} / {{all}}",
+        "SOURCE_EXPIRED": "帳戶已過期",
+        "REFRESH": "檢查來源的變更",
+        "LANGUAGE": "語言",
+        "ALL_LANGUAGES": "所有語言",
+        "MORE_LANGUAGES": "更多",
+        "NOT_STATED": "未註明語言",
+        "YEAR": "年份",
+        "ANY_YEAR": "任何年份",
+        "YEAR_FROM": "{{year}} 年及以後",
+        "YEAR_UNTIL": "{{year}} 年及以前",
+        "QUALITY": "畫質",
+        "ANY_QUALITY": "任何畫質",
+        "CLEAR_FILTERS": "清除篩選",
+        "EMPTY": "沒有相符項目",
+        "EMPTY_DESCRIPTION": "所選來源中沒有符合這些篩選條件的標題。",
+        "UNAVAILABLE": "媒體庫需要桌面應用程式",
+        "NO_SOURCES": "還沒有 Xtream 來源",
+        "BUILDING": "正在建立媒體庫",
+        "BUILDING_PROGRESS": "已讀取的來源：{{done}} / {{all}} · 目前標題數：{{items}}",
+        "BUILDING_HINT": "只需進行一次。之後只讀取有變更的來源。",
+        "CARD_SOURCES": "{{count}} 個來源",
+        "COPIES_LEAD": "多個來源都有這個標題。請選擇要開啟的副本。",
+        "SUBTITLES": "字幕：{{language}}",
+        "SWITCHER_NOTE": "所有來源合在一起"
     }
 }

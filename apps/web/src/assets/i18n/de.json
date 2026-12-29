@@ -1096,7 +1096,10 @@
                 "SPORTS_CHANNELS_HINT": "Sender werden über ihre Programm-ID zugeordnet, sodass du ein Spiel direkt starten kannst. Stalker-Sender werden noch nicht zugeordnet.",
                 "STALKER_CATALOG_RUNTIME_HINT": "Die Kopie wird in der Datenbank der Desktop-App gespeichert.",
                 "STALKER_SOURCE": "Eine Stalker-Quelle",
-                "STALKER_SOURCE_HINT": "Füge ein Stalker-Portal hinzu und starte die Kopie dann mit der Synchronisierungsschaltfläche in seiner Kopfzeile."
+                "STALKER_SOURCE_HINT": "Füge ein Stalker-Portal hinzu und starte die Kopie dann mit der Synchronisierungsschaltfläche in seiner Kopfzeile.",
+                "LIBRARY_RUNTIME_HINT": "Die Mediathek liest die Kataloge, die die Desktop-App gespeichert hat.",
+                "LIBRARY_SOURCE": "Xtream-Quelle",
+                "LIBRARY_SOURCE_HINT": "Füge eine Xtream-Quelle hinzu und lass sie ihre Filme und Serien laden. Stalker- und M3U-Quellen gehören noch nicht zur Mediathek."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Spiele aus deinem TV-Programm, über alle Sender gebündelt: was live läuft, was eine Wiederholung ist und wo du es sehen kannst. Arbeitet nur mit dem TV-Programm, ohne Sportdienst.",
@@ -1107,7 +1110,10 @@
             "STALKER_CATALOG": "Lokale Kopie von Stalker-Katalogen",
             "STALKER_CATALOG_DESCRIPTION": "Fügt Stalker-Quellen eine Synchronisierungsschaltfläche hinzu. Damit lassen sich Filme und Serien einer Quelle auf diesem Gerät speichern, langsam und Seite für Seite, damit das Portal nicht überlastet wird. Sobald eine Kopie vollständig ist, kommen Film- und Serienlisten sowie die Suche aus ihr.",
             "SHOW_DETAILS": "Details anzeigen",
-            "HIDE_DETAILS": "Details ausblenden"
+            "HIDE_DETAILS": "Details ausblenden",
+            "LIBRARY": "Mediathek",
+            "LIBRARY_DESCRIPTION": "Filme und Serien all deiner Xtream-Quellen als ein Katalog. Eine Karte pro Titel, mit Filtern nach Sprache, Genre, Jahr und Qualität und den Quellen, die ihn haben. Legt einen Index in der App-Datenbank an, der zusätzlichen Speicherplatz belegt.",
+            "OPEN_LIBRARY": "Mediathek öffnen"
         },
         "EXPLORE": {
             "TITLE": "Erkunden",
@@ -3730,5 +3736,44 @@
         "LOAD_FAILED": "Die Kanäle konnten nicht geladen werden",
         "LOAD_FAILED_HINT": "Prüfe die Verbindung und versuche es erneut.",
         "SAVE_FAILED": "Die Änderung konnte nicht gespeichert werden"
+    },
+    "LIBRARY": {
+        "LEAD": "Filme und Serien all deiner Xtream-Quellen, eine Karte pro Titel.",
+        "SUMMARY": "Titel: {{titles}} · Kopien: {{copies}} · Quellen: {{sources}}",
+        "UPDATING": "Quellen werden auf Änderungen geprüft",
+        "KIND": "Filme oder Serien",
+        "MOVIES": "Filme",
+        "SERIES": "Serien",
+        "SORT": {
+            "new": "Zuletzt hinzugefügt",
+            "title": "Titel A-Z",
+            "year": "Neueste zuerst nach Jahr",
+            "rating": "Beste Bewertung"
+        },
+        "SOURCES": "Quellen: {{on}} von {{all}}",
+        "SOURCE_EXPIRED": "Konto abgelaufen",
+        "REFRESH": "Quellen auf Änderungen prüfen",
+        "LANGUAGE": "Sprache",
+        "ALL_LANGUAGES": "Alle Sprachen",
+        "MORE_LANGUAGES": "Mehr",
+        "NOT_STATED": "Sprache nicht angegeben",
+        "YEAR": "Jahr",
+        "ANY_YEAR": "Jedes Jahr",
+        "YEAR_FROM": "{{year}} und neuer",
+        "YEAR_UNTIL": "{{year}} und älter",
+        "QUALITY": "Qualität",
+        "ANY_QUALITY": "Jede Qualität",
+        "CLEAR_FILTERS": "Filter zurücksetzen",
+        "EMPTY": "Nichts passt",
+        "EMPTY_DESCRIPTION": "Kein Titel in den gewählten Quellen passt zu diesen Filtern.",
+        "UNAVAILABLE": "Die Mediathek braucht die Desktop-App",
+        "NO_SOURCES": "Noch keine Xtream-Quelle",
+        "BUILDING": "Deine Mediathek wird aufgebaut",
+        "BUILDING_PROGRESS": "Gelesene Quellen: {{done}} von {{all}} · Titel bisher: {{items}}",
+        "BUILDING_HINT": "Das passiert einmal. Später werden nur geänderte Quellen gelesen.",
+        "CARD_SOURCES": "{{count}} Quellen",
+        "COPIES_LEAD": "Mehrere deiner Quellen haben diesen Titel. Wähle die Kopie zum Öffnen.",
+        "SUBTITLES": "Untertitel: {{language}}",
+        "SWITCHER_NOTE": "Alle Quellen zusammen"
     }
 }
