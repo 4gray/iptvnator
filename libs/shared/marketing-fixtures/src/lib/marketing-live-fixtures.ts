@@ -1,3 +1,7 @@
+import { stationLogo } from './station-logos';
+import { ORIGINAL_STATIONS } from './marketing-live-schedules';
+import { ADDITIONAL_STATIONS } from './marketing-live-regional';
+import { SPECIALTY_STATIONS } from './marketing-live-specialty';
 import type { SyntheticEpgTemplate } from './synthetic-epg';
 
 /**
@@ -12,7 +16,11 @@ export type MarketingLiveCategoryKey =
     | 'newsroom'
     | 'sports'
     | 'family'
-    | 'culture';
+    | 'culture'
+    | 'cinema'
+    | 'music'
+    | 'travel'
+    | 'lifestyle';
 
 export interface MarketingLiveCategoryFixture {
     key: MarketingLiveCategoryKey;
@@ -31,167 +39,16 @@ export const MARKETING_LIVE_CATEGORIES: readonly MarketingLiveCategoryFixture[] 
         { key: 'sports', name: 'Sports & Motion' },
         { key: 'family', name: 'Family Channels' },
         { key: 'culture', name: 'Culture & Docs' },
+        { key: 'cinema', name: 'Cinema & Shows' },
+        { key: 'music', name: 'Music & Dance' },
+        { key: 'travel', name: 'Nature & Travel' },
+        { key: 'lifestyle', name: 'Lifestyle & Learning' },
     ];
 
 export const MARKETING_LIVE_CHANNELS: readonly MarketingLiveChannelFixture[] = [
-    {
-        categoryKey: 'newsroom',
-        name: 'Aurora News',
-        epgProgrammes: [
-            {
-                title: 'Morning Briefing',
-                category: 'News',
-                durations: [10, 15, 20],
-            },
-            { title: 'City Desk', category: 'News', durations: [25, 40, 55] },
-            {
-                title: 'Global Window',
-                category: 'News',
-                durations: [45, 60, 75],
-            },
-        ],
-    },
-    {
-        categoryKey: 'newsroom',
-        name: 'Civic One',
-        epgProgrammes: [
-            {
-                title: 'Town Hall Live',
-                category: 'News',
-                durations: [60, 90, 105],
-            },
-            { title: 'Policy Today', category: 'News', durations: [25, 45] },
-            { title: 'Open Forum', category: 'News', durations: [45, 60, 75] },
-        ],
-    },
-    {
-        categoryKey: 'sports',
-        name: 'Fieldside Sports',
-        epgProgrammes: [
-            {
-                title: 'Training Ground',
-                category: 'Sports',
-                durations: [15, 25, 40],
-            },
-            {
-                title: 'Football: Vale Rovers vs Port United',
-                category: 'Sports',
-                durations: [105, 120],
-            },
-            {
-                title: 'American Football: Ridge Foxes vs Bay Comets',
-                category: 'Sports',
-                durations: [180, 195, 210],
-            },
-            {
-                title: 'Final Whistle',
-                category: 'Sports',
-                durations: [15, 20, 35],
-            },
-        ],
-    },
-    {
-        categoryKey: 'sports',
-        name: 'Motion Arena',
-        epgProgrammes: [
-            {
-                title: 'Court Vision',
-                category: 'Sports',
-                durations: [60, 90, 120],
-            },
-            {
-                title: 'Ice Hockey: Frost Owls vs Lake Sparks',
-                category: 'Sports',
-                durations: [135, 150, 165],
-            },
-            { title: 'Trackside', category: 'Sports', durations: [105, 120] },
-            {
-                title: 'Night Highlights',
-                category: 'Sports',
-                durations: [15, 25, 45],
-            },
-        ],
-    },
-    {
-        categoryKey: 'family',
-        name: 'Horizon Kids',
-        epgProgrammes: [
-            {
-                title: 'Rocket Workshop',
-                category: 'Kids',
-                durations: [15, 20, 25],
-            },
-            {
-                title: 'Tiny Explorers',
-                category: 'Kids',
-                durations: [10, 15, 20],
-            },
-            {
-                title: 'Story Lantern',
-                category: 'Kids',
-                durations: [25, 40, 55],
-            },
-        ],
-    },
-    {
-        categoryKey: 'family',
-        name: 'Kitchen Lab',
-        epgProgrammes: [
-            {
-                title: 'Breakfast Builders',
-                category: 'Entertainment',
-                durations: [20, 35, 50],
-            },
-            {
-                title: 'Family Table',
-                category: 'Entertainment',
-                durations: [45, 60, 75],
-            },
-            {
-                title: 'Sweet Science',
-                category: 'Entertainment',
-                durations: [15, 25, 40],
-            },
-        ],
-    },
-    {
-        categoryKey: 'culture',
-        name: 'Atlas Docs',
-        epgProgrammes: [
-            {
-                title: 'Ocean Notes',
-                category: 'Documentary',
-                durations: [45, 60, 75],
-            },
-            {
-                title: 'Museum Hour',
-                category: 'Documentary',
-                durations: [55, 60, 65],
-            },
-            {
-                title: 'Wide Angle',
-                category: 'Documentary',
-                durations: [90, 105, 120],
-            },
-        ],
-    },
-    {
-        categoryKey: 'culture',
-        name: 'Night Music',
-        epgProgrammes: [
-            {
-                title: 'Studio Session',
-                category: 'Music',
-                durations: [45, 60, 75],
-            },
-            { title: 'Late Set', category: 'Music', durations: [90, 105, 120] },
-            {
-                title: 'Ambient City',
-                category: 'Music',
-                durations: [60, 90, 120],
-            },
-        ],
-    },
+    ...ORIGINAL_STATIONS,
+    ...ADDITIONAL_STATIONS,
+    ...SPECIALTY_STATIONS,
 ];
 
 export const MARKETING_LOGO_ASSET_PATH = '/assets/marketing/logo';
@@ -260,15 +117,16 @@ function parseMarketingLogoSize(size: string | undefined): {
     return { width: Number(match[1]), height: Number(match[2]) };
 }
 
-/**
- * Channel logo: gradient tile with the channel initials. Identical output for
- * both mocks so a screenshot looks the same whichever portal type it shows.
- */
+/** Known stations have individual marks. Unknown slugs retain the initials fallback. */
 export function renderMarketingLogoSvg(
     slug: string,
     size: string | undefined
 ): string {
     const { width, height } = parseMarketingLogoSize(size);
+    const logo = stationLogo(slug);
+    if (logo) {
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 100 100" role="img">${logo}</svg>`;
+    }
     const title = marketingTitleFromSlug(slug);
     const palette = marketingPalette(`logo:${slug}`);
     const initials = title

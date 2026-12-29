@@ -6,6 +6,11 @@ import type {
     EmbeddedMpvFrameCopyManifestContract,
     EmbeddedMpvFrameCopyRuntimeResult,
 } from './embedded-mpv-frame-copy-runtime';
+import { isTruthy } from './embedded-mpv-runtime-policy.util';
+
+/** Requests the engine; the only way to reach it on Intel Macs. */
+export const EMBEDDED_MPV_FRAME_COPY_ENV =
+    'IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY';
 
 /**
  * Platform gate + helper discovery for the embedded MPV frame-copy engine,
@@ -13,9 +18,10 @@ import type {
  * sandbox and engine decisions cannot drift. These helpers must remain
  * callable before app.whenReady().
  *
- * macOS: Apple Silicon only (owner decision 2026-07-10) — Intel Macs keep
- * the docked native engine. Linux: x64 only — official packages validate a
- * profile manifest and run the helper's bounded EGL/libmpv capability probe;
+ * macOS: Apple Silicon by default (owner decision 2026-07-10). Intel Macs keep
+ * the docked native engine unless the env var asks for frame-copy: a switch
+ * for testers until it has been tried on real Intel GPUs. Linux: x64 only —
+ * official packages validate a profile manifest and run the helper's bounded EGL/libmpv capability probe;
  * ARM packages remain honestly unavailable. Windows: any arch with a helper
  * binary (WGL offscreen render; in practice x64, the only vendored runtime)
  * — the helper-presence check below is the real gate.
@@ -24,7 +30,10 @@ export function isFrameCopyPlatformSupported(): boolean {
     return (
         (process.platform === 'linux' && process.arch === 'x64') ||
         process.platform === 'win32' ||
-        (process.platform === 'darwin' && process.arch === 'arm64')
+        (process.platform === 'darwin' &&
+            (process.arch === 'arm64' ||
+                (process.arch === 'x64' &&
+                    isTruthy(process.env[EMBEDDED_MPV_FRAME_COPY_ENV]))))
     );
 }
 

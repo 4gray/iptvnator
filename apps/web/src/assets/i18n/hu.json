@@ -1817,7 +1817,7 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
-            "RAW_ID_UNAVAILABLE": "A szinkronizált kijelölésekhez a szolgáltató eredeti kategóriaazonosítói szükségesek. Ez a helyi gyorsítótár még nem tudja ellenőrizni őket.",
+            "RAW_ID_UNAVAILABLE": "Frissítsd a forrást az eredeti kategóriaazonosítók ellenőrzéséhez. A szinkronizáláshoz minden kategóriának egyedi azonosítóra van szüksége.",
             "IMPORT_REVIEW_COUNTS": "Ellenőrzés: {{verified}} meglévő kategória ellenőrizve ({{enabled}} engedélyezve), {{unavailable}} korábbi kategória nem érhető el vagy megváltozott, {{unverifiedCurrent}} jelenlegi kategória nincs ellenőrizve.",
             "IMPORT_REVIEW_DETAIL": "Csak az ellenőrzött és engedélyezett önálló kategóriák kerülnek importálásra. Ezekben a szakaszokban az ellenőrizetlen és új kategóriák a kijelölésükig rejtve maradnak. A többi {{linkedSections}} összekapcsolt szakasz a gyorsítótárban már meglévő ellenőrzött kijelöléseit használja. A szerver meglévő kijelölései és a profilhoz tartozó felülbírálások megmaradnak.",
             "IMPORT_CONFIRM_VERIFIED": "Ellenőrzött kijelölések importálása",

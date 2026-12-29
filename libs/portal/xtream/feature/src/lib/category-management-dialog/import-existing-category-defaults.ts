@@ -1,4 +1,8 @@
-import { type XCategoryFromDb } from '@iptvnator/services';
+import {
+    type SourceActivityService,
+    type XCategoryFromDb,
+} from '@iptvnator/services';
+import type { IXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import {
     categorySelectionChanges,
     type CategorySelectionService,
@@ -128,6 +132,31 @@ export async function planExistingCategoryDefaults(
         }
     }
     return { plans, skipped, review: reviewed ? review : null };
+}
+
+/** Read under the existing source-activity lease and editor ownership fence. */
+export function readExistingCategoryDefaults(
+    id: string,
+    type: DbSection,
+    snapshot: CategorySelectionSnapshot,
+    sourceActivity: Pick<SourceActivityService, 'runWhenIdle'>,
+    dataSource: Pick<IXtreamDataSource, 'getAllCategories'>,
+    requireCurrent: () => void
+): Promise<XCategoryFromDb[] | ExistingCategoryProjection> {
+    return sourceActivity.runWhenIdle(id, async () => {
+        requireCurrent();
+        const legacy =
+            await window.electron?.dbReadStandaloneCategorySelection?.(
+                id,
+                type,
+                snapshot.address.instanceId
+            );
+        requireCurrent();
+        if (!legacy?.length) return dataSource.getAllCategories(id, type);
+        const inventory = await dataSource.getAllCategories(id, type, true);
+        requireCurrent();
+        return previewStandaloneCategorySelection(legacy, inventory);
+    });
 }
 
 /** Match old lossy numeric IDs only with one fresh same-account provider row

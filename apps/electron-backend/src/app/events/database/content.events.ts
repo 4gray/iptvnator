@@ -71,11 +71,13 @@ handleBridgeWorkerRequest(
         kind: 'all' | 'vod' | 'series' = 'all',
         limit = 200,
         playlistType?:
-            'xtream' | 'stalker' | 'm3u-file' | 'm3u-text' | 'm3u-url'
+            'xtream' | 'stalker' | 'm3u-file' | 'm3u-text' | 'm3u-url',
+        categoryPolicy?: CategorySearchPolicy
     ) => ({
         kind,
         limit,
         playlistType,
+        ...(categoryPolicy === undefined ? {} : { categoryPolicy }),
     })
 );
 

@@ -45,6 +45,19 @@ describe('ChannelEditorStore', () => {
         store.open(catalog());
     });
 
+    it('never sends local category edits for a server-managed selection', () => {
+        store.open(
+            editorCatalog({
+                setCategoriesHidden,
+                categoriesManagedRemotely: true,
+            })
+        );
+        store.setCategoriesHidden(['news'], true);
+        expect(store.isCategoryHidden('news')).toBe(false);
+        expect(store.lastChange()).toBeNull();
+        expect(setCategoriesHidden).not.toHaveBeenCalled();
+    });
+
     it('hides at once, saves in the background and undoes', async () => {
         store.setHidden(channel('n1'), true);
         expect(hidden()).toEqual(['n1']);

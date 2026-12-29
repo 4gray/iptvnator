@@ -17,7 +17,7 @@
         type="button"
         mat-button
         data-test-id="channel-editor-hide-categories"
-        [disabled]="!canHideAll()"
+        [disabled]="store.categoriesManagedRemotely() || !canHideAll()"
         (click)="setAllHidden(true)"
     >
         {{ 'CHANNEL_VISIBILITY.HIDE_ALL_CATEGORIES' | translate }}
@@ -37,6 +37,7 @@
     >
         <mat-checkbox
             [checked]="!row.hidden"
+            [disabled]="store.categoriesManagedRemotely() && !row.hidden"
             [aria-label]="
                 row.category.name || ('CHANNELS.UNGROUPED' | translate)
             "

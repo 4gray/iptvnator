@@ -57,7 +57,12 @@
                 ) | translate
             }}</span>
         </button>
-        <button mat-menu-item type="button" (click)="hideCategory()">
+        <button
+            mat-menu-item
+            type="button"
+            [disabled]="store.categoriesManagedRemotely()"
+            (click)="hideCategory()"
+        >
             <mat-icon>close</mat-icon>
             <span>{{ 'CHANNEL_VISIBILITY.HIDE_CATEGORY' | translate }}</span>
         </button>

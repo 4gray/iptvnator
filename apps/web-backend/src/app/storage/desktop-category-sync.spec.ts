@@ -159,8 +159,15 @@ describe('desktop and TV share server category choices with exact raw provider k
                             'synthetic',
                             'movies'
                         );
+                        const witnessed = legacyRows.map((row) => {
+                            if (!('rawCategoryId' in row))
+                                throw new Error(
+                                    'Missing exact category identity'
+                                );
+                            return row;
+                        });
                         expect(
-                            legacyRows.map((row) => [
+                            witnessed.map((row) => [
                                 row.rawCategoryId,
                                 row.hidden,
                             ])
@@ -172,7 +179,7 @@ describe('desktop and TV share server category choices with exact raw provider k
                         expect(initial.baseline.revision).toBe(0);
                         const shared = await edit(
                             initial,
-                            legacyRows
+                            witnessed
                                 .filter((row) => row.hidden)
                                 .map((row) => ({
                                     categoryId: row.rawCategoryId!,

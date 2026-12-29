@@ -101,6 +101,22 @@ describe('desktop old category raw-identity recovery', () => {
         expect(requestSourceServer).toHaveBeenCalledTimes(2);
     });
 
+    it.each(['7x', '7.0', ' 7', '-7', '9007199254740992'])(
+        'refuses lossy fresh category identity %s before standalone review',
+        async (raw) => {
+            const harness = build();
+            harness.apiService.getCategories.mockResolvedValue([
+                { category_id: raw, category_name: 'Synthetic' },
+            ]);
+            await expect(
+                harness.dataSource.getAllCategories(id, 'live', true)
+            ).rejects.toThrow('Provider category identity is unavailable');
+            expect(
+                harness.dbService.saveXtreamCategories
+            ).not.toHaveBeenCalled();
+        }
+    );
+
     it('refuses different server account before requesting provider data', async () => {
         const harness = build();
         (requestSourceServer as jest.Mock).mockResolvedValue({

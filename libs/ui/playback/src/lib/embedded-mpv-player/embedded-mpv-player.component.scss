@@ -186,6 +186,10 @@
     bottom: var(--embedded-mpv-controls-height);
 }
 
+.embedded-mpv-player--controls-overlay .embedded-mpv-player__viewport {
+    bottom: 0;
+}
+
 .embedded-mpv-player__loader {
     position: absolute;
     inset: 0;
@@ -339,6 +343,19 @@
     opacity: 1;
     pointer-events: auto;
     transform: translateY(0);
+}
+
+// The native video uncovers this strip at once, so a fade would show the
+// black behind it. Hiding waits until the video covers the strip again.
+.embedded-mpv-player--controls-overlay {
+    .embedded-mpv-player__controls {
+        transform: none;
+        transition: opacity 0s 150ms;
+    }
+
+    .embedded-mpv-player__controls--visible {
+        transition: none;
+    }
 }
 
 .embedded-mpv-player__transport {

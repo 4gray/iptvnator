@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
+import type { FavoriteEntry } from '@iptvnator/shared/interfaces/favorites-sync';
 import { startSourceSyncServer } from './source-sync-test-server';
 import {
     launchElectronApp,
@@ -141,15 +142,51 @@ test('saves an uncached Xtream favorite offline, survives Electron restart and s
                 ).json()
             ).entries;
         expect(await list()).toHaveLength(0);
+        const storedFavorites = (page: Page) =>
+            page.evaluate(
+                async ({ instanceId, sourceId }) =>
+                    (await window.electron.favoritesLocalRequest!({
+                        operation: 'list',
+                        instanceId,
+                        sourceId,
+                    })) as FavoriteEntry[],
+                { instanceId, sourceId }
+            );
+        await expect
+            .poll(() => storedFavorites(desktop!.mainWindow), {
+                timeout: 20000,
+            })
+            .toMatchObject([
+                {
+                    address: {
+                        instanceId,
+                        sourceId,
+                        scope: 'shared',
+                        content: { provider: 'xtream', kind: 'movie' },
+                    },
+                    record: {
+                        state: { member: true },
+                        pending: [{ operation: { member: true } }],
+                    },
+                },
+            ]);
+        const saved = await storedFavorites(desktop.mainWindow);
+        expect(saved).toHaveLength(1);
+        expect(saved[0].address.sourceIncarnation).toMatch(/^local:/);
+        expect(saved[0].record.pending).toHaveLength(1);
+        expect(saved[0].record.pending[0].address).toEqual(saved[0].address);
         await closeElectronApp(desktop);
         desktop = undefined;
         desktop = await launchElectronApp(directory);
-        await detail(desktop.mainWindow);
-        await expect(
-            desktop.mainWindow
-                .getByRole('button', { name: /remove from favorites/i })
-                .first()
-        ).toBeVisible();
+        // An offline startup cannot verify linked category policy yet. Prove
+        // the exact favorite projection and pending operation survived restart
+        // through the native read-only store, not an unverified catalogue read.
+        await expect
+            .poll(() => storedFavorites(desktop!.mainWindow), {
+                timeout: 20000,
+            })
+            .toEqual(saved);
+        expect(await list()).toHaveLength(0);
         offline = false;
         favoritesOffline = false;
         inventoryOffline = true;
@@ -174,6 +211,20 @@ test('saves an uncached Xtream favorite offline, survives Electron restart and s
                 { timeout: 20000 }
             )
             .toBe(1);
+        const delivered = await list();
+        expect(delivered).toEqual([
+            expect.objectContaining({
+                address: expect.objectContaining({
+                    sourceId,
+                    scope: 'shared',
+                    content: saved[0].address.content,
+                }),
+                state: expect.objectContaining({ member: true }),
+            }),
+        ]);
+        expect(delivered[0].address.sourceIncarnation).not.toBe(
+            saved[0].address.sourceIncarnation
+        );
         await expect(
             desktop.mainWindow.getByTestId('favorites-sync-state')
         ).toContainText('Favorites synchronized');

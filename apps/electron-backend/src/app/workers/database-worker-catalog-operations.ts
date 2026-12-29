@@ -207,6 +207,7 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
         const payload = message.payload as {
             kind?: 'all' | 'vod' | 'series';
             limit?: number;
+            categoryPolicy?: CategorySearchPolicy;
             playlistType?:
                 'xtream' | 'stalker' | 'm3u-file' | 'm3u-text' | 'm3u-url';
         };
@@ -214,7 +215,8 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
             db,
             payload.kind,
             payload.limit,
-            payload.playlistType
+            payload.playlistType,
+            payload.categoryPolicy
         );
     },
     DB_SAVE_CONTENT: ({

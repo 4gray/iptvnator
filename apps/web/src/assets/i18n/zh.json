@@ -1817,7 +1817,7 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
-            "RAW_ID_UNAVAILABLE": "同步选项需要服务提供商原始分类 ID。本地缓存目前尚无法验证这些 ID。",
+            "RAW_ID_UNAVAILABLE": "请刷新来源以验证原始分类 ID。同步要求每个分类都有唯一的 ID。",
             "IMPORT_REVIEW_COUNTS": "检查结果：已验证 {{verified}} 个现有分类（{{enabled}} 个已启用），{{unavailable}} 个旧分类不可用或已变更，{{unverifiedCurrent}} 个当前分类未验证。",
             "IMPORT_REVIEW_DETAIL": "仅导入已验证且已启用的独立分类。在这些分区中，未验证及新增分类在被选择前会保持隐藏。其他 {{linkedSections}} 个关联分区使用现有已验证的缓存选项。服务器上的现有选项和个人资料的自定义设置均会保留。",
             "IMPORT_CONFIRM_VERIFIED": "导入已验证的选项",

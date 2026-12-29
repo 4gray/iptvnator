@@ -70,16 +70,27 @@ function freshCategoryWitnessRows(
 ): XtreamCategoryFromDb[] {
     if (!Array.isArray(remote))
         throw new Error('Category inventory unavailable');
-    return remote.map((row, index) => ({
-        id: -index - 1,
-        playlist_id: playlistId,
-        type,
-        name: row.category_name,
-        xtream_id: Number.parseInt(String(row.category_id), 10),
-        rawCategoryId: String(row.category_id),
-        hidden: false,
-        locked: false,
-    }));
+    return remote.map((row, index) => {
+        // Match the retained SQLite raw-evidence fence, not its lossy legacy parser.
+        const raw = row?.category_id;
+        if (
+            (typeof raw !== 'string' && typeof raw !== 'number') ||
+            !/^\d{1,128}$/.test(String(raw)) ||
+            !Number.isSafeInteger(Number(raw)) ||
+            typeof row.category_name !== 'string'
+        )
+            throw new Error('Provider category identity is unavailable');
+        return {
+            id: -index - 1,
+            playlist_id: playlistId,
+            type,
+            name: row.category_name,
+            xtream_id: Number(raw),
+            rawCategoryId: String(raw),
+            hidden: false,
+            locked: false,
+        };
+    });
 }
 
 /** Old caches discarded leading zeros and collapsed IDs. Recover only from a
