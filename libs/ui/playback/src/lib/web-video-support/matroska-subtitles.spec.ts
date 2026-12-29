@@ -30,8 +30,8 @@ function element(id: number, ...parts: number[][]) {
 
 const encode = (value: string) => Array.from(new TextEncoder().encode(value));
 
-/** Keep the index and two clusters outside the initial 64 KiB range. */
-function movie(codec = 'S_TEXT/UTF8', indexed = true) {
+/** Keep the index and clusters outside the initial 64 KiB range. */
+function movie(codec = 'S_TEXT/UTF8', indexed = true, overlap = false) {
     const data = new Uint8Array(100_000);
     const head = [...element(0x1a45dfa3), ...bytes(0x18538067), 0xff];
     data.set(head);
@@ -67,7 +67,12 @@ function movie(codec = 'S_TEXT/UTF8', indexed = true) {
             )
         )
     );
-    const cluster = (timestamp: number, offset: number, text: string) => {
+    const cluster = (
+        timestamp: number,
+        offset: number,
+        text: string,
+        duration = 1000
+    ) => {
         const time = element(0xe7, bytes(timestamp));
         put(
             offset,
@@ -77,7 +82,7 @@ function movie(codec = 'S_TEXT/UTF8', indexed = true) {
                 element(
                     0xa0,
                     element(0xa1, [0x83, 0, 0, 0], encode(text)),
-                    element(0x9b, bytes(1000))
+                    element(0x9b, bytes(duration))
                 )
             )
         );
@@ -88,7 +93,8 @@ function movie(codec = 'S_TEXT/UTF8', indexed = true) {
                 0xb7,
                 element(0xf7, [3]),
                 element(0xf1, bytes(offset)),
-                indexed ? element(0xf0, bytes(time.length)) : []
+                indexed ? element(0xf0, bytes(time.length)) : [],
+                overlap ? element(0xb2, bytes(duration)) : []
             )
         );
     };
@@ -96,8 +102,16 @@ function movie(codec = 'S_TEXT/UTF8', indexed = true) {
         95000,
         element(
             0x1c53bb6b,
-            cluster(1000, 70000, 'First'),
-            cluster(16000, 83000, 'Пример & <tag>')
+            ...(overlap
+                ? [
+                      cluster(5000, 70000, 'Long', 30000),
+                      cluster(7500, 80000, 'Short'),
+                      cluster(7500, 89000, 'Simultaneous'),
+                  ]
+                : [
+                      cluster(1000, 70000, 'First'),
+                      cluster(16000, 83000, 'Пример & <tag>'),
+                  ])
         )
     );
     return data;
@@ -322,6 +336,36 @@ describe('Matroska subtitle discovery', () => {
         expect(track.removeCue).toHaveBeenCalledTimes(2);
         source.abort();
         expect(remove).toHaveBeenCalledOnce();
+    });
+
+    it('restores overlapping and simultaneous lines on a paused seek and track reselection', async () => {
+        const { ranges } = serve(movie('S_TEXT/UTF8', true, true));
+        const { host, video, track, source } = setup();
+        const refresh = await bindMatroskaSubtitles(host, url, source.signal);
+        track.mode = 'showing';
+        video.currentTime = 16;
+        video.dispatchEvent(new Event('seeked'));
+        await vi.waitFor(() => expect(track.addCue).toHaveBeenCalledTimes(3));
+        expect(track.addCue.mock.calls.map(([cue]) => cue.text).sort()).toEqual(
+            ['Long', 'Short', 'Simultaneous']
+        );
+        track.mode = 'disabled';
+        refresh?.();
+        expect(track.removeCue).toHaveBeenCalledTimes(3);
+        ranges.length = 0;
+        video.currentTime = 62;
+        track.mode = 'showing';
+        refresh?.();
+        await vi.waitFor(() => expect(track.addCue).toHaveBeenCalledTimes(4));
+        expect(track.addCue).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                text: 'Long',
+                startTime: 10,
+                endTime: 70,
+            })
+        );
+        expect(ranges).toHaveLength(2);
+        source.abort();
     });
 
     it('waits for the initial native track load before adding programmatic cues', async () => {

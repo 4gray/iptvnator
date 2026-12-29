@@ -78,8 +78,11 @@ export async function openMatroskaSubtitles(url: string, signal: AbortSignal) {
     };
 }
 
-/** A seek may land anywhere in the movie. Only fetch the current cue and
- * the next nearby one. TextTrack owns timing, rendering and pause/seek. */
+const MAX_CACHED_CUES = 64;
+
+/** Find active intervals, including simultaneous lines and a long cue
+ * spanning shorter ones. CueDuration is optional, so keep a bounded
+ * lookback for entries without it and let BlockDuration decide rendering. */
 function nearby(points: SubtitlePoint[], time: number) {
     let low = 0;
     let high = points.length;
@@ -88,9 +91,26 @@ function nearby(points: SubtitlePoint[], time: number) {
         if (points[mid].start <= time) low = mid + 1;
         else high = mid;
     }
-    return points
-        .slice(Math.max(0, low - 1), low + 1)
-        .filter((p) => p.start <= time + 5);
+    const result: SubtitlePoint[] = [];
+    for (let i = low - 1; i >= 0 && result.length < MAX_CACHED_CUES; i--) {
+        const point = points[i];
+        const recent =
+            point.start === points[low - 1].start || time - point.start <= 30;
+        if (!recent && point.latestEnd <= time) break;
+        if (point.end === undefined ? recent : point.end > time)
+            result.push(point);
+    }
+    // Prefetch the next group without scanning or downloading the entire file.
+    const next = points[low];
+    if (next && next.start <= time + 5) {
+        while (
+            points[low]?.start === next.start &&
+            result.length < MAX_CACHED_CUES
+        ) {
+            result.push(points[low++]);
+        }
+    }
+    return result;
 }
 
 export async function bindMatroskaSubtitles(
@@ -137,7 +157,7 @@ export async function bindMatroskaSubtitles(
     };
     const remember = (point: SubtitlePoint, cue: VTTCue | null) => {
         loaded.set(point, cue);
-        if (loaded.size <= 64) return;
+        if (loaded.size <= MAX_CACHED_CUES) return;
         const oldest = loaded.entries().next();
         if (oldest.done) return;
         const [expired, previousCue] = oldest.value;
@@ -187,7 +207,11 @@ export async function bindMatroskaSubtitles(
                 if (!scope.aborted) remember(point, null);
             })
             .finally(() => {
-                if (!scope.aborted) pending = false;
+                if (scope.aborted) return;
+                pending = false;
+                // A paused seek won't generate another timeupdate for the
+                // remaining lines. Read them one at a time for this selection.
+                update();
             });
     };
     for (const event of ['timeupdate', 'seeked'])

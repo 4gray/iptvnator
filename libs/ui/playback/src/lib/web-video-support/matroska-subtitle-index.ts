@@ -2,6 +2,9 @@
 // S_TEXT/UTF8 subset is useful here. Never scan video frames for subtitles.
 export interface SubtitlePoint {
     start: number;
+    end?: number;
+    /** Latest indexed end through this point, including earlier overlaps. */
+    latestEnd: number;
     cluster: number;
     relative: number;
 }
@@ -142,8 +145,12 @@ export async function readSubtitleIndex(head: Uint8Array, read: ReadRange) {
             if (!relative) continue;
             const previous = track.points[track.points.length - 1];
             requireValid(++total <= 50000 && start >= (previous?.start ?? 0));
+            const duration = uint(field(pos, 0xb2), 0) * secondsPerTick;
+            const end = duration > 0 ? start + duration : undefined;
             track.points.push({
                 start,
+                end,
+                latestEnd: Math.max(previous?.latestEnd ?? 0, end ?? 0),
                 cluster: segment.start + uint(field(pos, 0xf1)),
                 relative: uint(relative),
             });
