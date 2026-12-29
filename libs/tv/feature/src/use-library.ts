@@ -61,13 +61,12 @@ export function useLibrary(
                       (s) => s.id === sourceId && !s.libraryId
                   )
                 : undefined;
+            const preferServer =
+                typeof __TV_SERVER_CLIENT_ENABLED__ !== 'undefined' &&
+                __TV_SERVER_CLIENT_ENABLED__;
             const result = source
-                ? await client.upload(source, job.signal)
-                : await client.read(
-                      job.signal,
-                      typeof __TV_SERVER_CLIENT_ENABLED__ !== 'undefined' &&
-                          __TV_SERVER_CLIENT_ENABLED__
-                  );
+                ? await client.upload(source, job.signal, preferServer)
+                : await client.read(job.signal, preferServer);
             if (!lane.current.owns(job)) return;
             await latest.current.update((current) => {
                 if (!lane.current.owns(job)) throw new Error('Cancelled');

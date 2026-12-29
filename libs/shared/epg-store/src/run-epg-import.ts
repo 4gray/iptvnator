@@ -65,11 +65,20 @@ export async function runEpgImport(
     }
     try {
         const staged = writer.createImport(url, validation);
+        // Two 250-row SQLite inserts per batch. Release slices of decoded
+        // XML sooner while keeping the parser's 1,000-programme progress cadence.
+        const maxBufferedPrograms =
+            process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1'
+                ? undefined
+                : 500;
         const parser = new StreamingEpgParser(
             (rows) => staged.insertChannels(rows),
             (rows) => staged.insertPrograms(rows),
             (totalChannels, totalPrograms) =>
-                options.onProgress?.({ totalChannels, totalPrograms })
+                options.onProgress?.({ totalChannels, totalPrograms }),
+            undefined,
+            undefined,
+            maxBufferedPrograms
         );
         const parsed = await parseStream(stream, parser);
         if (!parsed.totalChannels) {

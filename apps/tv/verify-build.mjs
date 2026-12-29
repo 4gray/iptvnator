@@ -85,10 +85,11 @@ for (const name of lunaServices) {
         `appinfo.json requiredACG must declare ${group} for luna://${name}`
     );
 }
-if (app.id !== 'com.iptvnator.tv.serverclient')
-    stageTizenPackage(process.cwd());
+const serverClient = app.id === 'com.iptvnator.tv.serverclient';
+if (!serverClient) stageTizenPackage(process.cwd());
+const platforms = serverClient ? 'LG Server Client' : 'LG and Tizen';
 console.log(
-    'Verified LG and Tizen inputs: classic deferred TV bundle, ES2016 syntax, unsupported-builtin scan (' +
+    `Verified ${platforms} inputs: classic deferred TV bundle, ES2016 syntax, unsupported-builtin scan (` +
         bytes +
         ' bytes), the LG provider service ID and its Luna ACG groups. This is not a Chromium 53/68 or device runtime test.'
 );

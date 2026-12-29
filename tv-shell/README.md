@@ -62,7 +62,9 @@ provider URLs; hosted-server URLs stay inside the app.
 In Android, choose **Settings → Connectivity** and tap **Scan QR code** under
 **Library connection**. Scan the **Pair a device** QR from the
 server's **Paired devices** section, or tap **Choose image** in the scanner to
-read it from a saved screenshot or photo. A phone camera also opens the QR's landing
+read it from a saved screenshot or photo. This option stays available if you
+deny camera permission. On an empty phone library, **Connect to library** opens
+the same connection settings. A phone camera also opens the QR's landing
 page, where **Open IPTVnator** opens the same pairing flow using
 `iptvnator://pair?server=<encoded-origin>&invite=<invite-id>`. Android shows
 the exact server address and asks for confirmation before contacting it. Compare
@@ -100,7 +102,7 @@ a native bridge for the selected server's API. A manually entered Access URL
 can still open the web player in the system browser.
 
 Before pairing a TV, configure the [two TV enrollment paths](../docs/architecture/pwa-self-hosted.md#optional-tv-approval-through-cloudflare).
-For a TV that shows a phone approval QR, use **Scan TV QR** on a phone
+For a TV that shows a phone approval QR, use **Scan QR code** on a phone
 already paired with that server. Enable **Allow this device to approve
 pairing** for the phone on the desktop first. Check the server address,
 approve the TV and complete browser sign-in. A link from a different server

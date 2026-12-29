@@ -1,5 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { findParentSeries } from '@iptvnator/tv/data-access';
+import {
+    findParentSeries,
+    tvLibraryReadOptimizations,
+} from '@iptvnator/tv/data-access';
 import {
     LatestRequest,
     Media,
@@ -29,7 +32,8 @@ export function useVodSequence(tv: TvModel) {
         tv.fullscreen && tv.playing?.kind === 'episode'
             ? tv.playing
             : undefined;
-    const serverBrowsing = tv.guideClient?.serverBrowsing === true;
+    const [optimize] = useState(tvLibraryReadOptimizations);
+    const serverBrowsing = optimize && tv.guideClient?.serverBrowsing === true;
     // The local progress card is immediately usable. On a paired server, defer
     // optional next-episode discovery until the first bounded Home pages finish,
     // and do not fetch full season metadata just to render unfinished episodes.
@@ -44,6 +48,7 @@ export function useVodSequence(tv: TvModel) {
             home,
             serverBrowsing,
             tv.data.history,
+            tv.data.positions,
             tv.data.activeId,
             tv.home,
             tv.data.favorites,
@@ -52,15 +57,7 @@ export function useVodSequence(tv: TvModel) {
             tv.selected,
         ]
     );
-    // A delayed catalog can make an exact parent available without changing the episode.
-    const key = JSON.stringify(
-        Array.from(targets, ([id, { episode, parent }]) => [
-            id,
-            episode.id,
-            episode.seriesTitle,
-            parent?.id,
-        ])
-    );
+    const key = sequenceKey(targets);
     useLayoutEffect(() => {
         const client = tv.guideClient;
         const source = tv.data.sources.find((s) => s.id === tv.data.activeId);
@@ -225,11 +222,17 @@ function sequenceTargets(
         ? [current]
         : home
           ? tv.data.history
+                // Synced activity can complete a local episode without editing history.
+                .map((entry, ordinal) => ({
+                    progress: serverBrowsing
+                        ? (tv.data.positions[entry.item.id] ?? entry)
+                        : entry,
+                    ordinal,
+                }))
                 .filter(
-                    (progress) =>
+                    ({ progress }) =>
                         !serverBrowsing || watchState(progress) === 'watched'
                 )
-                .map((progress, ordinal) => ({ progress, ordinal }))
                 .sort(
                     (a, b) =>
                         b.progress.updated - a.progress.updated ||
@@ -256,4 +259,16 @@ function sequenceTargets(
         if (result.size === 3) break;
     }
     return result;
+}
+
+function sequenceKey(targets: ReturnType<typeof sequenceTargets>) {
+    // A delayed catalog can make an exact parent available without changing the episode.
+    return JSON.stringify(
+        Array.from(targets, ([id, { episode, parent }]) => [
+            id,
+            episode.id,
+            episode.seriesTitle,
+            parent?.id,
+        ])
+    );
 }

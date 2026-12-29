@@ -280,11 +280,15 @@ function pairedAuthorization(
             );
         const authorization = req.get('authorization');
         const token = readBearerToken(authorization);
-        return (
-            !!token &&
-            (!!pairing?.accepts(token) ||
+        if (
+            token &&
+            (pairing?.accepts(token) ||
                 (!options.hostedMode &&
                     matchesAccessToken(authorization, accessToken)))
-        );
+        )
+            return true;
+        // The legacy listener also accepts a verified Access identity without
+        // a device bearer. Explicit hosted Access still requires enrollment above.
+        return !options.hostedMode && !!(await options.cloudflareAccess?.(req));
     };
 }
