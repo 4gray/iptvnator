@@ -1,3 +1,4 @@
+@use '../../../../../../ui/styles/app-controls' as controls;
 @use '../../../../../../ui/styles/focus-ring' as focus-ring;
 
 :host {
@@ -44,6 +45,27 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--app-space-2);
+}
+
+.library__kind {
+    @include controls.segmented-control(26px);
+}
+
+.library__trigger {
+    @include controls.secondary-button(sm);
+}
+
+// Outweighs the icon size the button sets.
+.library__trigger .library__chevron.mat-icon {
+    @include controls.trigger-chevron;
+}
+
+.library__refresh {
+    @include controls.ghost-icon-button(32px);
+}
+
+.library__clear {
+    @include controls.ghost-button(sm);
 }
 
 .library__filters {
@@ -106,7 +128,9 @@
 }
 
 .library__menu-note {
-    margin-inline-start: var(--app-space-3);
+    margin-inline-start: auto;
+    padding-inline-start: var(--app-space-3);
+    white-space: nowrap;
     font-size: var(--app-text-xs);
     font-variant-numeric: tabular-nums;
     color: var(--app-muted-color);

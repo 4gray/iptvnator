@@ -551,7 +551,10 @@ and `library.operations.ts`; contract in
 - A card with several copies lists them (`LibraryCopiesDialogComponent`),
   ordered by `orderLibraryCopies`: a source that answers, then the viewer's
   languages, then the picture quality. The chosen copy opens on its normal
-  Xtream detail route.
+  Xtream detail route with `?from=library` (`LIBRARY_ORIGIN_PARAMS`): the
+  shell leaves out the source's categories, sections and search, the rail
+  keeps Library marked, Similar titles stay in the Library, and Back without
+  in-app history leads to `/workspace/library`.
 
 ### Rules that must hold
 

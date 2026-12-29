@@ -343,6 +343,31 @@ describe('workspace-shell-route.utils', () => {
         );
     });
 
+    it.each(['vod', 'series'])(
+        'hides the source chrome on a %s detail opened from the Library',
+        (section) => {
+            const url = `/workspace/xtreams/pl-1/${section}/42/7`;
+            expect(parseWorkspaceShellRoute(`${url}?from=library`)).toEqual(
+                expect.objectContaining({
+                    kind: 'portal',
+                    context: { provider: 'xtreams', playlistId: 'pl-1' },
+                    section,
+                    contextPanel: 'none',
+                    searchMode: 'none',
+                    usesQuerySearch: false,
+                    isLibraryDetail: true,
+                })
+            );
+            expect(parseWorkspaceShellRoute(url).contextPanel).toBe('category');
+            // Not a detail: the categories stay reachable.
+            expect(
+                parseWorkspaceShellRoute(
+                    `/workspace/xtreams/pl-1/${section}?from=library`
+                ).contextPanel
+            ).toBe('category');
+        }
+    );
+
     it('parses Stalker portal routes and detects context-panel/query-search state', () => {
         expect(parseWorkspaceShellRoute('/workspace/stalker/pl-2/itv')).toEqual(
             expect.objectContaining({

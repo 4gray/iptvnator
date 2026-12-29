@@ -3,6 +3,8 @@ import type {
     PortalRailSection,
 } from '@iptvnator/portal/shared/util';
 
+import { isLibraryOrigin } from '@iptvnator/shared/interfaces';
+
 export type WorkspaceShellPageKind =
     | 'dashboard'
     | 'downloads'
@@ -39,6 +41,8 @@ export interface WorkspaceShellRoute {
     searchMode: WorkspaceShellSearchMode;
     usesQuerySearch: boolean;
     contextPanel: WorkspaceShellContextPanel;
+    /** A movie or series opened from the Library page. */
+    isLibraryDetail?: boolean;
 }
 
 const PORTAL_PROVIDERS: readonly PortalProvider[] = [
@@ -302,6 +306,13 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
             section === 'downloads' &&
             segments.length === 5 &&
             Boolean(segments[4]);
+        // /workspace/xtreams/:id/(vod|series)/:categoryId/:itemId
+        const isLibraryDetail =
+            provider === 'xtreams' &&
+            (section === 'vod' || section === 'series') &&
+            segments.length === 6 &&
+            isLibraryOrigin(queryParams.get('from'));
+        const isFocusedDetail = isFocusedDownloadDetail || isLibraryDetail;
 
         return {
             kind: 'portal',
@@ -311,15 +322,16 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
                 section === 'favorites' &&
                 (provider === 'xtreams' || provider === 'stalker') &&
                 queryParams.get('scope') === 'all',
-            searchMode: isFocusedDownloadDetail
+            searchMode: isFocusedDetail
                 ? 'none'
                 : resolveRouteSearchMode('portal', context, section),
-            usesQuerySearch: isFocusedDownloadDetail
+            usesQuerySearch: isFocusedDetail
                 ? false
                 : usesWorkspaceRouteQuerySearch(context, section),
-            contextPanel: isFocusedDownloadDetail
+            contextPanel: isFocusedDetail
                 ? 'none'
                 : resolveContextPanel('portal', context, section),
+            ...(isLibraryDetail ? { isLibraryDetail } : {}),
         };
     }
 

@@ -22,12 +22,18 @@ import {
 import { buildXtreamItemLink } from '@iptvnator/portal/shared/util';
 import {
     LIBRARY_LANGUAGE_NOT_STATED,
+    LIBRARY_ORIGIN_PARAMS,
     type LibraryCard,
     type LibraryCopy,
     type LibraryKind,
     type LibraryQuality,
     type LibrarySort,
 } from '@iptvnator/shared/interfaces';
+import {
+    dialogSize,
+    MenuItemRadioCheckDirective,
+    MenuItemRadioDirective,
+} from '@iptvnator/ui/components';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import {
     LibraryCatalogService,
@@ -74,6 +80,8 @@ function yearSpans(thisYear: number): LibraryYearSpan[] {
         MatIcon,
         MatMenuModule,
         MatProgressBarModule,
+        MenuItemRadioCheckDirective,
+        MenuItemRadioDirective,
         StateViewComponent,
         TranslatePipe,
     ],
@@ -215,7 +223,11 @@ export class LibraryComponent {
                     LibraryCopiesDialogComponent,
                     LibraryCopiesDialogData,
                     LibraryCopy
-                >(LibraryCopiesDialogComponent, { data, autoFocus: 'dialog' })
+                >(LibraryCopiesDialogComponent, {
+                    ...dialogSize('md'),
+                    data,
+                    autoFocus: 'dialog',
+                })
                 .afterClosed()
         );
         if (chosen) this.openCopy(card, chosen);
@@ -228,7 +240,8 @@ export class LibraryComponent {
                 type: card.kind,
                 categoryId: copy?.categoryId,
                 itemId: copy?.xtreamId ?? card.xtreamId,
-            })
+            }),
+            { queryParams: LIBRARY_ORIGIN_PARAMS }
         );
     }
 

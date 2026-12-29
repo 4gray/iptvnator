@@ -74,11 +74,28 @@ test('@library @electron the Library lab shows every source as one catalog', asy
         const copies = page.getByTestId('library-copy');
         await expect(copies).toHaveCount(2);
         await expect(copies.nth(0)).toContainText(/Library (One|Two)/);
+        expect(
+            await page
+                .locator('app-dialog-shell mat-dialog-content')
+                .evaluate((body) => body.scrollWidth - body.clientWidth)
+        ).toBe(0);
         await copies.nth(0).click();
         await page.waitForURL(/\/workspace\/xtreams\/[^/]+\/vod\/[^/]+\/\d+/);
 
+        // The title stays in the Library: no categories of the source beside
+        // it, and Back leads to the Library.
+        await expect(page.locator('app-portal-detail-shell')).toBeVisible();
+        await expect(page.locator('app-workspace-context-panel')).toHaveCount(
+            0
+        );
+        await expect(
+            page.locator(
+                'app-workspace-shell-rail a[href$="/workspace/library"]'
+            )
+        ).toHaveAttribute('aria-current', 'page');
+
         // Without one of the sources every title has a single copy.
-        await page.goBack();
+        await page.getByTestId('workspace-header-back').click();
         await expect(library).toBeVisible();
         await library.getByTestId('library-sources').click();
         await page

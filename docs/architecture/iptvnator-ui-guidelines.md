@@ -387,6 +387,12 @@ container, outside every component view, so a component neither copies the
 mixin nor styles its own panel; a section caption inside a menu uses the
 kit's 11px uppercase label, as the catalog refine menu does.
 
+A menu that belongs to one filter or sort button may name itself and point at
+that button: `class="app-menu--anchored"` on the `mat-menu` adds the pointer,
+and an `app-menu__title` inside a labelled `role="group"` is its caption. In
+such a menu `menuitemcheckbox` rows keep a plain background; the checkbox
+carries the state. The Library page is the reference.
+
 A `mat-menu` that picks one value, such as a sort order, a rating threshold,
 a season or a guide scope, uses `appMenuItemRadio` and
 `appMenuItemRadioCheck` from `@iptvnator/ui/components`:

@@ -112,6 +112,9 @@ export class WorkspaceShellRouteStateService {
                 icon: lab.icon,
                 tooltip: this.translateText(lab.railLabelKey ?? lab.titleKey),
                 path: [lab.route],
+                ...(lab.id === 'library' && this.currentRoute().isLibraryDetail
+                    ? { active: true }
+                    : {}),
             });
         }
 
@@ -131,6 +134,8 @@ export class WorkspaceShellRouteStateService {
     );
     readonly railContext = computed<WorkspacePortalContext | null>(() => {
         const routeContext = this.currentContext();
+        // The viewer is still in the Library, not in the source's sections.
+        if (this.currentRoute().isLibraryDetail) return null;
         if (routeContext) {
             return routeContext;
         }

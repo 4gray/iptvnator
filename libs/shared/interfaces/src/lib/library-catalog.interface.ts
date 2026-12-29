@@ -105,3 +105,14 @@ export type LibraryRequest =
           readonly filter: LibraryFilter;
       }
     | { readonly action: 'drop' };
+
+/**
+ * Query parameter of a detail page opened from the Library page: the shell
+ * leaves out the source's categories and sections, and Back leads to the
+ * Library.
+ */
+export const LIBRARY_ORIGIN_PARAMS = { from: 'library' } as const;
+
+export function isLibraryOrigin(from: string | null | undefined): boolean {
+    return from === LIBRARY_ORIGIN_PARAMS.from;
+}

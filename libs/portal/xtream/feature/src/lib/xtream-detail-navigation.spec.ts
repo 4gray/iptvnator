@@ -77,6 +77,21 @@ describe('injectXtreamDetailNavigation', () => {
         }
     );
 
+    it('keeps a title opened from the Library in the Library', async () => {
+        route.snapshot.params = { id: 'route-source', categoryId: '201' };
+        route.snapshot.queryParams = { from: 'library' };
+        const navigation = create('movie');
+
+        navigation.back();
+        expect(await back.mock.calls[0][0]()).toBe('/workspace/library');
+
+        navigation.openSimilar({ categoryId: 12, id: 345 } as never);
+        expect(navigate).toHaveBeenLastCalledWith(['../..', 12, 345], {
+            relativeTo: route,
+            queryParams: { from: 'library' },
+        });
+    });
+
     it('uses the catalog root when no category is present', async () => {
         route.snapshot.params = { id: 'route-source' };
 
