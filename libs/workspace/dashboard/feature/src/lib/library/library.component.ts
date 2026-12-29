@@ -1,0 +1,254 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    inject,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatDialog } from '@angular/material/dialog';
+import { MatIcon } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { Router } from '@angular/router';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { firstValueFrom, map } from 'rxjs';
+import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
+import {
+    GridListComponent,
+    InfiniteScrollDirective,
+} from '@iptvnator/portal/shared/ui/catalog-grid';
+import { buildXtreamItemLink } from '@iptvnator/portal/shared/util';
+import {
+    LIBRARY_LANGUAGE_NOT_STATED,
+    type LibraryCard,
+    type LibraryCopy,
+    type LibraryKind,
+    type LibraryQuality,
+    type LibrarySort,
+} from '@iptvnator/shared/interfaces';
+import { StateViewComponent } from '@iptvnator/ui/state';
+import {
+    LibraryCatalogService,
+    orderLibraryCopies,
+} from '@iptvnator/workspace/dashboard/data-access';
+import {
+    LibraryCopiesDialogComponent,
+    type LibraryCopiesDialogData,
+} from './library-copies-dialog.component';
+import { libraryLanguageNames } from './library-language-names';
+import { LibraryPageState, type LibraryYearSpan } from './library-page.state';
+
+/** Language chips shown before the rest folds into "More". */
+const MAX_LANGUAGE_CHIPS = 10;
+const SORTS: readonly LibrarySort[] = ['new', 'title', 'year', 'rating'];
+const QUALITIES: readonly LibraryQuality[] = ['4K', 'FHD', 'HD', 'SD'];
+
+type LibraryState = 'unavailable' | 'no-sources' | 'building' | 'ready';
+
+function yearSpans(thisYear: number): LibraryYearSpan[] {
+    const spans: LibraryYearSpan[] = [
+        { from: thisYear - 1, to: null },
+        { from: thisYear - 5, to: null },
+    ];
+    for (let decade = 2010; decade >= 1980; decade -= 10) {
+        spans.push({ from: decade, to: decade + 9 });
+    }
+    spans.push({ from: null, to: 1979 });
+    return spans;
+}
+
+/**
+ * `/workspace/library` (Settings → Labs → Library): the movies and series of
+ * every saved Xtream source as one catalog, one card per title. A card opens
+ * the copy that suits the viewer best, or lists the copies when there are
+ * several (docs/architecture/labs.md, "The Library lab").
+ */
+@Component({
+    selector: 'lib-library',
+    imports: [
+        GridListComponent,
+        InfiniteScrollDirective,
+        MatButtonModule,
+        MatButtonToggleModule,
+        MatIcon,
+        MatMenuModule,
+        MatProgressBarModule,
+        StateViewComponent,
+        TranslatePipe,
+    ],
+    providers: [LibraryPageState],
+    templateUrl: './library.component.html',
+    styleUrl: './library.component.scss',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class LibraryComponent {
+    private readonly catalog = inject(LibraryCatalogService);
+    private readonly choice = inject(SourceChoiceService);
+    private readonly dialog = inject(MatDialog);
+    private readonly router = inject(Router);
+    private readonly translate = inject(TranslateService);
+    readonly page = inject(LibraryPageState);
+
+    readonly sorts = SORTS;
+    readonly qualities = QUALITIES;
+    readonly notStated = LIBRARY_LANGUAGE_NOT_STATED;
+    readonly yearSpans = yearSpans(new Date().getFullYear());
+    readonly syncing = this.catalog.syncing;
+    readonly status = this.catalog.status;
+    readonly preferences = this.page.preferences;
+
+    private readonly uiLanguage = toSignal(
+        this.translate.onLangChange.pipe(map((event) => event.lang)),
+        { initialValue: this.translate.currentLang }
+    );
+    private readonly languageNames = computed(() =>
+        libraryLanguageNames(this.uiLanguage() || 'en')
+    );
+
+    readonly state = computed<LibraryState>(() => {
+        if (!this.catalog.isAvailable) return 'unavailable';
+        if (!this.page.sources().length) return 'no-sources';
+        return this.status()?.ready === false ? 'building' : 'ready';
+    });
+
+    /** Share of the sources already read, for the first build. */
+    readonly buildProgress = computed(() => {
+        const status = this.status();
+        return status?.sources
+            ? Math.round((100 * status.checkedSources) / status.sources)
+            : 0;
+    });
+
+    readonly sourcesOn = computed(
+        () => this.page.sources().filter((source) => source.on).length
+    );
+
+    /** The viewer's languages first, then the most common ones. */
+    readonly languageChips = computed(() => {
+        const chosen = this.preferences().languages.filter(
+            (code) => code !== LIBRARY_LANGUAGE_NOT_STATED
+        );
+        const counts = new Map(
+            (this.page.facets()?.languages ?? []).map((facet) => [
+                facet.key,
+                facet.count,
+            ])
+        );
+        const codes = [
+            ...chosen,
+            ...[...counts.keys()].filter((code) => !chosen.includes(code)),
+        ];
+        const shown = Math.max(MAX_LANGUAGE_CHIPS, chosen.length);
+        const chip = (code: string) => ({
+            code,
+            name: this.languageName(code),
+            count: counts.get(code) ?? 0,
+            on: chosen.includes(code),
+        });
+        return {
+            chips: codes.slice(0, shown).map(chip),
+            more: codes.slice(shown).map(chip),
+        };
+    });
+
+    readonly genres = computed(() => this.page.facets()?.genres ?? []);
+
+    readonly items = computed(() =>
+        this.page.cards().map((card) => ({
+            id: card.key,
+            title: card.title,
+            poster_url: card.posterUrl ?? undefined,
+            rating: card.rating ?? undefined,
+            year: card.year ?? undefined,
+            caption: this.caption(card),
+            card,
+        }))
+    );
+
+    constructor() {
+        void this.catalog.sync();
+    }
+
+    languageName(code: string): string {
+        return this.languageNames()(code);
+    }
+
+    setKind(kind: LibraryKind): void {
+        this.page.genre.set(null);
+        this.page.update({ kind });
+    }
+
+    yearLabel(span: LibraryYearSpan | null): string {
+        if (!span) return this.translate.instant('LIBRARY.ANY_YEAR');
+        if (span.from && span.to) return `${span.from}–${span.to}`;
+        return this.translate.instant(
+            span.from ? 'LIBRARY.YEAR_FROM' : 'LIBRARY.YEAR_UNTIL',
+            { year: span.from ?? span.to }
+        );
+    }
+
+    refresh(): void {
+        void this.catalog.sync();
+    }
+
+    async open(item: unknown): Promise<void> {
+        const card = (item as { card?: LibraryCard }).card;
+        if (!card) return;
+        const copies = orderLibraryCopies(
+            await this.catalog.copies(card.key, this.page.filter()),
+            this.choice.rankOf({ allowUnreachable: true }),
+            this.preferences().languages
+        );
+        if (copies.length < 2) {
+            this.openCopy(card, copies[0]);
+            return;
+        }
+        const data: LibraryCopiesDialogData = {
+            title: card.title,
+            copies,
+            languageName: (code) => this.languageName(code),
+        };
+        const chosen = await firstValueFrom(
+            this.dialog
+                .open<
+                    LibraryCopiesDialogComponent,
+                    LibraryCopiesDialogData,
+                    LibraryCopy
+                >(LibraryCopiesDialogComponent, { data, autoFocus: 'dialog' })
+                .afterClosed()
+        );
+        if (chosen) this.openCopy(card, chosen);
+    }
+
+    private openCopy(card: LibraryCard, copy: LibraryCopy | undefined): void {
+        void this.router.navigate(
+            buildXtreamItemLink({
+                playlistId: copy?.playlistId ?? card.playlistId,
+                type: card.kind,
+                categoryId: copy?.categoryId,
+                itemId: copy?.xtreamId ?? card.xtreamId,
+            })
+        );
+    }
+
+    /** "German · English · 4K · 3 sources": what the copies offer. */
+    private caption(card: LibraryCard): string {
+        const parts = card.languages
+            .slice(0, 3)
+            .map((code) => this.languageName(code));
+        if (card.languages.length > 3) {
+            parts.push(`+${card.languages.length - 3}`);
+        }
+        if (card.quality) parts.push(card.quality);
+        if (card.sources > 1) {
+            parts.push(
+                this.translate.instant('LIBRARY.CARD_SOURCES', {
+                    count: card.sources,
+                })
+            );
+        }
+        return parts.join(' · ');
+    }
+}

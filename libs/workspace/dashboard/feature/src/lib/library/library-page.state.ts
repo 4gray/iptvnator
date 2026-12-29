@@ -1,0 +1,219 @@
+import {
+    Injectable,
+    computed,
+    effect,
+    inject,
+    signal,
+    untracked,
+} from '@angular/core';
+import { Store } from '@ngrx/store';
+import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
+import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
+import {
+    LibraryCatalogService,
+    readLibraryPreferences,
+    writeLibraryPreferences,
+    type LibraryPreferences,
+} from '@iptvnator/workspace/dashboard/data-access';
+import type {
+    LibraryCard,
+    LibraryFacets,
+    LibraryFilter,
+} from '@iptvnator/shared/interfaces';
+
+/** A span of release years offered by the Year menu. */
+export interface LibraryYearSpan {
+    readonly from: number | null;
+    readonly to: number | null;
+}
+
+export interface LibrarySourceRow {
+    readonly id: string;
+    readonly name: string;
+    readonly on: boolean;
+    /** The account has expired or is disabled: off unless switched on. */
+    readonly plays: boolean;
+}
+
+const sameList = (a: readonly string[], b: readonly string[]) =>
+    a.length === b.length && a.every((value, index) => value === b[index]);
+
+/**
+ * What the Library page shows and how it got there: the remembered choices,
+ * the filter built from them, and the cards read for it page by page.
+ */
+@Injectable()
+export class LibraryPageState {
+    private readonly catalog = inject(LibraryCatalogService);
+    private readonly choice = inject(SourceChoiceService);
+    private readonly playlists = inject(Store).selectSignal(
+        selectAllPlaylistsMeta
+    );
+
+    readonly preferences = signal<LibraryPreferences>(readLibraryPreferences());
+    readonly genre = signal<string | null>(null);
+    readonly years = signal<LibraryYearSpan | null>(null);
+
+    readonly cards = signal<readonly LibraryCard[]>([]);
+    readonly total = signal<number | null>(null);
+    readonly facets = signal<LibraryFacets | null>(null);
+    readonly loading = signal(true);
+    readonly appending = signal(false);
+    readonly appendError = signal(false);
+    /** Changes with every new list, so the grid starts from the top. */
+    readonly listVersion = signal(0);
+    private cursor: string | null = null;
+    readonly hasMore = signal(false);
+
+    /** Every saved Xtream source, with whether it takes part. */
+    readonly sources = computed<LibrarySourceRow[]>(() => {
+        const rank = this.choice.rankOf({ allowUnreachable: true });
+        const chosen = this.preferences().sources;
+        return (this.playlists() ?? [])
+            .filter((playlist) => !!playlist.serverUrl && !playlist.macAddress)
+            .map((playlist) => {
+                const plays = rank({ playlistId: playlist._id }) !== null;
+                return {
+                    id: playlist._id,
+                    name: playlist.title,
+                    plays,
+                    on: chosen[playlist._id] ?? plays,
+                };
+            });
+    });
+
+    private readonly excluded = computed(
+        () =>
+            this.sources()
+                .filter((source) => !source.on)
+                .map((source) => source.id),
+        { equal: sameList }
+    );
+
+    /** Kind and sources only: what the filter counts are taken over. */
+    private readonly scope = computed<LibraryFilter>(() => ({
+        kind: this.preferences().kind,
+        excludedPlaylistIds: this.excluded(),
+    }));
+
+    readonly filter = computed<LibraryFilter>(() => ({
+        ...this.scope(),
+        languages: this.preferences().languages,
+        quality: this.preferences().quality,
+        genre: this.genre(),
+        yearFrom: this.years()?.from ?? null,
+        yearTo: this.years()?.to ?? null,
+    }));
+
+    readonly filtered = computed(
+        () =>
+            this.preferences().languages.length > 0 ||
+            !!this.preferences().quality ||
+            !!this.genre() ||
+            !!this.years()
+    );
+
+    constructor() {
+        effect(() => {
+            this.filter();
+            this.preferences().sort;
+            this.catalog.generation();
+            untracked(() => void this.reload());
+        });
+        effect(() => {
+            const scope = this.scope();
+            this.catalog.generation();
+            untracked(() => void this.loadFacets(scope));
+        });
+    }
+
+    update(change: Partial<LibraryPreferences>): void {
+        const next = { ...this.preferences(), ...change };
+        this.preferences.set(next);
+        writeLibraryPreferences(next);
+    }
+
+    toggleLanguage(code: string): void {
+        const languages = this.preferences().languages;
+        this.update({
+            languages: languages.includes(code)
+                ? languages.filter((language) => language !== code)
+                : [...languages, code],
+        });
+    }
+
+    toggleSource(source: LibrarySourceRow): void {
+        this.update({
+            sources: { ...this.preferences().sources, [source.id]: !source.on },
+        });
+    }
+
+    clearFilters(): void {
+        this.genre.set(null);
+        this.years.set(null);
+        this.update({ languages: [], quality: null });
+    }
+
+    async loadMore(): Promise<void> {
+        if (this.appending() || this.loading() || !this.cursor) return;
+        const version = this.listVersion();
+        this.appending.set(true);
+        this.appendError.set(false);
+        try {
+            const page = await this.catalog.page(
+                this.filter(),
+                this.preferences().sort,
+                this.cursor
+            );
+            if (version !== this.listVersion()) return;
+            this.cards.update((cards) => [...cards, ...page.items]);
+            this.setCursor(page.cursor);
+        } catch {
+            if (version === this.listVersion()) this.appendError.set(true);
+        } finally {
+            if (version === this.listVersion()) this.appending.set(false);
+        }
+    }
+
+    private async reload(): Promise<void> {
+        const version = this.listVersion() + 1;
+        this.listVersion.set(version);
+        this.appending.set(false);
+        this.appendError.set(false);
+        this.loading.set(true);
+        this.total.set(null);
+        const filter = this.filter();
+        try {
+            const page = await this.catalog.page(
+                filter,
+                this.preferences().sort,
+                null
+            );
+            if (version !== this.listVersion()) return;
+            this.cards.set(page.items);
+            this.setCursor(page.cursor);
+            this.loading.set(false);
+            const total = await this.catalog.count(filter);
+            if (version === this.listVersion()) this.total.set(total);
+        } catch {
+            if (version !== this.listVersion()) return;
+            this.cards.set([]);
+            this.setCursor(null);
+            this.loading.set(false);
+        }
+    }
+
+    private async loadFacets(scope: LibraryFilter): Promise<void> {
+        try {
+            const facets = await this.catalog.facets(scope);
+            if (scope === this.scope()) this.facets.set(facets);
+        } catch {
+            // The page works without counts; the next change asks again.
+        }
+    }
+
+    private setCursor(cursor: string | null): void {
+        this.cursor = cursor;
+        this.hasMore.set(cursor !== null);
+    }
+}

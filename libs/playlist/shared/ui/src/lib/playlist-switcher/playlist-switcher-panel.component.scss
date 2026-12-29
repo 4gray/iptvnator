@@ -201,3 +201,36 @@
         display: none;
     }
 }
+
+// The Library lab: one entry for every source together, above the list.
+.switcher__library {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2-5);
+    margin: 0 var(--app-space-2) var(--app-space-1);
+    padding: var(--app-space-2) var(--app-space-2-5);
+    border: 0;
+    border-radius: var(--app-radius-md);
+    background: transparent;
+    color: var(--app-body-color);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+        background: var(--app-card-hover-bg);
+        outline: none;
+    }
+}
+
+.switcher__library-name {
+    font-weight: 600;
+}
+
+.switcher__library-note {
+    margin-inline-start: auto;
+    font-size: var(--app-text-sm);
+    color: var(--app-muted-color);
+}
