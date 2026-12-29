@@ -60,9 +60,7 @@ export function handleGetOrderedList(req: Request, res: Response): void {
         }
     } else if (type === 'series') {
         if (categoryId === '*') {
-            for (const items of data.series.values()) {
-                allItems.push(...items);
-            }
+            allItems = data.seriesOrder ?? [...data.series.values()].flat();
         } else {
             allItems = data.series.get(categoryId) ?? [];
         }

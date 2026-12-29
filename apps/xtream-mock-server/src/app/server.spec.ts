@@ -426,6 +426,33 @@ describe('Xtream mock server factory', () => {
         }
     });
 
+    it('serves local WebP bytes through provider artwork URLs and keeps SVG fallback for unknown covers', async () => {
+        const running = await startLoopbackServer(
+            createXtreamMockApp({ host: '127.0.0.1', port: 0 })
+        );
+        try {
+            const root = `${running.origin}/assets/marketing`;
+            for (const asset of [
+                'poster/the-bellora-job.svg?size=300x450',
+                'backdrop/the-bellora-job.webp',
+                'episode/skyline-sentinels-episode-1.svg',
+            ]) {
+                const response = await fetch(`${root}/${asset}`);
+                expect(response.status).toBe(200);
+                expect(response.headers.get('content-type')).toBe('image/webp');
+                const bytes = Buffer.from(await response.arrayBuffer());
+                expect(bytes.toString('ascii', 8, 12)).toBe('WEBP');
+            }
+            const missing = await fetch(`${root}/poster/unlisted.svg`);
+            expect(missing.headers.get('content-type')).toContain(
+                'image/svg+xml'
+            );
+            expect(await missing.text()).toContain('<svg');
+        } finally {
+            await running.close();
+        }
+    });
+
     it('serves the marketing catalog twice so the second credential pair is an alternative source', async () => {
         const running = await startLoopbackServer(
             createXtreamMockApp({ host: '127.0.0.1', port: 0 })
@@ -466,7 +493,7 @@ describe('Xtream mock server factory', () => {
                 { redirect: 'manual' }
             );
             const live = await fetch(
-                `${running.origin}/live/marketing/marketing/10001.m3u8`,
+                `${running.origin}/live/marketing/marketing/52000.m3u8`,
                 { redirect: 'manual' }
             );
             const ordinaryMovie = await fetch(
@@ -474,7 +501,10 @@ describe('Xtream mock server factory', () => {
                 { redirect: 'manual' }
             );
 
-            for (const local of [movie, episode, live]) {
+            expect(live.status).toBe(200);
+            expect(live.headers.get('content-type')).toContain('mpegurl');
+            expect(await live.text()).toContain('52000.ts?segment=');
+            for (const local of [movie, episode]) {
                 expect(local.status).toBe(200);
                 expect(local.headers.get('content-type')).toContain(
                     'video/mp4'

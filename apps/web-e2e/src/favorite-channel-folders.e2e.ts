@@ -956,3 +956,42 @@ test('@m3u @collections keeps the favorite content selector in place when the fo
         await expect(panel(page)).toBeVisible();
     }
 });
+
+test('@m3u @collections opens saved favorites from another source and respects a manual switch back', async ({
+    page,
+}) => {
+    await seedLegacyProfile(page);
+    await expect(titles(page).first()).toBeVisible();
+    await page.goto(`/workspace/playlists/${secondId}/all`);
+    const heart = page.locator(
+        'app-all-channels-view [data-test-id="channel-item"] button.favorite-button'
+    );
+    await expect(heart).toHaveAttribute('aria-pressed', 'true');
+    await heart.click();
+    await expect(heart).toHaveAttribute('aria-pressed', 'false');
+    await globalFavorites(page).click();
+    await expect(titles(page).first()).toBeVisible();
+    await expect(
+        page.getByRole('radio', { name: 'All sources' })
+    ).toBeChecked();
+    await page.getByRole('radio', { name: 'This source' }).click();
+    const empty = page.locator(
+        '[data-test-id="collection-playlist-scope-empty"]'
+    );
+    await expect(
+        empty.locator('img[src$="/mascot/favorites.webp"]')
+    ).toBeVisible();
+    const showAll = empty.getByRole('button', { name: 'All sources' });
+    await expect(showAll).toBeVisible();
+    await expect(page.locator('app-unified-live-tab')).toHaveCount(0);
+    await page.setViewportSize({ width: 600, height: 360 });
+    await empty.hover();
+    await page.mouse.wheel(0, 600);
+    await expect(showAll).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await showAll.press('Enter');
+    await expect(titles(page).first()).toBeVisible();
+    await expect(
+        page.getByRole('radio', { name: 'All sources' })
+    ).toBeChecked();
+});

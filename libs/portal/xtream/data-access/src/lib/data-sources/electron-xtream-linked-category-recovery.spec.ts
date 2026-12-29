@@ -45,7 +45,10 @@ const snapshot: CategorySelectionSnapshot = {
 };
 const success = { status: 200, etag: '"fixture-source"', body: server };
 describe('desktop old category raw-identity recovery', () => {
-    const client = { supports: jest.fn(() => true), read: jest.fn() };
+    const client = {
+        mayRequireSelection: jest.fn(() => true),
+        read: jest.fn(),
+    };
     beforeEach(() => {
         jest.clearAllMocks();
         (sourceConnection as jest.Mock).mockReturnValue({
@@ -76,10 +79,12 @@ describe('desktop old category raw-identity recovery', () => {
         expect(await harness.dataSource.getAllCategories(id, 'live')).toEqual([
             { ...category, rawCategoryId: '007' },
         ]);
-        expect(harness.dbService.saveXtreamCategories).toHaveBeenCalledWith(
+        expect(harness.dbService.saveXtreamCategories).not.toHaveBeenCalled();
+        expect(harness.dbService.recoverXtreamCategoryIds).toHaveBeenCalledWith(
             id,
             [{ category_id: '007', category_name: 'Synthetic' }],
-            'live'
+            'live',
+            'fixture'
         );
         expect(requestSourceServer).toHaveBeenCalledTimes(2);
     });
@@ -97,8 +102,126 @@ describe('desktop old category raw-identity recovery', () => {
                 rawCategoryId: '007',
             },
         ]);
-        expect(harness.dbService.saveXtreamCategories).not.toHaveBeenCalled();
+        expect(
+            harness.dbService.recoverXtreamCategoryIds
+        ).not.toHaveBeenCalled();
         expect(requestSourceServer).toHaveBeenCalledTimes(2);
+    });
+
+    it.each(['7x', '7.0', ' 7', '-7', '9007199254740992'])(
+        'refuses lossy fresh category identity %s before standalone review',
+        async (raw) => {
+            const harness = build();
+            harness.apiService.getCategories.mockResolvedValue([
+                { category_id: raw, category_name: 'Synthetic' },
+            ]);
+            await expect(
+                harness.dataSource.getAllCategories(id, 'live', true)
+            ).rejects.toThrow('Provider category identity is unavailable');
+            expect(
+                harness.dbService.recoverXtreamCategoryIds
+            ).not.toHaveBeenCalled();
+        }
+    );
+
+    it('respects the account gate before any recovery fetch on a cached read', async () => {
+        const harness = build();
+        harness.dbService.getXtreamImportStatus.mockResolvedValue('completed');
+        await expect(
+            harness.dataSource.getCategories(id, credentials, 'live', {
+                beforeRemote: async () => {
+                    throw new Error('Synthetic gate closed');
+                },
+            })
+        ).rejects.toThrow('Synthetic gate closed');
+        expect(harness.apiService.getCategories).not.toHaveBeenCalled();
+        expect(
+            harness.dbService.recoverXtreamCategoryIds
+        ).not.toHaveBeenCalled();
+    });
+
+    it('accepts the store API credentials while verifying the full stored playback settings', async () => {
+        const { dbService, dataSource } = build();
+        const playback = {
+            origin: 'https://player.example.test',
+            referrer: 'https://player.example.test/view',
+            userAgent: '  Synthetic client  ',
+        };
+        dbService.getXtreamImportStatus.mockResolvedValue('completed');
+        dbService.getPlaylistById.mockResolvedValue({ ...local, ...playback });
+        dbService.getXtreamCategories.mockResolvedValue([category]);
+        (requestSourceServer as jest.Mock).mockResolvedValue({
+            ...success,
+            body: { ...server, ...playback },
+        });
+        await dataSource.getCategories(
+            id,
+            { ...credentials, userAgent: 'Synthetic client' },
+            'live'
+        );
+        expect(dbService.recoverXtreamCategoryIds).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['serverUrl', 'username', 'password', 'userAgent'])(
+        'rejects a changed store %s before recovering from the provider',
+        async (field) => {
+            const { dataSource, dbService, apiService } = build();
+            dbService.getXtreamImportStatus.mockResolvedValue('completed');
+            await expect(
+                dataSource.getCategories(
+                    id,
+                    { ...credentials, [field]: 'changed' },
+                    'live'
+                )
+            ).rejects.toThrow('account changed');
+            expect(apiService.getCategories).not.toHaveBeenCalled();
+        }
+    );
+
+    it('still rejects different playback headers on the linked server', async () => {
+        const { dataSource, dbService, apiService } = build();
+        dbService.getXtreamImportStatus.mockResolvedValue('completed');
+        dbService.getPlaylistById.mockResolvedValue({
+            ...local,
+            origin: 'https://player.example.test',
+        });
+        await expect(
+            dataSource.getCategories(id, credentials, 'live')
+        ).rejects.toThrow('could not be verified');
+        expect(apiService.getCategories).not.toHaveBeenCalled();
+    });
+
+    it('does not contact the server or provider for a known ambiguous category', async () => {
+        const { dataSource, dbService, apiService } = build();
+        const ambiguous = { ...category, rawCategoryId: '' };
+        dbService.getAllXtreamCategories
+            .mockReset()
+            .mockResolvedValue([ambiguous]);
+        expect(await dataSource.getAllCategories(id, 'live')).toEqual([
+            ambiguous,
+        ]);
+        expect(client.read).not.toHaveBeenCalled();
+        expect(apiService.getCategories).not.toHaveBeenCalled();
+        expect(dbService.recoverXtreamCategoryIds).not.toHaveBeenCalled();
+    });
+
+    it('never applies an aborted category metadata response', async () => {
+        const harness = build();
+        harness.dbService.getXtreamImportStatus.mockResolvedValue('completed');
+        const controller = new AbortController();
+        harness.apiService.getCategories.mockImplementation(async () => {
+            controller.abort();
+            return [{ category_id: '007', category_name: 'Synthetic' }];
+        });
+        await expect(
+            harness.dataSource.getCategories(id, credentials, 'live', {
+                signal: controller.signal,
+                sessionId: 'fixture-session',
+            })
+        ).rejects.toThrow();
+        expect(
+            harness.dbService.recoverXtreamCategoryIds
+        ).not.toHaveBeenCalled();
     });
 
     it('refuses different server account before requesting provider data', async () => {
@@ -111,7 +234,9 @@ describe('desktop old category raw-identity recovery', () => {
             harness.dataSource.getAllCategories(id, 'live')
         ).rejects.toThrow('could not be verified');
         expect(harness.apiService.getCategories).not.toHaveBeenCalled();
-        expect(harness.dbService.saveXtreamCategories).not.toHaveBeenCalled();
+        expect(
+            harness.dbService.recoverXtreamCategoryIds
+        ).not.toHaveBeenCalled();
     });
     it('discards late provider response when server source revision changes', async () => {
         const harness = build();
@@ -121,7 +246,9 @@ describe('desktop old category raw-identity recovery', () => {
         await expect(
             harness.dataSource.getAllCategories(id, 'live')
         ).rejects.toThrow('source changed');
-        expect(harness.dbService.saveXtreamCategories).not.toHaveBeenCalled();
+        expect(
+            harness.dbService.recoverXtreamCategoryIds
+        ).not.toHaveBeenCalled();
     });
     it('discards provider response after the selected owner connection changes even with the same account', async () => {
         const harness = build();
@@ -135,6 +262,8 @@ describe('desktop old category raw-identity recovery', () => {
         await expect(
             harness.dataSource.getAllCategories(id, 'live')
         ).rejects.toThrow('source changed');
-        expect(harness.dbService.saveXtreamCategories).not.toHaveBeenCalled();
+        expect(
+            harness.dbService.recoverXtreamCategoryIds
+        ).not.toHaveBeenCalled();
     });
 });

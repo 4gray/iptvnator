@@ -24,7 +24,7 @@ import { UnifiedLiveTabComponent } from './unified-live-tab.component';
 
 @Component({
     selector: 'app-unified-live-tab',
-    template: ` <ng-content select="[unifiedLiveEmpty]" /> `,
+    template: '',
 })
 class StubLiveTabComponent {
     readonly items = input<unknown>();

@@ -48,6 +48,9 @@ Disconnect selects the local library in Touch and TV layouts. Selecting a separa
 source-sync server on a hosted page keeps that choice after a reload.
 Remove pairing also erases the device's
 stored credential. Server-side revocation is available under Paired devices.
+The hosted bridge permits reading and updating [category selections](../docs/architecture/category-selection.md)
+under the same verified server connection. Requests carry the active profile
+scope and section. Updates also require the current selection revision.
 Reconnect accepts a saved pairing only after the server reports the matching
 instance ID. A different instance at the same address requires its own pairing.
 When you switch back to a desktop server that revoked this device, Android
