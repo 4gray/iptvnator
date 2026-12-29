@@ -443,7 +443,29 @@ describe('category selection before local search candidate limits', () => {
         const ambiguous = (await getAllCategories(db, 'raw', 'live')).find(
             (row) => row.xtream_id === 8
         );
-        expect(ambiguous).not.toHaveProperty('rawCategoryId');
+        expect(ambiguous).toHaveProperty('rawCategoryId', '');
+        sqlite.exec(
+            "INSERT INTO content_title_fts(content_title_fts) VALUES ('rebuild')"
+        );
+        const linked = rawSelection(true, '8', true);
+        expect(
+            (await getCategories(db, 'raw', 'live', undefined, linked)).map(
+                (row) => row.rawCategoryId
+            )
+        ).toEqual(['007']);
+        expect(
+            (
+                await searchContent(
+                    db,
+                    'raw',
+                    'synthetic',
+                    ['live'],
+                    true,
+                    undefined,
+                    { categorySelections: [linked] }
+                )
+            ).map((row) => row.title)
+        ).toEqual(['Synthetic 007']);
         expect(
             await getCategories(db, 'a', 'live', undefined, snapshot())
         ).toEqual([expect.objectContaining({ xtream_id: 20, hidden: false })]);
@@ -610,10 +632,12 @@ describe('category selection before local search candidate limits', () => {
         const categories = await getAllCategories(db, 'raw', 'live');
         expect(categories).toHaveLength(3);
         expect(
-            categories.flatMap((row) =>
-                'rawCategoryId' in row ? [row.rawCategoryId] : []
-            )
-        ).toEqual(['007']);
+            categories
+                .map((row) =>
+                    'rawCategoryId' in row ? row.rawCategoryId : undefined
+                )
+                .sort()
+        ).toEqual(['', '', '007']);
     });
 
     it('does not infer content proof across ambiguous duplicate stream identity', async () => {
@@ -737,9 +761,10 @@ describe('category selection before local search candidate limits', () => {
             [{ category_id: '7', category_name: 'Same Name' }],
             'live'
         );
-        expect(
-            (await getAllCategories(db, 'raw', 'live'))[0]
-        ).not.toHaveProperty('rawCategoryId');
+        expect((await getAllCategories(db, 'raw', 'live'))[0]).toHaveProperty(
+            'rawCategoryId',
+            ''
+        );
     });
 
     it('enriches migrated numeric-only rows without rewriting media; preserves leading zeros and refuses collisions', async () => {
@@ -790,8 +815,9 @@ describe('category selection before local search candidate limits', () => {
         expect(rows.find((r) => r.xtream_id === 20)).toMatchObject({
             rawCategoryId: '020',
         });
-        expect(rows.find((r) => r.xtream_id === 10)).not.toHaveProperty(
-            'rawCategoryId'
+        expect(rows.find((r) => r.xtream_id === 10)).toHaveProperty(
+            'rawCategoryId',
+            ''
         );
         expect(
             sqlite
@@ -841,7 +867,7 @@ describe('category selection before local search candidate limits', () => {
             (await getAllCategories(db, 'a', 'live')).find(
                 (r) => r.xtream_id === 10
             )
-        ).not.toHaveProperty('rawCategoryId');
+        ).toHaveProperty('rawCategoryId', '');
         expect(
             sqlite
                 .prepare(

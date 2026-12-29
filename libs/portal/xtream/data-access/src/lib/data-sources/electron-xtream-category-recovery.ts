@@ -19,6 +19,21 @@ import type {
     XtreamPlaylistData,
 } from './xtream-data-source.interface';
 
+// The store supplies JSON API credentials, with a trimmed User-Agent and
+// no playback headers. Verify the complete stored source separately.
+function sameApiAccount(
+    credentials: XtreamCredentials,
+    local: XtreamCredentials
+) {
+    return (
+        credentials.serverUrl === local.serverUrl &&
+        credentials.username === local.username &&
+        credentials.password === local.password &&
+        (credentials.userAgent?.trim() || '') ===
+            (local.userAgent?.trim() || '')
+    );
+}
+
 function categorySourceIdentity(item: Partial<XtreamCredentials>): string {
     return JSON.stringify([
         item.serverUrl,
@@ -127,10 +142,7 @@ export async function recoverRawCategoryIds(
     const local = await deps.getPlaylist(playlistId);
     requireScope();
     if (!local) throw new Error('Linked source is unavailable');
-    if (
-        credentials &&
-        categorySourceIdentity(credentials) !== categorySourceIdentity(local)
-    )
+    if (credentials && !sameApiAccount(credentials, local))
         throw new Error('Linked source account changed');
     const source = await runtime.requestSourceServer({
         operation: 'get',

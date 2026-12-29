@@ -41,7 +41,7 @@ export interface XCategoryFromDb {
     playlist_id: string;
     type: 'movies' | 'live' | 'series';
     xtream_id: number;
-    /** Exact provider category ID, when recoverable without guessing. */
+    /** Exact provider ID. Missing or null may be recovered. An empty string marks a conflict requiring a full refresh. */
     rawCategoryId?: string | null;
     hidden: boolean;
     /** Parental lock index; see ParentalLockService. */

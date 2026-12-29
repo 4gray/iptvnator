@@ -292,6 +292,9 @@ export async function getAllCategories(
     // Old caches and collapsed decimal aliases have no authoritative ID.
     // The editor must never synthesize one from the numeric lock index.
     return categories.map(({ rawCategoryId, ...row }) => {
+        // A conflict needs a full refresh. Preserve its empty marker so
+        // only missing legacy evidence triggers automatic recovery.
+        if (rawCategoryId === '') return { ...row, rawCategoryId };
         const raw = rawCategoryEvidence(rawCategoryId);
         return raw !== null && Number(raw) === row.xtream_id
             ? { ...row, rawCategoryId: raw }

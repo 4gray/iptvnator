@@ -140,6 +140,71 @@ describe('desktop old category raw-identity recovery', () => {
         ).not.toHaveBeenCalled();
     });
 
+    it('accepts the store API credentials while verifying the full stored playback settings', async () => {
+        const { dbService, dataSource } = build();
+        const playback = {
+            origin: 'https://player.example.test',
+            referrer: 'https://player.example.test/view',
+            userAgent: '  Synthetic client  ',
+        };
+        dbService.getXtreamImportStatus.mockResolvedValue('completed');
+        dbService.getPlaylistById.mockResolvedValue({ ...local, ...playback });
+        dbService.getXtreamCategories.mockResolvedValue([category]);
+        (requestSourceServer as jest.Mock).mockResolvedValue({
+            ...success,
+            body: { ...server, ...playback },
+        });
+        await dataSource.getCategories(
+            id,
+            { ...credentials, userAgent: 'Synthetic client' },
+            'live'
+        );
+        expect(dbService.recoverXtreamCategoryIds).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['serverUrl', 'username', 'password', 'userAgent'])(
+        'rejects a changed store %s before recovering from the provider',
+        async (field) => {
+            const { dataSource, dbService, apiService } = build();
+            dbService.getXtreamImportStatus.mockResolvedValue('completed');
+            await expect(
+                dataSource.getCategories(
+                    id,
+                    { ...credentials, [field]: 'changed' },
+                    'live'
+                )
+            ).rejects.toThrow('account changed');
+            expect(apiService.getCategories).not.toHaveBeenCalled();
+        }
+    );
+
+    it('still rejects different playback headers on the linked server', async () => {
+        const { dataSource, dbService, apiService } = build();
+        dbService.getXtreamImportStatus.mockResolvedValue('completed');
+        dbService.getPlaylistById.mockResolvedValue({
+            ...local,
+            origin: 'https://player.example.test',
+        });
+        await expect(
+            dataSource.getCategories(id, credentials, 'live')
+        ).rejects.toThrow('could not be verified');
+        expect(apiService.getCategories).not.toHaveBeenCalled();
+    });
+
+    it('does not contact the server or provider for a known ambiguous category', async () => {
+        const { dataSource, dbService, apiService } = build();
+        const ambiguous = { ...category, rawCategoryId: '' };
+        dbService.getAllXtreamCategories
+            .mockReset()
+            .mockResolvedValue([ambiguous]);
+        expect(await dataSource.getAllCategories(id, 'live')).toEqual([
+            ambiguous,
+        ]);
+        expect(client.read).not.toHaveBeenCalled();
+        expect(apiService.getCategories).not.toHaveBeenCalled();
+        expect(dbService.recoverXtreamCategoryIds).not.toHaveBeenCalled();
+    });
+
     it('never applies an aborted category metadata response', async () => {
         const harness = build();
         harness.dbService.getXtreamImportStatus.mockResolvedValue('completed');
