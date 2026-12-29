@@ -83,37 +83,6 @@
         </div>
     }
 } @else {
-    <!-- "This playlist" holds nothing while other sources may: the scoped
-         empty state replaces the tabs, or fills the live tab beside the
-         folder rail where folders are on. -->
-    @let playlistScopeEmpty =
-        showScopeToggle() &&
-        scope() === 'playlist' &&
-        !workspaceSearchTerm() &&
-        !hasLive() &&
-        !hasMovies() &&
-        !hasSeries();
-    <ng-template #scopeEmptyState>
-        @let favorites = mode() === 'favorites';
-        @let offerAll = !favorites || otherFavorites();
-        <app-state-view
-            class="collection-scope-empty"
-            data-test-id="collection-playlist-scope-empty"
-            data-scope-focus-origin
-            [mascot]="favorites ? 'favorites' : null"
-            [icon]="labels.emptyStateIcon()"
-            [heading]="labels.playlistEmptyTitleKey() | translate"
-            [description]="
-                (offerAll ? labels.playlistEmptyBodyKey() : emptyStateBodyKey())
-                    | translate
-            "
-            [actionLabel]="
-                offerAll ? ('PORTALS.ALL_PLAYLISTS' | translate) : null
-            "
-            actionIcon="public"
-            (action)="onScopeChange('all')"
-        />
-    </ng-template>
     <!-- Nothing saved yet: the mode's mascot (hugging a heart, reading the
          history) on the standby screen. -->
     <ng-template #nothingSavedState>
@@ -123,7 +92,7 @@
             [mascot]="labels.emptyStateMascot()"
             [plate]="labels.emptyStatePlateKey() | translate"
             [heading]="emptyStateTitleKey() | translate"
-            [description]="emptyStateBodyKey() | translate"
+            [description]="labels.emptyStateBodyKey() | translate"
             [actionLabel]="'WORKSPACE.SHELL.GO_TO_DASHBOARD' | translate"
             actionIcon="space_dashboard"
             (action)="goToDashboard()"
@@ -392,7 +361,7 @@
                     >
                         <mat-icon>delete_sweep</mat-icon>
                         <span>{{
-                            clearButtonTooltipKey()
+                            labels.clearTooltipKey()
                                 | translate
                                     : {
                                           type:
@@ -420,6 +389,42 @@
     >
         @if (alternateContent(); as alternate) {
             <ng-container [ngTemplateOutlet]="alternate" />
+        } @else if (emptyPlaylist()) {
+            @if (mode() === 'favorites') {
+                <app-standby-view
+                    class="collection-standby"
+                    data-test-id="collection-playlist-scope-empty"
+                    data-scope-focus-origin
+                    mascot="favorites"
+                    [plate]="labels.emptyStatePlateKey() | translate"
+                    [heading]="labels.playlistEmptyTitleKey() | translate"
+                    [description]="
+                        (otherFavorites()
+                            ? labels.playlistEmptyBodyKey()
+                            : labels.emptyStateBodyKey()
+                        ) | translate
+                    "
+                    [actionLabel]="
+                        otherFavorites()
+                            ? ('PORTALS.ALL_PLAYLISTS' | translate)
+                            : null
+                    "
+                    actionIcon="public"
+                    (action)="onScopeChange('all')"
+                />
+            } @else {
+                <app-state-view
+                    class="collection-scope-empty"
+                    data-test-id="collection-playlist-scope-empty"
+                    data-scope-focus-origin
+                    [icon]="labels.emptyStateIcon()"
+                    [heading]="labels.playlistEmptyTitleKey() | translate"
+                    [description]="labels.playlistEmptyBodyKey() | translate"
+                    [actionLabel]="'PORTALS.ALL_PLAYLISTS' | translate"
+                    actionIcon="public"
+                    (action)="onScopeChange('all')"
+                />
+            }
         } @else if (nothingSaved()) {
             <ng-container [ngTemplateOutlet]="nothingSavedState" />
         } @else {
@@ -444,14 +449,7 @@
                             (itemPlayed)="onItemPlayed($event)"
                             (autoOpenHandled)="onLiveAutoOpenHandled()"
                             (restoreSidebarRequested)="toggleSidebar(true)"
-                        >
-                            <ng-container
-                                ngProjectAs="[unifiedLiveEmpty]"
-                                [ngTemplateOutlet]="
-                                    playlistScopeEmpty ? scopeEmptyState : null
-                                "
-                            />
-                        </app-unified-live-tab>
+                        />
                     }
                 }
                 @case ('movie') {
@@ -507,8 +505,6 @@
                                 | translate
                         "
                     />
-                } @else if (playlistScopeEmpty) {
-                    <ng-container [ngTemplateOutlet]="scopeEmptyState" />
                 } @else {
                     <ng-container [ngTemplateOutlet]="nothingSavedState" />
                 }

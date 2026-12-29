@@ -978,6 +978,7 @@ test('@m3u @collections offers saved favorites from another source without switc
     ).toBeVisible();
     const showAll = empty.getByRole('button', { name: 'All sources' });
     await expect(showAll).toBeVisible();
+    await expect(page.locator('app-unified-live-tab')).toHaveCount(0);
     await page.setViewportSize({ width: 600, height: 360 });
     await empty.hover();
     await page.mouse.wheel(0, 600);

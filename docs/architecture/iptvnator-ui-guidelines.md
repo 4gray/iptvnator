@@ -2085,7 +2085,7 @@ button. The entrance is a 160 ms fade that reduced motion turns off.
 - `headingLevel` is 2 by default in both sizes, which never skips a level
   under the screen's `<h1>`. Pass 3 or 4 below a section heading, and 1 only
   where the state is the whole screen and nothing else names it.
-- A compact `mascot` can replace the tile in an empty Favorites source or folder,
+- A compact `mascot` can replace the tile in an empty favorites folder,
   season or programme timeline, or when a panel filter finds nothing. The
   drawing is decorative, uses `--app-state-view-mascot-size` and respects
   the same visibility setting as the tile in short panes.
@@ -2139,9 +2139,10 @@ the heading, one description and the host's content.
   motif above the mascot where the pane is tall enough (560px): a blank
   card whose heart pops and lights every 7 s, or a time scale running under
   a fixed playhead while cards fill their progress bars. In an empty
-  playlist scope, Favorites uses the compact heart mascot and offers "All
-  sources" only when favorites exist elsewhere. Recently viewed keeps its
-  plain empty state and "All sources" action.
+  playlist scope, Favorites uses the same standby view across the content
+  pane, without the channel list or its toggle. It offers "All sources"
+  only when favorites exist elsewhere. Recently viewed keeps its plain
+  empty state and "All sources" action.
 - Dashboard: the block sits on the bottom edge with the paste field and one
   line of small buttons, one per source type ("Or choose a source type").
   It carries no feature list: the description already says what the app

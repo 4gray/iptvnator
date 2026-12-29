@@ -23,7 +23,7 @@ import { UnifiedLiveTabComponent } from './unified-live-tab.component';
 
 @Component({
     selector: 'app-unified-live-tab',
-    template: ` <ng-content select="[unifiedLiveEmpty]" /> `,
+    template: '',
 })
 class StubLiveTabComponent {
     readonly items = input<unknown>();
@@ -313,21 +313,26 @@ describe('collection playlist-scope empty state', () => {
         expect(fixture.nativeElement.querySelector('.scope-toggle')).toBeNull();
     });
 
-    it('shows it inside the live tab on folder-enabled Favorites, keeping the header', async () => {
+    it('fills the source pane with the Favorites standby screen and keeps header controls', async () => {
         fixture.componentRef.setInput('enableFavoriteFolders', true);
         await render();
 
-        const liveTab = fixture.nativeElement.querySelector(
-            'app-unified-live-tab'
+        const page = fixture.nativeElement;
+        const standby = fixture.debugElement.query(
+            By.css('app-standby-view' + EMPTY_STATE)
         );
-        expect(liveTab).not.toBeNull();
-        expect(liveTab.querySelector(EMPTY_STATE)).not.toBeNull();
-        // The header with the scope toggle stays above the tabs.
-        expect(liveTab.querySelector('.scope-toggle')).toBeNull();
+        expect(standby).not.toBeNull();
+        expect(standby.componentInstance.mascot()).toBe('favorites');
+        expect(standby.componentInstance.plate()).toBe(
+            'WORKSPACE.GLOBAL_FAVORITES.EMPTY_PLATE'
+        );
+        expect(page.querySelector('app-unified-live-tab')).toBeNull();
+        expect(page.querySelector('.collection-sidebar-toggle')).toBeNull();
         expect(
-            fixture.nativeElement.querySelector(
-                '.collection-header .scope-toggle'
-            )
+            page.querySelector('.collection-header .scope-toggle')
+        ).not.toBeNull();
+        expect(
+            page.querySelector('[data-test-id="favorite-first-folder"]')
         ).not.toBeNull();
     });
 

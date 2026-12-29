@@ -111,11 +111,9 @@ for (const provider of providers) {
         const heart = empty.locator('img[src$="/mascot/favorites.webp"]');
         await expect(heart).toBeVisible();
         await expect(allPlaylists).toHaveCount(0);
-        await page.locator('.collection-sidebar-toggle').press('Enter');
-        const restore = page.locator('.collection-sidebar-toggle');
-        await expect(restore).toHaveAccessibleName('Show channels list');
-        await expect(heart).toBeVisible();
-        await restore.press('Enter');
+        await expect(page.locator('app-unified-live-tab')).toHaveCount(0);
+        await expect(page.locator('.collection-sidebar-toggle')).toHaveCount(0);
+        await expect(empty.locator('.standby__waves')).toBeVisible();
 
         const desktopViewport = page.viewportSize();
         await page.setViewportSize({ width: 600, height: 360 });

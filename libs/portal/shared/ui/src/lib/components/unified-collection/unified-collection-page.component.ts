@@ -198,6 +198,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         search: this.workspaceSearchTerm,
     });
     readonly scopedItems = this.requests.scopedItems;
+    readonly emptyPlaylist = this.requests.emptyPlaylist;
     readonly otherFavorites = this.requests.otherFavorites;
     private readonly scrollState = createCollectionScrollState(
         this.hostElement
@@ -216,9 +217,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
 
     protected readonly labels = createCollectionModeLabels(this.mode);
     readonly title = this.labels.title;
-    readonly clearButtonTooltipKey = this.labels.clearTooltipKey;
     readonly emptyStateTitleKey = this.labels.emptyStateTitleKey;
-    readonly emptyStateBodyKey = this.labels.emptyStateBodyKey;
     /**
      * Nothing saved anywhere yet (no items, folders or search, and no
      * narrower scope to widen): the page is one standby screen. The
@@ -243,6 +242,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         () =>
             !this.alternateContent() &&
             !this.nothingSaved() &&
+            !this.emptyPlaylist() &&
             this.selectedContentType() === 'live' &&
             (this.hasLive() || this.enableFavoriteFolders())
     );
@@ -321,7 +321,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
             mode: this.mode,
             selectedContentType: this.selectedContentType,
             currentTypeItems: this.currentTypeItems,
-            labelKey: this.clearButtonTooltipKey,
+            labelKey: this.labels.clearTooltipKey,
             typeLabelKey: this.currentTypeLabelKey,
             run: () => this.clearAllCurrent(),
         });

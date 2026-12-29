@@ -569,11 +569,13 @@ The header carries the list's restore button. Channel rows
 stack the favorite and overflow actions. The list's overflow menu enters
 bulk selection, and finishing selection restores focus to that menu.
 Empty Favorites keeps "This source" selected, including after removing the
-last movie or series. It shows the heart mascot and a saving hint. When
-another source has favorites, the hint offers "All sources" instead. A
-failed check leaves the saving hint in place. Recently viewed always offers
-"All sources" in an empty source. The header switch remains available when
-the channel rail is collapsed, and short panes scroll to keep actions reachable.
+last movie or series. The heart mascot and saving hint fill the content
+pane below the header. The channel list, its toggle and its keyboard
+shortcut stay inactive until the list returns. The header keeps the source
+switch and folder controls. When another source has favorites, the hint
+offers "All sources" instead. A failed check leaves the saving hint in place.
+Recently viewed always offers "All sources" in an empty source. Short panes
+scroll to keep actions reachable.
 On desktop, the folders header has the same hide chevron as a portal's
 category panel. The show-folders chevron is at the start of the collection
 header, even while the channel list is folded. The two states are saved

@@ -130,36 +130,40 @@ export function createCollectionRequests(options: {
             ? data.allItems()
             : EMPTY_ITEMS;
     });
+    const emptyPlaylist = computed(
+        () =>
+            options.scope() === 'playlist' &&
+            !options.search() &&
+            !data.allItems().length
+    );
     const otherFavorites = createOtherFavoritesHint(
         options.mode,
         requested,
-        options.search
+        emptyPlaylist
     );
-    return { requested, mutation, scopedItems, otherFavorites };
+    return { requested, mutation, scopedItems, emptyPlaylist, otherFavorites };
 }
 
 /** Check the actual All sources result without replacing the visible collection. */
 function createOtherFavoritesHint(
     mode: Signal<CollectionMode>,
     request: Signal<CollectionLoadRequest>,
-    search: Signal<string>
+    emptyPlaylist: Signal<boolean>
 ) {
     const data = inject(UnifiedCollectionDataService);
     const favorites = inject(UnifiedFavoritesDataService);
     const sources = inject(Store).selectSignal(selectAllPlaylistsMeta);
     const hint = resource({
         params: () => {
-            const { scope, playlistId } = request();
+            const { playlistId } = request();
             const loaded = data.loadedRequest();
             if (
                 mode() !== 'favorites' ||
-                scope !== 'playlist' ||
+                !emptyPlaylist() ||
                 !playlistId ||
                 loaded?.scope !== 'playlist' ||
                 loaded.playlistId !== playlistId ||
-                search() ||
                 data.isLoading() ||
-                data.allItems().length ||
                 !sources().some(
                     (source) => source._id && source._id !== playlistId
                 )

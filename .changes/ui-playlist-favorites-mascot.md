@@ -3,4 +3,4 @@ type: feature
 area: ui
 ---
 
-An empty Favorites view keeps the current source selected and shows the mascot holding a heart. It offers “All sources” when another source has saved favorites.
+When the current source has no favorites, the mascot holding a heart fills the Favorites view in place of the empty channel list. You stay in the selected source and can switch to “All sources” if favorites are saved elsewhere.
