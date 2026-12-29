@@ -19,7 +19,18 @@ type RefreshMode =
     | '503'
     | '403'
     | 'bad-etag'
-    | 'partial';
+    | 'partial'
+    | 'partial-refusal';
+
+function sectionFailure(mode: RefreshMode, section: string) {
+    if (mode === 'partial' && section === 'movie')
+        return new Response('', { status: 503 });
+    if (mode === 'partial-refusal' && section === 'live')
+        return new Response('', { status: 503 });
+    if (mode === 'partial-refusal' && section === 'movie')
+        return new Response('', { status: 403 });
+    return undefined;
+}
 
 function categoryRefreshFetch(
     getMode: () => RefreshMode,
@@ -62,8 +73,8 @@ function categoryRefreshFetch(
             if (response) return response;
         }
         const section = url.searchParams.get('section')!;
-        if (mode === 'partial' && section === 'movie')
-            return new Response('', { status: 503 });
+        const failure = sectionFailure(mode, section);
+        if (failure) return failure;
         const etag =
             mode === 'partial' && section === 'live' ? '"new"' : '"preference"';
         return Response.json(
@@ -180,6 +191,13 @@ test('verified category selections survive transient reads only; scope, conflict
             assert.equal(current.status, 'ready');
         }
         mode = 'partial';
+        await refresh();
+        assert.equal(current.status, 'blocked');
+        assert.equal(current.ready, false);
+        mode = 'ok';
+        await refresh();
+        assert.equal(current.status, 'ready');
+        mode = 'partial-refusal';
         await refresh();
         assert.equal(current.status, 'blocked');
         assert.equal(current.ready, false);

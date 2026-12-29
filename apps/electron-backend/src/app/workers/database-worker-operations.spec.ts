@@ -72,6 +72,12 @@ jest.mock('../database/operations/stalker-catalog-item.operations', () =>
 jest.mock('../database/operations/stalker-catalog-search.operations', () =>
     mockModule()
 );
+jest.mock('../database/operations/standalone-category-selection', () =>
+    mockModule()
+);
+jest.mock('../database/operations/xtream-raw-category-evidence', () =>
+    mockModule()
+);
 jest.mock('../database/operations/standalone-sources.operations', () =>
     mockModule()
 );

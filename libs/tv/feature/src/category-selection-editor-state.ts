@@ -5,10 +5,52 @@ import {
     CATEGORY_SELECTION_MAX_CHOICES,
     type CategorySelectionSnapshot,
 } from '@iptvnator/shared/interfaces/category-selection';
-import type { Kind } from '@iptvnator/tv/util';
+import type { Category, Kind, ProviderClient } from '@iptvnator/tv/util';
 import type { TvCategorySelection } from './use-category-selection';
 
 type Edit = boolean | null;
+
+export function useCategoryInventory(
+    client: ProviderClient | undefined,
+    kind: Kind,
+    m3u: boolean,
+    enabled: boolean
+) {
+    const [rows, setRows] = useState<Category[]>([]);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
+    const [revision, setRevision] = useState(0);
+    useEffect(() => {
+        setRows([]);
+        setError('');
+        if (!enabled || !client?.catalogCategories) return;
+        const controller = new AbortController();
+        setLoading(true);
+        void client
+            .catalogCategories(kind, controller.signal)
+            .then((categories) => {
+                if (!controller.signal.aborted)
+                    setRows(
+                        Array.from(
+                            new Map(
+                                categories
+                                    .filter((r) => m3u || !!r.id)
+                                    .map((r) => [r.id, r])
+                            ).values()
+                        )
+                    );
+            })
+            .catch(() => {
+                if (!controller.signal.aborted)
+                    setError('Could not load source categories. Retry.');
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setLoading(false);
+            });
+        return () => controller.abort();
+    }, [client, kind, revision, m3u, enabled]);
+    return { rows, loading, error, reload: () => setRevision((n) => n + 1) };
+}
 
 export function useSelectionDraft(
     selection: TvCategorySelection,

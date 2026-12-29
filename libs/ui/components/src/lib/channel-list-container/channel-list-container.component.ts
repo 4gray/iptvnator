@@ -57,7 +57,7 @@ import {
 } from '@iptvnator/services';
 import {
     categorySelectionClientFor,
-    categorySelectionInitialized,
+    categorySelectionUsesServer,
 } from '@iptvnator/services/category-selection';
 import {
     ALL_CATEGORIES_WITHHELD,
@@ -444,7 +444,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
                 return this.managementGroups().map((group) => group.key);
             if (
                 synced.selection &&
-                categorySelectionInitialized(synced.selection)
+                categorySelectionUsesServer(synced.selection)
             ) {
                 const enabled = compileCategorySelection(synced.selection);
                 return this.managementGroups()

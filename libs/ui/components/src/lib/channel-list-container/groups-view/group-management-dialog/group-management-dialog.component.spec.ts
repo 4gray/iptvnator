@@ -121,6 +121,31 @@ describe('GroupManagementDialogComponent', () => {
         });
     });
 
+    it('inherits all groups in a fresh named profile without uploading device choices', async () => {
+        const shared = linkedGroups('source');
+        const snapshot: CategorySelectionSnapshot = {
+            ...shared,
+            address: {
+                ...shared.address,
+                scope: 'profile:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+            },
+            baseline: { revision: 0, defaultEnabled: true, choices: [] },
+            overrides: { revision: 0, choices: [] },
+        };
+        const fixture = await create({
+            groups: [{ key: 'Demo group', count: 1 }],
+            snapshot,
+            hiddenGroupTitles: ['Demo group'],
+        });
+        expect(fixture.componentInstance.categories()[0].selected).toBe(true);
+        expect(saveSelection).not.toHaveBeenCalled();
+        await fixture.componentInstance.save();
+        expect(saveSelection).toHaveBeenCalledWith(snapshot, {
+            sourceIncarnation: 'inc',
+            changes: [{ categoryId: 'Demo group', enabled: null }],
+        });
+    });
+
     it('keeps the profile draft editable after disconnection instead of persisting household choices', async () => {
         const shared = linkedGroups('source');
         const fixture = await create({

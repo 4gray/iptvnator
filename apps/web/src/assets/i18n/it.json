@@ -1818,6 +1818,13 @@
         },
         "CATEGORY_MANAGEMENT": {
             "RAW_ID_UNAVAILABLE": "Aggiorna la sorgente per verificare gli ID originali delle categorie. La sincronizzazione richiede un ID univoco per ogni categoria.",
+            "IMPORT_REVIEW_SCOPE": "L’importazione riguarda {{sources}} sorgenti collegate e {{sections}} sezioni, di cui {{linkedSections}} dalla cache della raccolta collegata. Le selezioni del server e le impostazioni specifiche dei profili vengono mantenute.",
+            "IMPORT_REVIEW_COUNTS": "Controllo: {{verified}} categorie esistenti verificate ({{enabled}} abilitate), {{unavailable}} categorie precedenti non disponibili o modificate, {{unverifiedCurrent}} categorie attuali non verificate.",
+            "IMPORT_REVIEW_DETAIL": "Verranno importate solo le categorie autonome verificate e abilitate. In tali sezioni, le categorie non verificate e nuove rimarranno nascoste finché non saranno selezionate.",
+            "IMPORT_CONFIRM_VERIFIED": "Importa le selezioni verificate",
+            "IMPORT_EXISTING": "Usa le mie selezioni di categorie esistenti",
+            "IMPORT_RESULT": "{{imported}} sezioni sincronizzate, {{skipped}} ignorate.",
+            "IMPORT_FAILED": "Impossibile completare l'importazione delle categorie. {{imported}} sezioni sincronizzate. Le selezioni salvate in precedenza vengono mantenute; riapri e controlla prima di riprovare.",
             "SHARED_SELECTION": "Salva la selezione predefinita per questa sorgente per i profili che la ereditano. Le selezioni visualizzate verranno sincronizzate.",
             "PROFILE_SELECTION": "Salva le selezioni visualizzate solo per questo profilo. Gli altri profili rimangono invariati.",
             "TITLE": "Gestisci categorie",
@@ -2988,6 +2995,7 @@
         }
     },
     "HOSTED_SERVER": {
+        "LOCAL_LIBRARY_SEPARATE": "Connettiti al server su questo computer per gestire le sorgenti e i profili condivisi usati dai dispositivi associati. La libreria locale è separata e le sue modifiche non vengono sincronizzate automaticamente.",
         "USE_OWN_CONNECTOR": "Usa il mio connettore Cloudflare",
         "GUIDED_TITLE": "Configura l'accesso remoto con Cloudflare",
         "BROWSER_SETUP_TITLE": "Connetti un account Cloudflare",

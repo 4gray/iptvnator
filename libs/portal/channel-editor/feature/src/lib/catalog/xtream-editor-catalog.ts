@@ -77,7 +77,7 @@ export class XtreamEditorCatalogLoader {
             (category) =>
                 (!enabled ||
                     (this.runtime.supportsXtreamSqliteDataSource
-                        ? category.rawCategoryId != null &&
+                        ? !!category.rawCategoryId &&
                           enabled(category.rawCategoryId)
                         : enabled(
                               category.rawCategoryId ??

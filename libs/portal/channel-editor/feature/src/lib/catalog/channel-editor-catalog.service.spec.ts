@@ -30,7 +30,11 @@ jest.mock('@iptvnator/services/category-selection', () => ({
     linkedCategorySelection: jest.fn(),
 }));
 
-function selectOnly(provider: 'm3u' | 'xtream', ...ids: string[]) {
+function setSelection(
+    provider: 'm3u' | 'xtream',
+    defaultEnabled: boolean,
+    ...ids: string[]
+) {
     jest.mocked(linkedCategorySelection).mockResolvedValueOnce({
         version: 1,
         address: {
@@ -43,7 +47,7 @@ function selectOnly(provider: 'm3u' | 'xtream', ...ids: string[]) {
         },
         baseline: {
             revision: 1,
-            defaultEnabled: false,
+            defaultEnabled,
             choices: ids.map((categoryId) => ({ categoryId, enabled: true })),
         },
         overrides: null,
@@ -185,7 +189,7 @@ describe('ChannelEditorCatalogService', () => {
         });
 
         it('keeps only the exact selected M3U groups in the channel editor', async () => {
-            selectOnly('m3u', 'News ', 'Sports');
+            setSelection('m3u', false, 'News ', 'Sports');
             const catalog = await load();
             expect(channelsOf(catalog)).toEqual([
                 ['Beta', 'News'],
@@ -286,6 +290,31 @@ describe('ChannelEditorCatalogService', () => {
             ]);
         });
 
+        it('excludes conflicting SQLite categories even when new groups are enabled by default', async () => {
+            dataSource.getAllCategories.mockResolvedValueOnce([
+                {
+                    id: 501,
+                    xtream_id: 7,
+                    rawCategoryId: '',
+                    name: 'Group A',
+                    hidden: 0,
+                },
+                {
+                    id: 502,
+                    xtream_id: 8,
+                    rawCategoryId: '008',
+                    name: 'Group B',
+                    hidden: 0,
+                },
+            ]);
+            setSelection('xtream', true);
+            const catalog = await load();
+            expect(catalog.categories.map(({ key }) => key)).toEqual(['8']);
+            expect(catalog.channels.map(({ category }) => category)).toEqual([
+                '8',
+            ]);
+        });
+
         it('respects linked Xtream category IDs instead of the local hidden flag', async () => {
             dataSource.getAllCategories.mockResolvedValueOnce([
                 { id: 501, xtream_id: 7, name: 'Group A', hidden: 0 },
@@ -297,7 +326,7 @@ describe('ChannelEditorCatalogService', () => {
                     hidden: 1,
                 },
             ]);
-            selectOnly('xtream', '008', '7');
+            setSelection('xtream', false, '008', '7');
             const catalog = await load();
             expect(channelsOf(catalog)).toEqual([['Beta', '8']]);
             expect(catalog.categories).toEqual([
