@@ -26,6 +26,10 @@ import {
     sourceConnection,
     sourceVerificationEpoch,
 } from '../source-sync/source-connection';
+import {
+    hasLocalCategoriesHint,
+    sourceVerificationRefusal,
+} from '../source-sync/source-authorization';
 import { SourceSyncService } from '../source-sync/source-sync.service';
 import { categorySelectionUsesServer } from './category-selection-draft';
 
@@ -84,7 +88,15 @@ export class CategorySelectionService {
     private get discovered(): boolean {
         return (
             this.source.connection === sourceConnection() &&
-            this.source.lastSync() !== null
+            !sourceVerificationRefusal() &&
+            (this.source.lastSync() !== null ||
+                (this.source.state() === 'offline' &&
+                    this.source.hasCachedLibrary &&
+                    this.source.errorKey() === 'SOURCE_SYNC.OFFLINE' &&
+                    !this.source
+                        .capabilities()
+                        .has(CATEGORY_SELECTION_CAPABILITY) &&
+                    hasLocalCategoriesHint()))
         );
     }
 
