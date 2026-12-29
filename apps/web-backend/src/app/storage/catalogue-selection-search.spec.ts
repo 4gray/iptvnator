@@ -52,6 +52,7 @@ const app = (storage: ServerStorage, httpClient: WebBackendHttpClient) =>
         resolveHostname: resolvePublicHost,
         accessToken: 'synthetic-token',
     });
+const artworkQuery = 'ids=' + encodeURIComponent(JSON.stringify(['51']));
 const preferencePath = (scope: string) =>
     '/v1/playlists/synthetic/category-selection?section=movie&scope=' +
     encodeURIComponent(scope);
@@ -144,6 +145,14 @@ describe('server catalogue category visibility before search and pagination', ()
                     [{ categoryId: '1', enabled: true }],
                     false
                 );
+                const cold = await page(
+                    url,
+                    id,
+                    artworkQuery + '&cacheOnly=1',
+                    shared
+                );
+                expect(cold).toMatchObject({ lookup: true, uncached: true });
+                expect(transport.requests).toHaveLength(0);
                 const first = await page(url, id, 'sort=provider', shared);
                 const second = await page(
                     url,
@@ -176,12 +185,7 @@ describe('server catalogue category visibility before search and pagination', ()
                 ).toEqual([]);
                 expect((await page(url, id, 'sort=provider')).total).toBe(50);
                 // Explicit artwork lookup is not browsing; Favorites/History remain intact.
-                const artwork = await page(
-                    url,
-                    id,
-                    'ids=' + encodeURIComponent(JSON.stringify(['51'])),
-                    shared
-                );
+                const artwork = await page(url, id, artworkQuery, shared);
                 expect(artwork.lookup).toBe(true);
                 expect(artwork.items[0]).toMatchObject({
                     stream_id: 51,
@@ -229,13 +233,76 @@ describe('server catalogue category visibility before search and pagination', ()
                 expect(
                     (await catalogue(url, id, 'sort=provider', initial)).status
                 ).toBe(412);
+                const hidden = await update(url, shared, [
+                    { categoryId: '1', enabled: null },
+                ]);
+                expect(
+                    await page(url, id, 'q=synthetic', hidden)
+                ).toMatchObject({
+                    items: [],
+                    categories: [],
+                    total: 0,
+                });
                 expect(transport.requests).toHaveLength(2);
             });
         }));
 
-    it(
-        'rejects an in-flight page when its effective preference changes during the worker build',
-        () =>
+    it('refuses scoped catalogue reads without authenticated storage', () =>
+        withTempStorage(async (storage) => {
+            storage.playlists.upsert(source, { keepPayload: false });
+            const id = storage.database.instanceId;
+            const server = createWebBackendApp({ storage });
+            await withServer(server, async (url) => {
+                const { capabilities } = await (
+                    await fetch(url + '/v1/instance')
+                ).json();
+                expect(capabilities).not.toContain(
+                    CATEGORY_SELECTION_CATALOGUE_CAPABILITY
+                );
+                const scoped = await catalogue(
+                    url,
+                    id,
+                    'scope=shared&categorySelectionEtag=%22test%22'
+                );
+                expect(scoped.status).toBe(404);
+                expect((await catalogue(url, id, 'scope=invalid')).status).toBe(
+                    400
+                );
+                const legacy = await page(
+                    url,
+                    id,
+                    artworkQuery + '&cacheOnly=1'
+                );
+                expect(legacy.uncached).toBe(true);
+                expect(legacy.categorySelectionEtag).toBeUndefined();
+            });
+        }));
+
+    it('rejects a malformed stored URL before querying the provider', () =>
+        withTempStorage(async (storage) => {
+            storage.playlists.upsert(
+                { ...source, serverUrl: 'invalid synthetic address' },
+                { keepPayload: false }
+            );
+            const transport = new StubHttpClient();
+            const id = storage.database.instanceId;
+            await withServer(app(storage, transport), async (url) => {
+                const response = await catalogue(url, id, 'sort=provider');
+                expect(response.status).toBe(400);
+                expect(
+                    (
+                        await fetch(url + preferencePath('shared'), {
+                            headers: auth(id),
+                        })
+                    ).status
+                ).toBe(400);
+                expect(transport.requests).toHaveLength(0);
+            });
+        }));
+
+    it.each(['scoped page', 'unscoped artwork'] as const)(
+        'checks a visibility edit during the worker build for %s',
+        (request) =>
             withTempStorage(async (storage) => {
                 storage.playlists.upsert(source, { keepPayload: false });
                 let release: (() => void) | undefined;
@@ -273,12 +340,10 @@ describe('server catalogue category visibility before search and pagination', ()
                             .capabilities
                     ).toContain(CATEGORY_SELECTION_CATALOGUE_CAPABILITY);
                     const initial = await preferences(url, id);
-                    const pending = catalogue(
-                        url,
-                        id,
-                        'sort=provider',
-                        initial
-                    );
+                    const pending =
+                        request === 'scoped page'
+                            ? catalogue(url, id, 'sort=provider', initial)
+                            : catalogue(url, id, artworkQuery);
                     let changed: CategorySelectionSnapshot;
                     try {
                         expect(
@@ -291,7 +356,16 @@ describe('server catalogue category visibility before search and pagination', ()
                         release?.();
                         await Promise.allSettled([pending]);
                     }
-                    expect((await pending).status).toBe(412);
+                    const response = await pending;
+                    if (request === 'scoped page') {
+                        expect(response.status).toBe(412);
+                    } else {
+                        expect(response.status).toBe(200);
+                        expect(await response.json()).toMatchObject({
+                            lookup: true,
+                            items: [{ stream_id: 51 }],
+                        });
+                    }
                     expect(
                         (await page(url, id, 'sort=provider', changed)).total
                     ).toBe(50);
