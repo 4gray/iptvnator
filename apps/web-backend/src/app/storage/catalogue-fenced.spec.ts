@@ -96,10 +96,15 @@ describe('advertised post-authorization catalogue fence', () => {
                         'X-IPTVnator-Instance-Id': id,
                         'If-Match': etag,
                     };
-                    expect(
-                        (await (await fetch(url + '/v1/instance')).json())
-                            .capabilities
-                    ).toContain('xtream-catalogue-fenced-v1');
+                    const { capabilities } = await (
+                        await fetch(url + '/v1/instance')
+                    ).json();
+                    expect(capabilities).toContain(
+                        'xtream-catalogue-fenced-v1'
+                    );
+                    expect(capabilities).toContain(
+                        'xtream-catalogue-warm-artwork-v1'
+                    );
                     const abort = new AbortController();
                     const pending = fetch(url + path, {
                         headers: h,
@@ -184,6 +189,9 @@ describe('advertised post-authorization catalogue fence', () => {
                 const body = await (await fetch(url + '/v1/instance')).json();
                 expect(body.capabilities).not.toContain(
                     'xtream-catalogue-fenced-v1'
+                );
+                expect(body.capabilities).not.toContain(
+                    'xtream-catalogue-warm-artwork-v1'
                 );
                 expect(body.capabilities).toContain('xtream-catalogue-v1');
             });
