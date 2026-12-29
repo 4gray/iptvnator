@@ -164,6 +164,16 @@ describe('authenticated source category selection HTTP resource', () => {
                         )
                     ).status
                 ).toBe(404);
+                for (const invalidPath of [
+                    path('shared', 'unknown'),
+                    path() + '&section=series',
+                    path() + '&extra=value',
+                ]) {
+                    const result = await fetch(url + invalidPath, {
+                        headers: auth(instance),
+                    });
+                    expect(result.status).toBe(400);
+                }
                 const initial = await read(url, instance);
                 expect(initial).toMatchObject({
                     version: 1,

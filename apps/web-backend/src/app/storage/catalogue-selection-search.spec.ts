@@ -251,7 +251,14 @@ describe('server catalogue category visibility before search and pagination', ()
         withTempStorage(async (storage) => {
             storage.playlists.upsert(source, { keepPayload: false });
             const id = storage.database.instanceId;
-            const server = createWebBackendApp({ storage });
+            const transport = new StubHttpClient();
+            transport.queueResponse(list);
+            transport.queueResponse(categories);
+            const server = createWebBackendApp({
+                storage,
+                httpClient: transport,
+                resolveHostname: resolvePublicHost,
+            });
             await withServer(server, async (url) => {
                 const { capabilities } = await (
                     await fetch(url + '/v1/instance')
@@ -275,6 +282,12 @@ describe('server catalogue category visibility before search and pagination', ()
                 );
                 expect(legacy.uncached).toBe(true);
                 expect(legacy.categorySelectionEtag).toBeUndefined();
+                expect(transport.requests).toHaveLength(0);
+                const ordinary = await page(url, id, 'kind=movie&limit=40');
+                expect(ordinary.categorySelectionEtag).toBeUndefined();
+                expect(ordinary.total).toBe(list.length);
+                expect(ordinary.items).toHaveLength(40);
+                expect(transport.requests).toHaveLength(2);
             });
         }));
 
