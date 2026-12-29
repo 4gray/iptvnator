@@ -464,6 +464,19 @@ describe('Embedded MPV native source recording invariants', () => {
         expect(widCommonSource).toContain('session->mpvTrackListCount = -1;');
     });
 
+    it('retries a Linux track walk when a required property was unavailable', () => {
+        const walk = sourceFunctionBody(
+            widCommonSource,
+            'queryLinuxMpvTracks(',
+            'queryLinuxMpvTracks'
+        );
+        expect(walk).toMatch(/if \(!type\) \{\s*return std::nullopt;/);
+        expect(walk).toMatch(/if \(!id\) \{\s*return std::nullopt;/);
+        expect(widCommonSource).toMatch(
+            /if \(trackCount && refreshedTracks\) \{\s*session->mpvTrackListCount = \*trackCount;/
+        );
+    });
+
     it('clears transient Windows/Linux MPV operation errors after healthy playback states', () => {
         const fileLoadedCaseStart = widCommonSource.indexOf(
             'case MPV_EVENT_FILE_LOADED:'

@@ -121,7 +121,12 @@ export interface NativeEmbeddedMpvAddon {
          */
         renderAtVideoSize?: boolean
     ): string;
-    loadPlayback(sessionId: string, playback: ResolvedPortalPlayback): void;
+    loadPlayback(
+        sessionId: string,
+        playback: ResolvedPortalPlayback,
+        /** Linux native-view spawns a new process on reconnect. */
+        reconnectSubtitleTrackId?: number
+    ): void;
     setBounds(sessionId: string, bounds: EmbeddedMpvBounds): void;
     setPaused(sessionId: string, paused: boolean): void;
     /**
@@ -187,6 +192,8 @@ interface EmbeddedMpvRuntimeSession {
     externalSubtitlePath: string | null;
     /** The automatic reload dropped the external subtitle; re-add it once the reload plays. */
     restoreSubtitleAfterReconnect: boolean;
+    /** Explicit Linux native-view track choice, including -1 for Off. */
+    linuxSubtitleTrackId?: number;
 }
 
 const EMBEDDED_MPV_FRAME_COPY_ENV = 'IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY';
@@ -242,7 +249,10 @@ export class EmbeddedMpvNativeService {
             }
             addon.loadPlayback(
                 sessionId,
-                embeddedMpvHlsRedirectMemory.forReload(sessionId, playback)
+                embeddedMpvHlsRedirectMemory.forReload(sessionId, playback),
+                ...(session?.linuxSubtitleTrackId !== undefined
+                    ? [session.linuxSubtitleTrackId]
+                    : [])
             );
             // Sessions run with keep-open=yes, so EOF on a live stream leaves
             // mpv paused at the end of the old file and a plain loadfile
@@ -774,7 +784,8 @@ export class EmbeddedMpvNativeService {
         session.lastRecordingStart = null;
         session.recordingRunningAtLoss = false;
         session.restartRecordingAfterReconnect = false;
-        // External subtitles are source-scoped: a user-driven load drops them.
+        // A user-driven load drops the old file and any stream-specific ID.
+        session.linuxSubtitleTrackId = undefined;
         session.externalSubtitlePath = null;
         session.restoreSubtitleAfterReconnect = false;
         addon.loadPlayback(sessionId, playback);
@@ -882,6 +893,12 @@ export class EmbeddedMpvNativeService {
         // selection back to the user: nothing is re-selected for them later.
         const session = this.sessions.get(sessionId);
         if (session) {
+            if (
+                process.platform === 'linux' &&
+                addon !== this.frameCopyAdapter
+            ) {
+                session.linuxSubtitleTrackId = trackId;
+            }
             session.externalSubtitlePath = null;
             session.restoreSubtitleAfterReconnect = false;
         }
