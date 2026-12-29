@@ -217,3 +217,39 @@ test('phone pairing is offered in a browser and hidden in packaged TV apps', () 
     assert.equal(phonePairingAvailable('https:'), true);
     assert.equal(phonePairingAvailable('file:'), false);
 });
+
+test('legacy erase code 8 follows real edit ownership; hardware Back has its own code', (t) => {
+    const dom = browser(t);
+    const input = dom.window.document.querySelector('input');
+    const button = dom.window.document.querySelector('button');
+    assert.ok(input && button);
+    input.type = 'search';
+    let backs = 0;
+    const remove = installRemote(
+        () => backs++,
+        () => false,
+        () => undefined
+    );
+    const press = (target: EventTarget, key: string, keyCode: number) => {
+        const event = new dom.window.KeyboardEvent('keydown', {
+            key,
+            keyCode,
+            bubbles: true,
+            cancelable: true,
+        });
+        target.dispatchEvent(event);
+        return event;
+    };
+    input.focus();
+    assert.equal(press(input, '', 8).defaultPrevented, false);
+    assert.equal(press(document, 'Unidentified', 8).defaultPrevented, false);
+    assert.equal(backs, 0);
+    assert.equal(press(input, 'Backspace', 461).defaultPrevented, true);
+    assert.equal(backs, 1);
+    input.readOnly = true;
+    assert.equal(press(input, '', 8).defaultPrevented, true);
+    button.focus();
+    assert.equal(press(button, 'Unidentified', 8).defaultPrevented, true);
+    assert.equal(backs, 3);
+    remove();
+});

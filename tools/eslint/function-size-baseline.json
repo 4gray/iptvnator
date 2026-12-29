@@ -965,11 +965,6 @@
             "Async function 'findParentSeries'": [26]
         }
     },
-    "libs/tv/data-access/src/player.ts": {
-        "complexity": {
-            "Method 'tryRestore'": [26]
-        }
-    },
     "libs/tv/data-access/src/tmdb.ts": {
         "complexity": {
             "Async arrow function": [33]
@@ -985,7 +980,7 @@
             "Function 'TvApp'": [25]
         },
         "max-lines-per-function": {
-            "Function 'TvApp'": [226]
+            "Function 'TvApp'": [223]
         }
     },
     "libs/tv/feature/src/detail.tsx": {
@@ -1024,7 +1019,7 @@
             "Function 'NativePlayerView'": [56]
         },
         "max-lines-per-function": {
-            "Function 'NativePlayerView'": [263]
+            "Function 'NativePlayerView'": [245]
         }
     },
     "libs/tv/feature/src/person-page.tsx": {

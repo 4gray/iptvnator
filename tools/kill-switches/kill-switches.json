@@ -8,6 +8,12 @@
             "removeIn": "0.28.0"
         },
         {
+            "name": "iptvnator.tv.disableCatalogueArtwork",
+            "kind": "localStorage",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
             "name": "iptvnator.tv.disableDiagnosticsFormatterCache",
             "kind": "localStorage",
             "added": "0.26.0",

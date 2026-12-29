@@ -87,7 +87,7 @@ export class HostedServerViewState {
     readonly connectorState = computed(() => {
         const connector = this.connector();
         if (connector?.state === 'running' && connector.ready !== true)
-            return 'error';
+            return connector.ready === false ? 'error' : 'starting';
         return connector?.state ?? 'unavailable';
     });
     readonly canRetryConnector = computed(() => {

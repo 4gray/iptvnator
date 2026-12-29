@@ -1,9 +1,11 @@
 import {
     isBackKey,
+    isEraseKey,
     mediaKeyAction,
     type TvMediaAction,
 } from '@iptvnator/tv/util';
 import { registerTvKeys } from './platform';
+import { editingImeField, imeOwnsKey } from './ime-guard';
 
 const selectors =
     'button:not(:disabled):not([data-tv-pointer-only]),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[data-tv-scroll]';
@@ -27,14 +29,25 @@ export function editingTextarea(target: Element | null): boolean {
     );
 }
 
-/** Backspace deletes text only while the target field is editable. */
+/** Backspace/legacy erase deletes text only while an actual text field is editable. */
 export function backspaceEdits(event: {
-    key: string;
+    key?: string;
+    keyCode?: number;
     target: EventTarget | null;
 }): boolean {
-    return event.key === 'Backspace' && editingText(event.target as Element);
+    if (!isEraseKey(event)) return false;
+    const target = event.target;
+    if (editingImeField(target as Element | null)) return true;
+    // Native keyboard events can be dispatched to the document even when the
+    // editor owns focus. Never treat an explicit button target as text entry.
+    const documentTarget =
+        !target ||
+        target === document ||
+        target === document.body ||
+        target === document.documentElement ||
+        target === window;
+    return documentTarget && editingImeField(document.activeElement);
 }
-
 /**
  * Pointer mode: set while a pointer (mouse, air mouse, Magic Remote) is in
  * use, cleared by the next remote key. Styles show pointer-only affordances
@@ -44,11 +57,14 @@ function setPointerMode(on: boolean) {
     document.documentElement.classList.toggle('tv-pointer', on);
 }
 
-/** A moving pointer enters pointer mode and takes focus to its button. */
+/** A moving pointer enters pointer mode and focuses buttons outside active text edits. */
 export function pointerMoved(event: MouseEvent) {
     if (!event.movementX && !event.movementY) return;
     setPointerMode(true);
-    const button = (event.target as HTMLElement).closest('button');
+    // Hovering must not blur an active editor: on TV this closes its IME.
+    // A deliberate native click still focuses the clicked control.
+    if (editingImeField(document.activeElement)) return;
+    const button = (event.target as HTMLElement | null)?.closest?.('button');
     if (
         button &&
         !button.hasAttribute('data-tv-pointer-only') &&
@@ -64,6 +80,13 @@ export function pageScroller(): HTMLElement | null {
         document.querySelector<HTMLElement>('main')
     );
 }
+/** Later portaled dialogs own navigation over an underlying Live drawer. */
+export function topmostTvModal(): HTMLElement | undefined {
+    const modals = document.querySelectorAll<HTMLElement>('[data-tv-modal]');
+    for (let i = modals.length - 1; i >= 0; i--)
+        if (!modals[i].closest('[hidden]')) return modals[i];
+    return undefined;
+}
 export function focusKey() {
     return (document.activeElement as HTMLElement)?.dataset.focus ?? '';
 }
@@ -76,9 +99,9 @@ export function restoreFocus(
     requestAnimationFrame(() => {
         if (!owns()) return;
         const elements = Array.from(
-            (
-                document.querySelector('[data-tv-modal]') ?? document
-            ).querySelectorAll<HTMLElement>(selectors)
+            (topmostTvModal() ?? document).querySelectorAll<HTMLElement>(
+                selectors
+            )
         ).filter((e) => !!e.offsetWidth && !e.closest('[hidden]'));
         const target =
             elements.find((e) => e.dataset.focus === key) ??
@@ -166,6 +189,15 @@ function nearestTarget(
     return target;
 }
 
+function remoteDirection(event: KeyboardEvent) {
+    const directions: Record<number, string> = {
+        37: 'ArrowLeft',
+        38: 'ArrowUp',
+        39: 'ArrowRight',
+        40: 'ArrowDown',
+    };
+    return directions[event.keyCode] ?? event.key ?? '';
+}
 export function installRemote(
     back: () => void,
     fullscreen: () => boolean,
@@ -175,16 +207,9 @@ export function installRemote(
     let lastMove = 0;
     let spaceHandled = false;
     const handler = (event: KeyboardEvent) => {
+        if (imeOwnsKey(event)) return;
         const code = event.keyCode;
-        const direction =
-            (
-                {
-                    37: 'ArrowLeft',
-                    38: 'ArrowUp',
-                    39: 'ArrowRight',
-                    40: 'ArrowDown',
-                } as Record<number, string>
-            )[code] ?? event.key;
+        const direction = remoteDirection(event);
         if (isBackKey(event) && !backspaceEdits(event)) {
             event.preventDefault();
             back();
@@ -232,7 +257,7 @@ export function installRemote(
             return;
         }
         const root =
-            document.querySelector('[data-tv-modal]') ??
+            topmostTvModal() ??
             (fullscreen()
                 ? document.querySelector('.native-player.fullscreen')
                 : document);
@@ -267,6 +292,7 @@ export function installRemote(
     // Capture phase: grids, rails and the guide stop arrow keys they handle,
     // and pointer mode must end for those too.
     const captureRemote = (event: KeyboardEvent) => {
+        if (imeOwnsKey(event)) return;
         // A held Back must not cascade into the next screen or dismiss the
         // next overlay. Directional holds and editing Backspace remain native.
         if (event.repeat && isBackKey(event) && !backspaceEdits(event)) {
@@ -275,7 +301,7 @@ export function installRemote(
             return;
         }
         const code = event.keyCode;
-        if ((code >= 37 && code <= 40) || event.key.startsWith('Arrow'))
+        if ((code >= 37 && code <= 40) || event.key?.startsWith('Arrow'))
             setPointerMode(false);
     };
     document.addEventListener('keydown', captureRemote, true);
