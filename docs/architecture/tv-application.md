@@ -572,8 +572,9 @@ The phone never reads source credentials back. QR transfer is source entry,
 not account synchronization, playlist-file upload or a media relay.
 
 Settings uses a fixed category column beside one independently scrolling panel:
-Connection (including direct diagnostics), Library & sync, Appearance, Programme
-guide, Metadata · TMDB and Your remote. Forms stay mounted while switching
+Connection (including direct diagnostics), Library & sync, Category selections,
+Appearance, Programme guide, Playback, Metadata · TMDB, Your remote,
+Diagnostics and About. Forms stay mounted while switching
 categories, preserving unsaved input. Appearance and programme-guide saves each
 patch only their own field in the current snapshot; hidden drafts are never
 submitted. An explicit committed phone update refreshes all phone-managed drafts, even
@@ -915,6 +916,31 @@ local history and viewing progress stay intact. Closing the title removal
 confirmation restores card focus and scroll; if removal drops that card, lost
 focus falls back to the current History navigation button. Old view/consent requests are
 fenced, and delivery remains retryable after restart.
+
+## Category selections
+
+Settings › Category selections edits the active linked source on a compatible
+authenticated library. Xtream keeps Live TV, Movies and Series separate. M3U
+uses the same group selection across sections. The Default profile sets the
+household choices, including how to handle new categories. A named profile can
+override a choice or use Inherit to follow Default again. The TV does not offer
+the Stalker editor yet. A restrictive Stalker selection cannot be applied to a
+partial page, so the TV explains the limitation.
+
+Only Save writes changes. Moving between Settings tabs retains the draft.
+An update to the section being edited requires reviewing the new values.
+Unrelated sections keep their drafts. A temporary outage can retain verified
+choices for the same source and profile, with editing disabled. A changed
+library identity, revoked access or different pairing cannot reuse that state.
+After an authorization or revision conflict on Save, browsing waits for a new
+verified selection even if the next refresh fails. Refreshing a URL playlist’s
+group list adopts any newer playlist already available on the TV.
+
+The [server contract](category-selection.md) defines exact category identity,
+profile inheritance and conditional updates. Apply the selection before
+search, counts and pagination. Keep Favorites, History and their exact-ID
+artwork lookups independent. These are display preferences. Parental controls
+and authorization still apply separately.
 
 ## Optional server search and browsing
 
@@ -1484,8 +1510,11 @@ original saved media identity, while Details opens the parent series and episode
 list for an episode. The feature uses the series title, artwork and description;
 episode coordinates and title remain secondary progress information. A saved
 parent works even outside the Home catalog preview after relaunch. Historical
-entries retain Details and resolve their exact parent in the current provider,
-using the saved series name to narrow catalog queries. Only a matching
+entries retain Details and resolve their exact parent in the current provider.
+On Xtream servers supporting category selection, a saved parent ID is looked
+up independently of browsing filters. This lookup never copies artwork to
+history. Other providers use the saved series name to narrow catalog queries.
+Only a matching
 source/parent identity can open; title similarity never synthesizes a parent.
 Recent episode entries recover exact parent context and supplied sequences on
 Home, sequentially for at most three parents in the active source. Parents are
@@ -1602,6 +1631,8 @@ Circular actor/director/creator controls open cached, language-scoped person
 details and the complete combined acting/directing/creating filmography. Missing
 photos keep initials. Selecting a filmography card searches only the current
 provider, trying display and original titles and paging its search results.
+Every page uses the active profile’s category selection for that catalogue.
+Changing the selection cancels pending searches and retires saved choices.
 Each title/catalog lookup shares the exact-parent lookup limit: 30 requests for
 40-title pages, and the previous 20 for other page sizes.
 Stalker TV credits search both the regular series catalog and VOD-embedded/lazy

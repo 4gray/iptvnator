@@ -30,9 +30,13 @@ const STALKER_MARKETING_ITV_CATEGORY_IDS: Record<
     sports: '1102',
     family: '1103',
     culture: '1104',
+    cinema: '1105',
+    music: '1106',
+    travel: '1107',
+    lifestyle: '1108',
 };
 
-const MARKETING_CHANNEL_ID_BASE = 11_000;
+export const MARKETING_CHANNEL_ID_BASE = 11_000;
 
 export function marketingLogoPath(name: string): string {
     return `${MARKETING_LOGO_ASSET_PATH}/${marketingSlug(name)}.svg?size=256x256`;

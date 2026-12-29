@@ -80,6 +80,19 @@ describe('EmbeddedMpvFrameCopyAdapter Linux loader environment', () => {
         });
     });
 
+    it('skips the incompatible Freedesktop OpenSSL config for Flatpak playback', () => {
+        const environment = { FLATPAK_ID: 'com.fourgray.iptvnator' };
+        ({ adapter } = createFrameCopyAdapter('/app/iptvnator/native/helper', {
+            runtimeMode: 'bundled',
+            environment,
+        }));
+
+        createSession();
+
+        expect(spawnMock.mock.calls[0][2].env.OPENSSL_CONF).toBe('');
+        expect(environment).not.toHaveProperty('OPENSSL_CONF');
+    });
+
     it('keeps trusted Snap GL roots ahead of generic Snap libraries for playback', () => {
         const snapRoot = '/snap/iptvnator/42';
         const nativeDir = path.join(

@@ -450,6 +450,7 @@ describe('portable category selection', () => {
                 { categoryId: '20', enabled: false },
             ],
         };
+        expect(parseCategorySelectionPatch(patch)).toEqual(patch);
         expect(parseCategorySelectionPatch(patch, named)).toEqual(patch);
         expect(
             parseCategorySelectionPatch(

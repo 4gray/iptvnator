@@ -84,7 +84,7 @@ export const fixture = (t: TestContext) => {
         if (ids)
             return Response.json({
                 items: ids.map((id) => ({
-                    stream_id: id,
+                    [kind === 'series' ? 'series_id' : 'stream_id']: id,
                     name: 'Different provider title',
                     stream_icon:
                         id === '2'

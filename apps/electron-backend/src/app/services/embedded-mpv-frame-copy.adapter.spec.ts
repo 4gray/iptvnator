@@ -526,6 +526,19 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
     describe('isSupported platform gate', () => {
         const originalPlatform = process.platform;
         const originalArch = process.arch;
+        const envName = 'IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY';
+        const originalEnv = process.env[envName];
+
+        // Set, it opens the gate on Intel Macs.
+        beforeEach(() => {
+            delete process.env[envName];
+        });
+
+        afterAll(() => {
+            if (originalEnv !== undefined) {
+                process.env[envName] = originalEnv;
+            }
+        });
 
         afterEach(() => {
             Object.defineProperty(process, 'platform', {
