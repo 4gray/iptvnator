@@ -1098,8 +1098,8 @@
                 "STALKER_SOURCE": "Una sorgente Stalker",
                 "STALKER_SOURCE_HINT": "Aggiungi un portale Stalker, poi avvia la copia con il pulsante di sincronizzazione nella sua intestazione.",
                 "LIBRARY_RUNTIME_HINT": "La Libreria legge i cataloghi salvati dall'app desktop.",
-                "LIBRARY_SOURCE": "Sorgente Xtream",
-                "LIBRARY_SOURCE_HINT": "Aggiungi una sorgente Xtream e lascia che carichi film e serie. Le sorgenti Stalker e M3U non fanno ancora parte della Libreria."
+                "LIBRARY_SOURCE": "Sorgente Xtream o Stalker",
+                "LIBRARY_SOURCE_HINT": "Aggiungi una sorgente Xtream e lascia che carichi film e serie. Una sorgente Stalker partecipa quando il suo catalogo è salvato in locale (l'esperimento dei cataloghi Stalker locali). Le sorgenti M3U non fanno ancora parte della Libreria."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Le partite trovate nella tua guida TV, raggruppate per canali: cosa è in diretta, cosa è una replica e dove puoi guardarlo. Funziona con la sola guida, senza un servizio sportivo.",
@@ -1112,7 +1112,7 @@
             "SHOW_DETAILS": "Mostra dettagli",
             "HIDE_DETAILS": "Nascondi dettagli",
             "LIBRARY": "Libreria",
-            "LIBRARY_DESCRIPTION": "I film e le serie di tutte le tue sorgenti Xtream in un unico catalogo. Una scheda per titolo, con filtri per lingua, genere, anno e qualità, e le sorgenti che lo contengono. Crea un indice nel database dell'app, che occupa spazio su disco.",
+            "LIBRARY_DESCRIPTION": "I film e le serie di tutte le tue sorgenti Xtream e delle sorgenti Stalker con catalogo salvato in un unico catalogo. Una scheda per titolo, con filtri per lingua, genere, anno e qualità, e le sorgenti che lo contengono. Crea un indice nel database dell'app, che occupa spazio su disco.",
             "OPEN_LIBRARY": "Apri Libreria"
         },
         "EXPLORE": {
@@ -3738,7 +3738,7 @@
         "SAVE_FAILED": "Impossibile salvare la modifica"
     },
     "LIBRARY": {
-        "LEAD": "I film e le serie di tutte le tue sorgenti Xtream, una scheda per titolo.",
+        "LEAD": "I film e le serie di tutte le tue sorgenti Xtream e delle sorgenti Stalker con catalogo salvato, una scheda per titolo.",
         "SUMMARY": "Titoli: {{titles}} · Copie: {{copies}} · Sorgenti: {{sources}}",
         "UPDATING": "controllo delle modifiche nelle sorgenti",
         "KIND": "Film o serie",
@@ -3767,7 +3767,7 @@
         "EMPTY": "Nessun risultato",
         "EMPTY_DESCRIPTION": "Nessun titolo nelle sorgenti scelte corrisponde a questi filtri.",
         "UNAVAILABLE": "La Libreria richiede l'app desktop",
-        "NO_SOURCES": "Ancora nessuna sorgente Xtream",
+        "NO_SOURCES": "Ancora nessuna sorgente con catalogo salvato",
         "BUILDING": "Creazione della tua libreria",
         "BUILDING_PROGRESS": "Sorgenti lette: {{done}} di {{all}} · Titoli finora: {{items}}",
         "BUILDING_HINT": "Succede una volta sola. In seguito vengono lette solo le sorgenti modificate.",

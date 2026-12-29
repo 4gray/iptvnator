@@ -1098,8 +1098,8 @@
                 "STALKER_SOURCE": "Een Stalker-bron",
                 "STALKER_SOURCE_HINT": "Voeg een Stalker-portaal toe en start de kopie daarna met de synchronisatieknop in de kop ervan.",
                 "LIBRARY_RUNTIME_HINT": "De Bibliotheek leest de catalogi die de desktop-app heeft opgeslagen.",
-                "LIBRARY_SOURCE": "Xtream-bron",
-                "LIBRARY_SOURCE_HINT": "Voeg een Xtream-bron toe en laat die zijn films en series laden. Stalker- en M3U-bronnen horen nog niet bij de Bibliotheek."
+                "LIBRARY_SOURCE": "Xtream- of Stalker-bron",
+                "LIBRARY_SOURCE_HINT": "Voeg een Xtream-bron toe en laat die zijn films en series laden. Een Stalker-bron doet mee zodra de catalogus lokaal is opgeslagen (het experiment met lokale Stalker-catalogi). M3U-bronnen horen nog niet bij de Bibliotheek."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Wedstrijden uit je tv-gids, gebundeld over zenders: wat live is, wat een herhaling is en waar je het kunt kijken. Werkt alleen met de gids, zonder sportdienst.",
@@ -1112,7 +1112,7 @@
             "SHOW_DETAILS": "Details tonen",
             "HIDE_DETAILS": "Details verbergen",
             "LIBRARY": "Bibliotheek",
-            "LIBRARY_DESCRIPTION": "Films en series van al je Xtream-bronnen als één catalogus. Eén kaart per titel, met filters op taal, genre, jaar en kwaliteit, en de bronnen die hem hebben. Bouwt een index in de app-database, die extra schijfruimte kost.",
+            "LIBRARY_DESCRIPTION": "Films en series van al je Xtream-bronnen en van Stalker-bronnen met een opgeslagen catalogus als één catalogus. Eén kaart per titel, met filters op taal, genre, jaar en kwaliteit, en de bronnen die hem hebben. Bouwt een index in de app-database, die extra schijfruimte kost.",
             "OPEN_LIBRARY": "Bibliotheek openen"
         },
         "EXPLORE": {
@@ -3738,7 +3738,7 @@
         "SAVE_FAILED": "De wijziging kon niet worden opgeslagen"
     },
     "LIBRARY": {
-        "LEAD": "Films en series van al je Xtream-bronnen, één kaart per titel.",
+        "LEAD": "Films en series van al je Xtream-bronnen en van Stalker-bronnen met een opgeslagen catalogus, één kaart per titel.",
         "SUMMARY": "Titels: {{titles}} · Kopieën: {{copies}} · Bronnen: {{sources}}",
         "UPDATING": "bronnen worden op wijzigingen gecontroleerd",
         "KIND": "Films of series",
@@ -3767,7 +3767,7 @@
         "EMPTY": "Niets gevonden",
         "EMPTY_DESCRIPTION": "Geen titel in de gekozen bronnen past bij deze filters.",
         "UNAVAILABLE": "De Bibliotheek heeft de desktop-app nodig",
-        "NO_SOURCES": "Nog geen Xtream-bron",
+        "NO_SOURCES": "Nog geen bron met een opgeslagen catalogus",
         "BUILDING": "Je bibliotheek wordt opgebouwd",
         "BUILDING_PROGRESS": "Gelezen bronnen: {{done}} van {{all}} · Titels tot nu toe: {{items}}",
         "BUILDING_HINT": "Dit gebeurt één keer. Daarna worden alleen gewijzigde bronnen gelezen.",

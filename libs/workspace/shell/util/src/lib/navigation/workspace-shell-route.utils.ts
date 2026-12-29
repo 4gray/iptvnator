@@ -310,10 +310,12 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
             segments.length === 5 &&
             Boolean(segments[4]);
         // /workspace/xtreams/:id/(vod|series)/:categoryId/:itemId
+        // A Stalker detail opens over its category list: `?item=` names it.
         const isLibraryDetail =
-            provider === 'xtreams' &&
             (section === 'vod' || section === 'series') &&
-            segments.length === 6 &&
+            (provider === 'xtreams'
+                ? segments.length === 6
+                : provider === 'stalker' && !!queryParams.get('item')) &&
             isLibraryOrigin(queryParams.get('from'));
         const isFocusedDetail = isFocusedDownloadDetail || isLibraryDetail;
 

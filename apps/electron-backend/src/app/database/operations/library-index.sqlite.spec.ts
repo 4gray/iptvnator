@@ -44,6 +44,22 @@ interface Scenario {
     afterRename: string[];
     afterOpening: { steps: number; titles: string[]; copies: number };
     afterRemoval: { items: number; titles: string[] };
+    stalker: {
+        unfinished: string[];
+        ids: string[];
+        movies: string[];
+        series: string[];
+        search: Record<string, string[]>;
+        card: Record<string, unknown>;
+        copy: Record<string, unknown>;
+        without: string[];
+        locked: string[];
+        lockedFacets: number;
+        hidden: string[];
+        whileFilling: number;
+        afterRefresh: string[];
+        cleared: { ids: string[]; titles: string[]; categories: number };
+    };
     plan: string[];
     dropped: boolean;
 }
@@ -179,6 +195,46 @@ function runScenario(): Scenario {
         sqlite.exec("DELETE FROM playlists WHERE id = 'synthetic-b'");
         const again = sync();
         result.afterRemoval = { items: again.items, titles: titles(movies, 'title').titles };
+
+        // A Stalker source, first with a copy whose first pass still runs.
+        db.insert(schema.playlists).values([{ id: 'synthetic-s', name: 'Synthetic Portal', type: 'stalker', payload: '{}' }]).run();
+        const state = (type, status, completed, updated) => sqlite.prepare("INSERT OR REPLACE INTO stalker_catalog_state (playlist_id, type, status, run, next_page, completed_at, updated_at) VALUES ('synthetic-s', ?, ?, 1, 1, ?, ?)").run(type, status, completed, updated);
+        const saved = (type, id, title, category, payload = {}) => sqlite.prepare("INSERT OR REPLACE INTO stalker_catalog_items (playlist_id, type, provider_id, title, category_id, added, run, payload) VALUES ('synthetic-s', ?, ?, ?, ?, '2023-01-01 10:00:00', 1, ?)").run(type, id, title, category, JSON.stringify({ id, name: title, ...payload }));
+        saved('vod', '7', 'Synthetic Compass', '5', { year: '2023', o_name: 'Kompass Synthetisch', genres_str: 'Comedy', rating_imdb: '6.4', screenshot_uri: '/art/7.jpg' });
+        saved('vod', '8', 'Synthetic Meadow 4K', '6', { year: '2019' });
+        saved('vod', '9', 'Synthetic Valley', '5', { year: '2018', is_series: '1' });
+        saved('series', '7', 'Synthetic Unfinished', '1');
+        state('vod', 'running', null, 't1');
+        sync();
+        const stalker = { unfinished: titles(movies, 'title').titles };
+        state('vod', 'complete', 't2', 't2');
+        state('series', 'running', null, 't2');
+        sync();
+        stalker.ids = libraryOperation(sqlite, { action: 'sync', cursor: 99 }).stalkerPlaylistIds;
+        const all = titles(movies, 'title');
+        stalker.movies = all.titles;
+        stalker.series = titles({ kind: 'series' }, 'title').titles;
+        stalker.search = Object.fromEntries(['compass', 'kompass', 'meadow 4k', 'meadow xx'].map((text) => [text, titles({ kind: 'movie', text }, 'title').titles]));
+        const compass = all.items.find((item) => item.title === 'Synthetic Compass');
+        stalker.card = { copies: compass.copies, sources: compass.sources, posterUrl: compass.posterUrl, posterPlaylistId: compass.posterPlaylistId };
+        stalker.copy = libraryOperation(sqlite, { action: 'copies', key: compass.key, filter: movies }).find((copy) => copy.stalker);
+        stalker.without = titles({ kind: 'movie', excludedPlaylistIds: ['synthetic-s'] }, 'title').titles;
+        const lockedFilter = { kind: 'movie', lockedStalkerCategories: [{ playlistId: 'synthetic-s', type: 'vod', categoryId: '6' }] };
+        stalker.locked = titles(lockedFilter, 'title').titles;
+        stalker.lockedFacets = libraryOperation(sqlite, { action: 'facets', filter: movies }).total - libraryOperation(sqlite, { action: 'facets', filter: lockedFilter }).total;
+        sqlite.exec("UPDATE playlists SET payload = '{\\"hiddenStalkerCategories\\":{\\"vod\\":[\\"6\\"],\\"series\\":[]}}' WHERE id = 'synthetic-s'");
+        stalker.hidden = titles(movies, 'title').titles;
+        sqlite.exec("UPDATE playlists SET payload = '{}' WHERE id = 'synthetic-s'");
+        saved('vod', '10', 'Synthetic Glacier', '5', { year: '2017' });
+        state('vod', 'running', 't2', 't3');
+        stalker.whileFilling = sync().steps;
+        state('vod', 'complete', 't4', 't4');
+        sync();
+        stalker.afterRefresh = titles(movies, 'title').titles;
+        sqlite.exec('DELETE FROM stalker_catalog_items; DELETE FROM stalker_catalog_state');
+        sync();
+        stalker.cleared = { ids: libraryOperation(sqlite, { action: 'sync', cursor: 99 }).stalkerPlaylistIds, titles: titles(movies, 'title').titles, categories: sqlite.prepare('SELECT count(*) FROM library_categories').pluck().get() };
+        result.stalker = stalker;
 
         libraryOperation(sqlite, { action: 'drop' });
         result.dropped = !libraryIndexExists(sqlite) && titles(movies).titles.length === 0;
@@ -371,6 +427,65 @@ describe('Library index on real SQLite', () => {
             'Synthetic Signal 1999',
             'Synthetic Signal 2025',
         ]);
+    });
+
+    it('takes a Stalker source in once its copy is finished', () => {
+        const { stalker } = scenario;
+        const xtream = scenario.afterRemoval.titles;
+        expect(stalker.unfinished).toEqual(xtream);
+        expect(stalker.ids).toEqual(['synthetic-s']);
+        expect([...stalker.movies].sort()).toEqual(
+            [...xtream, 'Synthetic Meadow 2019'].sort()
+        );
+        // A show listed among the movies; the unfinished section stays out.
+        expect(stalker.series).toEqual([
+            'Synthetic Signal 2025',
+            'Synthetic Valley 2018',
+        ]);
+        expect(stalker.without).toEqual(xtream);
+    });
+
+    it('joins a Stalker copy with the Xtream copy of its title', () => {
+        expect(scenario.stalker.card).toEqual({
+            copies: 2,
+            sources: 2,
+            posterUrl: '/art/7.jpg',
+            posterPlaylistId: 'synthetic-s',
+        });
+        expect(scenario.stalker.copy).toMatchObject({
+            playlistId: 'synthetic-s',
+            playlistName: 'Synthetic Portal',
+            rawTitle: 'Synthetic Compass',
+            stalker: { section: 'vod', providerId: '7', categoryId: '5' },
+        });
+    });
+
+    it('searches both names of a Stalker title', () => {
+        expect(scenario.stalker.search).toEqual({
+            compass: ['Synthetic Compass 2023'],
+            kompass: ['Synthetic Compass 2023'],
+            'meadow 4k': ['Synthetic Meadow 2019'],
+            'meadow xx': [],
+        });
+    });
+
+    it('leaves out locked and hidden Stalker categories', () => {
+        const { stalker } = scenario;
+        expect(stalker.locked).not.toContain('Synthetic Meadow 2019');
+        expect(stalker.locked).toHaveLength(stalker.movies.length - 1);
+        expect(stalker.lockedFacets).toBe(1);
+        expect(stalker.hidden).toEqual(stalker.locked);
+    });
+
+    it('reads a Stalker copy again after a refresh, not during one', () => {
+        const { stalker } = scenario;
+        expect(stalker.whileFilling).toBe(1);
+        expect(stalker.afterRefresh).toContain('Synthetic Glacier 2017');
+        expect(stalker.cleared).toEqual({
+            ids: [],
+            titles: scenario.afterRemoval.titles,
+            categories: 0,
+        });
     });
 
     it('drops the index on request', () => {

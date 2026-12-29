@@ -508,13 +508,13 @@ are not synchronized between devices and are not part of a backup.
 
 ## The Library lab
 
-`/workspace/library` shows the movies and series of every saved Xtream source
-as one catalog: one card per title, sorted by date added, title, year or
+`/workspace/library` shows the movies and series of every saved Xtream source,
+and of every Stalker source with a finished local catalog copy, as one catalog: one card per title, sorted by date added, title, year or
 rating, with filters by language, genre, year, quality and source. The
 playlist switcher gets a "Library" entry while the lab is on; on the page and
 on a title opened from it, that entry is the current one, and choosing a source
-opens the source. Live TV, Stalker
-copies and M3U playlists are not part of it.
+opens the source. Live TV and M3U
+playlists are not part of it.
 
 ### The index
 
@@ -538,6 +538,26 @@ key that is the same for copies of one title (kind, cleaned title, year).
 Code: `apps/electron-backend/src/app/database/operations/library-index.*.ts`
 and `library.operations.ts`; contract in
 `libs/shared/interfaces/src/lib/library-catalog.interface.ts`.
+
+### Stalker sources
+
+- A Stalker source takes part while the `stalkerCatalog` lab is on and its copy
+  has a finished pass (`stalker_catalog_state.completed_at`), per content type.
+  The sync status names those sources (`stalkerPlaylistIds`); the page leaves
+  every other Stalker source out of the filter.
+- Its rows have `content_id` 0 and the portal's id in `provider_id`.
+  `library_categories` keeps the portal's section and category; an item points
+  at it with the negated id, so it never meets an id of `categories`.
+- The year beside the title in the portal's row counts as listed by the source.
+- Hidden categories come from the playlist's `hiddenStalkerCategories`. The
+  parental locks of Stalker sources are known to the renderer alone, which
+  sends them as `LibraryFilter.lockedStalkerCategories`.
+- The search reads both names of a title (`names`), without an index.
+- A copy is read again when its crawl state changed, not while a crawl runs.
+- A title opens over its category list with `?from=library&item=<id>`; without
+  `item` the route is a plain category.
+- The copy has no category names, so a language is known only when the title
+  itself names one.
 
 ### How a page is read
 

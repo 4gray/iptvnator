@@ -11,7 +11,7 @@ import { Store } from '@ngrx/store';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
 import { queryParamSignal } from '@iptvnator/portal/shared/util';
-import { ParentalLockService } from '@iptvnator/services';
+import { ParentalLockService, SettingsStore } from '@iptvnator/services';
 import {
     LibraryCatalogService,
     readLibraryPreferences,
@@ -19,12 +19,14 @@ import {
     type LibraryPreferences,
     type LibraryYearSpan,
 } from '@iptvnator/workspace/dashboard/data-access';
-import type {
-    LibraryCard,
-    LibraryFacets,
-    LibraryFilter,
-    LibraryKind,
-    LibrarySort,
+import {
+    STALKER_CATALOG_TYPES,
+    type LibraryCard,
+    type LibraryFacets,
+    type LibraryFilter,
+    type LibraryKind,
+    type LibrarySort,
+    type StalkerCatalogType,
 } from '@iptvnator/shared/interfaces';
 
 export interface LibrarySourceRow {
@@ -77,35 +79,92 @@ export class LibraryPageState {
     private cursor: string | null = null;
     readonly hasMore = signal(false);
 
-    /** Every saved Xtream source, with whether it takes part. */
-    readonly sources = computed<LibrarySourceRow[]>(() => {
+    /** Portal addresses of the Stalker sources, for relative artwork. */
+    readonly portalUrls = computed(
+        () =>
+            new Map(
+                (this.playlists() ?? [])
+                    .filter((playlist) => !!playlist.macAddress)
+                    .map((playlist) => [playlist._id, playlist.portalUrl ?? ''])
+            )
+    );
+
+    /**
+     * Every Xtream source and every Stalker one, whether or not the Library
+     * can read it, so a source switched off stays out from the first list.
+     */
+    private readonly candidates = computed(() => {
         const rank = this.choice.rankOf({ allowUnreachable: true });
         const chosen = this.preferences().sources;
         return (this.playlists() ?? [])
-            .filter((playlist) => !!playlist.serverUrl && !playlist.macAddress)
+            .filter((playlist) => playlist.serverUrl || playlist.macAddress)
             .map((playlist) => {
                 const plays = rank({ playlistId: playlist._id }) !== null;
                 return {
                     id: playlist._id,
                     name: playlist.title,
                     plays,
+                    stalker: !!playlist.macAddress,
                     on: chosen[playlist._id] ?? plays,
                 };
             });
     });
 
+    /** Stalker catalogs are read from their local copies: a lab of its own. */
+    private readonly readsStalker = inject(SettingsStore).stalkerCatalogLab;
+
+    /** The sources in the Library, with whether they take part. */
+    readonly sources = computed<LibrarySourceRow[]>(() => {
+        const copied = this.catalog.status()?.stalkerPlaylistIds ?? [];
+        return this.candidates().filter(
+            (source) =>
+                !source.stalker ||
+                (this.readsStalker() && copied.includes(source.id))
+        );
+    });
+
     private readonly excluded = computed(
         () =>
-            this.sources()
-                .filter((source) => !source.on)
+            this.candidates()
+                .filter(
+                    (source) =>
+                        !source.on || (source.stalker && !this.readsStalker())
+                )
                 .map((source) => source.id),
         { equal: sameList }
     );
 
+    /** The database applies Xtream locks itself; Stalker locks it is told. */
+    private readonly lockedStalker = computed(() => {
+        this.parentalLock.version();
+        if (!this.parentalLock.active()) return [];
+        const locked: {
+            playlistId: string;
+            type: StalkerCatalogType;
+            categoryId: string;
+        }[] = [];
+        for (const playlistId of this.portalUrls().keys()) {
+            for (const type of STALKER_CATALOG_TYPES) {
+                this.parentalLock
+                    .lockedStalkerIds(playlistId, type)
+                    .forEach((categoryId) =>
+                        locked.push({ playlistId, type, categoryId })
+                    );
+            }
+        }
+        return locked;
+    });
+
     /** Kind and sources only: what the filter counts are taken over. */
     private readonly scope = computed<LibraryFilter>(() => ({
         kind: this.preferences().kind,
-        excludedPlaylistIds: this.excluded(),
+        excludedPlaylistIds: [
+            ...this.excluded(),
+            ...(this.parentalLock.withholdsEverything()
+                ? this.portalUrls().keys()
+                : []),
+        ],
+        lockedStalkerCategories: this.lockedStalker(),
     }));
 
     readonly filter = computed<LibraryFilter>(() => ({

@@ -1,11 +1,17 @@
 import type BetterSqlite3 from 'better-sqlite3';
 
 /**
- * The Library index: one row per saved Xtream movie or series with what its
- * title and category say (language, quality, year), its genres as bits and
- * the key that joins copies of one title across sources.
+ * The Library index: one row per saved movie or series with what its title
+ * and category say (language, quality, year), its genres as bits and the key
+ * that joins copies of one title across sources.
  *
- * Derived data. `content` stays the source of truth, nothing here is user
+ * An Xtream row points at `content` and `categories`. A row of a Stalker
+ * catalog copy has `content_id` 0, the portal's id in `provider_id`, both of
+ * its names in `names` for the search, and the negated id of a
+ * `library_categories` row as `category_id`, which also says in which
+ * section of the portal it lives.
+ *
+ * Derived data. The catalogs stay the source of truth, nothing here is user
  * data, and the tables exist only while the Library lab has been opened:
  * `ensureLibraryIndex` creates them and `dropLibraryIndex` removes them.
  * A change of the stored shape or of the reading rules bumps
@@ -40,7 +46,16 @@ const TABLES: readonly string[] = [
         quality INTEGER NOT NULL DEFAULT 0,
         genres INTEGER NOT NULL DEFAULT 0,
         added INTEGER NOT NULL DEFAULT 0,
-        rating REAL NOT NULL DEFAULT 0
+        rating REAL NOT NULL DEFAULT 0,
+        provider_id TEXT,
+        names TEXT
+    )`,
+    `CREATE TABLE IF NOT EXISTS library_categories (
+        id INTEGER PRIMARY KEY,
+        src INTEGER NOT NULL,
+        type TEXT NOT NULL,
+        category_id TEXT NOT NULL,
+        UNIQUE (src, type, category_id)
     )`,
 ];
 
@@ -136,6 +151,7 @@ export function finishLibraryBulkBuildStep(
 export function dropLibraryIndex(sqlite: BetterSqlite3.Database): void {
     sqlite.exec(
         `DROP TABLE IF EXISTS library_items;
+         DROP TABLE IF EXISTS library_categories;
          DROP TABLE IF EXISTS library_sources;`
     );
     setAppState(sqlite, VERSION_KEY, null);

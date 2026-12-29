@@ -25,10 +25,17 @@ import {
     GridListComponent,
     InfiniteScrollDirective,
 } from '@iptvnator/portal/shared/ui/catalog-grid';
-import { buildXtreamItemLink } from '@iptvnator/portal/shared/util';
+import {
+    buildStalkerDetailNavigationTarget,
+    buildXtreamItemLink,
+    STALKER_RETURN_BY_HISTORY_STATE_KEY,
+    stalkerHandoffIdentityOf,
+} from '@iptvnator/portal/shared/util';
+import { resolveStalkerArtwork } from '@iptvnator/portal/stalker/client';
 import {
     LIBRARY_LANGUAGE_NOT_STATED,
     LIBRARY_ORIGIN_PARAMS,
+    libraryStalkerParams,
     type LibraryCard,
     type LibraryCopy,
     type LibraryKind,
@@ -73,7 +80,8 @@ function yearSpans(thisYear: number): LibraryYearSpan[] {
 
 /**
  * `/workspace/library` (Settings → Labs → Library): the movies and series of
- * every saved Xtream source as one catalog, one card per title. A card opens
+ * every saved Xtream source, and of Stalker sources with a finished local
+ * copy, as one catalog, one card per title. A card opens
  * the copy that suits the viewer best, or lists the copies when there are
  * several (docs/architecture/labs.md, "The Library lab").
  */
@@ -128,7 +136,10 @@ export class LibraryComponent {
 
     readonly state = computed<LibraryState>(() => {
         if (!this.catalog.isAvailable) return 'unavailable';
-        if (!this.page.sources().length) return 'no-sources';
+        if (!this.page.sources().length) {
+            // Which Stalker sources take part is known after the first step.
+            return this.syncing() && !this.status() ? 'building' : 'no-sources';
+        }
         return this.status()?.ready === false ? 'building' : 'ready';
     });
 
@@ -182,7 +193,7 @@ export class LibraryComponent {
         this.page.cards().map((card) => ({
             id: card.key,
             title: card.title,
-            poster_url: card.posterUrl ?? undefined,
+            poster_url: this.posterUrl(card),
             rating: card.rating ?? undefined,
             year: card.year ?? undefined,
             caption: this.caption(card),
@@ -270,8 +281,49 @@ export class LibraryComponent {
         if (chosen) this.openCopy(card, chosen);
     }
 
+    private posterUrl(card: LibraryCard): string | undefined {
+        if (!card.posterPlaylistId) return card.posterUrl ?? undefined;
+        return resolveStalkerArtwork(
+            this.page.portalUrls().get(card.posterPlaylistId) ?? '',
+            card.posterUrl
+        );
+    }
+
+    private async openStalkerCopy(
+        playlistId: string,
+        { section, providerId, categoryId }: NonNullable<LibraryCopy['stalker']>
+    ): Promise<void> {
+        const item = await this.catalog.stalkerItem(
+            playlistId,
+            section,
+            providerId
+        );
+        if (!item) return;
+        const target = buildStalkerDetailNavigationTarget({
+            playlistId,
+            type: section === 'vod' ? 'movie' : 'series',
+            categoryId,
+            item,
+            returnTo: this.router.url,
+        });
+        await this.router.navigate(target.link, {
+            queryParams: libraryStalkerParams(item),
+            state: {
+                ...target.state,
+                [STALKER_RETURN_BY_HISTORY_STATE_KEY]:
+                    stalkerHandoffIdentityOf(item),
+            },
+        });
+    }
+
     private openCopy(card: LibraryCard, copy: LibraryCopy | undefined): void {
         this.page.keepVisit(this.gridElement()?.nativeElement.scrollTop ?? 0);
+        if (copy?.stalker) {
+            void this.openStalkerCopy(copy.playlistId, copy.stalker);
+            return;
+        }
+        // A Stalker card whose copies are gone meanwhile leads nowhere.
+        if (!copy && !card.xtreamId) return;
         void this.router.navigate(
             buildXtreamItemLink({
                 playlistId: copy?.playlistId ?? card.playlistId,

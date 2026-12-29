@@ -138,12 +138,19 @@ export const LAB_REQUIREMENT_CHECKS: Readonly<
         typeof window.electron?.dbLibrary === 'function'
             ? 'ok'
             : 'unavailable',
-    /** A saved Xtream source: the Library reads their saved catalogs. */
-    'xtream-source': () => {
+    /**
+     * A source whose catalog is saved: an Xtream one, or a Stalker one while
+     * the lab that copies those is on. Whether its copy is finished shows on
+     * the Library page.
+     */
+    'library-source': () => {
         const playlists = inject(Store).selectSignal(selectAllPlaylistsMeta);
+        const settings = inject(SettingsStore);
         return () =>
-            (playlists() ?? []).some(
-                (playlist) => !!playlist.serverUrl && !playlist.macAddress
+            (playlists() ?? []).some((playlist) =>
+                playlist.macAddress
+                    ? settings.stalkerCatalogLab()
+                    : !!playlist.serverUrl
             )
                 ? 'ok'
                 : 'missing';

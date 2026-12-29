@@ -376,6 +376,14 @@ describe('workspace-shell-route.utils', () => {
         }
     );
 
+    it('knows a Stalker detail opened from the Library by its item', () => {
+        const url = '/workspace/stalker/pl-2/vod/5?from=library';
+        const detail = parseWorkspaceShellRoute(`${url}&item=7`);
+        expect(detail.isLibraryDetail).toBe(true);
+        expect(detail.contextPanel).toBe('none');
+        expect(parseWorkspaceShellRoute(url).contextPanel).toBe('category');
+    });
+
     it('parses Stalker portal routes and detects context-panel/query-search state', () => {
         expect(parseWorkspaceShellRoute('/workspace/stalker/pl-2/itv')).toEqual(
             expect.objectContaining({

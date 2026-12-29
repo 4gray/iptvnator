@@ -1098,8 +1098,8 @@
                 "STALKER_SOURCE": "Egy Stalker-forrás",
                 "STALKER_SOURCE_HINT": "Adj hozzá egy Stalker-portált, majd indítsd el a másolást a fejlécében lévő szinkronizálás gombbal.",
                 "LIBRARY_RUNTIME_HINT": "A Médiatár az asztali alkalmazás által mentett katalógusokat olvassa.",
-                "LIBRARY_SOURCE": "Xtream-forrás",
-                "LIBRARY_SOURCE_HINT": "Adjon hozzá egy Xtream-forrást, és hagyja betölteni a filmeket és sorozatokat. A Stalker- és M3U-források még nem részei a Médiatárnak."
+                "LIBRARY_SOURCE": "Xtream- vagy Stalker-forrás",
+                "LIBRARY_SOURCE_HINT": "Adjon hozzá egy Xtream-forrást, és hagyja betölteni a filmeket és sorozatokat. Egy Stalker-forrás akkor vesz részt, ha a katalógusa helyben el van mentve (a helyi Stalker-katalógusok kísérlete). Az M3U-források még nem részei a Médiatárnak."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "A műsorújságodban talált mérkőzések csatornákon átívelően csoportosítva: mi megy élőben, mi ismétlés, és hol nézheted meg. Csak a műsorújságból dolgozik, sportszolgáltatás nélkül.",
@@ -1112,7 +1112,7 @@
             "SHOW_DETAILS": "Részletek megjelenítése",
             "HIDE_DETAILS": "Részletek elrejtése",
             "LIBRARY": "Médiatár",
-            "LIBRARY_DESCRIPTION": "Az összes Xtream-forrás filmjei és sorozatai egy katalógusban. Címenként egy kártya, nyelv, műfaj, év és minőség szerinti szűrőkkel, és a forrásokkal, ahol megvan. Indexet épít az alkalmazás adatbázisában, ami lemezterületet foglal.",
+            "LIBRARY_DESCRIPTION": "Az összes Xtream-forrás és a mentett katalógusú Stalker-források filmjei és sorozatai egy katalógusban. Címenként egy kártya, nyelv, műfaj, év és minőség szerinti szűrőkkel, és a forrásokkal, ahol megvan. Indexet épít az alkalmazás adatbázisában, ami lemezterületet foglal.",
             "OPEN_LIBRARY": "Médiatár megnyitása"
         },
         "EXPLORE": {
@@ -3738,7 +3738,7 @@
         "SAVE_FAILED": "A módosítást nem sikerült menteni"
     },
     "LIBRARY": {
-        "LEAD": "Az összes Xtream-forrás filmjei és sorozatai, címenként egy kártya.",
+        "LEAD": "Az összes Xtream-forrás és a mentett katalógusú Stalker-források filmjei és sorozatai, címenként egy kártya.",
         "SUMMARY": "Címek: {{titles}} · Példányok: {{copies}} · Források: {{sources}}",
         "UPDATING": "a források változásainak ellenőrzése",
         "KIND": "Filmek vagy sorozatok",
@@ -3767,7 +3767,7 @@
         "EMPTY": "Nincs találat",
         "EMPTY_DESCRIPTION": "A kiválasztott forrásokban egy cím sem felel meg a szűrőknek.",
         "UNAVAILABLE": "A Médiatárhoz az asztali alkalmazás kell",
-        "NO_SOURCES": "Még nincs Xtream-forrás",
+        "NO_SOURCES": "Még nincs mentett katalógusú forrás",
         "BUILDING": "A médiatár felépítése",
         "BUILDING_PROGRESS": "Beolvasott források: {{done}} / {{all}} · Címek eddig: {{items}}",
         "BUILDING_HINT": "Ez egyszer történik meg. Később csak a megváltozott források olvasódnak be.",

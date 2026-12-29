@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
+    addStalkerPortal,
     addXtreamPortal,
     closeElectronApp,
     expect,
@@ -12,19 +13,29 @@ import {
     waitForXtreamWorkspaceReady,
     xtreamMockServer,
 } from './electron-test-fixtures';
+import {
+    fetchStalkerCategoryFixture,
+    getStalkerTitle,
+} from './portal-mock-fixtures';
 
 // A fictional catalog with generated local artwork.
 const ACCOUNT = { username: 'marketing', password: 'marketing' };
 /** The same mock portal under its second local address: a second source. */
 const SECOND_ADDRESS = xtreamMockServer.replace('localhost', '127.0.0.1');
 
-async function enableLibrary(page: Page) {
+async function enableLibrary(page: Page, withStalker = false) {
     await openSettings(page);
     await openSettingsSection(page, 'labs');
     await setSwitch(
         page.getByTestId('labs-library-toggle').getByRole('switch'),
         true
     );
+    if (withStalker) {
+        await setSwitch(
+            page.getByTestId('labs-stalkerCatalog-toggle').getByRole('switch'),
+            true
+        );
+    }
 }
 
 /**
@@ -173,6 +184,104 @@ test('@library @electron the Library lab shows every source as one catalog', asy
             .click();
         await page.waitForURL(/\/workspace\/xtreams\//);
         await expect(switcher).toContainText('Library One');
+    } finally {
+        await closeElectronApp(app);
+    }
+});
+
+/**
+ * A Stalker portal takes part once its local copy is finished: its titles are
+ * found, and one opens inside the Library, with Back leading to the list.
+ */
+test('@library @stalker @electron the Library lab holds a copied Stalker portal', async ({
+    dataDir,
+    request,
+}) => {
+    test.setTimeout(180_000);
+    await resetMockServers(request, ['xtream', 'stalker']);
+    const { items, categoryId } = await fetchStalkerCategoryFixture(
+        request,
+        'vod'
+    );
+    const app = await launchElectronApp(dataDir);
+    try {
+        const page = app.mainWindow;
+        await addXtreamPortal(page, { ...ACCOUNT, name: 'Library One' });
+        await waitForXtreamWorkspaceReady(page);
+        await addStalkerPortal(page, { name: 'Library Portal' });
+        await page.waitForURL(/\/stalker\/[^/]+\/vod/);
+        const playlistId = /\/stalker\/([^/]+)\//.exec(page.url())?.[1] ?? '';
+        await enableLibrary(page, true);
+
+        const library = page.getByTestId('library-page');
+        const sources = library.getByTestId('library-sources');
+        await page.getByTestId('labs-library-open').click();
+        await expect(sources).toContainText('Sources: 1 of 1');
+
+        // What a finished sync stores; the crawl itself is slow on purpose.
+        await page.evaluate(
+            ([id, rows]) =>
+                window.electron.dbSaveStalkerCatalogPage(id, {
+                    type: 'vod',
+                    status: 'complete',
+                    run: 1,
+                    nextPage: 1,
+                    total: rows.length,
+                    items: rows,
+                }),
+            [
+                playlistId,
+                items.map((item) => ({
+                    providerId: String(item.id),
+                    title: getStalkerTitle(item),
+                    categoryId,
+                    added: null,
+                    payload: { ...item, category_id: categoryId },
+                })),
+            ] as const
+        );
+        await library.getByRole('button', { name: /Check sources/ }).click();
+        await expect(sources).toContainText('Sources: 2 of 2');
+
+        // Only the portal's titles are left once the other source is out.
+        const cards = library.locator('app-grid-list mat-card');
+        await sources.click();
+        await page
+            .getByRole('menuitemcheckbox', { name: 'Library One' })
+            .click();
+        await page.keyboard.press('Escape');
+        await expect(cards).toHaveCount(
+            new Set(items.map(getStalkerTitle)).size
+        );
+        const title = getStalkerTitle(items[1]);
+        const searchBox = page.locator('#workspace-shell-search-input');
+        await searchBox.fill(title);
+        await expect(cards).toHaveCount(1);
+        await page.screenshot({
+            path: test.info().outputPath('library-stalker.png'),
+        });
+        await cards.first().click();
+
+        await page.waitForURL(
+            /\/workspace\/stalker\/[^/]+\/vod\/.*from=library/
+        );
+        await expect(
+            page.getByRole('heading', { name: title, exact: true })
+        ).toBeVisible();
+        await expect(page.locator('app-workspace-context-panel')).toHaveCount(
+            0
+        );
+        await expect(
+            page.getByTestId('playlist-switcher-trigger')
+        ).toContainText('All sources together');
+        await page.screenshot({
+            animations: 'disabled',
+            path: test.info().outputPath('library-stalker-detail.png'),
+        });
+        await page.getByTestId('workspace-header-back').click();
+        await expect(library).toBeVisible();
+        await expect(searchBox).toHaveValue(title);
+        await expect(cards).toHaveCount(1);
     } finally {
         await closeElectronApp(app);
     }

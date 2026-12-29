@@ -1,6 +1,8 @@
+import type { StalkerCatalogType } from './stalker-catalog.interface';
+
 /**
- * Contract of the Library lab: one catalog over every saved Xtream source,
- * one card per title. The database worker answers these from the derived
+ * Contract of the Library lab: one catalog over every saved Xtream source
+ * and every finished local copy of a Stalker one, one card per title. The database worker answers these from the derived
  * `library_items` index (see `library-index.schema.ts` in the Electron
  * backend); the index can be dropped and rebuilt at any time.
  */
@@ -24,6 +26,12 @@ export interface LibraryFilter {
     readonly yearTo?: number | null;
     /** Sources the viewer took out of the library. */
     readonly excludedPlaylistIds?: readonly string[];
+    /** Withheld by the parental lock; the database knows Xtream locks only. */
+    readonly lockedStalkerCategories?: readonly {
+        readonly playlistId: string;
+        readonly type: StalkerCatalogType;
+        readonly categoryId: string;
+    }[];
 }
 
 export interface LibraryCard {
@@ -33,6 +41,8 @@ export interface LibraryCard {
     readonly title: string;
     readonly year: number | null;
     readonly posterUrl: string | null;
+    /** The Stalker source a relative `posterUrl` belongs to. */
+    readonly posterPlaylistId?: string;
     readonly rating: number | null;
     /** Languages of the copies inside the filter, most copies first. */
     readonly languages: readonly string[];
@@ -76,6 +86,12 @@ export interface LibraryCopy {
     readonly language: string | null;
     readonly subtitles: string | null;
     readonly quality: LibraryQuality | null;
+    /** Set for a copy in a Stalker source, whose numeric ids above are 0. */
+    readonly stalker?: {
+        readonly section: StalkerCatalogType;
+        readonly providerId: string;
+        readonly categoryId: string | null;
+    };
 }
 
 export interface LibrarySyncStatus {
@@ -87,6 +103,8 @@ export interface LibrarySyncStatus {
     readonly cursor: number;
     readonly sources: number;
     readonly checkedSources: number;
+    /** Stalker sources with a finished local copy. */
+    readonly stalkerPlaylistIds: readonly string[];
     readonly items: number;
 }
 
@@ -115,6 +133,23 @@ export type LibraryRequest =
  */
 export const LIBRARY_ORIGIN_PARAMS = { from: 'library' } as const;
 
+/** A Stalker detail has no route of its own: `item` says one is open. */
+export function libraryStalkerParams(item: {
+    readonly id?: unknown;
+    readonly stream_id?: unknown;
+}) {
+    return {
+        ...LIBRARY_ORIGIN_PARAMS,
+        item: String(item.id ?? item.stream_id ?? ''),
+    };
+}
+
 export function isLibraryOrigin(from: string | null | undefined): boolean {
     return from === LIBRARY_ORIGIN_PARAMS.from;
+}
+
+/** The same for a router URL, whatever its other parts. */
+export function isLibraryOriginUrl(url: string): boolean {
+    const query = url.split('#')[0].split('?')[1];
+    return isLibraryOrigin(new URLSearchParams(query).get('from'));
 }

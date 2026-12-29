@@ -1098,8 +1098,8 @@
                 "STALKER_SOURCE": "Eine Stalker-Quelle",
                 "STALKER_SOURCE_HINT": "Füge ein Stalker-Portal hinzu und starte die Kopie dann mit der Synchronisierungsschaltfläche in seiner Kopfzeile.",
                 "LIBRARY_RUNTIME_HINT": "Die Mediathek liest die Kataloge, die die Desktop-App gespeichert hat.",
-                "LIBRARY_SOURCE": "Xtream-Quelle",
-                "LIBRARY_SOURCE_HINT": "Füge eine Xtream-Quelle hinzu und lass sie ihre Filme und Serien laden. Stalker- und M3U-Quellen gehören noch nicht zur Mediathek."
+                "LIBRARY_SOURCE": "Xtream- oder Stalker-Quelle",
+                "LIBRARY_SOURCE_HINT": "Füge eine Xtream-Quelle hinzu und lass sie ihre Filme und Serien laden. Eine Stalker-Quelle gehört dazu, sobald ihr Katalog lokal gespeichert ist (Experiment für lokale Stalker-Kataloge). M3U-Quellen gehören noch nicht zur Mediathek."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Spiele aus deinem TV-Programm, über alle Sender gebündelt: was live läuft, was eine Wiederholung ist und wo du es sehen kannst. Arbeitet nur mit dem TV-Programm, ohne Sportdienst.",
@@ -1112,7 +1112,7 @@
             "SHOW_DETAILS": "Details anzeigen",
             "HIDE_DETAILS": "Details ausblenden",
             "LIBRARY": "Mediathek",
-            "LIBRARY_DESCRIPTION": "Filme und Serien all deiner Xtream-Quellen als ein Katalog. Eine Karte pro Titel, mit Filtern nach Sprache, Genre, Jahr und Qualität und den Quellen, die ihn haben. Legt einen Index in der App-Datenbank an, der zusätzlichen Speicherplatz belegt.",
+            "LIBRARY_DESCRIPTION": "Filme und Serien all deiner Xtream-Quellen und der Stalker-Quellen mit gespeichertem Katalog als ein Katalog. Eine Karte pro Titel, mit Filtern nach Sprache, Genre, Jahr und Qualität und den Quellen, die ihn haben. Legt einen Index in der App-Datenbank an, der zusätzlichen Speicherplatz belegt.",
             "OPEN_LIBRARY": "Mediathek öffnen"
         },
         "EXPLORE": {
@@ -3738,7 +3738,7 @@
         "SAVE_FAILED": "Die Änderung konnte nicht gespeichert werden"
     },
     "LIBRARY": {
-        "LEAD": "Filme und Serien all deiner Xtream-Quellen, eine Karte pro Titel.",
+        "LEAD": "Filme und Serien all deiner Xtream-Quellen und der Stalker-Quellen mit gespeichertem Katalog, eine Karte pro Titel.",
         "SUMMARY": "Titel: {{titles}} · Kopien: {{copies}} · Quellen: {{sources}}",
         "UPDATING": "Quellen werden auf Änderungen geprüft",
         "KIND": "Filme oder Serien",
@@ -3767,7 +3767,7 @@
         "EMPTY": "Nichts passt",
         "EMPTY_DESCRIPTION": "Kein Titel in den gewählten Quellen passt zu diesen Filtern.",
         "UNAVAILABLE": "Die Mediathek braucht die Desktop-App",
-        "NO_SOURCES": "Noch keine Xtream-Quelle",
+        "NO_SOURCES": "Noch keine Quelle mit gespeichertem Katalog",
         "BUILDING": "Deine Mediathek wird aufgebaut",
         "BUILDING_PROGRESS": "Gelesene Quellen: {{done}} von {{all}} · Titel bisher: {{items}}",
         "BUILDING_HINT": "Das passiert einmal. Später werden nur geänderte Quellen gelesen.",

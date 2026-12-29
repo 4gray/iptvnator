@@ -1098,8 +1098,8 @@
                 "STALKER_SOURCE": "Una fuente Stalker",
                 "STALKER_SOURCE_HINT": "Añade un portal Stalker y luego inicia la copia con el botón de sincronización de su cabecera.",
                 "LIBRARY_RUNTIME_HINT": "La Biblioteca lee los catálogos guardados por la aplicación de escritorio.",
-                "LIBRARY_SOURCE": "Fuente Xtream",
-                "LIBRARY_SOURCE_HINT": "Añade una fuente Xtream y deja que cargue sus películas y series. Las fuentes Stalker y M3U aún no forman parte de la Biblioteca."
+                "LIBRARY_SOURCE": "Fuente Xtream o Stalker",
+                "LIBRARY_SOURCE_HINT": "Añade una fuente Xtream y deja que cargue sus películas y series. Una fuente Stalker participa cuando su catálogo está guardado localmente (el experimento de catálogos Stalker locales). Las fuentes M3U aún no forman parte de la Biblioteca."
             },
             "SPORTS": "Deportes",
             "SPORTS_DESCRIPTION": "Partidos encontrados en tu guía de TV, agrupados por canales: qué va en directo, qué es una repetición y dónde puedes verlo. Funciona solo con la guía, sin ningún servicio deportivo.",
@@ -1112,7 +1112,7 @@
             "SHOW_DETAILS": "Mostrar detalles",
             "HIDE_DETAILS": "Ocultar detalles",
             "LIBRARY": "Biblioteca",
-            "LIBRARY_DESCRIPTION": "Las películas y series de todas tus fuentes Xtream en un solo catálogo. Una tarjeta por título, con filtros por idioma, género, año y calidad, y las fuentes que lo tienen. Crea un índice en la base de datos de la aplicación, que ocupa espacio en disco.",
+            "LIBRARY_DESCRIPTION": "Las películas y series de todas tus fuentes Xtream y de las fuentes Stalker con catálogo guardado en un solo catálogo. Una tarjeta por título, con filtros por idioma, género, año y calidad, y las fuentes que lo tienen. Crea un índice en la base de datos de la aplicación, que ocupa espacio en disco.",
             "OPEN_LIBRARY": "Abrir Biblioteca"
         },
         "EXPLORE": {
@@ -3738,7 +3738,7 @@
         "SAVE_FAILED": "No se pudo guardar el cambio"
     },
     "LIBRARY": {
-        "LEAD": "Las películas y series de todas tus fuentes Xtream, una tarjeta por título.",
+        "LEAD": "Las películas y series de todas tus fuentes Xtream y de las fuentes Stalker con catálogo guardado, una tarjeta por título.",
         "SUMMARY": "Títulos: {{titles}} · Copias: {{copies}} · Fuentes: {{sources}}",
         "UPDATING": "buscando cambios en las fuentes",
         "KIND": "Películas o series",
@@ -3767,7 +3767,7 @@
         "EMPTY": "Nada coincide",
         "EMPTY_DESCRIPTION": "Ningún título de las fuentes elegidas coincide con estos filtros.",
         "UNAVAILABLE": "La Biblioteca necesita la aplicación de escritorio",
-        "NO_SOURCES": "Aún no hay fuente Xtream",
+        "NO_SOURCES": "Aún no hay ninguna fuente con catálogo guardado",
         "BUILDING": "Creando tu biblioteca",
         "BUILDING_PROGRESS": "Fuentes leídas: {{done}} de {{all}} · Títulos hasta ahora: {{items}}",
         "BUILDING_HINT": "Esto ocurre una sola vez. Después solo se leen las fuentes que cambiaron.",

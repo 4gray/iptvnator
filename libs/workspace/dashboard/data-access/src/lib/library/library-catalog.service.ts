@@ -8,6 +8,7 @@ import type {
     LibraryRequest,
     LibrarySort,
     LibrarySyncStatus,
+    StalkerCatalogType,
 } from '@iptvnator/shared/interfaces';
 
 /** Cards asked for at a time: a few screens of posters. */
@@ -34,7 +35,7 @@ export interface LibraryVisit {
 
 /**
  * The Library lab's link to the desktop database: it keeps the derived index
- * in step with the saved Xtream catalogs, a short step at a time, and reads
+ * in step with the saved catalogs, a short step at a time, and reads
  * pages, counts and copies from it.
  */
 @Injectable({ providedIn: 'root' })
@@ -105,6 +106,20 @@ export class LibraryCatalogService {
 
     copies(key: string, filter: LibraryFilter): Promise<LibraryCopy[]> {
         return this.ask<LibraryCopy[]>({ action: 'copies', key, filter });
+    }
+
+    /** The saved portal row of a Stalker copy, as its detail page needs it. */
+    async stalkerItem(
+        playlistId: string,
+        section: StalkerCatalogType,
+        providerId: string
+    ): Promise<Record<string, unknown> | null> {
+        const item = await window.electron.dbGetStalkerCatalogItem(
+            playlistId,
+            section,
+            providerId
+        );
+        return item as Record<string, unknown> | null;
     }
 
     /** Removes the index; the next visit builds it again. */

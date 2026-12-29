@@ -4,12 +4,14 @@ import type {
     LibraryFacetCount,
     LibraryFacets,
     LibraryFilter,
+    StalkerCatalogType,
 } from '@iptvnator/shared/interfaces';
 import { CATALOG_GENRE_KEYS } from '@iptvnator/shared/interfaces/catalog-genres';
 import {
     LIBRARY_QUALITIES,
     libraryPredicate,
     libraryVisibilityState,
+    STALKER_ITEM_JOIN,
 } from './library-index.predicate';
 import {
     libraryIndexExists,
@@ -78,7 +80,12 @@ export function getLibraryFacets(
     }
     return remember(
         sqlite,
-        ['facets', filter.kind, filter.excludedPlaylistIds ?? []],
+        [
+            'facets',
+            filter.kind,
+            filter.excludedPlaylistIds ?? [],
+            filter.lockedStalkerCategories ?? [],
+        ],
         () => readLibraryFacets(sqlite, filter)
     );
 }
@@ -155,24 +162,44 @@ export function getLibraryCopies(
     const rows = sqlite
         .prepare(
             `SELECT s.playlist_id AS playlistId, p.name AS playlistName,
-                    i.xtream_id AS xtreamId, cat.xtream_id AS categoryId,
-                    coalesce(c.title, i.title) AS rawTitle,
+                    i.xtream_id AS xtreamId,
+                    coalesce(cat.xtream_id, 0) AS categoryId,
+                    coalesce(c.title, si.title, i.title) AS rawTitle,
+                    lc.type AS section, lc.category_id AS stalkerCategoryId,
+                    i.provider_id AS providerId,
                     i.lang AS language, i.sub AS subtitles, i.quality AS rank
              FROM library_items i INDEXED BY ix_library_key
-             JOIN library_sources s ON s.no = i.src
+             ${STALKER_ITEM_JOIN.split('$').join('i')}
              JOIN playlists p ON p.id = s.playlist_id
-             JOIN categories cat ON cat.id = i.category_id
+             LEFT JOIN categories cat ON cat.id = i.category_id
              LEFT JOIN content c ON c.id = i.content_id
              WHERE i.key = ? AND ${scope.sql('i')}
              ORDER BY i.quality DESC, i.added DESC LIMIT 500`
         )
-        .all(id, ...scope.params) as (Omit<LibraryCopy, 'quality'> & {
+        .all(id, ...scope.params) as (Omit<
+        LibraryCopy,
+        'quality' | 'stalker'
+    > & {
         rank: number;
+        section: StalkerCatalogType | null;
+        stalkerCategoryId: string | null;
+        providerId: string | null;
     })[];
-    return rows.map(({ rank, ...copy }) => ({
-        ...copy,
-        quality: LIBRARY_QUALITIES[rank] ?? null,
-    }));
+    return rows.map(
+        ({ rank, section, stalkerCategoryId, providerId, ...copy }) => ({
+            ...copy,
+            quality: LIBRARY_QUALITIES[rank] ?? null,
+            ...(section && providerId
+                ? {
+                      stalker: {
+                          section,
+                          providerId,
+                          categoryId: stalkerCategoryId || null,
+                      },
+                  }
+                : {}),
+        })
+    );
 }
 
 const unions = new WeakSet<BetterSqlite3.Database>();
