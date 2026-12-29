@@ -145,4 +145,75 @@ describe('LibraryPageState', () => {
         expect(page.returnTo()).toBeNull();
         expect(catalog.page).toHaveBeenCalledTimes(1);
     });
+
+    it('remembers the choices made on the page', async () => {
+        playlists.set([
+            { _id: 'one', title: 'One', serverUrl: 'http://one.example' },
+            { _id: 'two', title: 'Two', serverUrl: 'http://two.example' },
+        ]);
+        const page = await open();
+
+        page.toggleLanguage('de');
+        page.toggleLanguage('en');
+        page.toggleLanguage('de');
+        expect(page.preferences().languages).toEqual(['en']);
+        expect(page.filtered()).toBe(true);
+
+        page.toggleSource(page.sources()[0]);
+        expect(page.filter().excludedPlaylistIds).toEqual(['one']);
+        page.setAllSources(false);
+        expect(page.filter().excludedPlaylistIds).toEqual(['one', 'two']);
+        page.setAllSources(true);
+        expect(page.filter().excludedPlaylistIds).toEqual([]);
+
+        page.genre.set('drama');
+        page.clearFilters();
+        expect(page.genre()).toBeNull();
+        expect(page.filtered()).toBe(false);
+        expect(
+            JSON.parse(localStorage.getItem('iptvnator.library') ?? '{}')
+                .languages
+        ).toEqual([]);
+        expect(page.matches('movie')).toBeNull();
+    });
+
+    it('appends the next page and stops at the last one', async () => {
+        const page = await open();
+        catalog.page.mockResolvedValueOnce({
+            items: [{ ...CARD, key: '2' }],
+            cursor: null,
+        });
+
+        await page.loadMore();
+
+        expect(page.cards()).toHaveLength(2);
+        expect(page.hasMore()).toBe(false);
+        expect(catalog.page).toHaveBeenLastCalledWith(
+            page.filter(),
+            'new',
+            'c'
+        );
+        await page.loadMore();
+        expect(catalog.page).toHaveBeenCalledTimes(2);
+    });
+
+    it('marks a next page that failed and keeps the cards', async () => {
+        const page = await open();
+        catalog.page.mockRejectedValueOnce(new Error('worker gone'));
+
+        await page.loadMore();
+
+        expect(page.appendError()).toBe(true);
+        expect(page.appending()).toBe(false);
+        expect(page.cards()).toEqual([CARD]);
+    });
+
+    it('shows an empty list when the first read fails', async () => {
+        catalog.page.mockRejectedValue(new Error('worker gone'));
+        const page = await open();
+
+        expect(page.cards()).toEqual([]);
+        expect(page.loading()).toBe(false);
+        expect(page.hasMore()).toBe(false);
+    });
 });
