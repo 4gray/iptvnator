@@ -1,0 +1,304 @@
+import type BetterSqlite3 from 'better-sqlite3';
+import { normalizeTitleKeys } from '@iptvnator/shared/interfaces';
+import type { LibrarySyncStatus } from '@iptvnator/shared/interfaces';
+import { catalogGenreMask } from '@iptvnator/shared/interfaces/catalog-genres';
+import {
+    createCatalogLabelReader,
+    type CatalogLabelReader,
+} from '@iptvnator/shared/interfaces/catalog-labels';
+import {
+    beginLibraryBulkBuild,
+    ensureLibraryIndex,
+    finishLibraryBulkBuildStep,
+    isLibraryBulkBuild,
+    LIBRARY_INDEX_VERSION,
+    libraryIndexChanged,
+} from './library-index.schema';
+
+/**
+ * Brings the Library index in step with the saved Xtream catalogs, one short
+ * transaction per call so the worker keeps answering in between.
+ *
+ * A source is read again when its stamp changed: row and category counts
+ * and a few sums that move when titles, dates or genres do. The label
+ * reader learns a source's own tags from all of its rows, so a source is
+ * always rebuilt whole. Sources that left the app are removed first.
+ */
+const BATCH_ROWS = 5_000;
+const QUALITY_RANK = { SD: 1, HD: 2, FHD: 3, '4K': 4 } as const;
+const TRAILING_YEAR = /\s*[([]?\s*(?:19|20)\d{2}\s*[)\]]?\s*$/;
+
+interface SourceRow {
+    readonly id: number;
+    readonly title: string;
+    readonly categoryId: number;
+    readonly type: string;
+    readonly xtreamId: number;
+    readonly rating: string | null;
+    readonly added: number;
+    readonly releaseYear: number | null;
+    readonly genre: string | null;
+}
+
+interface CurrentBuild {
+    readonly src: number;
+    readonly stamp: string;
+    readonly rows: readonly SourceRow[];
+    readonly reader: CatalogLabelReader;
+    offset: number;
+}
+
+/** 52 bits of two FNV-1a passes: exact in a JS number and in SQLite. */
+export function libraryKey(kind: number, base: string, year: number): number {
+    const text = `${kind}|${base}|${year}`;
+    let low = 0x811c9dc5;
+    let high = 0x01000193;
+    for (let i = 0; i < text.length; i++) {
+        const code = text.charCodeAt(i);
+        low = Math.imul(low ^ code, 0x01000193);
+        high = Math.imul(high ^ code, 0x85ebca6b) ^ (high >>> 13);
+    }
+    return ((high >>> 12) & 0xfffff) * 0x100000000 + (low >>> 0);
+}
+
+function displayTitle(cleaned: string, raw: string): string {
+    const title = cleaned.replace(TRAILING_YEAR, '').trim();
+    return title || cleaned.trim() || raw;
+}
+
+export class LibraryIndexBuilder {
+    private current: CurrentBuild | null = null;
+
+    constructor(private readonly batchRows = BATCH_ROWS) {}
+
+    /** One unit of work; `cursor` is the position the last call returned. */
+    step(sqlite: BetterSqlite3.Database, cursor = 0): LibrarySyncStatus {
+        ensureLibraryIndex(sqlite);
+        if (this.current) {
+            this.writeBatch(sqlite, this.current);
+            return this.status(sqlite, cursor, false);
+        }
+        if (this.removeLeftSource(sqlite)) {
+            return this.status(sqlite, cursor, false);
+        }
+        const playlists = sqlite
+            .prepare(
+                `SELECT id FROM playlists WHERE type = 'xtream' ORDER BY id`
+            )
+            .all() as { id: string }[];
+        for (let at = cursor; at < playlists.length; at++) {
+            if (this.start(sqlite, playlists[at].id)) {
+                return this.status(sqlite, at, false, playlists.length);
+            }
+        }
+        const done =
+            !isLibraryBulkBuild(sqlite) || finishLibraryBulkBuildStep(sqlite);
+        return this.status(sqlite, playlists.length, done, playlists.length);
+    }
+
+    private status(
+        sqlite: BetterSqlite3.Database,
+        cursor: number,
+        done: boolean,
+        sources?: number
+    ): LibrarySyncStatus {
+        const count = (sql: string) =>
+            (sqlite.prepare(sql).get() as { n: number }).n;
+        return {
+            done,
+            ready: !isLibraryBulkBuild(sqlite),
+            cursor,
+            sources:
+                sources ??
+                count(`SELECT count(*) n FROM playlists WHERE type = 'xtream'`),
+            checkedSources: cursor,
+            // Counting every row on every step would cost more than the step.
+            items: count(
+                done
+                    ? 'SELECT count(*) n FROM library_items'
+                    : 'SELECT coalesce(max(id), 0) n FROM library_items'
+            ),
+        };
+    }
+
+    private removeLeftSource(sqlite: BetterSqlite3.Database): boolean {
+        const left = sqlite
+            .prepare(
+                `SELECT s.no FROM library_sources s
+                 WHERE NOT EXISTS (SELECT 1 FROM playlists p
+                                   WHERE p.id = s.playlist_id AND p.type = 'xtream')
+                 LIMIT 1`
+            )
+            .get() as { no: number } | undefined;
+        if (!left) return false;
+        sqlite.transaction(() => {
+            sqlite
+                .prepare('DELETE FROM library_items WHERE src = ?')
+                .run(left.no);
+            sqlite
+                .prepare('DELETE FROM library_sources WHERE no = ?')
+                .run(left.no);
+        })();
+        libraryIndexChanged();
+        return true;
+    }
+
+    /** Claims a source whose catalog changed; false when it is current. */
+    private start(sqlite: BetterSqlite3.Database, playlistId: string): boolean {
+        const stamp = sourceStamp(sqlite, playlistId);
+        const known = sqlite
+            .prepare(
+                'SELECT no, stamp FROM library_sources WHERE playlist_id = ?'
+            )
+            .get(playlistId) as { no: number; stamp: string } | undefined;
+        if (known?.stamp === stamp) return false;
+
+        const categories = new Map<number, string>();
+        const named = sqlite
+            .prepare(
+                `SELECT id, name FROM categories
+                 WHERE playlist_id = ? AND type IN ('movies', 'series')`
+            )
+            .all(playlistId) as { id: number; name: string }[];
+        named.forEach((category) => categories.set(category.id, category.name));
+        const rows = sqlite
+            .prepare(
+                `SELECT c.id, c.title, c.category_id AS categoryId, c.type,
+                        c.xtream_id AS xtreamId, c.rating,
+                        coalesce(c.catalog_added,
+                                 CAST(c.added AS INTEGER) * 1000, 0) AS added,
+                        c.release_year AS releaseYear, c.genre
+                 FROM categories cat CROSS JOIN content c
+                 WHERE cat.playlist_id = ? AND c.category_id = cat.id
+                   AND c.type IN ('movie', 'series')`
+            )
+            .all(playlistId) as SourceRow[];
+
+        const empty =
+            sqlite.prepare('SELECT 1 FROM library_items LIMIT 1').get() ===
+            undefined;
+        if (empty && rows.length > 0 && !isLibraryBulkBuild(sqlite)) {
+            beginLibraryBulkBuild(sqlite);
+        }
+        const src = sqlite.transaction(() => {
+            let no = known?.no;
+            if (no === undefined) {
+                no = Number(
+                    sqlite
+                        .prepare(
+                            'INSERT INTO library_sources (playlist_id) VALUES (?)'
+                        )
+                        .run(playlistId).lastInsertRowid
+                );
+            } else {
+                // Empty stamp: a build the app's exit interrupts starts over.
+                sqlite
+                    .prepare(
+                        `UPDATE library_sources SET stamp = '' WHERE no = ?`
+                    )
+                    .run(no);
+                sqlite
+                    .prepare('DELETE FROM library_items WHERE src = ?')
+                    .run(no);
+            }
+            return no;
+        })();
+        this.current = {
+            src,
+            stamp,
+            rows,
+            reader: createCatalogLabelReader(categories, rows),
+            offset: 0,
+        };
+        return true;
+    }
+
+    private writeBatch(
+        sqlite: BetterSqlite3.Database,
+        build: CurrentBuild
+    ): void {
+        const insert = sqlite.prepare(
+            `INSERT INTO library_items
+                (src, kind, content_id, xtream_id, category_id, title, key,
+                 year, lang, sub, quality, genres, added, rating)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        );
+        const end = Math.min(build.offset + this.batchRows, build.rows.length);
+        sqlite.transaction(() => {
+            for (let i = build.offset; i < end; i++) {
+                const row = build.rows[i];
+                const labels = build.reader.read(row.title, row.categoryId);
+                const keys = normalizeTitleKeys(labels.title);
+                const year =
+                    row.releaseYear || labels.year || keys.trailingYear || 0;
+                const kind = row.type === 'series' ? 1 : 0;
+                insert.run(
+                    build.src,
+                    kind,
+                    row.id,
+                    row.xtreamId,
+                    row.categoryId,
+                    displayTitle(labels.title, row.title),
+                    libraryKey(
+                        kind,
+                        keys.base || row.title.toLowerCase(),
+                        year
+                    ),
+                    year,
+                    labels.language,
+                    labels.subtitles,
+                    labels.quality ? QUALITY_RANK[labels.quality] : 0,
+                    row.genre ? catalogGenreMask(row.genre) : 0,
+                    Number(row.added) || 0,
+                    Number.parseFloat(row.rating ?? '') || 0
+                );
+            }
+            if (end >= build.rows.length) {
+                sqlite
+                    .prepare(
+                        'UPDATE library_sources SET stamp = ? WHERE no = ?'
+                    )
+                    .run(build.stamp, build.src);
+            }
+        })();
+        libraryIndexChanged();
+        build.offset = end;
+        if (end >= build.rows.length) this.current = null;
+    }
+}
+
+function sourceStamp(
+    sqlite: BetterSqlite3.Database,
+    playlistId: string
+): string {
+    const content = sqlite
+        .prepare(
+            `SELECT count(*) AS n, coalesce(max(c.id), 0) AS top,
+                    total(length(c.title)) AS titles,
+                    total(coalesce(c.catalog_added, CAST(c.added AS INTEGER), 0)) AS dates,
+                    total(length(c.genre)) AS genres,
+                    total(c.release_year) AS years
+             FROM categories cat CROSS JOIN content c
+             WHERE cat.playlist_id = ? AND c.category_id = cat.id
+               AND c.type IN ('movie', 'series')`
+        )
+        .get(playlistId) as Record<string, number>;
+    const categories = sqlite
+        .prepare(
+            `SELECT count(*) AS n, total(length(name)) AS names
+             FROM categories
+             WHERE playlist_id = ? AND type IN ('movies', 'series')`
+        )
+        .get(playlistId) as Record<string, number>;
+    return [
+        LIBRARY_INDEX_VERSION,
+        content.n,
+        content.top,
+        content.titles,
+        content.dates,
+        content.genres,
+        content.years,
+        categories.n,
+        categories.names,
+    ].join(':');
+}

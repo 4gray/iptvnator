@@ -380,6 +380,12 @@
             "@iptvnator/shared/interfaces": [
                 "libs/shared/interfaces/src/index.ts"
             ],
+            "@iptvnator/shared/interfaces/catalog-genres": [
+                "libs/shared/interfaces/src/lib/catalog-genres/catalog-genres.ts"
+            ],
+            "@iptvnator/shared/interfaces/catalog-labels": [
+                "libs/shared/interfaces/src/lib/catalog-labels/index.ts"
+            ],
             "@iptvnator/shared/interfaces/stalker-session": [
                 "libs/shared/interfaces/src/lib/stalker-session-fingerprint.util.ts"
             ],

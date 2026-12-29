@@ -7,6 +7,7 @@ import type {
     M3uFavoriteState,
 } from './m3u-favorite-mutation';
 import type { M3uHistoryState } from './m3u-history-mutation';
+import type { LibraryRequest } from './library-catalog.interface';
 import type { M3uRecentlyViewedItem } from './playlist-recently-viewed.interface';
 import type {
     HostedServerCommand,
@@ -1378,6 +1379,8 @@ export interface ElectronBridgeApi {
         type: 'movie' | 'series',
         limit: number
     ) => Promise<ElectronBridgeXtreamContent[]>;
+    /** The Library lab: see `library-catalog.interface.ts`. */
+    dbLibrary: (request: LibraryRequest) => Promise<unknown>;
     dbSaveContent: (
         playlistId: string,
         streams: ElectronBridgeXtreamContentStream[],
