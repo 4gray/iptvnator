@@ -230,9 +230,30 @@ describe('collection playlist-scope empty state', () => {
         ]);
         await render();
         expect(fixture.componentInstance.scope()).toBe('playlist');
+        window.history.replaceState({}, document.title);
         fixture.componentRef.setInput('playlistId', 'empty');
         await render();
         expect(fixture.componentInstance.scope()).toBe('all');
+    });
+
+    it('restores a manual choice after visiting a populated source and going back', async () => {
+        await render();
+        await returnToSource();
+        const saved = window.history.state;
+        expect(saved[COLLECTION_VIEW_STATE_KEY].scope).toBe('playlist');
+        window.history.replaceState({}, document.title);
+        favoritesData.getFavorites.mockResolvedValueOnce([
+            { uid: 'local', playlistId: 'other', contentType: 'live' },
+        ]);
+        fixture.componentRef.setInput('playlistId', 'other');
+        await render();
+        expect(fixture.componentInstance.allItems()).toHaveLength(1);
+        window.history.replaceState(saved, document.title);
+        fixture.componentInstance.restoreFromHistory();
+        fixture.componentRef.setInput('playlistId', 'playlist-1');
+        await render();
+        expect(fixture.componentInstance.scope()).toBe('playlist');
+        expect(fixture.componentInstance.otherFavorites()).toBe(true);
     });
 
     it('stays local when favorites appear elsewhere after opening an empty source', async () => {

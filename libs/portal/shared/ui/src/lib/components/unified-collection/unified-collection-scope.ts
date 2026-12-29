@@ -5,13 +5,13 @@ import {
     inject,
     linkedSignal,
     Signal,
-    untracked,
     WritableSignal,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import {
     CollectionScope,
     focusIfFocusLost,
+    getCollectionViewState,
     queryParamSignal,
     routeParamSignal,
 } from '@iptvnator/portal/shared/util';
@@ -62,14 +62,14 @@ export function createCollectionScopeState(options: {
     const switchable = computed(() => settings.collectionScope?.() !== 'all');
     const showToggle = computed(() => Boolean(options.playlistId()));
 
-    // History sync writes the active scope back on first render. Only the
-    // state we arrived with should override the default for this visit.
+    // On in-place navigation the history signal may still describe the
+    // previous playlist. Read the incoming entry before history sync writes.
     const pendingDefault = linkedSignal<string | undefined, boolean>({
         source: options.playlistId,
-        computation: (id, previous) =>
+        computation: (id) =>
             !!id &&
-            !untracked(queryScope) &&
-            (!!previous || !untracked(options.historyScope)),
+            !queryScope() &&
+            !getCollectionViewState(window.history.state)?.scope,
     });
 
     const scope = linkedSignal<CollectionScope>(() => {
