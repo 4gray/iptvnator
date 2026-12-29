@@ -176,10 +176,10 @@ export function useCategorySelection(
                 snapshots: { ...shown.snapshots, [section]: next },
             });
             return true;
-        } catch {
+        } catch (error) {
             if (owned()) {
                 setState({
-                    ...shown,
+                    ...blockedState(shown, source, error),
                     error: 'Category changes were not confirmed. Refresh and review before retrying.',
                 });
                 reload();

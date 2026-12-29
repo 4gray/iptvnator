@@ -24,7 +24,7 @@ type RefreshMode =
 function categoryRefreshFetch(
     getMode: () => RefreshMode,
     getScope: () => PersonalScope,
-    onPatch: () => void
+    onPatch: () => Response | void
 ): typeof fetch {
     return async (input, init) => {
         const mode = getMode();
@@ -57,7 +57,10 @@ function categoryRefreshFetch(
                 { headers: { ETag: '"source"' } }
             );
         assert.ok(url.pathname.endsWith('/category-selection'));
-        if (init?.method === 'PATCH') onPatch();
+        if (init?.method === 'PATCH') {
+            const response = onPatch();
+            if (response) return response;
+        }
         const section = url.searchParams.get('section')!;
         if (mode === 'partial' && section === 'movie')
             return new Response('', { status: 503 });
@@ -96,6 +99,7 @@ test('verified category selections survive transient reads only; scope, conflict
     });
     let mode: RefreshMode = 'ok';
     let patches = 0,
+        saveFailure = 0,
         scope: PersonalScope = 'shared',
         key = 'connection',
         owned = true;
@@ -106,6 +110,10 @@ test('verified category selections survive transient reads only; scope, conflict
         () => scope,
         () => {
             patches++;
+            if (saveFailure) {
+                mode = 'offline';
+                return new Response('', { status: saveFailure });
+            }
         }
     );
     function View() {
@@ -149,6 +157,24 @@ test('verified category selections survive transient reads only; scope, conflict
                 false
             );
             assert.equal(patches, 0);
+            mode = 'ok';
+            await refresh();
+            assert.equal(current.status, 'ready');
+        }
+        // A failed refresh after a PATCH refusal must not restore invalid preferences.
+        for (const status of [403, 409, 412, 503]) {
+            saveFailure = status;
+            const before = patches;
+            await act(async () => {
+                const saved = await current.save('movie', [
+                    { categoryId: 'hidden', enabled: true },
+                ]);
+                assert.equal(saved, false);
+            });
+            await flush();
+            assert.equal(patches, before + 1);
+            assert.equal(current.status, status === 503 ? 'stale' : 'blocked');
+            assert.equal(current.ready, status === 503);
             mode = 'ok';
             await refresh();
             assert.equal(current.status, 'ready');
