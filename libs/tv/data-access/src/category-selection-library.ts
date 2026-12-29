@@ -117,6 +117,9 @@ export class CategorySelectionLibrary extends ServerCatalogueLibrary {
         signal: AbortSignal,
         defaultEnabled?: boolean
     ) {
+        // A draft may outlive the server or capability checked when it opened.
+        if (!(await this.supportsSelection(signal)))
+            throw new Error('Category selections are unavailable.');
         const etag = await this.verifySource(source, signal);
         this.validate(
             current,

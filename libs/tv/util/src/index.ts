@@ -170,7 +170,9 @@ export interface ProviderClient {
         query: string,
         signal: AbortSignal,
         sort?: CatalogSort,
-        selection?: CategoryProjection
+        selection?: CategoryProjection,
+        /** Recover an exact saved episode parent independently of browsing filters. */
+        savedSeriesId?: string
     ): Promise<Catalog>;
     /** Exact provider categories for a settings editor, independent of browse selection. */
     catalogCategories?(kind: Kind, signal: AbortSignal): Promise<Category[]>;

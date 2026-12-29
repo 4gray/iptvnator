@@ -125,7 +125,7 @@ describe('ContentHeroComponent cinematic layout', () => {
     }
 
     it('renders the kind label above the title and the resume bar', () => {
-        fixture.componentRef.setInput('title', 'Black Harbor');
+        fixture.componentRef.setInput('title', 'The Bellora Job');
         fixture.componentRef.setInput('kindLabel', 'Movie · Demo');
         fixture.componentRef.setInput('progress', 63);
         fixture.detectChanges();
@@ -144,7 +144,7 @@ describe('ContentHeroComponent cinematic layout', () => {
     });
 
     it('hides the resume bar and kind label when absent', () => {
-        fixture.componentRef.setInput('title', 'Black Harbor');
+        fixture.componentRef.setInput('title', 'The Bellora Job');
         fixture.detectChanges();
         expect(host().querySelector('[data-test-id="detail-kind"]')).toBeNull();
         expect(
@@ -208,7 +208,7 @@ describe('ContentHeroComponent cinematic layout', () => {
     });
 
     it('renders the trailer sound toggle above the content once the trailer plays', () => {
-        fixture.componentRef.setInput('title', 'Black Harbor');
+        fixture.componentRef.setInput('title', 'The Bellora Job');
         fixture.componentRef.setInput(
             'trailerBackdropUrl',
             'https://www.youtube-nocookie.com/embed/abc123'
@@ -250,7 +250,7 @@ describe('ContentHeroComponent cinematic layout', () => {
     });
 
     it('places the actions before the credits slot', () => {
-        fixture.componentRef.setInput('title', 'Black Harbor');
+        fixture.componentRef.setInput('title', 'The Bellora Job');
         fixture.detectChanges();
         const actions = host().querySelector('.action-buttons');
         const meta = host().querySelector('.details__meta');

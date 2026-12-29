@@ -641,7 +641,8 @@ std::vector<std::string> buildLinuxMpvArguments(
     const std::string& userAgent,
     const std::string& referer,
     double startTime,
-    const std::string& ipcSocketPath)
+    const std::string& ipcSocketPath,
+    std::optional<int64_t> reconnectSubtitleTrackId)
 {
     std::vector<std::string> arguments;
     arguments.reserve(24);
@@ -682,6 +683,11 @@ std::vector<std::string> buildLinuxMpvArguments(
     // playlist's own user-agent/headers still win over a global line.
     for (const auto& option : session->extraOptions) {
         arguments.push_back("--" + option.first + "=" + option.second);
+    }
+    // On automatic reload the user's pick overrides the session's initial sid.
+    if (reconnectSubtitleTrackId) {
+        const auto id = *reconnectSubtitleTrackId;
+        appendLinuxMpvOption(arguments, "sid", id < 0 ? "no" : std::to_string(id));
     }
 
     appendLinuxMpvOption(arguments, "force-media-title", title);
@@ -991,27 +997,34 @@ std::optional<int64_t> queryLinuxMpvInteger(
     return static_cast<int64_t>(parsed);
 }
 
-// The hand-rolled IPC reply parser only understands scalar `data` values, so
-// the audio menu is built from `track-list/N/*` sub-properties instead of the
-// nested `track-list` node. Callers gate this behind a `track-list/count`
-// change: one scalar query per poll tick, a full walk only when tracks
-// appear or disappear.
-std::vector<AudioTrack> queryLinuxMpvAudioTracks(
+struct LinuxMpvTracks {
+    std::vector<AudioTrack> audio;
+    std::vector<AudioTrack> subtitles;
+};
+
+// The IPC parser reads scalar replies. Walk the indexed properties once
+// for both menus when the track count changes. Audio and subtitle ids overlap.
+std::optional<LinuxMpvTracks> queryLinuxMpvTracks(
     const std::string& socketPath,
     int64_t trackCount)
 {
-    std::vector<AudioTrack> tracks;
+    LinuxMpvTracks tracks;
     for (int64_t index = 0; index < trackCount; index += 1) {
         const std::string prefix =
             "track-list/" + std::to_string(index) + "/";
         const auto type = queryLinuxMpvString(socketPath, prefix + "type");
-        if (!type || *type != "audio") {
+        // Leave the cached count untouched on incomplete IPC replies so
+        // the next poll can retry even if the track count stays the same.
+        if (!type) {
+            return std::nullopt;
+        }
+        if (*type != "audio" && *type != "sub") {
             continue;
         }
 
         const auto id = queryLinuxMpvInteger(socketPath, prefix + "id");
         if (!id) {
-            continue;
+            return std::nullopt;
         }
 
         AudioTrack track;
@@ -1032,7 +1045,8 @@ std::vector<AudioTrack> queryLinuxMpvAudioTracks(
                 queryLinuxMpvBoolean(socketPath, prefix + "forced")) {
             track.forced = *forcedFlag;
         }
-        tracks.push_back(track);
+        auto& menu = *type == "audio" ? tracks.audio : tracks.subtitles;
+        menu.push_back(std::move(track));
     }
 
     return tracks;
@@ -1074,15 +1088,23 @@ void refreshLinuxMpvSnapshot(const std::shared_ptr<Session>& session)
     // same fields for free from `mpv_observe_property` instead.
 
     int64_t cachedTrackCount = -1;
+    bool hasSubtitles = false;
     {
         std::lock_guard<std::mutex> lock(session->mutex);
         cachedTrackCount = session->mpvTrackListCount;
+        hasSubtitles = !session->snapshot.subtitleTracks.empty();
     }
-    std::optional<std::vector<AudioTrack>> refreshedAudioTracks;
-    if (trackCount && *trackCount != cachedTrackCount) {
-        refreshedAudioTracks =
-            queryLinuxMpvAudioTracks(socketPath, *trackCount);
+    std::optional<LinuxMpvTracks> refreshedTracks;
+    const bool needsTrackRefresh = trackCount && *trackCount != cachedTrackCount;
+    if (needsTrackRefresh) {
+        refreshedTracks = queryLinuxMpvTracks(socketPath, *trackCount);
+        if (refreshedTracks) {
+            hasSubtitles = !refreshedTracks->subtitles.empty();
+        }
     }
+    const auto selectedSubtitleTrackId = hasSubtitles
+        ? queryLinuxMpvInteger(socketPath, "sid")
+        : std::nullopt;
 
     std::lock_guard<std::mutex> lock(session->mutex);
     if (
@@ -1124,17 +1146,23 @@ void refreshLinuxMpvSnapshot(const std::shared_ptr<Session>& session)
     if (path && !path->empty()) {
         session->snapshot.streamUrl = *path;
     }
-    if (trackCount && refreshedAudioTracks) {
+    if (trackCount && refreshedTracks) {
         session->mpvTrackListCount = *trackCount;
-        session->snapshot.audioTracks = std::move(*refreshedAudioTracks);
+        session->snapshot.audioTracks = std::move(refreshedTracks->audio);
+        session->snapshot.subtitleTracks = std::move(refreshedTracks->subtitles);
+    } else if (needsTrackRefresh) {
+        session->mpvTrackListCount = -1;
     }
-    // `aid` reads back as a number when a track is selected and as a
-    // non-numeric value ("no"/false) when audio is disabled.
-    session->snapshot.selectedAudioTrackId =
-        selectedAudioTrackId ? *selectedAudioTrackId : -1;
+    // Both properties read back as "no"/false when disabled.
+    session->snapshot.selectedAudioTrackId = selectedAudioTrackId.value_or(-1);
     for (auto& track : session->snapshot.audioTracks) {
         track.selected =
             track.id == session->snapshot.selectedAudioTrackId;
+    }
+    session->snapshot.selectedSubtitleTrackId = selectedSubtitleTrackId.value_or(-1);
+    for (auto& track : session->snapshot.subtitleTracks) {
+        track.selected =
+            track.id == session->snapshot.selectedSubtitleTrackId;
     }
 }
 
@@ -1217,7 +1245,8 @@ void loadLinuxProcessPlayback(
     const std::string& title,
     const std::string& userAgent,
     const std::string& referer,
-    double startTime)
+    double startTime,
+    std::optional<int64_t> reconnectSubtitleTrackId)
 {
     terminateLinuxMpvProcessAsync(session);
     const auto ipcSocketPath = buildLinuxIpcSocketPath(session);
@@ -1230,7 +1259,8 @@ void loadLinuxProcessPlayback(
         userAgent,
         referer,
         startTime,
-        ipcSocketPath
+        ipcSocketPath,
+        reconnectSubtitleTrackId
     );
     const auto environment = buildLinuxMpvEnvironment();
 
@@ -2034,6 +2064,10 @@ Napi::Value LoadPlayback(const Napi::CallbackInfo& info)
     const double startTime = readOptionalNumber(playback, "startTime", -1);
 
 #ifdef __linux__
+    std::optional<int64_t> reconnectSubtitleTrackId;
+    if (info.Length() >= 3 && info[2].IsNumber()) {
+        reconnectSubtitleTrackId = info[2].As<Napi::Number>().Int64Value();
+    }
     loadLinuxProcessPlayback(
         env,
         session,
@@ -2042,7 +2076,8 @@ Napi::Value LoadPlayback(const Napi::CallbackInfo& info)
         title,
         userAgent,
         referer,
-        startTime
+        startTime,
+        reconnectSubtitleTrackId
     );
     return env.Undefined();
 #endif
@@ -2415,7 +2450,7 @@ Napi::Value SetAudioTrack(const Napi::CallbackInfo& info)
     return env.Undefined();
 }
 
-[[maybe_unused]] Napi::Value SetSubtitleTrack(const Napi::CallbackInfo& info)
+Napi::Value SetSubtitleTrack(const Napi::CallbackInfo& info)
 {
     Napi::Env env = info.Env();
     if (info.Length() < 2 || !info[0].IsString() || !info[1].IsNumber()) {
@@ -2425,6 +2460,20 @@ Napi::Value SetAudioTrack(const Napi::CallbackInfo& info)
         getSessionOrThrow(env, info[0].As<Napi::String>().Utf8Value());
     int64_t trackId =
         static_cast<int64_t>(info[1].As<Napi::Number>().Int64Value());
+#ifdef __linux__
+    std::string socketPath;
+    {
+        std::lock_guard<std::mutex> lock(session->mutex);
+        socketPath = session->mpvIpcSocketPath;
+    }
+    const auto value = trackId < 0 ? "\"no\"" : std::to_string(trackId);
+    if (!sendLinuxMpvCommand(
+            socketPath,
+            "{\"command\":[\"set_property\",\"sid\"," + value + "]}\n"
+        )) {
+        throw Napi::Error::New(env, "Failed to select MPV subtitle track.");
+    }
+#else
     int result = 0;
     if (trackId < 0) {
         const char* disabledValue = "no";
@@ -2447,6 +2496,7 @@ Napi::Value SetAudioTrack(const Napi::CallbackInfo& info)
     if (result < 0) {
         throw Napi::Error::New(env, mpv_error_string(result));
     }
+#endif
     return env.Undefined();
 }
 
@@ -2901,8 +2951,8 @@ Napi::Object Init(Napi::Env env, Napi::Object exports)
     exports.Set("seekBy", Napi::Function::New(env, SeekBy));
     exports.Set("setVolume", Napi::Function::New(env, SetVolume));
     exports.Set("setAudioTrack", Napi::Function::New(env, SetAudioTrack));
-#ifndef __linux__
     exports.Set("setSubtitleTrack", Napi::Function::New(env, SetSubtitleTrack));
+#ifndef __linux__
     exports.Set("setSpeed", Napi::Function::New(env, SetSpeed));
     exports.Set("setAspect", Napi::Function::New(env, SetAspect));
     exports.Set("startRecording", Napi::Function::New(env, StartRecording));

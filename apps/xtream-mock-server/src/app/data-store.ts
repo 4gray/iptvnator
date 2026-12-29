@@ -11,6 +11,7 @@ export {
 } from './portal-caches.js';
 import { faker } from '@faker-js/faker';
 import { generateCategories } from './generators/categories.generator.js';
+import { buildEdgePortalFixture } from './generators/edge.generator.js';
 import {
     buildEpgListing,
     buildLiveStream,
@@ -66,6 +67,7 @@ export interface PortalData {
 
 function generatePortalData(username: string, password: string): PortalData {
     const scenario = getScenario(username, password);
+    if (scenario.edgeFixture) return buildEdgePortalFixture(scenario);
     if (scenario.performanceFixture === 'catalog-100k') {
         return {
             scenario,

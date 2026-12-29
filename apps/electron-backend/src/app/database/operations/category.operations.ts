@@ -17,6 +17,11 @@ import { chunkValues } from './operation-control';
 import { isXtreamCatalogMergeArmed } from './xtream-catalog-merge-state';
 import { mergeXtreamCategories } from './xtream-category-merge';
 
+import {
+    exactRawCategoryIds,
+    rawCategoryEvidence,
+} from './xtream-raw-category-evidence';
+
 type XtreamCategoryInput = {
     category_name: string;
     category_id: string | number;
@@ -48,82 +53,6 @@ function normalizeXtreamCategoryId(
     return Number.isNaN(xtreamId) ? null : xtreamId;
 }
 
-/** Only an exact provider ID which maps uniquely to the local numeric category
- * row is recoverable. Distinct IDs collapsed by the old parser stay unknown. */
-function exactRawCategoryIds(categories: XtreamCategoryInput[]) {
-    const ids = new Map<number, { raw: string; name: string } | null>();
-    for (const category of categories) {
-        const numeric = normalizeXtreamCategoryId(category.category_id);
-        const raw = String(category.category_id);
-        if (numeric === null) continue;
-        if (
-            !/^\d{1,128}$/.test(raw) ||
-            !Number.isSafeInteger(numeric) ||
-            typeof category.category_name !== 'string'
-        ) {
-            ids.set(numeric, null);
-            continue;
-        }
-        const next = { raw, name: category.category_name };
-        const previous = ids.get(numeric);
-        if (!ids.has(numeric)) ids.set(numeric, next);
-        else if (
-            !previous ||
-            previous.raw !== raw ||
-            previous.name !== next.name
-        )
-            ids.set(numeric, null);
-    }
-    return ids;
-}
-
-function recoverRawCategoryIds(
-    db: AppDatabase,
-    playlistId: string,
-    type: 'live' | 'movies' | 'series',
-    categories: XtreamCategoryInput[]
-) {
-    const ids = exactRawCategoryIds(categories);
-    db.transaction((tx) => {
-        const rows = tx
-            .select({
-                id: schema.categories.id,
-                name: schema.categories.name,
-                xtreamId: schema.categories.xtreamId,
-                rawCategoryId: schema.categories.rawCategoryId,
-            })
-            .from(schema.categories)
-            .where(
-                and(
-                    eq(schema.categories.playlistId, playlistId),
-                    eq(schema.categories.type, type)
-                )
-            )
-            .all();
-        for (const row of rows) {
-            if (row.rawCategoryId === '') continue; // Ambiguous evidence needs a complete reimport.
-            if (!ids.has(row.xtreamId)) continue; // An incomplete inventory proves nothing about absent rows.
-            const witness = ids.get(row.xtreamId);
-            const raw =
-                witness &&
-                witness.name === row.name &&
-                (!row.rawCategoryId || row.rawCategoryId === witness.raw)
-                    ? witness.raw
-                    : '';
-            if (raw === row.rawCategoryId) continue;
-            tx.update(schema.categories)
-                .set({ rawCategoryId: raw })
-                .where(eq(schema.categories.id, row.id))
-                .run();
-            // A changed category-only witness must not re-authorize retained
-            // media from a prior import or a previously collapsed alias.
-            tx.update(schema.content)
-                .set({ rawCategoryId: null })
-                .where(eq(schema.content.categoryId, row.id))
-                .run();
-        }
-    });
-}
 function normalizeXtreamCategories(
     playlistId: string,
     categories: XtreamCategoryInput[],
@@ -155,7 +84,8 @@ function normalizeXtreamCategories(
                 name: category.category_name,
                 type,
                 xtreamId,
-                rawCategoryId: rawIds.get(xtreamId)?.raw ?? null,
+                // Empty marks a known collision. NULL is reserved for old caches.
+                rawCategoryId: rawIds.get(xtreamId)?.raw ?? '',
                 hidden: hiddenSet.has(xtreamId),
                 locked: lockedSet.has(xtreamId),
             },
@@ -225,8 +155,17 @@ export async function getCategories(
                       singleCategoryPolicy(snapshot)
                   )
               )?.(false, false);
+    // A linked result is visible by its profile's choice. Keep the saved
+    // device-local hidden bit untouched for standalone and management reads.
     const query = db
-        .select(categoryWireShape)
+        .select(
+            selected
+                ? {
+                      ...categoryWireShape,
+                      hidden: sql<boolean>`0`.mapWith(schema.categories.hidden),
+                  }
+                : categoryWireShape
+        )
         .from(schema.categories)
         .where(
             and(
@@ -285,7 +224,6 @@ export async function saveCategories(
             type === 'movies' ? 'movie' : type
         );
     if (saved && !merging) {
-        recoverRawCategoryIds(db, playlistId, type, categories);
         return { success: true };
     }
     // An empty list records the provider's order without naming row IDs:
@@ -341,7 +279,7 @@ export async function getAllCategories(
     playlistId: string,
     type: 'live' | 'movies' | 'series'
 ) {
-    return db
+    const categories = await db
         .select(categoryWireShape)
         .from(schema.categories)
         .where(
@@ -351,6 +289,17 @@ export async function getAllCategories(
             )
         )
         .orderBy(sql`name COLLATE NOCASE`);
+    // Old caches and collapsed decimal aliases have no authoritative ID.
+    // The editor must never synthesize one from the numeric lock index.
+    return categories.map(({ rawCategoryId, ...row }) => {
+        // A conflict needs a full refresh. Preserve its empty marker so
+        // only missing legacy evidence triggers automatic recovery.
+        if (rawCategoryId === '') return { ...row, rawCategoryId };
+        const raw = rawCategoryEvidence(rawCategoryId);
+        return raw !== null && Number(raw) === row.xtream_id
+            ? { ...row, rawCategoryId: raw }
+            : row;
+    });
 }
 
 export async function updateCategoryVisibility(

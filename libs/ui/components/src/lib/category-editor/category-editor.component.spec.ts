@@ -143,6 +143,16 @@ describe('CategoryEditorComponent', () => {
         ]);
     });
 
+    it('disables Save for an empty catalog but keeps it available when search has no matches', () => {
+        const save = 'XTREAM.CATEGORY_MANAGEMENT.SAVE';
+        search('unknown');
+        expect(editor.filteredCategories()).toEqual([]);
+        expect(button(save).disabled).toBe(false);
+        fixture.componentRef.setInput('categories', []);
+        fixture.detectChanges();
+        expect(button(save).disabled).toBe(true);
+    });
+
     it('blocks submissions while loading or saving and emits each footer action when ready', () => {
         const save = vi.fn();
         const cancel = vi.fn();

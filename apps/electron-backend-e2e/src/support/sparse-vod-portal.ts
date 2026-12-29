@@ -5,10 +5,15 @@ import { xtreamMockServer } from '../electron-test-fixtures';
 
 /** A real HTTP portal: Electron's main-process API bypasses page.route(). */
 export async function createSparseVodPortal(
-    mode: 'catalog' | 'missing' | 'direct'
+    mode: 'catalog' | 'missing' | 'direct' | 'mkv'
 ) {
     const clip = readFileSync(
-        join(__dirname, '../../../web-e2e/src/fixtures/playback/episode.webm')
+        join(
+            __dirname,
+            mode === 'mkv'
+                ? '../fixtures/live-subtitles.mkv'
+                : '../../../web-e2e/src/fixtures/playback/episode.webm'
+        )
     );
     const mediaRequests: string[] = [];
     let origin = '';
@@ -25,7 +30,8 @@ export async function createSparseVodPortal(
                 : clip.length - 1;
             response
                 .writeHead(range ? 206 : 200, {
-                    'content-type': 'video/webm',
+                    'content-type':
+                        mode === 'mkv' ? 'video/x-matroska' : 'video/webm',
                     'accept-ranges': 'bytes',
                     'content-length': end - start + 1,
                     ...(range
@@ -47,7 +53,8 @@ export async function createSparseVodPortal(
             const body = await result.json();
             const action = incoming.searchParams.get('action');
             if (action === 'get_vod_info') {
-                body.movie_data.container_extension = null;
+                body.movie_data.container_extension =
+                    mode === 'mkv' ? 'mkv' : null;
                 body.movie_data.direct_source =
                     mode === 'direct'
                         ? `${origin}/movie/direct/${body.movie_data.stream_id}.mp4?fixture=1778`
@@ -55,7 +62,11 @@ export async function createSparseVodPortal(
             } else if (action === 'get_vod_streams') {
                 for (const item of body) {
                     item.container_extension =
-                        mode === 'catalog' ? 'mp4' : null;
+                        mode === 'mkv'
+                            ? 'mkv'
+                            : mode === 'catalog'
+                              ? 'mp4'
+                              : null;
                     item.direct_source = '';
                 }
             }

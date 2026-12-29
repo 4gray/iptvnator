@@ -144,7 +144,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
 
     readonly isLoading = this.data.isLoading;
     readonly showInitialLoading = computed(
-        () => this.isLoading() || this.folderView.isLoading()
+        () => this.requests.loading() || this.folderView.isLoading()
     );
     readonly isReloading = this.data.isReloading;
     readonly showReloadIndicator = this.data.showReloadIndicator;
@@ -191,13 +191,15 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly showScopeSwitch = this.scopeState.switchVisible;
     readonly effectiveScope = this.scopeState.effective;
     private readonly requests = createCollectionRequests({
-        scope: this.effectiveScope,
+        scopeState: this.scopeState,
         playlistId: this.playlistId,
         portalType: this.portalType,
-        loaded: this.data.loadedRequest,
-        items: this.allItems,
+        mode: this.mode,
+        search: this.workspaceSearchTerm,
     });
     readonly scopedItems = this.requests.scopedItems;
+    readonly emptyPlaylist = this.requests.emptyPlaylist;
+    readonly otherFavorites = this.requests.otherFavorites;
     private readonly scrollState = createCollectionScrollState(
         this.hostElement
     );
@@ -211,14 +213,10 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
                 this.runtime.supportsProviderEpg,
         })
     );
-    private readonly mutationRequest = this.requests.mutation;
 
     protected readonly labels = createCollectionModeLabels(this.mode);
     readonly title = this.labels.title;
-    readonly clearButtonTooltipKey = this.labels.clearTooltipKey;
-    readonly emptyStateIcon = this.labels.emptyStateIcon;
     readonly emptyStateTitleKey = this.labels.emptyStateTitleKey;
-    readonly emptyStateBodyKey = this.labels.emptyStateBodyKey;
     /**
      * Nothing saved anywhere yet (no items, folders or search, and no
      * narrower scope to widen): the page is one standby screen. The
@@ -243,6 +241,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         () =>
             !this.alternateContent() &&
             !this.nothingSaved() &&
+            !this.emptyPlaylist() &&
             this.selectedContentType() === 'live' &&
             (this.hasLive() || this.enableFavoriteFolders())
     );
@@ -250,7 +249,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     private readonly loadCurrentScope = setupCollectionLoad({
         mode: this.mode,
         request: this.requests.requested,
-        load: (params, options) => this.data.load(params, options),
+        load: this.requests.load,
         loadFolders: () => this.folderView.load(),
         onLoaded: (items) => {
             this.autoSelectContentType();
@@ -273,7 +272,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         mode: this.mode,
         items: this.currentTypeItems,
         typeLabelKey: this.currentTypeLabelKey,
-        isPlaylistScope: () => this.mutationRequest().scope === 'playlist',
+        isPlaylistScope: () => this.requests.mutation().scope === 'playlist',
         data: this.data,
         dropCurrentType: () => this.dropCurrentContentType(),
         reload: () => this.loadCurrentScope(),
@@ -321,7 +320,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
             mode: this.mode,
             selectedContentType: this.selectedContentType,
             currentTypeItems: this.currentTypeItems,
-            labelKey: this.clearButtonTooltipKey,
+            labelKey: this.labels.clearTooltipKey,
             typeLabelKey: this.currentTypeLabelKey,
             run: () => this.clearAllCurrent(),
         });
@@ -417,7 +416,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     async onReorder(items: UnifiedCollectionItem[]): Promise<void> {
         await this.data.reorder(
             this.folderView.mergeReorderedItems(items),
-            this.mutationRequest()
+            this.requests.mutation()
         );
     }
 
