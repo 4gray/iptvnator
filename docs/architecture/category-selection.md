@@ -8,6 +8,32 @@ A fresh source defaults to all categories enabled. A named profile inherits the 
 
 Every PATCH requires the exact quoted `If-Match` value from the latest snapshot and its source incarnation. Missing revision returns 428, stale effective revision 412, and a repointed or deleted source or missing profile cannot be edited. Named effective revisions include shared and own revisions and the verified household profile revision; changes during another client's edit are not overwritten. State is persisted in a server-only SQLite table. Source recreation with the same identifier cannot inherit the old source incarnation. Deleting an existing source or profile removes only its associated preference records, never provider catalogue content as part of selecting categories.
 
+## Browser and Electron editors
+
+On a linked source, Manage categories (Xtream) and Manage groups (M3U) edit
+the active profile's selection. Before its first explicit save, an uninitialized
+section keeps using local visibility preferences. Saving sends only the edited
+choices and preserves unrelated profile overrides. Connecting, reloading and
+changing profiles never publish local choices. Reopen the editor if the source,
+server, profile or revision changes while editing. Local parental locks and
+channel visibility remain independent.
+
+A cached source list alone cannot establish server capabilities. While initial
+discovery is still pending, wait for the in-flight refresh. If it fails, leave
+linked catalogue reads unavailable until the server can be verified. Sources
+and Settings stay accessible. A server already verified in this session to
+lack selection support continues to use local choices. A first named-profile
+save with every category inherited clears one absent override to establish the
+revision without pinning a choice. Empty catalogues cannot be saved.
+
+A missing M3U group uses the empty string. Preserve whitespace-only groups and
+literal asterisks as distinct keys. The editor displays leading, trailing and
+repeated spaces as `␠` without changing the saved key. Xtream uses the exact
+provider category ID. For example, `007` and `7` are different. On desktop
+an older cache requires a catalogue refresh to establish those IDs.
+See [SQLite reads](sqlite-db-worker.md#search) and
+[M3U visibility](m3u-playlist-module.md#group-visibility-management).
+
 ## Server-assisted Xtream catalogue
 
 The separate `category-selection-catalogue-v1` capability tells clients that server catalogue search supports the preference resource. A scoped query passes both the explicit `scope` and the `categorySelectionEtag` returned by that scope's snapshot (alongside the existing source `If-Match`). Stale effective revisions get 412, including a change during an asynchronous index build. A server without this additional capability cannot safely be post-filtered after pagination: a client can browse directly with the shared resolver or explain that server-assisted selection is unsupported.

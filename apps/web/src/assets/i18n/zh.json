@@ -1817,7 +1817,7 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
-            "RAW_ID_UNAVAILABLE": "同步选项需要服务提供商原始分类 ID。本地缓存目前尚无法验证这些 ID。",
+            "RAW_ID_UNAVAILABLE": "请刷新来源以验证原始分类 ID。同步要求每个分类都有唯一的 ID。",
             "SHARED_SELECTION": "为继承此来源设置的个人资料保存默认选项。显示的选项将被同步。",
             "PROFILE_SELECTION": "仅为此个人资料保存显示的选项。其他个人资料不变。",
             "TITLE": "管理分类",

@@ -1228,6 +1228,15 @@ worker that stops emitting progress.
 
 ### Search
 
+Electron resolves [linked category selections](category-selection.md) for
+the requested sources and sections before sending search to the worker.
+Apply the effective predicate before candidate limits on every search path.
+For Xtream the exact provider ID must agree on category and content rows.
+Do not infer it from numeric keys on upgrade. Until refresh, rows without
+that evidence are omitted from selected results. Other sources remain
+searchable. M3U compares the original group key in both indexed and fallback
+reads. Independent locks and channel visibility still apply.
+
 Xtream search now guards against stale async responses:
 
 1. local playlist search uses a monotonically increasing request version

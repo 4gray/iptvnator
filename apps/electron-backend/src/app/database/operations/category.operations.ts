@@ -17,7 +17,10 @@ import { chunkValues } from './operation-control';
 import { isXtreamCatalogMergeArmed } from './xtream-catalog-merge-state';
 import { mergeXtreamCategories } from './xtream-category-merge';
 
-import { uniqueRawCategoryEvidence } from './xtream-raw-category-evidence';
+import {
+    rawCategoryEvidence,
+    uniqueRawCategoryEvidence,
+} from './xtream-raw-category-evidence';
 
 type XtreamCategoryInput = {
     category_name: string;
@@ -150,8 +153,17 @@ export async function getCategories(
                       singleCategoryPolicy(snapshot)
                   )
               )?.(false, false);
+    // A linked result is visible by its profile's choice. Keep the saved
+    // device-local hidden bit untouched for standalone and management reads.
     const query = db
-        .select(categoryWireShape)
+        .select(
+            selected
+                ? {
+                      ...categoryWireShape,
+                      hidden: sql<boolean>`0`.mapWith(schema.categories.hidden),
+                  }
+                : categoryWireShape
+        )
         .from(schema.categories)
         .where(
             and(
@@ -265,8 +277,11 @@ export async function getAllCategories(
     playlistId: string,
     type: 'live' | 'movies' | 'series'
 ) {
-    return db
-        .select(categoryWireShape)
+    const categories = await db
+        .select({
+            ...categoryWireShape,
+            rawCategoryId: schema.categories.rawCategoryId,
+        })
         .from(schema.categories)
         .where(
             and(
@@ -275,6 +290,14 @@ export async function getAllCategories(
             )
         )
         .orderBy(sql`name COLLATE NOCASE`);
+    // Old caches and collapsed decimal aliases have no authoritative ID.
+    // The editor must never synthesize one from the numeric lock index.
+    return categories.map(({ rawCategoryId, ...row }) => {
+        const raw = rawCategoryEvidence(rawCategoryId);
+        return raw !== null && Number(raw) === row.xtream_id
+            ? { ...row, rawCategoryId: raw }
+            : row;
+    });
 }
 
 export async function updateCategoryVisibility(

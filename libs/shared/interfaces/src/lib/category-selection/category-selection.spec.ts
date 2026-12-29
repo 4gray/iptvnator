@@ -7,6 +7,7 @@ import {
     categorySelectionAddressKey,
     categorySelectionFenceKey,
     compileCategorySelection,
+    displayM3uGroupName,
     effectiveCategoryIds,
     isCategoryEnabled,
     parseCategorySelectionAddress,
@@ -558,4 +559,12 @@ describe('portable category selection', () => {
             })
         ).toThrow('duplicate');
     });
+});
+
+it('marks spaces that a group label would collapse while preserving ordinary words', () => {
+    const label = (id: string) => displayM3uGroupName(id, 'Synthetic fallback');
+    expect(label('')).toBe('Synthetic fallback');
+    expect(label(' ')).toBe('␠');
+    expect(label(' A  B ')).toBe('␠A␠␠B␠');
+    expect(label('A B')).toBe('A B');
 });

@@ -11,16 +11,12 @@ import type {
 
 import { projectXtreamContentForSave } from './xtream-content-save-projection';
 import { inject, Injectable, Injector } from '@angular/core';
-import {
-    type categorySelectionSearchPolicy,
-    type CategorySelectionSearchTarget,
-} from './category-selection/category-selection.service';
 import { loadCategorySelectionRuntime } from './category-selection/category-selection-loader';
 import { capturePersonalScopeGuard } from './profiles/active-scope';
 import {
-    isXtreamAccountPlaylist,
-    isStalkerAccountPlaylist,
-} from '@iptvnator/shared/interfaces';
+    sourceConnection,
+    sourceVerificationEpoch,
+} from './source-sync/source-connection';
 import { PlaylistStorageBackend } from './playlist-storage-backend';
 import { normalizeContentMetadataPatch } from '@iptvnator/shared/interfaces';
 import type {
@@ -553,6 +549,37 @@ export class DatabaseService {
         return await window.electron.dbHasCategories(playlistId, type);
     }
 
+    /** All category-aware IPC calls share one captured personal/source owner.
+     * The actual connected-only query logic is kept in the lazy runtime. */
+    private async readCategoryScoped<T>(
+        linkedRead: (
+            runtime: NonNullable<
+                Awaited<ReturnType<typeof loadCategorySelectionRuntime>>
+            >,
+            assertCurrent: () => void
+        ) => Promise<T>,
+        standaloneRead: () => Promise<T>
+    ): Promise<T> {
+        const requireScope = capturePersonalScopeGuard();
+        const connection = sourceConnection();
+        const epoch = sourceVerificationEpoch();
+        const assertCurrent = () => {
+            requireScope();
+            if (
+                connection !== sourceConnection() ||
+                epoch !== sourceVerificationEpoch()
+            )
+                throw new Error('Category selection owner changed');
+        };
+        const runtime = await loadCategorySelectionRuntime();
+        assertCurrent();
+        const rows = runtime
+            ? await linkedRead(runtime, assertCurrent)
+            : await standaloneRead();
+        assertCurrent();
+        return rows;
+    }
+
     /**
      * Get categories for a playlist
      */
@@ -560,24 +587,16 @@ export class DatabaseService {
         playlistId: string,
         type: 'live' | 'movies' | 'series'
     ): Promise<XCategoryFromDb[]> {
-        const requireScope = capturePersonalScopeGuard();
-        const runtime = await loadCategorySelectionRuntime();
-        requireScope();
-        const selection = await runtime?.linkedCategorySelection(
-            this.injector,
-            {
-                sourceId: playlistId,
-                provider: 'xtream',
-                section: type === 'movies' ? 'movie' : type,
-            }
+        return this.readCategoryScoped(
+            (runtime, guard) =>
+                runtime.getSelectedCategories(
+                    this.injector,
+                    playlistId,
+                    type,
+                    guard
+                ),
+            () => window.electron.dbGetCategories(playlistId, type)
         );
-        if (selection)
-            throw new Error(
-                'Linked Xtream category selection requires a verified raw provider ID cache'
-            );
-        const rows = await window.electron.dbGetCategories(playlistId, type);
-        requireScope();
-        return rows;
     }
 
     /**
@@ -678,26 +697,20 @@ export class DatabaseService {
         playlistId: string,
         type: 'live' | 'movie' | 'series'
     ): Promise<XtreamContent[]> {
-        const requireScope = capturePersonalScopeGuard();
-        const runtime = await loadCategorySelectionRuntime();
-        requireScope();
-        const selection = await runtime?.linkedCategorySelection(
-            this.injector,
-            {
-                sourceId: playlistId,
-                provider: 'xtream',
-                section: type,
+        return this.readCategoryScoped(
+            (runtime, guard) =>
+                runtime.getSelectedContent(
+                    this.injector,
+                    playlistId,
+                    type,
+                    guard
+                ),
+            async () => {
+                const { readXtreamContent } =
+                    await import('./xtream-content-read-join');
+                return readXtreamContent(window.electron, playlistId, type);
             }
         );
-        if (selection)
-            throw new Error(
-                'Linked Xtream category selection requires a verified raw provider ID cache'
-            );
-        const { readXtreamContent } =
-            await import('./xtream-content-read-join');
-        const rows = await readXtreamContent(window.electron, playlistId, type);
-        requireScope();
-        return rows;
     }
 
     /**
@@ -713,7 +726,22 @@ export class DatabaseService {
         if (typeof window.electron?.dbGetContentHead !== 'function') {
             return [];
         }
-        return await window.electron.dbGetContentHead(playlistId, type, limit);
+        const preview = () =>
+            window.electron.dbGetContentHead(playlistId, type, limit);
+        return this.readCategoryScoped(async (runtime, guard) => {
+            const selected = await runtime.linkedCategorySelection(
+                this.injector,
+                {
+                    sourceId: playlistId,
+                    provider: 'xtream',
+                    section: type,
+                }
+            );
+            guard();
+            // The preview IPC only understands legacy visibility. Wait for
+            // the scoped full read instead of flashing a deselected title.
+            return selected ? [] : preview();
+        }, preview);
     }
 
     /**
@@ -841,44 +869,28 @@ export class DatabaseService {
         types: string[],
         excludeHidden?: boolean
     ): Promise<XtreamContent[]> {
-        const requireScope = capturePersonalScopeGuard();
-        const targets: CategorySelectionSearchTarget[] = types
-            .filter(
-                (type): type is 'live' | 'movie' | 'series' =>
-                    type === 'live' || type === 'movie' || type === 'series'
-            )
-            .map((section) => ({
-                sourceId: playlistId,
-                provider: 'xtream',
-                section,
-            }));
-        const runtime = await loadCategorySelectionRuntime();
-        requireScope();
-        const policy = await runtime?.categorySelectionSearchPolicy(
-            this.injector,
-            targets
+        return this.readCategoryScoped(
+            (runtime, guard) =>
+                runtime.searchSelectedContent(
+                    this.injector,
+                    playlistId,
+                    searchTerm,
+                    types,
+                    excludeHidden,
+                    guard
+                ),
+            () =>
+                window.electron.dbSearchContent(
+                    playlistId,
+                    searchTerm,
+                    types,
+                    excludeHidden
+                )
         );
-        if (policy?.categorySelections.length)
-            throw new Error(
-                'Linked Xtream category selection requires a verified raw provider ID cache'
-            );
-        const rows = policy
-            ? await window.electron.dbSearchContent(
-                  playlistId,
-                  searchTerm,
-                  types,
-                  true,
-                  policy
-              )
-            : await window.electron.dbSearchContent(
-                  playlistId,
-                  searchTerm,
-                  types,
-                  excludeHidden
-              );
-        requireScope();
-        return rows;
     }
+
+    private readonly readCategoryMetas = () =>
+        this.playlistBackend.documentStore()?.dbGetAppPlaylistMetas?.();
 
     /**
      * Global search across all playlists
@@ -890,56 +902,27 @@ export class DatabaseService {
         sources?: GlobalSearchResultSource[],
         options?: GlobalSearchPaginationOptions
     ): Promise<GlobalSearchResult[]> {
-        const requireScope = capturePersonalScopeGuard();
-        const runtime = await loadCategorySelectionRuntime();
-        requireScope();
-        const client = runtime?.categorySelectionClientFor(this.injector);
-        let policy: Awaited<ReturnType<typeof categorySelectionSearchPolicy>>;
-        if (client) {
-            const metas = await this.playlistBackend
-                .documentStore()
-                ?.dbGetAppPlaylistMetas?.();
-            if (!metas)
-                throw new Error('Category selection sources unavailable');
-            const sections = types.filter(
-                (type): type is 'live' | 'movie' | 'series' =>
-                    type === 'live' || type === 'movie' || type === 'series'
-            );
-            const targets: CategorySelectionSearchTarget[] = [];
-            for (const meta of metas) {
-                if (isStalkerAccountPlaylist(meta)) continue;
-                const provider = isXtreamAccountPlaylist(meta)
-                    ? 'xtream'
-                    : 'm3u';
-                if (sources && !sources.includes(provider)) continue;
-                for (const section of provider === 'm3u'
-                    ? (['live'] as const)
-                    : sections)
-                    targets.push({ sourceId: meta._id, provider, section });
-            }
-            policy = await runtime?.categorySelectionSearchPolicy(
-                this.injector,
-                targets
-            );
-        }
-        requireScope();
-        if (
-            policy?.categorySelections.some(
-                (snapshot) => snapshot.address.provider === 'xtream'
-            )
-        )
-            throw new Error(
-                'Linked Xtream category selection requires a verified raw provider ID cache'
-            );
-        const rows = await window.electron.dbGlobalSearch(
-            searchTerm,
-            types,
-            policy ? true : excludeHidden,
-            sources,
-            policy ? { ...options, ...policy } : options
+        return this.readCategoryScoped(
+            (runtime, guard) =>
+                runtime.globalSearchSelectedContent(
+                    this.injector,
+                    this.readCategoryMetas,
+                    searchTerm,
+                    types,
+                    excludeHidden,
+                    sources,
+                    options,
+                    guard
+                ),
+            () =>
+                window.electron.dbGlobalSearch(
+                    searchTerm,
+                    types,
+                    excludeHidden,
+                    sources,
+                    options
+                )
         );
-        requireScope();
-        return rows;
     }
 
     /**
@@ -954,10 +937,22 @@ export class DatabaseService {
         playlistType?: GlobalRecentlyAddedPlaylistType
     ): Promise<GlobalRecentlyAddedItem[]> {
         try {
-            const items = await window.electron.dbGetGlobalRecentlyAdded(
-                kind,
-                limit,
-                playlistType
+            const items = await this.readCategoryScoped(
+                (runtime, guard) =>
+                    runtime.getSelectedRecentlyAdded(
+                        this.injector,
+                        this.readCategoryMetas,
+                        kind,
+                        limit,
+                        playlistType,
+                        guard
+                    ),
+                () =>
+                    window.electron.dbGetGlobalRecentlyAdded(
+                        kind,
+                        limit,
+                        playlistType
+                    )
             );
             return items || [];
         } catch (error) {

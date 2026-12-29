@@ -43,6 +43,8 @@ export interface CategoryManagementDialogData {
     playlistId: string;
     contentType: 'live' | 'vod' | 'series';
     itemCounts: Map<number, number>;
+    /** A queued Save can outlive the source and section in the workspace. */
+    readonly isCurrent?: () => boolean;
 }
 
 interface CategoryWithSelection extends CategoryEditorRow {
@@ -137,7 +139,17 @@ export class CategoryManagementDialogComponent implements OnInit {
             );
             this.requireEditorScope();
             this.selection.set(snapshot);
-            if (snapshot && this.runtime.supportsXtreamSqliteDataSource) {
+            // Numeric parental-lock IDs cannot distinguish aliases such as 007 and 7.
+            // Electron must also witness each exact key before syncing a cached row.
+            if (
+                snapshot &&
+                ((this.runtime.supportsXtreamSqliteDataSource &&
+                    allCategories.some(
+                        (category) => !category.rawCategoryId
+                    )) ||
+                    new Set(allCategories.map((category) => category.xtream_id))
+                        .size !== allCategories.length)
+            ) {
                 this.selectionLoadFailed = true;
                 this.showLocks.set(false);
                 this.notifications.error(
@@ -146,14 +158,6 @@ export class CategoryManagementDialogComponent implements OnInit {
                 this.dialogRef.close(false);
                 return;
             }
-            // The legacy editor drives numeric parental-lock IDs. Refuse a draft
-            // when distinct raw categories collide rather than displaying one as the other.
-            if (
-                snapshot &&
-                new Set(allCategories.map((category) => category.xtream_id))
-                    .size !== allCategories.length
-            )
-                throw new Error('Ambiguous numeric category identity');
             if (snapshot)
                 this.subtitle.set(
                     snapshot.address.scope === 'shared'
@@ -195,7 +199,7 @@ export class CategoryManagementDialogComponent implements OnInit {
         } catch (error) {
             this.selectionLoadFailed = true;
             this.showLocks.set(false);
-            this.notifications.error('XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED');
+            this.notifications.error('PORTALS.CATALOG_LOAD_ERROR.TITLE');
             this.dialogRef.close(false);
             this.logger.error('Error loading categories', error);
         } finally {
@@ -239,7 +243,14 @@ export class CategoryManagementDialogComponent implements OnInit {
     }
 
     async save(): Promise<void> {
-        if (this.selectionLoadFailed || this.isLoading()) return;
+        if (
+            this.selectionLoadFailed ||
+            !this.categories().length ||
+            this.isLoading() ||
+            this.isSaving() ||
+            this.parentalLock.active()
+        )
+            return;
         this.isSaving.set(true);
         try {
             const categories = this.categories();
@@ -266,6 +277,8 @@ export class CategoryManagementDialogComponent implements OnInit {
     private async saveDraft(
         categories: CategoryWithSelection[]
     ): Promise<void> {
+        if (this.data.isCurrent?.() === false)
+            return this.dialogRef.close(false);
         try {
             await this.saveVisibility(categories);
         } catch (error) {
@@ -273,11 +286,15 @@ export class CategoryManagementDialogComponent implements OnInit {
             this.notifications.error('XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED');
             return;
         }
+        if (this.data.isCurrent?.() === false)
+            return this.dialogRef.close(false);
         if (!(await this.saveLocks(categories))) {
             this.notifications.error('PARENTAL_LOCK.SAVE_FAILED');
             return;
         }
-        this.dialogRef.close(true);
+        this.dialogRef.close(
+            this.selection() ? { remoteSelectionSaved: true } : true
+        );
     }
 
     private async saveVisibility(
@@ -296,7 +313,9 @@ export class CategoryManagementDialogComponent implements OnInit {
                     enabled: row.selected,
                 }))
             );
-            this.selection.set(await client.save(snapshot, patch));
+            const next = await client.save(snapshot, patch);
+            this.requireEditorScope();
+            this.selection.set(next);
             return;
         }
         if (!this.runtime.supportsXtreamSqliteDataSource) {

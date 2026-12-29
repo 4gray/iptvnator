@@ -80,7 +80,7 @@ describe('category.operations', () => {
         expect(select).toHaveBeenCalledWith(categoryWireShape);
     });
 
-    it('projects all categories to the snake_case wire shape', async () => {
+    it('preserves the category wire fields and reads the editor’s raw provider ID', async () => {
         const orderBy = jest.fn().mockResolvedValue([]);
         const where = jest.fn().mockReturnValue({ orderBy });
         const from = jest.fn().mockReturnValue({ where });
@@ -91,7 +91,10 @@ describe('category.operations', () => {
 
         await getAllCategories(db, 'playlist-1', 'movies');
 
-        expect(select).toHaveBeenCalledWith(categoryWireShape);
+        expect(select).toHaveBeenCalledWith({
+            ...categoryWireShape,
+            rawCategoryId: schema.categories.rawCategoryId,
+        });
     });
 
     it('restores hidden categories when Xtream API category IDs are strings', async () => {

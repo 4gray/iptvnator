@@ -1817,7 +1817,7 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
-            "RAW_ID_UNAVAILABLE": "A szinkronizált kijelölésekhez a szolgáltató eredeti kategóriaazonosítói szükségesek. Ez a helyi gyorsítótár még nem tudja ellenőrizni őket.",
+            "RAW_ID_UNAVAILABLE": "Frissítsd a forrást az eredeti kategóriaazonosítók ellenőrzéséhez. A szinkronizáláshoz minden kategóriának egyedi azonosítóra van szüksége.",
             "SHARED_SELECTION": "Az alapértelmezett kijelölés mentése ehhez a forráshoz az azt öröklő profilok számára. A megjelenített kijelölések szinkronizálódnak.",
             "PROFILE_SELECTION": "A megjelenített kijelölések mentése csak ehhez a profilhoz. A többi profil változatlan marad.",
             "TITLE": "Kategóriák kezelése",
