@@ -101,9 +101,9 @@ export function CloudflarePairingDialog({
                         alt="Scan to sign in on your phone"
                     />
                     <p>
-                        On your already paired phone, open IPTVnator Settings,
-                        select Scan TV QR, then approve this TV and finish
-                        secure sign-in. Pair another device is not the scanner.
+                        On your paired Android phone, open IPTVnator Settings
+                        and select Scan QR code. Scan this code, approve the TV
+                        and finish signing in on your phone.
                     </p>
                     <p>
                         Code expires in {Math.floor(remaining / 60)}:
