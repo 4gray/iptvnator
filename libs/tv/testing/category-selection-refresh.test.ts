@@ -11,7 +11,15 @@ import { browser } from './dom';
 import { settle } from './catalog-fixtures';
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 
-type RefreshMode = 'ok' | 'offline' | '503' | '403' | 'bad-etag' | 'partial';
+type RefreshMode =
+    | 'ok'
+    | 'legacy'
+    | 'probe-only'
+    | 'offline'
+    | '503'
+    | '403'
+    | 'bad-etag'
+    | 'partial';
 
 function categoryRefreshFetch(
     getMode: () => RefreshMode,
@@ -33,8 +41,10 @@ function categoryRefreshFetch(
                 apiVersion: 1,
                 instanceId: library.instanceId,
                 auth: 'token',
-                capabilities: ['category-selection-v1'],
+                capabilities:
+                    mode === 'legacy' ? [] : ['category-selection-v1'],
             });
+        if (mode === 'probe-only') return new Response('', { status: 503 });
         if (url.pathname.endsWith('/playlists/stored-source'))
             return Response.json(
                 {
@@ -192,6 +202,120 @@ test('verified category selections survive transient reads only; scope, conflict
         owned = false;
         await draw();
         assert.equal(current.ready, false);
+    } finally {
+        await act(() => render(null, root));
+    }
+});
+
+test('a known legacy library stays browsable during outages only until it advertises support', async (t) => {
+    browser(t);
+    const oldFetch = globalThis.fetch;
+    t.after(() => {
+        globalThis.fetch = oldFetch;
+    });
+    let mode: RefreshMode = 'legacy';
+    globalThis.fetch = categoryRefreshFetch(
+        () => mode,
+        () => 'shared',
+        () => assert.fail('Unexpected preference write')
+    );
+    let key = 'first';
+    const root = document.createElement('div');
+    let current!: TvCategorySelection;
+    function View() {
+        current = useCategorySelection(
+            source,
+            library,
+            'shared',
+            key,
+            () => true,
+            false
+        );
+        return null;
+    }
+    const check = async (
+        next: RefreshMode,
+        status: TvCategorySelection['status']
+    ) => {
+        mode = next;
+        await act(() => render(h(View, {}), root));
+        await act(() => current.reload());
+        await act(async () => {
+            for (let i = 0; i < 8; i++) await settle();
+        });
+        assert.equal(current.status, status);
+    };
+    try {
+        await check('legacy', 'legacy');
+        await check('offline', 'legacy');
+        await check('503', 'legacy');
+        key = 'replacement';
+        await check('offline', 'blocked');
+        await check('legacy', 'legacy');
+        await check('403', 'blocked');
+        await check('legacy', 'legacy');
+        await check('probe-only', 'blocked');
+        await check('offline', 'blocked');
+        await check('legacy', 'blocked');
+        await check('ok', 'ready');
+        await check('legacy', 'blocked');
+    } finally {
+        await act(() => render(null, root));
+    }
+});
+
+test('TV categories survive access token rotation but not a replacement pairing', async (t) => {
+    browser(t);
+    const oldFetch = globalThis.fetch;
+    t.after(() => {
+        globalThis.fetch = oldFetch;
+    });
+    let mode: RefreshMode = 'ok';
+    globalThis.fetch = categoryRefreshFetch(
+        () => mode,
+        () => 'shared',
+        () => assert.fail('Unexpected preference write')
+    );
+    let access = {
+        instanceId: library.instanceId,
+        origin: new URL(library.url).origin,
+        deviceKey: 'a'.repeat(43),
+        provider: library.url + '/oauth/token',
+        clientId: 'synthetic-client',
+        accessToken: 'synthetic-access',
+        refreshToken: 'synthetic-refresh',
+        expiresAt: Date.now() + 300_000,
+    };
+    const root = document.createElement('div');
+    let current!: TvCategorySelection;
+    function View() {
+        current = useCategorySelection(
+            { ...source, searchBrowsing: 'tv' },
+            { ...library, token: '', access },
+            'shared',
+            'direct-connection',
+            () => true,
+            false
+        );
+        return null;
+    }
+    const draw = async () => {
+        await act(() => render(h(View, {}), root));
+        await act(async () => {
+            for (let i = 0; i < 8; i++) await settle();
+        });
+    };
+    try {
+        await draw();
+        assert.equal(current.status, 'ready');
+        mode = 'offline';
+        access = { ...access, accessToken: 'rotated-access' };
+        await draw();
+        assert.equal(current.status, 'ready');
+        access = { ...access, deviceKey: 'b'.repeat(43) };
+        await draw();
+        assert.equal(current.status, 'blocked');
+        assert.equal(current.projections.movie, undefined);
     } finally {
         await act(() => render(null, root));
     }

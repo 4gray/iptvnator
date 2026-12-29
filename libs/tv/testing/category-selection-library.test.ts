@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CategorySelectionLibrary } from '@iptvnator/tv/data-access';
-import { source, library } from './server-catalog-fixture';
+import { fixture, source, library } from './server-catalog-fixture';
 import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 
 const scope = 'profile:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' as const;
@@ -120,5 +120,35 @@ test('linked TV category preferences verify source/account and exact response sc
     await assert.rejects(
         client.selection(source, 'movie', scope, signal),
         /ETag mismatch/
+    );
+});
+
+test('saving categories rechecks the instance and capability before sending credentials', async (t) => {
+    const server = fixture(t);
+    const client = new CategorySelectionLibrary(
+        library.url,
+        library.token,
+        library.instanceId
+    );
+    const save = () =>
+        client.saveSelection(
+            source,
+            snapshot,
+            [{ categoryId: '1', enabled: true }],
+            signal
+        );
+    server.setInstance('synthetic-replacement');
+    await assert.rejects(save(), /library has changed/);
+    server.setInstance(library.instanceId);
+    await assert.rejects(save(), /Category selections are unavailable/);
+    assert.deepEqual(
+        server.requests.map(({ url, headers }) => [
+            url.pathname,
+            headers.has('authorization'),
+        ]),
+        [
+            ['/api/v1/instance', false],
+            ['/api/v1/instance', false],
+        ]
     );
 });
