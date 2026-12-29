@@ -6,9 +6,11 @@ import {
     signal,
     untracked,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
+import { queryParamSignal } from '@iptvnator/portal/shared/util';
 import { ParentalLockService } from '@iptvnator/services';
 import {
     LibraryCatalogService,
@@ -20,6 +22,7 @@ import type {
     LibraryCard,
     LibraryFacets,
     LibraryFilter,
+    LibraryKind,
     LibrarySort,
 } from '@iptvnator/shared/interfaces';
 
@@ -56,6 +59,13 @@ export class LibraryPageState {
     readonly preferences = signal<LibraryPreferences>(readLibraryPreferences());
     readonly genre = signal<string | null>(null);
     readonly years = signal<LibraryYearSpan | null>(null);
+
+    /** The header's search box writes `q`. */
+    readonly search = queryParamSignal(inject(ActivatedRoute), 'q', (value) =>
+        (value ?? '').trim()
+    );
+    /** While searching: how many titles the other kind has. */
+    private readonly otherKindTotal = signal<number | null>(null);
 
     readonly cards = signal<readonly LibraryCard[]>([]);
     readonly total = signal<number | null>(null);
@@ -101,6 +111,7 @@ export class LibraryPageState {
 
     readonly filter = computed<LibraryFilter>(() => ({
         ...this.scope(),
+        text: this.search(),
         languages: this.preferences().languages,
         quality: this.preferences().quality,
         genre: this.genre(),
@@ -131,6 +142,14 @@ export class LibraryPageState {
             this.parentalLock.version();
             untracked(() => void this.loadFacets(scope));
         });
+    }
+
+    /** Matches of a search per kind, so none stay hidden behind the toggle. */
+    matches(kind: LibraryKind): number | null {
+        if (!this.search()) return null;
+        return kind === this.preferences().kind
+            ? this.total()
+            : this.otherKindTotal();
     }
 
     update(change: Partial<LibraryPreferences>): void {
@@ -197,6 +216,7 @@ export class LibraryPageState {
         this.appendError.set(false);
         this.loading.set(true);
         this.total.set(null);
+        this.otherKindTotal.set(null);
         try {
             const page = await this.catalog.page(filter, sort, null);
             if (version !== this.listVersion()) return;
@@ -204,7 +224,16 @@ export class LibraryPageState {
             this.setCursor(page.cursor);
             this.loading.set(false);
             const total = await this.catalog.count(filter);
-            if (version === this.listVersion()) this.total.set(total);
+            if (version !== this.listVersion()) return;
+            this.total.set(total);
+            if (!filter.text) return;
+            // Switching the kind drops the genre, so it is not counted in.
+            const other = await this.catalog.count({
+                ...filter,
+                kind: filter.kind === 'movie' ? 'series' : 'movie',
+                genre: null,
+            });
+            if (version === this.listVersion()) this.otherKindTotal.set(other);
         } catch {
             if (version !== this.listVersion()) return;
             this.cards.set([]);

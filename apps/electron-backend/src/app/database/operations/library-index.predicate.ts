@@ -6,6 +6,13 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { CATALOG_GENRE_KEYS } from '@iptvnator/shared/interfaces/catalog-genres';
 import { isParentalLockActive } from '../parental-lock-state';
+import {
+    buildContentTitleFtsMatchQuery,
+    buildGlobPrefixPatterns,
+    buildLikePatterns,
+    getSqlSearchTokenGroups,
+    isShortSearchTokenGroup,
+} from './content-search.util';
 
 /** A Library filter as SQL: shared by the page read and the counts. */
 export const LIBRARY_QUALITIES: readonly (LibraryQuality | null)[] = [
@@ -53,6 +60,43 @@ export function libraryVisibilityState(sqlite: BetterSqlite3.Database): string {
     return `${isParentalLockActive()}:${row.ids ?? ''}`;
 }
 
+/**
+ * The titles a search finds, as keys: a card found by one copy keeps all of
+ * them. Words of three letters and more are looked up in the title index of
+ * `content`; it holds no shorter ones, so those are read from the titles it
+ * found ("signal 4k"), or from the start of every title when alone.
+ */
+function searchSql(text: string): { sql: string; params: string[] } | null {
+    const words = getSqlSearchTokenGroups(text);
+    if (!words.length) return null;
+    const short = words.filter(isShortSearchTokenGroup);
+    const match = buildContentTitleFtsMatchQuery(text);
+    const column = match ? 'c.title' : 't.title';
+    const params: string[] = match ? [match] : [];
+    const tests = short.map((tokens, index) => {
+        const prefix = !match && index === 0;
+        const patterns = tokens.flatMap((token) =>
+            prefix ? buildGlobPrefixPatterns(token) : buildLikePatterns(token)
+        );
+        params.push(...patterns);
+        const test = prefix
+            ? `${column} GLOB ?`
+            : `${column} LIKE ? ESCAPE '\\'`;
+        return ` AND (${patterns.map(() => test).join(' OR ')})`;
+    });
+    return {
+        sql: match
+            ? `SELECT t.key FROM content_title_fts f
+               CROSS JOIN library_items t INDEXED BY ix_library_content
+                   ON t.content_id = f.rowid
+               JOIN content c ON c.id = f.rowid
+               WHERE f.content_title_fts MATCH ?${tests.join('')}`
+            : `SELECT t.key FROM library_items t INDEXED BY ix_library_title
+               WHERE t.kind IN (0, 1)${tests.join('')}`,
+        params,
+    };
+}
+
 /** The filter as SQL over one alias; `scopeOnly` keeps kind and sources. */
 export function libraryPredicate(
     sqlite: BetterSqlite3.Database,
@@ -78,6 +122,11 @@ export function libraryPredicate(
         }
     }
     if (!scopeOnly) {
+        const search = filter.text ? searchSql(filter.text) : null;
+        if (search) {
+            parts.push(`$.key IN (${search.sql})`);
+            params.push(...search.params);
+        }
         const languages = (filter.languages ?? []).filter(
             (language) => language !== LIBRARY_LANGUAGE_NOT_STATED
         );
@@ -167,6 +216,7 @@ function copyMatcher(
 
 export function isLibraryFiltered(filter: LibraryFilter): boolean {
     return Boolean(
+        filter.text ||
         filter.languages?.length ||
         filter.quality ||
         filter.genre ||

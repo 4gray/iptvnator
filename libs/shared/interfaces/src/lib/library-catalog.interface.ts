@@ -13,6 +13,8 @@ export const LIBRARY_LANGUAGE_NOT_STATED = 'none';
 
 export interface LibraryFilter {
     readonly kind: LibraryKind;
+    /** Search text: every word has to be in the title of one copy. */
+    readonly text?: string;
     /** Language codes or `LIBRARY_LANGUAGE_NOT_STATED`; empty for all. */
     readonly languages?: readonly string[];
     readonly quality?: LibraryQuality | null;

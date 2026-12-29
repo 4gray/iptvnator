@@ -129,6 +129,12 @@ export class WorkspaceShellRouteStateService {
     readonly isSettingsRoute = computed(
         () => this.currentRoute().kind === 'settings'
     );
+    /** The Library page, or a title opened from it. */
+    readonly isLibraryRoute = computed(
+        () =>
+            this.currentRoute().kind === 'library' ||
+            !!this.currentRoute().isLibraryDetail
+    );
     readonly isGlobalDownloadsRoute = computed(
         () => this.currentRoute().kind === 'downloads'
     );

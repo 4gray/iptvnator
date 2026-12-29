@@ -85,6 +85,8 @@
         <button
             type="button"
             class="switcher__library"
+            [class.is-current]="libraryActive()"
+            [attr.aria-current]="libraryActive() || null"
             data-test-id="playlist-switcher-library"
             (click)="openLibrary()"
         >
@@ -95,6 +97,11 @@
             <span class="switcher__library-note">{{
                 'LIBRARY.SWITCHER_NOTE' | translate
             }}</span>
+            @if (libraryActive()) {
+                <mat-icon class="switcher__library-check" aria-hidden="true"
+                    >check</mat-icon
+                >
+            }
         </button>
     }
 

@@ -63,6 +63,36 @@ test('@library @electron the Library lab shows every source as one catalog', asy
             'Sources: 2 of 2'
         );
 
+        // The switcher names the Library, not the source opened last.
+        const switcher = page.getByTestId('playlist-switcher-trigger');
+        await expect(switcher).toContainText('Library');
+        await expect(switcher).toContainText('All sources together');
+
+        // The header's search box searches the titles of every source.
+        const searchBox = page.locator('#workspace-shell-search-input');
+        const allCards = await cards.count();
+        const wanted = (
+            await cards.nth(3).locator('.title').first().innerText()
+        ).trim();
+        await searchBox.fill(wanted);
+        await expect(cards.first()).toContainText(wanted);
+        await expect.poll(async () => cards.count()).toBeLessThan(allCards);
+        await expect(library.getByTestId('library-kind')).toContainText(
+            /Movies\s*\d+\s*Series\s*\d+/
+        );
+        // Back from a title found by a search leads to the same results.
+        await cards.first().click();
+        await page.getByTestId('library-copy').first().click();
+        await page.waitForURL(/\/vod\/[^/]+\/\d+/);
+        await expect(switcher).toContainText('All sources together');
+        await page.getByTestId('workspace-header-back').click();
+        await expect(searchBox).toHaveValue(wanted);
+        await expect(cards.first()).toContainText(wanted);
+        await searchBox.fill('');
+        await expect
+            .poll(async () => cards.count())
+            .toBeGreaterThanOrEqual(allCards);
+
         // Series are a second list of the same page.
         await library.getByRole('radio', { name: 'Series' }).click();
         await expect(cards.first()).toContainText('2 sources');
@@ -116,6 +146,19 @@ test('@library @electron the Library lab shows every source as one catalog', asy
         );
         await expect(cards.first()).toBeVisible();
         await expect(cards.first()).not.toContainText('2 sources');
+
+        // A source chosen in the switcher opens in place of the Library.
+        await switcher.click();
+        await expect(
+            page.getByTestId('playlist-switcher-library')
+        ).toHaveAttribute('aria-current', 'true');
+        await page
+            .locator('app-playlist-switcher-panel app-source-row')
+            .filter({ hasText: 'Library One' })
+            .first()
+            .click();
+        await page.waitForURL(/\/workspace\/xtreams\//);
+        await expect(switcher).toContainText('Library One');
     } finally {
         await closeElectronApp(app);
     }

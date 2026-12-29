@@ -23,6 +23,9 @@ interface Scenario {
     notStated: string[];
     thriller: string[];
     uhd: string[];
+    search: Record<string, string[]>;
+    searchCopies: number;
+    searchCount: number;
     count: number;
     facets: {
         total: number;
@@ -115,6 +118,9 @@ function runScenario(): Scenario {
         result.notStated = titles({ kind: 'movie', languages: ['none'] }).titles;
         result.thriller = titles({ kind: 'movie', genre: 'thriller' }).titles;
         result.uhd = titles({ kind: 'movie', quality: '4K' }).titles;
+        result.search = Object.fromEntries(['signal', 'SIGNÁL synth', 'bridge sy', 'sy', 'orb', 'xyzzy', '"', 'or b'].map((text) => [text, titles({ kind: 'movie', text }, 'title').titles]));
+        result.searchCopies = titles({ kind: 'movie', text: 'signal 4k' }).items[0].copies;
+        result.searchCount = libraryOperation(sqlite, { action: 'count', filter: { kind: 'series', text: 'signal' } });
         result.count = libraryOperation(sqlite, { action: 'count', filter: { kind: 'movie', languages: ['de'] } });
         const facets = libraryOperation(sqlite, { action: 'facets', filter: movies });
         result.facets = { total: facets.total, copies: facets.copies, notStated: facets.notStated,
@@ -244,6 +250,26 @@ describe('Library index on real SQLite', () => {
             'Synthetic Signal 2025',
         ]);
         expect(scenario.uhd).toEqual(['Synthetic Signal 2025']);
+    });
+
+    it('searches the titles of every source', () => {
+        const signal = ['Synthetic Signal 1999', 'Synthetic Signal 2025'];
+        const { search } = scenario;
+        expect([...search['signal']].sort()).toEqual(signal);
+        expect([...search['SIGNÁL synth']].sort()).toEqual(signal);
+        expect(search['bridge sy']).toEqual(['Synthetic Bridge 2024']);
+        expect(search['orb']).toEqual(['Synthetic Orbit 2025']);
+        // Shorter than the index holds: the start of the title.
+        expect(search['sy']).toHaveLength(6);
+        expect(search['or b']).toEqual([]);
+        expect(search['xyzzy']).toEqual([]);
+        // Nothing to search for: no filter.
+        expect(search['"']).toHaveLength(6);
+        expect(scenario.searchCount).toBe(1);
+    });
+
+    it('keeps every copy of a title one copy was found by', () => {
+        expect(scenario.searchCopies).toBe(3);
     });
 
     it('counts titles per language and genre and leaves hidden categories out', () => {

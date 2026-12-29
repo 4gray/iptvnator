@@ -11,6 +11,7 @@ export type WorkspaceShellPageKind =
     | 'global-favorites'
     | 'global-recent'
     | 'global-search'
+    | 'library'
     | 'portal'
     | 'settings'
     | 'sources'
@@ -102,6 +103,7 @@ const PAGE_KINDS: ReadonlyMap<string, WorkspaceShellPageKind> = new Map([
     ['search', 'global-search'],
     ['downloads', 'downloads'],
     ['sports', 'sports'],
+    ['library', 'library'],
 ]);
 
 function normalizePath(url: string): {
@@ -207,6 +209,7 @@ function resolveRouteSearchMode(
         kind === 'settings' ||
         kind === 'downloads' ||
         kind === 'sports' ||
+        kind === 'library' ||
         kind === 'global-favorites' ||
         kind === 'global-recent'
     ) {

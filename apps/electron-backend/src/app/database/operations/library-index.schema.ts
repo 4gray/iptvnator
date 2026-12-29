@@ -14,7 +14,7 @@ import type BetterSqlite3 from 'better-sqlite3';
  * `ix_library_new` covers every column a filter reads, so a filter that
  * matches little is answered from the index alone and never from the rows.
  */
-export const LIBRARY_INDEX_VERSION = 1;
+export const LIBRARY_INDEX_VERSION = 2;
 const VERSION_KEY = 'library-index:version';
 
 const BULK_KEY = 'library-index:bulk';
@@ -52,6 +52,8 @@ const INDEXES: readonly (readonly [string, string])[] = [
         'library_items(kind, added, id, key, src, category_id, lang, sub, quality, year, genres)',
     ],
     ['ix_library_key', 'library_items(key, added, id)'],
+    // From a hit of the title search to its row.
+    ['ix_library_content', 'library_items(content_id)'],
     ['ix_library_title', 'library_items(kind, title COLLATE NOCASE, id)'],
     ['ix_library_year', 'library_items(kind, year, added, id)'],
     ['ix_library_rating', 'library_items(kind, rating, id)'],

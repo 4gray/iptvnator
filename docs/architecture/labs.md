@@ -511,7 +511,9 @@ are not synchronized between devices and are not part of a backup.
 `/workspace/library` shows the movies and series of every saved Xtream source
 as one catalog: one card per title, sorted by date added, title, year or
 rating, with filters by language, genre, year, quality and source. The
-playlist switcher gets a "Library" entry while the lab is on. Live TV, Stalker
+playlist switcher gets a "Library" entry while the lab is on; on the page and
+on a title opened from it, that entry is the current one, and choosing a source
+opens the source. Live TV, Stalker
 copies and M3U playlists are not part of it.
 
 ### The index
@@ -547,6 +549,10 @@ and `library.operations.ts`; contract in
 - Hidden categories never take part, locked ones not while the parental lock
   is active. Sources switched off on the page are left out; a source whose
   account has expired starts switched off.
+- The header's search box writes `q`, which becomes `LibraryFilter.text`. Words
+  of three letters and more go through `content_title_fts`, shorter ones are
+  read from the titles; a title found by one copy keeps all its copies. The
+  other filters stay on, and the Movies/Series toggle shows the matches of each.
 - A language filter matches the sound or the subtitles of a copy.
 - A card with several copies lists them (`LibraryCopiesDialogComponent`),
   ordered by `orderLibraryCopies`: a source that answers, then the viewer's

@@ -73,6 +73,14 @@ describe('workspace-shell-route.utils', () => {
                 usesQuerySearch: true,
             })
         );
+        expect(parseWorkspaceShellRoute('/workspace/library?q=signal')).toEqual(
+            expect.objectContaining({
+                kind: 'library',
+                contextPanel: 'none',
+                searchMode: 'local-filter',
+                usesQuerySearch: true,
+            })
+        );
     });
 
     it('disables collection shell state for focused download details', () => {

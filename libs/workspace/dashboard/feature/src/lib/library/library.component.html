@@ -33,12 +33,22 @@
                     [attr.aria-label]="'LIBRARY.KIND' | translate"
                     data-test-id="library-kind"
                 >
-                    <mat-button-toggle value="movie">{{
-                        'LIBRARY.MOVIES' | translate
-                    }}</mat-button-toggle>
-                    <mat-button-toggle value="series">{{
-                        'LIBRARY.SERIES' | translate
-                    }}</mat-button-toggle>
+                    <mat-button-toggle value="movie"
+                        >{{ 'LIBRARY.MOVIES' | translate }}
+                        @if (page.matches('movie') !== null) {
+                            <span class="library__count">{{
+                                page.matches('movie')
+                            }}</span>
+                        }
+                    </mat-button-toggle>
+                    <mat-button-toggle value="series"
+                        >{{ 'LIBRARY.SERIES' | translate }}
+                        @if (page.matches('series') !== null) {
+                            <span class="library__count">{{
+                                page.matches('series')
+                            }}</span>
+                        }
+                    </mat-button-toggle>
                 </mat-button-toggle-group>
                 <button
                     mat-button
