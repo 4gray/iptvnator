@@ -105,7 +105,8 @@ export class M3uProvider implements ProviderClient {
         });
     }
     async catalogCategories(_kind: Kind, signal: AbortSignal) {
-        if (!this.built) await this.connect(signal);
+        // A URL playlist may have staged newer groups since the last grid visit.
+        if (!this.built || !this.source.m3uItems) await this.connect(signal);
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
         // M3U selections use exact group identity across live and movie sections.
         return Array.from(new Set(this.items.map((i) => i.category ?? '')))

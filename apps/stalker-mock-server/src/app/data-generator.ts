@@ -1,150 +1,20 @@
 import { faker } from '@faker-js/faker';
 import { buildSyntheticStalkerEpg } from './synthetic-epg.js';
-import {
-    MarketingMovieCategoryKey,
-    POSTER_SHOWCASE_MOVIES,
-} from '@iptvnator/shared/marketing-fixtures';
-import {
-    generateMarketingChannels,
-    generateMarketingEpg,
-    generateMarketingItvCategories,
-    marketingEpgProgrammesFor,
-    marketingLogoPath,
-} from './marketing-live.generator.js';
+import { generateMarketingData } from './marketing-catalog.generator.js';
+import { generateEdgeData } from './edge-catalog.generator.js';
 import { ScenarioConfig } from './scenarios.js';
 
-// ---------------------------------------------------------------------------
-// Shared types (mirror the Stalker API response shapes)
-// ---------------------------------------------------------------------------
-
-export interface RawCategory {
-    id: string;
-    title: string;
-    alias: string;
-    /** Ministra adult-genre flag ('1' = censored). */
-    censored?: string;
-}
-
-/**
- * The two flags that tell a client whether the row needs `create_link`. Real
- * portals send them on every ITV/radio row as `'0'`/`'1'` strings; a client
- * that honours them plays the static `cmd` when both are `'0'`.
- */
-interface RawTemporaryLinkFlags {
-    use_http_tmp_link: '0' | '1';
-    use_load_balancing: '0' | '1';
-}
-
-export interface RawChannel extends RawTemporaryLinkFlags {
-    id: string;
-    name: string;
-    o_name: string;
-    cmd: string;
-    logo: string;
-    category_id: string;
-    tv_genre_id: string;
-    xmltv_id: string;
-}
-
-export interface RawRadioStation extends RawTemporaryLinkFlags {
-    id: string;
-    name: string;
-    o_name: string;
-    cmd: string;
-    logo: string;
-    category_id: string;
-    tv_genre_id: string;
-    number: string;
-    radio: true;
-}
-
-export interface RawVodItem {
-    added?: string;
-    id: string;
-    name: string;
-    o_name: string;
-    title: string;
-    cmd: string;
-    screenshot_uri: string;
-    cover: string;
-    description: string;
-    actors: string;
-    director: string;
-    year: string;
-    genre: string;
-    genres_str: string;
-    rating_imdb: string;
-    rating_kinopoisk: string;
-    category_id: string;
-    is_series: 0 | 1 | '1';
-    has_files: number;
-    /** vclub-style embedded episode numbers, or a scalar series marker. */
-    series?: string[] | number;
-}
-
-export interface RawSeriesItem {
-    added?: string;
-    id: string;
-    name: string;
-    o_name: string;
-    title: string;
-    cmd: string;
-    screenshot_uri: string;
-    cover: string;
-    description: string;
-    actors: string;
-    director: string;
-    year: string;
-    genres_str: string;
-    rating_imdb: string;
-    rating_kinopoisk: string;
-    category_id: string;
-    is_series: 0;
-    has_files: 0;
-}
-
-export interface RawSeason {
-    id: string;
-    name: string;
-    cmd: string;
-    description: string;
-    director: string;
-    actors: string;
-    year: string;
-    genres_str: string;
-    age: string;
-    rating_imdb: string;
-    rating_kinopoisk: string;
-    screenshot_uri: string;
-    added: string;
-    series: string[];
-}
-
-export interface RawEpgProgram {
-    id: string;
-    name: string;
-    start: string;
-    stop: string;
-    start_timestamp: number;
-    stop_timestamp: number;
-    descr: string;
-    category: string;
-}
-
-export interface GeneratedPortalData {
-    itvCategories: RawCategory[];
-    vodCategories: RawCategory[];
-    seriesCategories: RawCategory[];
-    radioCategories: RawCategory[];
-    channels: Map<string, RawChannel[]>; // categoryId -> channels
-    radio: Map<string, RawRadioStation[]>; // categoryId -> radio stations
-    vod: Map<string, RawVodItem[]>;       // categoryId -> items
-    /** Preserves the provider-neutral fixture order for the "*" VOD listing. */
-    vodOrder?: RawVodItem[];
-    series: Map<string, RawSeriesItem[]>; // categoryId -> items
-    seasons: Map<string, RawSeason[]>;    // seriesItemId -> seasons
-    epg: Map<string, RawEpgProgram[]>;    // channelId -> programs
-}
+import type {
+    RawCategory,
+    RawChannel,
+    RawRadioStation,
+    RawVodItem,
+    RawSeriesItem,
+    RawSeason,
+    RawEpgProgram,
+    GeneratedPortalData,
+} from './portal-types.js';
+export type * from './portal-types.js';
 
 // ---------------------------------------------------------------------------
 // Public test HLS streams used for create_link responses
@@ -172,63 +42,9 @@ function logoUrl(seed: string): string {
     return `https://picsum.photos/seed/logo-${seed}/100/100`;
 }
 
-const STALKER_MARKETING_VOD_CATEGORIES: RawCategory[] = [
-    { id: '2901', title: 'Action & Mystery', alias: 'action_mystery' },
-    { id: '2902', title: 'Cosmic & Future Worlds', alias: 'future_worlds' },
-    { id: '2903', title: 'Family & Comedy', alias: 'family_comedy' },
-    {
-        id: '2904',
-        title: 'Documentary & Drama',
-        alias: 'documentary_drama',
-    },
-];
-
-const STALKER_MARKETING_VOD_CATEGORY_IDS: Record<
-    MarketingMovieCategoryKey,
-    string
-> = {
-    'action-mystery': '2901',
-    'future-fantasy': '2902',
-    'family-comedy': '2903',
-    'drama-documentary': '2904',
-};
-
-function generateMarketingVodItems(): RawVodItem[] {
-    const assetBaseUrl = '/assets/marketing/poster';
-
-    return POSTER_SHOWCASE_MOVIES.map((movie, index) => {
-        const id = String(29_000 + index);
-        const posterUrl = `${assetBaseUrl}/${movie.slug}.png`;
-        const rating = movie.rating.toFixed(1);
-
-        return {
-            id,
-            name: movie.name,
-            o_name: movie.name,
-            title: movie.name,
-            cmd: `ffrt4://vod/${id}/index.m3u8`,
-            screenshot_uri: posterUrl,
-            cover: posterUrl,
-            description: `${movie.tagline} ${movie.description}`,
-            actors: movie.actors,
-            director: movie.director,
-            year: String(movie.year),
-            genre: movie.genre,
-            genres_str: movie.genre,
-            rating_imdb: rating,
-            rating_kinopoisk: rating,
-            category_id: STALKER_MARKETING_VOD_CATEGORY_IDS[movie.categoryKey],
-            is_series: 0,
-            has_files: 1,
-        };
-    });
-}
-
-// ---------------------------------------------------------------------------
-// Generator
-// ---------------------------------------------------------------------------
-
 export function generatePortalData(config: ScenarioConfig): GeneratedPortalData {
+    if (config.marketingFixture) return generateMarketingData(config);
+    if (config.edgeFixture) return generateEdgeData();
     faker.seed(config.seed);
 
     const data: GeneratedPortalData = {
@@ -245,56 +61,34 @@ export function generatePortalData(config: ScenarioConfig): GeneratedPortalData 
     };
 
     // ------ ITV categories + channels ------
-    if (config.marketingFixture) {
-        // Screenshot-safe: shared fictional channels, logos served by this
-        // process, no censored category to keep out of a published frame.
-        data.itvCategories = generateMarketingItvCategories();
-        const marketingChannels = generateMarketingChannels();
-        for (const cat of data.itvCategories) {
-            const channels = marketingChannels.filter(
-                (channel) => channel.category_id === cat.id
-            );
-            data.channels.set(cat.id, channels);
-            for (const ch of channels) {
-                data.epg.set(
-                    ch.id,
-                    generateMarketingEpg(
-                        ch.name,
-                        marketingEpgProgrammesFor(ch.name)
-                    )
-                );
-            }
-        }
-    } else {
-        data.itvCategories = generateCategories(
-            'itv',
-            config.categoryCount.itv
+    data.itvCategories = generateCategories(
+        'itv',
+        config.categoryCount.itv
+    );
+    // Real Ministra portals mark adult genres as censored and EXCLUDE
+    // their channels from get_all_channels / the "*" listing; the
+    // channels are only served by paging the specific genre. Mirror that
+    // with one extra censored category so clients can exercise the
+    // fallback path.
+    data.itvCategories.push({
+        id: '1099',
+        title: 'For adults',
+        alias: 'for_adults',
+        censored: '1',
+    });
+    let channelIndex = 0;
+    for (const cat of data.itvCategories) {
+        const channels = generateChannels(
+            cat.id,
+            config.itemsPerCategory,
+            channelIndex,
+            config.staticChannelCmd === true
         );
-        // Real Ministra portals mark adult genres as censored and EXCLUDE
-        // their channels from get_all_channels / the "*" listing; the
-        // channels are only served by paging the specific genre. Mirror that
-        // with one extra censored category so clients can exercise the
-        // fallback path.
-        data.itvCategories.push({
-            id: '1099',
-            title: 'For adults',
-            alias: 'for_adults',
-            censored: '1',
-        });
-        let channelIndex = 0;
-        for (const cat of data.itvCategories) {
-            const channels = generateChannels(
-                cat.id,
-                config.itemsPerCategory,
-                channelIndex,
-                config.staticChannelCmd === true
-            );
-            data.channels.set(cat.id, channels);
-            for (const ch of channels) {
-                data.epg.set(ch.id, generateEpg(ch.name));
-            }
-            channelIndex += config.itemsPerCategory;
+        data.channels.set(cat.id, channels);
+        for (const ch of channels) {
+            data.epg.set(ch.id, generateEpg(ch.name));
         }
+        channelIndex += config.itemsPerCategory;
     }
 
     // ------ Radio categories + stations ------
@@ -307,47 +101,30 @@ export function generatePortalData(config: ScenarioConfig): GeneratedPortalData 
         const stations = generateRadioStations(
             cat.id,
             config.itemsPerCategory,
-            radioIndex,
-            config.marketingFixture === true
+            radioIndex
         );
         data.radio.set(cat.id, stations);
         radioIndex += config.itemsPerCategory;
     }
 
     // ------ VOD categories + items ------
-    if (config.marketingFixture) {
-        data.vodCategories = STALKER_MARKETING_VOD_CATEGORIES.map(
-            (category) => ({ ...category })
+    data.vodCategories = generateCategories(
+        'vod',
+        config.categoryCount.vod
+    );
+    let vodIndex = 0;
+    for (const cat of data.vodCategories) {
+        const items = generateVodItems(
+            cat.id,
+            config.itemsPerCategory,
+            vodIndex,
+            config.isSeriesFraction,
+            config.embeddedSeriesFraction,
+            config.seasonsPerSeries,
+            config.episodesPerSeason
         );
-        const marketingVodItems = generateMarketingVodItems();
-        data.vodOrder = marketingVodItems;
-        for (const category of data.vodCategories) {
-            data.vod.set(
-                category.id,
-                marketingVodItems.filter(
-                    (item) => item.category_id === category.id
-                )
-            );
-        }
-    } else {
-        data.vodCategories = generateCategories(
-            'vod',
-            config.categoryCount.vod
-        );
-        let vodIndex = 0;
-        for (const cat of data.vodCategories) {
-            const items = generateVodItems(
-                cat.id,
-                config.itemsPerCategory,
-                vodIndex,
-                config.isSeriesFraction,
-                config.embeddedSeriesFraction,
-                config.seasonsPerSeries,
-                config.episodesPerSeason
-            );
-            data.vod.set(cat.id, items);
-            vodIndex += config.itemsPerCategory;
-        }
+        data.vod.set(cat.id, items);
+        vodIndex += config.itemsPerCategory;
     }
 
     if (config.inlineSeriesFixture) {
@@ -477,8 +254,7 @@ function generateChannels(
 function generateRadioStations(
     categoryId: string,
     count: number,
-    startIndex: number,
-    localLogos = false
+    startIndex: number
 ): RawRadioStation[] {
     return Array.from({ length: count }, (_, i) => {
         const globalIndex = startIndex + i;
@@ -489,7 +265,7 @@ function generateRadioStations(
             name,
             o_name: name,
             cmd: `ffrt4://radio/${id}/index.mp3`,
-            logo: localLogos ? marketingLogoPath(name) : logoUrl(`radio-${id}`),
+            logo: logoUrl(`radio-${id}`),
             category_id: categoryId,
             tv_genre_id: categoryId,
             number: String(globalIndex + 1),
