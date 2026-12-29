@@ -105,7 +105,10 @@ async function verifyReceiverCategoryLock(page: Page, title: string) {
     await page.getByTestId('header-parental-lock').click();
     await openGlobalFavorites(page);
     await expect(
-        page.getByRole('heading', { name: EMPTY_FAVORITES_HEADING })
+        page.getByRole('heading', {
+            name: 'No favorites in this source',
+            exact: true,
+        })
     ).toBeVisible();
     await expect(
         page.locator('.content-toggle').getByText('Movies', { exact: true })
