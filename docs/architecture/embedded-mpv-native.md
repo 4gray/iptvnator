@@ -801,6 +801,11 @@ visually ineffective. Fit returns to the existing aspect-fit target size.
 
 ## Stream Stats Properties
 
+Frame-copy clears the display size at each file start. When playback restarts
+with either dimension missing, the helper reads both `dwidth` and `dheight`
+from libmpv and reapplies the render size. Equal dimensions across files may
+produce no property change. Audio-only loads keep zero dimensions.
+
 The shared controls' stream-info popover (top-right `info` button, contract in
 [player-controls-contract.md](./player-controls-contract.md#stream-info-popover))
 renders whatever the engine reports as `EmbeddedMpvSession.stats`. Every field
