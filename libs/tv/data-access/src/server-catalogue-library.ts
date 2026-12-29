@@ -6,13 +6,19 @@ import {
     type XtreamCatalogueQuery,
     type Playlist,
 } from '@iptvnator/shared/interfaces';
+import { tvLibraryReadOptimizations } from './library-read-optimizations';
 import { ServerLibrary } from './library';
 
 const LINKED_PROVIDER_META_CAPABILITY = 'xtream-linked-provider-meta-v1';
 export class ServerCatalogueLibrary extends ServerLibrary {
-    supportsProviderMetadata(signal: AbortSignal) {
-        return this.supports(LINKED_PROVIDER_META_CAPABILITY, signal);
+    private readonly optimized = tvLibraryReadOptimizations();
+
+    // The native service rechecks identity and capabilities before every read.
+    // Browser and Tizen must inspect the public instance even on a cache hit.
+    canReuseNativeMetadata() {
+        return this.optimized && this.canUseNativeTransport();
     }
+
     async providerMetadata(
         sourceId: string,
         action: string,
@@ -46,14 +52,21 @@ export class ServerCatalogueLibrary extends ServerLibrary {
             : [];
         return {
             catalogue: capabilities.includes(XTREAM_CATALOGUE_CAPABILITY),
+            metadata:
+                this.optimized &&
+                capabilities.includes(LINKED_PROVIDER_META_CAPABILITY),
             fenced:
+                this.optimized &&
                 this.canUseNativeTransport() &&
                 capabilities.includes('xtream-catalogue-fenced-v1'),
             categorySelection: capabilities.includes(CATEGORY_SELECTION_CATALOGUE_CAPABILITY),
         };
     }
     supportsWarmArtwork(signal: AbortSignal) {
-        return this.supports(XTREAM_CATALOGUE_WARM_ARTWORK_CAPABILITY, signal);
+        return (
+            this.optimized &&
+            this.supports(XTREAM_CATALOGUE_WARM_ARTWORK_CAPABILITY, signal)
+        );
     }
     supportsCatalogue(signal: AbortSignal) {
         return this.supports(XTREAM_CATALOGUE_CAPABILITY, signal);

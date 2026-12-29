@@ -233,6 +233,19 @@ describe('desktop hosted server lifecycle', () => {
         expect(utilityProcess.fork).toHaveBeenCalledTimes(1);
     });
 
+    it('requires a reset retry when connector cleanup prevented a complete reset', async () => {
+        addPackagedAssets();
+        const token = join(directory, 'hosted-server', 'cloudflare-token.enc');
+        mkdirSync(token, { recursive: true });
+        await expect(control('reset-setup')).rejects.toThrow();
+        expect((await restoreHostedServer()).error).toBe('reset');
+        expect(utilityProcess.fork).not.toHaveBeenCalled();
+        rmSync(token, { recursive: true });
+        expect(await control('reset-setup')).toMatchObject({
+            state: 'stopped',
+        });
+    });
+
     it('fails closed on ambiguous pairing schema without deleting saved credentials or library data', async () => {
         addPackagedAssets();
         const saved = { mode: 'lan', address: lanAddress, access: 'paired' };

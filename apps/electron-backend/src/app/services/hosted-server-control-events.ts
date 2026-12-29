@@ -75,11 +75,12 @@ export function registerHostedServerControl(
                         await lifecycle.stop();
                         if (lifecycle.worker())
                             throw new Error('Hosted worker still running');
-                        resetHostedConnectionFiles();
-                        forgetHostedCloudflareCredential();
-                        store.delete(HOSTED_SERVER_MODE);
-                        store.delete(HOSTED_SERVER_CONFIGURATIONS);
-                        store.delete(HOSTED_SERVER_LAN_ADDRESS);
+                        resetHostedConnectionFiles(() => {
+                            forgetHostedCloudflareCredential();
+                            store.delete(HOSTED_SERVER_MODE);
+                            store.delete(HOSTED_SERVER_CONFIGURATIONS);
+                            store.delete(HOSTED_SERVER_LAN_ADDRESS);
+                        });
                     })
                 );
             if (lifecycle.isResetting())

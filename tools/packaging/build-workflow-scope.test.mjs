@@ -6,10 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { parse } from 'yaml';
-import {
-    CROSS_PLATFORM_LABEL,
-    evaluatePrE2EScope,
-} from './pr-e2e-scope.mjs';
+import { CROSS_PLATFORM_LABEL, evaluatePrE2EScope } from './pr-e2e-scope.mjs';
 
 const buildWorkflowConfig = parse(
     fs.readFileSync(
@@ -413,7 +410,11 @@ test('master pushes run the unit suite and the journeys on the newest commit onl
             'utf8'
         )
     );
-    for (const name of ['unit-and-typecheck', 'performance-journeys']) {
+    for (const name of [
+        'unit-primary',
+        'unit-auxiliary',
+        'performance-journeys',
+    ]) {
         const job = ci.jobs[name];
         // Either prerequisite can finish last, so both must have checked.
         for (const gate of ['fast-gates', 'lint']) {
@@ -426,6 +427,23 @@ test('master pushes run the unit suite and the journeys on the newest commit onl
         assert.match(
             job.concurrency.group,
             /github\.event_name == 'push' && github\.run_attempt == 1 && 'master' \|\| github\.run_id/
+        );
+    }
+    assert.notEqual(
+        ci.jobs['unit-primary'].concurrency.group,
+        ci.jobs['unit-auxiliary'].concurrency.group,
+        'independent lanes must not cancel each other'
+    );
+    const aggregate = ci.jobs['unit-and-typecheck'];
+    assert.deepEqual(aggregate.needs, [
+        'fast-gates',
+        'lint',
+        'unit-primary',
+        'unit-auxiliary',
+    ]);
+    for (const gate of ['fast-gates', 'lint']) {
+        assert.ok(
+            aggregate.if.includes(`needs.${gate}.outputs.superseded != 'true'`)
         );
     }
     // Compares each push with the previous one, so no push may skip it.
@@ -466,6 +484,214 @@ test('master pushes run the unit suite and the journeys on the newest commit onl
     }
 });
 
+test(
+    'Web checkout has one bounded same-event retry and an exact successful HEAD gate',
+    posixOnly,
+    (t) => {
+        const { jobs } = parse(
+            fs.readFileSync(
+                new URL('../../.github/workflows/e2e-tests.yaml', import.meta.url),
+                'utf8'
+            )
+        );
+        const job = jobs['web-e2e-tests'];
+        assert.equal(job['timeout-minutes'], 25);
+        assert.deepEqual(job.strategy.matrix.shard, [1, 2, 3]);
+        const [first, retry, verify] = job.steps;
+        assert.equal(first.id, 'web-checkout');
+        assert.equal(retry.id, 'web-checkout-retry');
+        assert.equal(first.uses, 'actions/checkout@v7');
+        assert.equal(retry.uses, first.uses);
+        assert.equal(first['timeout-minutes'], 3);
+        assert.equal(retry['timeout-minutes'], 3);
+        assert.equal(first['continue-on-error'], true);
+        assert.equal(retry['continue-on-error'], undefined);
+        assert.equal(
+            retry.if,
+            "${{ !cancelled() && steps.web-checkout.outcome == 'failure' }}"
+        );
+        assert.deepEqual(first.with, {
+            'fetch-depth': 1,
+            'persist-credentials': false,
+        });
+        assert.deepEqual(retry.with, first.with);
+        assert.equal(verify.if, '${{ !cancelled() }}');
+        assert.deepEqual(verify.env, {
+            FIRST_CHECKOUT: '${{ steps.web-checkout.outcome }}',
+            RETRY_CHECKOUT: '${{ steps.web-checkout-retry.outcome }}',
+        });
+        assert.equal(
+            job.steps.filter((step) =>
+                step.uses?.startsWith('actions/checkout')
+            ).length,
+            2
+        );
+
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'web-checkout-'));
+        t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+        const git = (...args) => {
+            const result = spawnSync('git', args, {
+                cwd: root,
+                encoding: 'utf8',
+            });
+            assert.equal(result.status, 0, result.stderr);
+            return result.stdout.trim();
+        };
+        git('init', '-q');
+        git(
+            '-c',
+            'user.name=CI fixture',
+            '-c',
+            'user.email=ci@example.test',
+            'commit',
+            '--allow-empty',
+            '-qm',
+            'fixture'
+        );
+        const sha = git('rev-parse', 'HEAD');
+        for (const [firstOutcome, retryOutcome, expectedSha, status] of [
+            ['success', 'skipped', sha, 0],
+            ['failure', 'success', sha, 0],
+            ['failure', 'skipped', sha, 1],
+            ['failure', 'failure', sha, 1],
+            ['cancelled', 'skipped', sha, 1],
+            ['success', 'skipped', '0'.repeat(40), 1],
+        ]) {
+            const result = spawnSync('bash', ['-c', verify.run], {
+                cwd: root,
+                env: {
+                    ...process.env,
+                    FIRST_CHECKOUT: firstOutcome,
+                    RETRY_CHECKOUT: retryOutcome,
+                    GITHUB_SHA: expectedSha,
+                },
+            });
+            assert.equal(result.status, status);
+        }
+    }
+);
+
+test(
+    'Electron summary checkout has one bounded exact retry and preserves full paired history',
+    posixOnly,
+    (t) => {
+        const { jobs } = parse(
+            fs.readFileSync(
+                new URL(
+                    '../../.github/workflows/e2e-tests.yaml',
+                    import.meta.url
+                ),
+                'utf8'
+            )
+        );
+        const job = jobs['electron-e2e-summary'];
+        const [first, retry, verify, witness] = job.steps;
+        assert.equal(job['timeout-minutes'], 10);
+        assert.deepEqual(job.needs, [
+            'build-electron-e2e',
+            'electron-e2e-tests',
+        ]);
+        assert.equal(first.id, 'electron-summary-checkout');
+        assert.equal(retry.id, 'electron-summary-checkout-retry');
+        assert.equal(first.uses, 'actions/checkout@v7');
+        assert.equal(retry.uses, first.uses);
+        assert.equal(first['timeout-minutes'], 3);
+        assert.equal(retry['timeout-minutes'], 3);
+        assert.equal(first['continue-on-error'], true);
+        assert.equal(retry['continue-on-error'], undefined);
+        assert.equal(
+            retry.if,
+            "${{ !cancelled() && steps.electron-summary-checkout.outcome == 'failure' }}"
+        );
+        assert.deepEqual(first.with, {
+            ref: '${{ github.sha }}',
+            'persist-credentials': false,
+            'fetch-depth':
+                "${{ env.WIP_ELECTRON_PAIR == 'true' && '0' || '1' }}",
+        });
+        assert.deepEqual(retry.with, first.with);
+        assert.equal(verify.if, '${{ !cancelled() }}');
+        assert.equal(
+            witness.name,
+            'Verify exact upstream witness for WIP summary'
+        );
+        assert.equal(witness.if, "env.WIP_ELECTRON_PAIR == 'true'");
+        assert.equal(
+            job.steps.filter((step) =>
+                step.uses?.startsWith('actions/checkout')
+            ).length,
+            2
+        );
+
+        const root = fs.mkdtempSync(
+            path.join(os.tmpdir(), 'electron-summary-checkout-')
+        );
+        t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+        const full = path.join(root, 'full');
+        const shallow = path.join(root, 'shallow');
+        fs.mkdirSync(full);
+        const git = (cwd, ...args) => {
+            const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+            assert.equal(result.status, 0, result.stderr);
+            return result.stdout.trim();
+        };
+        git(full, 'init', '-q');
+        git(
+            full,
+            '-c',
+            'user.name=CI fixture',
+            '-c',
+            'user.email=ci@example.test',
+            'commit',
+            '--allow-empty',
+            '-qm',
+            'fixture'
+        );
+        const sha = git(full, 'rev-parse', 'HEAD');
+        git(
+            root,
+            'clone',
+            '-q',
+            '--depth=1',
+            new URL('file://' + full).href,
+            shallow
+        );
+        assert.equal(
+            git(shallow, 'rev-parse', '--is-shallow-repository'),
+            'true'
+        );
+        for (const [
+            cwd,
+            paired,
+            firstOutcome,
+            retryOutcome,
+            expectedSha,
+            status,
+        ] of [
+            [full, 'true', 'success', 'skipped', sha, 0],
+            [full, 'true', 'failure', 'success', sha, 0],
+            [full, 'true', 'failure', 'skipped', sha, 1],
+            [full, 'true', 'failure', 'failure', sha, 1],
+            [full, 'true', 'cancelled', 'skipped', sha, 1],
+            [full, 'true', 'success', 'skipped', '0'.repeat(40), 1],
+            [shallow, 'true', 'success', 'skipped', sha, 1],
+            [shallow, 'false', 'success', 'skipped', sha, 0],
+        ]) {
+            const result = spawnSync('bash', ['-c', verify.run], {
+                cwd,
+                env: {
+                    ...process.env,
+                    WIP_ELECTRON_PAIR: paired,
+                    FIRST_CHECKOUT: firstOutcome,
+                    RETRY_CHECKOUT: retryOutcome,
+                    GITHUB_SHA: expectedSha,
+                },
+            });
+            assert.equal(result.status, status);
+        }
+    }
+);
+
 test('CI and E2E workflows abort a stalled git fetch so checkout can retry', () => {
     // A caller's env does not reach a reusable workflow, so both files set it.
     for (const name of ['ci.yml', 'e2e-tests.yaml']) {
@@ -477,6 +703,176 @@ test('CI and E2E workflows abort a stalled git fetch so checkout can retry', () 
         );
         assert.equal(env?.GIT_HTTP_LOW_SPEED_LIMIT, '1000', name);
         assert.equal(env?.GIT_HTTP_LOW_SPEED_TIME, '60', name);
+    }
+});
+
+test('PR E2E starts after fast gates independently of the unchanged Lint gate', () => {
+    const ci = parse(
+        fs.readFileSync(
+            new URL('../../.github/workflows/ci.yml', import.meta.url),
+            'utf8'
+        )
+    );
+    const e2e = ci.jobs['pr-e2e'];
+    assert.equal(e2e.needs, 'fast-gates');
+    assert.match(e2e.if, /!cancelled\(\)/);
+    assert.match(e2e.if, /github\.event_name == 'pull_request'/);
+    assert.match(e2e.if, /needs\.fast-gates\.result == 'success'/);
+    assert.match(e2e.if, /needs\.fast-gates\.outputs\.e2e == 'true'/);
+    assert.doesNotMatch(e2e.if, /lint|initial-bytes-ratchet/);
+    assert.equal(ci.jobs.lint.name, 'Lint');
+    assert.ok(
+        ci.jobs.lint.steps.some(({ run }) => run === 'pnpm run typecheck:ci')
+    );
+    assert.ok(
+        ci.jobs.lint.steps.some(
+            ({ name }) => name === 'Lint affected projects (PR)'
+        )
+    );
+    assert.ok(ci.jobs['unit-and-typecheck'].needs.includes('lint'));
+    assert.match(
+        ci.jobs['unit-and-typecheck'].if,
+        /needs\.lint\.result == 'success'/
+    );
+});
+
+test('both unit lanes retain scope and the original required aggregate fails closed', () => {
+    const ci = parse(
+        fs.readFileSync(
+            new URL('../../.github/workflows/ci.yml', import.meta.url),
+            'utf8'
+        )
+    );
+    for (const lane of ['unit-primary', 'unit-auxiliary']) {
+        const unitSteps = ci.jobs[lane].steps;
+        const scopeIndex = unitSteps.findIndex(({ id }) => id === 'scope');
+        const chromiumIndex = unitSteps.findIndex(
+            ({ name }) =>
+                name === 'Install Chromium for IndexedDB unit contracts'
+        );
+        assert.ok(scopeIndex >= 0 && chromiumIndex > scopeIndex, lane);
+        assert.equal(
+            unitSteps[chromiumIndex].if,
+            "steps.scope.outputs.run == 'true'",
+            lane
+        );
+    }
+    // Independent validation commands remain unconditional and appear once.
+    const primary = ci.jobs['unit-primary'].steps;
+    const auxiliary = ci.jobs['unit-auxiliary'].steps;
+    const placement = [
+        [
+            primary,
+            auxiliary,
+            'Typecheck Jest spec programs',
+            'pnpm run typecheck:spec:test && pnpm run typecheck:spec',
+        ],
+        [
+            auxiliary,
+            primary,
+            'Test the performance harness',
+            'pnpm nx run electron-backend-e2e:test-performance-harness --skip-nx-cache',
+        ],
+        [
+            auxiliary,
+            primary,
+            'Validate unused code',
+            'pnpm run code:unused:validate',
+        ],
+        [
+            auxiliary,
+            primary,
+            'Validate function size',
+            'pnpm run code:function-size:validate',
+        ],
+        [
+            auxiliary,
+            primary,
+            'Validate console usage',
+            'pnpm run code:console:validate',
+        ],
+    ];
+    for (const [lane, other, name, command] of placement) {
+        assert.equal(other.filter((step) => step.name === name).length, 0);
+        const matches = lane.filter((step) => step.name === name);
+        assert.equal(matches.length, 1);
+        assert.equal(matches[0].run, command);
+        assert.equal(matches[0].if, undefined);
+        assert.ok(
+            lane.indexOf(matches[0]) <
+                lane.findIndex((step) => step.id === 'scope')
+        );
+    }
+    const aggregate = ci.jobs['unit-and-typecheck'];
+    assert.equal(aggregate.name, 'Unit Tests and Typechecks');
+    assert.match(aggregate.if, /!cancelled\(\)/);
+    assert.match(aggregate.if, /needs\.fast-gates\.result == 'success'/);
+    assert.match(aggregate.if, /needs\.lint\.result == 'success'/);
+    const reports = aggregate.steps[0];
+    assert.deepEqual(reports.env, {
+        PRIMARY: '${{ needs.unit-primary.outputs.report }}',
+        AUXILIARY: '${{ needs.unit-auxiliary.outputs.report }}',
+    });
+    for (const lane of ['unit-primary', 'unit-auxiliary']) {
+        assert.equal(
+            ci.jobs[lane].outputs.report,
+            '${{ steps.upload-lane.outcome }}'
+        );
+        assert.ok(ci.jobs[lane].steps.some((s) => s.id === 'upload-lane'));
+    }
+    const pack = primary.find((step) => step.id === 'pack');
+    assert.match(pack.if, /steps.unit-coverage.outcome == 'success'/);
+    assert.match(pack.if, /steps.non-tier-a.outcome == 'failure'/);
+    assert.equal(
+        primary.find((step) => step.id === 'upload-lane').if,
+        "!cancelled() && steps.pack.outcome == 'success'"
+    );
+    // A Tier B/C failure can still produce complete Tier A reports. It
+    // must fail the required check even after the coverage upload succeeds.
+    const requireLanes = aggregate.steps.at(-1);
+    assert.equal(requireLanes.if, 'always()');
+    assert.deepEqual(requireLanes.env, {
+        PRIMARY: '${{ needs.unit-primary.result }}',
+        AUXILIARY: '${{ needs.unit-auxiliary.result }}',
+        PRIMARY_SCOPE: '${{ needs.unit-primary.outputs.run-coverage }}',
+        AUXILIARY_SCOPE: '${{ needs.unit-auxiliary.outputs.run-coverage }}',
+    });
+    if (process.platform === 'win32') return;
+    for (const [first, second, expected] of [
+        ['success', 'success', 0],
+        ['success', 'failure', 1],
+        ['skipped', 'success', 1],
+        ['', 'success', 1],
+    ]) {
+        const result = spawnSync('bash', ['-e', '-c', reports.run], {
+            env: { ...process.env, PRIMARY: first, AUXILIARY: second },
+            encoding: 'utf8',
+        });
+        assert.equal(result.status, expected, result.stderr);
+    }
+    for (const [primary, auxiliary, primaryScope, auxiliaryScope, expected] of [
+        ['success', 'success', 'true', 'true', 0],
+        ['success', 'success', 'false', 'false', 0],
+        ['failure', 'success', 'true', 'true', 1],
+        ['success', 'skipped', 'true', 'true', 1],
+        ['success', 'success', 'true', 'false', 1],
+        ['success', 'success', '', '', 1],
+    ]) {
+        const result = spawnSync(
+            'bash',
+            ['-eo', 'pipefail', '-c', requireLanes.run],
+            {
+                env: {
+                    ...process.env,
+                    PRIMARY: primary,
+                    AUXILIARY: auxiliary,
+                    PRIMARY_SCOPE: primaryScope,
+                    AUXILIARY_SCOPE: auxiliaryScope,
+                },
+                encoding: 'utf8',
+            }
+        );
+        assert.equal(result.status, expected, result.stderr);
     }
 });
 
@@ -521,10 +917,10 @@ test(
         );
 
         for (const id of [
-            'unit-and-typecheck',
+            'unit-primary',
+            'unit-auxiliary',
             'initial-bytes-ratchet',
             'performance-journeys',
-            'pr-e2e',
         ]) {
             assert.deepEqual(ci.jobs[id].needs, ['fast-gates', 'lint'], id);
             assert.match(ci.jobs[id].if, /!cancelled\(\)/);
@@ -537,7 +933,7 @@ test(
         assert.doesNotMatch(
             ci.jobs['pr-e2e'].if,
             /initial-bytes-ratchet/,
-            'PR E2E starts after fast gates and lint without waiting on initial-bytes-ratchet'
+            'PR E2E starts after fast gates without waiting on initial-bytes-ratchet'
         );
         assert.match(
             ci.jobs['pr-e2e'].if,
@@ -548,22 +944,12 @@ test(
             /needs\.fast-gates\.outputs\.run == 'true'/
         );
 
-        const unitSteps = ci.jobs['unit-and-typecheck'].steps;
-        const scopeIndex = unitSteps.findIndex(({ id }) => id === 'scope');
-        const chromiumIndex = unitSteps.findIndex(
-            ({ name }) => name === 'Install Chromium for IndexedDB unit contracts'
-        );
-        assert.ok(scopeIndex >= 0 && chromiumIndex > scopeIndex);
-        assert.equal(
-            unitSteps[chromiumIndex].if,
-            "steps.scope.outputs.run == 'true'"
-        );
-
         const dockerSteps = docker.jobs.build.steps;
-        const qemuStep = dockerSteps.find(
-            ({ name }) => name === 'Set up QEMU'
+        const qemuStep = dockerSteps.find(({ name }) => name === 'Set up QEMU');
+        assert.equal(
+            qemuStep.if,
+            "steps.docker-meta.outputs.publish == 'true'"
         );
-        assert.equal(qemuStep.if, "steps.docker-meta.outputs.publish == 'true'");
         const dockerBuildStep = dockerSteps.find(
             ({ name }) => name === 'Build Docker image'
         );
@@ -670,11 +1056,18 @@ test(
                 ({ run }) => run === 'pnpm run typecheck:ci'
             )
         );
-        assert.ok(
-            !ci.jobs['unit-and-typecheck'].steps.some(
-                ({ run }) => run === 'pnpm run typecheck:ci'
-            )
-        );
+        for (const id of [
+            'unit-primary',
+            'unit-auxiliary',
+            'unit-and-typecheck',
+        ]) {
+            assert.ok(
+                !ci.jobs[id].steps.some(
+                    ({ run }) => run === 'pnpm run typecheck:ci'
+                ),
+                id
+            );
+        }
         assert.ok('workflow_call' in e2e.on);
         assert.ok(
             !('pull_request' in e2e.on),
@@ -782,7 +1175,11 @@ test(
                             : otherSuite === 'full'
                               ? fullShards
                               : 1;
-                    assert.equal(shards.length, expectedShards, `${label} ${os}`);
+                    assert.equal(
+                        shards.length,
+                        expectedShards,
+                        `${label} ${os}`
+                    );
                     assert.ok(
                         shards.every(
                             (entry) =>
@@ -798,11 +1195,17 @@ test(
         }
 
         // Least-privilege post-save Jest cache pruning runs only on master pushes.
-        assert.equal(
-            ci.jobs['unit-and-typecheck'].permissions?.actions,
-            undefined,
-            'unit-and-typecheck must not hold actions: write while running PR code'
-        );
+        for (const id of [
+            'unit-primary',
+            'unit-auxiliary',
+            'unit-and-typecheck',
+        ]) {
+            assert.equal(
+                ci.jobs[id].permissions?.actions,
+                undefined,
+                `${id} must not hold actions: write while running PR code`
+            );
+        }
         const pruneJob = ci.jobs['prune-jest-cache'];
         assert.ok(pruneJob, 'CI prunes stale master jest-transform caches');
         assert.equal(pruneJob.needs, 'unit-and-typecheck');
@@ -815,7 +1218,9 @@ test(
             /needs\.unit-and-typecheck\.result == 'success'/
         );
         assert.ok(
-            !pruneJob.steps.some(({ uses }) => uses?.startsWith('actions/checkout')),
+            !pruneJob.steps.some(({ uses }) =>
+                uses?.startsWith('actions/checkout')
+            ),
             'prune-jest-cache needs no repository checkout'
         );
         const pruneStep = pruneJob.steps[0];
@@ -833,14 +1238,18 @@ test(
         `;
         const pruneDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prune-jest-'));
         try {
-            const pruneRes = spawnSync('bash', ['-c', pruneStub + pruneStep.run], {
-                cwd: pruneDir,
-                encoding: 'utf8',
-                env: {
-                    ...process.env,
-                    GITHUB_REPOSITORY: 'fixture/project',
-                },
-            });
+            const pruneRes = spawnSync(
+                'bash',
+                ['-c', pruneStub + pruneStep.run],
+                {
+                    cwd: pruneDir,
+                    encoding: 'utf8',
+                    env: {
+                        ...process.env,
+                        GITHUB_REPOSITORY: 'fixture/project',
+                    },
+                }
+            );
             assert.equal(pruneRes.status, 0, pruneRes.stderr);
             assert.deepEqual(
                 fs
@@ -860,7 +1269,10 @@ test(
             fs.rmSync(pruneDir, { recursive: true, force: true });
         }
 
-        assert.equal(e2e.jobs['electron-e2e-tests'].needs, 'build-electron-e2e');
+        assert.equal(
+            e2e.jobs['electron-e2e-tests'].needs,
+            'build-electron-e2e'
+        );
         assert.equal(
             e2e.jobs['electron-e2e-tests'].strategy.matrix,
             '${{ fromJson(needs.build-electron-e2e.outputs.matrix) }}'
@@ -884,9 +1296,10 @@ test(
         }
 
         // Web E2E sharding and isolated PWA-update artifact.
-        assert.deepEqual(e2e.jobs['web-e2e-tests'].strategy.matrix.shard, [
-            1, 2, 3,
-        ]);
+        assert.deepEqual(
+            e2e.jobs['web-e2e-tests'].strategy.matrix.shard,
+            [1, 2, 3]
+        );
         const pwaStep = e2e.jobs['web-e2e-tests'].steps.find(
             ({ name }) => name === 'Run production PWA update recovery'
         );
@@ -930,7 +1343,33 @@ test('Ubuntu Electron E2E shards are weighted, one weight per shard', () => {
     const linux = job.steps.find(
         ({ name }) => name === 'Run Electron E2E Tests (Linux)'
     );
-    assert.equal(linux.if, "runner.os == 'Linux'");
+    assert.equal(
+        linux.if,
+        "runner.os == 'Linux' && env.WIP_ELECTRON_PAIR != 'true'"
+    );
+    const qualified = job.steps.find(
+        ({ name }) => name === 'Run isolated WIP Linux pair'
+    );
+    assert.equal(
+        qualified.if,
+        "runner.os == 'Linux' && env.WIP_ELECTRON_PAIR == 'true'"
+    );
+    assert.equal(ubuntu.length, 4);
+    const harness = fs.readFileSync(
+        new URL(
+            '../testing/electron/e2e-parallel-experiment.mjs',
+            import.meta.url
+        ),
+        'utf8'
+    );
+    const [, pairWeights] = /export const weights = '([\d:]+)'/.exec(harness);
+    const discovery = jobs['build-electron-e2e'].steps.find(
+        ({ name }) => name === 'Discover full WIP Linux eight-way partition'
+    );
+    assert.ok(
+        discovery.run.includes("PWTEST_SHARD_WEIGHTS='" + pairWeights + "'")
+    );
+    assert.equal(pairWeights.split(':').length, 2 * ubuntu.length);
     const [, weights] =
         /^\$\{\{ matrix\.suite == 'full' && '([\d:]+)' \|\| '' \}\}$/.exec(
             linux.env.PWTEST_SHARD_WEIGHTS
@@ -1076,8 +1515,10 @@ test('PR E2E scope stays on Ubuntu, recommends the label for desktop/backend cha
         assert.equal(result.crossPlatformRecommended, true, file);
         assert.match(result.reason, /add label `cross-platform-e2e`/, file);
         assert.equal(
-            evaluatePrE2EScope({ files: [file], labels: [CROSS_PLATFORM_LABEL] })
-                .crossPlatform,
+            evaluatePrE2EScope({
+                files: [file],
+                labels: [CROSS_PLATFORM_LABEL],
+            }).crossPlatform,
             true,
             file
         );
@@ -1143,11 +1584,18 @@ test('PR E2E scope skips local preflight changes and still honors the cross-plat
 });
 
 test('the platform E2E subset lists existing specs and every spec that branches on the platform', () => {
-    const e2eRoot = new URL('../../apps/electron-backend-e2e/', import.meta.url);
+    const e2eRoot = new URL(
+        '../../apps/electron-backend-e2e/',
+        import.meta.url
+    );
     const listed = JSON.parse(
         fs.readFileSync(new URL('platform-specs.json', e2eRoot), 'utf8')
     );
-    assert.deepEqual(listed, [...new Set(listed)].sort(), 'sorted, no duplicates');
+    assert.deepEqual(
+        listed,
+        [...new Set(listed)].sort(),
+        'sorted, no duplicates'
+    );
     const specs = fs
         .readdirSync(new URL('src/', e2eRoot))
         .filter((name) => name.endsWith('.e2e.ts'));
@@ -1160,7 +1608,10 @@ test('the platform E2E subset lists existing specs and every spec that branches 
         'utf8'
     );
     for (const name of listed) {
-        assert.ok(!sourceSync.includes(`/${name}'`), `${name} is a source-sync spec`);
+        assert.ok(
+            !sourceSync.includes(`/${name}'`),
+            `${name} is a source-sync spec`
+        );
     }
     const platformBranch = /process\.platform|['"](darwin|win32)['"]/;
     for (const name of specs) {
@@ -1173,7 +1624,10 @@ test('the platform E2E subset lists existing specs and every spec that branches 
         }
     }
     assert.match(
-        fs.readFileSync(new URL('playwright.platform.config.ts', e2eRoot), 'utf8'),
+        fs.readFileSync(
+            new URL('playwright.platform.config.ts', e2eRoot),
+            'utf8'
+        ),
         /platform-specs\.json/
     );
 });

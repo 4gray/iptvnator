@@ -209,6 +209,24 @@ for (const focusWarning of [true, false]) {
     });
 }
 
+// playLive verifies native playback first. The progress tests then advance
+// the clock by tens of seconds, so advance the live decoder on that same clock.
+async function useLiveClock(page: Page) {
+    await page.locator('video').evaluate((video: HTMLVideoElement) => {
+        const started = Date.now();
+        const elapsed = () => (Date.now() - started) / 1000;
+        Object.defineProperties(video, {
+            currentTime: { get: elapsed },
+            getVideoPlaybackQuality: {
+                value: () => ({
+                    totalVideoFrames: 1 + Math.floor(elapsed() * 25),
+                    droppedVideoFrames: 0,
+                }),
+            },
+        });
+    });
+}
+
 for (const close of ['dismiss', 'timeout']) {
     test(`TV progress warning stays quiet for the same channel after ${close}`, async ({
         page,
@@ -217,6 +235,7 @@ for (const close of ['dismiss', 'timeout']) {
         await start(page);
         await addSource(page, 'm3u', { name: 'Demo North' });
         const video = await playLive(page);
+        await useLiveClock(page);
         await switchInDrawer(page, 0);
         const warning = page.locator('[data-progress-save-notice]');
         const failNextSave = async () => {
@@ -272,6 +291,7 @@ test('TV Left still opens the channel drawer with an older progress warning', as
     await start(page);
     await addSource(page, 'm3u', { name: 'Demo North' });
     await playLive(page);
+    await useLiveClock(page);
     const first = await switchInDrawer(page, 0);
     await page.evaluate((id) => {
         const put = IDBObjectStore.prototype.put;
@@ -295,7 +315,12 @@ test('TV Left still opens the channel drawer with an older progress warning', as
     await expect(retry).toBeVisible();
     await switchInDrawer(page, 1);
     await expect(page.locator('[data-focus="player-channels"]')).toBeFocused();
-    await page.clock.runFor(6_000);
+    // Allow two one-second picture samples, then the five-second idle timer.
+    await page.clock.runFor(7_100);
+    await expect(page.locator('.player-controls')).toHaveAttribute(
+        'data-controls-idle',
+        ''
+    );
     await expect(retry).toBeVisible();
     await page.keyboard.press('ArrowLeft');
     await expect(drawer(page)).toBeVisible();

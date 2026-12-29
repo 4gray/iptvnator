@@ -247,9 +247,13 @@ test(
         const workflow = parse(
             await readFile(path.join(workspaceRoot, '.github/workflows/ci.yml'), 'utf8')
         );
-        const steps = workflow.jobs['unit-and-typecheck'].steps;
-        assert.equal(steps.find((step) => step.name === 'Checkout code').with?.['fetch-depth'], 2);
-        const script = steps.find((step) => step.id === 'scope').run;
+        const scripts = ['unit-primary', 'unit-auxiliary'].map((lane) => {
+            const steps = workflow.jobs[lane].steps;
+            assert.equal(steps.find((step) => step.name === 'Checkout code').with?.['fetch-depth'], 2);
+            return steps.find((step) => step.id === 'scope').run;
+        });
+        assert.equal(scripts[0], scripts[1], 'lanes must use the identical merge-tree scope');
+        const script = scripts[0];
         const repo = path.join(workDir, 'merge-fixture');
         await mkdir(repo);
         const env = {

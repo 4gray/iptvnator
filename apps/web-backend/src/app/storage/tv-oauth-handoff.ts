@@ -1,116 +1,10 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Router } from 'express';
 import type { CloudflareAccessCheck } from '../cloudflare-access';
 import { hostedIngressOrigin } from '../hosted-ingress';
 import type { DevicePairingStore } from './device-pairing-store';
+import { keyPattern } from './tv-oauth-enrollment';
 
-const lifetimeMs = 5 * 60_000;
-const capacity = 64;
 const androidRedirectUri = 'org.tvshell.iptvnator://oauth/callback';
-const randomKey = () => randomBytes(32).toString('base64url');
-const keyPattern = /^[A-Za-z0-9_-]{43}$/;
-const digest = (value: string) => createHash('sha256').update(value).digest();
-
-type Enrollment = {
-    expiresAt: number;
-    proofHash: Buffer;
-    code?: string;
-    inviteId?: string;
-    authorization?: string;
-    callbackMode: 'https' | 'android';
-};
-
-export function createTvOAuthHandoff(now = Date.now) {
-    const pending = new Map<string, Enrollment>();
-
-    function find(state: unknown) {
-        if (typeof state !== 'string' || !keyPattern.test(state)) return;
-        const entry = pending.get(state);
-        if (!entry || entry.expiresAt <= now()) {
-            pending.delete(state);
-            return;
-        }
-        return entry;
-    }
-
-    return {
-        start(callbackMode: 'https' | 'android' = 'https') {
-            for (const state of pending.keys()) find(state);
-            if (pending.size >= capacity) return;
-            const state = randomKey();
-            const proof = randomKey();
-            const expiresAt = now() + lifetimeMs;
-            pending.set(state, {
-                expiresAt,
-                proofHash: digest(proof),
-                callbackMode,
-            });
-            return { state, proof, expiresAt };
-        },
-        setAuthorization(state: string, authorization: string) {
-            const entry = find(state);
-            if (entry) entry.authorization = authorization;
-        },
-        request(state: unknown) {
-            const entry = find(state);
-            if (!entry?.authorization) return;
-            return {
-                authorize: entry.authorization,
-                expiresAt: entry.expiresAt,
-            };
-        },
-        cancel(state: string) {
-            pending.delete(state);
-        },
-        approve(state: unknown, issueInvite: () => string | undefined) {
-            const entry = find(state);
-            if (!entry) return 404;
-            if (entry.inviteId) return 204;
-            const inviteId = issueInvite();
-            if (!inviteId) return 429;
-            entry.inviteId = inviteId;
-            return 204;
-        },
-        authorize(
-            state: unknown,
-            code: unknown,
-            mode: 'https' | 'android' = 'https'
-        ) {
-            const entry = find(state);
-            if (
-                !entry ||
-                entry.callbackMode !== mode ||
-                (mode === 'android' && !entry.inviteId) ||
-                entry.code ||
-                typeof code !== 'string' ||
-                !code.length ||
-                code.length > 8192
-            )
-                return false;
-            entry.code = code;
-            return true;
-        },
-        claim(state: unknown, proof: unknown) {
-            const entry = find(state);
-            if (
-                typeof state !== 'string' ||
-                !entry ||
-                typeof proof !== 'string' ||
-                !keyPattern.test(proof) ||
-                !timingSafeEqual(entry.proofHash, digest(proof))
-            )
-                return;
-            if (!entry.code || !entry.inviteId)
-                return { status: 'pending' } as const;
-            pending.delete(state);
-            return {
-                status: 'authorized',
-                code: entry.code,
-                inviteId: entry.inviteId,
-            } as const;
-        },
-    };
-}
 
 type OAuthClient = { clientId: string; authorizationEndpoint?: string };
 function oauthRegistrationEndpoints(
@@ -164,7 +58,8 @@ function oauthAuthorizationEndpoint(
 
 async function registerTvOAuthClient(
     origin: string,
-    redirectUri: string
+    redirectUri: string,
+    requireAuthorization: boolean
 ): Promise<OAuthClient> {
     const discovery = await fetch(
         origin + '/.well-known/oauth-authorization-server',
@@ -194,6 +89,8 @@ async function registerTvOAuthClient(
         issuer.origin,
         metadata.authorization_endpoint
     );
+    if (requireAuthorization && !authorizationEndpoint)
+        throw new Error('Authorization endpoint missing');
     const response = await fetch(registration, {
         method: 'POST',
         redirect: 'error',
@@ -217,16 +114,24 @@ async function registerTvOAuthClient(
 
 function createOAuthClientResolver() {
     const clients = new Map<string, Promise<OAuthClient>>();
-    return function oauthClient(origin: string, redirectUri: string) {
-        const key = JSON.stringify([origin, redirectUri]);
+    return function oauthClient(
+        origin: string,
+        redirectUri: string,
+        requireAuthorization: boolean
+    ) {
+        // Legacy TVs can supply their own link. Do not reuse incomplete
+        // discovery from that flow when the phone needs a generated link.
+        const key = JSON.stringify([origin, redirectUri, requireAuthorization]);
         let client = clients.get(key);
         if (!client) {
-            client = registerTvOAuthClient(origin, redirectUri).catch(
-                (error: unknown) => {
-                    clients.delete(key);
-                    throw error;
-                }
-            );
+            client = registerTvOAuthClient(
+                origin,
+                redirectUri,
+                requireAuthorization
+            ).catch((error: unknown) => {
+                clients.delete(key);
+                throw error;
+            });
             clients.set(key, client);
         }
         return client;
@@ -235,17 +140,18 @@ function createOAuthClientResolver() {
 
 function mountOAuthClaimRoutes(
     router: Router,
-    handoff: ReturnType<typeof createTvOAuthHandoff>
+    handoff: DevicePairingStore['tvOAuth']
 ) {
     router.get('/device-pairing/tv-oauth/callback', (req, res) => {
-        const accepted = handoff.authorize(req.query.state, req.query.code);
+        const { state, code, error } = req.query;
+        const accepted = error === undefined && handoff.authorize(state, code);
         res.set('Referrer-Policy', 'no-referrer')
             .status(accepted ? 200 : 400)
             .type('text/plain')
             .send(
                 accepted
                     ? 'Authorization sent. Return to your TV.'
-                    : 'Pairing expired or was already used.'
+                    : 'Sign-in failed or pairing expired. Try again on your TV.'
             );
     });
     router.post('/device-pairing/tv-oauth/claim', (req, res) => {
@@ -262,7 +168,7 @@ export function mountTvOAuthHandoff(
     instanceId: string,
     check: CloudflareAccessCheck
 ) {
-    const handoff = createTvOAuthHandoff();
+    const handoff = store.tvOAuth;
     const oauthClient = createOAuthClientResolver();
     router.post('/device-pairing/tv-oauth/start', async (req, res) => {
         const origin = hostedIngressOrigin(req);
@@ -297,7 +203,7 @@ export function mountTvOAuthHandoff(
             return;
         }
         try {
-            const client = await oauthClient(origin, redirectUri);
+            const client = await oauthClient(origin, redirectUri, !!challenge);
             if (challenge) {
                 if (!client.authorizationEndpoint)
                     throw new Error('Authorization endpoint missing');
