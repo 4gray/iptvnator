@@ -398,6 +398,16 @@ GL extension `add-ld-path` is supplied through the sandbox loader cache, so no
 ambient `LD_LIBRARY_PATH` is needed. Flatpak CI runs the application-level
 `--embedded-mpv-runtime-probe`; direct helper execution is only a package
 layout check and cannot substitute for the real gate.
+
+The same Flatpak helper environment defaults `OPENSSL_CONF` to an empty
+string so bundled OpenSSL uses its built-in defaults. Freedesktop 24.08 and
+26.08 configure a PKCS#11 engine in `/etc/ssl/openssl.cnf`. The pinned
+`no-engine` build fails TLS initialization with that configuration (#2413).
+Explicit OpenSSL configuration and certificate trust paths are preserved.
+The idle probe never opens a stream. To verify this path, play a local HTTPS
+HLS fixture in the packaged app with certificate verification enabled and
+its test CA trusted, then confirm that removing that trust rejects playback.
+
 The installed-Snap smoke enables `IPTVNATOR_TRACE_PLAYER=1`,
 `EGL_LOG_LEVEL=debug`, and `LIBGL_DEBUG=verbose`, so GLVND/Mesa loader failures
 remain observable through the bounded stderr record while the same hostile
