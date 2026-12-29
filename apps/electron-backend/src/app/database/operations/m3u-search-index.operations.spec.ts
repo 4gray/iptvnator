@@ -199,6 +199,103 @@ describe('M3U channel search index', () => {
         ).toEqual([]);
     });
 
+    it('preserves local channel hiding under a linked group choice without changing legacy sources', async () => {
+        const linked = playlist('linked', 'Synthetic linked', [
+            'Synthetic visible',
+            'Synthetic excluded',
+            'Synthetic member',
+        ]);
+        const legacy = playlist('legacy', 'Synthetic legacy', [
+            'Synthetic legacy hidden',
+            'Synthetic legacy visible',
+        ]);
+        await upsertAppPlaylist(db, {
+            ...linked,
+            hiddenGroupTitles: ['Group A'],
+            channelVisibility: {
+                version: 1,
+                entries: {},
+                rules: [{ id: 'hidden', pattern: 'member' }],
+                onlySelected: [],
+            },
+        });
+        await upsertAppPlaylist(db, {
+            ...legacy,
+            hiddenGroupTitles: ['Group A'],
+        });
+        const policy = {
+            categorySelections: [
+                {
+                    version: 1 as const,
+                    address: {
+                        instanceId: 'fixture',
+                        sourceId: 'linked',
+                        sourceIncarnation: 'inc',
+                        provider: 'm3u' as const,
+                        section: 'live' as const,
+                        scope: 'shared' as const,
+                    },
+                    baseline: {
+                        revision: 1,
+                        defaultEnabled: false,
+                        choices: [{ categoryId: 'Group A', enabled: true }],
+                    },
+                    overrides: null,
+                    etag: '"verified"',
+                },
+            ],
+            categorySelectionLegacySources: [
+                {
+                    sourceId: 'legacy',
+                    provider: 'm3u' as const,
+                    section: 'live' as const,
+                },
+            ],
+        };
+        const run = async () =>
+            (
+                await globalSearch(
+                    db,
+                    'synthetic',
+                    ['live'],
+                    true,
+                    ['m3u'],
+                    policy
+                )
+            )
+                .map((row) => row.title)
+                .sort();
+        const expected = ['Synthetic legacy visible', 'Synthetic visible'];
+        expect(await fromDocuments(run)).toEqual(expected);
+        build(2);
+        expect(await run()).toEqual(expected);
+        // FTS can match the name and group separately. The scorer still
+        // requires a match within a single field after visibility filtering.
+        expect(
+            await globalSearch(
+                db,
+                'synthetic group',
+                ['live'],
+                true,
+                ['m3u'],
+                policy
+            )
+        ).toEqual([]);
+        const row = {
+            id: 'linked',
+            name: 'Synthetic linked',
+            payload: JSON.stringify(linked),
+        };
+        expect(
+            buildM3uGlobalSearchResults([row], 'synthetic', true, policy)
+                .map((item) => item.title)
+                .sort()
+        ).toEqual(['Synthetic member', 'Synthetic visible']);
+        expect(
+            buildM3uGlobalSearchResults([row], 'synthetic', true, 1)
+        ).toHaveLength(1);
+    });
+
     it('treats an exact empty group differently from whitespace and literal labels, including legacy indices', async () => {
         const fixture = playlist('group-identity', 'Group identity', [
             'Aurora empty',

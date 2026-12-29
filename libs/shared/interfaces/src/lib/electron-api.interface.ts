@@ -565,6 +565,8 @@ interface ElectronBridgeCategoryRow {
     playlist_id: string;
     type: 'movies' | 'live' | 'series';
     xtream_id: number;
+    /** Exact provider key for the editor when the cache can prove its identity. */
+    rawCategoryId?: string;
     hidden: boolean;
     /** Parental lock index, stamped from the renderer's lock store. */
     locked: boolean;

@@ -1817,7 +1817,7 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
-            "RAW_ID_UNAVAILABLE": "As seleções sincronizadas exigem os IDs originais das categorias do fornecedor. Esta cache local ainda não os consegue verificar.",
+            "RAW_ID_UNAVAILABLE": "Atualize a fonte para verificar os IDs originais das categorias. A sincronização requer um ID único por categoria.",
             "SHARED_SELECTION": "Guardar a seleção predefinida desta fonte para os perfis que a herdam. As escolhas apresentadas serão sincronizadas.",
             "PROFILE_SELECTION": "Guardar as escolhas apresentadas apenas para este perfil. Os restantes perfis não serão alterados.",
             "TITLE": "Gerir categorias",

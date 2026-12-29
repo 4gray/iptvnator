@@ -351,6 +351,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         }
 
         // Fetch from API
+        const requireScope = capturePersonalScopeGuard();
         options?.onPhaseChange?.('loading-categories');
         const categories = await this.apiService.getCategories(
             credentials,
@@ -359,6 +360,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         );
         options?.signal?.throwIfAborted();
 
+        requireScope();
         // Cache in memory
         this.categoryCache.set(cacheKey, categories);
 
@@ -445,7 +447,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         );
         requireScope();
         const selected =
-            selection && runtime?.compileCategorySelection(selection);
+            runtime && selection && runtime.compileCategorySelection(selection);
         const locked = this.withheldCategoryIds(playlistId, type);
         const hidden =
             !selected && excludeHidden
@@ -579,6 +581,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                   : 'loading-series'
         );
         options?.signal?.throwIfAborted();
+        const requireScope = capturePersonalScopeGuard();
         const content = await this.normalizeContentItems(
             await this.apiService.getStreams(
                 credentials,
@@ -591,6 +594,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         );
         options?.signal?.throwIfAborted();
 
+        requireScope();
         // Report total and progress (PWA doesn't have incremental save, so report all at once)
         if (onTotal) {
             onTotal(content.length);
@@ -642,6 +646,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         types: string[],
         excludeHidden?: boolean
     ): Promise<XtreamContentItem[]> {
+        const requireScope = capturePersonalScopeGuard();
         const results: XtreamCachedContentItem[] = [];
         const searchLower = foldSearchText(searchTerm);
         const isChannelHidden =
@@ -660,6 +665,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 excludeHidden
             );
 
+            requireScope();
             const filtered = content.filter((item) => {
                 if (type === 'live' && isChannelHidden?.(item)) return false;
                 const title =

@@ -1817,7 +1817,7 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
-            "RAW_ID_UNAVAILABLE": "Synchronizacja wyborów wymaga oryginalnych identyfikatorów kategorii dostawcy. Lokalna pamięć podręczna nie może ich jeszcze zweryfikować.",
+            "RAW_ID_UNAVAILABLE": "Odśwież źródło, aby zweryfikować oryginalne identyfikatory kategorii. Synchronizacja wymaga unikalnego identyfikatora dla każdej kategorii.",
             "SHARED_SELECTION": "Zapisz domyślne wybory dla tego źródła dla profili, które je dziedziczą. Wyświetlane wybory zostaną zsynchronizowane.",
             "PROFILE_SELECTION": "Zapisz wyświetlane wybory tylko dla tego profilu. Inne profile pozostaną bez zmian.",
             "TITLE": "Zarządzaj kategoriami",

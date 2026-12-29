@@ -538,6 +538,16 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
     },
     {
         operation: 'DB_SEARCH_CONTENT',
+        args: [playlistId, 'synthetic', ['movie']],
+        payload: {
+            playlistId,
+            searchTerm: 'synthetic',
+            types: ['movie'],
+            excludeHidden: false,
+        },
+    },
+    {
+        operation: 'DB_SEARCH_CONTENT',
         args: [playlistId, 'matrix', ['movie'], true],
         payload: {
             playlistId,

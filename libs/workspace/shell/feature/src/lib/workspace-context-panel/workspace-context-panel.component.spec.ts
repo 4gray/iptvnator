@@ -17,6 +17,7 @@ import {
     RuntimeCapabilitiesService,
     SourceActivityService,
 } from '@iptvnator/services';
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { WorkspaceContextPanelComponent } from './workspace-context-panel.component';
 import { WorkspaceShellSearchSyncService } from '../workspace-shell/services/workspace-shell-search-sync.service';
 
@@ -85,6 +86,7 @@ describe('WorkspaceContextPanelComponent', () => {
     const xtreamIsContentBlocked = signal(false);
 
     const xtreamStore = {
+        currentPlaylist: signal<{ id: string } | null>(null),
         getCategoriesBySelectedType: xtreamCategories,
         getCategoryItemCounts: xtreamCategoryItemCounts,
         selectedCategoryId: xtreamSelectedCategoryId,
@@ -157,6 +159,7 @@ describe('WorkspaceContextPanelComponent', () => {
         xtreamCategoryItemCounts.set(new Map());
         xtreamSelectedCategoryId.set(null);
         xtreamIsContentBlocked.set(false);
+        xtreamStore.currentPlaylist.set({ id: 'playlist-1' });
         xtreamSelectedTypeContentState.set('loading');
         xtreamImportPhase.set('loading-live');
         xtreamIsImporting.set(true);
@@ -1101,6 +1104,16 @@ describe('WorkspaceContextPanelComponent', () => {
         ).not.toBeNull();
     });
 
+    it('keeps stale ready counts from opening another Xtream source', () => {
+        fixture.componentRef.setInput('section', 'vod');
+        xtreamSelectedTypeContentState.set('ready');
+        const canManage = fixture.componentInstance.canManageXtreamCategories;
+        xtreamStore.currentPlaylist.set(null);
+        expect(canManage()).toBe(false);
+        xtreamStore.currentPlaylist.set({ id: 'other' });
+        expect(canManage()).toBe(false);
+    });
+
     it('opens no Xtream category dialog when the route changed while the PIN was asked', async () => {
         fixture.componentRef.setInput('context', {
             provider: 'xtreams',
@@ -1166,6 +1179,8 @@ describe('WorkspaceContextPanelComponent', () => {
             const release = activity.begin(['xtream-1']);
             try {
                 await component.openManageCategories();
+                const isCurrent = dialog.open.mock.calls[0][1].data.isCurrent;
+                expect(isCurrent()).toBe(true);
                 expect(xtreamStore.reloadCategories).toHaveBeenCalledTimes(
                     desktop ? 0 : 1
                 );
@@ -1174,6 +1189,13 @@ describe('WorkspaceContextPanelComponent', () => {
                         provider: 'xtreams',
                         playlistId: 'xtream-2',
                     });
+                    expect(isCurrent()).toBe(false);
+                } else if (!desktop) {
+                    setActivePersonalScope(
+                        'profile:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+                    );
+                    setActivePersonalScope('shared');
+                    expect(isCurrent()).toBe(false);
                 }
             } finally {
                 release();

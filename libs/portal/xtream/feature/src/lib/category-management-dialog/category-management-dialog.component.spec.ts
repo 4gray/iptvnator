@@ -23,6 +23,7 @@ import {
     XtreamPendingRestoreService,
     XCategoryFromDb,
 } from '@iptvnator/services';
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { CategorySelectionService } from '@iptvnator/services/category-selection';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
@@ -78,7 +79,9 @@ describe('CategoryManagementDialogComponent', () => {
         setXtreamLocks: jest.fn(),
         ensureLocksReadable: jest.fn(async () => true),
     };
+    const isCurrent = jest.fn(() => true);
     const data: CategoryManagementDialogData = {
+        isCurrent,
         playlistId: 'mock-playlist',
         contentType: 'live',
         itemCounts: new Map(),
@@ -130,6 +133,7 @@ describe('CategoryManagementDialogComponent', () => {
 
     beforeEach(async () => {
         jest.clearAllMocks();
+        isCurrent.mockReturnValue(true);
         (sourceConnection as jest.Mock).mockReturnValue(null);
         linkedSelection.read.mockReset();
         linkedSelection.save.mockReset();
@@ -158,7 +162,11 @@ describe('CategoryManagementDialogComponent', () => {
         );
     }
 
-    async function openLinked(rows: XCategoryFromDb[], cached = false) {
+    async function openLinked(
+        rows: XCategoryFromDb[],
+        cached = false,
+        scope: CategorySelectionSnapshot['address']['scope'] = 'shared'
+    ) {
         TestBed.resetTestingModule();
         dialogRef.close.mockClear();
         (sourceConnection as jest.Mock).mockReturnValue({
@@ -172,23 +180,137 @@ describe('CategoryManagementDialogComponent', () => {
                 sourceId: 'mock-playlist',
                 sourceIncarnation: 'inc',
                 provider: 'xtream',
-                section: 'live',
-                scope: 'shared',
+                section: data.contentType === 'vod' ? 'movie' : 'live',
+                scope,
             },
             baseline: {
                 revision: 1,
                 defaultEnabled: true,
                 choices: [{ categoryId: '007', enabled: false }],
             },
-            overrides: null,
+            overrides: scope === 'shared' ? null : { revision: 1, choices: [] },
             etag: '"raw"',
         };
+        setActivePersonalScope(scope);
         linkedSelection.read.mockResolvedValue(snapshot);
         linkedSelection.save.mockResolvedValue(snapshot);
         dataSource.getAllCategories.mockResolvedValue(rows);
         await createDialog(cached);
         return snapshot;
     }
+
+    afterEach(() => {
+        setActivePersonalScope('shared');
+    });
+
+    it('edits a linked desktop profile when every cached category has an exact provider key', async () => {
+        data.contentType = 'vod';
+        const snapshot = await openLinked(
+            [
+                {
+                    ...categories[0],
+                    type: 'movies',
+                    xtream_id: 7,
+                    rawCategoryId: '007',
+                },
+            ],
+            true,
+            'profile:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+        );
+        expect(linkedSelection.read).toHaveBeenCalledWith(
+            { sourceId: data.playlistId, provider: 'xtream', section: 'movie' },
+            true
+        );
+        expect(component.subtitle()).toBe(
+            'XTREAM.CATEGORY_MANAGEMENT.PROFILE_SELECTION'
+        );
+        expect(component.categories()[0].selected).toBe(false);
+        editor.selectAll();
+        await component.save();
+        expect(linkedSelection.save).toHaveBeenCalledWith(snapshot, {
+            sourceIncarnation: 'inc',
+            changes: [{ categoryId: '007', enabled: true }],
+        });
+        expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+        expect(dialogRef.close).toHaveBeenCalledWith(true);
+    });
+
+    it('keeps unsaved choices after a disconnection without updating the local sidecar', async () => {
+        await openLinked([categories[0]]);
+        editor.deselectAll();
+        (sourceConnection as jest.Mock).mockReturnValue(null);
+        await component.save();
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED',
+            'CLOSE',
+            ERROR_TOAST
+        );
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+        expect(dialogRef.close).not.toHaveBeenCalled();
+        expect(component.isSaving()).toBe(false);
+        expect(selectedIds()).toEqual([]);
+        expect(
+            localStorage.getItem('xtream-category-visibility:mock-playlist')
+        ).toBeNull();
+    });
+
+    it('refuses a stale draft when a profile changes and switches back before Save', async () => {
+        await openLinked([categories[0]]);
+        editor.deselectAll();
+        setActivePersonalScope('profile:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+        setActivePersonalScope('shared');
+        await component.save();
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+        expect(dialogRef.close).not.toHaveBeenCalled();
+    });
+
+    it('discards a linked desktop save queued across a change of source', async () => {
+        await openLinked([{ ...categories[0], rawCategoryId: '101' }], true);
+        const release = TestBed.inject(SourceActivityService).begin([
+            data.playlistId,
+        ]);
+        editor.deselectAll();
+        const saving = component.save();
+        isCurrent.mockReturnValue(false);
+        release();
+        await saving;
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+        expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+        expect(dialogRef.close).toHaveBeenCalledWith(false);
+    });
+
+    it('drops the local lock draft if a source changes while the server saves', async () => {
+        parentalLock.enabled.set(true);
+        const snapshot = await openLinked([categories[0]]);
+        editor.deselectAll();
+        linkedSelection.save.mockImplementationOnce(async () => {
+            isCurrent.mockReturnValue(false);
+            return snapshot;
+        });
+        await component.save();
+        expect(linkedSelection.save).toHaveBeenCalledTimes(1);
+        expect(parentalLock.setXtreamLocks).not.toHaveBeenCalled();
+        expect(dialogRef.close).toHaveBeenCalledWith(false);
+    });
+
+    it('sends one patch for repeated Save and ignores a relocked editor', async () => {
+        const snapshot = await openLinked([categories[0]]);
+        expect(component.subtitle()).toBe(
+            'XTREAM.CATEGORY_MANAGEMENT.SHARED_SELECTION'
+        );
+        editor.deselectAll();
+        parentalLock.active.set(true);
+        await component.save();
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+        parentalLock.active.set(false);
+        await Promise.all([component.save(), component.save()]);
+        expect(linkedSelection.save).toHaveBeenCalledTimes(1);
+        expect(linkedSelection.save).toHaveBeenCalledWith(snapshot, {
+            sourceIncarnation: 'inc',
+            changes: [{ categoryId: '101', enabled: false }],
+        });
+    });
+
     it('saves the uniquely known raw provider key, not its numeric alias', async () => {
         const snapshot = await openLinked([
             { ...categories[0], id: 7, xtream_id: 7, rawCategoryId: '007' },
@@ -203,7 +325,15 @@ describe('CategoryManagementDialogComponent', () => {
         expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
     });
     it('refuses a linked cached Electron editor until original provider identity is witnessed', async () => {
-        await openLinked([categories[0]], true);
+        await openLinked(
+            [{ ...categories[1], rawCategoryId: '102' }, categories[0]],
+            true
+        );
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'XTREAM.CATEGORY_MANAGEMENT.RAW_ID_UNAVAILABLE',
+            'CLOSE',
+            ERROR_TOAST
+        );
         expect(dialogRef.close).toHaveBeenCalledWith(false);
         await component.save();
         expect(linkedSelection.save).not.toHaveBeenCalled();
@@ -215,6 +345,11 @@ describe('CategoryManagementDialogComponent', () => {
             { ...categories[0], id: 7, xtream_id: 7, rawCategoryId: '007' },
             { ...categories[1], id: 7, xtream_id: 7 },
         ]);
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'XTREAM.CATEGORY_MANAGEMENT.RAW_ID_UNAVAILABLE',
+            'CLOSE',
+            ERROR_TOAST
+        );
         expect(dialogRef.close).toHaveBeenCalledWith(false);
         await component.save();
         expect(linkedSelection.save).not.toHaveBeenCalled();

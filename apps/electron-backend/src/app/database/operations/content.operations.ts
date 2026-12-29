@@ -248,7 +248,7 @@ function buildRawContentTitleSearchSql(searchTerm: string): SQL[] {
  * Contains-mode LIKE conditions for the non-compound words of the term,
  * applied on top of the compound FTS lookup so `A&E HD` only surfaces
  * candidates that also contain `hd` (the FTS phrase can only express the
- * compound word â€” trigram tokens need >= 3 chars).
+ * compound word — trigram tokens need >= 3 chars).
  */
 function buildCompoundResidualTitleSql(searchTerm: string): SQL[] {
     return getCompoundResidualTokenGroups(searchTerm).map(

@@ -142,6 +142,64 @@ describe('full Xtream list read as text', () => {
         } as unknown as WorkerOperationContext) as Promise<unknown>;
     }
 
+    it('checks exact linked IDs in the worker before listing and searching', async () => {
+        const playlistId = 'synthetic';
+        const categorySelection = {
+            version: 1,
+            address: {
+                instanceId: 'server',
+                sourceId: playlistId,
+                sourceIncarnation: 'first',
+                provider: 'xtream',
+                section: 'movie',
+                scope: 'shared',
+            },
+            baseline: {
+                revision: 1,
+                defaultEnabled: false,
+                choices: [{ categoryId: '0201', enabled: true }],
+            },
+            overrides: null,
+            etag: '"selected"',
+        };
+        const scoped = (
+            operation: 'DB_GET_CATEGORIES' | 'DB_SEARCH_CONTENT',
+            payload: Record<string, unknown>
+        ) =>
+            CATALOG_OPERATIONS[operation]({
+                db,
+                message: { payload: { playlistId, ...payload } },
+                performanceCapture: null,
+            } as unknown as WorkerOperationContext);
+        const categories = () =>
+            scoped('DB_GET_CATEGORIES', { type: 'movies', categorySelection });
+        const list = () =>
+            read({ playlistId, type: 'movie', categorySelection });
+        const search = () =>
+            scoped('DB_SEARCH_CONTENT', {
+                searchTerm: 'Film',
+                types: ['movie'],
+                excludeHidden: true,
+                categoryPolicy: { categorySelections: [categorySelection] },
+            });
+        // A pre-upgrade numeric row is not evidence that the raw ID matched.
+        await expect(categories()).resolves.toEqual([]);
+        await expect(list()).resolves.toEqual([]);
+        await expect(search()).resolves.toEqual([]);
+        sqlite.exec(`
+            UPDATE categories SET raw_category_id='0201' WHERE id=2;
+            UPDATE content SET raw_category_id='201' WHERE category_id=2;
+            UPDATE content SET raw_category_id='0201' WHERE id=10;
+        `);
+        await expect(categories()).resolves.toHaveLength(1);
+        await expect(list()).resolves.toEqual([
+            expect.objectContaining({ id: 10 }),
+        ]);
+        await expect(search()).resolves.toEqual([
+            expect.objectContaining({ id: 10 }),
+        ]);
+    });
+
     it.each([
         ['movie', 3],
         ['series', 1],
