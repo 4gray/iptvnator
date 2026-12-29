@@ -96,10 +96,15 @@ describe('advertised post-authorization catalogue fence', () => {
                         'X-IPTVnator-Instance-Id': id,
                         'If-Match': etag,
                     };
-                    expect(
-                        (await (await fetch(url + '/v1/instance')).json())
-                            .capabilities
-                    ).toContain('xtream-catalogue-fenced-v1');
+                    const { capabilities } = await (
+                        await fetch(url + '/v1/instance')
+                    ).json();
+                    expect(capabilities).toContain(
+                        'xtream-catalogue-fenced-v1'
+                    );
+                    expect(capabilities).toContain(
+                        'xtream-catalogue-warm-artwork-v1'
+                    );
                     const abort = new AbortController();
                     const pending = fetch(url + path, {
                         headers: h,
@@ -147,12 +152,46 @@ describe('advertised post-authorization catalogue fence', () => {
                 });
             })
     );
+    it('rechecks legacy Access identity when a browser has no device bearer', () =>
+        withTempStorage(async (storage) => {
+            storage.playlists.upsert(source, { keepPayload: false });
+            const transport = new StubHttpClient();
+            transport.queueResponse([
+                { stream_id: 1, name: 'Synthetic title' },
+            ]);
+            transport.queueResponse([]);
+            const access = jest.fn().mockResolvedValue(true);
+            const app = createWebBackendApp({
+                storage,
+                httpClient: transport,
+                resolveHostname: resolvePublicHost,
+                accessToken: 'synthetic-token',
+                devicePairingEnabled: true,
+                cloudflareAccess: access,
+            });
+            await withServer(app, async (url) => {
+                const headers = {
+                    'X-IPTVnator-Instance-Id': storage.database.instanceId,
+                    'If-Match': storage.revisions.etag('synthetic'),
+                };
+                const read = () => fetch(url + path, { headers });
+                expect((await read()).status).toBe(200);
+                expect(access).toHaveBeenCalledTimes(2);
+                access.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+                expect((await read()).status).toBe(403);
+                expect(access).toHaveBeenCalledTimes(4);
+            });
+        }));
+
     it('does not advertise the fence without authenticated storage', () =>
         withTempStorage(async (storage) => {
             await withServer(createWebBackendApp({ storage }), async (url) => {
                 const body = await (await fetch(url + '/v1/instance')).json();
                 expect(body.capabilities).not.toContain(
                     'xtream-catalogue-fenced-v1'
+                );
+                expect(body.capabilities).not.toContain(
+                    'xtream-catalogue-warm-artwork-v1'
                 );
                 expect(body.capabilities).toContain('xtream-catalogue-v1');
             });

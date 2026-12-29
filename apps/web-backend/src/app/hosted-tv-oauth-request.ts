@@ -21,11 +21,8 @@ function isTvOAuthEnrollment(request: IncomingMessage): boolean {
     const path = requestPath(request);
     const method = requestedMethod(request);
     return (
-        (method === 'POST' &&
-            (path === pairing + 'start' || path === pairing + 'claim')) ||
-        (request.method === 'GET' &&
-            !request.headers.origin &&
-            path === pairing + 'callback')
+        method === 'POST' &&
+        (path === pairing + 'start' || path === pairing + 'claim')
     );
 }
 

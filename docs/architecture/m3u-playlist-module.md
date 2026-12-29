@@ -2058,15 +2058,21 @@ stream to `runEpgImport` from `@iptvnator/shared/epg-store`. The store uses
 one `StreamingEpgParser` from `@iptvnator/shared/epg-parser` per source,
 feeds it UTF-8 chunks with `write` and calls `finish` at EOF. Channel and
 programme callbacks stage batches before the complete guide is available.
+Fast store imports buffer at most 500 valid programmes per callback so XML
+slices can be released after two 250-row SQLite inserts. Progress still
+counts every 1,000 records, including invalid ones, and the final partial
+batch. Direct parser callers keep their configured batch size by default.
 The worker owns authorization, proxy and trust settings, the cancellation
 signal, progress IPC and the writer permit.
 
 The parser keeps a bounded timestamp cache and reads adjacent simple records
 directly after a confirmed SAX programme boundary. A title, description,
 category, episode number or rating value may consist of one complete CDATA
-section. Its contents stay literal, including XML entities. Mixed text,
-adjacent sections, a closing bracket or carriage return in CDATA, surrogate
-pairs and records split across chunks stay with SAX.
+section. Its contents stay literal, including XML entities. In ordinary
+text the same fields decode the five predefined XML entities once. Numeric
+references, unknown entities, mixed text, adjacent sections, a closing
+bracket or carriage return in CDATA, surrogate pairs and records split
+across chunks stay with SAX.
 `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` disables the fast path. The database
 imports the timestamp helpers from `@iptvnator/shared/epg-parser/time` so
 legacy timestamps and XMLTV use the same normalization without loading the
