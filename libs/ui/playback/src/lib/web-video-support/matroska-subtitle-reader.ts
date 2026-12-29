@@ -121,14 +121,31 @@ export async function bindMatroskaSubtitles(
 
     let selected: (typeof entries)[number] | undefined;
     let selection = new AbortController();
-    const loaded = new Map<SubtitlePoint, VTTCue>();
+    const loaded = new Map<SubtitlePoint, VTTCue | null>();
     let pending = false;
-    const reset = () => {
+    const cancelPending = () => {
         selection.abort();
-        for (const cue of loaded.values()) selected?.track.removeCue(cue);
-        loaded.clear();
+        selection = new AbortController();
         pending = false;
     };
+    const reset = () => {
+        cancelPending();
+        for (const cue of loaded.values()) {
+            if (cue) selected?.track.removeCue(cue);
+        }
+        loaded.clear();
+    };
+    const remember = (point: SubtitlePoint, cue: VTTCue | null) => {
+        loaded.set(point, cue);
+        if (loaded.size <= 64) return;
+        const oldest = loaded.entries().next();
+        if (oldest.done) return;
+        const [expired, previousCue] = oldest.value;
+        if (previousCue) selected?.track.removeCue(previousCue);
+        loaded.delete(expired);
+    };
+    // Paused seeks may have no further timeupdate once seeked has fired.
+    video.addEventListener('seeking', cancelPending, { signal });
     signal.addEventListener('abort', reset, { once: true });
     const update = () => {
         if (signal.aborted || video.currentSrc !== url) return;
@@ -136,7 +153,6 @@ export async function bindMatroskaSubtitles(
         if (selected !== current) {
             reset();
             selected = current;
-            selection = new AbortController();
         }
         if (!current || pending || video.seeking) return;
         const { index, track } = current;
@@ -164,18 +180,11 @@ export async function bindMatroskaSubtitles(
                         .replace(/>/g, '&gt;')
                 );
                 track.addCue(cue);
-                loaded.set(point, cue);
-                if (loaded.size > 64) {
-                    const oldest = loaded.entries().next();
-                    if (!oldest.done) {
-                        track.removeCue(oldest.value[1]);
-                        loaded.delete(oldest.value[0]);
-                    }
-                }
+                remember(point, cue);
             })
             .catch(() => {
-                // Stop trying a broken range on every timeupdate.
-                if (!scope.aborted) selection.abort();
+                // Skip only this broken range. Later cues can still be valid.
+                if (!scope.aborted) remember(point, null);
             })
             .finally(() => {
                 if (!scope.aborted) pending = false;

@@ -1,3 +1,7 @@
+import { WebVideoControlsAdapter } from '../player-controls/web-video-controls.adapter';
+import { VjsPlayerControlsBridge } from '../vjs-player/vjs-player-controls.bridge';
+import type { VideoJsPlayer } from '../vjs-player/vjs-player.types';
+import { WebVideoSourceControlsBridge } from './web-video-source-controls.bridge';
 import {
     MatroskaSubtitles,
     prepareSubtitleTrack,
@@ -156,6 +160,97 @@ describe('Matroska subtitle discovery', () => {
     });
     afterEach(() => vi.unstubAllGlobals());
 
+    it('exposes and removes HTML5 subtitle elements through the shared controls', async () => {
+        const { request } = serve();
+        const { video, track } = setup();
+        const adapter = new WebVideoControlsAdapter();
+        const bridge = new WebVideoSourceControlsBridge({
+            video,
+            adapter,
+            discoverMatroskaSubtitles: true,
+            isLive: () => false,
+            showCaptions: () => false,
+        });
+        // jsdom does not populate HTMLTrackElement.track or video.textTracks.
+        Object.defineProperty(video, 'textTracks', {
+            get: () =>
+                Array.from(video.querySelectorAll('track'), (el) => el.track),
+        });
+        const append = video.append.bind(video);
+        video.append = (element: HTMLTrackElement) => {
+            Object.assign(track, {
+                kind: element.kind,
+                label: element.label,
+                language: element.srclang,
+            });
+            Object.defineProperty(element, 'track', { value: track });
+            append(element);
+        };
+        try {
+            bridge.attach();
+            bridge.setSource({ kind: 'native' });
+            expect(request).not.toHaveBeenCalled();
+            adapter.commands.discoverSubtitleTracks?.();
+            await vi.waitFor(() =>
+                expect(adapter.state().subtitleTracks).toHaveLength(1)
+            );
+            const [entry] = adapter.state().subtitleTracks;
+            expect(entry.label).toBe('Example text');
+            expect(entry.selected).toBe(false);
+            adapter.commands.setSubtitleTrack(entry.id);
+            video.querySelector('track')?.dispatchEvent(new Event('load'));
+            await vi.waitFor(() => expect(track.addCue).toHaveBeenCalledOnce());
+            bridge.clearSource();
+            expect(video.querySelector('track')).toBeNull();
+            expect(adapter.state().subtitleTracks).toHaveLength(0);
+        } finally {
+            bridge.destroy();
+        }
+    });
+
+    it('keeps Video.js emulated tracks in its own list and clears them on source replacement', async () => {
+        serve();
+        const { video, track } = setup();
+        const tracks: (typeof track)[] = [];
+        const player = {
+            audioTracks: () => [],
+            textTracks: () => tracks,
+            duration: () => 60,
+            getChild: () => null,
+            tech: () => null,
+            addRemoteTextTrack: vi.fn((options: object) => {
+                tracks.push(Object.assign(track, options));
+                return { track };
+            }),
+            removeRemoteTextTrack: vi.fn(() => tracks.pop()),
+        };
+        const adapter = new WebVideoControlsAdapter();
+        const bridge = new VjsPlayerControlsBridge({
+            player: player as unknown as VideoJsPlayer,
+            adapter,
+            isLive: () => false,
+            showCaptions: () => true,
+        });
+        try {
+            bridge.attach(video);
+            bridge.setSource();
+            adapter.commands.discoverSubtitleTracks?.();
+            await vi.waitFor(() => expect(track.addCue).toHaveBeenCalledOnce());
+            expect(player.addRemoteTextTrack).toHaveBeenCalledWith(
+                { kind: 'subtitles', label: 'Example text', language: 'eng' },
+                true
+            );
+            expect(adapter.state().subtitlesEnabled).toBe(true);
+            adapter.commands.setSubtitleTrack(-1);
+            expect(track.mode).toBe('disabled');
+            bridge.setSource();
+            expect(player.removeRemoteTextTrack).toHaveBeenCalledOnce();
+            expect(adapter.state().subtitleTracks).toHaveLength(0);
+        } finally {
+            bridge.destroy();
+        }
+    });
+
     it('does not probe live, non-HTTP, non-MKV, unready or already captioned sources', async () => {
         const { request } = serve();
         const { host, video } = setup();
@@ -245,6 +340,50 @@ describe('Matroska subtitle discovery', () => {
         await vi.waitFor(() => expect(track.addCue).toHaveBeenCalledOnce());
         source.abort();
         expect(video.querySelector('track')).toBeNull();
+    });
+
+    it('skips a malformed block without retrying it or losing the rest of the track', async () => {
+        const data = movie();
+        data[70010] = 0;
+        const { ranges } = serve(data);
+        const { host, track, video, source } = setup();
+        host.showCaptions = () => true;
+        const refresh = await bindMatroskaSubtitles(host, url, source.signal);
+        await vi.waitFor(() => expect(ranges).toContain(70010));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        refresh?.();
+        video.currentTime = 32;
+        video.dispatchEvent(new Event('timeupdate'));
+        await vi.waitFor(() => expect(track.addCue).toHaveBeenCalledOnce());
+        expect(ranges.filter((offset) => offset === 70010)).toHaveLength(1);
+        source.abort();
+    });
+
+    it('loads the new cue after a paused seek even while an earlier range is pending', async () => {
+        const { request } = serve();
+        const { host, video, track, source } = setup();
+        const refresh = await bindMatroskaSubtitles(host, url, source.signal);
+        request.mockImplementationOnce(
+            (_, options) =>
+                new Promise((_, reject) => {
+                    options.signal?.addEventListener('abort', () =>
+                        reject(new Error('aborted'))
+                    );
+                })
+        );
+        track.mode = 'showing';
+        refresh?.();
+        const old = request.mock.calls[request.mock.calls.length - 1][1].signal;
+        video.currentTime = 32;
+        video.dispatchEvent(new Event('seeking'));
+        video.dispatchEvent(new Event('seeked'));
+        expect(old?.aborted).toBe(true);
+        await vi.waitFor(() =>
+            expect(track.addCue).toHaveBeenCalledWith(
+                expect.objectContaining({ startTime: 32 })
+            )
+        );
+        source.abort();
     });
 
     it('aborts an in-flight default cue when the viewer selects Off', async () => {
