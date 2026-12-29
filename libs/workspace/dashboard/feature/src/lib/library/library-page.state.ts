@@ -19,6 +19,7 @@ import type {
     LibraryCard,
     LibraryFacets,
     LibraryFilter,
+    LibrarySort,
 } from '@iptvnator/shared/interfaces';
 
 /** A span of release years offered by the Year menu. */
@@ -115,10 +116,10 @@ export class LibraryPageState {
 
     constructor() {
         effect(() => {
-            this.filter();
-            this.preferences().sort;
+            const sort = this.preferences().sort;
+            const filter = this.filter();
             this.catalog.generation();
-            untracked(() => void this.reload());
+            untracked(() => void this.reload(filter, sort));
         });
         effect(() => {
             const scope = this.scope();
@@ -175,20 +176,18 @@ export class LibraryPageState {
         }
     }
 
-    private async reload(): Promise<void> {
+    private async reload(
+        filter: LibraryFilter,
+        sort: LibrarySort
+    ): Promise<void> {
         const version = this.listVersion() + 1;
         this.listVersion.set(version);
         this.appending.set(false);
         this.appendError.set(false);
         this.loading.set(true);
         this.total.set(null);
-        const filter = this.filter();
         try {
-            const page = await this.catalog.page(
-                filter,
-                this.preferences().sort,
-                null
-            );
+            const page = await this.catalog.page(filter, sort, null);
             if (version !== this.listVersion()) return;
             this.cards.set(page.items);
             this.setCursor(page.cursor);

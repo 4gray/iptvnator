@@ -49,7 +49,7 @@ interface CurrentBuild {
 }
 
 /** 52 bits of two FNV-1a passes: exact in a JS number and in SQLite. */
-export function libraryKey(kind: number, base: string, year: number): number {
+function libraryKey(kind: number, base: string, year: number): number {
     const text = `${kind}|${base}|${year}`;
     let low = 0x811c9dc5;
     let high = 0x01000193;

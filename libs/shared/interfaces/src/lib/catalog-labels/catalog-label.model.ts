@@ -1,6 +1,5 @@
 /** Picture formats, best first. */
-export const CATALOG_QUALITIES = ['4K', 'FHD', 'HD', 'SD'] as const;
-export type CatalogQuality = (typeof CATALOG_QUALITIES)[number];
+export type CatalogQuality = '4K' | 'FHD' | 'HD' | 'SD';
 
 /** What a title and its category say about one catalog row. */
 export interface CatalogLabels {
@@ -16,27 +15,4 @@ export interface CatalogLabels {
     readonly title: string;
     /** The year a bracket at the end of the title stated. */
     readonly year: number | null;
-}
-
-/** Filter value for rows that name no language. */
-export const LANGUAGE_NOT_STATED = 'none';
-
-interface CatalogLabelFacet<Key extends string = string> {
-    readonly key: Key;
-    readonly count: number;
-}
-
-/** Counts behind the language and quality chips. */
-export interface CatalogLabelFacets {
-    /** Languages by count, most first. */
-    readonly languages: readonly CatalogLabelFacet[];
-    readonly notStated: number;
-    /** Qualities the list states, best first. */
-    readonly qualities: readonly CatalogLabelFacet<CatalogQuality>[];
-}
-
-export interface CatalogLabelFilter {
-    /** A language, `LANGUAGE_NOT_STATED`, or null for every row. */
-    readonly language: string | null;
-    readonly quality: CatalogQuality | null;
 }

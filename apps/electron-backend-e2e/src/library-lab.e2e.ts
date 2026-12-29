@@ -63,11 +63,6 @@ test('@library @electron the Library lab shows every source as one catalog', asy
             'Sources: 2 of 2'
         );
 
-        if (process.env['LIBRARY_SHOT']) {
-            await page.waitForTimeout(1500);
-            await page.screenshot({ path: process.env['LIBRARY_SHOT'] });
-        }
-
         // Series are a second list of the same page.
         await library.getByRole('radio', { name: 'Series' }).click();
         await expect(cards.first()).toContainText('2 sources');

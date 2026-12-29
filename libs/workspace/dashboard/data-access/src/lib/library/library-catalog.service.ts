@@ -10,7 +10,7 @@ import type {
 } from '@iptvnator/shared/interfaces';
 
 /** Cards asked for at a time: a few screens of posters. */
-export const LIBRARY_PAGE_SIZE = 60;
+const LIBRARY_PAGE_SIZE = 60;
 
 /**
  * The Library lab's link to the desktop database: it keeps the derived index

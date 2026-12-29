@@ -20,7 +20,7 @@ export interface LibraryPreferences {
     readonly sources: Readonly<Record<string, boolean>>;
 }
 
-export const DEFAULT_LIBRARY_PREFERENCES: LibraryPreferences = {
+const DEFAULT_LIBRARY_PREFERENCES: LibraryPreferences = {
     kind: 'movie',
     sort: 'new',
     languages: [],

@@ -9,7 +9,7 @@
 
 /** Groups providers name in place of one language; not ISO codes. */
 export const MULTI_LANGUAGE = 'mul';
-export const NORDIC_LANGUAGES = 'nordic';
+const NORDIC_LANGUAGES = 'nordic';
 export const INDIAN_LANGUAGES = 'indian';
 
 /** `code TAG TAG,code TAG` → tag to code. */
