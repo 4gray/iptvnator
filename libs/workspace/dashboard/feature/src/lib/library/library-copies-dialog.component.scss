@@ -53,7 +53,25 @@
     white-space: nowrap;
 }
 
+.copies__row--unavailable .copies__main {
+    opacity: 0.6;
+}
+
+.copies__quality {
+    padding: 0 var(--app-space-1-5);
+    border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+    border-radius: var(--app-radius-sm);
+    color: var(--app-body-color);
+    font-weight: 600;
+}
+
+.copies__status {
+    font-size: var(--app-text-sm);
+    color: var(--app-muted-color);
+}
+
 .copies__labels {
+    align-items: center;
     display: flex;
     flex: 0 1 auto;
     flex-wrap: wrap;

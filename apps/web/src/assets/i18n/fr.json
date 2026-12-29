@@ -3773,6 +3773,10 @@
         "BUILDING_HINT": "Cela n'arrive qu'une fois. Ensuite, seules les sources modifiées sont lues.",
         "CARD_SOURCES": "{{count}} sources proposées",
         "COPIES_LEAD": "Plusieurs de vos sources ont ce titre. Choisissez la copie à ouvrir.",
+        "COPIES_CHECK_HINT": "Vérifier si chaque copie est accessible et dans quelle qualité",
+        "COPIES_CHECK_HINT_SERIES": "Vérifier si le premier épisode de chaque copie est accessible",
+        "COPIES_CHECKED": "Disponibles : {{available}} sur {{all}}",
+        "COPY_NOT_CHECKED": "Vérification impossible",
         "SUBTITLES": "Sous-titres : {{language}}",
         "SWITCHER_NOTE": "Toutes les sources réunies"
     }

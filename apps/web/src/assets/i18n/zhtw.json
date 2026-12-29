@@ -3773,6 +3773,10 @@
         "BUILDING_HINT": "只需進行一次。之後只讀取有變更的來源。",
         "CARD_SOURCES": "{{count}} 個來源",
         "COPIES_LEAD": "多個來源都有這個標題。請選擇要開啟的副本。",
+        "COPIES_CHECK_HINT": "檢查每個版本是否可用及其畫質",
+        "COPIES_CHECK_HINT_SERIES": "檢查每個版本的第一集是否可用",
+        "COPIES_CHECKED": "可用：{{available}} / {{all}}",
+        "COPY_NOT_CHECKED": "無法檢查",
         "SUBTITLES": "字幕：{{language}}",
         "SWITCHER_NOTE": "所有來源合在一起"
     }

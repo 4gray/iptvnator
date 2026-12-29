@@ -3773,6 +3773,10 @@
         "BUILDING_HINT": "To dzieje się raz. Później czytane są tylko zmienione źródła.",
         "CARD_SOURCES": "Źródła: {{count}}",
         "COPIES_LEAD": "Kilka źródeł ma ten tytuł. Wybierz kopię do otwarcia.",
+        "COPIES_CHECK_HINT": "Sprawdź, czy każda kopia jest dostępna i w jakiej jakości",
+        "COPIES_CHECK_HINT_SERIES": "Sprawdź, czy pierwszy odcinek każdej kopii jest dostępny",
+        "COPIES_CHECKED": "Dostępne: {{available}} z {{all}}",
+        "COPY_NOT_CHECKED": "Nie udało się sprawdzić",
         "SUBTITLES": "Napisy: {{language}}",
         "SWITCHER_NOTE": "Wszystkie źródła razem"
     }

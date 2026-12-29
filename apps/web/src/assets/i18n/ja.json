@@ -3773,6 +3773,10 @@
         "BUILDING_HINT": "これは一度だけです。以降は変更のあったソースだけを読み込みます。",
         "CARD_SOURCES": "{{count}} ソース",
         "COPIES_LEAD": "複数のソースにこのタイトルがあります。開くコピーを選んでください。",
+        "COPIES_CHECK_HINT": "各コピーが利用できるか、画質はどうかを確認します",
+        "COPIES_CHECK_HINT_SERIES": "各コピーの第1話が利用できるかを確認します",
+        "COPIES_CHECKED": "利用可能: {{available}} / {{all}}",
+        "COPY_NOT_CHECKED": "確認できませんでした",
         "SUBTITLES": "字幕: {{language}}",
         "SWITCHER_NOTE": "すべてのソースをまとめて表示"
     }

@@ -3773,6 +3773,10 @@
         "BUILDING_HINT": "Ez egyszer történik meg. Később csak a megváltozott források olvasódnak be.",
         "CARD_SOURCES": "{{count}} forrás",
         "COPIES_LEAD": "Több forrásban is megvan ez a cím. Válassza ki a megnyitandó példányt.",
+        "COPIES_CHECK_HINT": "Ellenőrizd, hogy az egyes példányok elérhetők-e, és milyen minőségben",
+        "COPIES_CHECK_HINT_SERIES": "Ellenőrizd, hogy az egyes példányok első epizódja elérhető-e",
+        "COPIES_CHECKED": "Elérhető: {{available}} / {{all}}",
+        "COPY_NOT_CHECKED": "Nem sikerült ellenőrizni",
         "SUBTITLES": "Felirat: {{language}}",
         "SWITCHER_NOTE": "Minden forrás együtt"
     }

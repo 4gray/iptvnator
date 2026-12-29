@@ -576,6 +576,14 @@ and `library.operations.ts`; contract in
   read from the titles; a title found by one copy keeps all its copies. The
   other filters stay on, and the Movies/Series toggle shows the matches of each.
 - A language filter matches the sound or the subtitles of a copy.
+- A card names two languages where they fit and counts the rest; hovering the
+  line lists them all.
+- "Check all" in the list of copies (`LibraryCopyCheckService`) resolves each
+  copy's stream as Play would and probes it, one copy per source at a time. A
+  series is judged by its first episode. What cannot be asked is "Could not
+  check", never unavailable. The picture size a source states replaces the
+  quality read from the title; Stalker movies state none. Verdicts are shared
+  with the film page (`VodSourceProbeCacheService`, 10 minutes).
 - A card with several copies lists them (`LibraryCopiesDialogComponent`),
   ordered by `orderLibraryCopies`: a source that answers, then the viewer's
   languages, then the picture quality. The chosen copy opens on its normal

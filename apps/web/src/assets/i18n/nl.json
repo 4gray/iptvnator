@@ -3773,6 +3773,10 @@
         "BUILDING_HINT": "Dit gebeurt één keer. Daarna worden alleen gewijzigde bronnen gelezen.",
         "CARD_SOURCES": "{{count}} bronnen",
         "COPIES_LEAD": "Meerdere bronnen hebben deze titel. Kies de kopie om te openen.",
+        "COPIES_CHECK_HINT": "Controleer of elke kopie bereikbaar is en in welke kwaliteit",
+        "COPIES_CHECK_HINT_SERIES": "Controleer of de eerste aflevering van elke kopie bereikbaar is",
+        "COPIES_CHECKED": "Beschikbaar: {{available}} van {{all}}",
+        "COPY_NOT_CHECKED": "Controleren mislukt",
         "SUBTITLES": "Ondertitels: {{language}}",
         "SWITCHER_NOTE": "Alle bronnen samen"
     }

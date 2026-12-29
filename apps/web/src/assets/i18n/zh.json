@@ -3773,6 +3773,10 @@
         "BUILDING_HINT": "只需进行一次。之后只读取有变化的源。",
         "CARD_SOURCES": "{{count}} 个源",
         "COPIES_LEAD": "多个源都有这个标题。请选择要打开的副本。",
+        "COPIES_CHECK_HINT": "检查每个版本是否可用及其画质",
+        "COPIES_CHECK_HINT_SERIES": "检查每个版本的第一集是否可用",
+        "COPIES_CHECKED": "可用：{{available}} / {{all}}",
+        "COPY_NOT_CHECKED": "无法检查",
         "SUBTITLES": "字幕：{{language}}",
         "SWITCHER_NOTE": "所有源合在一起"
     }

@@ -3773,6 +3773,10 @@
         "BUILDING_HINT": "يحدث هذا مرة واحدة. بعدها تُقرأ المصادر التي تغيّرت فقط.",
         "CARD_SOURCES": "{{count}} مصادر",
         "COPIES_LEAD": "هذا العنوان موجود في عدة مصادر. اختر النسخة التي تريد فتحها.",
+        "COPIES_CHECK_HINT": "تحقق من توفر كل نسخة ومن جودتها",
+        "COPIES_CHECK_HINT_SERIES": "تحقق من توفر الحلقة الأولى من كل نسخة",
+        "COPIES_CHECKED": "المتاح: {{available}} من {{all}}",
+        "COPY_NOT_CHECKED": "تعذر التحقق",
         "SUBTITLES": "الترجمة: {{language}}",
         "SWITCHER_NOTE": "كل المصادر معًا"
     }

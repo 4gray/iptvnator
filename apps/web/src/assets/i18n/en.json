@@ -3773,6 +3773,10 @@
         "BUILDING_HINT": "This happens once. Later visits only read sources that changed.",
         "CARD_SOURCES": "{{count}} sources",
         "COPIES_LEAD": "Several of your sources have this title. Pick the copy to open.",
+        "COPIES_CHECK_HINT": "Check whether each copy can be reached and in what quality",
+        "COPIES_CHECK_HINT_SERIES": "Check whether the first episode of each copy can be reached",
+        "COPIES_CHECKED": "Available: {{available}} of {{all}}",
+        "COPY_NOT_CHECKED": "Could not check",
         "SUBTITLES": "Subtitles: {{language}}",
         "SWITCHER_NOTE": "All sources together"
     }

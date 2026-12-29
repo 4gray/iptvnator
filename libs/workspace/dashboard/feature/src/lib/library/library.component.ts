@@ -57,6 +57,7 @@ import {
     LibraryCopiesDialogComponent,
     type LibraryCopiesDialogData,
 } from './library-copies-dialog.component';
+import { libraryLanguageCaption } from './library-card-labels';
 import { libraryLanguageNames } from './library-language-names';
 import { LibraryPageState } from './library-page.state';
 
@@ -190,15 +191,26 @@ export class LibraryComponent {
     readonly genres = computed(() => this.page.facets()?.genres ?? []);
 
     readonly items = computed(() =>
-        this.page.cards().map((card) => ({
-            id: card.key,
-            title: card.title,
-            poster_url: this.posterUrl(card),
-            rating: card.rating ?? undefined,
-            year: card.year ?? undefined,
-            caption: this.caption(card),
-            card,
-        }))
+        this.page.cards().map((card) => {
+            const languages = card.languages.map((code) =>
+                this.languageName(code)
+            );
+            const offers = this.offers(card);
+            return {
+                id: card.key,
+                title: card.title,
+                poster_url: this.posterUrl(card),
+                rating: card.rating ?? undefined,
+                year: card.year ?? undefined,
+                // Without a language the line would stay empty.
+                caption: languages.length
+                    ? libraryLanguageCaption(languages)
+                    : offers.join(' · '),
+                captionHint: languages.join(', '),
+                versionFormats: languages.length ? offers : [],
+                card,
+            };
+        })
     );
 
     constructor() {
@@ -262,6 +274,7 @@ export class LibraryComponent {
         }
         const data: LibraryCopiesDialogData = {
             title: card.title,
+            kind: card.kind,
             copies,
             languageName: (code) => this.languageName(code),
         };
@@ -335,22 +348,16 @@ export class LibraryComponent {
         );
     }
 
-    /** "German · English · 4K · 3 sources": what the copies offer. */
-    private caption(card: LibraryCard): string {
-        const parts = card.languages
-            .slice(0, 3)
-            .map((code) => this.languageName(code));
-        if (card.languages.length > 3) {
-            parts.push(`+${card.languages.length - 3}`);
-        }
-        if (card.quality) parts.push(card.quality);
-        if (card.sources > 1) {
-            parts.push(
-                this.translate.instant('LIBRARY.CARD_SOURCES', {
-                    count: card.sources,
-                })
-            );
-        }
-        return parts.join(' · ');
+    /** "4K" and "3 sources", beside the year and the rating. */
+    private offers(card: LibraryCard): string[] {
+        const sources =
+            card.sources > 1
+                ? [
+                      this.translate.instant('LIBRARY.CARD_SOURCES', {
+                          count: card.sources,
+                      }) as string,
+                  ]
+                : [];
+        return [...(card.quality ? [card.quality] : []), ...sources];
     }
 }

@@ -219,11 +219,15 @@ describe('LibraryComponent', () => {
 
         const [first, second] = component.items();
 
-        expect(first.caption).toBe(
-            'German · English · French · +1 · 4K · LIBRARY.CARD_SOURCES:{"count":2}'
-        );
+        expect(first.caption).toBe('German, English +2');
+        expect(first.captionHint).toBe('German, English, French, Spanish');
+        expect(first.versionFormats).toEqual([
+            '4K',
+            'LIBRARY.CARD_SOURCES:{"count":2}',
+        ]);
         expect(first.poster_url).toBe('http://localhost/poster.png');
         expect(second.caption).toBe('');
+        expect(second.versionFormats).toEqual([]);
         expect(second.poster_url).toContain('localhost:3210');
     });
 

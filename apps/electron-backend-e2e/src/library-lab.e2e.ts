@@ -135,6 +135,15 @@ test('@library @electron the Library lab shows every source as one catalog', asy
                 .locator('app-dialog-shell mat-dialog-content')
                 .evaluate((body) => body.scrollWidth - body.clientWidth)
         ).toBe(0);
+        // The check asks both sources and shows what they answered.
+        await page.getByTestId('library-copies-check').click();
+        await expect(page.getByTestId('library-copies-checked')).toHaveText(
+            'Available: 2 of 2'
+        );
+        await expect(copies.nth(0)).toContainText('Available');
+        await page.screenshot({
+            path: test.info().outputPath('library-copies-checked.png'),
+        });
         await copies.nth(0).click();
         await page.waitForURL(/\/workspace\/xtreams\/[^/]+\/vod\/[^/]+\/\d+/);
 

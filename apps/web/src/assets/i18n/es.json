@@ -3773,6 +3773,10 @@
         "BUILDING_HINT": "Esto ocurre una sola vez. Después solo se leen las fuentes que cambiaron.",
         "CARD_SOURCES": "{{count}} fuentes",
         "COPIES_LEAD": "Varias de tus fuentes tienen este título. Elige la copia que quieres abrir.",
+        "COPIES_CHECK_HINT": "Comprueba si cada copia está disponible y con qué calidad",
+        "COPIES_CHECK_HINT_SERIES": "Comprueba si el primer episodio de cada copia está disponible",
+        "COPIES_CHECKED": "Disponibles: {{available}} de {{all}}",
+        "COPY_NOT_CHECKED": "No se pudo comprobar",
         "SUBTITLES": "Subtítulos: {{language}}",
         "SWITCHER_NOTE": "Todas las fuentes juntas"
     }

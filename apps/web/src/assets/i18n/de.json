@@ -3773,6 +3773,10 @@
         "BUILDING_HINT": "Das passiert einmal. Später werden nur geänderte Quellen gelesen.",
         "CARD_SOURCES": "{{count}} Quellen",
         "COPIES_LEAD": "Mehrere deiner Quellen haben diesen Titel. Wähle die Kopie zum Öffnen.",
+        "COPIES_CHECK_HINT": "Prüfen, ob jede Kopie erreichbar ist und in welcher Qualität",
+        "COPIES_CHECK_HINT_SERIES": "Prüfen, ob die erste Folge jeder Kopie erreichbar ist",
+        "COPIES_CHECKED": "Verfügbar: {{available}} von {{all}}",
+        "COPY_NOT_CHECKED": "Prüfung nicht möglich",
         "SUBTITLES": "Untertitel: {{language}}",
         "SWITCHER_NOTE": "Alle Quellen zusammen"
     }

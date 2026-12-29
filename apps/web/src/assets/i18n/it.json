@@ -3773,6 +3773,10 @@
         "BUILDING_HINT": "Succede una volta sola. In seguito vengono lette solo le sorgenti modificate.",
         "CARD_SOURCES": "{{count}} sorgenti",
         "COPIES_LEAD": "Più sorgenti hanno questo titolo. Scegli la copia da aprire.",
+        "COPIES_CHECK_HINT": "Verifica se ogni copia è raggiungibile e con quale qualità",
+        "COPIES_CHECK_HINT_SERIES": "Verifica se il primo episodio di ogni copia è raggiungibile",
+        "COPIES_CHECKED": "Disponibili: {{available}} su {{all}}",
+        "COPY_NOT_CHECKED": "Verifica non riuscita",
         "SUBTITLES": "Sottotitoli: {{language}}",
         "SWITCHER_NOTE": "Tutte le sorgenti insieme"
     }

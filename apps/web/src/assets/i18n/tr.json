@@ -3773,6 +3773,10 @@
         "BUILDING_HINT": "Bu bir kez olur. Sonra yalnızca değişen kaynaklar okunur.",
         "CARD_SOURCES": "{{count}} kaynak",
         "COPIES_LEAD": "Birkaç kaynağınızda bu başlık var. Açılacak kopyayı seçin.",
+        "COPIES_CHECK_HINT": "Her kopyanın erişilebilir olup olmadığını ve kalitesini denetleyin",
+        "COPIES_CHECK_HINT_SERIES": "Her kopyanın ilk bölümünün erişilebilir olup olmadığını denetleyin",
+        "COPIES_CHECKED": "Kullanılabilir: {{available}} / {{all}}",
+        "COPY_NOT_CHECKED": "Denetlenemedi",
         "SUBTITLES": "Altyazı: {{language}}",
         "SWITCHER_NOTE": "Tüm kaynaklar birlikte"
     }
