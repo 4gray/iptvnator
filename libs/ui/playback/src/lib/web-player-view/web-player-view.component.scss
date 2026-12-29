@@ -36,12 +36,14 @@ app-html-video-player {
 .web-player-android-actions {
     position: absolute;
     inset-block-start: 8px;
-    // Reserve the shared controls' full top-right cluster (start over, copy,
-    // stream info, close) so the menu button never overlaps them. A short
-    // reservation left the wide "open in another player" button sitting under
-    // those icons, where D-pad focus could never land on it.
     left: 8px;
-    right: 216px;
+    // The menu button is a compact icon until the player is wide enough for the
+    // shared control cluster (start over, copy, stream info, close) to show, so
+    // a small reservation is enough here and keeps the row inside a narrow guide
+    // preview. The wide reservation is applied only at that cluster's breakpoint
+    // below, where the full "open in another player" button would otherwise sit
+    // under those icons with no way for D-pad focus to land on it.
+    right: 72px;
     z-index: 6;
     display: flex;
     flex-wrap: wrap;
@@ -70,6 +72,15 @@ app-html-video-player {
                     ),
             )
         );
+    }
+}
+
+// Only once the player is wide enough to show the shared control cluster does
+// the wide "open in another player" button need the full cluster reserved on
+// the right; the cluster appears at the menu's own label breakpoint (720px).
+@container (min-width: 720px) {
+    .web-player-android-actions {
+        right: 216px;
     }
 }
 
