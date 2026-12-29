@@ -310,8 +310,11 @@ capturing. The presentation scenario starts isolated TV/backend/mock servers,
 adds the fictional marketing source, enables TMDB with a synthetic key and
 intercepts TMDB API/image requests using the mock server's
 [fictional TMDB API](../architecture/xtream-mock-server.md#fictional-tmdb-api).
-It verifies detail chips, loaded artwork, credits and a person's filmography
-before completing the capture. No real provider account or TMDB key is used.
+The initial Home checks twelve movies, twelve series and twelve channels.
+The personalized Home adds eight in-progress items, twelve recent channels,
+eight favorite channels, twelve saved movies and eight saved series. Checks
+cover distinct images, visible artwork, resume progress, detail chips, credits
+and a fictional filmography. No real provider account or TMDB key is used.
 
 ```sh
 TV_E2E_PORT_OFFSET=12000 pnpm nx e2e tv-e2e --grep='cinema/showcase' --skip-nx-cache

@@ -49,6 +49,7 @@ export const KNOWN_ACTIONS = [
     'open-dashboard',
     'open-cinematic-dashboard',
     'open-cinematic-live-dashboard',
+    'open-cinematic-discovery',
     'open-cinematic-movie',
     'open-cinematic-series',
     'open-settings',

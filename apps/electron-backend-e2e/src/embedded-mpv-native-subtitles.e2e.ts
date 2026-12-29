@@ -136,9 +136,15 @@ test('@playback @electron @embedded-mpv native-view loads a subtitle file for a 
         await chip('size-increase').click();
         await expect(chip('size-reset')).toContainText('125%');
         await expect.poll(() => mpvNumber('sub-scale')).toBeCloseTo(1.25);
+        // The controls cover the bottom of the picture while they are shown,
+        // so mpv already draws the subtitles above them.
+        await expect.poll(() => mpvNumber('sub-pos')).toBeLessThan(100);
+        const aboveControls = mpvNumber('sub-pos');
         await chip('position-up').click();
         await expect(chip('position-reset')).toContainText('+5%');
-        await expect.poll(() => mpvNumber('sub-pos')).toBeCloseTo(95);
+        await expect
+            .poll(() => mpvNumber('sub-pos'))
+            .toBeCloseTo(aboveControls - 5);
         // White equals mpv's default, so step on to yellow.
         await chip('color').click();
         await chip('color').click();

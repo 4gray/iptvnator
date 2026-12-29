@@ -9,6 +9,7 @@
     [class.embedded-mpv-player--controls-visible]="
         !isFrameCopyEngine() && controlsAreVisible()
     "
+    [class.embedded-mpv-player--controls-overlay]="controlsOverlay()"
     [class.embedded-mpv-player--cursor-hidden]="
         !isFrameCopyEngine() && hideCursor()
     "

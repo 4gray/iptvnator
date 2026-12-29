@@ -81,6 +81,13 @@ test('TV editor explicit shared default save and profile reset inherit; cancel n
         )
     );
     await flush();
+    await click('Change default');
+    assert.equal(
+        root.querySelector<HTMLButtonElement>('[data-focus="categories:save"]')
+            ?.textContent,
+        'Save selections'
+    );
+    await click('Cancel changes');
     await click('Deselect all categories');
     assert.equal(saved.length, 0);
     await click('Not selected: French');
@@ -233,7 +240,7 @@ test('category panel retains Live draft on other-section refresh and remote focu
     };
     await act(draw);
     await flush();
-    assert.equal(button('Save selections (0)').disabled, true);
+    assert.equal(button('Save selections').disabled, true);
     assert.equal(saved.length, 0);
     await act(() => render(null, root));
     root.remove();

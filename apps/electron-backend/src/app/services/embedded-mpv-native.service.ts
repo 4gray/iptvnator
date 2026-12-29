@@ -60,6 +60,7 @@ import {
 } from './embedded-mpv-session-options-file';
 import { EmbeddedMpvFrameCopyAdapter } from './embedded-mpv-frame-copy.adapter';
 import {
+    EMBEDDED_MPV_FRAME_COPY_ENV,
     getFrameCopyRuntimeAvailability,
     getEmbeddedMpvAddonCandidatePaths,
     isFrameCopyRuntimeUsable,
@@ -123,6 +124,8 @@ export interface NativeEmbeddedMpvAddon {
     ): string;
     loadPlayback(sessionId: string, playback: ResolvedPortalPlayback): void;
     setBounds(sessionId: string, bounds: EmbeddedMpvBounds): void;
+    /** True when `setBounds` honours `controlsInset`. */
+    readonly controlsOverlay?: boolean;
     setPaused(sessionId: string, paused: boolean): void;
     /**
      * Whether anything displays the session's view. Hidden sessions keep
@@ -189,7 +192,6 @@ interface EmbeddedMpvRuntimeSession {
     restoreSubtitleAfterReconnect: boolean;
 }
 
-const EMBEDDED_MPV_FRAME_COPY_ENV = 'IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY';
 const SUPPORTED_EMBEDDED_MPV_PLATFORMS = new Set<NodeJS.Platform>([
     'darwin',
     'win32',
@@ -272,7 +274,8 @@ export class EmbeddedMpvNativeService {
     /**
      * Frame-copy engine: helper process + shm ring + renderer canvas.
      * macOS Apple Silicon (owner decision 2026-07-10), Linux x64 and
-     * Windows. main.ts requests it by default through
+     * Windows; Intel Macs only with the env var set by hand. main.ts
+     * requests it by default through
      * IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY=1 unless the user chose the
      * native-view compatibility mode.
      */
@@ -434,6 +437,7 @@ export class EmbeddedMpvNativeService {
             subtitleStyle: typeof addon?.setSubtitleStyle === 'function',
             subtitlePosition: typeof addon?.setSubtitleStyle === 'function',
             pictureAdjust: typeof addon?.setPictureAdjustments === 'function',
+            controlsOverlay: addon?.controlsOverlay === true,
         };
     }
 
