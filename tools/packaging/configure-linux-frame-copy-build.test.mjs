@@ -1137,6 +1137,13 @@ test('only stable portable builds embed update information before packaging and 
         prepare,
         /appimage-updates\.mjs prepare .*\n.*APPIMAGE_TOOLS_PATH=.*GITHUB_ENV/
     );
+    // The same builder process makes core22 Snaps. Their fallback resolver
+    // would look for the legacy FUSE2 layout in the static AppImage tools.
+    assert.match(dependencies, /\bsquashfs-tools\b/);
+    assert.match(
+        prepare,
+        /MKSQUASHFS_PATH=\/usr\/bin\/mksquashfs".*GITHUB_ENV/
+    );
     assert.match(generate, /appimage-updates\.mjs generate dist\/executables/);
     assert.doesNotMatch(workflowStep('Publish nightly release'), /\.zsync/);
 });

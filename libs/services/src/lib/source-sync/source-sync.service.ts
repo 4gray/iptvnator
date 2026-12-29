@@ -1,4 +1,7 @@
-import { verifySourceInstance } from './source-authorization';
+import {
+    rememberLocalCategories,
+    verifySourceInstance,
+} from './source-authorization';
 import { saveBrowserSourceConnection } from './source-browser-settings';
 import {
     computed,
@@ -227,11 +230,7 @@ export class SourceSyncService {
                             : this.store!.collectionRevision,
                     });
                     if (response.status === 304) {
-                        this.failures = 0;
-                        this.nextPollAt = 0;
-                        this.errorKey.set(null);
-                        this.state.set('connected');
-                        this.lastSync.set(Date.now());
+                        this.markSynchronized(epoch);
                         if (this.metadataDirty) {
                             this.metadataDirty = false;
                             this.changes.next();
@@ -276,11 +275,7 @@ export class SourceSyncService {
                     this.store!.collectionRevision = inventory.revision;
                     this.store!.ready = true;
                     this.acceptedSources = result.sources;
-                    this.failures = 0;
-                    this.nextPollAt = 0;
-                    this.errorKey.set(null);
-                    this.state.set('connected');
-                    this.lastSync.set(Date.now());
+                    this.markSynchronized(epoch);
                     this.metadataDirty = false;
                     if (changed || !wasReady) this.changes.next();
                 } catch (error) {
@@ -310,6 +305,15 @@ export class SourceSyncService {
                 this.refreshing = undefined;
             });
         return this.refreshing;
+    }
+
+    private markSynchronized(epoch: number): void {
+        this.failures = 0;
+        this.nextPollAt = 0;
+        this.errorKey.set(null);
+        rememberLocalCategories(this.connection, this.capabilities(), epoch);
+        this.state.set('connected');
+        this.lastSync.set(Date.now());
     }
 
     private async request(

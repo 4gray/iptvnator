@@ -1,5 +1,8 @@
 import { signal } from '@angular/core';
-import { categorySelectionClientFor } from '@iptvnator/services/category-selection';
+import {
+    categoryHeadOwnerStamp,
+    categorySelectionClientFor,
+} from '@iptvnator/services/category-selection';
 import { TestBed } from '@angular/core/testing';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { withCatalogHead } from './with-catalog-head.feature';
@@ -11,6 +14,7 @@ import {
 
 jest.mock('@iptvnator/services/category-selection', () => ({
     categorySelectionClientFor: jest.fn(),
+    categoryHeadOwnerStamp: jest.fn(),
 }));
 
 const FIRST_PAGE = [
@@ -106,6 +110,7 @@ describe('withCatalogHead', () => {
                 stamp();
             },
             supports: () => linked(),
+            mayRequireSelection: () => linked(),
             catalogHeadStamp: () => stamp(),
         } as unknown as NonNullable<
             ReturnType<typeof categorySelectionClientFor>
@@ -125,6 +130,34 @@ describe('withCatalogHead', () => {
         stamp.set(null);
         expect(store.catalogHeadItems()).toBeNull();
         linked.set(false);
+        expect(store.catalogHeadItems()).toBeNull();
+    });
+
+    it('retires an unscoped head across server verification or profile generation changes', () => {
+        const owner = signal('owner-a');
+        jest.mocked(categoryHeadOwnerStamp).mockImplementation(() => owner());
+        store.set({
+            catalogHead: {
+                ...store.catalogHead()!,
+                categorySelectionOwnerStamp: 'owner-a',
+            },
+        });
+        expect(store.catalogHeadItems()).toEqual(FIRST_PAGE);
+        owner.set('owner-b');
+        expect(store.catalogHeadItems()).toBeNull();
+    });
+
+    it('retires local heads when category discovery becomes unknown', () => {
+        const blocked = signal(false);
+        jest.mocked(categorySelectionClientFor).mockReturnValue({
+            observe: () => blocked(),
+            supports: () => false,
+            mayRequireSelection: () => blocked(),
+        } as unknown as NonNullable<
+            ReturnType<typeof categorySelectionClientFor>
+        >);
+        expect(store.catalogHeadItems()).toEqual(FIRST_PAGE);
+        blocked.set(true);
         expect(store.catalogHeadItems()).toBeNull();
     });
 

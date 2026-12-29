@@ -11,6 +11,7 @@ import type { NavigationOrigin } from './use-route-history';
 export const filmographyKey = (credit: ActorFilmographyCredit) =>
     `filmography:${credit.mediaType}:${credit.tmdbId}`;
 interface SearchState {
+    selectionKey: string;
     credit: ActorFilmographyCredit;
     origin: NavigationOrigin;
     busy: boolean;
@@ -26,10 +27,16 @@ export function useFilmographySearch(tv: TvModel, memory: FilmographyMemory) {
     const request = useRef<AbortController>();
     const person = tv.route.person;
     const initial = useRef(person ? memory.get(person) : undefined);
-    const [state, setState] = useState<SearchState | undefined>(
+    const { ready, key: selectionKey, projections } = tv.categorySelection;
+    const [stored, setState] = useState<SearchState | undefined>(
         initial.current
     );
-    const provider = tv.guideClient;
+    // A detail round trip may return after another device edited this profile.
+    const state =
+        stored?.selectionKey === selectionKey && (ready || !stored.result)
+            ? stored
+            : undefined;
+    const provider = ready ? tv.guideClient : undefined;
     useLayoutEffect(() => {
         if (person) {
             if (state?.result?.status === 'choices') memory.set(person, state);
@@ -42,13 +49,23 @@ export function useFilmographySearch(tv: TvModel, memory: FilmographyMemory) {
     }, [state, person, memory]);
     useLayoutEffect(() => {
         setState((current) =>
-            current?.busy ? { ...current, busy: false, error: true } : current
+            current?.selectionKey !== selectionKey || !ready
+                ? undefined
+                : current.busy
+                  ? { ...current, busy: false, error: true }
+                  : current
         );
         return () => {
             request.current?.abort();
             request.current = undefined;
         };
-    }, [provider, tv.data.activeId, tv.route.person?.tmdbId]);
+    }, [
+        provider,
+        tv.data.activeId,
+        tv.route.person?.tmdbId,
+        selectionKey,
+        ready,
+    ]);
     async function search(
         credit: ActorFilmographyCredit,
         origin: NavigationOrigin = {
@@ -59,10 +76,11 @@ export function useFilmographySearch(tv: TvModel, memory: FilmographyMemory) {
         request.current?.abort();
         const abort = new AbortController();
         request.current = abort;
-        setState({ credit, origin, busy: true });
+        const lookup = { credit, origin, selectionKey };
+        setState({ ...lookup, busy: true });
         const deadline = setTimeout(() => {
             if (request.current === abort) {
-                setState({ credit, origin, busy: false, error: true });
+                setState({ ...lookup, busy: false, error: true });
                 request.current = undefined;
                 abort.abort();
             }
@@ -73,14 +91,15 @@ export function useFilmographySearch(tv: TvModel, memory: FilmographyMemory) {
                 provider,
                 tv.data.activeId,
                 credit,
-                abort.signal
+                abort.signal,
+                projections
             );
             if (request.current !== abort || abort.signal.aborted) return;
             if (result.status === 'found') tv.open(result.item, origin);
-            else setState({ credit, origin, busy: false, result });
+            else setState({ ...lookup, busy: false, result });
         } catch {
             if (request.current === abort)
-                setState({ credit, origin, busy: false, error: true });
+                setState({ ...lookup, busy: false, error: true });
         } finally {
             clearTimeout(deadline);
         }

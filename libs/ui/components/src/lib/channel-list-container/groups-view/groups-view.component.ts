@@ -9,6 +9,7 @@ import {
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
     ElementRef,
     OutputEmitterRef,
     afterRenderEffect,
@@ -142,6 +143,7 @@ interface FilteredGroupView {
 export class GroupsViewComponent {
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly dialog = inject(MatDialog);
+    private readonly destroyRef = inject(DestroyRef);
     private readonly streamUrlCopier = inject(ChannelStreamUrlCopier);
     private readonly parentalLock = inject(ParentalLockService);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
@@ -848,10 +850,9 @@ export class GroupsViewComponent {
         // dialogs do.
         const playlistId = this.playlistId();
         const requireScope = capturePersonalScopeGuard();
-        if (
-            !(await this.parentalLock.requestUnlock()) ||
-            this.playlistId() !== playlistId
-        ) {
+        const isCurrent = () =>
+            !this.destroyRef.destroyed && this.playlistId() === playlistId;
+        if (!(await this.parentalLock.requestUnlock()) || !isCurrent()) {
             return;
         }
         const rawGroups =
@@ -877,12 +878,12 @@ export class GroupsViewComponent {
             this.lockedGroupTitles() !== null &&
             playlistId &&
             (await this.parentalLock.ensureLocksReadable()) &&
-            this.playlistId() === playlistId
+            isCurrent()
                 ? this.parentalLock.lockedGroupTitles(playlistId)
                 : null;
         // Relocked while the store was being read: the dialog lists every
         // group, locked ones included.
-        if (this.parentalLock.active() || this.playlistId() !== playlistId) {
+        if (this.parentalLock.active() || !isCurrent()) {
             return;
         }
         let snapshot: CategorySelectionSnapshot | undefined;
@@ -895,12 +896,12 @@ export class GroupsViewComponent {
                     true
                 );
             requireScope();
-            if (this.parentalLock.active() || this.playlistId() !== playlistId)
-                return;
+            if (this.parentalLock.active() || !isCurrent()) return;
         } catch {
+            if (!isCurrent()) return;
             this.injector
                 .get(NotificationService)
-                .error('XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED');
+                .error('PORTALS.CATALOG_LOAD_ERROR.TITLE');
             return;
         }
         const dialogRef = this.dialog.open(GroupManagementDialogComponent, {
@@ -911,14 +912,14 @@ export class GroupsViewComponent {
                     ? (this.legacyHiddenGroupTitles() ??
                       this.hiddenGroupTitles())
                     : this.hiddenGroupTitles(),
-                ...(snapshot ? { snapshot } : {}),
+                ...(snapshot ? { snapshot, isCurrent } : {}),
                 ...(lockedGroupTitles ? { lockedGroupTitles } : {}),
             },
             ...dialogSize('md'),
         });
 
         dialogRef.afterClosed().subscribe((result) => {
-            if (result === undefined || this.playlistId() !== playlistId) {
+            if (result === undefined || !isCurrent()) {
                 return;
             }
 

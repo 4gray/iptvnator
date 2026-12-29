@@ -1,8 +1,5 @@
 import type { XCategoryFromDb } from '@iptvnator/services';
-import {
-    previewStandaloneCategorySelection,
-    projectStandaloneCategorySelection,
-} from './import-existing-category-defaults';
+import { previewStandaloneCategorySelection } from './import-existing-category-defaults';
 
 const row = (
     id: number,
@@ -23,43 +20,43 @@ const old = [
 ];
 
 describe('standalone category visibility witness', () => {
-    it('transfers the exact witnessed raw key, leaves new categories enabled', () => {
+    it('uses the exact witnessed raw key and leaves new categories hidden', () => {
         expect(
-            projectStandaloneCategorySelection(old, [
+            previewStandaloneCategorySelection(old, [
                 row(7, '007', 'French'),
                 row(8, '8', 'New'),
-            ]).map((r) => [r.rawCategoryId, r.hidden])
+            ]).rows.map((r) => [r.rawCategoryId, r.hidden])
         ).toEqual([
             ['007', true],
-            ['8', false],
+            ['8', true],
         ]);
     });
     it('refuses numeric collisions or renamed/missing legacy identities', () => {
         expect(() =>
-            projectStandaloneCategorySelection(old, [
+            previewStandaloneCategorySelection(old, [
                 row(7, '7', 'French'),
                 row(7, '007', 'French'),
             ])
-        ).toThrow('cannot be verified');
+        ).toThrow('ambiguous');
         expect(() =>
-            projectStandaloneCategorySelection(old, [row(7, '007', 'Changed')])
-        ).toThrow('cannot be verified');
-        expect(() => projectStandaloneCategorySelection(old, [])).toThrow(
-            'cannot be verified'
+            previewStandaloneCategorySelection(old, [row(7, '007', 'Changed')])
+        ).toThrow('No verified');
+        expect(() => previewStandaloneCategorySelection(old, [])).toThrow(
+            'No verified'
         );
     });
     it('allows a previously witnessed raw identity to survive a category rename but refuses changed raw IDs', () => {
         const witnessed = [{ ...old[0], rawCategoryId: '007' }];
         expect(
-            projectStandaloneCategorySelection(witnessed, [
+            previewStandaloneCategorySelection(witnessed, [
                 row(7, '007', 'Changed'),
-            ])[0].hidden
+            ]).rows[0].hidden
         ).toBe(true);
         expect(() =>
-            projectStandaloneCategorySelection(witnessed, [
+            previewStandaloneCategorySelection(witnessed, [
                 row(7, '7', 'French'),
             ])
-        ).toThrow('cannot be verified');
+        ).toThrow('No verified');
     });
 });
 
@@ -97,7 +94,6 @@ describe('verified-only review after provider inventory drift', () => {
             enabled: 1,
             unavailable: 2,
             unverifiedCurrent: 2,
-            linkedSections: 0,
         });
         expect(result.rows.map((r) => [r.rawCategoryId, r.hidden])).toEqual([
             ['007', false],

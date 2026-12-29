@@ -7,51 +7,11 @@ import {
     CategorySelectionSettings,
 } from '@iptvnator/tv/feature';
 import type { ProviderClient } from '@iptvnator/tv/util';
-import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 import { browser } from './dom';
 import { settle } from './catalog-fixtures';
 
-type Selection = Parameters<typeof CategorySelectionSettings>[0]['selection'];
-const fixture = (scope: CategorySelectionSnapshot['address']['scope']) => {
-    const snapshot: CategorySelectionSnapshot = {
-        version: 1,
-        address: {
-            instanceId: 'synthetic-instance',
-            sourceId: 'source',
-            sourceIncarnation: 'incarnation',
-            provider: 'xtream',
-            section: 'live',
-            scope,
-        },
-        baseline: {
-            revision: 1,
-            defaultEnabled: true,
-            choices: [{ categoryId: '2', enabled: false }],
-        },
-        overrides: scope === 'shared' ? null : { revision: 0, choices: [] },
-        etag: '"pref-1"',
-    };
-    const saved: unknown[][] = [];
-    const selection = {
-        status: 'ready',
-        error: undefined,
-        snapshots: { live: snapshot },
-        scope,
-        linked: true,
-        supported: true,
-        key: 'pref-1',
-        ready: true,
-        saving: false,
-        projections: {},
-        sectionOf: () => 'live',
-        reload: () => undefined,
-        save: async (...args: unknown[]) => {
-            saved.push(args);
-            return true;
-        },
-    } satisfies Selection;
-    return { selection, saved };
-};
+import { fixture, type Selection } from './category-selection-settings-fixture';
+
 test('TV editor explicit shared default save and profile reset inherit; cancel never writes', async (t) => {
     browser(t);
     const client = {
@@ -94,6 +54,13 @@ test('TV editor explicit shared default save and profile reset inherit; cancel n
             ?.getAttribute('aria-pressed'),
         'false'
     );
+    await click('Change default');
+    assert.equal(
+        root.querySelector<HTMLButtonElement>('[data-focus="categories:save"]')
+            ?.textContent,
+        'Save selections'
+    );
+    await click('Cancel changes');
     await click('Deselect all categories');
     assert.equal(saved.length, 0);
     await click('French');
@@ -126,6 +93,12 @@ test('TV editor explicit shared default save and profile reset inherit; cancel n
     const reset = root.querySelector<HTMLButtonElement>(
         '[aria-label="Reset Other"]'
     )!;
+    assert.equal(reset.dataset['focus'], 'categories:inherit:2');
+    assert.equal(
+        root.querySelector('[data-focus="category-selection:2"] .category-name')
+            ?.textContent,
+        'Other'
+    );
     await act(() => reset.click());
     await flush();
     await click('Save selections (1)');
@@ -264,7 +237,7 @@ test('category panel retains Live draft on other-section refresh and remote focu
     };
     await act(draw);
     await flush();
-    assert.equal(button('Save selections (0)').disabled, true);
+    assert.equal(button('Save selections').disabled, true);
     assert.equal(saved.length, 0);
     await act(() => render(null, root));
     root.remove();
@@ -293,7 +266,7 @@ test('M3U editor saves ungrouped display row using the exact empty category ID',
     );
     await flush();
     const open = root.querySelector<HTMLButtonElement>(
-        '[data-focus="category-selection:open"]'
+        '[data-focus="categories:open"]'
     )!;
     await act(() => open.click());
     await flush();
@@ -359,9 +332,7 @@ test('opening the TV dropdown refreshes exact preselection, and newer remote rev
     );
     await act(() =>
         root
-            .querySelector<HTMLButtonElement>(
-                '[data-focus="category-selection:open"]'
-            )!
+            .querySelector<HTMLButtonElement>('[data-focus="categories:open"]')!
             .click()
     );
     await flush();

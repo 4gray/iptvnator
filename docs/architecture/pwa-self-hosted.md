@@ -121,6 +121,12 @@ The app checks the selected route again, closes the temporary CLI profile
 and then starts hosting. The sign-in expires after ten minutes. If a
 cleanup error appears, check the instructions before retrying.
 
+For the bundled connector the desktop waits for a complete console or JSON
+record announcing the metrics port on `127.0.0.1` from its own process.
+Until that announcement, the connector shows as starting. A successful
+local `/ready` probe requires HTTP 200. A failed probe reports an error.
+This local check is separate from verifying the public Access route.
+
 Publish an HTTP upstream of `http://127.0.0.1:4335` and preserve the public Host header. Cloudflare provides the public TLS endpoint. Existing saved configurations with origin certificates continue to use TLS. Enter the public HTTPS origin, Zero Trust
 team name and Access application AUD tag in IPTVnator.
 
@@ -858,6 +864,11 @@ expose desktop-only actions in the PWA/shared UI.
 
 ## Optional stored Xtream catalogue API
 
+See [server category selection](category-selection.md) for the authenticated
+preference resource and scoped catalogue queries. A server with this feature
+filters ordinary requests by the shared Default selection when no scope is
+specified. Exact-ID artwork lookups remain independent of visibility settings.
+
 A backend with server storage advertises `xtream-catalogue-v1` in
 `GET /v1/instance`. Existing clients are unchanged, and a stateless proxy does
 not advertise the capability. The optional `GET /v1/playlists/:id/catalog`
@@ -919,6 +930,14 @@ catalogue endpoint rechecks device access and source revision after indexing
 and before releasing a page. An Access deployment with enrolled devices
 requires an active device at both checks. The legacy Access listener still
 supports verified browser requests without a device token.
+
+Servers advertising `xtream-catalogue-warm-artwork-v1` also accept
+`cacheOnly=1` with an exact `ids` list, page zero and a limit covering all IDs.
+Search, category filters and refresh are incompatible with this option.
+The usual device and source checks apply. Missing or expired indexes
+return `uncached: true`, `lookup: true`, revision zero and an empty page
+without starting or waiting for a full provider fetch. Item availability
+remains unknown in that response.
 
 ## Server Storage Mode
 

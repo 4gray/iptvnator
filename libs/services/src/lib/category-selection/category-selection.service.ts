@@ -25,14 +25,16 @@ import { requestSourceServer } from '../source-sync/source-api';
 import {
     sourceConnection,
     sourceVerificationEpoch,
+    onSourceVerificationInvalidated,
 } from '../source-sync/source-connection';
+import {
+    hasLocalCategoriesHint,
+    sourceVerificationRefusal,
+} from '../source-sync/source-authorization';
 import { SourceSyncService } from '../source-sync/source-sync.service';
 import { categorySelectionUsesServer } from './category-selection-draft';
-export {
-    categorySelectionInitialized,
-    categorySelectionUsesServer,
-    categorySelectionChanges,
-} from './category-selection-draft';
+
+export * from './category-selection-draft';
 
 export interface CategorySelectionTarget {
     readonly sourceId: string;
@@ -84,9 +86,29 @@ export class CategorySelectionService {
         return observePersonalScope();
     }
 
+    private get discovered(): boolean {
+        return (
+            this.source.connection === sourceConnection() &&
+            !sourceVerificationRefusal() &&
+            (this.source.lastSync() !== null ||
+                (this.source.state() === 'offline' &&
+                    this.source.hasCachedLibrary &&
+                    this.source.errorKey() === 'SOURCE_SYNC.OFFLINE' &&
+                    !this.source
+                        .capabilities()
+                        .has(CATEGORY_SELECTION_CAPABILITY) &&
+                    hasLocalCategoriesHint()))
+        );
+    }
+
+    mayRequireSelection(sourceId: string): boolean {
+        return !this.discovered || this.supports(sourceId);
+    }
+
     supports(sourceId: string): boolean {
         return (
             !!sourceConnection() &&
+            this.discovered &&
             this.source.sourceIds().has(sourceId) &&
             this.source.capabilities().has(CATEGORY_SELECTION_CAPABILITY)
         );
@@ -121,6 +143,14 @@ export class CategorySelectionService {
                 throw new Error('Category selection owner changed');
             }
         };
+    }
+
+    private discardRefused(key: string, status: number): void {
+        if (
+            [401, 403, 404, 409, 412].includes(status) &&
+            this.cache.delete(key)
+        )
+            this.version.update((value) => value + 1);
     }
 
     private parse(
@@ -211,6 +241,15 @@ export class CategorySelectionService {
         target: CategorySelectionTarget,
         fresh = false
     ): Promise<CategorySelectionSnapshot | undefined> {
+        if (!this.discovered) {
+            // A cached library can open during the initial, coalesced refresh.
+            const requireScope = capturePersonalScopeGuard();
+            if (this.source.state() === 'connecting')
+                await this.source.refresh();
+            requireScope();
+            if (!this.discovered)
+                throw new Error('Category selection support unknown');
+        }
         if (!this.supports(target.sourceId)) return undefined;
         const scope = activePersonalScope();
         const key = this.key(target, scope);
@@ -261,6 +300,9 @@ export class CategorySelectionService {
             id: target.sourceId,
         });
         assertCurrent();
+        if (this.latest.get(key) !== sequence)
+            throw new Error('Category selection read superseded');
+        this.discardRefused(key, context.status);
         const identity = context.body as
             | {
                   sourceId?: unknown;
@@ -285,6 +327,7 @@ export class CategorySelectionService {
         assertCurrent();
         if (this.latest.get(key) !== sequence)
             throw new Error('Category selection read superseded');
+        this.discardRefused(key, response.status);
         const snapshot = this.parse(
             response,
             target,
@@ -315,16 +358,20 @@ export class CategorySelectionService {
         const scope = activePersonalScope();
         const requireOwner = this.currentOwner(target, scope);
         requireOwner();
+        const current = this.peek(target);
         if (
             address.scope !== scope ||
             address.instanceId !== sourceConnection()?.instanceId ||
-            this.peek(target)?.etag !== snapshot.etag ||
-            this.peek(target)?.address.sourceIncarnation !==
-                address.sourceIncarnation ||
+            current?.etag !== snapshot.etag ||
+            current.address.sourceIncarnation !== address.sourceIncarnation ||
             patch.sourceIncarnation !== address.sourceIncarnation ||
             this.source.state() !== 'connected'
         )
             throw new Error('Category selection editor is stale');
+        // A lock-only edit may have no selection changes. The first explicit
+        // household Save still writes defaultEnabled to establish revision 1.
+        if (!patch.changes.length && patch.defaultEnabled === undefined)
+            return current;
         const key = this.key(target, scope);
         const sequence = ++this.sequence;
         this.latest.set(key, sequence);
@@ -338,6 +385,7 @@ export class CategorySelectionService {
         requireOwner();
         if (this.latest.get(key) !== sequence)
             throw new Error('Category selection update superseded');
+        this.discardRefused(key, response.status);
         const result = this.parse(
             response,
             target,
@@ -356,6 +404,67 @@ export function categorySelectionClientFor(
     return sourceConnection()
         ? injector.get(CategorySelectionService)
         : undefined;
+}
+
+// Reactively retire published heads even when a request refuses the source
+// without changing the library's sync state. The lightweight connection module
+// stays independent of Angular.
+const headVerificationEpoch = signal(sourceVerificationEpoch());
+onSourceVerificationInvalidated((epoch) => headVerificationEpoch.set(epoch));
+
+export function categoryHeadOwnerStamp(): string {
+    observePersonalScope();
+    headVerificationEpoch();
+    const connection = sourceConnection();
+    return JSON.stringify([
+        connection?.instanceId,
+        connection?.apiUrl,
+        sourceVerificationEpoch(),
+        personalScopeGeneration(),
+    ]);
+}
+
+/** Capture a fast-page policy only after discovery. A false supports() result
+ * before read() is not proof of an unscoped source, and the policy must remain
+ * current across the native IPC and renderer publication. */
+export async function prepareCategoryHeadSelection(
+    injector: Injector,
+    target: CategorySelectionTarget
+) {
+    const connection = sourceConnection();
+    const epoch = sourceVerificationEpoch();
+    const requireScope = capturePersonalScopeGuard();
+    const client = categorySelectionClientFor(injector);
+    const ownerStamp = categoryHeadOwnerStamp();
+    const snapshot = await client?.read(target);
+    requireScope();
+    const linked = client?.supports(target.sourceId) === true;
+    const stamp = linked
+        ? (client!.catalogHeadStamp(target) ?? undefined)
+        : undefined;
+    const isCurrent = () => {
+        requireScope();
+        const current = categorySelectionClientFor(injector);
+        if (
+            connection !== sourceConnection() ||
+            epoch !== sourceVerificationEpoch() ||
+            client !== current ||
+            (current?.supports(target.sourceId) === true) !== linked
+        )
+            return false;
+        if (!linked)
+            return !snapshot && !current?.mayRequireSelection(target.sourceId);
+        const cached = current?.peek(target);
+        return !!(
+            snapshot &&
+            stamp &&
+            cached?.etag === snapshot.etag &&
+            cached.address.sourceIncarnation ===
+                snapshot.address.sourceIncarnation &&
+            current?.catalogHeadStamp(target) === stamp
+        );
+    };
+    return isCurrent() ? { snapshot, stamp, ownerStamp, isCurrent } : undefined;
 }
 
 /** Category edits do not mutate the old local sidecars. An uninitialized remote
@@ -383,7 +492,10 @@ export async function categorySelectionSearchPolicy(
     targets: readonly CategorySelectionSearchTarget[]
 ) {
     const client = categorySelectionClientFor(injector);
-    if (!client || !targets.some((target) => client.supports(target.sourceId)))
+    if (
+        !client ||
+        !targets.some((target) => client.mayRequireSelection(target.sourceId))
+    )
         return undefined;
     const requireScope = capturePersonalScopeGuard();
     const resolved = await Promise.all(

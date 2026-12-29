@@ -24,7 +24,7 @@ import { ChannelEditorStore } from '../state/channel-editor.store';
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditorCategoryMenuComponent {
-    private readonly store = inject(ChannelEditorStore);
+    protected readonly store = inject(ChannelEditorStore);
     protected readonly view = inject(ChannelEditorView);
 
     readonly column = input.required<EditorColumn>();

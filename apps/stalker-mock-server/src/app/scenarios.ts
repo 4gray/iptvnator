@@ -24,8 +24,10 @@ export interface ScenarioConfig {
      * `get_ordered_list` crawling (legacy portals).
      */
     supportsGetAllChannels?: boolean;
-    /** Replace generated VOD with the shared screenshot-safe poster catalog. */
+    /** Share the curated, screenshot-safe catalog across all content types. */
     marketingFixture?: true;
+    /** Opt-in diagnostic catalog with incomplete metadata and local media faults. */
+    edgeFixture?: true;
     /** Answer `get_profile` with `status: 2` until `auth_second_step=1`. */
     requiresLogin?: true;
     /**
@@ -165,14 +167,26 @@ export const SCENARIOS: Record<string, ScenarioConfig> = {
         embeddedSeriesFraction: 0,
         requiresLogin: true,
     },
+    '00:1a:79:00:00:17': {
+        name: 'edge',
+        description: 'Local logo, guide, media and metadata diagnostics',
+        seed: 53_000,
+        categoryCount: { itv: 4, radio: 0, vod: 1, series: 0 },
+        itemsPerCategory: 4,
+        seasonsPerSeries: 0,
+        episodesPerSeason: 0,
+        isSeriesFraction: 0,
+        embeddedSeriesFraction: 0,
+        edgeFixture: true,
+    },
     '00:1a:79:00:00:07': {
         name: 'marketing-demo',
-        description: 'Screenshot-safe portal with 35 original poster movies',
+        description: 'Shared local movies, series, live channels, guide and radio',
         seed: 7007,
-        categoryCount: { itv: 4, radio: 4, vod: 4, series: 4 },
-        itemsPerCategory: 6,
-        seasonsPerSeries: 2,
-        episodesPerSeason: 5,
+        categoryCount: { itv: 8, radio: 4, vod: 4, series: 2 },
+        itemsPerCategory: 8,
+        seasonsPerSeries: 3,
+        episodesPerSeason: 6,
         isSeriesFraction: 0,
         embeddedSeriesFraction: 0,
         marketingFixture: true,
