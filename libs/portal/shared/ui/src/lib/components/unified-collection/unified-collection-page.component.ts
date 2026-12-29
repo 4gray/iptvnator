@@ -249,7 +249,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     private readonly loadCurrentScope = setupCollectionLoad({
         mode: this.mode,
         request: this.requests.requested,
-        load: (params, options) => this.data.load(params, options),
+        load: this.requests.load,
         loadFolders: () => this.folderView.load(),
         onLoaded: (items) => {
             this.autoSelectContentType();

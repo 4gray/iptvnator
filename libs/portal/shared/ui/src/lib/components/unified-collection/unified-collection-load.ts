@@ -4,6 +4,7 @@ import {
     resource,
     inject,
     Signal,
+    signal,
     untracked,
     ChangeDetectorRef,
     DestroyRef,
@@ -134,12 +135,40 @@ export function createCollectionRequests(options: {
             !options.search() &&
             !data.allItems().length
     );
+    const inventoryReady = inject(Store).selectSignal(
+        selectPlaylistsLoadingFlag
+    );
+    // Only probe rows loaded with a complete inventory. The flag itself
+    // changes before the post-hydration reload replaces the first rows.
+    const ready = signal(false);
     const hint = createOtherFavoritesHint(
         options.mode,
         requested,
-        emptyPlaylist
+        emptyPlaylist,
+        ready
     );
-    const otherFavorites = computed(() => hint.hasValue() && hint.value());
+    const otherFavorites = computed(() => hint.hasValue() && !!hint.value());
+    let prefetched:
+        | { request: CollectionLoadRequest; items: UnifiedCollectionItem[] }
+        | undefined;
+    const load: typeof data.load = (params, options) => {
+        ready.set(inventoryReady());
+        const saved = prefetched;
+        prefetched = undefined;
+        if (
+            saved &&
+            params.mode === 'favorites' &&
+            params.scope === 'all' &&
+            params.playlistId === saved.request.playlistId &&
+            data.loadedRequest() === saved.request
+        ) {
+            return data.load(params, {
+                ...options,
+                prefetchedFavorites: saved.items,
+            });
+        }
+        return data.load(params, options);
+    };
     const { pendingDefault, select } = options.scopeState;
     const loading = computed(
         () => data.isLoading() || (pendingDefault() && hint.isLoading())
@@ -148,14 +177,24 @@ export function createCollectionRequests(options: {
     // Resolve once, before the empty screen appears. Later removals and
     // sync updates only refresh the shortcut on the selected source.
     effect(() => {
-        if (!pendingDefault() || data.isLoading() || !data.loadedRequest())
+        if (!pendingDefault() || data.isLoading() || !ready()) return;
+        const loaded = data.loadedRequest();
+        if (
+            !loaded ||
+            loaded.playlistId !== options.playlistId() ||
+            hint.isLoading()
+        )
             return;
-        if (hint.isLoading()) return;
         pendingDefault.set(false);
-        if (otherFavorites()) select('all');
+        const items = hint.hasValue() ? hint.value() : null;
+        if (items) {
+            prefetched = { request: loaded, items };
+            select('all');
+        }
     });
     return {
         requested,
+        load,
         mutation,
         scopedItems,
         emptyPlaylist,
@@ -168,7 +207,8 @@ export function createCollectionRequests(options: {
 function createOtherFavoritesHint(
     mode: Signal<CollectionMode>,
     request: Signal<CollectionLoadRequest>,
-    emptyPlaylist: Signal<boolean>
+    emptyPlaylist: Signal<boolean>,
+    ready: Signal<boolean>
 ) {
     const data = inject(UnifiedCollectionDataService);
     const favorites = inject(UnifiedFavoritesDataService);
@@ -179,6 +219,7 @@ function createOtherFavoritesHint(
             const loaded = data.loadedRequest();
             if (
                 mode() !== 'favorites' ||
+                !ready() ||
                 !emptyPlaylist() ||
                 !playlistId ||
                 loaded?.scope !== 'playlist' ||
@@ -195,7 +236,9 @@ function createOtherFavoritesHint(
         },
         loader: async ({ params }) => {
             const items = await favorites.getFavorites('all');
-            return items.some((item) => item.playlistId !== params.playlistId);
+            return items.some((item) => item.playlistId !== params.playlistId)
+                ? items
+                : null;
         },
     });
 }

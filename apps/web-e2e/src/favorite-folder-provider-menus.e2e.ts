@@ -117,6 +117,19 @@ for (const provider of providers) {
 
         const desktopViewport = page.viewportSize();
         await page.setViewportSize({ width: 600, height: 360 });
+        await page.evaluate(() =>
+            document.documentElement.style.setProperty(
+                '--app-overscroll-y',
+                'contain'
+            )
+        );
+        await expect(empty.locator('.standby__scroller')).toHaveCSS(
+            'overscroll-behavior-y',
+            'contain'
+        );
+        await page.evaluate(() =>
+            document.documentElement.style.removeProperty('--app-overscroll-y')
+        );
         await expect(empty.getByRole('heading')).toBeVisible();
         await page.locator('.scope-toggle [value="all"] button').click();
         await expect(empty).toBeHidden();

@@ -64,10 +64,12 @@ export function createCollectionScopeState(options: {
 
     // History sync writes the active scope back on first render. Only the
     // state we arrived with should override the default for this visit.
-    const pendingDefault = linkedSignal({
+    const pendingDefault = linkedSignal<string | undefined, boolean>({
         source: options.playlistId,
-        computation: (id) =>
-            !!id && !untracked(queryScope) && !untracked(options.historyScope),
+        computation: (id, previous) =>
+            !!id &&
+            !untracked(queryScope) &&
+            (!!previous || !untracked(options.historyScope)),
     });
 
     const scope = linkedSignal<CollectionScope>(() => {

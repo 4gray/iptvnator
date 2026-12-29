@@ -49,6 +49,7 @@ class StubLiveTabComponent {
 const EMPTY_STATE = '[data-test-id="collection-playlist-scope-empty"]';
 
 describe('collection playlist-scope empty state', () => {
+    const ready = signal(true);
     const sources = signal([{ _id: 'playlist-1' }, { _id: 'other' }]);
     const favoritesData = {
         getFavorites: jest.fn(),
@@ -58,6 +59,7 @@ describe('collection playlist-scope empty state', () => {
     const collectionScope = signal<'switch' | 'all'>('switch');
 
     beforeEach(async () => {
+        ready.set(true);
         collectionScope.set('switch');
         sources.set([{ _id: 'playlist-1' }, { _id: 'other' }]);
         favoritesData.getFavorites
@@ -114,7 +116,7 @@ describe('collection playlist-scope empty state', () => {
                     useValue: {
                         selectSignal: (selector: unknown) =>
                             selector === selectPlaylistsLoadingFlag
-                                ? signal(true)
+                                ? ready
                                 : selector === selectAllPlaylistsMeta
                                   ? sources
                                   : signal(null),
@@ -197,6 +199,40 @@ describe('collection playlist-scope empty state', () => {
         await render();
         expect(fixture.componentInstance.scope()).toBe('playlist');
         expect(fixture.componentInstance.otherFavorites()).toBe(true);
+    });
+
+    it('waits for the source inventory and reuses the global read', async () => {
+        ready.set(false);
+        sources.set([]);
+        await render();
+        expect(fixture.componentInstance.scope()).toBe('playlist');
+        sources.set([{ _id: 'playlist-1' }, { _id: 'other' }]);
+        ready.set(true);
+        await render();
+        expect(fixture.componentInstance.scope()).toBe('all');
+        expect(fixture.componentInstance.allItems()[0]?.playlistId).toBe(
+            'other'
+        );
+        expect(
+            favoritesData.getFavorites.mock.calls.filter(
+                ([scope]) => scope === 'all'
+            )
+        ).toHaveLength(1);
+    });
+
+    it('reconsiders the default after moving to another playlist in place', async () => {
+        favoritesData.getFavorites.mockResolvedValueOnce([
+            {
+                uid: 'local',
+                playlistId: 'playlist-1',
+                contentType: 'live',
+            },
+        ]);
+        await render();
+        expect(fixture.componentInstance.scope()).toBe('playlist');
+        fixture.componentRef.setInput('playlistId', 'empty');
+        await render();
+        expect(fixture.componentInstance.scope()).toBe('all');
     });
 
     it('stays local when favorites appear elsewhere after opening an empty source', async () => {
