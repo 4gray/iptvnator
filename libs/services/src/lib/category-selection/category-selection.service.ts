@@ -21,7 +21,6 @@ import { requestSourceServer } from '../source-sync/source-api';
 import {
     sourceConnection,
     sourceVerificationEpoch,
-    onSourceVerificationInvalidated,
 } from '../source-sync/source-connection';
 import {
     hasLocalCategoriesHint,
@@ -29,6 +28,7 @@ import {
 } from '../source-sync/source-authorization';
 import { SourceSyncService } from '../source-sync/source-sync.service';
 import { categorySelectionUsesServer } from './category-selection-draft';
+import { categoryHeadOwnerStamp } from './category-head-owner';
 
 import {
     type CategorySelectionTarget,
@@ -40,6 +40,7 @@ import {
 } from './category-selection-protocol';
 
 export * from './category-selection-draft';
+export { categoryHeadOwnerStamp } from './category-head-owner';
 export type { CategorySelectionTarget } from './category-selection-protocol';
 
 interface CachedSelection {
@@ -337,24 +338,6 @@ export function categorySelectionClientFor(
         : undefined;
 }
 
-// Reactively retire published heads even when a request refuses the source
-// without changing the library's sync state. The lightweight connection module
-// stays independent of Angular.
-const headVerificationEpoch = signal(sourceVerificationEpoch());
-onSourceVerificationInvalidated((epoch) => headVerificationEpoch.set(epoch));
-
-export function categoryHeadOwnerStamp(): string {
-    observePersonalScope();
-    headVerificationEpoch();
-    const connection = sourceConnection();
-    return JSON.stringify([
-        connection?.instanceId,
-        connection?.apiUrl,
-        sourceVerificationEpoch(),
-        personalScopeGeneration(),
-    ]);
-}
-
 /** Capture a fast-page policy only after discovery. A false supports() result
  * before read() is not proof of an unscoped source, and the policy must remain
  * current across the native IPC and renderer publication. */
@@ -366,7 +349,7 @@ export async function prepareCategoryHeadSelection(
     const epoch = sourceVerificationEpoch();
     const requireScope = capturePersonalScopeGuard();
     const client = categorySelectionClientFor(injector);
-    const ownerStamp = categoryHeadOwnerStamp();
+    const ownerStamp = categoryHeadOwnerStamp(injector);
     const snapshot = await client?.read(target);
     requireScope();
     const linked = client?.supports(target.sourceId) === true;
