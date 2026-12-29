@@ -30,25 +30,33 @@ test.skip(
 // Playing time alone can advance on a black screen or a silent audio track.
 async function expectDecodedMedia(page: Page) {
     const video = page.locator('app-web-player-view video').first();
+    const sample = () =>
+        video.evaluate((v: HTMLVideoElement) => {
+            const { totalVideoFrames, droppedVideoFrames } =
+                v.getVideoPlaybackQuality();
+            const audio = (
+                v as HTMLVideoElement & { webkitAudioDecodedByteCount?: number }
+            ).webkitAudioDecodedByteCount;
+            return {
+                playing: !v.paused && v.videoWidth > 0 && v.currentTime > 0.5,
+                time: v.currentTime,
+                frames: totalVideoFrames - droppedVideoFrames,
+                audioBytes: audio ?? 0,
+            };
+        });
+    // Take a fresh baseline on each call, including after a discontinuity.
+    // Counts accumulated before the boundary cannot prove playback continued.
+    const before = await sample();
     await expect
         .poll(
-            () =>
-                video.evaluate((v: HTMLVideoElement) => {
-                    const { totalVideoFrames, droppedVideoFrames } =
-                        v.getVideoPlaybackQuality();
-                    const audio = (
-                        v as HTMLVideoElement & {
-                            webkitAudioDecodedByteCount?: number;
-                        }
-                    ).webkitAudioDecodedByteCount;
-                    return {
-                        playing: !v.paused && v.currentTime > 0.5,
-                        picture:
-                            v.videoWidth > 0 &&
-                            totalVideoFrames - droppedVideoFrames > 3,
-                        sound: (audio ?? 0) > 0,
-                    };
-                }),
+            async () => {
+                const after = await sample();
+                return {
+                    playing: after.playing && after.time > before.time + 0.25,
+                    picture: after.frames > before.frames + 3,
+                    sound: after.audioBytes > before.audioBytes,
+                };
+            },
             { timeout: 35_000 }
         )
         .toEqual({ playing: true, picture: true, sound: true });
