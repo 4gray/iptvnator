@@ -5,6 +5,7 @@ import {
     inject,
     linkedSignal,
     Signal,
+    untracked,
     WritableSignal,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -23,6 +24,7 @@ export interface CollectionScopeState {
     readonly showToggle: Signal<boolean>;
     /** Whether the header shows "This source / All sources" (Settings). */
     readonly switchVisible: Signal<boolean>;
+    readonly pendingDefault: WritableSignal<boolean>;
     /** The scope to load with: `all` wherever no source is open. */
     readonly effective: Signal<CollectionScope>;
     /**
@@ -59,6 +61,14 @@ export function createCollectionScopeState(options: {
     );
     const switchable = computed(() => settings.collectionScope?.() !== 'all');
     const showToggle = computed(() => Boolean(options.playlistId()));
+
+    // History sync writes the active scope back on first render. Only the
+    // state we arrived with should override the default for this visit.
+    const pendingDefault = linkedSignal({
+        source: options.playlistId,
+        computation: (id) =>
+            !!id && !untracked(queryScope) && !untracked(options.historyScope),
+    });
 
     const scope = linkedSignal<CollectionScope>(() => {
         if (!showToggle()) {
@@ -119,6 +129,7 @@ export function createCollectionScopeState(options: {
 
     return {
         scope,
+        pendingDefault,
         showToggle,
         switchVisible: computed(() => showToggle() && switchable()),
         effective: computed(() => (showToggle() ? scope() : 'all')),
@@ -130,6 +141,7 @@ export function createCollectionScopeState(options: {
             const group = host?.ownerDocument.activeElement?.closest(
                 '[data-scope-focus-origin]'
             );
+            pendingDefault.set(false);
             scope.set(value);
             if (host && group && host.contains(group)) {
                 keepScopeFocus(group, host);

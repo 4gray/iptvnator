@@ -957,7 +957,7 @@ test('@m3u @collections keeps the favorite content selector in place when the fo
     }
 });
 
-test('@m3u @collections offers saved favorites from another source without switching automatically', async ({
+test('@m3u @collections opens saved favorites from another source and respects a manual switch back', async ({
     page,
 }) => {
     await seedLegacyProfile(page);
@@ -970,6 +970,11 @@ test('@m3u @collections offers saved favorites from another source without switc
     await heart.click();
     await expect(heart).toHaveAttribute('aria-pressed', 'false');
     await globalFavorites(page).click();
+    await expect(titles(page).first()).toBeVisible();
+    await expect(
+        page.getByRole('radio', { name: 'All sources' })
+    ).toBeChecked();
+    await page.getByRole('radio', { name: 'This source' }).click();
     const empty = page.locator(
         '[data-test-id="collection-playlist-scope-empty"]'
     );

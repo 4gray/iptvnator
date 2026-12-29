@@ -568,8 +568,10 @@ width for their row layout, irrespective of the folders panel's width.
 The header carries the list's restore button. Channel rows
 stack the favorite and overflow actions. The list's overflow menu enters
 bulk selection, and finishing selection restores focus to that menu.
-Empty Favorites keeps "This source" selected, including after removing the
-last movie or series. The heart mascot and saving hint fill the content
+On entry, Favorites defaults to "All sources" if the current source is
+empty and another has saved items. Explicit scope links, history and manual
+choices take precedence. Returning to "This source" or removing the last
+item leaves it selected. The heart mascot and saving hint fill the content
 pane below the header. The channel list, its toggle and its keyboard
 shortcut stay inactive until the list returns. The header keeps the source
 switch and folder controls. When another source has favorites, the hint

@@ -2140,7 +2140,8 @@ the heading, one description and the host's content.
   card whose heart pops and lights every 7 s, or a time scale running under
   a fixed playhead while cards fill their progress bars. In an empty
   playlist scope, Favorites uses the same standby view across the content
-  pane, without the channel list or its toggle. It offers "All sources"
+  pane, with the welcome screen’s smaller mascot and no channel list or
+  sidebar toggle. It offers "All sources"
   only when favorites exist elsewhere. Recently viewed keeps its plain
   empty state and "All sources" action.
 - Dashboard: the block sits on the bottom edge with the paste field and one

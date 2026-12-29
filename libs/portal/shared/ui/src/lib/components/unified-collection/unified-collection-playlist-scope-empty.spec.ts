@@ -8,7 +8,10 @@ import { EMPTY, of } from 'rxjs';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { DialogService } from '@iptvnator/ui/components';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
-import { WorkspaceViewCommandService } from '@iptvnator/portal/shared/util';
+import {
+    COLLECTION_VIEW_STATE_KEY,
+    WorkspaceViewCommandService,
+} from '@iptvnator/portal/shared/util';
 import {
     FavoriteChannelFoldersService,
     UnifiedFavoritesDataService,
@@ -174,6 +177,36 @@ describe('collection playlist-scope empty state', () => {
         fixture.detectChanges();
     }
 
+    async function returnToSource(): Promise<void> {
+        expect(fixture.componentInstance.scope()).toBe('all');
+        expect(fixture.debugElement.query(By.css(EMPTY_STATE))).toBeNull();
+        fixture.componentInstance.onScopeChange('playlist');
+        await render();
+        expect(fixture.componentInstance.scope()).toBe('playlist');
+    }
+
+    it('respects a local scope restored from browser history', async () => {
+        fixture.destroy();
+        window.history.replaceState(
+            { [COLLECTION_VIEW_STATE_KEY]: { scope: 'playlist' } },
+            document.title
+        );
+        fixture = TestBed.createComponent(UnifiedCollectionPageComponent);
+        fixture.componentRef.setInput('mode', 'favorites');
+        fixture.componentRef.setInput('portalType', 'm3u');
+        await render();
+        expect(fixture.componentInstance.scope()).toBe('playlist');
+        expect(fixture.componentInstance.otherFavorites()).toBe(true);
+    });
+
+    it('stays local when favorites appear elsewhere after opening an empty source', async () => {
+        sources.set([{ _id: 'playlist-1' }]);
+        await render();
+        sources.set([{ _id: 'playlist-1' }, { _id: 'other' }]);
+        await render();
+        expect(fixture.componentInstance.scope()).toBe('playlist');
+        expect(fixture.componentInstance.otherFavorites()).toBe(true);
+    });
     it('shows the heart and saving hint without checking a single source twice', async () => {
         sources.set([{ _id: 'playlist-1' }]);
         await render();
@@ -247,6 +280,7 @@ describe('collection playlist-scope empty state', () => {
         async (mode) => {
             fixture.componentRef.setInput('mode', mode);
             await render();
+            if (mode === 'favorites') await returnToSource();
 
             const emptyState = fixture.debugElement.query(By.css(EMPTY_STATE));
             expect(emptyState).not.toBeNull();
@@ -283,6 +317,7 @@ describe('collection playlist-scope empty state', () => {
     it('hands focus to the scope toggle after the empty-state action', async () => {
         document.body.appendChild(fixture.nativeElement);
         await render();
+        await returnToSource();
 
         const action = fixture.nativeElement.querySelector(
             `${EMPTY_STATE} button`
@@ -316,6 +351,7 @@ describe('collection playlist-scope empty state', () => {
     it('fills the source pane with the Favorites standby screen and keeps header controls', async () => {
         fixture.componentRef.setInput('enableFavoriteFolders', true);
         await render();
+        await returnToSource();
 
         const page = fixture.nativeElement;
         const standby = fixture.debugElement.query(
@@ -340,6 +376,7 @@ describe('collection playlist-scope empty state', () => {
         fixture.componentRef.setInput('enableFavoriteFolders', true);
         document.body.appendChild(fixture.nativeElement);
         await render();
+        await returnToSource();
 
         const action = fixture.nativeElement.querySelector(
             `${EMPTY_STATE} button`
@@ -361,6 +398,7 @@ describe('collection playlist-scope empty state', () => {
         const outside = document.createElement('button');
         document.body.append(fixture.nativeElement, outside);
         await render();
+        await returnToSource();
 
         const action = fixture.nativeElement.querySelector(
             `${EMPTY_STATE} button`

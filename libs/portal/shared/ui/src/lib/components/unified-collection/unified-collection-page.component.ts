@@ -144,7 +144,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
 
     readonly isLoading = this.data.isLoading;
     readonly showInitialLoading = computed(
-        () => this.isLoading() || this.folderView.isLoading()
+        () => this.requests.loading() || this.folderView.isLoading()
     );
     readonly isReloading = this.data.isReloading;
     readonly showReloadIndicator = this.data.showReloadIndicator;
@@ -191,7 +191,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly showScopeSwitch = this.scopeState.switchVisible;
     readonly effectiveScope = this.scopeState.effective;
     private readonly requests = createCollectionRequests({
-        scope: this.effectiveScope,
+        scopeState: this.scopeState,
         playlistId: this.playlistId,
         portalType: this.portalType,
         mode: this.mode,
@@ -213,7 +213,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
                 this.runtime.supportsProviderEpg,
         })
     );
-    private readonly mutationRequest = this.requests.mutation;
 
     protected readonly labels = createCollectionModeLabels(this.mode);
     readonly title = this.labels.title;
@@ -273,7 +272,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         mode: this.mode,
         items: this.currentTypeItems,
         typeLabelKey: this.currentTypeLabelKey,
-        isPlaylistScope: () => this.mutationRequest().scope === 'playlist',
+        isPlaylistScope: () => this.requests.mutation().scope === 'playlist',
         data: this.data,
         dropCurrentType: () => this.dropCurrentContentType(),
         reload: () => this.loadCurrentScope(),
@@ -417,7 +416,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     async onReorder(items: UnifiedCollectionItem[]): Promise<void> {
         await this.data.reorder(
             this.folderView.mergeReorderedItems(items),
-            this.mutationRequest()
+            this.requests.mutation()
         );
     }
 

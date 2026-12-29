@@ -19,10 +19,8 @@ import {
     UnifiedCollectionDataService,
     UnifiedFavoritesDataService,
 } from '@iptvnator/portal/shared/data-access';
-import {
-    CollectionScope,
-    UnifiedCollectionItem,
-} from '@iptvnator/portal/shared/util';
+import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
+import type { CollectionScopeState } from './unified-collection-scope';
 
 /**
  * Re-load the collection whenever what it should contain changes: its mode,
@@ -106,7 +104,7 @@ export function setupCollectionLoad(options: {
 const EMPTY_ITEMS: UnifiedCollectionItem[] = [];
 
 export function createCollectionRequests(options: {
-    scope: Signal<CollectionScope>;
+    scopeState: CollectionScopeState;
     playlistId: Signal<string | undefined>;
     portalType: Signal<string | undefined>;
     mode: Signal<CollectionMode>;
@@ -114,7 +112,7 @@ export function createCollectionRequests(options: {
 }) {
     const data = inject(UnifiedCollectionDataService);
     const requested = computed<CollectionLoadRequest>(() => ({
-        scope: options.scope(),
+        scope: options.scopeState.effective(),
         playlistId: options.playlistId(),
         portalType: options.portalType(),
     }));
@@ -132,16 +130,38 @@ export function createCollectionRequests(options: {
     });
     const emptyPlaylist = computed(
         () =>
-            options.scope() === 'playlist' &&
+            options.scopeState.effective() === 'playlist' &&
             !options.search() &&
             !data.allItems().length
     );
-    const otherFavorites = createOtherFavoritesHint(
+    const hint = createOtherFavoritesHint(
         options.mode,
         requested,
         emptyPlaylist
     );
-    return { requested, mutation, scopedItems, emptyPlaylist, otherFavorites };
+    const otherFavorites = computed(() => hint.hasValue() && hint.value());
+    const { pendingDefault, select } = options.scopeState;
+    const loading = computed(
+        () => data.isLoading() || (pendingDefault() && hint.isLoading())
+    );
+
+    // Resolve once, before the empty screen appears. Later removals and
+    // sync updates only refresh the shortcut on the selected source.
+    effect(() => {
+        if (!pendingDefault() || data.isLoading() || !data.loadedRequest())
+            return;
+        if (hint.isLoading()) return;
+        pendingDefault.set(false);
+        if (otherFavorites()) select('all');
+    });
+    return {
+        requested,
+        mutation,
+        scopedItems,
+        emptyPlaylist,
+        otherFavorites,
+        loading,
+    };
 }
 
 /** Check the actual All sources result without replacing the visible collection. */
@@ -153,7 +173,7 @@ function createOtherFavoritesHint(
     const data = inject(UnifiedCollectionDataService);
     const favorites = inject(UnifiedFavoritesDataService);
     const sources = inject(Store).selectSignal(selectAllPlaylistsMeta);
-    const hint = resource({
+    return resource({
         params: () => {
             const { playlistId } = request();
             const loaded = data.loadedRequest();
@@ -178,7 +198,6 @@ function createOtherFavoritesHint(
             return items.some((item) => item.playlistId !== params.playlistId);
         },
     });
-    return computed(() => hint.hasValue() && hint.value());
 }
 
 export function setupCollectionProfileSwitch(options: {
