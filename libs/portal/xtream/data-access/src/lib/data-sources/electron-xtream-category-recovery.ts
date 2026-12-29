@@ -19,6 +19,21 @@ import type {
     XtreamPlaylistData,
 } from './xtream-data-source.interface';
 
+// The store supplies JSON API credentials, with a trimmed User-Agent and
+// no playback headers. Verify the complete stored source separately.
+function sameApiAccount(
+    credentials: XtreamCredentials,
+    local: XtreamCredentials
+) {
+    return (
+        credentials.serverUrl === local.serverUrl &&
+        credentials.username === local.username &&
+        credentials.password === local.password &&
+        (credentials.userAgent?.trim() || '') ===
+            (local.userAgent?.trim() || '')
+    );
+}
+
 function categorySourceIdentity(item: Partial<XtreamCredentials>): string {
     return JSON.stringify([
         item.serverUrl,
@@ -100,6 +115,7 @@ export async function recoverRawCategoryIds(
         injector: Injector;
         db: DatabaseService;
         api: XtreamApiService;
+        sessionId?: string;
         getPlaylist: (playlistId: string) => Promise<XtreamPlaylistData | null>;
     },
     runtime: NonNullable<
@@ -113,7 +129,7 @@ export async function recoverRawCategoryIds(
     requireScope: () => void
 ): Promise<XtreamCategoryFromDb[]> {
     const client = runtime.categorySelectionClientFor(deps.injector);
-    if (!client?.supports(playlistId))
+    if (!client?.mayRequireSelection(playlistId))
         return categoryRecoveryUnavailable(rows, refreshRawIdentity);
     const target = {
         sourceId: playlistId,
@@ -126,10 +142,7 @@ export async function recoverRawCategoryIds(
     const local = await deps.getPlaylist(playlistId);
     requireScope();
     if (!local) throw new Error('Linked source is unavailable');
-    if (
-        credentials &&
-        categorySourceIdentity(credentials) !== categorySourceIdentity(local)
-    )
+    if (credentials && !sameApiAccount(credentials, local))
         throw new Error('Linked source account changed');
     const source = await runtime.requestSourceServer({
         operation: 'get',
@@ -140,7 +153,8 @@ export async function recoverRawCategoryIds(
     if (!etag) throw new Error('Linked source account could not be verified');
     const remote = await deps.api.getCategories(
         local,
-        type === 'movies' ? 'vod' : type
+        type === 'movies' ? 'vod' : type,
+        { sessionId: deps.sessionId }
     );
     requireScope();
     const current = await deps.getPlaylist(playlistId);
@@ -162,7 +176,12 @@ export async function recoverRawCategoryIds(
     if (refreshRawIdentity)
         return freshCategoryWitnessRows(playlistId, type, remote);
     if (!Array.isArray(remote) || !remote.length) return rows;
-    await deps.db.saveXtreamCategories(playlistId, remote, type);
+    await deps.db.recoverXtreamCategoryIds(
+        playlistId,
+        remote,
+        type,
+        snapshot.address.instanceId
+    );
     requireScope();
     const recovered = await deps.db.getAllXtreamCategories(playlistId, type);
     requireScope();

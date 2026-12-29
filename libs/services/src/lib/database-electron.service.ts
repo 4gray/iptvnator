@@ -41,7 +41,7 @@ export interface XCategoryFromDb {
     playlist_id: string;
     type: 'movies' | 'live' | 'series';
     xtream_id: number;
-    /** Exact provider category ID, when recoverable without guessing. */
+    /** Exact provider ID. Missing or null may be recovered. An empty string marks a conflict requiring a full refresh. */
     rawCategoryId?: string | null;
     hidden: boolean;
     /** Parental lock index; see ParentalLockService. */
@@ -618,6 +618,20 @@ export class DatabaseService {
             hiddenCategoryXtreamIds,
             lockedCategoryXtreamIds,
             ...(retainedCategoryIds ? ([retainedCategoryIds] as const) : [])
+        );
+    }
+
+    recoverXtreamCategoryIds(
+        playlistId: string,
+        categories: XtreamCategory[],
+        type: 'live' | 'movies' | 'series',
+        instanceId: string
+    ): Promise<void> {
+        return window.electron.dbRecoverXtreamCategoryIds(
+            playlistId,
+            categories,
+            type,
+            instanceId
         );
     }
 

@@ -14,7 +14,10 @@ import {
     MatDialogState,
 } from '@angular/material/dialog';
 import { NotificationService } from '@iptvnator/services/notifications';
-import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+import {
+    captureCategoryOwnerGuard,
+    XTREAM_DATA_SOURCE,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     DatabaseService,
     ParentalLockService,
@@ -32,15 +35,12 @@ import {
     compileCategorySelection,
     type CategorySelectionSnapshot,
 } from '@iptvnator/shared/interfaces/category-selection';
-import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
-import { firstValueFrom } from 'rxjs';
-import {
-    planExistingCategoryDefaults,
-    readExistingCategoryDefaults,
-    type ExistingCategoryReview,
-} from './import-existing-category-defaults';
+import { planExistingCategoryDefaults } from './import-existing-category-defaults';
 import { createLogger } from '@iptvnator/portal/shared/util';
-import { CategoryEditorComponent } from '@iptvnator/ui/components';
+import {
+    CategoryEditorComponent,
+    type CategoryImportReview,
+} from '@iptvnator/ui/components';
 import {
     buildCategoryDraft,
     saveCategoryVisibility,
@@ -80,7 +80,7 @@ export interface CategoryManagementDialogData {
 export class CategoryManagementDialogComponent implements OnInit {
     private readonly dbService = inject(DatabaseService);
     private readonly injector = inject(Injector);
-    private readonly requireEditorScope = capturePersonalScopeGuard();
+    private readonly requireEditorOwner = captureCategoryOwnerGuard();
     private readonly selection = signal<CategorySelectionSnapshot | undefined>(
         undefined
     );
@@ -96,7 +96,7 @@ export class CategoryManagementDialogComponent implements OnInit {
                     row.lockedDraft === this.initialLocks.has(row.providerId)
             )
     );
-    readonly importReview = signal<ExistingCategoryReview | null>(null);
+    readonly importReview = signal<CategoryImportReview | null>(null);
     private importReviewFingerprint: string | null = null;
     private selectionLoadFailed = false;
     private readonly dataSource = inject(XTREAM_DATA_SOURCE);
@@ -156,7 +156,7 @@ export class CategoryManagementDialogComponent implements OnInit {
                 },
                 true
             );
-            this.requireEditorScope();
+            this.requireEditorOwner();
             this.selection.set(snapshot);
             // Numeric parental-lock IDs cannot distinguish aliases such as 007 and 7.
             // Electron must also witness each exact key before syncing a cached row.
@@ -261,10 +261,11 @@ export class CategoryManagementDialogComponent implements OnInit {
         let imported = 0;
         try {
             const client = categorySelectionClientFor(this.injector);
-            if (!client)
+            const editor = this.selection();
+            if (!client || !editor)
                 throw new Error('Category selection connection unavailable');
             const requireCurrent = () => {
-                this.requireEditorScope();
+                this.requireEditorOwner();
                 if (
                     this.dialogRef.getState() !== MatDialogState.OPEN ||
                     this.parentalLock.active() ||
@@ -272,30 +273,16 @@ export class CategoryManagementDialogComponent implements OnInit {
                 )
                     throw new Error('Category selection editor closed');
             };
-            const playlists = await firstValueFrom(
-                this.injector.get(PlaylistsService).getAllPlaylists()
-            );
             requireCurrent();
-            const ids = playlists
-                .filter(
-                    (p) =>
-                        p.serverUrl && !p.macAddress && client.supports(p._id)
-                )
-                .map((p) => p._id);
             const result = await planExistingCategoryDefaults(
                 client,
-                ids,
-                (id, type, snapshot) =>
-                    readExistingCategoryDefaults(
-                        id,
-                        type,
-                        snapshot,
-                        this.sourceActivity,
-                        this.dataSource,
-                        requireCurrent
-                    ),
+                editor,
+                this.injector.get(PlaylistsService),
+                this.sourceActivity,
+                this.dataSource,
                 requireCurrent
             );
+            requireCurrent();
             const { plans, skipped, review } = result;
             const fingerprint = JSON.stringify(result);
             if (review && fingerprint !== this.importReviewFingerprint) {
@@ -310,22 +297,22 @@ export class CategoryManagementDialogComponent implements OnInit {
                 requireCurrent();
                 await client.save(snapshot, patch);
                 imported++;
+                requireCurrent();
             }
             this.notifications.success(
                 'XTREAM.CATEGORY_MANAGEMENT.IMPORT_RESULT',
                 { imported, skipped }
             );
-            this.dialogRef.close(imported > 0);
         } catch {
             this.notifications.error(
                 'XTREAM.CATEGORY_MANAGEMENT.IMPORT_FAILED',
                 { imported }
             );
-            // The already committed sections keep their server revision; do not retry old drafts.
-            this.dialogRef.close(imported > 0);
         } finally {
             this.isSaving.set(false);
         }
+        // Also refresh filtered content when only some sections were committed.
+        this.dialogRef.close(imported ? { remoteSelectionSaved: true } : false);
     }
 
     async save(): Promise<void> {
@@ -387,12 +374,12 @@ export class CategoryManagementDialogComponent implements OnInit {
     private async saveVisibility(
         categories: CategoryWithSelection[]
     ): Promise<void> {
-        this.requireEditorScope();
+        this.requireEditorOwner();
         await saveCategoryVisibility(categories, {
             injector: this.injector,
             selection: this.selection,
             setSelection: (value) => {
-                this.requireEditorScope();
+                this.requireEditorOwner();
                 this.selection.set(value);
             },
             sqlite: this.runtime.supportsXtreamSqliteDataSource,

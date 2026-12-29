@@ -1,6 +1,6 @@
 ---
-type: internal
+type: feature
 area: tv
 ---
 
-Prototype bounded TV Stalker browsing for already-configured exact category selections. Require verifiable membership, counts and paging; report unsupported portals rather than ignore preferences. Editing and real portal acceptance remain unimplemented.
+TV can apply an existing Stalker category selection when the portal provides complete, verifiable results. If a page cannot be verified, TV explains why it cannot show the selection. Editing Stalker categories on TV is still unavailable.

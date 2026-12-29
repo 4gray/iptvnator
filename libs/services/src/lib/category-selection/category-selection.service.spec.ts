@@ -72,6 +72,8 @@ describe('linked category selection', () => {
         capabilities: signal(new Set([CATEGORY_SELECTION_CAPABILITY])),
         state: signal('connected'),
         lastSync: signal<number | null>(0),
+        hasCachedLibrary: true,
+        errorKey: signal('SOURCE_SYNC.OFFLINE'),
         connection: { instanceId: 'server-a', apiUrl: 'https://example.test' },
         refresh: jest.fn(),
         changes,
@@ -470,18 +472,26 @@ describe('linked category selection', () => {
         });
     });
 
-    it('uses the shared server baseline for every named profile, even at revision zero', () => {
+    it('keeps revision-zero profile browsing and search on the inherited server baseline', async () => {
+        const injector = TestBed.inject(Injector);
         expect(categorySelectionUsesServer(fresh)).toBe(false);
-        expect(
-            categorySelectionUsesServer({
-                ...fresh,
-                address: {
-                    ...fresh.address,
-                    scope: 'profile:00000000-0000-4000-8000-000000000001',
-                },
-                overrides: { revision: 0, choices: [] },
-            })
-        ).toBe(true);
+        setActivePersonalScope(scope);
+        const snapshot = await prime({
+            ...fresh,
+            address: { ...fresh.address, scope },
+            overrides: { revision: 0, choices: [] },
+        });
+        expect(categorySelectionUsesServer(snapshot)).toBe(true);
+        expect(await linkedCategorySelection(injector, target)).toEqual(
+            snapshot
+        );
+        expect(await categorySelectionSearchPolicy(injector, [target])).toEqual(
+            {
+                categorySelections: [snapshot],
+                categorySelectionLegacySources: [],
+            }
+        );
+        expect(request).toHaveBeenCalledTimes(2);
     });
 
     it('rejects a category response from a replaced source', async () => {

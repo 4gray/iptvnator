@@ -178,14 +178,19 @@ test('saves an uncached Xtream favorite offline, survives Electron restart and s
         await closeElectronApp(desktop);
         desktop = undefined;
         desktop = await launchElectronApp(directory);
-        // An offline startup cannot verify linked category policy yet. Prove
-        // the exact favorite projection and pending operation survived restart
-        // through the native read-only store, not an unverified catalogue read.
+        // This tokenless server previously confirmed that categories are local.
+        // Both the pending write and the user's offline catalogue must survive.
         await expect
             .poll(() => storedFavorites(desktop!.mainWindow), {
                 timeout: 20000,
             })
             .toEqual(saved);
+        await detail(desktop.mainWindow);
+        await expect(
+            desktop.mainWindow
+                .getByRole('button', { name: /remove from favorites/i })
+                .first()
+        ).toBeVisible();
         expect(await list()).toHaveLength(0);
         offline = false;
         favoritesOffline = false;

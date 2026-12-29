@@ -745,6 +745,17 @@ boundary if a handler becomes heavy enough to block the main process.
 3. `DB_SAVE_CATEGORIES`
 4. `DB_GET_ALL_CATEGORIES`
 5. `DB_UPDATE_CATEGORY_VISIBILITY`
+6. `DB_RECOVER_XTREAM_CATEGORY_IDS`
+7. `DB_READ_STANDALONE_CATEGORY_SELECTION`
+
+The last two requests require the connected instance and its active database
+profile in main. ID recovery only updates evidence outside a catalogue
+merge. A null raw ID can be recovered with a unique provider ID and exact
+name. An empty string records conflicting evidence until a complete reimport.
+A changed witness invalidates retained content IDs. Recovery never prunes the
+catalogue. The standalone reader uses a fixed read-only database path in the
+worker. It verifies both accounts and returns only category IDs, names and
+visibility for [desktop import](category-selection.md#importing-desktop-xtream-choices).
 
 ### Content
 

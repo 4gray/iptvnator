@@ -44,6 +44,7 @@ describe('cached Xtream synchronized selection identity fence', () => {
         dbSearchContent: jest.fn(),
         dbGlobalSearch: jest.fn(),
         dbGetGlobalRecentlyAdded: jest.fn(),
+        dbRecoverXtreamCategoryIds: jest.fn(),
     };
     const client = { read: jest.fn(), mayRequireSelection: jest.fn() };
     const listMetas = jest.fn();
@@ -92,6 +93,22 @@ describe('cached Xtream synchronized selection identity fence', () => {
             value: originalElectron,
         })
     );
+    it('uses the owner-scoped metadata operation for recovery', async () => {
+        const rows = [
+            {
+                category_id: '007',
+                category_name: 'Synthetic group',
+                parent_id: 0,
+            },
+        ];
+        await service.recoverXtreamCategoryIds(sourceId, rows, 'live', 'nas');
+        expect(calls.dbRecoverXtreamCategoryIds).toHaveBeenCalledWith(
+            sourceId,
+            rows,
+            'live',
+            'nas'
+        );
+    });
     it('sends exact choices to category, content and search reads without trusting the unfiltered first batch', async () => {
         const selected = {
             ...snapshot,
