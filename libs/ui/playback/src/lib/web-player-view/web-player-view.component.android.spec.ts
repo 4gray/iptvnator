@@ -245,11 +245,7 @@ describe('Android TV playback handoff and recovery', () => {
         fixture.detectChanges();
         const resume = (
             window as unknown as {
-                iptvnatorAndroidExternalPlayback?: {
-                    id: string;
-                    position: number;
-                    checkpoint: Record<string, unknown>;
-                };
+                iptvnatorAndroidExternalPlayback?: { id: string; position: number; checkpoint: Record<string, unknown> };
             }
         ).iptvnatorAndroidExternalPlayback;
         expect(resume?.id).toMatch(/^[a-f0-9-]{36}$/);
