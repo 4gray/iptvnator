@@ -1,31 +1,16 @@
 import { test, expect, type Page } from '@playwright/test';
-import { tvOrigins } from '../ports';
 import { readNamedState } from './profile-picker-storage';
 import { prepareLiveMedia } from './live-media';
-import { nav, start, xtream, stalker, backend, fillTvField } from './helpers';
-import {
-    identity,
-    initialData,
-    type Media,
-    type ProfilePersonalState,
-    type Progress,
-    type Source,
-} from '@iptvnator/tv/util';
-import {
-    profileScope,
-    type ServerProfile,
-} from '@iptvnator/shared/interfaces/profiles';
+import { nav, backend, fillTvField } from './helpers';
+import { type ProfilePersonalState, type Progress } from '@iptvnator/tv/util';
+import { type ServerProfile } from '@iptvnator/shared/interfaces/profiles';
 
 import {
     server,
     token,
-    household,
     a,
     b,
-    source,
     item,
-    progress,
-    state,
     key,
     seed,
     picker,

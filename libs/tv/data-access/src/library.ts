@@ -389,8 +389,8 @@ export class ServerLibrary {
             sources,
         };
     }
-    async upload(source: Source, signal: AbortSignal) {
-        const current = await this.read(signal);
+    async upload(source: Source, signal: AbortSignal, preferServer = false) {
+        const current = await this.read(signal, preferServer);
         if (!findLibraryUploadMatch(current.sources, source)) {
             await this.identify(signal);
             await this.request(
@@ -406,6 +406,6 @@ export class ServerLibrary {
                 }
             );
         }
-        return this.read(signal);
+        return this.read(signal, preferServer);
     }
 }

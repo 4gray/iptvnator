@@ -8,7 +8,10 @@ import {
     Program,
     ProviderClient,
 } from '@iptvnator/tv/util';
-import { exceedsSizeLimit } from '@iptvnator/tv/data-access';
+import {
+    exceedsSizeLimit,
+    tvLibraryReadOptimizations,
+} from '@iptvnator/tv/data-access';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import type { Route } from './navigation';
 import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
@@ -35,6 +38,68 @@ async function homeTitles(
             : new Error('Catalog unavailable');
     return [...lists[0], ...lists[1], ...lists[2]];
 }
+async function loadHome(
+    client: ProviderClient,
+    signal: AbortSignal,
+    selections: CategoryProjections,
+    owns: () => boolean,
+    setHome: (value: Media[]) => void
+) {
+    const items = await homeTitles(client, signal, selections);
+    if (!owns()) return;
+    setHome(items);
+    // Catalog rows often have only posters. Fill the featured title's actual
+    // provider backdrop without holding the page, within the same request lane.
+    const hero = items.find((item) => item.kind === 'movie');
+    if (hero)
+        void client
+            .details(hero, signal)
+            .then((detail) => {
+                if (owns())
+                    setHome(
+                        items.map((item) =>
+                            item.id === detail.id
+                                ? {
+                                      ...item,
+                                      ...detail,
+                                      poster: detail.poster || item.poster,
+                                      backdrop:
+                                          detail.backdrop || item.backdrop,
+                                  }
+                                : item
+                        )
+                    );
+            })
+            .catch(() => undefined);
+}
+
+// Keep Home across detail/back only while the read optimization is enabled.
+// The category generation and readiness fence both optimized and rollback paths.
+function useHomeSnapshot(
+    sourceId: string,
+    ready: number,
+    view: Route['view'],
+    selectionKey: string,
+    selectionReady: boolean
+) {
+    const [retainHome] = useState(tvLibraryReadOptimizations);
+    const key = JSON.stringify([
+        sourceId,
+        ready,
+        retainHome ? null : view,
+        selectionKey,
+        selectionReady,
+    ]);
+    const [state, setState] = useState<{ key: string; value: Media[] }>({
+        key: '',
+        value: [],
+    });
+    return {
+        home: state.key === key ? state.value : EMPTY_HOME,
+        setHome: (value: Media[]) => setState({ key, value }),
+    };
+}
+
 export function useContent(
     route: Route,
     provider: { current?: ProviderClient },
@@ -51,14 +116,13 @@ export function useContent(
     selectionKey = '',
     selectionReady = true
 ) {
-    // Home is a bounded snapshot of this provider/category generation, not
-    // the current route. Keep it across detail/back and while refreshing.
-    const key = JSON.stringify([sourceId, ready, selectionKey, selectionReady]);
-    const [homeState, setHomeState] = useState<{ key: string; value: Media[] }>(
-        { key: '', value: [] }
+    const { home, setHome } = useHomeSnapshot(
+        sourceId,
+        ready,
+        route.view,
+        selectionKey,
+        selectionReady
     );
-    const home = homeState.key === key ? homeState.value : EMPTY_HOME;
-    const setHome = (value: Media[]) => setHomeState({ key, value });
     const [episodes, setEpisodes] = useState<Media[]>([]);
     const [busy, setBusy] = useState(false);
     const browse = useRef(new LatestRequest());
@@ -101,36 +165,13 @@ export function useContent(
         setBusy(true);
         const load = async () => {
             if (route.view === 'home') {
-                const items = await homeTitles(client, job.signal, selections);
-                if (lane.owns(job)) {
-                    setHome(items);
-                    // Catalog rows often have only posters. Fill the featured
-                    // title's actual provider backdrop without holding the page.
-                    const hero = items.find((item) => item.kind === 'movie');
-                    if (hero)
-                        void client
-                            .details(hero, job.signal)
-                            .then((detail) => {
-                                if (lane.owns(job))
-                                    setHome(
-                                        items.map((item) =>
-                                            item.id === detail.id
-                                                ? {
-                                                      ...item,
-                                                      ...detail,
-                                                      poster:
-                                                          detail.poster ||
-                                                          item.poster,
-                                                      backdrop:
-                                                          detail.backdrop ||
-                                                          item.backdrop,
-                                                  }
-                                                : item
-                                        )
-                                    );
-                            })
-                            .catch(() => undefined);
-                }
+                await loadHome(
+                    client,
+                    job.signal,
+                    selections,
+                    () => lane.owns(job),
+                    setHome
+                );
             } else if (route.view === 'detail' && route.item) {
                 const detail = await client.details(route.item, job.signal);
                 if (lane.owns(job)) setSelected(detail);

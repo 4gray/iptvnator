@@ -3,7 +3,7 @@ import { start, addSource, nav } from './helpers';
 
 test('player exposes actual available native tracks, permits remote selection and returns focus', async ({
     page,
-}) => {
+}, testInfo) => {
     // Chromium headless lacks the C9 native audioTrackList API. Simulate only
     // that API with two synthetic tracks; subtitles use real browser TextTrackList.
     await page.addInitScript(() => {
@@ -75,12 +75,28 @@ test('player exposes actual available native tracks, permits remote selection an
             video.evaluate((v: HTMLVideoElement) => v.textTracks[1].mode)
         )
         .toBe('showing');
+    await page.screenshot({ path: testInfo.outputPath('audio-subtitles.png') });
     await captions.getByRole('button', { name: 'Off' }).click();
     await expect
         .poll(() =>
             video.evaluate((v: HTMLVideoElement) => v.textTracks[1].mode)
         )
         .toBe('disabled');
+    // A long native track list must remain navigable on a small TV.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await video.evaluate((v: HTMLVideoElement) => {
+        for (let i = 0; i < 16; ++i)
+            v.addTextTrack('subtitles', 'Synthetic' + i + 'X'.repeat(64), 'en');
+    });
+    const tracks = captions.getByRole('button');
+    await expect(tracks).toHaveCount(19);
+    await tracks.first().focus();
+    for (let i = 1; i < 19; ++i) await page.keyboard.press('ArrowDown');
+    await expect(tracks.last()).toBeFocused();
+    await expect(tracks.last()).toBeInViewport({ ratio: 0.99 });
+    await expect(
+        dialog.getByRole('button', { name: 'Close' })
+    ).toBeInViewport();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(opener).toBeFocused();
