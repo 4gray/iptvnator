@@ -18,17 +18,21 @@ test('catalog filters sit in one row of filled controls and posters drop redunda
             return {
                 top: Math.round(rect.top),
                 height: Math.round(rect.height),
+                width: Math.round(rect.width),
                 border: getComputedStyle(element).borderTopColor,
             };
         })
     );
     expect(new Set(boxes.map((box) => box.top)).size).toBe(1);
     expect(new Set(boxes.map((box) => box.height)).size).toBe(1);
-    for (const box of boxes) expect(box.border).toBe('rgba(0, 0, 0, 0)');
+    for (const box of boxes) {
+        expect(box.border).toBe('rgba(0, 0, 0, 0)');
+        expect(box.width).toBeGreaterThan(150);
+    }
     // Names stay for assistive technology; the controls show their own value.
     await expect(page.getByLabel('Search this source')).toHaveAttribute(
         'placeholder',
-        'Search this source'
+        'Search movies'
     );
     await expect(
         page.getByRole('combobox', { name: 'Category' })
@@ -46,6 +50,14 @@ test('catalog filters sit in one row of filled controls and posters drop redunda
         expect((await label.boundingBox())!.width).toBeLessThanOrEqual(1);
     await expect(page.locator('.poster-card .poster-art small')).toHaveCount(0);
     await expect(page.getByText('From your source')).toHaveCount(0);
+
+    await nav(page, 'Series');
+    const seriesSearch = page.getByLabel('Search this source');
+    await expect(seriesSearch).toBeVisible();
+    await expect(seriesSearch).toHaveAttribute('placeholder', 'Search series');
+    await expect(seriesSearch).toHaveAttribute('data-focus', 'catalog-search');
+    await seriesSearch.focus();
+    await expect(seriesSearch).toBeFocused();
 
     await nav(page, 'Search');
     // Search mixes kinds, so its cards keep the badge.

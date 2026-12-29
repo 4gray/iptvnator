@@ -2,6 +2,7 @@ import { libraryCredentialKey } from '@iptvnator/tv/data-access';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     catalogueArtwork,
+    catalogueArtworkEnabled,
     safeCataloguePoster,
     ServerCatalogueLibrary,
 } from '@iptvnator/tv/data-access';
@@ -11,6 +12,7 @@ import type { TvModel } from './use-tv';
 const MAX_POSTERS = 512;
 const HIT_MS = 10 * 60_000;
 const MISS_MS = 60_000;
+const COLD_CONTINUATION_MS = 10_000;
 const artworkKey = (item: Media) =>
     JSON.stringify([item.sourceId, item.kind, item.providerId, item.id]);
 
@@ -52,13 +54,20 @@ function artworkScope(tv: TvModel, sources: Source[]) {
     ]);
 }
 
-function remember(cache: CatalogueArtworkCache, item: Media, poster?: string) {
+function remember(
+    cache: CatalogueArtworkCache,
+    item: Media,
+    poster?: string,
+    retrySoon = false
+) {
     const key = artworkKey(item);
     const value = poster || cache.entries.get(key)?.poster;
     cache.entries.delete(key);
     cache.entries.set(key, {
         poster: value,
-        retryAt: Date.now() + (poster ? HIT_MS : MISS_MS),
+        retryAt:
+            Date.now() +
+            (value ? HIT_MS : retrySoon ? COLD_CONTINUATION_MS : MISS_MS),
     });
     while (cache.entries.size > MAX_POSTERS) {
         const oldest = cache.entries.keys().next().value;
@@ -74,8 +83,10 @@ export function useCatalogueArtwork(
     cache: CatalogueArtworkCache
 ) {
     const { data } = tv;
+    const enabled = catalogueArtworkEnabled();
     const sources = data.sources.filter(
         (s) =>
+            enabled &&
             s.provider === 'xtream' &&
             s.searchBrowsing === 'server' &&
             s.libraryId
@@ -116,7 +127,13 @@ export function useCatalogueArtwork(
     latest.current = key;
     const [, repaint] = useState(0);
     useEffect(() => {
-        if (!data.library || !targets.length || tv.fullscreen || !tv.ownsView())
+        if (
+            !enabled ||
+            !data.library ||
+            !targets.length ||
+            tv.fullscreen ||
+            !tv.ownsView()
+        )
             return;
         const abort = new AbortController();
         const { url, token, instanceId, access } = data.library;
@@ -127,45 +144,75 @@ export function useCatalogueArtwork(
             access
         );
         const owns = () =>
+            catalogueArtworkEnabled() &&
             !abort.signal.aborted &&
             !owner.aborted &&
             tv.ownsView() &&
             latest.current === key &&
             cache.scope === scope &&
             cache.owner === owner;
-        const run = async () => {
-            for (const source of sources) {
-                if (!owns()) return;
-                const now = Date.now();
-                const batch = targets.filter(
-                    (item) =>
-                        item.sourceId === source.id &&
-                        (cache.entries.get(artworkKey(item))?.retryAt ?? 0) <=
-                            now
-                );
-                if (!batch.length) continue;
-                try {
-                    await catalogueArtwork(
-                        library,
-                        source,
-                        batch,
-                        abort.signal,
-                        (posters, checked) => {
-                            if (!owns()) return;
-                            for (const item of checked)
-                                remember(cache, item, posters.get(item.id));
-                            if (posters.size) repaint((n) => n + 1);
-                        }
+        let running = false;
+        const attempted = new Set<string>();
+        const failedUntil = new Map<string, number>();
+        const run = async (allowExact: boolean) => {
+            if (running) return;
+            running = true;
+            try {
+                for (const source of sources) {
+                    if (!owns()) return;
+                    const now = Date.now();
+                    if ((failedUntil.get(source.id) ?? 0) > now) continue;
+                    const batch = targets.filter(
+                        (item) =>
+                            item.sourceId === source.id &&
+                            (cache.entries.get(artworkKey(item))?.retryAt ??
+                                0) <= now
                     );
-                } catch {
-                    // Failure remains retryable on a later view; no unverified miss is cached.
+                    if (!batch.length) continue;
+                    const before = attempted.size;
+                    try {
+                        await catalogueArtwork(
+                            library,
+                            source,
+                            batch,
+                            abort.signal,
+                            (posters, checked, retrySoon) => {
+                                if (!owns()) return;
+                                for (const item of checked)
+                                    remember(
+                                        cache,
+                                        item,
+                                        posters.get(item.id),
+                                        retrySoon
+                                    );
+                                if (posters.size) repaint((n) => n + 1);
+                            },
+                            allowExact,
+                            attempted
+                        );
+                    } catch {
+                        // Back off transport failures without storing unverified item misses.
+                        failedUntil.set(source.id, Date.now() + MISS_MS);
+                    } finally {
+                        // Never spend a second source's exact budget after an attempt.
+                        if (attempted.size !== before) allowExact = false;
+                    }
                 }
+            } finally {
+                running = false;
             }
         };
-        void run();
-        return () => abort.abort();
-    }, [key, tv.fullscreen, owner]);
+        void run(true);
+        const timer = setInterval(() => {
+            if (owns() && document.visibilityState !== 'hidden') void run(true);
+        }, COLD_CONTINUATION_MS);
+        return () => {
+            clearInterval(timer);
+            abort.abort();
+        };
+    }, [key, tv.fullscreen, owner, enabled]);
     return (item: Media): Media => {
+        if (!enabled || !catalogueArtworkEnabled()) return item;
         const poster =
             cache.scope === scope &&
             cache.owner === owner &&

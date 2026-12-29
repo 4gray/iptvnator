@@ -17,6 +17,18 @@ describe('catalogue query control characters', () => {
         }
     );
 
+    it.each([
+        { cacheOnly: '1' },
+        { cacheOnly: '1', ids: '["1"]', refresh: '1' },
+        { cacheOnly: '1', ids: '["1"]', q: 'q' },
+        { cacheOnly: '1', ids: '["1"]', category: '1' },
+        { cacheOnly: '1', ids: '["1"]', page: '1' },
+        { cacheOnly: '1', ids: '["1","2"]', limit: '1' },
+        { cacheOnly: 'x', ids: '["1"]' },
+    ])('rejects unbounded or contradictory warm lookup %o', (query) => {
+        expect(() => catalogueQuery(query)).toThrow('Invalid catalogue query.');
+    });
+
     it('retains regular and non-ASCII query strings and IDs', () => {
         const q = 'Café 🍿';
         const ids = ['1', 'é', '🍿'];

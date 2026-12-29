@@ -315,6 +315,26 @@ test('native catalogue fence refuses downgraded capability before sending a bear
     );
 });
 
+test('native warm artwork allows exact bounded IDs only', () => {
+    const catalog = '/v1/playlists/source/catalog?';
+    const ids = encodeURIComponent('["1","2"]');
+    const op = (query: string) =>
+        decodeOperation({
+            ...base,
+            path: catalog + query,
+            ifMatch: '"revision"',
+        });
+    assert.ok(op('kind=movie&cacheOnly=1&ids=' + ids));
+    for (const query of [
+        'cacheOnly=1',
+        'cacheOnly=1&ids=' + ids + '&page=1',
+        'cacheOnly=1&ids=' + ids + '&limit=1',
+        'cacheOnly=1&ids=' + ids + '&refresh=1',
+        'cacheOnly=1&ids=' + ids + '&q=search',
+    ])
+        assert.throws(() => op(query));
+});
+
 test('only the owner can discard a reply after losing an in-flight chunk', () => {
     const methods = new Map<string, Handler>();
     const store = require('./native-library-replies.cjs')(
