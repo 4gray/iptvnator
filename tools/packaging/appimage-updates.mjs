@@ -3,25 +3,25 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
-const architectures = { x64: 'x86_64', arm64: 'arm64', armv7l: 'armv7l' };
+// Static runtime suffix → published AppImage architecture.
+const architectures = { x64: 'x86_64', arm64: 'arm64', arm32: 'armv7l' };
 
 function updateInfo(arch) {
     return `gh-releases-zsync|4gray|iptvnator|latest|iptvnator-*-linux-${arch}.AppImage.zsync`;
 }
 
-// Use the pinned builder's FUSE2 tools. The builder reads the runtime before
-// computing the embedded blockmap and the SHA-512 in latest-linux*.yml.
+// Stage the same toolset the builder uses to create the blockmap and SHA-512.
 async function builderTools() {
     const require = createRequire(import.meta.url);
     const builderRequire = createRequire(require.resolve('electron-builder'));
     const { getAppImageTools } = builderRequire(
         'app-builder-lib/out/toolsets/linux'
     );
-    const { runtime } = await getAppImageTools(
-        '0.0.0',
+    const { mksquashfs } = await getAppImageTools(
+        require('../../electron-builder.json').toolsets.appimage,
         require('electron-builder').Arch.x64
     );
-    return path.dirname(runtime);
+    return path.dirname(mksquashfs);
 }
 
 export function stageAppImageTools(source, destination, run = execFileSync) {
@@ -32,7 +32,7 @@ export function stageAppImageTools(source, destination, run = execFileSync) {
         errorOnExist: true,
     });
     for (const [runtime, arch] of Object.entries(architectures)) {
-        const file = path.join(destination, `runtime-${runtime}`);
+        const file = path.join(destination, 'runtimes', `runtime-${runtime}`);
         const sections = run('readelf', ['-SW', file], { encoding: 'utf8' });
         // Wide section headers have the same columns for ELF32 and ELF64.
         const section =

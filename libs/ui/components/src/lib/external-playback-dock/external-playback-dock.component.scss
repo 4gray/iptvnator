@@ -1,76 +1,36 @@
-@use '../../../../styles/focus-ring';
+@use '../../../../styles/app-controls' as controls;
 @use '../../../../styles/breakpoints' as bp;
+@use '../../../../styles/focus-ring';
+@use '../../../../styles/scales';
 
 :host {
     display: block;
 }
 
+// The shell's footer strip: the rail's surface with one hairline on top. It is
+// a docked part of the frame, so it takes no radius, gradient or shadow.
 .external-playback-dock {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 14px;
-    min-height: 72px;
-    padding: 2px 14px;
-    border: 1px solid var(--app-widget-header-border, rgba(0, 0, 0, 0.08));
-    border-radius: 15px 15px 0 0;
-    background: linear-gradient(
-        135deg,
-        color-mix(in srgb, var(--app-widget-bg, #fff) 88%, white 12%),
-        var(--app-widget-header-bg, #fafbfc)
-    );
-    box-shadow: var(--app-widget-shadow, 0 18px 42px rgba(15, 23, 42, 0.12));
-}
-
-.external-playback-dock--error {
-    border-color: color-mix(
-        in srgb,
-        var(--app-expiry-expired-text, #b3261e) 50%,
-        transparent
-    );
-    background: linear-gradient(
-        135deg,
-        var(--app-expiry-expired-surface, rgba(244, 67, 54, 0.14)),
-        var(--app-widget-bg, #fff)
-    );
-}
-
-.external-playback-dock--compact {
-    min-height: 48px;
-    padding: 8px 10px;
-    gap: 10px;
-    border-radius: 16px;
-    box-shadow: var(--app-widget-shadow, 0 12px 28px rgba(15, 23, 42, 0.16));
-
-    .external-playback-dock__artwork {
-        width: 38px;
-        height: 38px;
-        border-radius: 12px;
-    }
-
-    .external-playback-dock__title {
-        font-size: var(--app-text-md);
-    }
-
-    .external-playback-dock__status {
-        font-size: var(--app-text-xs);
-    }
+    gap: var(--app-space-3);
+    box-sizing: border-box;
+    min-height: 64px;
+    padding: var(--app-space-2) var(--app-space-4);
+    border-top: 1px solid var(--app-line-strong);
+    background: var(--app-rail-bg);
 }
 
 .external-playback-dock__artwork {
-    width: 48px;
-    height: 48px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     border: 0;
-    border-radius: 14px;
+    border-radius: var(--app-radius-md);
     overflow: hidden;
-    background: var(--app-widget-header-bg, #fafbfc);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+    background: var(--app-neutral-tag-surface);
     color: inherit;
     cursor: default;
-    transition:
-        transform 0.18s ease,
-        box-shadow 0.18s ease;
 
     img,
     .external-playback-dock__placeholder {
@@ -87,10 +47,7 @@
         cursor: pointer;
 
         &:hover {
-            transform: scale(1.04);
-            box-shadow:
-                inset 0 0 0 1px rgba(255, 255, 255, 0.32),
-                0 6px 16px rgba(0, 0, 0, 0.28);
+            filter: brightness(1.15);
         }
 
         &:focus-visible {
@@ -102,89 +59,117 @@
 .external-playback-dock__placeholder {
     display: grid;
     place-items: center;
-    color: var(--app-body-color, #4a5060);
+    color: var(--app-body-color);
 }
 
 .external-playback-dock__meta {
+    display: grid;
+    gap: var(--app-space-1);
     min-width: 0;
 }
 
-.external-playback-dock__chip {
-    display: inline-flex;
-    align-items: center;
-    height: 18px;
-    border-radius: 999px;
-    background: var(--app-card-hover-bg, #f0f2f5);
-    color: var(--app-body-color, #4a5060);
-    border: 1px solid var(--app-widget-header-border, rgba(0, 0, 0, 0.08));
-    font-size: var(--app-text-2xs);
-    font-weight: 700;
-    letter-spacing: 0.08em;
-}
-
 .external-playback-dock__title {
+    @include scales.title;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: var(--app-text-lg);
-    font-weight: 700;
-    color: var(--app-heading-color, #1a1d23);
-    margin-bottom: 2px;
+    color: var(--app-heading-color);
 }
 
 .external-playback-dock__status {
     display: flex;
     align-items: center;
-    gap: 6px;
-    color: var(--app-body-color, #4a5060);
-    font-size: var(--app-text-xs);
+    gap: var(--app-space-1-5);
     min-width: 0;
+    color: var(--app-body-color);
+    font-size: var(--app-text-xs);
 
-    .external-playback-dock__status-separator {
-        opacity: 0.55;
-        font-weight: 700;
-        line-height: 1;
+    mat-spinner,
+    .external-playback-dock__status-icon {
+        flex: none;
     }
 
     .external-playback-dock__status-icon {
         width: 14px;
         height: 14px;
         font-size: 14px;
-    }
-
-    .external-playback-dock__status-text {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    mat-spinner {
-        flex-shrink: 0;
+        line-height: 14px;
     }
 }
 
-.external-playback-dock__actions {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+// The neutral tag of the source rows.
+.external-playback-dock__chip {
+    flex: none;
+    margin-inline-end: var(--app-space-0-5);
+    padding: var(--app-space-0-5) var(--app-space-2);
+    border-radius: var(--app-radius-full);
+    background: var(--app-neutral-tag-surface);
+    color: var(--app-muted-on-tint-color);
+    font-size: var(--app-text-2xs);
+    font-weight: 600;
+    line-height: 1.3;
 }
 
-.external-playback-dock__button {
-    border-radius: 999px;
+.external-playback-dock__status-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.external-playback-dock__dismiss {
-    flex-shrink: 0;
-}
-
-@include bp.width-below(compact) {
-    .external-playback-dock {
-        grid-template-columns: auto minmax(0, 1fr) auto;
+// A failure colours its own line and leaves the bar neutral.
+.external-playback-dock--error {
+    // The tag and the icon stay on the first line of a wrapped message.
+    .external-playback-dock__status {
+        align-items: flex-start;
     }
 
-    .external-playback-dock:not(.external-playback-dock--compact) {
-        .external-playback-dock__button span {
+    .external-playback-dock__status-icon {
+        margin-top: var(--app-space-0-5);
+    }
+
+    .external-playback-dock__status-icon,
+    .external-playback-dock__status-text {
+        color: var(--app-danger-text);
+    }
+
+    // The message says what to do next, so it wraps before it is cut.
+    .external-playback-dock__status-text {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        line-height: 1.5;
+        white-space: normal;
+    }
+}
+
+.external-playback-dock__button {
+    white-space: nowrap;
+}
+
+.external-playback-dock__close {
+    @include controls.secondary-button(sm);
+}
+
+.external-playback-dock__dismiss {
+    @include controls.ghost-button(sm);
+}
+
+// Icon only: a 32px square, the icon in its centre.
+@include bp.width-below(compact) {
+    .external-playback-dock {
+        padding-inline: var(--app-space-3);
+    }
+
+    .external-playback-dock__button {
+        width: 32px;
+        min-width: 32px;
+        padding: 0;
+
+        .mat-icon {
+            margin: 0;
+        }
+
+        span {
             display: none;
         }
     }

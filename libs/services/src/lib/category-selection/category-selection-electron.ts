@@ -6,6 +6,10 @@ import {
     type GlobalSearchPaginationOptions,
     type PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
+import type {
+    GlobalRecentlyAddedKind,
+    GlobalRecentlyAddedPlaylistType,
+} from '../database-electron.service';
 import {
     categorySelectionClientFor,
     categorySelectionSearchPolicy,
@@ -48,7 +52,9 @@ export async function globalCategorySearchPolicy(
     for (const meta of metas) {
         if (isStalkerAccountPlaylist(meta)) continue;
         const provider = isXtreamAccountPlaylist(meta) ? 'xtream' : 'm3u';
-        if (sources && !sources.includes(provider)) continue;
+        // Match the worker's empty source list (all providers) and its live-only M3U index.
+        if (sources?.length && !sources.includes(provider)) continue;
+        if (provider === 'm3u' && !sections.includes('live')) continue;
         for (const section of provider === 'm3u'
             ? (['live'] as const)
             : sections)
@@ -141,5 +147,32 @@ export async function globalSearchSelectedContent(
         policy ? true : excludeHidden,
         sources,
         policy ? { ...options, ...policy } : options
+    );
+}
+
+export async function getSelectedRecentlyAdded(
+    injector: Injector,
+    readMetas: () => Promise<PlaylistMeta[]> | undefined,
+    kind: GlobalRecentlyAddedKind,
+    limit: number,
+    playlistType: GlobalRecentlyAddedPlaylistType | undefined,
+    assertCurrent: () => void
+) {
+    const types =
+        kind === 'all'
+            ? ['movie', 'series']
+            : [kind === 'vod' ? 'movie' : 'series'];
+    const policy =
+        !playlistType || playlistType === 'xtream'
+            ? await globalCategorySearchPolicy(injector, readMetas, types, [
+                  'xtream',
+              ])
+            : undefined;
+    assertCurrent();
+    return window.electron.dbGetGlobalRecentlyAdded(
+        kind,
+        limit,
+        playlistType,
+        ...(policy ? [policy] : [])
     );
 }

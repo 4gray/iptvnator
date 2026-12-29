@@ -1817,12 +1817,13 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
-            "RAW_ID_UNAVAILABLE": "Synchronizacja wyborów wymaga oryginalnych identyfikatorów kategorii dostawcy. Lokalna pamięć podręczna nie może ich jeszcze zweryfikować.",
+            "RAW_ID_UNAVAILABLE": "Odśwież źródło, aby zweryfikować oryginalne identyfikatory kategorii. Synchronizacja wymaga unikalnego identyfikatora dla każdej kategorii.",
+            "IMPORT_REVIEW_SCOPE": "Import obejmuje {{sources}} powiązanych źródeł i {{sections}} sekcji, w tym {{linkedSections}} z pamięci podręcznej połączonej biblioteki. Dotychczasowe wybory serwera i indywidualne ustawienia profili zostaną zachowane.",
             "IMPORT_REVIEW_COUNTS": "Podsumowanie: zweryfikowano {{verified}} istniejących kategorii ({{enabled}} włączonych), {{unavailable}} poprzednich kategorii jest niedostępnych lub zmienionych, {{unverifiedCurrent}} bieżących kategorii nie zweryfikowano.",
-            "IMPORT_REVIEW_DETAIL": "Zostaną zaimportowane tylko zweryfikowane, włączone kategorie samodzielne. W tych sekcjach kategorie niezweryfikowane i nowe pozostają ukryte do czasu wybrania. Pozostałe {{linkedSections}} powiązanych sekcji użyją dotychczasowych zweryfikowanych wyborów z pamięci podręcznej. Dotychczasowe wybory serwera i indywidualne ustawienia profili zostaną zachowane.",
+            "IMPORT_REVIEW_DETAIL": "Zostaną zaimportowane tylko zweryfikowane, włączone kategorie samodzielne. W tych sekcjach kategorie niezweryfikowane i nowe pozostają ukryte do czasu wybrania.",
             "IMPORT_CONFIRM_VERIFIED": "Importuj zweryfikowane wybory",
             "IMPORT_EXISTING": "Użyj moich dotychczasowych wyborów kategorii",
-            "IMPORT_RESULT": "Zsynchronizowano {{imported}} sekcji kategorii. {{skipped}} sekcji nie ma jeszcze lokalnych kategorii. Dotychczasowe wybory na serwerze zostały zachowane.",
+            "IMPORT_RESULT": "Zsynchronizowano {{imported}} sekcji, pominięto {{skipped}}.",
             "IMPORT_FAILED": "Nie udało się zakończyć importowania kategorii. Zsynchronizowano {{imported}} sekcji. Wcześniej zapisane wybory są zachowane; otwórz je ponownie i sprawdź przed kolejną próbą.",
             "SHARED_SELECTION": "Zapisz domyślne wybory dla tego źródła dla profili, które je dziedziczą. Wyświetlane wybory zostaną zsynchronizowane.",
             "PROFILE_SELECTION": "Zapisz wyświetlane wybory tylko dla tego profilu. Inne profile pozostaną bez zmian.",

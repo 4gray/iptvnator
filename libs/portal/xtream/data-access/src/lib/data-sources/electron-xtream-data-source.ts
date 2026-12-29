@@ -1,11 +1,6 @@
-import {
-    capturePersonalScopeGuard,
-    personalScopeGeneration,
-} from '@iptvnator/services/profiles/active-scope';
-import {
-    sourceConnection,
-    sourceVerificationEpoch,
-} from '@iptvnator/services/source-sync/connection';
+import { personalScopeGeneration } from '@iptvnator/services/profiles/active-scope';
+import { sourceVerificationEpoch } from '@iptvnator/services/source-sync/connection';
+import { captureCategoryOwnerGuard } from './category-owner-guard';
 import { inject, Injectable, Injector } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
@@ -49,20 +44,6 @@ import {
     XtreamContentItem,
     XtreamPlaylistData,
 } from './xtream-data-source.interface';
-
-function captureCategoryOwnerGuard(): () => void {
-    const requireScope = capturePersonalScopeGuard();
-    const connection = sourceConnection();
-    const epoch = sourceVerificationEpoch();
-    return () => {
-        requireScope();
-        if (
-            connection !== sourceConnection() ||
-            epoch !== sourceVerificationEpoch()
-        )
-            throw new Error('Linked category source changed');
-    };
-}
 
 /**
  * Electron implementation of the Xtream data source.
@@ -270,13 +251,13 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         // Fetch from DB directly — avoids a separate 'has' round-trip.
         // An empty result means the cache is cold; proceed to fetch from API.
         options?.signal?.throwIfAborted();
-        const requireScope = captureCategoryOwnerGuard();
+        const requireScope = captureCategoryOwnerGuard(options?.signal);
         const runtime = await loadCategorySelectionRuntime();
         requireScope();
         if (
             runtime
                 ?.categorySelectionClientFor(this.injector)
-                ?.supports(playlistId)
+                ?.mayRequireSelection(playlistId)
         ) {
             const all = await this.dbService.getAllXtreamCategories(
                 playlistId,
@@ -288,7 +269,9 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
                 dbType,
                 all,
                 requireScope,
-                credentials
+                credentials,
+                false,
+                options
             );
             requireScope();
         }
@@ -364,7 +347,8 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         rows: XtreamCategoryFromDb[],
         requireScope: () => void,
         credentials?: XtreamCredentials,
-        refreshRawIdentity = false
+        refreshRawIdentity = false,
+        options?: XtreamOperationOptions
     ): Promise<XtreamCategoryFromDb[]> {
         requireScope();
         if (
@@ -379,6 +363,8 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
                 throw new Error('Linked category source unavailable');
             return rows;
         }
+        await awaitRemoteGate(options);
+        requireScope();
         const { recoverRawCategoryIds } =
             await import('./electron-xtream-category-recovery');
         requireScope();
@@ -387,6 +373,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
                 injector: this.injector,
                 db: this.dbService,
                 api: this.apiService,
+                sessionId: options?.sessionId,
                 getPlaylist: (id) => this.getPlaylist(id),
             },
             runtime,

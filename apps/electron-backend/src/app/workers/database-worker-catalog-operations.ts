@@ -12,6 +12,7 @@ import {
 } from './database.worker-connection';
 import type {
     CategorySearchPolicy,
+    XtreamCategory,
     GlobalSearchPaginationOptions,
     ContentMetadataPatch,
 } from '@iptvnator/shared/interfaces';
@@ -19,6 +20,7 @@ import {
     DB_OPERATION_NAMES,
     DB_OPERATION_PHASES,
 } from './database-worker.types';
+import { recoverRawCategoryIds } from '../database/operations/xtream-raw-category-evidence';
 import {
     getAllCategories,
     getCategories,
@@ -137,6 +139,19 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
         };
         return getAllCategories(db, payload.playlistId, payload.type);
     },
+    DB_RECOVER_XTREAM_CATEGORY_IDS: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            type: 'live' | 'movies' | 'series';
+            categories: XtreamCategory[];
+        };
+        return recoverRawCategoryIds(
+            db,
+            payload.playlistId,
+            payload.categories,
+            payload.type
+        );
+    },
     DB_UPDATE_CATEGORY_VISIBILITY: ({ db, message }) => {
         const payload = message.payload as {
             categoryIds: number[];
@@ -207,6 +222,7 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
         const payload = message.payload as {
             kind?: 'all' | 'vod' | 'series';
             limit?: number;
+            categoryPolicy?: CategorySearchPolicy;
             playlistType?:
                 'xtream' | 'stalker' | 'm3u-file' | 'm3u-text' | 'm3u-url';
         };
@@ -214,7 +230,8 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
             db,
             payload.kind,
             payload.limit,
-            payload.playlistType
+            payload.playlistType,
+            payload.categoryPolicy
         );
     },
     DB_SAVE_CONTENT: ({
