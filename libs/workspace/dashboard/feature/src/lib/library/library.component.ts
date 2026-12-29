@@ -47,13 +47,12 @@ const QUALITIES: readonly LibraryQuality[] = ['4K', 'FHD', 'HD', 'SD'];
 
 type LibraryState = 'unavailable' | 'no-sources' | 'building' | 'ready';
 
+/** The last two years, then every decade back to the 1980s, then the rest. */
 function yearSpans(thisYear: number): LibraryYearSpan[] {
-    const spans: LibraryYearSpan[] = [
-        { from: thisYear - 1, to: null },
-        { from: thisYear - 5, to: null },
-    ];
-    for (let decade = 2010; decade >= 1980; decade -= 10) {
-        spans.push({ from: decade, to: decade + 9 });
+    const spans: LibraryYearSpan[] = [{ from: thisYear - 1, to: null }];
+    const decade = thisYear - (thisYear % 10);
+    for (let from = decade; from >= 1980; from -= 10) {
+        spans.push({ from, to: from + 9 });
     }
     spans.push({ from: null, to: 1979 });
     return spans;

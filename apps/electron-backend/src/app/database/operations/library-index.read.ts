@@ -5,7 +5,6 @@ import {
     type LibraryPage,
     type LibrarySort,
 } from '@iptvnator/shared/interfaces';
-import { isParentalLockActive } from '../parental-lock-state';
 import { countLibraryTitles } from './library-index.facets';
 import {
     isLibraryFiltered,
@@ -13,6 +12,7 @@ import {
     libraryPredicate,
     type LibraryCopyColumns,
     type Predicate,
+    libraryVisibilityState,
 } from './library-index.predicate';
 import {
     libraryIndexExists,
@@ -182,7 +182,7 @@ function sparsePage(
 ): LibraryPage {
     const id = JSON.stringify([
         libraryIndexGeneration(),
-        isParentalLockActive(),
+        libraryVisibilityState(sqlite),
         sort,
         filter,
     ]);

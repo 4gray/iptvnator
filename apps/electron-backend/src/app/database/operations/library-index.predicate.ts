@@ -39,6 +39,20 @@ function hiddenCategoriesSql(): string {
     return `SELECT id FROM categories WHERE coalesce(hidden, 0) = 1${locked}`;
 }
 
+/**
+ * What decides which categories take part right now. An answer kept for one
+ * state must not be given for another: a category hidden or locked since
+ * then would still show its titles.
+ */
+export function libraryVisibilityState(sqlite: BetterSqlite3.Database): string {
+    const row = sqlite
+        .prepare(
+            `SELECT group_concat(id) AS ids FROM (${hiddenCategoriesSql()})`
+        )
+        .get() as { ids: string | null };
+    return `${isParentalLockActive()}:${row.ids ?? ''}`;
+}
+
 /** The filter as SQL over one alias; `scopeOnly` keeps kind and sources. */
 export function libraryPredicate(
     sqlite: BetterSqlite3.Database,

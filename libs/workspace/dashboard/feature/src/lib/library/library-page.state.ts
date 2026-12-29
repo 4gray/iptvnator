@@ -9,6 +9,7 @@ import {
 import { Store } from '@ngrx/store';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
+import { ParentalLockService } from '@iptvnator/services';
 import {
     LibraryCatalogService,
     readLibraryPreferences,
@@ -47,6 +48,7 @@ const sameList = (a: readonly string[], b: readonly string[]) =>
 export class LibraryPageState {
     private readonly catalog = inject(LibraryCatalogService);
     private readonly choice = inject(SourceChoiceService);
+    private readonly parentalLock = inject(ParentalLockService);
     private readonly playlists = inject(Store).selectSignal(
         selectAllPlaylistsMeta
     );
@@ -119,11 +121,14 @@ export class LibraryPageState {
             const sort = this.preferences().sort;
             const filter = this.filter();
             this.catalog.generation();
+            // Locking or unlocking changes which titles may be shown.
+            this.parentalLock.version();
             untracked(() => void this.reload(filter, sort));
         });
         effect(() => {
             const scope = this.scope();
             this.catalog.generation();
+            this.parentalLock.version();
             untracked(() => void this.loadFacets(scope));
         });
     }

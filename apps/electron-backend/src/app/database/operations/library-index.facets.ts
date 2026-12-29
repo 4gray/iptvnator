@@ -6,8 +6,11 @@ import type {
     LibraryFilter,
 } from '@iptvnator/shared/interfaces';
 import { CATALOG_GENRE_KEYS } from '@iptvnator/shared/interfaces/catalog-genres';
-import { isParentalLockActive } from '../parental-lock-state';
-import { LIBRARY_QUALITIES, libraryPredicate } from './library-index.predicate';
+import {
+    LIBRARY_QUALITIES,
+    libraryPredicate,
+    libraryVisibilityState,
+} from './library-index.predicate';
 import {
     libraryIndexExists,
     libraryIndexGeneration,
@@ -22,8 +25,12 @@ const MAX_KEPT = 64;
 const kept = new Map<string, unknown>();
 let keptFor = '';
 
-function remember<T>(question: unknown, answer: () => T): T {
-    const state = `${libraryIndexGeneration()}:${isParentalLockActive()}`;
+function remember<T>(
+    sqlite: BetterSqlite3.Database,
+    question: unknown,
+    answer: () => T
+): T {
+    const state = `${libraryIndexGeneration()}:${libraryVisibilityState(sqlite)}`;
     if (state !== keptFor) {
         kept.clear();
         keptFor = state;
@@ -41,7 +48,7 @@ export function countLibraryTitles(
     filter: LibraryFilter
 ): number {
     if (!libraryIndexExists(sqlite)) return 0;
-    return remember(['count', filter], () => {
+    return remember(sqlite, ['count', filter], () => {
         const where = libraryPredicate(sqlite, filter);
         const row = sqlite
             .prepare(
@@ -70,6 +77,7 @@ export function getLibraryFacets(
         };
     }
     return remember(
+        sqlite,
         ['facets', filter.kind, filter.excludedPlaylistIds ?? []],
         () => readLibraryFacets(sqlite, filter)
     );
@@ -107,13 +115,14 @@ function readLibraryFacets(
              AND i.quality > 0 GROUP BY i.quality ORDER BY i.quality DESC`
         )
         .all(...scope.params) as { rank: number; count: number }[];
+    withGenreUnion(sqlite);
     const genreSums = CATALOG_GENRE_KEYS.map(
         (_, bit) => `sum((g & ${1 << bit}) != 0) AS g${bit}`
     ).join(', ');
     const genres = sqlite
         .prepare(
             `SELECT ${genreSums} FROM (
-                 SELECT max(i.genres) AS g ${from} AND i.genres != 0 GROUP BY i.key)`
+                 SELECT library_bit_or(i.genres) AS g ${from} AND i.genres != 0 GROUP BY i.key)`
         )
         .get(...scope.params) as Record<string, number | null>;
     return {
@@ -164,4 +173,16 @@ export function getLibraryCopies(
         ...copy,
         quality: LIBRARY_QUALITIES[rank] ?? null,
     }));
+}
+
+const unions = new WeakSet<BetterSqlite3.Database>();
+
+/** SQLite has no bitwise OR over a group: copies can name different genres. */
+function withGenreUnion(sqlite: BetterSqlite3.Database): void {
+    if (unions.has(sqlite)) return;
+    sqlite.aggregate('library_bit_or', {
+        start: 0,
+        step: (all: number, genres: unknown) => all | Number(genres),
+    });
+    unions.add(sqlite);
 }

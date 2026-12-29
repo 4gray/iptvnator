@@ -267,17 +267,42 @@ export class LibraryIndexBuilder {
     }
 }
 
+const hashers = new WeakSet<BetterSqlite3.Database>();
+
+/** FNV-1a over the columns the index is built from, as one row's mark. */
+function withRowHash(sqlite: BetterSqlite3.Database): void {
+    if (hashers.has(sqlite)) return;
+    sqlite.function(
+        'library_row_hash',
+        { deterministic: true, varargs: true },
+        (...values: unknown[]) => {
+            const text = values.join('\u0001');
+            let hash = 2166136261;
+            for (let i = 0; i < text.length; i++) {
+                hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+            }
+            return hash >>> 0;
+        }
+    );
+    hashers.add(sqlite);
+}
+
+/**
+ * What a source looked like when it was read. A refresh rewrites changed
+ * rows in place, so the mark covers every value the index takes from a
+ * row, not just how many rows there are.
+ */
 function sourceStamp(
     sqlite: BetterSqlite3.Database,
     playlistId: string
 ): string {
+    withRowHash(sqlite);
     const content = sqlite
         .prepare(
-            `SELECT count(*) AS n, coalesce(max(c.id), 0) AS top,
-                    total(length(c.title)) AS titles,
-                    total(coalesce(c.catalog_added, CAST(c.added AS INTEGER), 0)) AS dates,
-                    total(length(c.genre)) AS genres,
-                    total(c.release_year) AS years
+            `SELECT count(*) AS n,
+                    total(library_row_hash(c.id, c.category_id, c.xtream_id,
+                        c.type, c.title, c.genre, c.rating, c.release_year,
+                        c.catalog_added, c.added)) AS rows
              FROM categories cat CROSS JOIN content c
              WHERE cat.playlist_id = ? AND c.category_id = cat.id
                AND c.type IN ('movie', 'series')`
@@ -285,7 +310,8 @@ function sourceStamp(
         .get(playlistId) as Record<string, number>;
     const categories = sqlite
         .prepare(
-            `SELECT count(*) AS n, total(length(name)) AS names
+            `SELECT count(*) AS n,
+                    total(library_row_hash(id, xtream_id, name)) AS rows
              FROM categories
              WHERE playlist_id = ? AND type IN ('movies', 'series')`
         )
@@ -293,12 +319,8 @@ function sourceStamp(
     return [
         LIBRARY_INDEX_VERSION,
         content.n,
-        content.top,
-        content.titles,
-        content.dates,
-        content.genres,
-        content.years,
+        content.rows,
         categories.n,
-        categories.names,
+        categories.rows,
     ].join(':');
 }

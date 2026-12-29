@@ -34,6 +34,10 @@ interface Scenario {
     copies: { playlistId: string; language: string | null; rawTitle: string }[];
     withoutSourceB: string[];
     locked: string[];
+    afterHide: string[];
+    countAfterHide: number;
+    afterRelabel: string[];
+    unionGenres: Record<string, number>;
     afterRename: string[];
     afterRemoval: { items: number; titles: string[] };
     plan: string[];
@@ -127,6 +131,24 @@ function runScenario(): Scenario {
         sqlite.exec('UPDATE categories SET locked = 1 WHERE id = 4');
         result.locked = titles(movies).titles;
         setParentalLockActive(false);
+
+        // A category hidden after its titles were listed and kept.
+        const germanByTitle = { kind: 'movie', languages: ['de'] };
+        titles(germanByTitle, 'title');
+        sqlite.exec('UPDATE categories SET hidden = 1 WHERE id = 3');
+        result.afterHide = titles(germanByTitle, 'title').titles;
+        result.countAfterHide = libraryOperation(sqlite, { action: 'count', filter: germanByTitle });
+        sqlite.exec('UPDATE categories SET hidden = 0 WHERE id = 3');
+
+        // Edits that keep every length: another tag, another genre.
+        sqlite.exec("UPDATE content SET title = '[DE] Synthetic Compass (2023)' WHERE id = 13");
+        sqlite.exec("UPDATE content SET genre = 'Crime' WHERE id = 21");
+        sync();
+        result.afterRelabel = titles(germanByTitle, 'title').titles;
+        const union = libraryOperation(sqlite, { action: 'facets', filter: movies });
+        result.unionGenres = Object.fromEntries(union.genres.map((f) => [f.key, f.count]));
+        sqlite.exec("UPDATE content SET title = '[EN] Synthetic Compass (2023)' WHERE id = 13");
+        sync();
 
         sqlite.exec("UPDATE content SET title = '[DE] Synthetic Lantern (2020)' WHERE id = 22");
         sync();
@@ -261,6 +283,25 @@ describe('Library index on real SQLite', () => {
         ]);
     });
 
+    it('stops showing a category hidden after its list was kept', () => {
+        expect(scenario.afterHide).toEqual(['Synthetic Signal 2025']);
+        expect(scenario.countAfterHide).toBe(1);
+    });
+
+    it('notices an edit that keeps every length', () => {
+        expect(scenario.afterRelabel).toEqual([
+            'Synthetic Bridge 2024',
+            'Synthetic Compass 2023',
+            'Synthetic Orbit 2025',
+            'Synthetic Signal 2025',
+        ]);
+    });
+
+    it('counts a title under every genre one of its copies names', () => {
+        expect(scenario.unionGenres['drama']).toBe(1);
+        expect(scenario.unionGenres['crime']).toBe(1);
+    });
+
     it('reads a source again after its catalog changed', () => {
         expect(scenario.afterRename).toEqual([
             'Synthetic Bridge 2024',
@@ -276,8 +317,9 @@ describe('Library index on real SQLite', () => {
             'Synthetic Compass 2023',
             'Synthetic Harbour 2021',
             'Synthetic Orbit 2025',
-            'Synthetic Signal 2025',
+            // Equal titles follow the order their sources were last read in.
             'Synthetic Signal 1999',
+            'Synthetic Signal 2025',
         ]);
     });
 
