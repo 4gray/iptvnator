@@ -1,8 +1,14 @@
 import {
+    afterNextRender,
     ChangeDetectionStrategy,
     Component,
     computed,
+    effect,
+    ElementRef,
     inject,
+    Injector,
+    untracked,
+    viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -38,13 +44,14 @@ import { StateViewComponent } from '@iptvnator/ui/state';
 import {
     LibraryCatalogService,
     orderLibraryCopies,
+    type LibraryYearSpan,
 } from '@iptvnator/workspace/dashboard/data-access';
 import {
     LibraryCopiesDialogComponent,
     type LibraryCopiesDialogData,
 } from './library-copies-dialog.component';
 import { libraryLanguageNames } from './library-language-names';
-import { LibraryPageState, type LibraryYearSpan } from './library-page.state';
+import { LibraryPageState } from './library-page.state';
 
 /** Language chips shown before the rest folds into "More". */
 const MAX_LANGUAGE_CHIPS = 5;
@@ -96,7 +103,12 @@ export class LibraryComponent {
     private readonly dialog = inject(MatDialog);
     private readonly router = inject(Router);
     private readonly translate = inject(TranslateService);
+    private readonly injector = inject(Injector);
     readonly page = inject(LibraryPageState);
+    private readonly grid = viewChild(GridListComponent);
+    private readonly gridElement = viewChild(GridListComponent, {
+        read: ElementRef<HTMLElement>,
+    });
 
     readonly sorts = SORTS;
     readonly qualities = QUALITIES;
@@ -180,6 +192,27 @@ export class LibraryComponent {
 
     constructor() {
         void this.catalog.sync();
+        effect(() => {
+            const top = this.page.returnTo();
+            if (!top || !this.grid()) return;
+            untracked(() => {
+                this.page.returnTo.set(null);
+                this.scrollTo(top);
+            });
+        });
+    }
+
+    /** The grid needs a frame to measure its cards and one to grow. */
+    private scrollTo(top: number): void {
+        afterNextRender(
+            () =>
+                requestAnimationFrame(() =>
+                    requestAnimationFrame(() =>
+                        this.grid()?.restoreScrollPosition(top)
+                    )
+                ),
+            { injector: this.injector }
+        );
     }
 
     languageName(code: string): string {
@@ -238,6 +271,7 @@ export class LibraryComponent {
     }
 
     private openCopy(card: LibraryCard, copy: LibraryCopy | undefined): void {
+        this.page.keepVisit(this.gridElement()?.nativeElement.scrollTop ?? 0);
         void this.router.navigate(
             buildXtreamItemLink({
                 playlistId: copy?.playlistId ?? card.playlistId,

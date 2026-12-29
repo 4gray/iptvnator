@@ -17,6 +17,7 @@ import {
     readLibraryPreferences,
     writeLibraryPreferences,
     type LibraryPreferences,
+    type LibraryYearSpan,
 } from '@iptvnator/workspace/dashboard/data-access';
 import type {
     LibraryCard,
@@ -25,12 +26,6 @@ import type {
     LibraryKind,
     LibrarySort,
 } from '@iptvnator/shared/interfaces';
-
-/** A span of release years offered by the Year menu. */
-export interface LibraryYearSpan {
-    readonly from: number | null;
-    readonly to: number | null;
-}
 
 export interface LibrarySourceRow {
     readonly id: string;
@@ -57,8 +52,12 @@ export class LibraryPageState {
     );
 
     readonly preferences = signal<LibraryPreferences>(readLibraryPreferences());
-    readonly genre = signal<string | null>(null);
-    readonly years = signal<LibraryYearSpan | null>(null);
+    /** The visit Back returns to; its cards are used by the first list. */
+    private visit = this.catalog.takeVisit();
+    /** Where that list was scrolled to, once its cards are back. */
+    readonly returnTo = signal<number | null>(null);
+    readonly genre = signal<string | null>(this.visit?.genre ?? null);
+    readonly years = signal<LibraryYearSpan | null>(this.visit?.years ?? null);
 
     /** The header's search box writes `q`. */
     readonly search = queryParamSignal(inject(ActivatedRoute), 'q', (value) =>
@@ -134,7 +133,9 @@ export class LibraryPageState {
             this.catalog.generation();
             // Locking or unlocking changes which titles may be shown.
             this.parentalLock.version();
-            untracked(() => void this.reload(filter, sort));
+            untracked(() => {
+                if (!this.returnToVisit()) void this.reload(filter, sort);
+            });
         });
         effect(() => {
             const scope = this.scope();
@@ -177,6 +178,47 @@ export class LibraryPageState {
         const sources = { ...this.preferences().sources };
         for (const source of this.sources()) sources[source.id] = on;
         this.update({ sources });
+    }
+
+    /** Called when a title is opened: Back shows this list again. */
+    keepVisit(scrollTop: number): void {
+        if (this.loading()) return;
+        this.catalog.keepVisit({
+            genre: this.genre(),
+            years: this.years(),
+            list: this.listKey(),
+            cards: this.cards(),
+            cursor: this.cursor,
+            total: this.total(),
+            otherKindTotal: this.otherKindTotal(),
+            scrollTop,
+        });
+    }
+
+    /** False when there is none, or the list it showed is another one now. */
+    private returnToVisit(): boolean {
+        const visit = this.visit;
+        this.visit = null;
+        if (!visit || visit.total === null || visit.list !== this.listKey()) {
+            return false;
+        }
+        this.cards.set(visit.cards);
+        this.setCursor(visit.cursor);
+        this.total.set(visit.total);
+        this.otherKindTotal.set(visit.otherKindTotal);
+        this.listVersion.update((version) => version + 1);
+        this.loading.set(false);
+        this.returnTo.set(visit.scrollTop);
+        return true;
+    }
+
+    private listKey(): string {
+        return JSON.stringify([
+            this.filter(),
+            this.preferences().sort,
+            this.catalog.generation(),
+            this.parentalLock.version(),
+        ]);
     }
 
     clearFilters(): void {

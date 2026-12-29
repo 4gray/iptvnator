@@ -89,9 +89,23 @@ test('@library @electron the Library lab shows every source as one catalog', asy
         await expect(searchBox).toHaveValue(wanted);
         await expect(cards.first()).toContainText(wanted);
         await searchBox.fill('');
+        // Opening a title does not split its card in two.
+        await expect.poll(async () => cards.count()).toBe(allCards);
+
+        // Back finds the place in the list again.
+        const grid = library.locator('app-grid-list');
+        const place = await grid.evaluate((list) => {
+            list.scrollTop = 260;
+            return list.scrollTop;
+        });
+        expect(place).toBeGreaterThan(0);
+        await cards.last().click();
+        await page.getByTestId('library-copy').first().click();
+        await page.waitForURL(/\/vod\/[^/]+\/\d+/);
+        await page.getByTestId('workspace-header-back').click();
         await expect
-            .poll(async () => cards.count())
-            .toBeGreaterThanOrEqual(allCards);
+            .poll(async () => grid.evaluate((list) => list.scrollTop))
+            .toBeGreaterThanOrEqual(place);
 
         // Series are a second list of the same page.
         await library.getByRole('radio', { name: 'Series' }).click();
