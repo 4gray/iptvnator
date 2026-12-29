@@ -229,9 +229,12 @@ export class EmbeddedMpvNativeService {
      */
     private readonly reconnect = new EmbeddedMpvReconnectCoordinator({
         reload: (sessionId, playback) => {
-            const addon = this.getAddon();
             const session = this.sessions.get(sessionId);
-            if (session?.recordingRunningAtLoss && session.lastRecordingStart) {
+            if (!session) {
+                return;
+            }
+            const addon = this.getAddon();
+            if (session.recordingRunningAtLoss && session.lastRecordingStart) {
                 // This reload replaces the recorded stream: the file mpv was
                 // writing is over (file it as interrupted, not completed),
                 // and the recording is started again once the reload plays.
@@ -243,7 +246,7 @@ export class EmbeddedMpvNativeService {
                 // the tracker's flush window and postpone the verdict.
                 session.recordingRunningAtLoss = false;
             }
-            if (session?.externalSubtitlePath) {
+            if (session.externalSubtitlePath) {
                 // The engines drop external subtitle tracks with the file
                 // they were added to (START_FILE clears them); re-add the
                 // user's file once the reload plays.
@@ -252,7 +255,7 @@ export class EmbeddedMpvNativeService {
             addon.loadPlayback(
                 sessionId,
                 embeddedMpvHlsRedirectMemory.forReload(sessionId, playback),
-                ...(session?.linuxSubtitleTrackId !== undefined
+                ...(session.linuxSubtitleTrackId !== undefined
                     ? [session.linuxSubtitleTrackId]
                     : [])
             );

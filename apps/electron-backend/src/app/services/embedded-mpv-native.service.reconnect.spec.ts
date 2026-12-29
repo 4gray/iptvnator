@@ -770,6 +770,24 @@ describe('EmbeddedMpvNativeService reconnect', () => {
         expect(addon.loadPlayback).toHaveBeenCalledTimes(1);
     });
 
+    it('ignores a reconnect callback delivered after disposal', () => {
+        startPlayingLive();
+        poll('error');
+        // Let the pending callback run despite the normal timer cancellation.
+        const cancel = jest
+            .spyOn(global, 'clearTimeout')
+            .mockImplementationOnce(() => undefined);
+        try {
+            service.disposeSession('session-1');
+        } finally {
+            cancel.mockRestore();
+        }
+        jest.advanceTimersByTime(2_000);
+
+        expect(addon.loadPlayback).toHaveBeenCalledTimes(1);
+        expect(addon.setPaused).not.toHaveBeenCalled();
+    });
+
     it('still counts the attempt when only the unpause fails', () => {
         startPlayingLive();
         poll('error');
