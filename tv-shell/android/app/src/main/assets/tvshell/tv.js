@@ -874,12 +874,21 @@
                 // Keep vertical movement inside the source column.
                 var within = findNext(dir, src, paneScope(exclude, fromPane), exclude);
                 next = within ? { el: within.el } : null;
-            } else if (fromPane === 'sidebar' && dir === 'right' && toPane !== 'content') {
-                // Right out of the sidebar enters the content pane, not the sidebar's own toolbar.
-                var intoContent = workspaceContent(exclude);
-                if (intoContent) {
-                    var intoNext = findNext(dir, src, intoContent, exclude);
-                    if (intoNext) next = { el: listEntry(intoNext.el, exclude) };
+            } else if (fromPane === 'sidebar' && dir === 'right') {
+                // Within the sidebar's own header toolbar, Right steps to the next toolbar button
+                // (search, then sort, then manage). Only when nothing in the toolbar lies to the
+                // right - the last toolbar button, or a category entry below it - does Right enter
+                // the content pane instead of the sidebar's own toolbar.
+                var sidebarHeader = exclude.closest ? exclude.closest('header') : null;
+                var alongToolbar = sidebarHeader ? findNext(dir, src, sidebarHeader, exclude) : null;
+                if (alongToolbar) {
+                    next = { el: alongToolbar.el };
+                } else if (toPane !== 'content') {
+                    var intoContent = workspaceContent(exclude);
+                    if (intoContent) {
+                        var intoNext = findNext(dir, src, intoContent, exclude);
+                        if (intoNext) next = { el: listEntry(intoNext.el, exclude) };
+                    }
                 }
             }
         }
