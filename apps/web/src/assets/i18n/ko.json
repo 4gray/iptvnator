@@ -1098,8 +1098,8 @@
                 "STALKER_SOURCE": "Stalker 소스",
                 "STALKER_SOURCE_HINT": "Stalker 포털을 추가한 다음 헤더의 동기화 버튼으로 복사를 시작하세요.",
                 "LIBRARY_RUNTIME_HINT": "라이브러리는 데스크톱 앱이 저장한 카탈로그를 읽습니다.",
-                "LIBRARY_SOURCE": "Xtream 소스",
-                "LIBRARY_SOURCE_HINT": "Xtream 소스를 추가하고 영화와 시리즈를 불러오게 하세요. Stalker와 M3U 소스는 아직 라이브러리에 포함되지 않습니다."
+                "LIBRARY_SOURCE": "Xtream 또는 Stalker 소스",
+                "LIBRARY_SOURCE_HINT": "Xtream 소스를 추가하고 영화와 시리즈를 불러오게 하세요. Stalker 소스는 카탈로그가 로컬에 저장되면 포함됩니다(Stalker 카탈로그 로컬 사본 실험 기능). M3U 소스는 아직 라이브러리에 포함되지 않습니다."
             },
             "SPORTS": "스포츠",
             "SPORTS_DESCRIPTION": "편성표에서 찾은 경기를 채널별로 묶어 보여 줍니다. 무엇이 생중계이고 무엇이 재방송인지, 어디서 볼 수 있는지 알 수 있습니다. 스포츠 서비스 없이 편성표만으로 작동합니다.",
@@ -1112,7 +1112,7 @@
             "SHOW_DETAILS": "세부 정보 보기",
             "HIDE_DETAILS": "세부 정보 숨기기",
             "LIBRARY": "라이브러리",
-            "LIBRARY_DESCRIPTION": "모든 Xtream 소스의 영화와 시리즈를 하나의 카탈로그로 보여 줍니다. 제목마다 카드 하나, 언어, 장르, 연도, 화질 필터와 해당 제목이 있는 소스를 표시합니다. 앱 데이터베이스에 색인을 만들어 디스크 공간을 사용합니다.",
+            "LIBRARY_DESCRIPTION": "모든 Xtream 소스와 카탈로그가 저장된 Stalker 소스의 영화와 시리즈를 하나의 카탈로그로 보여 줍니다. 제목마다 카드 하나, 언어, 장르, 연도, 화질 필터와 해당 제목이 있는 소스를 표시합니다. 앱 데이터베이스에 색인을 만들어 디스크 공간을 사용합니다.",
             "OPEN_LIBRARY": "라이브러리 열기"
         },
         "EXPLORE": {
@@ -3738,7 +3738,7 @@
         "SAVE_FAILED": "변경 사항을 저장할 수 없습니다"
     },
     "LIBRARY": {
-        "LEAD": "모든 Xtream 소스의 영화와 시리즈, 제목마다 카드 하나.",
+        "LEAD": "모든 Xtream 소스와 카탈로그가 저장된 Stalker 소스의 영화와 시리즈, 제목마다 카드 하나.",
         "SUMMARY": "제목: {{titles}} · 사본: {{copies}} · 소스: {{sources}}",
         "UPDATING": "소스 변경 사항 확인 중",
         "KIND": "영화 또는 시리즈",
@@ -3767,7 +3767,7 @@
         "EMPTY": "일치하는 항목 없음",
         "EMPTY_DESCRIPTION": "선택한 소스에 이 필터와 맞는 제목이 없습니다.",
         "UNAVAILABLE": "라이브러리에는 데스크톱 앱이 필요합니다",
-        "NO_SOURCES": "아직 Xtream 소스가 없습니다",
+        "NO_SOURCES": "아직 카탈로그가 저장된 소스가 없습니다",
         "BUILDING": "라이브러리를 만드는 중",
         "BUILDING_PROGRESS": "읽은 소스: {{done}} / {{all}} · 지금까지 제목: {{items}}",
         "BUILDING_HINT": "한 번만 진행됩니다. 이후에는 변경된 소스만 읽습니다.",

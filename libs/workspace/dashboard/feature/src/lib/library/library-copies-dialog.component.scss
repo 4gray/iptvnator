@@ -7,7 +7,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--app-space-1);
-    min-width: min(520px, 80vw);
 }
 
 .copies__row {
@@ -43,6 +42,7 @@
 
 .copies__source {
     font-weight: 600;
+    overflow-wrap: anywhere;
 }
 
 .copies__raw {
@@ -55,8 +55,11 @@
 
 .copies__labels {
     display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 50%;
     gap: var(--app-space-2);
     font-size: var(--app-text-sm);
     color: var(--app-muted-color);
-    white-space: nowrap;
 }

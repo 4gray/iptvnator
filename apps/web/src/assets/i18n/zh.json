@@ -1098,8 +1098,8 @@
                 "STALKER_SOURCE": "一个 Stalker 源",
                 "STALKER_SOURCE_HINT": "添加 Stalker 门户，然后用其标题栏中的同步按钮开始复制。",
                 "LIBRARY_RUNTIME_HINT": "媒体库读取桌面应用保存的目录。",
-                "LIBRARY_SOURCE": "Xtream 源",
-                "LIBRARY_SOURCE_HINT": "添加一个 Xtream 源并让它加载电影和剧集。Stalker 和 M3U 源暂不包含在媒体库中。"
+                "LIBRARY_SOURCE": "Xtream 或 Stalker 源",
+                "LIBRARY_SOURCE_HINT": "添加一个 Xtream 源并让它加载电影和剧集。Stalker 源在其目录保存到本地后即可加入（Stalker 目录本地副本实验功能）。M3U 源暂不包含在媒体库中。"
             },
             "SPORTS": "体育",
             "SPORTS_DESCRIPTION": "从您的节目单中找到的比赛，跨频道汇总：哪些是直播，哪些是重播，以及在哪里可以观看。仅依靠节目单工作，不需要体育数据服务。",
@@ -1112,7 +1112,7 @@
             "SHOW_DETAILS": "显示详情",
             "HIDE_DETAILS": "隐藏详情",
             "LIBRARY": "媒体库",
-            "LIBRARY_DESCRIPTION": "将所有 Xtream 源的电影和剧集合并为一个目录。每个标题一张卡片，可按语言、类型、年份和画质筛选，并显示拥有该标题的源。会在应用数据库中建立索引，占用额外磁盘空间。",
+            "LIBRARY_DESCRIPTION": "将所有 Xtream 源和已保存目录的 Stalker 源的电影和剧集合并为一个目录。每个标题一张卡片，可按语言、类型、年份和画质筛选，并显示拥有该标题的源。会在应用数据库中建立索引，占用额外磁盘空间。",
             "OPEN_LIBRARY": "打开媒体库"
         },
         "EXPLORE": {
@@ -3738,7 +3738,7 @@
         "SAVE_FAILED": "无法保存更改"
     },
     "LIBRARY": {
-        "LEAD": "所有 Xtream 源的电影和剧集，每个标题一张卡片。",
+        "LEAD": "所有 Xtream 源和已保存目录的 Stalker 源的电影和剧集，每个标题一张卡片。",
         "SUMMARY": "标题：{{titles}} · 副本：{{copies}} · 源：{{sources}}",
         "UPDATING": "正在检查源的更改",
         "KIND": "电影或剧集",
@@ -3767,7 +3767,7 @@
         "EMPTY": "没有匹配项",
         "EMPTY_DESCRIPTION": "所选源中没有符合这些筛选条件的标题。",
         "UNAVAILABLE": "媒体库需要桌面应用",
-        "NO_SOURCES": "还没有 Xtream 源",
+        "NO_SOURCES": "还没有已保存目录的源",
         "BUILDING": "正在建立媒体库",
         "BUILDING_PROGRESS": "已读取的源：{{done}} / {{all}} · 目前标题数：{{items}}",
         "BUILDING_HINT": "只需进行一次。之后只读取有变化的源。",

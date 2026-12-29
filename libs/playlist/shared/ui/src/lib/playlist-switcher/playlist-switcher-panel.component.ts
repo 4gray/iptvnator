@@ -7,6 +7,7 @@ import {
     computed,
     ElementRef,
     inject,
+    input,
     linkedSignal,
     output,
     signal,
@@ -103,6 +104,7 @@ export class PlaylistSwitcherPanelComponent {
         read: ElementRef,
     });
 
+    readonly libraryActive = input(false);
     readonly closeRequested = output<void>();
     private closing = false;
     readonly playlistSelected = output<string>();
@@ -118,7 +120,9 @@ export class PlaylistSwitcherPanelComponent {
     readonly listId = 'playlist-switcher-listbox';
     readonly kinds = KINDS;
     readonly kindLabels = { m3u: 'M3U', xtream: 'Xtream', stalker: 'Stalker' };
-    readonly currentId = this.context.resolvedPlaylistId;
+    readonly currentId = computed(() =>
+        this.libraryActive() ? null : this.context.resolvedPlaylistId()
+    );
     readonly query = signal('');
     readonly type = signal<SourcesTypeFilter>(readSwitcherType());
 

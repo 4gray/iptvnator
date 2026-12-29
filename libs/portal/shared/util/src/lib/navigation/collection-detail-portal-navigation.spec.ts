@@ -385,6 +385,24 @@ describe('resolveStalkerBackNavigation', () => {
         ).toEqual({ kind: 'none' });
     });
 
+    it('leads back to the Library where a title of it would only close', () => {
+        const url = '/workspace/stalker/p/vod/5?from=library&item=9#x';
+        const library = { kind: 'navigate', url: '/workspace/library' };
+        expect(resolveStalkerBackNavigation(null, { id: '9' }, url)).toEqual(
+            library
+        );
+        expect(resolveStalkerBackNavigation(handoff, { id: '9' }, url)).toEqual(
+            library
+        );
+        expect(
+            resolveStalkerBackNavigation(
+                null,
+                { id: '9' },
+                '/workspace/stalker/p/vod/5?item=9'
+            )
+        ).toEqual({ kind: 'none' });
+    });
+
     it('suppresses the whole contract for a stale marker', () => {
         // Gating only the history step would let the equally stale
         // `stalkerReturnTo` re-navigate and produce the same unexpected exit.

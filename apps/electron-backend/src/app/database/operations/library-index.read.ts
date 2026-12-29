@@ -12,6 +12,7 @@ import {
     libraryPredicate,
     type LibraryCopyColumns,
     type Predicate,
+    STALKER_ITEM_JOIN,
     libraryVisibilityState,
 } from './library-index.predicate';
 import {
@@ -36,6 +37,12 @@ const MAX_PAGE = 200;
 const SPARSE_FILTER_TITLES = 5_000;
 /** A card sums up this many copies at most; no real title has more. */
 const MAX_COPIES_READ = 500;
+/** The artwork fields portals use, first one filled in. */
+const STALKER_POSTER = `CASE WHEN json_valid(si.payload) THEN coalesce(
+    nullif(trim(si.payload ->> 'cover'), ''),
+    nullif(trim(si.payload ->> 'screenshot_uri'), ''),
+    nullif(trim(si.payload ->> 'logo'), '')) END`;
+
 interface SortPlan {
     /** Columns of the order, first to last. */
     readonly columns: readonly string[];
@@ -256,14 +263,18 @@ function toCard(
             .prepare(
                 `SELECT j.lang, j.sub, j.quality, j.src, j.rating, j.genres,
                         j.year, j.category_id AS categoryId,
-                        c.poster_url AS poster
+                        coalesce(c.poster_url, ${STALKER_POSTER}) AS poster,
+                        CASE WHEN si.payload IS NOT NULL
+                             THEN s.playlist_id END AS posterPlaylistId
                  FROM library_items j INDEXED BY ix_library_key
                  LEFT JOIN content c ON c.id = j.content_id
+                 ${STALKER_ITEM_JOIN.split('$').join('j')}
                  WHERE j.key = ? LIMIT ${MAX_COPIES_READ}`
             )
             .all(row.key) as (LibraryCopyColumns & {
             rating: number;
             poster: string | null;
+            posterPlaylistId: string | null;
         })[]
     ).filter(where.matches);
     const languages = new Map<string, number>();
@@ -271,6 +282,7 @@ function toCard(
     let quality = 0;
     let rating = row.rating;
     let poster: string | null = null;
+    let posterPlaylistId: string | null = null;
     for (const copy of copies) {
         for (const language of [copy.lang, copy.sub]) {
             if (language) {
@@ -280,14 +292,18 @@ function toCard(
         sources.add(copy.src);
         quality = Math.max(quality, copy.quality);
         rating = Math.max(rating, copy.rating);
-        poster ??= copy.poster || null;
+        if (!poster && copy.poster) {
+            poster = copy.poster;
+            posterPlaylistId = copy.posterPlaylistId;
+        }
     }
     return {
         key: String(row.key),
         kind: row.kind === 1 ? 'series' : 'movie',
         title: row.title,
-        year: row.year || null,
+        year: row.year || Math.max(0, ...copies.map((c) => c.year)) || null,
         posterUrl: poster,
+        ...(posterPlaylistId ? { posterPlaylistId } : {}),
         rating: rating || null,
         languages: [...languages.entries()]
             .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))

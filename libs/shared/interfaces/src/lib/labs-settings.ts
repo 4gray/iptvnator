@@ -250,8 +250,8 @@ const FOR_YOU_LAB: LabDefinition = {
 };
 
 /**
- * Library: the movies and series of every saved Xtream source as one
- * catalog, one card per title, with language, genre, year and quality
+ * Library: the movies and series of every saved Xtream source, and of
+ * Stalker sources with a local catalog copy, as one catalog, one card per title, with language, genre, year and quality
  * filters. Turning it on builds a derived index in the desktop database
  * (docs/architecture/labs.md, "The Library lab").
  */
@@ -271,7 +271,7 @@ const LIBRARY_LAB: LabDefinition = {
             hintKey: `${REQUIREMENTS}.LIBRARY_RUNTIME_HINT`,
         },
         {
-            check: 'xtream-source',
+            check: 'library-source',
             level: 'required',
             labelKey: `${REQUIREMENTS}.LIBRARY_SOURCE`,
             hintKey: `${REQUIREMENTS}.LIBRARY_SOURCE_HINT`,

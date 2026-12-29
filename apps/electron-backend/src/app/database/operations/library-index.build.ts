@@ -14,21 +14,33 @@ import {
     LIBRARY_INDEX_VERSION,
     libraryIndexChanged,
 } from './library-index.schema';
+import {
+    isStalkerCopyBeingFilled,
+    readStalkerRows,
+    stalkerSourceStamp,
+} from './library-index.stalker';
 
 /**
- * Brings the Library index in step with the saved Xtream catalogs, one short
+ * Brings the Library index in step with the saved catalogs, one short
  * transaction per call so the worker keeps answering in between.
  *
  * A source is read again when its stamp changed: row and category counts
  * and a few sums that move when titles, dates or genres do. The label
  * reader learns a source's own tags from all of its rows, so a source is
  * always rebuilt whole. Sources that left the app are removed first.
+ *
+ * A source takes part with an Xtream catalog or with a finished local copy
+ * of a Stalker one.
  */
 const BATCH_ROWS = 5_000;
 const QUALITY_RANK = { SD: 1, HD: 2, FHD: 3, '4K': 4 } as const;
 const TRAILING_YEAR = /\s*[([]?\s*(?:19|20)\d{2}\s*[)\]]?\s*$/;
 
-interface SourceRow {
+const SOURCES = `(p.type = 'xtream' OR EXISTS (
+    SELECT 1 FROM stalker_catalog_state s
+    WHERE s.playlist_id = p.id AND s.completed_at IS NOT NULL))`;
+
+export interface LibrarySourceRow {
     readonly id: number;
     readonly title: string;
     readonly categoryId: number;
@@ -38,12 +50,19 @@ interface SourceRow {
     readonly added: number;
     readonly releaseYear: number | null;
     readonly genre: string | null;
+    /** Stalker rows only, see `library-index.schema.ts`. */
+    readonly providerId?: string;
+    readonly names?: string;
+    /** What the source as a whole is in, for titles that name nothing. */
+    readonly sourceLanguage?: string | null;
+    /** The year the source lists beside the title. */
+    readonly listedYear?: number;
 }
 
 interface CurrentBuild {
     readonly src: number;
     readonly stamp: string;
-    readonly rows: readonly SourceRow[];
+    readonly rows: readonly LibrarySourceRow[];
     readonly reader: CatalogLabelReader;
     offset: number;
 }
@@ -83,11 +102,12 @@ export class LibraryIndexBuilder {
         }
         const playlists = sqlite
             .prepare(
-                `SELECT id FROM playlists WHERE type = 'xtream' ORDER BY id`
+                `SELECT p.id, p.type = 'xtream' AS xtream
+                 FROM playlists p WHERE ${SOURCES} ORDER BY p.id`
             )
-            .all() as { id: string }[];
+            .all() as { id: string; xtream: number }[];
         for (let at = cursor; at < playlists.length; at++) {
-            if (this.start(sqlite, playlists[at].id)) {
+            if (this.start(sqlite, playlists[at].id, !playlists[at].xtream)) {
                 return this.status(sqlite, at, false, playlists.length);
             }
         }
@@ -110,8 +130,16 @@ export class LibraryIndexBuilder {
             cursor,
             sources:
                 sources ??
-                count(`SELECT count(*) n FROM playlists WHERE type = 'xtream'`),
+                count(`SELECT count(*) n FROM playlists p WHERE ${SOURCES}`),
             checkedSources: cursor,
+            stalkerPlaylistIds: (
+                sqlite
+                    .prepare(
+                        `SELECT p.id FROM playlists p
+                         WHERE p.type != 'xtream' AND ${SOURCES} ORDER BY p.id`
+                    )
+                    .all() as { id: string }[]
+            ).map((playlist) => playlist.id),
             // Counting every row on every step would cost more than the step.
             items: count(
                 done
@@ -126,7 +154,7 @@ export class LibraryIndexBuilder {
             .prepare(
                 `SELECT s.no FROM library_sources s
                  WHERE NOT EXISTS (SELECT 1 FROM playlists p
-                                   WHERE p.id = s.playlist_id AND p.type = 'xtream')
+                                   WHERE p.id = s.playlist_id AND ${SOURCES})
                  LIMIT 1`
             )
             .get() as { no: number } | undefined;
@@ -134,6 +162,9 @@ export class LibraryIndexBuilder {
         sqlite.transaction(() => {
             sqlite
                 .prepare('DELETE FROM library_items WHERE src = ?')
+                .run(left.no);
+            sqlite
+                .prepare('DELETE FROM library_categories WHERE src = ?')
                 .run(left.no);
             sqlite
                 .prepare('DELETE FROM library_sources WHERE no = ?')
@@ -144,14 +175,27 @@ export class LibraryIndexBuilder {
     }
 
     /** Claims a source whose catalog changed; false when it is current. */
-    private start(sqlite: BetterSqlite3.Database, playlistId: string): boolean {
-        const stamp = sourceStamp(sqlite, playlistId);
+    private start(
+        sqlite: BetterSqlite3.Database,
+        playlistId: string,
+        stalker: boolean
+    ): boolean {
+        const stamp = stalker
+            ? `${LIBRARY_INDEX_VERSION}:${stalkerSourceStamp(sqlite, playlistId)}`
+            : sourceStamp(sqlite, playlistId);
         const known = sqlite
             .prepare(
                 'SELECT no, stamp FROM library_sources WHERE playlist_id = ?'
             )
             .get(playlistId) as { no: number; stamp: string } | undefined;
         if (known?.stamp === stamp) return false;
+        if (
+            stalker &&
+            known?.stamp &&
+            isStalkerCopyBeingFilled(sqlite, playlistId)
+        ) {
+            return false;
+        }
 
         const categories = new Map<number, string>();
         const named = sqlite
@@ -161,7 +205,7 @@ export class LibraryIndexBuilder {
             )
             .all(playlistId) as { id: number; name: string }[];
         named.forEach((category) => categories.set(category.id, category.name));
-        const rows = sqlite
+        const saved = sqlite
             .prepare(
                 `SELECT c.id, c.title, c.category_id AS categoryId, c.type,
                         c.xtream_id AS xtreamId, c.rating,
@@ -172,15 +216,19 @@ export class LibraryIndexBuilder {
                  WHERE cat.playlist_id = ? AND c.category_id = cat.id
                    AND c.type IN ('movie', 'series')`
             )
-            .all(playlistId) as SourceRow[];
+            .all(playlistId) as LibrarySourceRow[];
 
         const empty =
             sqlite.prepare('SELECT 1 FROM library_items LIMIT 1').get() ===
             undefined;
-        if (empty && rows.length > 0 && !isLibraryBulkBuild(sqlite)) {
+        if (
+            empty &&
+            (stalker || saved.length > 0) &&
+            !isLibraryBulkBuild(sqlite)
+        ) {
             beginLibraryBulkBuild(sqlite);
         }
-        const src = sqlite.transaction(() => {
+        const { src, rows } = sqlite.transaction(() => {
             let no = known?.no;
             if (no === undefined) {
                 no = Number(
@@ -201,7 +249,10 @@ export class LibraryIndexBuilder {
                     .prepare('DELETE FROM library_items WHERE src = ?')
                     .run(no);
             }
-            return no;
+            return {
+                src: no,
+                rows: stalker ? readStalkerRows(sqlite, no, playlistId) : saved,
+            };
         })();
         this.current = {
             src,
@@ -220,8 +271,9 @@ export class LibraryIndexBuilder {
         const insert = sqlite.prepare(
             `INSERT INTO library_items
                 (src, kind, content_id, xtream_id, category_id, title, key,
-                 year, lang, sub, quality, genres, added, rating)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                 year, lang, sub, quality, genres, added, rating,
+                 provider_id, names)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
         const end = Math.min(build.offset + this.batchRows, build.rows.length);
         sqlite.transaction(() => {
@@ -229,8 +281,11 @@ export class LibraryIndexBuilder {
                 const row = build.rows[i];
                 const labels = build.reader.read(row.title, row.categoryId);
                 const keys = normalizeTitleKeys(labels.title);
-                const year =
-                    row.releaseYear || labels.year || keys.trailingYear || 0;
+                // `release_year` is learned when a title's page is opened, for
+                // that copy alone: shown, but never part of the identity.
+                const namedYear =
+                    labels.year || keys.trailingYear || row.listedYear || 0;
+                const year = namedYear || row.releaseYear || 0;
                 const kind = row.type === 'series' ? 1 : 0;
                 insert.run(
                     build.src,
@@ -242,15 +297,19 @@ export class LibraryIndexBuilder {
                     libraryKey(
                         kind,
                         keys.base || row.title.toLowerCase(),
-                        year
+                        namedYear
                     ),
                     year,
-                    labels.language,
+                    labels.language ??
+                        (labels.subtitles ? null : row.sourceLanguage) ??
+                        null,
                     labels.subtitles,
                     labels.quality ? QUALITY_RANK[labels.quality] : 0,
                     row.genre ? catalogGenreMask(row.genre) : 0,
                     Number(row.added) || 0,
-                    Number.parseFloat(row.rating ?? '') || 0
+                    Number.parseFloat(row.rating ?? '') || 0,
+                    row.providerId ?? null,
+                    row.names ?? null
                 );
             }
             if (end >= build.rows.length) {
@@ -290,7 +349,8 @@ function withRowHash(sqlite: BetterSqlite3.Database): void {
 /**
  * What a source looked like when it was read. A refresh rewrites changed
  * rows in place, so the mark covers every value the index takes from a
- * row, not just how many rows there are.
+ * row, not just how many rows there are. Except `release_year`: opening a
+ * title fills it in, and that must not read the whole source again.
  */
 function sourceStamp(
     sqlite: BetterSqlite3.Database,
@@ -301,7 +361,7 @@ function sourceStamp(
         .prepare(
             `SELECT count(*) AS n,
                     total(library_row_hash(c.id, c.category_id, c.xtream_id,
-                        c.type, c.title, c.genre, c.rating, c.release_year,
+                        c.type, c.title, c.genre, c.rating,
                         c.catalog_added, c.added)) AS rows
              FROM categories cat CROSS JOIN content c
              WHERE cat.playlist_id = ? AND c.category_id = cat.id

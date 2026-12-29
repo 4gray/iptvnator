@@ -12,7 +12,11 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
-import type { TmdbEnrichedCastMember } from '@iptvnator/shared/interfaces';
+import {
+    isLibraryOrigin,
+    LIBRARY_ORIGIN_PARAMS,
+    type TmdbEnrichedCastMember,
+} from '@iptvnator/shared/interfaces';
 import type { SimilarCatalogItem } from './tmdb-similar.util';
 
 /** Where an Xtream movie or series details page can send the viewer. */
@@ -46,9 +50,16 @@ export function injectXtreamDetailNavigation(
     const xtreamStore = inject(XtreamStore);
     const tmdbEnrichment = inject(TmdbEnrichmentService);
 
+    const fromLibrary = () =>
+        isLibraryOrigin(route.snapshot.queryParams?.['from']);
+    /** A similar title opened from a Library title stays in the Library. */
+    const originParams = () =>
+        fromLibrary() ? { queryParams: LIBRARY_ORIGIN_PARAMS } : {};
+
     return {
         back() {
             backNavigation.back(async () => {
+                if (fromLibrary()) return '/workspace/library';
                 const parent = workspacePortalCommands(
                     route,
                     'xtreams',
@@ -130,11 +141,15 @@ export function injectXtreamDetailNavigation(
         openSimilar(item) {
             void router.navigate(['../..', item.categoryId, item.id], {
                 relativeTo: route,
+                ...originParams(),
             });
         },
         openSimilarInPortals(item) {
             const target = titleMatchNavigation(item.match, router.url);
-            void router.navigate(target.link, { state: target.state });
+            void router.navigate(target.link, {
+                state: target.state,
+                ...originParams(),
+            });
         },
     };
 }

@@ -1098,8 +1098,8 @@
                 "STALKER_SOURCE": "Źródło Stalker",
                 "STALKER_SOURCE_HINT": "Dodaj portal Stalker, a następnie uruchom kopiowanie przyciskiem synchronizacji w jego nagłówku.",
                 "LIBRARY_RUNTIME_HINT": "Biblioteka czyta katalogi zapisane przez aplikację na komputer.",
-                "LIBRARY_SOURCE": "Źródło Xtream",
-                "LIBRARY_SOURCE_HINT": "Dodaj źródło Xtream i pozwól mu wczytać filmy i seriale. Źródła Stalker i M3U nie są jeszcze częścią Biblioteki."
+                "LIBRARY_SOURCE": "Źródło Xtream lub Stalker",
+                "LIBRARY_SOURCE_HINT": "Dodaj źródło Xtream i pozwól mu wczytać filmy i seriale. Źródło Stalker bierze udział, gdy jego katalog jest zapisany lokalnie (eksperyment z lokalnymi katalogami Stalker). Źródła M3U nie są jeszcze częścią Biblioteki."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Mecze znalezione w Twoim programie TV, zebrane z różnych kanałów: co jest na żywo, co jest powtórką i gdzie można to obejrzeć. Działa na samym programie TV, bez serwisu sportowego.",
@@ -1112,7 +1112,7 @@
             "SHOW_DETAILS": "Pokaż szczegóły",
             "HIDE_DETAILS": "Ukryj szczegóły",
             "LIBRARY": "Biblioteka",
-            "LIBRARY_DESCRIPTION": "Filmy i seriale ze wszystkich źródeł Xtream jako jeden katalog. Jedna karta na tytuł, z filtrami języka, gatunku, roku i jakości oraz źródłami, które go mają. Tworzy indeks w bazie aplikacji, który zajmuje miejsce na dysku.",
+            "LIBRARY_DESCRIPTION": "Filmy i seriale ze wszystkich źródeł Xtream i źródeł Stalker z zapisanym katalogiem jako jeden katalog. Jedna karta na tytuł, z filtrami języka, gatunku, roku i jakości oraz źródłami, które go mają. Tworzy indeks w bazie aplikacji, który zajmuje miejsce na dysku.",
             "OPEN_LIBRARY": "Otwórz Bibliotekę"
         },
         "EXPLORE": {
@@ -3738,7 +3738,7 @@
         "SAVE_FAILED": "Nie udało się zapisać zmiany"
     },
     "LIBRARY": {
-        "LEAD": "Filmy i seriale ze wszystkich źródeł Xtream, jedna karta na tytuł.",
+        "LEAD": "Filmy i seriale ze wszystkich źródeł Xtream i źródeł Stalker z zapisanym katalogiem, jedna karta na tytuł.",
         "SUMMARY": "Tytuły: {{titles}} · Kopie: {{copies}} · Źródła: {{sources}}",
         "UPDATING": "sprawdzanie zmian w źródłach",
         "KIND": "Filmy lub seriale",
@@ -3767,7 +3767,7 @@
         "EMPTY": "Nic nie pasuje",
         "EMPTY_DESCRIPTION": "Żaden tytuł w wybranych źródłach nie pasuje do tych filtrów.",
         "UNAVAILABLE": "Biblioteka wymaga aplikacji na komputer",
-        "NO_SOURCES": "Brak źródła Xtream",
+        "NO_SOURCES": "Brak źródła z zapisanym katalogiem",
         "BUILDING": "Tworzenie biblioteki",
         "BUILDING_PROGRESS": "Odczytane źródła: {{done}} z {{all}} · Tytuły do tej pory: {{items}}",
         "BUILDING_HINT": "To dzieje się raz. Później czytane są tylko zmienione źródła.",

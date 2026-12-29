@@ -508,11 +508,13 @@ are not synchronized between devices and are not part of a backup.
 
 ## The Library lab
 
-`/workspace/library` shows the movies and series of every saved Xtream source
-as one catalog: one card per title, sorted by date added, title, year or
+`/workspace/library` shows the movies and series of every saved Xtream source,
+and of every Stalker source with a finished local catalog copy, as one catalog: one card per title, sorted by date added, title, year or
 rating, with filters by language, genre, year, quality and source. The
-playlist switcher gets a "Library" entry while the lab is on. Live TV, Stalker
-copies and M3U playlists are not part of it.
+playlist switcher gets a "Library" entry while the lab is on; on the page and
+on a title opened from it, that entry is the current one, and choosing a source
+opens the source. Live TV and M3U
+playlists are not part of it.
 
 ### The index
 
@@ -537,6 +539,28 @@ Code: `apps/electron-backend/src/app/database/operations/library-index.*.ts`
 and `library.operations.ts`; contract in
 `libs/shared/interfaces/src/lib/library-catalog.interface.ts`.
 
+### Stalker sources
+
+- A Stalker source takes part while the `stalkerCatalog` lab is on and its copy
+  has a finished pass (`stalker_catalog_state.completed_at`), per content type.
+  The sync status names those sources (`stalkerPlaylistIds`); the page leaves
+  every other Stalker source out of the filter.
+- Its rows have `content_id` 0 and the portal's id in `provider_id`.
+  `library_categories` keeps the portal's section and category; an item points
+  at it with the negated id, so it never meets an id of `categories`.
+- The year beside the title in the portal's row counts as listed by the source.
+- Hidden categories come from the playlist's `hiddenStalkerCategories`. The
+  parental locks of Stalker sources are known to the renderer alone, which
+  sends them as `LibraryFilter.lockedStalkerCategories`.
+- The search reads both names of a title (`names`), without an index.
+- A copy is read again when its crawl state changed, not while a crawl runs.
+- A title opens over its category list with `?from=library&item=<id>`; without
+  `item` the route is a plain category.
+- The copy has no category names. A title that names no language itself gets
+  the one at least 90 % of the portal's descriptions are written in, Russian or
+  Ukrainian only. It is a guess at the sound, made for the whole portal and
+  never from a single description.
+
 ### How a page is read
 
 - One card per key: the copy that comes first in the chosen order among the
@@ -547,18 +571,26 @@ and `library.operations.ts`; contract in
 - Hidden categories never take part, locked ones not while the parental lock
   is active. Sources switched off on the page are left out; a source whose
   account has expired starts switched off.
+- The header's search box writes `q`, which becomes `LibraryFilter.text`. Words
+  of three letters and more go through `content_title_fts`, shorter ones are
+  read from the titles; a title found by one copy keeps all its copies. The
+  other filters stay on, and the Movies/Series toggle shows the matches of each.
 - A language filter matches the sound or the subtitles of a copy.
 - A card with several copies lists them (`LibraryCopiesDialogComponent`),
   ordered by `orderLibraryCopies`: a source that answers, then the viewer's
   languages, then the picture quality. The chosen copy opens on its normal
-  Xtream detail route.
+  Xtream detail route with `?from=library` (`LIBRARY_ORIGIN_PARAMS`): the
+  shell leaves out the source's categories, sections and search, the rail
+  keeps Library marked, Similar titles stay in the Library, and Back without
+  in-app history leads to `/workspace/library`.
 
 ### Rules that must hold
 
 - The index is disposable: nothing else may read it, and no user data lives
   in it.
-- Titles merge by cleaned title and year only. A copy without a year joins
-  only other copies without one.
+- Titles merge by cleaned title and the year the source lists. A copy without
+  one joins only other copies without one. The year a detail page learns later
+  (`release_year`) is shown but never decides which copies belong together.
 - The page remembers its choices (kind, sort, languages, quality, sources) in
   `localStorage` under `iptvnator.library`, per device.
 

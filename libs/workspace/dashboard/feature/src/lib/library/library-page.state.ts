@@ -6,28 +6,28 @@ import {
     signal,
     untracked,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
-import { ParentalLockService } from '@iptvnator/services';
+import { queryParamSignal } from '@iptvnator/portal/shared/util';
+import { ParentalLockService, SettingsStore } from '@iptvnator/services';
 import {
     LibraryCatalogService,
     readLibraryPreferences,
     writeLibraryPreferences,
     type LibraryPreferences,
+    type LibraryYearSpan,
 } from '@iptvnator/workspace/dashboard/data-access';
-import type {
-    LibraryCard,
-    LibraryFacets,
-    LibraryFilter,
-    LibrarySort,
+import {
+    STALKER_CATALOG_TYPES,
+    type LibraryCard,
+    type LibraryFacets,
+    type LibraryFilter,
+    type LibraryKind,
+    type LibrarySort,
+    type StalkerCatalogType,
 } from '@iptvnator/shared/interfaces';
-
-/** A span of release years offered by the Year menu. */
-export interface LibraryYearSpan {
-    readonly from: number | null;
-    readonly to: number | null;
-}
 
 export interface LibrarySourceRow {
     readonly id: string;
@@ -54,8 +54,19 @@ export class LibraryPageState {
     );
 
     readonly preferences = signal<LibraryPreferences>(readLibraryPreferences());
-    readonly genre = signal<string | null>(null);
-    readonly years = signal<LibraryYearSpan | null>(null);
+    /** The visit Back returns to; its cards are used by the first list. */
+    private visit = this.catalog.takeVisit();
+    /** Where that list was scrolled to, once its cards are back. */
+    readonly returnTo = signal<number | null>(null);
+    readonly genre = signal<string | null>(this.visit?.genre ?? null);
+    readonly years = signal<LibraryYearSpan | null>(this.visit?.years ?? null);
+
+    /** The header's search box writes `q`. */
+    readonly search = queryParamSignal(inject(ActivatedRoute), 'q', (value) =>
+        (value ?? '').trim()
+    );
+    /** While searching: how many titles the other kind has. */
+    private readonly otherKindTotal = signal<number | null>(null);
 
     readonly cards = signal<readonly LibraryCard[]>([]);
     readonly total = signal<number | null>(null);
@@ -68,39 +79,97 @@ export class LibraryPageState {
     private cursor: string | null = null;
     readonly hasMore = signal(false);
 
-    /** Every saved Xtream source, with whether it takes part. */
-    readonly sources = computed<LibrarySourceRow[]>(() => {
+    /** Portal addresses of the Stalker sources, for relative artwork. */
+    readonly portalUrls = computed(
+        () =>
+            new Map(
+                (this.playlists() ?? [])
+                    .filter((playlist) => !!playlist.macAddress)
+                    .map((playlist) => [playlist._id, playlist.portalUrl ?? ''])
+            )
+    );
+
+    /**
+     * Every Xtream source and every Stalker one, whether or not the Library
+     * can read it, so a source switched off stays out from the first list.
+     */
+    private readonly candidates = computed(() => {
         const rank = this.choice.rankOf({ allowUnreachable: true });
         const chosen = this.preferences().sources;
         return (this.playlists() ?? [])
-            .filter((playlist) => !!playlist.serverUrl && !playlist.macAddress)
+            .filter((playlist) => playlist.serverUrl || playlist.macAddress)
             .map((playlist) => {
                 const plays = rank({ playlistId: playlist._id }) !== null;
                 return {
                     id: playlist._id,
                     name: playlist.title,
                     plays,
+                    stalker: !!playlist.macAddress,
                     on: chosen[playlist._id] ?? plays,
                 };
             });
     });
 
+    /** Stalker catalogs are read from their local copies: a lab of its own. */
+    private readonly readsStalker = inject(SettingsStore).stalkerCatalogLab;
+
+    /** The sources in the Library, with whether they take part. */
+    readonly sources = computed<LibrarySourceRow[]>(() => {
+        const copied = this.catalog.status()?.stalkerPlaylistIds ?? [];
+        return this.candidates().filter(
+            (source) =>
+                !source.stalker ||
+                (this.readsStalker() && copied.includes(source.id))
+        );
+    });
+
     private readonly excluded = computed(
         () =>
-            this.sources()
-                .filter((source) => !source.on)
+            this.candidates()
+                .filter(
+                    (source) =>
+                        !source.on || (source.stalker && !this.readsStalker())
+                )
                 .map((source) => source.id),
         { equal: sameList }
     );
 
+    /** The database applies Xtream locks itself; Stalker locks it is told. */
+    private readonly lockedStalker = computed(() => {
+        this.parentalLock.version();
+        if (!this.parentalLock.active()) return [];
+        const locked: {
+            playlistId: string;
+            type: StalkerCatalogType;
+            categoryId: string;
+        }[] = [];
+        for (const playlistId of this.portalUrls().keys()) {
+            for (const type of STALKER_CATALOG_TYPES) {
+                this.parentalLock
+                    .lockedStalkerIds(playlistId, type)
+                    .forEach((categoryId) =>
+                        locked.push({ playlistId, type, categoryId })
+                    );
+            }
+        }
+        return locked;
+    });
+
     /** Kind and sources only: what the filter counts are taken over. */
     private readonly scope = computed<LibraryFilter>(() => ({
         kind: this.preferences().kind,
-        excludedPlaylistIds: this.excluded(),
+        excludedPlaylistIds: [
+            ...this.excluded(),
+            ...(this.parentalLock.withholdsEverything()
+                ? this.portalUrls().keys()
+                : []),
+        ],
+        lockedStalkerCategories: this.lockedStalker(),
     }));
 
     readonly filter = computed<LibraryFilter>(() => ({
         ...this.scope(),
+        text: this.search(),
         languages: this.preferences().languages,
         quality: this.preferences().quality,
         genre: this.genre(),
@@ -123,7 +192,9 @@ export class LibraryPageState {
             this.catalog.generation();
             // Locking or unlocking changes which titles may be shown.
             this.parentalLock.version();
-            untracked(() => void this.reload(filter, sort));
+            untracked(() => {
+                if (!this.returnToVisit()) void this.reload(filter, sort);
+            });
         });
         effect(() => {
             const scope = this.scope();
@@ -131,6 +202,14 @@ export class LibraryPageState {
             this.parentalLock.version();
             untracked(() => void this.loadFacets(scope));
         });
+    }
+
+    /** Matches of a search per kind, so none stay hidden behind the toggle. */
+    matches(kind: LibraryKind): number | null {
+        if (!this.search()) return null;
+        return kind === this.preferences().kind
+            ? this.total()
+            : this.otherKindTotal();
     }
 
     update(change: Partial<LibraryPreferences>): void {
@@ -152,6 +231,53 @@ export class LibraryPageState {
         this.update({
             sources: { ...this.preferences().sources, [source.id]: !source.on },
         });
+    }
+
+    setAllSources(on: boolean): void {
+        const sources = { ...this.preferences().sources };
+        for (const source of this.sources()) sources[source.id] = on;
+        this.update({ sources });
+    }
+
+    /** Called when a title is opened: Back shows this list again. */
+    keepVisit(scrollTop: number): void {
+        if (this.loading()) return;
+        this.catalog.keepVisit({
+            genre: this.genre(),
+            years: this.years(),
+            list: this.listKey(),
+            cards: this.cards(),
+            cursor: this.cursor,
+            total: this.total(),
+            otherKindTotal: this.otherKindTotal(),
+            scrollTop,
+        });
+    }
+
+    /** False when there is none, or the list it showed is another one now. */
+    private returnToVisit(): boolean {
+        const visit = this.visit;
+        this.visit = null;
+        if (!visit || visit.total === null || visit.list !== this.listKey()) {
+            return false;
+        }
+        this.cards.set(visit.cards);
+        this.setCursor(visit.cursor);
+        this.total.set(visit.total);
+        this.otherKindTotal.set(visit.otherKindTotal);
+        this.listVersion.update((version) => version + 1);
+        this.loading.set(false);
+        this.returnTo.set(visit.scrollTop);
+        return true;
+    }
+
+    private listKey(): string {
+        return JSON.stringify([
+            this.filter(),
+            this.preferences().sort,
+            this.catalog.generation(),
+            this.parentalLock.version(),
+        ]);
     }
 
     clearFilters(): void {
@@ -191,6 +317,7 @@ export class LibraryPageState {
         this.appendError.set(false);
         this.loading.set(true);
         this.total.set(null);
+        this.otherKindTotal.set(null);
         try {
             const page = await this.catalog.page(filter, sort, null);
             if (version !== this.listVersion()) return;
@@ -198,7 +325,16 @@ export class LibraryPageState {
             this.setCursor(page.cursor);
             this.loading.set(false);
             const total = await this.catalog.count(filter);
-            if (version === this.listVersion()) this.total.set(total);
+            if (version !== this.listVersion()) return;
+            this.total.set(total);
+            if (!filter.text) return;
+            // Switching the kind drops the genre, so it is not counted in.
+            const other = await this.catalog.count({
+                ...filter,
+                kind: filter.kind === 'movie' ? 'series' : 'movie',
+                genre: null,
+            });
+            if (version === this.listVersion()) this.otherKindTotal.set(other);
         } catch {
             if (version !== this.listVersion()) return;
             this.cards.set([]);

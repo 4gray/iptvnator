@@ -1,8 +1,14 @@
 import {
+    afterNextRender,
     ChangeDetectionStrategy,
     Component,
     computed,
+    effect,
+    ElementRef,
     inject,
+    Injector,
+    untracked,
+    viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -19,29 +25,43 @@ import {
     GridListComponent,
     InfiniteScrollDirective,
 } from '@iptvnator/portal/shared/ui/catalog-grid';
-import { buildXtreamItemLink } from '@iptvnator/portal/shared/util';
+import {
+    buildStalkerDetailNavigationTarget,
+    buildXtreamItemLink,
+    STALKER_RETURN_BY_HISTORY_STATE_KEY,
+    stalkerHandoffIdentityOf,
+} from '@iptvnator/portal/shared/util';
+import { resolveStalkerArtwork } from '@iptvnator/portal/stalker/client';
 import {
     LIBRARY_LANGUAGE_NOT_STATED,
+    LIBRARY_ORIGIN_PARAMS,
+    libraryStalkerParams,
     type LibraryCard,
     type LibraryCopy,
     type LibraryKind,
     type LibraryQuality,
     type LibrarySort,
 } from '@iptvnator/shared/interfaces';
+import {
+    dialogSize,
+    MenuItemRadioCheckDirective,
+    MenuItemRadioDirective,
+} from '@iptvnator/ui/components';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import {
     LibraryCatalogService,
     orderLibraryCopies,
+    type LibraryYearSpan,
 } from '@iptvnator/workspace/dashboard/data-access';
 import {
     LibraryCopiesDialogComponent,
     type LibraryCopiesDialogData,
 } from './library-copies-dialog.component';
 import { libraryLanguageNames } from './library-language-names';
-import { LibraryPageState, type LibraryYearSpan } from './library-page.state';
+import { LibraryPageState } from './library-page.state';
 
 /** Language chips shown before the rest folds into "More". */
-const MAX_LANGUAGE_CHIPS = 10;
+const MAX_LANGUAGE_CHIPS = 5;
 const SORTS: readonly LibrarySort[] = ['new', 'title', 'year', 'rating'];
 const QUALITIES: readonly LibraryQuality[] = ['4K', 'FHD', 'HD', 'SD'];
 
@@ -60,7 +80,8 @@ function yearSpans(thisYear: number): LibraryYearSpan[] {
 
 /**
  * `/workspace/library` (Settings → Labs → Library): the movies and series of
- * every saved Xtream source as one catalog, one card per title. A card opens
+ * every saved Xtream source, and of Stalker sources with a finished local
+ * copy, as one catalog, one card per title. A card opens
  * the copy that suits the viewer best, or lists the copies when there are
  * several (docs/architecture/labs.md, "The Library lab").
  */
@@ -74,6 +95,8 @@ function yearSpans(thisYear: number): LibraryYearSpan[] {
         MatIcon,
         MatMenuModule,
         MatProgressBarModule,
+        MenuItemRadioCheckDirective,
+        MenuItemRadioDirective,
         StateViewComponent,
         TranslatePipe,
     ],
@@ -88,7 +111,12 @@ export class LibraryComponent {
     private readonly dialog = inject(MatDialog);
     private readonly router = inject(Router);
     private readonly translate = inject(TranslateService);
+    private readonly injector = inject(Injector);
     readonly page = inject(LibraryPageState);
+    private readonly grid = viewChild(GridListComponent);
+    private readonly gridElement = viewChild(GridListComponent, {
+        read: ElementRef<HTMLElement>,
+    });
 
     readonly sorts = SORTS;
     readonly qualities = QUALITIES;
@@ -108,7 +136,10 @@ export class LibraryComponent {
 
     readonly state = computed<LibraryState>(() => {
         if (!this.catalog.isAvailable) return 'unavailable';
-        if (!this.page.sources().length) return 'no-sources';
+        if (!this.page.sources().length) {
+            // Which Stalker sources take part is known after the first step.
+            return this.syncing() && !this.status() ? 'building' : 'no-sources';
+        }
         return this.status()?.ready === false ? 'building' : 'ready';
     });
 
@@ -122,6 +153,10 @@ export class LibraryComponent {
 
     readonly sourcesOn = computed(
         () => this.page.sources().filter((source) => source.on).length
+    );
+
+    readonly allSourcesOn = computed(
+        () => this.sourcesOn() === this.page.sources().length
     );
 
     /** The viewer's languages first, then the most common ones. */
@@ -158,7 +193,7 @@ export class LibraryComponent {
         this.page.cards().map((card) => ({
             id: card.key,
             title: card.title,
-            poster_url: card.posterUrl ?? undefined,
+            poster_url: this.posterUrl(card),
             rating: card.rating ?? undefined,
             year: card.year ?? undefined,
             caption: this.caption(card),
@@ -168,6 +203,27 @@ export class LibraryComponent {
 
     constructor() {
         void this.catalog.sync();
+        effect(() => {
+            const top = this.page.returnTo();
+            if (!top || !this.grid()) return;
+            untracked(() => {
+                this.page.returnTo.set(null);
+                this.scrollTo(top);
+            });
+        });
+    }
+
+    /** The grid needs a frame to measure its cards and one to grow. */
+    private scrollTo(top: number): void {
+        afterNextRender(
+            () =>
+                requestAnimationFrame(() =>
+                    requestAnimationFrame(() =>
+                        this.grid()?.restoreScrollPosition(top)
+                    )
+                ),
+            { injector: this.injector }
+        );
     }
 
     languageName(code: string): string {
@@ -215,20 +271,67 @@ export class LibraryComponent {
                     LibraryCopiesDialogComponent,
                     LibraryCopiesDialogData,
                     LibraryCopy
-                >(LibraryCopiesDialogComponent, { data, autoFocus: 'dialog' })
+                >(LibraryCopiesDialogComponent, {
+                    ...dialogSize('md'),
+                    data,
+                    autoFocus: 'dialog',
+                })
                 .afterClosed()
         );
         if (chosen) this.openCopy(card, chosen);
     }
 
+    private posterUrl(card: LibraryCard): string | undefined {
+        if (!card.posterPlaylistId) return card.posterUrl ?? undefined;
+        return resolveStalkerArtwork(
+            this.page.portalUrls().get(card.posterPlaylistId) ?? '',
+            card.posterUrl
+        );
+    }
+
+    private async openStalkerCopy(
+        playlistId: string,
+        { section, providerId, categoryId }: NonNullable<LibraryCopy['stalker']>
+    ): Promise<void> {
+        const item = await this.catalog.stalkerItem(
+            playlistId,
+            section,
+            providerId
+        );
+        if (!item) return;
+        const target = buildStalkerDetailNavigationTarget({
+            playlistId,
+            type: section === 'vod' ? 'movie' : 'series',
+            categoryId,
+            item,
+            returnTo: this.router.url,
+        });
+        await this.router.navigate(target.link, {
+            queryParams: libraryStalkerParams(item),
+            state: {
+                ...target.state,
+                [STALKER_RETURN_BY_HISTORY_STATE_KEY]:
+                    stalkerHandoffIdentityOf(item),
+            },
+        });
+    }
+
     private openCopy(card: LibraryCard, copy: LibraryCopy | undefined): void {
+        this.page.keepVisit(this.gridElement()?.nativeElement.scrollTop ?? 0);
+        if (copy?.stalker) {
+            void this.openStalkerCopy(copy.playlistId, copy.stalker);
+            return;
+        }
+        // A Stalker card whose copies are gone meanwhile leads nowhere.
+        if (!copy && !card.xtreamId) return;
         void this.router.navigate(
             buildXtreamItemLink({
                 playlistId: copy?.playlistId ?? card.playlistId,
                 type: card.kind,
                 categoryId: copy?.categoryId,
                 itemId: copy?.xtreamId ?? card.xtreamId,
-            })
+            }),
+            { queryParams: LIBRARY_ORIGIN_PARAMS }
         );
     }
 

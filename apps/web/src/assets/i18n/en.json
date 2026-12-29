@@ -1098,8 +1098,8 @@
                 "STALKER_SOURCE": "A Stalker source",
                 "STALKER_SOURCE_HINT": "Add a Stalker portal, then start the copy with the sync button in its header.",
                 "LIBRARY_RUNTIME_HINT": "The Library reads the catalogs saved by the desktop app.",
-                "LIBRARY_SOURCE": "Xtream source",
-                "LIBRARY_SOURCE_HINT": "Add an Xtream source and let it load its movies and series. Stalker and M3U sources are not part of the Library yet."
+                "LIBRARY_SOURCE": "Xtream or Stalker source",
+                "LIBRARY_SOURCE_HINT": "Add an Xtream source and let it load its movies and series. A Stalker source takes part once its catalog is saved locally (the lab for local Stalker catalogs). M3U sources are not part of the Library yet."
             },
             "SPORTS": "Sports",
             "SPORTS_DESCRIPTION": "Games found in your TV guide, grouped across channels: what is live, what is a replay and where you can watch it. Works from the guide alone, without a sports service.",
@@ -1112,7 +1112,7 @@
             "SHOW_DETAILS": "Show details",
             "HIDE_DETAILS": "Hide details",
             "LIBRARY": "Library",
-            "LIBRARY_DESCRIPTION": "Movies and series of all your Xtream sources as one catalog. One card per title, with filters by language, genre, year and quality, and the sources that hold it. Builds an index in the app database, which takes extra disk space.",
+            "LIBRARY_DESCRIPTION": "Movies and series of all your Xtream sources and of Stalker sources with a saved catalog as one catalog. One card per title, with filters by language, genre, year and quality, and the sources that hold it. Builds an index in the app database, which takes extra disk space.",
             "OPEN_LIBRARY": "Open Library"
         },
         "EXPLORE": {
@@ -3738,7 +3738,7 @@
         "SAVE_FAILED": "The change could not be saved"
     },
     "LIBRARY": {
-        "LEAD": "Movies and series of all your Xtream sources, one card per title.",
+        "LEAD": "Movies and series of all your Xtream sources and of Stalker sources with a saved catalog, one card per title.",
         "SUMMARY": "Titles: {{titles}} · Copies: {{copies}} · Sources: {{sources}}",
         "UPDATING": "checking sources for changes",
         "KIND": "Movies or series",
@@ -3767,7 +3767,7 @@
         "EMPTY": "Nothing matches",
         "EMPTY_DESCRIPTION": "No title in the chosen sources fits these filters.",
         "UNAVAILABLE": "The Library needs the desktop app",
-        "NO_SOURCES": "No Xtream source yet",
+        "NO_SOURCES": "No source with a saved catalog yet",
         "BUILDING": "Building your library",
         "BUILDING_PROGRESS": "Sources read: {{done}} of {{all}} · Titles so far: {{items}}",
         "BUILDING_HINT": "This happens once. Later visits only read sources that changed.",

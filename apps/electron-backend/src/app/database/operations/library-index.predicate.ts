@@ -6,6 +6,13 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { CATALOG_GENRE_KEYS } from '@iptvnator/shared/interfaces/catalog-genres';
 import { isParentalLockActive } from '../parental-lock-state';
+import {
+    buildContentTitleFtsMatchQuery,
+    buildGlobPrefixPatterns,
+    buildLikePatterns,
+    getSqlSearchTokenGroups,
+    isShortSearchTokenGroup,
+} from './content-search.util';
 
 /** A Library filter as SQL: shared by the page read and the counts. */
 export const LIBRARY_QUALITIES: readonly (LibraryQuality | null)[] = [
@@ -15,6 +22,12 @@ export const LIBRARY_QUALITIES: readonly (LibraryQuality | null)[] = [
     'FHD',
     '4K',
 ];
+
+/** From a row (`$`) to its item in a Stalker copy; nothing for Xtream. */
+export const STALKER_ITEM_JOIN = `LEFT JOIN library_sources s ON s.no = $.src
+    LEFT JOIN library_categories lc ON lc.id = -$.category_id
+    LEFT JOIN stalker_catalog_items si ON si.playlist_id = s.playlist_id
+        AND si.type = lc.type AND si.provider_id = $.provider_id`;
 
 /** The columns of a copy a filter reads. */
 export interface LibraryCopyColumns {
@@ -39,6 +52,55 @@ function hiddenCategoriesSql(): string {
     return `SELECT id FROM categories WHERE coalesce(hidden, 0) = 1${locked}`;
 }
 
+/** `library_categories` ids the source's own "hidden categories" name. */
+function hiddenStalkerCategories(sqlite: BetterSqlite3.Database): number[] {
+    return sqlite
+        .prepare(
+            `SELECT c.id FROM library_categories c
+             JOIN library_sources s ON s.no = c.src
+             JOIN playlists p ON p.id = s.playlist_id
+             WHERE json_valid(p.payload) AND c.category_id IN (
+                 SELECT CAST(h.value AS TEXT) FROM json_each(
+                     p.payload, '$.hiddenStalkerCategories.' || c.type) h)
+             ORDER BY c.id`
+        )
+        .pluck()
+        .all() as number[];
+}
+
+/**
+ * Stalker categories to leave out, as `library_items.category_id`. The
+ * parental locks of Stalker sources are known to the window alone, so the
+ * filter brings them.
+ */
+function withheldStalkerCategories(
+    sqlite: BetterSqlite3.Database,
+    filter: LibraryFilter
+): number[] {
+    const locked = filter.lockedStalkerCategories ?? [];
+    const lockedIds = locked.length
+        ? (sqlite
+              .prepare(
+                  `SELECT c.id FROM library_categories c
+                   JOIN library_sources s ON s.no = c.src
+                   WHERE (s.playlist_id, c.type, c.category_id) IN (
+                       SELECT value ->> 0, value ->> 1, value ->> 2
+                       FROM json_each(?))`
+              )
+              .pluck()
+              .all(
+                  JSON.stringify(
+                      locked.map((lock) => [
+                          lock.playlistId,
+                          lock.type,
+                          lock.categoryId,
+                      ])
+                  )
+              ) as number[])
+        : [];
+    return [...hiddenStalkerCategories(sqlite), ...lockedIds].map((id) => -id);
+}
+
 /**
  * What decides which categories take part right now. An answer kept for one
  * state must not be given for another: a category hidden or locked since
@@ -50,7 +112,53 @@ export function libraryVisibilityState(sqlite: BetterSqlite3.Database): string {
             `SELECT group_concat(id) AS ids FROM (${hiddenCategoriesSql()})`
         )
         .get() as { ids: string | null };
-    return `${isParentalLockActive()}:${row.ids ?? ''}`;
+    return `${isParentalLockActive()}:${row.ids ?? ''}:${hiddenStalkerCategories(sqlite)}`;
+}
+
+/**
+ * The titles a search finds, as keys: a card found by one copy keeps all of
+ * them. Words of three letters and more are looked up in the title index of
+ * `content`; it holds no shorter ones, so those are read from the titles it
+ * found ("signal 4k"), or from the start of every title when alone.
+ * Stalker copies are not in that index: their names are read one by one.
+ */
+function searchSql(text: string): { sql: string; params: string[] } | null {
+    const words = getSqlSearchTokenGroups(text);
+    if (!words.length) return null;
+    const short = words.filter(isShortSearchTokenGroup);
+    const match = buildContentTitleFtsMatchQuery(text);
+    const column = match ? 'c.title' : 't.title';
+    const params: string[] = match ? [match] : [];
+    const tests = short.map((tokens, index) => {
+        const prefix = !match && index === 0;
+        const patterns = tokens.flatMap((token) =>
+            prefix ? buildGlobPrefixPatterns(token) : buildLikePatterns(token)
+        );
+        params.push(...patterns);
+        const test = prefix
+            ? `${column} GLOB ?`
+            : `${column} LIKE ? ESCAPE '\\'`;
+        return ` AND (${patterns.map(() => test).join(' OR ')})`;
+    });
+    const stalker = words.map((tokens) => {
+        const patterns = tokens.flatMap((token) => buildLikePatterns(token));
+        if (match) params.push(...patterns);
+        return ` AND (${patterns.map(() => `t.names LIKE ? ESCAPE '\\'`).join(' OR ')})`;
+    });
+    return {
+        sql: match
+            ? `SELECT t.key FROM content_title_fts f
+               CROSS JOIN library_items t INDEXED BY ix_library_content
+                   ON t.content_id = f.rowid
+               JOIN content c ON c.id = f.rowid
+               WHERE f.content_title_fts MATCH ?${tests.join('')}
+               UNION ALL
+               SELECT t.key FROM library_items t INDEXED BY ix_library_content
+               WHERE t.content_id = 0${stalker.join('')}`
+            : `SELECT t.key FROM library_items t INDEXED BY ix_library_title
+               WHERE t.kind IN (0, 1)${tests.join('')}`,
+        params,
+    };
 }
 
 /** The filter as SQL over one alias; `scopeOnly` keeps kind and sources. */
@@ -62,6 +170,10 @@ export function libraryPredicate(
     const parts: string[] = ['$.kind = ?'];
     const params: unknown[] = [filter.kind === 'series' ? 1 : 0];
     parts.push(`$.category_id NOT IN (${hiddenCategoriesSql()})`);
+    const withheld = withheldStalkerCategories(sqlite, filter);
+    if (withheld.length) {
+        parts.push(`$.category_id NOT IN (${withheld.join(', ')})`);
+    }
 
     const excludedSources = new Set<number>();
     const excluded = (filter.excludedPlaylistIds ?? []).filter(Boolean);
@@ -78,6 +190,11 @@ export function libraryPredicate(
         }
     }
     if (!scopeOnly) {
+        const search = filter.text ? searchSql(filter.text) : null;
+        if (search) {
+            parts.push(`$.key IN (${search.sql})`);
+            params.push(...search.params);
+        }
         const languages = (filter.languages ?? []).filter(
             (language) => language !== LIBRARY_LANGUAGE_NOT_STATED
         );
@@ -118,7 +235,13 @@ export function libraryPredicate(
     return {
         sql: (alias) => template.split('$').join(alias),
         params,
-        matches: copyMatcher(sqlite, filter, excludedSources, scopeOnly),
+        matches: copyMatcher(
+            sqlite,
+            filter,
+            excludedSources,
+            withheld,
+            scopeOnly
+        ),
     };
 }
 
@@ -126,6 +249,7 @@ function copyMatcher(
     sqlite: BetterSqlite3.Database,
     filter: LibraryFilter,
     excludedSources: ReadonlySet<number>,
+    withheld: readonly number[],
     scopeOnly: boolean
 ): (copy: LibraryCopyColumns) => boolean {
     const hidden = new Set(
@@ -133,6 +257,7 @@ function copyMatcher(
             (row) => row.id
         )
     );
+    withheld.forEach((id) => hidden.add(id));
     const chosen = scopeOnly ? [] : (filter.languages ?? []);
     const languages = new Set(
         chosen.filter((language) => language !== LIBRARY_LANGUAGE_NOT_STATED)
@@ -167,6 +292,7 @@ function copyMatcher(
 
 export function isLibraryFiltered(filter: LibraryFilter): boolean {
     return Boolean(
+        filter.text ||
         filter.languages?.length ||
         filter.quality ||
         filter.genre ||

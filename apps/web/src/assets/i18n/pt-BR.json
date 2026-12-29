@@ -1098,8 +1098,8 @@
                 "STALKER_SOURCE": "Uma fonte Stalker",
                 "STALKER_SOURCE_HINT": "Adicione um portal Stalker e depois inicie a cópia com o botão de sincronização no cabeçalho dele.",
                 "LIBRARY_RUNTIME_HINT": "A Biblioteca lê os catálogos salvos pelo app de desktop.",
-                "LIBRARY_SOURCE": "Fonte Xtream",
-                "LIBRARY_SOURCE_HINT": "Adicione uma fonte Xtream e deixe que ela carregue filmes e séries. Fontes Stalker e M3U ainda não fazem parte da Biblioteca."
+                "LIBRARY_SOURCE": "Fonte Xtream ou Stalker",
+                "LIBRARY_SOURCE_HINT": "Adicione uma fonte Xtream e deixe que ela carregue filmes e séries. Uma fonte Stalker participa quando seu catálogo está salvo localmente (o experimento de catálogos Stalker locais). Fontes M3U ainda não fazem parte da Biblioteca."
             },
             "SPORTS": "Esportes",
             "SPORTS_DESCRIPTION": "Jogos encontrados no seu guia de TV, agrupados por canais: o que está ao vivo, o que é reprise e onde você pode assistir. Funciona só com o guia, sem serviço esportivo.",
@@ -1112,7 +1112,7 @@
             "SHOW_DETAILS": "Mostrar detalhes",
             "HIDE_DETAILS": "Ocultar detalhes",
             "LIBRARY": "Biblioteca",
-            "LIBRARY_DESCRIPTION": "Filmes e séries de todas as suas fontes Xtream em um só catálogo. Um cartão por título, com filtros por idioma, gênero, ano e qualidade, e as fontes que o têm. Cria um índice no banco de dados do app, que ocupa espaço em disco.",
+            "LIBRARY_DESCRIPTION": "Filmes e séries de todas as suas fontes Xtream e das fontes Stalker com catálogo salvo em um só catálogo. Um cartão por título, com filtros por idioma, gênero, ano e qualidade, e as fontes que o têm. Cria um índice no banco de dados do app, que ocupa espaço em disco.",
             "OPEN_LIBRARY": "Abrir Biblioteca"
         },
         "EXPLORE": {
@@ -3738,7 +3738,7 @@
         "SAVE_FAILED": "Não foi possível salvar a alteração"
     },
     "LIBRARY": {
-        "LEAD": "Filmes e séries de todas as suas fontes Xtream, um cartão por título.",
+        "LEAD": "Filmes e séries de todas as suas fontes Xtream e das fontes Stalker com catálogo salvo, um cartão por título.",
         "SUMMARY": "Títulos: {{titles}} · Cópias: {{copies}} · Fontes: {{sources}}",
         "UPDATING": "verificando alterações nas fontes",
         "KIND": "Filmes ou séries",
@@ -3767,7 +3767,7 @@
         "EMPTY": "Nada corresponde",
         "EMPTY_DESCRIPTION": "Nenhum título nas fontes escolhidas corresponde a esses filtros.",
         "UNAVAILABLE": "A Biblioteca precisa do app de desktop",
-        "NO_SOURCES": "Ainda sem fonte Xtream",
+        "NO_SOURCES": "Ainda sem fonte com catálogo salvo",
         "BUILDING": "Criando sua biblioteca",
         "BUILDING_PROGRESS": "Fontes lidas: {{done}} de {{all}} · Títulos até agora: {{items}}",
         "BUILDING_HINT": "Isso acontece uma vez. Depois, só as fontes alteradas são lidas.",
