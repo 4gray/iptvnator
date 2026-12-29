@@ -8,13 +8,9 @@ import {
 import {
     CATEGORY_SELECTION_CAPABILITY,
     type CategorySelectionPatch,
-    type CategorySelectionProvider,
-    type CategorySelectionSection,
     type CategorySelectionSnapshot,
-    parseCategorySelectionSnapshot,
 } from '@iptvnator/shared/interfaces/category-selection';
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
-import type { SourceServerResponse } from '@iptvnator/shared/interfaces';
 import {
     activePersonalScope,
     capturePersonalScopeGuard,
@@ -34,13 +30,17 @@ import {
 import { SourceSyncService } from '../source-sync/source-sync.service';
 import { categorySelectionUsesServer } from './category-selection-draft';
 
-export * from './category-selection-draft';
+import {
+    type CategorySelectionTarget,
+    categorySelectionKey,
+    captureCategorySelectionOwner,
+    parseSelectionResponse,
+    selectionSourceIncarnation,
+    requireSelectionRevision,
+} from './category-selection-protocol';
 
-export interface CategorySelectionTarget {
-    readonly sourceId: string;
-    readonly provider: CategorySelectionProvider;
-    readonly section: CategorySelectionSection;
-}
+export * from './category-selection-draft';
+export type { CategorySelectionTarget } from './category-selection-protocol';
 
 interface CachedSelection {
     readonly snapshot: CategorySelectionSnapshot;
@@ -114,69 +114,12 @@ export class CategorySelectionService {
         );
     }
 
-    private key(target: CategorySelectionTarget, scope: PersonalScope): string {
-        return JSON.stringify([
-            sourceConnection()?.instanceId,
-            target.sourceId,
-            target.provider,
-            target.section,
-            scope,
-        ]);
-    }
-
-    private currentOwner(
-        target: CategorySelectionTarget,
-        scope: PersonalScope
-    ): () => void {
-        const connection = sourceConnection();
-        const epoch = sourceVerificationEpoch();
-        const requireScope = capturePersonalScopeGuard();
-        return () => {
-            requireScope();
-            if (
-                !connection ||
-                connection !== sourceConnection() ||
-                epoch !== sourceVerificationEpoch() ||
-                scope !== activePersonalScope() ||
-                !this.supports(target.sourceId)
-            ) {
-                throw new Error('Category selection owner changed');
-            }
-        };
-    }
-
     private discardRefused(key: string, status: number): void {
         if (
             [401, 403, 404, 409, 412].includes(status) &&
             this.cache.delete(key)
         )
             this.version.update((value) => value + 1);
-    }
-
-    private parse(
-        response: SourceServerResponse,
-        target: CategorySelectionTarget,
-        scope: PersonalScope,
-        expectedIncarnation?: string
-    ): CategorySelectionSnapshot {
-        if (response.status !== 200)
-            throw new Error(
-                `Category selection request failed (${response.status})`
-            );
-        const result = parseCategorySelectionSnapshot(response.body);
-        const address = result.address;
-        if (
-            address.instanceId !== sourceConnection()?.instanceId ||
-            address.sourceId !== target.sourceId ||
-            address.provider !== target.provider ||
-            address.section !== target.section ||
-            address.scope !== scope ||
-            (expectedIncarnation &&
-                address.sourceIncarnation !== expectedIncarnation) ||
-            response.etag !== result.etag
-        )
-            throw new Error('Category selection identity changed');
-        return result;
     }
 
     private remember(key: string, snapshot: CategorySelectionSnapshot): void {
@@ -202,7 +145,9 @@ export class CategorySelectionService {
         target: CategorySelectionTarget
     ): CategorySelectionSnapshot | undefined {
         if (!this.supports(target.sourceId)) return undefined;
-        const entry = this.cache.get(this.key(target, activePersonalScope()));
+        const entry = this.cache.get(
+            categorySelectionKey(target, activePersonalScope())
+        );
         return entry &&
             entry.scopeGeneration === personalScopeGeneration() &&
             entry.verificationEpoch === sourceVerificationEpoch()
@@ -220,7 +165,7 @@ export class CategorySelectionService {
             this.source.state() !== 'connected'
         )
             return null;
-        const entry = this.cache.get(this.key(target, scope));
+        const entry = this.cache.get(categorySelectionKey(target, scope));
         if (
             !entry ||
             entry.inventoryStamp !== this.source.lastSync() ||
@@ -252,7 +197,7 @@ export class CategorySelectionService {
         }
         if (!this.supports(target.sourceId)) return undefined;
         const scope = activePersonalScope();
-        const key = this.key(target, scope);
+        const key = categorySelectionKey(target, scope);
         const cached = this.peek(target);
         if (
             !fresh &&
@@ -271,7 +216,11 @@ export class CategorySelectionService {
             pending.epoch === epoch
         )
             return pending.promise;
-        const assertCurrent = this.currentOwner(target, scope);
+        const assertCurrent = captureCategorySelectionOwner(
+            target,
+            scope,
+            (sourceId) => this.supports(sourceId)
+        );
         const sequence = ++this.sequence;
         this.latest.set(key, sequence);
         const promise = this.load(
@@ -303,21 +252,7 @@ export class CategorySelectionService {
         if (this.latest.get(key) !== sequence)
             throw new Error('Category selection read superseded');
         this.discardRefused(key, context.status);
-        const identity = context.body as
-            | {
-                  sourceId?: unknown;
-                  provider?: unknown;
-                  sourceIncarnation?: unknown;
-              }
-            | undefined;
-        if (
-            context.status !== 200 ||
-            identity?.sourceId !== target.sourceId ||
-            identity.provider !== target.provider ||
-            typeof identity.sourceIncarnation !== 'string' ||
-            !identity.sourceIncarnation
-        )
-            throw new Error('Category selection source is unavailable');
+        const incarnation = selectionSourceIncarnation(context, target);
         const response = await requestSourceServer({
             operation: 'category-selection-read',
             id: target.sourceId,
@@ -328,21 +263,13 @@ export class CategorySelectionService {
         if (this.latest.get(key) !== sequence)
             throw new Error('Category selection read superseded');
         this.discardRefused(key, response.status);
-        const snapshot = this.parse(
+        const snapshot = parseSelectionResponse(
             response,
             target,
             scope,
-            identity.sourceIncarnation
+            incarnation
         );
-        const previous = this.peek(target);
-        if (
-            previous?.address.sourceIncarnation ===
-                snapshot.address.sourceIncarnation &&
-            (snapshot.baseline.revision < previous.baseline.revision ||
-                (snapshot.overrides?.revision ?? 0) <
-                    (previous.overrides?.revision ?? 0))
-        )
-            throw new Error('Category selection revision regressed');
+        requireSelectionRevision(this.peek(target), snapshot);
         this.remember(key, snapshot);
         return snapshot;
     }
@@ -356,7 +283,11 @@ export class CategorySelectionService {
         const { address } = snapshot;
         const target: CategorySelectionTarget = address;
         const scope = activePersonalScope();
-        const requireOwner = this.currentOwner(target, scope);
+        const requireOwner = captureCategorySelectionOwner(
+            target,
+            scope,
+            (sourceId) => this.supports(sourceId)
+        );
         requireOwner();
         const current = this.peek(target);
         if (
@@ -372,7 +303,7 @@ export class CategorySelectionService {
         // household Save still writes defaultEnabled to establish revision 1.
         if (!patch.changes.length && patch.defaultEnabled === undefined)
             return current;
-        const key = this.key(target, scope);
+        const key = categorySelectionKey(target, scope);
         const sequence = ++this.sequence;
         this.latest.set(key, sequence);
         const response = await requestSourceServer({
@@ -386,7 +317,7 @@ export class CategorySelectionService {
         if (this.latest.get(key) !== sequence)
             throw new Error('Category selection update superseded');
         this.discardRefused(key, response.status);
-        const result = this.parse(
+        const result = parseSelectionResponse(
             response,
             target,
             scope,
