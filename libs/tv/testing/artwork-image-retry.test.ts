@@ -32,7 +32,9 @@ test('a transient artwork load error retries once, and changed art never inherit
     try {
         await show('https://art.test/first.jpg');
         const first = root.querySelector('img')!;
-        await act(() => first.dispatchEvent(event('error')));
+        await act(() => {
+            first.dispatchEvent(event('error'));
+        });
         assert.equal(first.style.display, 'none');
         await act(async () => {
             await new Promise((resolve) =>
@@ -43,7 +45,9 @@ test('a transient artwork load error retries once, and changed art never inherit
         assert.notEqual(retry, first);
         assert.equal(retry.getAttribute('src'), 'https://art.test/first.jpg');
         assert.equal(retry.style.display, '');
-        await act(() => retry.dispatchEvent(event('error')));
+        await act(() => {
+            retry.dispatchEvent(event('error'));
+        });
         await act(async () => {
             await new Promise((resolve) =>
                 setTimeout(resolve, ARTWORK_RETRY_MS + 100)
@@ -58,7 +62,9 @@ test('a transient artwork load error retries once, and changed art never inherit
         const replacement = root.querySelector('img')!;
         assert.notEqual(replacement, retry);
         assert.equal(replacement.style.display, '');
-        await act(() => replacement.dispatchEvent(event('load')));
+        await act(() => {
+            replacement.dispatchEvent(event('load'));
+        });
         await show('https://art.test/replacement.jpg');
         assert.equal(
             root.querySelector('img'),
