@@ -1,11 +1,5 @@
 @use '../../../../../../ui/styles/focus-ring' as focus-ring;
 
-.copies__lead {
-    margin: 0 0 var(--app-space-3);
-    font-size: var(--app-text-sm);
-    color: var(--app-muted-color);
-}
-
 .copies {
     list-style: none;
     margin: 0;

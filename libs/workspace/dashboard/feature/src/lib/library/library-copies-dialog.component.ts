@@ -1,12 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import {
-    MAT_DIALOG_DATA,
-    MatDialogModule,
-    MatDialogRef,
-} from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
+import { DialogShellComponent } from '@iptvnator/ui/components';
 import type { LibraryCopy } from '@iptvnator/shared/interfaces';
 
 export interface LibraryCopiesDialogData {
@@ -19,15 +15,15 @@ export interface LibraryCopiesDialogData {
 /** The copies of one title: which source holds it, in what language. */
 @Component({
     selector: 'lib-library-copies-dialog',
-    imports: [MatButtonModule, MatDialogModule, MatIcon, TranslatePipe],
+    imports: [DialogShellComponent, MatIcon, TranslatePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrl: './library-copies-dialog.component.scss',
     template: `
-        <h2 mat-dialog-title>{{ data.title }}</h2>
-        <mat-dialog-content>
-            <p class="copies__lead">
-                {{ 'LIBRARY.COPIES_LEAD' | translate }}
-            </p>
+        <app-dialog-shell
+            icon="video_library"
+            [heading]="data.title"
+            [subtitle]="'LIBRARY.COPIES_LEAD' | translate"
+        >
             <ul class="copies">
                 @for (copy of data.copies; track $index) {
                     <li>
@@ -76,12 +72,7 @@ export interface LibraryCopiesDialogData {
                     </li>
                 }
             </ul>
-        </mat-dialog-content>
-        <mat-dialog-actions align="end">
-            <button mat-button type="button" mat-dialog-close>
-                {{ 'CLOSE' | translate }}
-            </button>
-        </mat-dialog-actions>
+        </app-dialog-shell>
     `,
 })
 export class LibraryCopiesDialogComponent {
