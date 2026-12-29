@@ -351,8 +351,8 @@ engine: nearly every install stored an explicit `false` there without the user
 choosing it, so honoring it would have kept existing users on native-view. Only
 a stored `true` is read, once, as described above.
 An explicitly set env var (including `0`) wins over the stored preference,
-but cannot bypass the platform/runtime safety gate. The runtime
-decision runs at launch only while Embedded MPV is the saved player, so Linux
+but cannot bypass the platform/runtime safety gate, except that `1` opens it on
+Intel Macs. The runtime decision runs at launch only while Embedded MPV is the saved player, so Linux
 x64 pays the bounded helper probe at startup only then. Frame-copy can relax the window sandbox only
 when embedded MPV itself is enabled for the current run (packaged app or the
 regular development experiment flag) and one process-wide capability decision
@@ -592,8 +592,13 @@ Trade-offs and constraints:
   sandbox with frame-copy:
   utilityProcess + MessagePort (costs one extra copy + GC churn since
   Electron ports clone ArrayBuffers) or a WebCodecs-based path.
-- Scope: on macOS Apple Silicon only by owner decision (2026-07-10);
-  Intel Macs keep the native-view engine. Official Linux frame-copy is x64 —
+- Scope: on macOS the default is Apple Silicon only by owner decision
+  (2026-07-10); Intel Macs keep the native-view engine. The x64 package ships
+  the helper and frame reader too, and an Intel Mac uses them only when the app
+  is started with `IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY=1`. That switch is
+  for testers: the engine has not been tried on real Intel or AMD GPUs, and the
+  GitHub Intel runner has no OpenGL, so CI cannot play through it. Official
+  Linux frame-copy is x64 —
   headless EGL, works under native Wayland since nothing embeds into a
   window; local system builds need `libmpv-dev`, `libegl-dev`, `libgl-dev`,
   and `libgbm-dev`. Development runtime validation accepts frame-reader modes
