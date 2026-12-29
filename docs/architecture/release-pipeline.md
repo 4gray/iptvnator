@@ -510,9 +510,15 @@ omitted: a single runner-wide value would mislabel this multi-architecture
 target. Version, preserved desktop defaults and format isolation are checked
 through the installed builder in `electron-package-identity.test.mjs`.
 
+All AppImages use Electron Builder's static AppImage toolset `1.0.3`
+(`toolsets.appimage` in `electron-builder.json`). The launcher no longer loads
+`libfuse.so.2` from the host. Normal mounting still requires access to FUSE.
+The toolset places `mksquashfs` at its root and the launchers under `runtimes/`.
+Its `runtime-arm32` produces the `armv7l` release asset.
+
 Stable AppImages also support [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate#update-information-overview).
 The portable Linux job on official release tags stages a private copy of
-Electron Builder's verified FUSE2 tools under `RUNNER_TEMP`. Before packaging,
+the same verified toolset under `RUNNER_TEMP`. Before packaging,
 `tools/packaging/appimage-updates.mjs` fills each runtime's empty ELF
 `.upd_info` section with
 `gh-releases-zsync|4gray|iptvnator|latest|iptvnator-*-linux-<arch>.AppImage.zsync`.
