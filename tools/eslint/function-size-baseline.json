@@ -317,11 +317,6 @@
             "Async method 'sendIpcEvent'": [21]
         }
     },
-    "apps/xtream-mock-server/src/app/tmdb-fixtures.ts": {
-        "max-lines-per-function": {
-            "Function 'installTmdbFixtures'": [167]
-        }
-    },
     "libs/m3u-state/src/lib/reducers/playlist.reducers.ts": {
         "complexity": {
             "Arrow function": [34, 24]
