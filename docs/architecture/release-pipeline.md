@@ -527,6 +527,11 @@ the copy so Electron Builder computes its embedded blockmap and
 `latest-linux*.yml` hashes over the correct bytes. Keep the cached runtimes
 and finished AppImages unchanged.
 
+The same portable pass builds core22 Snaps. Set `MKSQUASHFS_PATH` to
+`/usr/bin/mksquashfs` from the runner's `squashfs-tools` package when staging
+AppImage tools. Otherwise Electron Builder's Snap target tries to resolve
+its legacy FUSE2 tools under `APPIMAGE_TOOLS_PATH`.
+
 After packaging, the job verifies each embedded source with `readelf` and
 uses `zsyncmake` from Ubuntu's `zsync` package to create the three control
 files. Each references the adjacent versioned AppImage by filename. Nightly
