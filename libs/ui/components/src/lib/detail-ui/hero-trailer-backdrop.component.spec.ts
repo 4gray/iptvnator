@@ -28,7 +28,7 @@ describe('HeroTrailerBackdropComponent', () => {
         }).compileComponents();
         fixture = TestBed.createComponent(HeroTrailerBackdropComponent);
         fixture.componentRef.setInput('embedUrl', EMBED);
-        fixture.componentRef.setInput('title', 'Black Harbor');
+        fixture.componentRef.setInput('title', 'The Bellora Job');
     });
 
     afterEach(() => {

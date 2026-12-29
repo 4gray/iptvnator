@@ -1817,7 +1817,7 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
-            "RAW_ID_UNAVAILABLE": "Eşitlenen seçimler için sağlayıcının özgün kategori kimlikleri gerekir. Yerel önbellek bunları henüz doğrulayamıyor.",
+            "RAW_ID_UNAVAILABLE": "Özgün kategori kimliklerini doğrulamak için kaynağı yenileyin. Eşitleme için her kategorinin benzersiz bir kimliği olmalıdır.",
             "IMPORT_REVIEW_COUNTS": "İnceleme: {{verified}} mevcut kategori doğrulandı ({{enabled}} etkin), {{unavailable}} önceki kategori kullanılamıyor veya değişmiş, {{unverifiedCurrent}} mevcut kategori doğrulanmadı.",
             "IMPORT_REVIEW_DETAIL": "Yalnızca doğrulanmış ve etkin bağımsız kategoriler içe aktarılacaktır. Bu bölümlerde doğrulanmamış ve yeni kategoriler seçilene kadar gizli kalır. Diğer {{linkedSections}} bağlantılı bölüm, önbellekteki doğrulanmış mevcut seçimlerini kullanır. Mevcut sunucu seçimleri ve profil düzeyindeki değişiklikler korunur.",
             "IMPORT_CONFIRM_VERIFIED": "Doğrulanmış seçimleri içe aktar",

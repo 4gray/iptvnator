@@ -259,6 +259,7 @@ test('native metadata allows only the advertised bounded source-fenced operation
 test('native catalogue fence refuses downgraded capability before sending a bearer or page', async () => {
     let call: Handler | undefined;
     const paths: string[] = [];
+    const capabilities = ['xtream-catalogue-v1'];
     registerNativeLibrary(
         {
             register(name: string, handler: Handler) {
@@ -277,7 +278,10 @@ test('native catalogue fence refuses downgraded capability before sending a bear
             callback: (error: unknown, result: unknown) => void
         ) => {
             paths.push(path);
-            assert.equal(headers.Authorization, undefined);
+            assert.equal(
+                headers.Authorization,
+                path === '/v1/instance' ? undefined : 'Bearer ' + base.token
+            );
             queueMicrotask(() =>
                 callback(null, {
                     status: 200,
@@ -288,7 +292,7 @@ test('native catalogue fence refuses downgraded capability before sending a bear
                         storage: 'server',
                         auth: 'token',
                         instanceId: 'synthetic',
-                        capabilities: ['xtream-catalogue-v1'],
+                        capabilities,
                     }),
                 })
             );
@@ -310,6 +314,36 @@ test('native catalogue fence refuses downgraded capability before sending a bear
     );
     assert.equal(reply.returnValue, false);
     assert.deepEqual(paths, ['/v1/instance']);
+    const send = (payload: unknown) =>
+        new Promise<{ returnValue: boolean }>((resolve) =>
+            call!({ sender: owner, payload, respond: resolve })
+        );
+    for (const [path, capability] of [
+        [
+            '/v1/playlists/source/category-selection?section=live&scope=shared',
+            'category-selection-v1',
+        ],
+        [
+            '/v1/playlists/source/catalog?kind=live&scope=shared&categorySelectionEtag=%22selection1%22',
+            'category-selection-catalogue-v1',
+        ],
+    ] as const) {
+        const payload = {
+            ...base,
+            path,
+            ...(path.includes('/catalog?') ? { ifMatch: '"revision"' } : {}),
+        };
+        paths.length = 0;
+        assert.equal((await send(payload)).returnValue, false);
+        assert.deepEqual(paths, ['/v1/instance']);
+        capabilities.push(capability);
+        assert.equal((await send(payload)).returnValue, true);
+        assert.deepEqual(paths, [
+            '/v1/instance',
+            '/v1/instance',
+            decodeOperation(payload).path,
+        ]);
+    }
     assert.throws(() =>
         decodeOperation({ ...base, requireCatalogueFence: true })
     );
@@ -355,6 +389,10 @@ test('native category reads and conditional writes accept only exact scoped oper
     for (const bad of [
         { ...patch, ifMatch: '*' },
         { ...patch, body: '{}' },
+        {
+            ...patch,
+            body: JSON.stringify({ sourceIncarnation: 'fixture', changes: [] }),
+        },
         { ...patch, token: undefined },
         {
             ...base,

@@ -16,12 +16,14 @@ const FREEDESKTOP_EGL_EXTERNAL_PLATFORM_CONFIG_DIRS = [
 ].join(':');
 
 describe('Flatpak embedded MPV frame-copy runtime', () => {
-    it('reconstructs the immutable Freedesktop GL metadata inside the packaged app', () => {
+    it('uses Freedesktop GL metadata and built-in OpenSSL defaults for the bundled helper', () => {
         expect(
             createLinuxFrameCopyHelperEnvironment(
                 {
                     PATH: '/app/bin:/usr/bin',
                     FLATPAK_ID: 'com.fourgray.iptvnator',
+                    SSL_CERT_FILE: '/etc/ssl/cert.pem',
+                    SSL_CERT_DIR: '/etc/ssl/certs',
                     __EGL_EXTERNAL_PLATFORM_CONFIG_DIRS:
                         '/tmp/hostile-egl-platform',
                     __EGL_EXTERNAL_PLATFORM_CONFIG_FILENAMES:
@@ -38,10 +40,27 @@ describe('Flatpak embedded MPV frame-copy runtime', () => {
         ).toEqual({
             PATH: '/app/bin:/usr/bin',
             FLATPAK_ID: 'com.fourgray.iptvnator',
+            OPENSSL_CONF: '',
+            SSL_CERT_FILE: '/etc/ssl/cert.pem',
+            SSL_CERT_DIR: '/etc/ssl/certs',
             __EGL_EXTERNAL_PLATFORM_CONFIG_DIRS:
                 FREEDESKTOP_EGL_EXTERNAL_PLATFORM_CONFIG_DIRS,
             LD_LIBRARY_PATH: path.join(FLATPAK_NATIVE_DIR, 'lib'),
         });
+    });
+
+    it('preserves an explicit OpenSSL configuration override', () => {
+        const environment = {
+            FLATPAK_ID: 'com.fourgray.iptvnator',
+            OPENSSL_CONF: '/app/etc/openssl.cnf',
+        };
+        expect(
+            createLinuxFrameCopyHelperEnvironment(
+                environment,
+                FLATPAK_NATIVE_DIR,
+                'bundled'
+            ).OPENSSL_CONF
+        ).toBe(environment.OPENSSL_CONF);
     });
 
     it.each([
@@ -82,7 +101,7 @@ describe('Flatpak embedded MPV frame-copy runtime', () => {
             context.dispose();
         });
 
-        it('uses reconstructed Freedesktop GL metadata through the application gate', () => {
+        it('uses the same GL and OpenSSL defaults for the application probe', () => {
             const fixture = createFixture(context.rootDir, 'flatpak');
             const virtualHelperPath = path.join(
                 FLATPAK_NATIVE_DIR,
@@ -137,6 +156,7 @@ describe('Flatpak embedded MPV frame-copy runtime', () => {
                     env: {
                         PATH: '/app/bin:/usr/bin',
                         FLATPAK_ID: 'com.fourgray.iptvnator',
+                        OPENSSL_CONF: '',
                         __EGL_EXTERNAL_PLATFORM_CONFIG_DIRS:
                             FREEDESKTOP_EGL_EXTERNAL_PLATFORM_CONFIG_DIRS,
                         LD_LIBRARY_PATH: path.join(FLATPAK_NATIVE_DIR, 'lib'),

@@ -77,7 +77,7 @@ export const CHANNELS: readonly Channel[] = [
     color: WARM,
     title: 'The couch is a channel too.',
     text: 'LG and Samsung apps that need no home server, and your phone as the remote.',
-    image: { src: `${GUIDE_SHOTS}/guide-tv-home.webp`, alt: 'IPTVnator on a TV, with the fictional film Black Harbor ready to continue', width: 1600, height: 900 },
+    image: { src: `${SHOTS}/tv-home-cinematic.webp`, alt: 'IPTVnator TV Home featuring The Bellora Job above a row of film posters', width: 1600, height: 900 },
     more: { label: 'More on TVs', href: '#tv' },
   },
   {
@@ -87,7 +87,7 @@ export const CHANNELS: readonly Channel[] = [
     color: VIOLET,
     title: 'Pick a task, start there.',
     text: 'Connect a source, fix the schedule, get a stubborn stream to play. Each guide covers one job.',
-    image: { src: `${GUIDE_SHOTS}/guide-lists-rail.webp`, alt: 'A list of favorite films in IPTVnator, from the guide about lists', width: 1600, height: 1000 },
+    image: { src: `${SHOTS}/favorites-cinematic.webp`, alt: 'Favorite films in IPTVnator with the Movies tab selected', width: 1600, height: 1000 },
     more: { label: 'Open the guides', href: '/iptvnator/guides/' },
   },
   {

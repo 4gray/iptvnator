@@ -24,6 +24,8 @@ export interface EditorChannel extends ChannelIdentity {
 export interface EditorCatalog {
     readonly sourceId: string;
     readonly sourceName: string;
+    /** Source-wide changes need an explicit Save in the linked selection editor. */
+    readonly categoriesManagedRemotely?: boolean;
     readonly categories: readonly EditorCategory[];
     /**
      * Every category the source has, also the ones the parental lock keeps

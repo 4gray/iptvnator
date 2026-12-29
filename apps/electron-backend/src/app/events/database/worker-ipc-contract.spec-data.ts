@@ -430,6 +430,16 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { kind: 'vod', limit: 50, playlistType: 'xtream' },
     },
     {
+        operation: 'DB_GET_GLOBAL_RECENTLY_ADDED',
+        args: ['all', 20, 'xtream', categoryPolicy],
+        payload: {
+            kind: 'all',
+            limit: 20,
+            playlistType: 'xtream',
+            categoryPolicy,
+        },
+    },
+    {
         operation: 'DB_SAVE_CONTENT',
         args: [playlistId, streams, 'movie', operationId],
         payload: { playlistId, streams, type: 'movie', operationId },
@@ -534,6 +544,16 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
             excludeHidden: true,
             sources: ['xtream'],
             options: { limit: 40, ...categoryPolicy },
+        },
+    },
+    {
+        operation: 'DB_SEARCH_CONTENT',
+        args: [playlistId, 'synthetic', ['movie']],
+        payload: {
+            playlistId,
+            searchTerm: 'synthetic',
+            types: ['movie'],
+            excludeHidden: false,
         },
     },
     {

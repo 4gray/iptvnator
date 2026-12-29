@@ -1817,7 +1817,7 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
-            "RAW_ID_UNAVAILABLE": "Synced selections require original provider category IDs. This local cache cannot verify them yet.",
+            "RAW_ID_UNAVAILABLE": "Refresh the source to verify the original category IDs. Sync requires a unique ID for each category.",
             "IMPORT_REVIEW_COUNTS": "Review: {{verified}} existing categories verified ({{enabled}} enabled), {{unavailable}} previous categories unavailable or changed, {{unverifiedCurrent}} current categories unverified.",
             "IMPORT_REVIEW_DETAIL": "Only verified enabled standalone categories will be imported. In those sections, unverified and new categories stay hidden until selected. {{linkedSections}} other linked sections use their existing verified cached choices. Existing server selections and profile overrides are kept.",
             "IMPORT_CONFIRM_VERIFIED": "Import verified choices",

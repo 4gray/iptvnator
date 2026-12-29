@@ -726,7 +726,22 @@ export class DatabaseService {
         if (typeof window.electron?.dbGetContentHead !== 'function') {
             return [];
         }
-        return await window.electron.dbGetContentHead(playlistId, type, limit);
+        const preview = () =>
+            window.electron.dbGetContentHead(playlistId, type, limit);
+        return this.readCategoryScoped(async (runtime, guard) => {
+            const selected = await runtime.linkedCategorySelection(
+                this.injector,
+                {
+                    sourceId: playlistId,
+                    provider: 'xtream',
+                    section: type,
+                }
+            );
+            guard();
+            // The preview IPC only understands legacy visibility. Wait for
+            // the scoped full read instead of flashing a deselected title.
+            return selected ? [] : preview();
+        }, preview);
     }
 
     /**
@@ -874,6 +889,9 @@ export class DatabaseService {
         );
     }
 
+    private readonly readCategoryMetas = () =>
+        this.playlistBackend.documentStore()?.dbGetAppPlaylistMetas?.();
+
     /**
      * Global search across all playlists
      */
@@ -888,10 +906,7 @@ export class DatabaseService {
             (runtime, guard) =>
                 runtime.globalSearchSelectedContent(
                     this.injector,
-                    () =>
-                        this.playlistBackend
-                            .documentStore()
-                            ?.dbGetAppPlaylistMetas?.(),
+                    this.readCategoryMetas,
                     searchTerm,
                     types,
                     excludeHidden,
@@ -922,10 +937,22 @@ export class DatabaseService {
         playlistType?: GlobalRecentlyAddedPlaylistType
     ): Promise<GlobalRecentlyAddedItem[]> {
         try {
-            const items = await window.electron.dbGetGlobalRecentlyAdded(
-                kind,
-                limit,
-                playlistType
+            const items = await this.readCategoryScoped(
+                (runtime, guard) =>
+                    runtime.getSelectedRecentlyAdded(
+                        this.injector,
+                        this.readCategoryMetas,
+                        kind,
+                        limit,
+                        playlistType,
+                        guard
+                    ),
+                () =>
+                    window.electron.dbGetGlobalRecentlyAdded(
+                        kind,
+                        limit,
+                        playlistType
+                    )
             );
             return items || [];
         } catch (error) {

@@ -1817,7 +1817,7 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
-            "RAW_ID_UNAVAILABLE": "Las selecciones sincronizadas requieren los ID de categoría originales del proveedor. Esta caché local todavía no puede verificarlos.",
+            "RAW_ID_UNAVAILABLE": "Actualiza la fuente para verificar los identificadores originales de las categorías. La sincronización requiere un identificador único por categoría.",
             "IMPORT_REVIEW_COUNTS": "Revisión: {{verified}} categorías existentes verificadas ({{enabled}} activadas), {{unavailable}} categorías anteriores no disponibles o modificadas, {{unverifiedCurrent}} categorías actuales sin verificar.",
             "IMPORT_REVIEW_DETAIL": "Solo se importarán las categorías independientes verificadas y activadas. En esas secciones, las categorías nuevas y sin verificar permanecerán ocultas hasta seleccionarlas. Las otras {{linkedSections}} secciones vinculadas usarán sus selecciones verificadas existentes en caché. Se conservarán las selecciones existentes del servidor y las excepciones de los perfiles.",
             "IMPORT_CONFIRM_VERIFIED": "Importar las selecciones verificadas",

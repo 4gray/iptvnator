@@ -1817,7 +1817,7 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
-            "RAW_ID_UNAVAILABLE": "Voor gesynchroniseerde selecties zijn de oorspronkelijke categorie-ID's van de aanbieder vereist. Deze lokale cache kan ze nog niet verifiëren.",
+            "RAW_ID_UNAVAILABLE": "Vernieuw de bron om de oorspronkelijke categorie-ID’s te controleren. Voor synchronisatie moet elke categorie een unieke ID hebben.",
             "IMPORT_REVIEW_COUNTS": "Controle: {{verified}} bestaande categorieën geverifieerd ({{enabled}} ingeschakeld), {{unavailable}} eerdere categorieën onbeschikbaar of gewijzigd, {{unverifiedCurrent}} huidige categorieën niet geverifieerd.",
             "IMPORT_REVIEW_DETAIL": "Alleen geverifieerde, ingeschakelde zelfstandige categorieën worden geïmporteerd. In die secties blijven niet-geverifieerde en nieuwe categorieën verborgen totdat je ze selecteert. De overige {{linkedSections}} gekoppelde secties gebruiken hun bestaande geverifieerde keuzes uit de cache. Bestaande serverselecties en profielafwijkingen blijven behouden.",
             "IMPORT_CONFIRM_VERIFIED": "Geverifieerde keuzes importeren",
