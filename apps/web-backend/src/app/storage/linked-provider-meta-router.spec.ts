@@ -1,8 +1,4 @@
 import express from 'express';
-import { createServer } from 'node:http';
-import { once } from 'node:events';
-import type { AddressInfo } from 'node:net';
-import { closeGracefully } from '../graceful-shutdown';
 import { DevicePairingStore } from './device-pairing-store';
 import { createWebBackendApp } from '../web-backend-app';
 import {
@@ -352,6 +348,17 @@ describe('linked provider metadata: narrow authenticated series resume route', (
                             })
                         ).status
                     ).toBe(403);
+                    const stale = await fetch(url + vod, {
+                        headers: {
+                            ...base,
+                            'X-IPTVnator-Device-Key': key,
+                            'X-IPTVnator-Instance-Id': 'previous-instance',
+                        },
+                    });
+                    expect(stale.status).toBe(409);
+                    expect(await stale.json()).toMatchObject({
+                        code: 'instance_changed',
+                    });
                     expect(count).toBe(0);
                     const pending = fetch(url + vod, {
                         headers: { ...base, 'X-IPTVnator-Device-Key': key },
@@ -384,7 +391,7 @@ describe('linked provider metadata: narrow authenticated series resume route', (
                 });
             })
     );
-    it('compares identity-prefetch plus fused metadata against the fenced single route with 100ms per-hop delay', () =>
+    it('checks public identity and fetches each detail with one authenticated metadata request', () =>
         withTempStorage(async (storage) => {
             storage.playlists.upsert(source, { keepPayload: false });
             const transport = new StubHttpClient();
@@ -396,61 +403,71 @@ describe('linked provider metadata: narrow authenticated series resume route', (
                 resolveHostname: resolvePublicHost,
                 accessToken: 'synthetic-token',
             });
-            const app = express().use('/api', api);
-            let requests = 0;
-            const server = createServer((req, res) => {
-                requests++;
-                setTimeout(() => app(req, res), 100);
-            }).listen(0, '127.0.0.1');
-            await once(server, 'listening');
-            const backend =
-                'http://127.0.0.1:' +
-                (server.address() as AddressInfo).port +
-                '/api';
-            try {
-                const instance = storage.database.instanceId,
-                    tag = storage.revisions.etag('synthetic');
-                const started = performance.now();
-                const identity = await fetch(backend + '/v1/instance');
+            const requests: string[] = [];
+            const app = express()
+                .use((req, _res, next) => {
+                    requests.push(req.originalUrl);
+                    next();
+                })
+                .use(api);
+            await withServer(app, async (url) => {
+                const instance = storage.database.instanceId;
+                const tag = storage.revisions.etag('synthetic');
+                const identity = await fetch(url + '/v1/instance');
                 expect(identity.status).toBe(200);
                 expect((await identity.json()).instanceId).toBe(instance);
-                const old = await fetch(backend + path, {
-                    headers: headers(instance, tag),
-                });
-                expect(old.status).toBe(200);
-                await old.arrayBuffer();
-                const oldMs = performance.now() - started,
-                    oldRequests = requests;
-                expect(oldRequests).toBe(2);
-                requests = 0;
-                const next = performance.now();
-                const result = await fetch(backend + path, {
-                    headers: headers(instance, tag),
-                });
-                await result.arrayBuffer();
-                const newMs = performance.now() - next;
-                expect(result.status).toBe(200);
-                expect(requests).toBe(1);
-                expect(oldMs - newMs).toBeGreaterThan(50);
+                const read = async () => {
+                    const result = await fetch(url + path, {
+                        headers: headers(instance, tag),
+                    });
+                    expect(result.status).toBe(200);
+                    return result.json();
+                };
+                const first = await read();
+                expect(requests).toEqual(['/v1/instance', path]);
+                requests.length = 0;
+                expect(await read()).toEqual(first);
+                expect(requests).toEqual([path]);
                 expect(transport.requests).toHaveLength(2);
-                console.log(
-                    'Controlled 100ms per-hop loopback fixture: identity-prefetch plus fenced metadata ' +
-                        oldRequests +
-                        ' requests ' +
-                        Math.round(oldMs) +
-                        'ms; fused ' +
-                        requests +
-                        ' request ' +
-                        Math.round(newMs) +
-                        'ms'
-                );
-            } finally {
-                await closeGracefully(server);
-            }
+            });
         }));
 });
 
 describe('linked provider metadata route boundary', () => {
+    it('rejects invalid stored provider URLs before contacting the provider', () =>
+        withTempStorage(async (storage) => {
+            const transport = new StubHttpClient();
+            const app = createWebBackendApp({
+                storage,
+                httpClient: transport,
+                resolveHostname: resolvePublicHost,
+                accessToken: 'synthetic-token',
+            });
+            await withServer(app, async (url) => {
+                for (const serverUrl of [
+                    'invalid',
+                    'ftp://provider.invalid',
+                    'https://fixture@provider.invalid',
+                ]) {
+                    storage.playlists.upsert(
+                        { ...source, serverUrl },
+                        { keepPayload: false }
+                    );
+                    const result = await fetch(url + path, {
+                        headers: headers(
+                            storage.database.instanceId,
+                            storage.revisions.etag(source._id)
+                        ),
+                    });
+                    expect(result.status).toBe(400);
+                    expect(await result.json()).toMatchObject({
+                        code: 'unsupported_catalogue',
+                    });
+                }
+                expect(transport.requests).toHaveLength(0);
+            });
+        }));
+
     it('retains only an exact requested direct-only movie signed playback address, without exposing account credentials or other signed metadata', () =>
         withTempStorage(async (storage) => {
             storage.playlists.upsert(source, { keepPayload: false });
@@ -466,6 +483,8 @@ describe('linked provider metadata route boundary', () => {
             });
             for (const value of [
                 reply(direct),
+                { stream_id: '42', direct_source: direct },
+                { stream_id: '43', direct_source: direct },
                 reply(direct, 43),
                 reply(
                     'https://media.invalid/synthetic%2Dsecret/movie?token=fixture'
@@ -503,7 +522,12 @@ describe('linked provider metadata route boundary', () => {
                         info: {},
                     },
                 });
-                for (let i = 0; i < 6; i++) {
+                const flat = await fetch(url + vod, { headers: h });
+                expect(await flat.json()).toEqual({
+                    action: 'get_vod_info',
+                    payload: { stream_id: '42', direct_source: direct },
+                });
+                for (let i = 0; i < 7; i++) {
                     const rejected = await fetch(url + vod, { headers: h });
                     expect(rejected.status).toBe(200);
                     const text = await rejected.text();
@@ -513,7 +537,7 @@ describe('linked provider metadata route boundary', () => {
                 }
                 const series = await fetch(url + path, { headers: h });
                 expect(await series.text()).not.toContain('direct_source');
-                expect(transport.requests).toHaveLength(8);
+                expect(transport.requests).toHaveLength(10);
                 expect(
                     transport.requests.every(
                         (request) =>
@@ -533,6 +557,7 @@ describe('linked provider metadata route boundary', () => {
             const fetchMeta = jest.fn().mockResolvedValue({
                 count: 1,
                 raw: source.password,
+                padded: '  https://art.invalid/cover?token=fixture  ',
                 good: 'https://art.invalid/image.png?size=small',
                 userInfo: 'https://user:secret@art.invalid/image.png',
                 query: 'https://art.invalid/image.png?token=secret',

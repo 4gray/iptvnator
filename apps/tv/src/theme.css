@@ -1703,8 +1703,7 @@ main.live-page {
     margin-bottom: 24px;
 }
 
-/* Use a block wrapper and custom search affordance on old TV WebKit, rather
- * than relying on native search-field decoration or nested flex sizing. */
+/* Older TV WebKit needs a block wrapper and an explicit search icon. */
 label.tv-search-field {
     display: block;
     position: relative;
@@ -1727,15 +1726,4 @@ label.tv-search-field {
 }
 .tv-search-field input:focus + .tv-search-icon {
     color: var(--tv-on-focus);
-}
-.catalogue-page .catalog-filters label.catalog-search {
-    flex: 0 1 33%;
-    width: 33%;
-    min-width: 180px;
-}
-@media (max-width: 900px) {
-    .catalogue-page .catalog-filters label.catalog-search {
-        min-width: 0;
-        flex: 0 0 calc(50% - 6px);
-    }
 }

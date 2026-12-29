@@ -5,6 +5,7 @@ import {
     EPG_CACHE_SCHEMA,
     EPG_CACHE_SOURCE_INDEXES,
 } from '@iptvnator/shared/database/epg-cache';
+import { EpgImportStaging } from './epg-import-staging';
 import {
     clearAllEpgData,
     clearEpgSource,
@@ -68,6 +69,52 @@ describe('shared XMLTV import with a caller-owned SQLite connection', () => {
             .pluck()
             .all();
     }
+
+    it.each(['0', '1'])(
+        'bounds staged batches without extra progress events (fast import disabled=%s)',
+        async (disabled) => {
+            process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] = disabled;
+            const insert = jest.spyOn(
+                EpgImportStaging.prototype,
+                'insertPrograms'
+            );
+            const progress: number[] = [];
+            const guide = '<tv>' + channel + programme.repeat(1500) + '</tv>';
+            const stats = await run({
+                openSource: async () => Readable.from([guide]),
+                onProgress: ({ totalPrograms }) => progress.push(totalPrograms),
+            });
+
+            expect(insert.mock.calls.map(([rows]) => rows.length)).toEqual(
+                disabled === '1' ? [1000, 500] : [500, 500, 500]
+            );
+            expect(progress).toEqual([0, 1000, 1500]);
+            expect(stats.totalPrograms).toBe(1);
+            expect(titles()).toEqual(['Night']);
+        }
+    );
+
+    it('keeps the live guide on malformed XML after early staging', async () => {
+        db.prepare(
+            "INSERT INTO epg_channels(id, display_name, source_url) VALUES ('station', 'Local', ?)"
+        ).run(url);
+        db.prepare(
+            `INSERT INTO epg_programs(channel_id, start, stop, title, source_url)
+             VALUES ('station', '2099-01-01T00:00:00.000Z', '', 'Night', ?)`
+        ).run(url);
+        const next = programme.replace('Night', 'Day &amp; Evening');
+        const broken = '<tv>' + channel + next.repeat(501) + '<unexpected>';
+        await expect(
+            run({ openSource: async () => Readable.from([broken]) })
+        ).rejects.toThrow('unclosed tag: unexpected');
+        expect(
+            db
+                .prepare('SELECT title FROM temp.epg_import_programmes')
+                .pluck()
+                .all()
+        ).toEqual(['Day & Evening']);
+        expect(titles()).toEqual(['Night']);
+    });
 
     it('parses split UTF-8, mixed CDATA and ordinary text, and waits to publish deduplicated rows', async () => {
         const input = Buffer.from(
