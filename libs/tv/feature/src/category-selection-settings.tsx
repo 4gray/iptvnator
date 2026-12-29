@@ -3,7 +3,8 @@ import {
     useSelectionDraft,
 } from './category-selection-editor-state';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { Category, Kind, ProviderClient } from '@iptvnator/tv/util';
+import type { Kind, ProviderClient } from '@iptvnator/tv/util';
+import { CategoryRows } from './category-selection-rows';
 import type { TvCategorySelection } from './use-category-selection';
 
 const PAGE = 25;
@@ -326,53 +327,6 @@ function DefaultButtons({
             >
                 Select all categories
             </button>
-        </div>
-    );
-}
-function CategoryRows({
-    rows,
-    draft,
-    shared,
-    disabled,
-}: {
-    rows: Category[];
-    draft: Draft;
-    shared: boolean;
-    disabled: boolean;
-}) {
-    return (
-        <div>
-            {rows.map((row) => (
-                <div class="category-choice-row" key={row.id}>
-                    <button
-                        data-focus={'category-selection:' + row.id}
-                        aria-pressed={draft.effective(row.id)}
-                        disabled={disabled}
-                        onClick={() =>
-                            draft.choose(row.id, !draft.effective(row.id))
-                        }
-                    >
-                        <span
-                            class="category-choice-check"
-                            aria-hidden="true"
-                            data-checked={
-                                draft.effective(row.id) ? 'true' : 'false'
-                            }
-                        />
-                        <span class="category-name">{row.name}</span>
-                    </button>
-                    {!shared && (
-                        <button
-                            disabled={disabled}
-                            onClick={() => draft.choose(row.id, null)}
-                            data-focus={'categories:inherit:' + row.id}
-                            aria-label={'Reset ' + row.name}
-                        >
-                            Inherit
-                        </button>
-                    )}
-                </div>
-            ))}
         </div>
     );
 }

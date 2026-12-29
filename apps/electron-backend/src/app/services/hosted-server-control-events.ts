@@ -15,6 +15,7 @@ import {
 } from './hosted-mode-config';
 import { resetHostedConnectionFiles } from './hosted-server-files';
 import { forgetHostedCloudflareCredential } from './hosted-cloudflare.service';
+import { getHostedServerAccessCode } from './hosted-server-session';
 import {
     HOSTED_SERVER_ENABLED,
     HOSTED_SERVER_MODE,
@@ -126,4 +127,10 @@ export function registerHostedServerControl(
             throw new Error('Invalid hosted server command');
         }
     );
+    handleBridgeInvoke(ipcMain, 'hostedServerAccessCode', (event) => {
+        checkSender(event);
+        if (lifecycle.state().state !== 'running' || lifecycle.state().mode)
+            throw new Error('Server access code is unavailable');
+        return getHostedServerAccessCode();
+    });
 }

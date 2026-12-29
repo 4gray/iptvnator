@@ -93,6 +93,12 @@ test('TV editor explicit shared default save and profile reset inherit; cancel n
     const reset = root.querySelector<HTMLButtonElement>(
         '[aria-label="Reset Other"]'
     )!;
+    assert.equal(reset.dataset['focus'], 'categories:inherit:2');
+    assert.equal(
+        root.querySelector('[data-focus="category-selection:2"] .category-name')
+            ?.textContent,
+        'Other'
+    );
     await act(() => reset.click());
     await flush();
     await click('Save selections (1)');
@@ -326,9 +332,7 @@ test('opening the TV dropdown refreshes exact preselection, and newer remote rev
     );
     await act(() =>
         root
-            .querySelector<HTMLButtonElement>(
-                '[data-focus="categories:open"]'
-            )!
+            .querySelector<HTMLButtonElement>('[data-focus="categories:open"]')!
             .click()
     );
     await flush();
