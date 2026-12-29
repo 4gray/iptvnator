@@ -131,7 +131,10 @@ package-manager `lib/**` and `usr/lib/**` runtime trees onto that same payload
 root, so the post-target verifier excludes exactly those two target-provided
 trees while continuing to scan every other directory recursively. Electron
 libraries are still required to be regular files and free of libmpv linkage;
-Snap runtime symlinks are outside that ownership boundary.
+Snap runtime symlinks are outside that ownership boundary. The static AppImage
+toolset adds its libraries and their SONAME links to `usr/lib`. That directory
+stays in the scan: a link is accepted only when it points to a regular shared
+library in the same directory, which is then inspected itself.
 
 ARM Linux packages remain marker-only. They never borrow x64 native artifacts,
 even when build environment variables claim a matching staged architecture.
