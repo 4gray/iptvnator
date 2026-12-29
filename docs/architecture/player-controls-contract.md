@@ -2049,6 +2049,20 @@ silently re-clamp on the other.
 
 Per-engine implementations:
 
+- **Video.js and HTML5, indexed Matroska text.** Opening the shared settings
+  panel calls the optional `discoverSubtitleTracks()` command. For finite
+  HTTP(S) MKV sources without existing subtitles, `MatroskaSubtitles` lazily
+  reads the SeekHead, Tracks, Info and Cues sections with bounded byte ranges.
+  Playback startup needs no probe. Only enabled, uncompressed `S_TEXT/UTF8`
+  tracks with indexed BlockGroups and CueRelativePosition are supported.
+  Servers must return readable HTTP 206 responses (including CORS in a PWA).
+  Unsupported sources keep the regular track menu and playback.
+  The first flagged default can start on discovery when Show captions is on.
+  Selecting a track loads text around the playback position, including after
+  seeks. The existing controls own selection and Off. HTML5 uses removable
+  track elements and Video.js uses its remote text tracks so its emulated
+  track list also receives the cues. A source change aborts pending requests
+  and removes the tracks. See `web-mkv-subtitles.e2e.ts` for both engines.
 - **HTML5 + ArtPlayer (shared-controls mode, neutral source bridge).** The
   picker is a renderer-side DOM file input (`.srt`/`.vtt` only; works in the
   PWA and Electron alike, and no filesystem path ever enters the app). File
