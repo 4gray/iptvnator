@@ -432,7 +432,7 @@ describe('hosted device settings', () => {
         const pending = component.pair();
         fixture.componentRef.setInput(
             'deviceEndpoint',
-            'http://192.168.40.6:4334'
+            'http://alternate.example.test:4334'
         );
         fixture.detectChanges();
         finish({ url: inviteUrl, expiresAt: '2030-01-01T12:05:00.000Z' });

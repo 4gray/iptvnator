@@ -904,6 +904,22 @@ another account's data. A disconnected request does not cancel a shared build;
 it has a bounded deadline and other requests can still use its index. The TV
 client's opt-in browsing mode is separate from this backend API.
 
+With authenticated server storage, `xtream-linked-provider-meta-v1` adds
+`GET /v1/playlists/:id/provider-meta`. Callers supply the instance header,
+an exact source ETag in `If-Match` and an allowed Xtream action. Movie and
+series details and short guides take one positive numeric `mediaId`.
+The guide limit is 12. Category actions take no ID. The server resolves the
+stored account, checks authorization and source revision again after the
+provider responds, and limits the JSON reply to 16 MiB. It filters credential
+fields and signed metadata URLs. A signed direct playback address is allowed
+only on the requested movie record with a matching stream ID.
+
+The separate `xtream-catalogue-fenced-v1` capability indicates that the
+catalogue endpoint rechecks device access and source revision after indexing
+and before releasing a page. An Access deployment with enrolled devices
+requires an active device at both checks. The legacy Access listener still
+supports verified browser requests without a device token.
+
 ## Server Storage Mode
 
 The sections below describe the legacy whole-document PWA integration and its
