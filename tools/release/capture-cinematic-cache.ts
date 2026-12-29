@@ -6,6 +6,11 @@ import {
     XTREAM_FIXTURE_CREDENTIALS,
     XTREAM_MOCK_ORIGIN,
 } from './capture-fixtures';
+import {
+    clickHrefSuffix,
+    goHome,
+    requirePlaylistId,
+} from './capture-navigation-helpers';
 
 export const SYNTHETIC_METADATA_KEY = 'iptvnator-synthetic-offline-fixture';
 
@@ -31,7 +36,18 @@ interface ProviderInfo {
     releasedate?: string;
     releaseDate?: string;
     duration_secs?: number;
+    backdrop_path?: string[];
 }
+export interface MarketingTitle {
+    mediaType: 'movie' | 'tv';
+    id: number;
+    details: ProviderDetails;
+}
+
+interface DiscoveryPage {
+    results: Array<{ id: number; title: string; poster_path: string }>;
+}
+
 interface ProviderDetails {
     info: ProviderInfo;
     seasons?: Array<{
@@ -50,6 +66,16 @@ interface ProviderDetails {
     >;
 }
 
+async function localJson<T>(url: URL): Promise<T> {
+    const response = await fetch(url, {
+        signal: AbortSignal.timeout(10_000),
+        redirect: 'error',
+    });
+    if (!response.ok)
+        throw new Error(`Synthetic catalog request failed: ${url.pathname}`);
+    return response.json() as Promise<T>;
+}
+
 async function providerJson<T>(
     action: string,
     params: Record<string, string> = {}
@@ -60,21 +86,21 @@ async function providerJson<T>(
         action,
         ...params,
     }).toString();
-    const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-    if (!response.ok)
-        throw new Error(`Synthetic provider action failed: ${action}`);
-    return response.json() as Promise<T>;
+    return localJson<T>(url);
 }
 
-/** Image paths stay null: provider-owned local artwork remains authoritative. */
+/** Detail images stay null. Only the two discovery lists need metadata posters. */
 export function cinematicCacheRows(
     mediaType: 'movie' | 'tv',
     id: number,
-    details: ProviderDetails
+    details: ProviderDetails,
+    recommendations: DiscoveryPage = { results: [] }
 ): TmdbCacheEntry[] {
     const info = details.info;
     const date = info.releasedate ?? info.releaseDate ?? '';
     const year = Number(date.slice(0, 4));
+    // The title matcher sends "A & B" to search as "A B".
+    const query = info.name.replace(/\s*&\s*/g, ' ').trim();
     const payload = {
         id,
         title: info.name,
@@ -95,7 +121,7 @@ export function cinematicCacheRows(
         backdrop_path: null,
         credits: { cast: [], crew: [] },
         videos: { results: [] },
-        recommendations: { results: [] },
+        recommendations,
         ...(mediaType === 'movie'
             ? { release_dates: { results: [] } }
             : { content_ratings: { results: [] } }),
@@ -114,7 +140,7 @@ export function cinematicCacheRows(
     return [
         row(buildDetailsLookupKey(id), payload),
         ...[null, year].map((value) =>
-            row(buildSearchLookupKey(info.name, value), null)
+            row(buildSearchLookupKey(query, value), null)
         ),
         ...(details.seasons ?? []).map((season) =>
             row(`id:${id}|season:${season.season_number}`, {
@@ -138,8 +164,8 @@ export function cinematicCacheRows(
     ];
 }
 
-export async function seedCinematicMetadata(page: Page): Promise<void> {
-    const rows: TmdbCacheEntry[] = [];
+export async function loadMarketingCatalog(): Promise<MarketingTitle[]> {
+    const titles: MarketingTitle[] = [];
     for (const type of ['movie', 'tv'] as const) {
         const catalog = await providerJson<CatalogItem[]>(
             type === 'movie' ? 'get_vod_streams' : 'get_series'
@@ -153,9 +179,86 @@ export async function seedCinematicMetadata(page: Page): Promise<void> {
                     ? { vod_id: String(id) }
                     : { series_id: String(id) }
             );
-            rows.push(...cinematicCacheRows(type, id, details));
+            titles.push({ mediaType: type, id, details });
         }
     }
+    return titles;
+}
+
+/** Match only catalog posters. Unknown names, foreign URLs and query strings fail closed. */
+export function discoveryPage(
+    page: DiscoveryPage,
+    catalog: readonly MarketingTitle[]
+): DiscoveryPage {
+    const results = page.results.map((entry) => {
+        if (
+            !catalog.some(
+                ({ id, details }) =>
+                    id === entry.id && details.info.name === entry.title
+            ) ||
+            !/^\/poster\/[a-z0-9-]+\.svg$/.test(entry.poster_path)
+        )
+            throw new Error('Unrecognized synthetic discovery poster');
+        return {
+            ...entry,
+            poster_path: `/iptvnator-fixture${entry.poster_path}`,
+        };
+    });
+    return { results };
+}
+
+export async function seedCinematicMetadata(
+    page: Page,
+    catalog: readonly MarketingTitle[]
+): Promise<void> {
+    const rows: TmdbCacheEntry[] = [];
+    for (const { id, mediaType, details } of catalog) {
+        const metadata = await localJson<{ recommendations: DiscoveryPage }>(
+            new URL(`/tmdb/3/${mediaType}/${id}`, XTREAM_MOCK_ORIGIN)
+        );
+        rows.push(
+            ...cinematicCacheRows(
+                mediaType,
+                id,
+                details,
+                discoveryPage(metadata.recommendations, catalog)
+            )
+        );
+    }
+    for (const mediaType of ['movie', 'tv'] as const) {
+        const trending = await localJson<DiscoveryPage>(
+            new URL(`/tmdb/3/trending/${mediaType}/week`, XTREAM_MOCK_ORIGIN)
+        );
+        rows.push({
+            mediaType,
+            lookupKey: 'trending:week',
+            language: 'en-US',
+            tmdbId: null,
+            payload: JSON.stringify(discoveryPage(trending, catalog).results),
+        });
+    }
+    // The real rail builds absolute CDN URLs. Substitute only fixture-marked
+    // poster bindings before Chromium sees a URL. G3 and G4 remain unchanged:
+    // every actual request and every image in the DOM must still be local.
+    await page.addInitScript((origin) => {
+        const prototype = HTMLImageElement.prototype;
+        const descriptor = Object.getOwnPropertyDescriptor(prototype, 'src');
+        const assign = descriptor?.set;
+        if (!assign) throw new Error('Image source setter unavailable');
+        Object.defineProperty(prototype, 'src', {
+            ...descriptor,
+            set(value: string) {
+                const match =
+                    /^https:\/\/image\.tmdb\.org\/t\/p\/w500\/iptvnator-fixture(\/poster\/[a-z0-9-]+\.svg)$/.exec(
+                        value
+                    );
+                assign.call(
+                    this,
+                    match ? origin + '/assets/marketing' + match[1] : value
+                );
+            },
+        });
+    }, XTREAM_MOCK_ORIGIN);
     await page.evaluate(async (entries) => {
         if (!window.electron?.dbSetTmdbMetadata)
             throw new Error('Metadata cache bridge unavailable');
@@ -183,8 +286,8 @@ export async function seedCinematicMetadata(page: Page): Promise<void> {
                             tmdb: { enabled: true, apiKey: key },
                             dashboardRails: {
                                 ...get.result?.dashboardRails,
-                                tmdbTrending: false,
-                                tmdbRecommendations: false,
+                                tmdbTrending: true,
+                                tmdbRecommendations: true,
                             },
                         },
                         'settings'
@@ -204,4 +307,18 @@ export async function seedCinematicMetadata(page: Page): Promise<void> {
         pathToFileURL(path.resolve('dist/apps/web/index.html')).href
     );
     await page.waitForSelector('app-workspace-shell-rail', { timeout: 30_000 });
+
+    // The last imported source is M3U. Activate the catalog once so even the
+    // first visit to global Favorites can match similar titles in this source.
+    await goHome(page);
+    await clickHrefSuffix(
+        page,
+        `/workspace/xtreams/${requirePlaylistId('xtreams')}/vod`
+    );
+    await page
+        .locator('app-workspace-context-panel .category-item')
+        .filter({ hasText: 'Action & Mystery' })
+        .first()
+        .click();
+    await page.locator('.category-content-layout mat-card').first().waitFor();
 }

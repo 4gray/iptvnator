@@ -210,3 +210,40 @@
 .settings-workspace details[open] > summary::before {
     transform: rotate(90deg);
 }
+
+.category-editor p {
+    margin: var(--tv-space-2) 0;
+}
+.category-editor label {
+    margin: var(--tv-space-2) 0;
+}
+.category-editor button {
+    margin: 0 var(--tv-space-2) var(--tv-space-1) 0;
+    padding: var(--tv-space-1) var(--tv-space-3);
+}
+.category-choice {
+    display: flex;
+}
+.category-choice button:first-child {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+}
+.category-choice button:last-child {
+    margin-right: 0;
+}
+.category-state {
+    flex-shrink: 0;
+    min-width: 7em;
+    color: var(--tv-muted);
+}
+.category-choice [aria-pressed='true']:not(:focus) .category-state {
+    color: var(--tv-accent);
+}
+.category-name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}

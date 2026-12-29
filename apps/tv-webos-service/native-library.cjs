@@ -79,6 +79,7 @@ function categoryPatch(input,values) {
     if(!exactKeys(body,keys)||typeof body.sourceIncarnation!=='string'||!body.sourceIncarnation||
         body.sourceIncarnation!==body.sourceIncarnation.trim()||body.sourceIncarnation.length>1024||
         /[\x00-\x1f\x7f]/.test(body.sourceIncarnation)||!Array.isArray(body.changes)||body.changes.length>10000||
+        (!body.changes.length&&!Object.prototype.hasOwnProperty.call(body,'defaultEnabled'))||
         (Object.prototype.hasOwnProperty.call(body,'defaultEnabled')&&(values.scope!=='shared'||typeof body.defaultEnabled!=='boolean')))invalid();
     var seen=Object.create(null);
     body.changes.forEach(function(change){
@@ -146,7 +147,7 @@ function decodeOperation(input, address) {
     if(parts.length>2||parts.length===2&&!parts[1]) invalid();
     var path=parts[0], rawQuery=parts[1], match, values, body=input.body;
     if(input.requireCatalogueFence!==undefined&&(input.requireCatalogueFence!==true||method!=='GET'||!/^\/v1\/playlists\/[^/]+\/catalog$/.test(path)))invalid();
-    var headers={Accept:'application/json'}, timeout=15000;
+    var headers={Accept:'application/json'}, timeout=15000, categoryCapability;
     var target=libraryBackend(input.backend,address);
     var access=input.deviceKey!==undefined;
     if(access&&(target.protocol!=='https:'||typeof input.deviceKey!=='string'||!(/^[A-Za-z0-9_-]{43}$/).test(input.deviceKey)||typeof input.token!=='string'))invalid();
@@ -209,6 +210,7 @@ function decodeOperation(input, address) {
             syncMutation(input,'activity',path==='/v1/activity/read');
         } else if((method==='GET'||method==='PATCH')&&(match=/^\/v1\/playlists\/([^/]+)\/category-selection$/.exec(path))) {
             segment(match[1]);
+            categoryCapability='category-selection-v1';
             values=query(rawQuery,['section','scope']);
             if(!headers.Authorization||!scope(values.scope)||['live','movie','series','radio'].indexOf(values.section)<0)invalid();
             path+=canonicalQuery(values);
@@ -228,6 +230,7 @@ function decodeOperation(input, address) {
             segment(match[1]);
             if(typeof input.ifMatch!=='string'||!/^"[\x21\x23-\x7e]{1,510}"$/.test(input.ifMatch)) invalid();
             values=validateCatalogue(rawQuery);
+            if(values.scope!==undefined)categoryCapability='category-selection-catalogue-v1';
             path+=canonicalQuery(values);
             headers['If-Match']=input.ifMatch;
             timeout=310000;
@@ -242,7 +245,8 @@ function decodeOperation(input, address) {
         }
     }
     return {target:target,access:access,path:path,method:method,headers:headers,
-        body:body,publicRequest:publicRequest,timeout:timeout,requireCatalogueFence:input.requireCatalogueFence===true};
+        body:body,publicRequest:publicRequest,timeout:timeout,categoryCapability:categoryCapability,
+        requireCatalogueFence:input.requireCatalogueFence===true};
 }
 function validIdentity(text, expected) {
     try {
@@ -322,6 +326,8 @@ function registerNativeLibrary(service, appId, transport, lookup) {
                 return answer(new Error('Server provider metadata capability changed.'));
             if(/^\/v1\/profiles(?:\/|$)/.test(op.path)&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('profiles-v1')<0))
                 return answer(new Error('Server profiles are no longer available.'));
+            if(op.categoryCapability&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf(op.categoryCapability)<0))
+                return answer(new Error('Server category selection is no longer available.'));
             if(op.requireCatalogueFence&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('xtream-catalogue-fenced-v1')<0))
                 return answer(new Error('Server catalogue fence unavailable.'));
             if(identity.auth==='token'&&!op.headers.Authorization)return answer(new Error('Library access token required.'));

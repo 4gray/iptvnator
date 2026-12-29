@@ -2,7 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
-import { createProvider, ProviderTransport } from '@iptvnator/tv/data-access';
+import {
+    createProvider,
+    findFilmographyTitle,
+    ProviderTransport,
+} from '@iptvnator/tv/data-access';
 import { useCatalog } from '@iptvnator/tv/feature';
 import type {
     CategoryProjection,
@@ -331,6 +335,42 @@ test('Stalker restrictive preference never returns raw unfiltered provider page'
         assert.equal(transport.calls, 0);
         const legacy = await client.catalog('movie', '', 0, '', signal);
         assert.equal(legacy.total, 1);
+    } finally {
+        client.dispose();
+    }
+});
+
+test('filmography respects active profile categories across paged Xtream matches', async () => {
+    const title = 'Synthetic duplicate';
+    const { client } = provider(
+        undefined,
+        rows.map((row) => ({ ...row, name: title }))
+    );
+    const credit = {
+        tmdbId: 701,
+        title,
+        mediaType: 'movie' as const,
+        year: null,
+        posterUrl: null,
+        character: null,
+        crewJob: null,
+    };
+    try {
+        const result = await findFilmographyTitle(
+            client,
+            'xtream',
+            credit,
+            signal,
+            {
+                movie: {
+                    ...choose('"profile"', '2'),
+                    scope: 'profile:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                },
+            }
+        );
+        assert.equal(result.status, 'choices');
+        assert.equal(result.items.length, 75);
+        assert.ok(result.items.every((item) => item.category === '2'));
     } finally {
         client.dispose();
     }
