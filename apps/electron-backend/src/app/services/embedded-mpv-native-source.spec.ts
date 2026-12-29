@@ -443,19 +443,21 @@ describe('Embedded MPV native source recording invariants', () => {
         expect(commandReplyCase).not.toContain('SessionStatus::Error');
     });
 
-    it('populates the Linux audio track menu from scalar track-list sub-properties', () => {
+    it('populates Linux audio and subtitle menus in one scalar track-list walk', () => {
         expect(widCommonSource).toContain(
             'queryLinuxMpvInteger(socketPath, "track-list/count")'
         );
         expect(widCommonSource).toContain(
             '"track-list/" + std::to_string(index) + "/"'
         );
-        expect(widCommonSource).toContain('queryLinuxMpvAudioTracks');
+        expect(widCommonSource).toContain('queryLinuxMpvTracks');
         expect(widCommonSource).toContain(
             'queryLinuxMpvInteger(socketPath, "aid")'
         );
-        // Full track walks only happen when the track count changes; the
-        // per-tick cost stays at two extra scalar queries.
+        expect(widCommonSource).toContain(
+            'queryLinuxMpvInteger(socketPath, "sid")'
+        );
+        // Full track walks only happen when the track count changes.
         expect(widCommonSource).toContain(
             'if (trackCount && *trackCount != cachedTrackCount) {'
         );
