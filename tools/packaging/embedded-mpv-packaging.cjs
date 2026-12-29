@@ -1330,6 +1330,31 @@ function dependencyFileName(dependencyName) {
     return dependencyName.replaceAll('\\', '/').split('/').at(-1) ?? '';
 }
 
+const linuxSharedLibraryPattern = /\.so(?:\.\d+)*$/;
+
+// electron-builder's static AppImage toolset adds SONAME links next to its
+// libraries in usr/lib. Skipping such a link loses no coverage only when its
+// target is a regular library that the same scan inspects.
+function isAppImageLibraryAlias(entryPath, appImageLibraryRoot) {
+    if (path.dirname(path.resolve(entryPath)) !== appImageLibraryRoot) {
+        return false;
+    }
+    const target = fs.readlinkSync(entryPath);
+    if (
+        path.basename(target) !== target ||
+        !linuxSharedLibraryPattern.test(target)
+    ) {
+        return false;
+    }
+    return (
+        fs
+            .lstatSync(path.join(appImageLibraryRoot, target), {
+                throwIfNoEntry: false,
+            })
+            ?.isFile() === true
+    );
+}
+
 function listElectronShippedLinuxLibraries(resourceDir, options = {}) {
     const appDir = path.dirname(resourceDir);
     const normalizedResourceDir = path.resolve(resourceDir);
@@ -1342,6 +1367,10 @@ function listElectronShippedLinuxLibraries(resourceDir, options = {}) {
                   ].map((directoryPath) => path.resolve(directoryPath))
               )
             : new Set();
+    const appImageLibraryRoot =
+        options.artifactFormat === 'appimage'
+            ? path.resolve(appDir, 'usr', 'lib')
+            : null;
     const libraries = [];
 
     function visit(directoryPath) {
@@ -1361,8 +1390,15 @@ function listElectronShippedLinuxLibraries(resourceDir, options = {}) {
             }
             if (
                 (entry.isFile() || entry.isSymbolicLink()) &&
-                /\.so(?:\.\d+)*$/.test(entry.name)
+                linuxSharedLibraryPattern.test(entry.name)
             ) {
+                if (
+                    appImageLibraryRoot &&
+                    entry.isSymbolicLink() &&
+                    isAppImageLibraryAlias(entryPath, appImageLibraryRoot)
+                ) {
+                    continue;
+                }
                 libraries.push(entryPath);
             }
         }
@@ -1372,7 +1408,8 @@ function listElectronShippedLinuxLibraries(resourceDir, options = {}) {
     // recurse to catch future nested Electron libraries. An extracted Snap
     // overlays package-manager lib/ and usr/lib/ trees onto that same root;
     // exclude exactly those target-provided roots while scanning everything
-    // else recursively.
+    // else recursively. An AppImage keeps its usr/lib in scope; only SONAME
+    // links to a library in that same directory are skipped.
     visit(appDir);
     return libraries.sort();
 }
