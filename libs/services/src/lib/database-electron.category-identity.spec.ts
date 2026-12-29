@@ -1,4 +1,5 @@
 import { Injector, runInInjectionContext } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 import { DatabaseService } from './database-electron.service';
 import { PlaylistStorageBackend } from './playlist-storage-backend';
@@ -80,7 +81,7 @@ describe('cached Xtream synchronized selection identity fence', () => {
             writable: true,
             value: calls,
         });
-        const injector = Injector.create({
+        TestBed.configureTestingModule({
             providers: [
                 {
                     provide: PlaylistStorageBackend,
@@ -93,7 +94,10 @@ describe('cached Xtream synchronized selection identity fence', () => {
                 { provide: CategorySelectionService, useValue: client },
             ],
         });
-        service = runInInjectionContext(injector, () => new DatabaseService());
+        service = runInInjectionContext(
+            TestBed.inject(Injector),
+            () => new DatabaseService()
+        );
     });
     afterEach(() =>
         Object.defineProperty(window, 'electron', {

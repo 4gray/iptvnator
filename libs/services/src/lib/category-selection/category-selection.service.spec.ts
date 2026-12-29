@@ -357,7 +357,8 @@ describe('linked category selection', () => {
     });
 
     it('reactively retires owner stamps upon verification revocation and profile changes', () => {
-        const stamp = computed(categoryHeadOwnerStamp);
+        const injector = TestBed.inject(Injector);
+        const stamp = computed(() => categoryHeadOwnerStamp(injector));
         const initial = stamp();
         try {
             rejectSourceInstance(403, source.connection);

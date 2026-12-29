@@ -20,7 +20,7 @@ function categoryHeadCurrent(
 ): boolean {
     if (
         head.categorySelectionOwnerStamp !== undefined &&
-        categoryHeadOwnerStamp() !== head.categorySelectionOwnerStamp
+        categoryHeadOwnerStamp(injector) !== head.categorySelectionOwnerStamp
     )
         return false;
     const client = categorySelectionClientFor(injector);
