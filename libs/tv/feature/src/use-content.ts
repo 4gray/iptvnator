@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
     CatalogSortPreferences,
+    type CategoryProjections,
     LatestRequest,
     loadHomeCatalogues,
     Media,
@@ -16,13 +17,17 @@ import type { Route } from './navigation';
 import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
 const EMPTY_HOME: Media[] = [];
 
-async function homeTitles(client: ProviderClient, signal: AbortSignal) {
+async function homeTitles(
+    client: ProviderClient,
+    signal: AbortSignal,
+    selections: CategoryProjections
+) {
     const failures: unknown[] = [];
     const lists = await loadHomeCatalogues(client, signal, (kind) =>
         client
-            .catalog(kind, '', 0, '', signal)
+            .catalog(kind, '', 0, '', signal, undefined, selections[kind])
             .then((c) => c.items.slice(0, 12))
-            .catch((error: unknown) => {
+            .catch((error) => {
                 failures.push(error);
                 return [];
             })
@@ -32,6 +37,67 @@ async function homeTitles(client: ProviderClient, signal: AbortSignal) {
             ? failures[0]
             : new Error('Catalog unavailable');
     return [...lists[0], ...lists[1], ...lists[2]];
+}
+async function loadHome(
+    client: ProviderClient,
+    signal: AbortSignal,
+    selections: CategoryProjections,
+    owns: () => boolean,
+    setHome: (value: Media[]) => void
+) {
+    const items = await homeTitles(client, signal, selections);
+    if (!owns()) return;
+    setHome(items);
+    // Catalog rows often have only posters. Fill the featured title's actual
+    // provider backdrop without holding the page, within the same request lane.
+    const hero = items.find((item) => item.kind === 'movie');
+    if (hero)
+        void client
+            .details(hero, signal)
+            .then((detail) => {
+                if (owns())
+                    setHome(
+                        items.map((item) =>
+                            item.id === detail.id
+                                ? {
+                                      ...item,
+                                      ...detail,
+                                      poster: detail.poster || item.poster,
+                                      backdrop:
+                                          detail.backdrop || item.backdrop,
+                                  }
+                                : item
+                        )
+                    );
+            })
+            .catch(() => undefined);
+}
+
+// Keep Home across detail/back only while the read optimization is enabled.
+// The category generation and readiness fence both optimized and rollback paths.
+function useHomeSnapshot(
+    sourceId: string,
+    ready: number,
+    view: Route['view'],
+    selectionKey: string,
+    selectionReady: boolean
+) {
+    const [retainHome] = useState(tvLibraryReadOptimizations);
+    const key = JSON.stringify([
+        sourceId,
+        ready,
+        retainHome ? null : view,
+        selectionKey,
+        selectionReady,
+    ]);
+    const [state, setState] = useState<{ key: string; value: Media[] }>({
+        key: '',
+        value: [],
+    });
+    return {
+        home: state.key === key ? state.value : EMPTY_HOME,
+        setHome: (value: Media[]) => setState({ key, value }),
+    };
 }
 
 export function useContent(
@@ -45,19 +111,18 @@ export function useContent(
     pendingFocus: { current: string },
     sourceId: string,
     pendingScroll: { current?: number },
-    sorts: CatalogSortPreferences
+    sorts: CatalogSortPreferences,
+    selections: CategoryProjections = {},
+    selectionKey = '',
+    selectionReady = true
 ) {
-    const [retainHome] = useState(tvLibraryReadOptimizations);
-    const homeKey = JSON.stringify([
+    const { home, setHome } = useHomeSnapshot(
         sourceId,
         ready,
-        retainHome ? null : route.view,
-    ]);
-    const [homeState, setHomeState] = useState<{ key: string; value: Media[] }>(
-        { key: '', value: [] }
+        route.view,
+        selectionKey,
+        selectionReady
     );
-    const home = homeState.key === homeKey ? homeState.value : EMPTY_HOME;
-    const setHome = (value: Media[]) => setHomeState({ key: homeKey, value });
     const [episodes, setEpisodes] = useState<Media[]>([]);
     const [busy, setBusy] = useState(false);
     const browse = useRef(new LatestRequest());
@@ -89,6 +154,7 @@ export function useContent(
             !ready ||
             !client ||
             !['home', 'detail'].includes(route.view) ||
+            (route.view === 'home' && !selectionReady) ||
             (route.view === 'detail' && route.item?.sourceId !== sourceId)
         ) {
             setBusy(false);
@@ -99,36 +165,13 @@ export function useContent(
         setBusy(true);
         const load = async () => {
             if (route.view === 'home') {
-                const items = await homeTitles(client, job.signal);
-                if (lane.owns(job)) {
-                    setHome(items);
-                    // Catalog rows often have only posters. Fill the featured
-                    // title's actual provider backdrop without holding the page.
-                    const hero = items.find((item) => item.kind === 'movie');
-                    if (hero)
-                        void client
-                            .details(hero, job.signal)
-                            .then((detail) => {
-                                if (lane.owns(job))
-                                    setHome(
-                                        items.map((item) =>
-                                            item.id === detail.id
-                                                ? {
-                                                      ...item,
-                                                      ...detail,
-                                                      poster:
-                                                          detail.poster ||
-                                                          item.poster,
-                                                      backdrop:
-                                                          detail.backdrop ||
-                                                          item.backdrop,
-                                                  }
-                                                : item
-                                        )
-                                    );
-                            })
-                            .catch(() => undefined);
-                }
+                await loadHome(
+                    client,
+                    job.signal,
+                    selections,
+                    () => lane.owns(job),
+                    setHome
+                );
             } else if (route.view === 'detail' && route.item) {
                 const detail = await client.details(route.item, job.signal);
                 if (lane.owns(job)) setSelected(detail);
@@ -174,6 +217,8 @@ export function useContent(
         route.item?.id,
         ready,
         sourceId,
+        selectionKey,
+        selectionReady,
     ]);
     const { epg, epgError } = useProgrammeGuide(
         selected,
@@ -184,13 +229,14 @@ export function useContent(
     const catalog = useCatalog(
         route,
         provider,
-        ready,
+        selectionReady ? ready : 0,
         sourceId,
         finishFocus,
         route.kind === 'movie' || route.kind === 'series'
             ? sorts[route.kind]
             : 'provider',
-        setError
+        setError,
+        selections[route.kind]
     );
     return {
         ...catalog,

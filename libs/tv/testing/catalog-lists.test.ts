@@ -260,6 +260,43 @@ test('an M3U playlist connects from its stored copy without parsing it again', a
     client.dispose();
 });
 
+test('M3U category inventory adopts a background refresh without first opening the grid', async () => {
+    const store = new MemoryStore();
+    const playlist: Source = {
+        id: 'm3u-refresh',
+        provider: 'm3u',
+        name: 'Synthetic playlist',
+        url: 'https://playlist.invalid/list.m3u',
+    };
+    const row = (title: string) => ({
+        name: 'Synthetic entry',
+        url: 'https://media.invalid/entry.mp4',
+        group: { title },
+    });
+    store.save('playlist', { rows: [row('Old group')], savedAt: 0 }, playlist);
+    const { client, calls } = provider(
+        store,
+        async () => ({ playlist: { items: [row('New group')] } }),
+        new ResidentLists(),
+        playlist
+    );
+    const signal = new AbortController().signal;
+    try {
+        const written = store.written();
+        await client.connect(signal);
+        await written;
+        assert.equal(client.sync?.('live')?.state, 'ready');
+        assert.deepEqual(await client.catalogCategories!('live', signal), [
+            { id: 'New group', name: 'New group' },
+        ]);
+        assert.equal(client.revision?.('movie'), NOW);
+        assert.equal((await first(client)).items[0].category, 'New group');
+        assert.deepEqual(calls, ['parse']);
+    } finally {
+        client.dispose();
+    }
+});
+
 test('a stored list still opens when the provider fails its categories, with the ones it answered last', async () => {
     const store = new MemoryStore();
     store.save('vod', { rows: [movie('Stored', 1)], savedAt: NOW });

@@ -233,11 +233,20 @@ When `embedded-mpv` is the saved player, the settings store schedules an idle `p
 For the native-view engine, the MPV video surface is a platform view/window,
 not a normal DOM element. Do not place critical Angular overlays on top of that
 video viewport and expect CSS `z-index` to win. Native-view controls use a
-compositor-safe dock below the viewport instead of a true overlay.
+compositor-safe dock at the bottom edge that the video never covers while the
+controls are shown.
 
-The native-view dock has a stable reserved height while embedded controls are
-enabled. Controls fade in and out inside that fixed dock, so normal show/hide
-behavior does not resize the native MPV viewport or make the video jump. Volume
+On macOS (`controlsOverlay` capability) the video fills the whole player. The
+mpv view sits in a clip view; while the controls are shown, `controlsInset` in
+the bounds shortens only the clip view, which uncovers the DOM dock under it.
+The mpv view keeps its full size, so the picture never moves or rescales.
+Subtitles are raised by the covered share of the height (on top of the user's
+own position) while the dock is up. The dock is opaque: a translucent one
+would show the black page, not the video.
+
+Engines without that capability (Windows and Linux native-view, older macOS
+addons) reserve the dock height permanently. Controls fade in and out inside
+that fixed dock, so show/hide does not resize the native MPV viewport. Volume
 and audio-track panels replace the default transport controls inside the same
 dock and provide a back button to return to the default controls. Popovers and
 menus must stay inside that dock unless the native layering strategy changes.
@@ -342,8 +351,8 @@ engine: nearly every install stored an explicit `false` there without the user
 choosing it, so honoring it would have kept existing users on native-view. Only
 a stored `true` is read, once, as described above.
 An explicitly set env var (including `0`) wins over the stored preference,
-but cannot bypass the platform/runtime safety gate. The runtime
-decision runs at launch only while Embedded MPV is the saved player, so Linux
+but cannot bypass the platform/runtime safety gate, except that `1` opens it on
+Intel Macs. The runtime decision runs at launch only while Embedded MPV is the saved player, so Linux
 x64 pays the bounded helper probe at startup only then. Frame-copy can relax the window sandbox only
 when embedded MPV itself is enabled for the current run (packaged app or the
 regular development experiment flag) and one process-wide capability decision
@@ -398,6 +407,16 @@ GL extension `add-ld-path` is supplied through the sandbox loader cache, so no
 ambient `LD_LIBRARY_PATH` is needed. Flatpak CI runs the application-level
 `--embedded-mpv-runtime-probe`; direct helper execution is only a package
 layout check and cannot substitute for the real gate.
+
+The same Flatpak helper environment defaults `OPENSSL_CONF` to an empty
+string so bundled OpenSSL uses its built-in defaults. Freedesktop 24.08 and
+26.08 configure a PKCS#11 engine in `/etc/ssl/openssl.cnf`. The pinned
+`no-engine` build fails TLS initialization with that configuration (#2413).
+Explicit OpenSSL configuration and certificate trust paths are preserved.
+The idle probe never opens a stream. To verify this path, play a local HTTPS
+HLS fixture in the packaged app with certificate verification enabled and
+its test CA trusted, then confirm that removing that trust rejects playback.
+
 The installed-Snap smoke enables `IPTVNATOR_TRACE_PLAYER=1`,
 `EGL_LOG_LEVEL=debug`, and `LIBGL_DEBUG=verbose`, so GLVND/Mesa loader failures
 remain observable through the bounded stderr record while the same hostile
@@ -573,8 +592,13 @@ Trade-offs and constraints:
   sandbox with frame-copy:
   utilityProcess + MessagePort (costs one extra copy + GC churn since
   Electron ports clone ArrayBuffers) or a WebCodecs-based path.
-- Scope: on macOS Apple Silicon only by owner decision (2026-07-10);
-  Intel Macs keep the native-view engine. Official Linux frame-copy is x64 —
+- Scope: on macOS the default is Apple Silicon only by owner decision
+  (2026-07-10); Intel Macs keep the native-view engine. The x64 package ships
+  the helper and frame reader too, and an Intel Mac uses them only when the app
+  is started with `IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY=1`. That switch is
+  for testers: the engine has not been tried on real Intel or AMD GPUs, and the
+  GitHub Intel runner has no OpenGL, so CI cannot play through it. Official
+  Linux frame-copy is x64 —
   headless EGL, works under native Wayland since nothing embeds into a
   window; local system builds need `libmpv-dev`, `libegl-dev`, `libgl-dev`,
   and `libgbm-dev`. Development runtime validation accepts frame-reader modes
@@ -1276,7 +1300,9 @@ closure on the controller that returns one of two bound shapes, evaluated
 each time the active bounds-sync runs:
 
 - **Modal overlay open** (any MatDialog, including the command palette) → `HIDDEN_BOUNDS`. The MPV video host moves off-screen so the dialog has the full window.
-- **Otherwise** → full host bounds.
+- **Otherwise** → full host bounds. With `controlsOverlay`, they carry
+  `controlsInset`: the strip's height while the controls are shown, 0 while
+  they are hidden. Showing or hiding the controls triggers a sync.
 
 Control menus never influence bounds: all five (volume, audio, subtitle,
 speed, aspect) render horizontally inside the fixed-height controls strip
@@ -1306,8 +1332,9 @@ layout, so folding never moves the native view. The metrics in `planDock`
 mirror the component stylesheet; change them together. Live playback renders
 neither the seek bar nor the ±10 buttons.
 
-The viewport DOM element reserves `--embedded-mpv-controls-height` (64 px;
-88 px under the narrow breakpoint) at the bottom when controls are enabled, so
+Without `controlsOverlay`, the viewport DOM element reserves
+`--embedded-mpv-controls-height` (64 px; 88 px under the narrow breakpoint) at
+the bottom when controls are enabled, so
 the controls strip — including the in-dock panels — is always DOM and always
 reachable for hover-to-reveal.
 
