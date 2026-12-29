@@ -18,6 +18,14 @@ changing profiles never publish local choices. Reopen the editor if the source,
 server, profile or revision changes while editing. Local parental locks and
 channel visibility remain independent.
 
+A cached source list alone cannot establish server capabilities. While initial
+discovery is still pending, wait for the in-flight refresh. If it fails, leave
+linked catalogue reads unavailable until the server can be verified. Sources
+and Settings stay accessible. A server already verified in this session to
+lack selection support continues to use local choices. A first named-profile
+save with every category inherited clears one absent override to establish the
+revision without pinning a choice. Empty catalogues cannot be saved.
+
 A missing M3U group uses the empty string. Preserve whitespace-only groups and
 literal asterisks as distinct keys. The editor displays leading, trailing and
 repeated spaces as `␠` without changing the saved key. Xtream uses the exact

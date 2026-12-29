@@ -245,6 +245,7 @@ export class CategoryManagementDialogComponent implements OnInit {
     async save(): Promise<void> {
         if (
             this.selectionLoadFailed ||
+            !this.categories().length ||
             this.isLoading() ||
             this.isSaving() ||
             this.parentalLock.active()
@@ -291,7 +292,9 @@ export class CategoryManagementDialogComponent implements OnInit {
             this.notifications.error('PARENTAL_LOCK.SAVE_FAILED');
             return;
         }
-        this.dialogRef.close(true);
+        this.dialogRef.close(
+            this.selection() ? { remoteSelectionSaved: true } : true
+        );
     }
 
     private async saveVisibility(

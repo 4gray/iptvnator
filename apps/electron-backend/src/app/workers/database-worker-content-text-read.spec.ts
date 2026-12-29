@@ -163,7 +163,10 @@ describe('full Xtream list read as text', () => {
             etag: '"selected"',
         };
         const scoped = (
-            operation: 'DB_GET_CATEGORIES' | 'DB_SEARCH_CONTENT',
+            operation:
+                | 'DB_GET_CATEGORIES'
+                | 'DB_SEARCH_CONTENT'
+                | 'DB_GET_GLOBAL_RECENTLY_ADDED',
             payload: Record<string, unknown>
         ) =>
             CATALOG_OPERATIONS[operation]({
@@ -182,6 +185,14 @@ describe('full Xtream list read as text', () => {
                 excludeHidden: true,
                 categoryPolicy: { categorySelections: [categorySelection] },
             });
+        const recentlyAdded = (kind: string, playlistType?: string) =>
+            scoped('DB_GET_GLOBAL_RECENTLY_ADDED', {
+                kind,
+                limit: 1,
+                playlistType,
+                categoryPolicy: { categorySelections: [categorySelection] },
+            });
+        await expect(recentlyAdded('vod', 'xtream')).resolves.toEqual([]);
         // A pre-upgrade numeric row is not evidence that the raw ID matched.
         await expect(categories()).resolves.toEqual([]);
         await expect(list()).resolves.toEqual([]);
@@ -197,6 +208,29 @@ describe('full Xtream list read as text', () => {
         ]);
         await expect(search()).resolves.toEqual([
             expect.objectContaining({ id: 10 }),
+        ]);
+        // A newer excluded movie and an unselected series must not consume
+        // either per-type window before the dashboard combines the results.
+        sqlite.exec(`
+            UPDATE categories SET hidden=1 WHERE id=2;
+            UPDATE content SET added='1700000600' WHERE id=20;
+            INSERT INTO categories (id, playlist_id, type, name, xtream_id, raw_category_id)
+            VALUES (4, 'synthetic', 'movies', 'Synthetic excluded', 202, '202');
+            INSERT INTO content (id, category_id, type, title, xtream_id, raw_category_id, added)
+            VALUES (40, 4, 'movie', 'Synthetic excluded', 40, '202', '1700000500');
+        `);
+        for (const kind of ['all', 'vod']) {
+            await expect(recentlyAdded(kind, 'xtream')).resolves.toEqual([
+                expect.objectContaining({ id: 10 }),
+            ]);
+        }
+        await expect(recentlyAdded('series', 'xtream')).resolves.toEqual([]);
+        sqlite.exec(`
+            UPDATE playlists SET type='stalker' WHERE id='empty';
+            UPDATE categories SET playlist_id='empty' WHERE id=3;
+        `);
+        await expect(recentlyAdded('all')).resolves.toEqual([
+            expect.objectContaining({ id: 20 }),
         ]);
     });
 

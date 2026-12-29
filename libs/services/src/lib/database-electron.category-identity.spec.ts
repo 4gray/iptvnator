@@ -43,8 +43,9 @@ describe('cached Xtream synchronized selection identity fence', () => {
         dbGetContentHead: jest.fn(),
         dbSearchContent: jest.fn(),
         dbGlobalSearch: jest.fn(),
+        dbGetGlobalRecentlyAdded: jest.fn(),
     };
-    const client = { read: jest.fn(), supports: jest.fn() };
+    const client = { read: jest.fn(), mayRequireSelection: jest.fn() };
     const listMetas = jest.fn();
     let service: DatabaseService;
     beforeEach(() => {
@@ -53,7 +54,7 @@ describe('cached Xtream synchronized selection identity fence', () => {
             instanceId: 'nas',
             apiUrl: 'https://example.test',
         });
-        client.supports.mockReturnValue(true);
+        client.mayRequireSelection.mockReturnValue(true);
         client.read.mockResolvedValue(snapshot);
         listMetas.mockResolvedValue([
             {
@@ -143,6 +144,42 @@ describe('cached Xtream synchronized selection identity fence', () => {
             { ...policy, limit: 15, offset: 2 }
         );
     });
+    it('limits Recently Added to the requested sections and keeps uninitialized sections local', async () => {
+        client.read.mockImplementation(async ({ section }) =>
+            section === 'movie' ? snapshot : undefined
+        );
+        await service.getGlobalRecentlyAdded('all', 20, 'xtream');
+        expect(calls.dbGetGlobalRecentlyAdded).toHaveBeenCalledWith(
+            'all',
+            20,
+            'xtream',
+            {
+                categorySelections: [snapshot],
+                categorySelectionLegacySources: [
+                    { sourceId, provider: 'xtream', section: 'series' },
+                ],
+            }
+        );
+        client.read.mockClear();
+        await service.getGlobalRecentlyAdded('vod', 10);
+        expect(client.read).toHaveBeenCalledTimes(1);
+        expect(calls.dbGetGlobalRecentlyAdded).toHaveBeenCalledWith(
+            'vod',
+            10,
+            undefined,
+            {
+                categorySelections: [snapshot],
+                categorySelectionLegacySources: [],
+            }
+        );
+        await service.getGlobalRecentlyAdded('series', 10, 'stalker');
+        expect(client.read).toHaveBeenCalledTimes(1);
+        expect(calls.dbGetGlobalRecentlyAdded).toHaveBeenLastCalledWith(
+            'series',
+            10,
+            'stalker'
+        );
+    });
     it('does not fetch an unrestricted first batch while a linked selection is active', async () => {
         calls.dbGetContentHead.mockResolvedValueOnce([{ id: 1 }]);
         await expect(
@@ -201,6 +238,12 @@ describe('cached Xtream synchronized selection identity fence', () => {
             undefined,
             { limit: 1 }
         );
+        await service.getGlobalRecentlyAdded('all', 20, 'xtream');
+        expect(calls.dbGetGlobalRecentlyAdded).toHaveBeenCalledWith(
+            'all',
+            20,
+            'xtream'
+        );
         expect(client.read).not.toHaveBeenCalled();
         expect(listMetas).not.toHaveBeenCalled();
         expect(calls.dbGetCategories).toHaveBeenCalledWith(sourceId, 'live');
@@ -235,7 +278,7 @@ describe('cached Xtream synchronized selection identity fence', () => {
     });
     it('keeps linked sources with no initialized choices on the legacy read paths', async () => {
         client.read.mockResolvedValue(undefined);
-        client.supports.mockReturnValue(false);
+        client.mayRequireSelection.mockReturnValue(false);
         await service.getXtreamCategories(sourceId, 'live');
         await service.getXtreamContentHead(sourceId, 'movie', 2);
         await service.searchXtreamContent(sourceId, 'sample', ['movie'], false);

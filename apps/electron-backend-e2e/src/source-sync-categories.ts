@@ -96,6 +96,24 @@ async function editGroups(page: Page, testInfo: TestInfo) {
     await expect(labels).toHaveText([groups[0], groups[2]]);
     await page.reload();
     await expect(labels).toHaveText([groups[0], groups[2]]);
+
+    const editor = await openChoices(page, 'Manage groups');
+    await editor.locator('[data-test-id="category-edit-channels"]').click();
+    await expect(
+        page.locator('[data-test-id="channel-editor-total"]')
+    ).toBeVisible();
+    await expect(page.locator('.editor-rail__name')).toHaveText([
+        groups[0],
+        groups[2],
+    ]);
+    await expect(
+        page.locator('[data-test-id="channel-editor-hide-categories"]')
+    ).toBeDisabled();
+    await page.screenshot({
+        animations: 'disabled',
+        path: testInfo.outputPath('linked-channels.png'),
+    });
+    await page.locator('[data-test-id="channel-editor-done"]').click();
 }
 
 export async function verifyCategorySync(

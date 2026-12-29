@@ -1147,22 +1147,17 @@ describe('WorkspaceContextPanelComponent', () => {
     });
 
     it.each([
-        { desktop: false, switched: false },
-        { desktop: true, switched: false },
-        { desktop: true, switched: true },
+        { desktop: false, linked: false, switched: false },
+        { desktop: true, linked: false, switched: false },
+        { desktop: true, linked: true, switched: false },
+        { desktop: true, linked: true, switched: true },
     ])(
-        'refreshes the original catalog after saving categories ($desktop, $switched)',
-        async ({ desktop, switched }) => {
-            fixture.componentRef.setInput('context', {
-                provider: 'xtreams',
-                playlistId: 'xtream-1',
-            });
+        'refreshes the original catalog after saving categories ($desktop, $linked, $switched)',
+        async ({ desktop, linked, switched }) => {
             fixture.componentRef.setInput('section', 'live');
+            xtreamSelectedTypeContentState.set('ready');
             fixture.detectChanges();
             const component = fixture.componentInstance;
-            Object.defineProperty(component, 'canManageXtreamCategories', {
-                value: () => true,
-            });
             jest.spyOn(
                 TestBed.inject(RuntimeCapabilitiesService),
                 'supportsXtreamSqliteDataSource',
@@ -1174,9 +1169,11 @@ describe('WorkspaceContextPanelComponent', () => {
             ).mockResolvedValue(true);
             component.loadXtreamCategoryDialog = async () =>
                 class DialogStub {};
-            dialog.open.mockReturnValueOnce({ afterClosed: () => of(true) });
+            const saved = linked ? { remoteSelectionSaved: true } : true;
+            dialog.open.mockReturnValueOnce({ afterClosed: () => of(saved) });
             const activity = TestBed.inject(SourceActivityService);
-            const release = activity.begin(['xtream-1']);
+            const whenIdle = jest.spyOn(activity, 'runWhenIdle');
+            const release = activity.begin(['playlist-1']);
             try {
                 await component.openManageCategories();
                 const isCurrent = dialog.open.mock.calls[0][1].data.isCurrent;
@@ -1200,13 +1197,13 @@ describe('WorkspaceContextPanelComponent', () => {
             } finally {
                 release();
             }
-            await Promise.resolve();
+            if (desktop) await whenIdle.mock.results[0].value;
 
             expect(xtreamStore.reloadCategories).toHaveBeenCalledTimes(
                 switched ? 0 : 1
             );
             expect(xtreamStore.reloadCachedContent).toHaveBeenCalledTimes(
-                desktop ? 0 : 1
+                switched || (desktop && !linked) ? 0 : 1
             );
 
             expect(dialog.open).toHaveBeenCalledWith(

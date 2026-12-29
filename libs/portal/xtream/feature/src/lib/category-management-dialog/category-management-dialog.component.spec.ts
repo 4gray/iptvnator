@@ -232,7 +232,36 @@ describe('CategoryManagementDialogComponent', () => {
             changes: [{ categoryId: '007', enabled: true }],
         });
         expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
-        expect(dialogRef.close).toHaveBeenCalledWith(true);
+        expect(dialogRef.close).toHaveBeenCalledWith({
+            remoteSelectionSaved: true,
+        });
+    });
+
+    it('does not save a linked draft with no categories', async () => {
+        await openLinked(
+            [],
+            false,
+            'profile:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+        );
+        await component.save();
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+        expect(dialogRef.close).not.toHaveBeenCalled();
+    });
+
+    it('closes the editor when server support is unresolved without writing local preferences', async () => {
+        linkedSelection.read.mockRejectedValueOnce(new Error('Offline'));
+        await openLinked([categories[0]]);
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'PORTALS.CATALOG_LOAD_ERROR.TITLE',
+            'CLOSE',
+            ERROR_TOAST
+        );
+        expect(dialogRef.close).toHaveBeenCalledWith(false);
+        await component.save();
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+        expect(
+            localStorage.getItem('xtream-category-visibility:mock-playlist')
+        ).toBeNull();
     });
 
     it('keeps unsaved choices after a disconnection without updating the local sidecar', async () => {

@@ -648,25 +648,28 @@ export class WorkspaceContextPanelComponent {
                 const shouldPublish = () =>
                     samePlaylist() &&
                     this.parentalLock.version() === lockVersion;
-                if (this.runtime.supportsXtreamSqliteDataSource) {
+                const desktop = this.runtime.supportsXtreamSqliteDataSource;
+                const reload = async () => {
+                    if (!shouldPublish()) return;
+                    await this.xtreamStore.reloadCategories(shouldPublish);
+                    // Linked SQLite reads omit deselected items. Showing a category
+                    // again must also restore its rows to the in-memory catalog.
+                    if (
+                        (!desktop || result.remoteSelectionSaved) &&
+                        shouldPublish()
+                    )
+                        await this.xtreamStore.reloadCachedContent(
+                            shouldPublish
+                        );
+                };
+                if (desktop) {
                     // A cache miss during replacement could refill the live
                     // categories before the worker restores their SQLite IDs.
                     await this.sourceActivity.runWhenIdle(
                         context.playlistId,
-                        async () => {
-                            if (shouldPublish()) {
-                                await this.xtreamStore.reloadCategories(
-                                    shouldPublish
-                                );
-                            }
-                        }
+                        reload
                     );
-                    return;
-                }
-                await this.xtreamStore.reloadCategories(shouldPublish);
-                if (shouldPublish()) {
-                    await this.xtreamStore.reloadCachedContent(shouldPublish);
-                }
+                } else await reload();
             });
     }
 

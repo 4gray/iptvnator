@@ -93,7 +93,7 @@ describe('ChannelListContainerComponent', () => {
     let fixture: ComponentFixture<ChannelListContainerComponent>;
     const selectionClient = {
         observe: vi.fn(() => 'shared'),
-        supports: vi.fn(() => true),
+        mayRequireSelection: vi.fn(() => true),
         peek: vi.fn(),
         read: vi.fn(),
     };
@@ -1109,7 +1109,7 @@ describe('ChannelListContainerComponent', () => {
         await fixture.whenStable();
         expect(component.allViewChannels()).toEqual([]);
         expect(component.hiddenGroupTitles()).toEqual(['Group']);
-        selectionClient.supports.mockReturnValueOnce(false);
+        selectionClient.mayRequireSelection.mockReturnValueOnce(false);
         activePlaylistSignal.update(
             (playlist) => playlist && { ...playlist, _id: 'local' }
         );

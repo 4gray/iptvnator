@@ -399,7 +399,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
             return;
         }
         const scope = client.observe();
-        if (!client.supports(sourceId)) {
+        if (!client.mayRequireSelection(sourceId)) {
             this.syncedGroups.set(undefined);
             return;
         }

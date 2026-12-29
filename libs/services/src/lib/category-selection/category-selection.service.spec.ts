@@ -4,6 +4,8 @@ import { Subject } from 'rxjs';
 import {
     CATEGORY_SELECTION_CAPABILITY,
     type CategorySelectionSnapshot,
+    parseCategorySelectionPatch,
+    applyCategorySelectionChanges,
 } from '@iptvnator/shared/interfaces/category-selection';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { globalCategorySearchPolicy } from './category-selection-electron';
@@ -68,7 +70,9 @@ describe('linked category selection', () => {
         sourceIds: signal(new Set(['source-a'])),
         capabilities: signal(new Set([CATEGORY_SELECTION_CAPABILITY])),
         state: signal('connected'),
-        lastSync: signal(0),
+        lastSync: signal<number | null>(0),
+        connection: { instanceId: 'server-a', apiUrl: 'https://example.test' },
+        refresh: jest.fn(),
         changes,
     };
     let client: CategorySelectionService;
@@ -99,10 +103,8 @@ describe('linked category selection', () => {
         source.sourceIds.set(new Set([target.sourceId]));
         source.capabilities.set(new Set([CATEGORY_SELECTION_CAPABILITY]));
         setActivePersonalScope('shared');
-        (sourceConnection as jest.Mock).mockReturnValue({
-            instanceId: 'server-a',
-            apiUrl: 'https://example.test',
-        });
+        source.refresh.mockReset();
+        (sourceConnection as jest.Mock).mockReturnValue(source.connection);
         TestBed.configureTestingModule({
             providers: [{ provide: SourceSyncService, useValue: source }],
         });
@@ -308,6 +310,94 @@ describe('linked category selection', () => {
             'identity changed'
         );
         expect(client.peek(target)).toEqual(snapshot);
+    });
+
+    it('blocks linked browse and search offline until support was discovered', async () => {
+        source.lastSync.set(null);
+        source.sourceIds.set(new Set());
+        source.capabilities.set(new Set());
+        source.state.set('offline');
+        const injector = TestBed.inject(Injector);
+        await expect(
+            linkedCategorySelection(injector, target)
+        ).rejects.toThrow();
+        await expect(
+            categorySelectionSearchPolicy(injector, [target])
+        ).rejects.toThrow();
+        expect(client.supports(target.sourceId)).toBe(false);
+        expect(client.mayRequireSelection(target.sourceId)).toBe(true);
+        source.lastSync.set(1);
+        source.sourceIds.set(new Set([target.sourceId]));
+        expect(client.mayRequireSelection(target.sourceId)).toBe(false);
+        expect(await linkedCategorySelection(injector, target)).toBeUndefined();
+        expect(
+            await categorySelectionSearchPolicy(injector, [target])
+        ).toBeUndefined();
+        jest.mocked(sourceConnection).mockReturnValue({
+            ...source.connection,
+            instanceId: 'server-b',
+        });
+        await expect(client.read(target)).rejects.toThrow();
+        expect(source.refresh).not.toHaveBeenCalled();
+        expect(request).not.toHaveBeenCalled();
+    });
+
+    it('waits for the initial inventory before classifying a cached source', async () => {
+        source.lastSync.set(null);
+        source.sourceIds.set(new Set());
+        source.capabilities.set(new Set());
+        source.state.set('connecting');
+        const pending = prime();
+        source.lastSync.set(1);
+        source.sourceIds.set(new Set([target.sourceId]));
+        source.capabilities.set(new Set([CATEGORY_SELECTION_CAPABILITY]));
+        source.state.set('connected');
+        await expect(pending).resolves.toEqual(initial);
+        expect(source.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('never applies an inventory wait to a different profile', async () => {
+        source.lastSync.set(null);
+        source.state.set('connecting');
+        const pending = client.read(target);
+        setActivePersonalScope(scope);
+        source.lastSync.set(1);
+        await expect(pending).rejects.toThrow('profile has changed');
+        expect(request).not.toHaveBeenCalled();
+    });
+
+    it('initializes a named all-enabled draft without pinning a household choice', async () => {
+        setActivePersonalScope(scope);
+        const snapshot = await prime({
+            ...fresh,
+            address: { ...fresh.address, scope },
+            overrides: { revision: 0, choices: [] },
+        });
+        expect(() => categorySelectionChanges(snapshot, [])).toThrow();
+        const draft = categorySelectionChanges(snapshot, [
+            { categoryId: '007', enabled: true },
+            { categoryId: '01', enabled: true },
+        ]);
+        const edit = parseCategorySelectionPatch(draft, snapshot.address);
+        expect(edit.changes).toEqual([{ categoryId: '007', enabled: null }]);
+        expect(applyCategorySelectionChanges([], edit.changes)).toEqual([]);
+        const saved = {
+            ...snapshot,
+            etag: '"saved-profile"',
+            overrides: { revision: 1, choices: [] },
+        };
+        request.mockResolvedValueOnce(reply(saved));
+        await expect(client.save(snapshot, draft)).resolves.toEqual(saved);
+        expect(request.mock.calls[2][0]).toMatchObject({
+            operation: 'category-selection-update',
+            scope,
+            categorySelection: { patch: edit },
+        });
+        expect(
+            categorySelectionChanges(saved, [
+                { categoryId: '007', enabled: true },
+            ]).changes
+        ).toEqual([]);
     });
 
     it('keeps named overrides active when the household is uninitialized', async () => {

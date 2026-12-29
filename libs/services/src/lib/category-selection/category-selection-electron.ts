@@ -6,6 +6,10 @@ import {
     type GlobalSearchPaginationOptions,
     type PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
+import type {
+    GlobalRecentlyAddedKind,
+    GlobalRecentlyAddedPlaylistType,
+} from '../database-electron.service';
 import {
     categorySelectionClientFor,
     categorySelectionSearchPolicy,
@@ -143,5 +147,32 @@ export async function globalSearchSelectedContent(
         policy ? true : excludeHidden,
         sources,
         policy ? { ...options, ...policy } : options
+    );
+}
+
+export async function getSelectedRecentlyAdded(
+    injector: Injector,
+    readMetas: () => Promise<PlaylistMeta[]> | undefined,
+    kind: GlobalRecentlyAddedKind,
+    limit: number,
+    playlistType: GlobalRecentlyAddedPlaylistType | undefined,
+    assertCurrent: () => void
+) {
+    const types =
+        kind === 'all'
+            ? ['movie', 'series']
+            : [kind === 'vod' ? 'movie' : 'series'];
+    const policy =
+        !playlistType || playlistType === 'xtream'
+            ? await globalCategorySearchPolicy(injector, readMetas, types, [
+                  'xtream',
+              ])
+            : undefined;
+    assertCurrent();
+    return window.electron.dbGetGlobalRecentlyAdded(
+        kind,
+        limit,
+        playlistType,
+        ...(policy ? [policy] : [])
     );
 }
