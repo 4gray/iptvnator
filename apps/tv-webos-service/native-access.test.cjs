@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const crypto=require('node:crypto');
-const {decode,registerNativeAccess}=require('./native-access.cjs');
+const {decode,registerNativeAccess,verifiedEndpoint}=require('./native-access.cjs');
 const {decodeOperation,registerNativeLibrary}=require('./native-library.cjs');
 const app='com.iptvnator.tv.fixture',origin='https://library.example',issuer='https://test.cloudflareaccess.com';
 const key='a'.repeat(43),token='synthetic-token';
@@ -13,6 +13,15 @@ function fixture(transport){
 function form(dest=issuer+'/token'){
     return {origin,url:dest,method:'POST',headers:{'content-type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'grant_type=refresh_token&client_id=fixture&refresh_token=synthetic-refresh&resource='+encodeURIComponent(origin)};
 }
+test('OAuth discovery matches the browser default HTTPS port and keeps other ports and paths distinct', () => {
+    const op = decode(form(origin + '/token'));
+    const matches = (endpoint) => verifiedEndpoint(
+        JSON.stringify({ issuer: origin, token_endpoint: endpoint }), op
+    );
+    assert.equal(matches(origin + ':443/token'), true);
+    assert.equal(matches(origin + ':8443/token'), false);
+    assert.equal(matches(origin + ':443/other'), false);
+});
 test('secure access verifies metadata endpoint before dispatch, never forwards tokens to unverified origins',async()=>{
     const calls=[];
     const api=fixture((target,path,method,headers,body,max,ms,cb)=>{
@@ -65,7 +74,7 @@ test('typed device key authorizes only HTTPS library routes',()=>{
         const op=decodeOperation({...base,path,method:'GET'});
         assert.equal(op.headers['X-IPTVnator-Device-Key'],key);assert.equal(op.access,true);
     }
-    assert.throws(()=>decodeOperation({...base,backend:'http://10.0.0.1/api',path:'/v1/profiles',method:'GET'}));
+    assert.throws(()=>decodeOperation({...base,backend:'http://library.example.test/api',path:'/v1/profiles',method:'GET'},'10.0.0.1'));
     assert.throws(()=>decodeOperation({...base,path:'/evil',method:'GET'}));
 });
 
@@ -95,6 +104,11 @@ test('secure library preserves companion base path and fences device key behind 
     assert.equal(calls[3].path,payload.path);
     assert.equal(calls[3].headers['X-IPTVnator-Device-Key'],key);
     assert.equal(calls[3].body,payload.body);
-    for(const backend of ['http://10.0.0.42/library','http://companion.example.test/library'])
-        assert.throws(()=>decodeOperation({...payload,backend},'10.0.0.42'));
+    // Exercise both the resolved address and the DNS name of the mock LAN server.
+    const companion = new URL('http://companion.example.test/library');
+    const address = '10.0.0.42';
+    for (const host of [address, companion.hostname]) {
+        companion.hostname = host;
+        assert.throws(() => decodeOperation({...payload, backend: companion.href}, address));
+    }
 });

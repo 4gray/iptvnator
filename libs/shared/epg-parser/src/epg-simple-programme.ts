@@ -41,18 +41,34 @@ function programmePattern(text: string): RegExp {
 }
 
 const simpleProgramme = programmePattern(`(${plain})`);
-const cdataProgramme = programmePattern(`(${plain}|${cdata})`);
+
+// Accept only XML's five predefined entities in ordinary text. Numeric,
+// unknown or incomplete references still need SAX validation.
+const predefinedEntity = /&(?:quot|amp|lt|gt|apos);/g;
+const entityValues: Record<string, string> = {
+    '&quot;': '"',
+    '&amp;': '&',
+    '&lt;': '<',
+    '&gt;': '>',
+    '&apos;': "'",
+};
+const decodeEntity = (key: string) => entityValues[key];
+const escaped = `${plain}(?:${predefinedEntity.source}${plain})*`;
+const encodedProgramme = programmePattern(`(${escaped}|${cdata})`);
 
 // The title, description, category, episode number and rating captures below.
 // Only a whole CDATA section can start with '<' in one of these fields.
 const textCaptures = [6, 8, 11, 15, 17];
 
-function unwrapCdata(pattern: RegExp, match: RegExpExecArray): void {
+function decodeText(pattern: RegExp, match: RegExpExecArray): void {
     if (pattern === simpleProgramme) return;
     for (const index of textCaptures) {
         const raw = match[index];
         if (raw?.[0] === '<') {
             match[index] = raw.slice('<![CDATA['.length, -']]>'.length);
+        } else if (raw?.includes('&')) {
+            // One pass keeps &amp;lt; as &lt; and leaves CDATA literal.
+            match[index] = raw.replace(predefinedEntity, decodeEntity);
         }
     }
 }
@@ -72,12 +88,12 @@ export function readSimpleProgrammes(
         const match = pattern.exec(chunk);
         if (!match) {
             // Retry this cursor once. Keep the broader pattern for the rest
-            // of the run so long CDATA feeds only pay one extra match.
-            if (pattern === cdataProgramme) break;
-            pattern = cdataProgramme;
+            // of the run to avoid retrying each encoded record.
+            if (pattern === encodedProgramme) break;
+            pattern = encodedProgramme;
             continue;
         }
-        unwrapCdata(pattern, match);
+        decodeText(pattern, match);
         // Index captures directly to avoid iterating the match for every listing.
         const leadingChannel = match[1];
         const start = match[2];

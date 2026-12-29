@@ -252,35 +252,37 @@ function validIdentity(text, expected) {
             (body.auth==='token'||body.auth==='none') ? body : null;
     } catch(_) {return null;}
 }
+function resolveLibraryHost(message, lookup, dispatch) {
+    var name = lanName((message.payload || {}).backend);
+    if (!name) return dispatch(message);
+    var pending = true;
+    function stop() {
+        if (!pending) return;
+        pending = false;
+        clearTimeout(timer);
+        message.respond({returnValue:false,errorText:'Library name resolution failed.'});
+    }
+    var timer = setTimeout(stop, 5000);
+    message.cancelLibrary = stop;
+    try {
+        (lookup || dns.lookup)(name[1], 4, function(error, address) {
+            if (!pending) return;
+            if (error || net.isIP(address) !== 4) return stop();
+            clearTimeout(timer);
+            pending = false;
+            dispatch(message, address);
+        });
+    } catch (_) { stop(); }
+}
 function registerNativeLibrary(service, appId, transport, lookup) {
     var store=createReplies(service,appId);
-    require('./native-linked-provider.cjs').registerLinkedProvider(service,appId,store);
-
+    require('./native-linked-provider.cjs').registerLinkedProvider(service,appId,store,transport,lookup);
 
     service.register('libraryRequest',function(message){
         if(!appId||message.sender!==appId){
             message.respond({returnValue:false,errorText:'Native library caller is not the owning app.'});return;
         }
-        var name = lanName((message.payload || {}).backend);
-        if (!name) return dispatch(message);
-        var pending = true;
-        function stop() {
-            if (!pending) return;
-            pending = false;
-            clearTimeout(timer);
-            message.respond({returnValue:false,errorText:'Library name resolution failed.'});
-        }
-        var timer = setTimeout(stop, 5000);
-        message.cancelLibrary = stop;
-        try {
-            (lookup || dns.lookup)(name[1], 4, function(error, address) {
-                if (!pending) return;
-                if (error || net.isIP(address) !== 4) return stop();
-                clearTimeout(timer);
-                pending = false;
-                dispatch(message, address);
-            });
-        } catch (_) { stop(); }
+        resolveLibraryHost(message, lookup, dispatch);
     },function(message){if(message.cancelLibrary)message.cancelLibrary();});
     function dispatch(message, address) {
         var op;
@@ -316,7 +318,7 @@ function registerNativeLibrary(service, appId, transport, lookup) {
             if(result.status<200||result.status>=300)return answer(null,result);
             var identity=validIdentity(result.body,message.payload.instanceId);
             if(!identity) return answer(new Error('Library identity changed.'));
-            if(/\/provider-meta(?:\?|$)/.test(op.path)&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('xtream-linked-provider-meta-v1')<0))
+            if(/^\/v1\/playlists\/[^/]+\/provider-meta\?/.test(op.path)&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('xtream-linked-provider-meta-v1')<0))
                 return answer(new Error('Server provider metadata capability changed.'));
             if(/^\/v1\/profiles(?:\/|$)/.test(op.path)&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('profiles-v1')<0))
                 return answer(new Error('Server profiles are no longer available.'));
@@ -329,4 +331,10 @@ function registerNativeLibrary(service, appId, transport, lookup) {
         });
     }
 }
-module.exports={registerNativeLibrary:registerNativeLibrary,decodeOperation:decodeOperation};
+module.exports = {
+    registerNativeLibrary: registerNativeLibrary,
+    decodeOperation: decodeOperation,
+    segment: segment,
+    libraryBackend: libraryBackend,
+    resolveLibraryHost: resolveLibraryHost
+};

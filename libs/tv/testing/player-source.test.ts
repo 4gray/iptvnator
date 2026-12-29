@@ -92,6 +92,7 @@ test('live fallback retries one advertised transport before confirmed playback a
     const loads: string[] = [];
     let plays = 0,
         saved = 0;
+    let pending: Promise<void> | undefined;
     const failures: string[] = [];
     const current = () =>
         video.getAttribute('src') || video.querySelector('source')?.src || '';
@@ -100,6 +101,7 @@ test('live fallback retries one advertised transport before confirmed playback a
         play: {
             value: async () => {
                 plays++;
+                if (pending) await pending;
             },
         },
         pause: { value: () => undefined },
@@ -163,6 +165,32 @@ test('live fallback retries one advertised transport before confirmed playback a
             saved,
             2,
             'record only the two confirmed native playing events, not the format-switch intent'
+        );
+        assert.equal(player.switchLiveFormat('ts'), true);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        // A rejected HLS source can leave the native play promise pending.
+        let rejectPlay!: (reason: Error) => void;
+        pending = new Promise<void>((_, reject) => {
+            rejectPlay = reject;
+        });
+        assert.equal(player.switchLiveFormat('m3u8'), true);
+        video
+            .querySelector('source')!
+            .dispatchEvent(new dom.window.Event('error'));
+        assert.equal(
+            failures.length,
+            1,
+            'source rejection reaches the retry UI'
+        );
+        pending = undefined;
+        assert.equal(player.switchLiveFormat('ts'), true);
+        rejectPlay(new DOMException('Rejected', 'NotSupportedError'));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        assert.equal(current(), ts);
+        assert.equal(
+            failures.length,
+            1,
+            'late rejection cannot fail the new selection'
         );
         player.stop();
         assert.equal(player.liveFormats.length, 0);

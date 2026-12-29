@@ -3,7 +3,7 @@ set -euo pipefail
 
 media3_commit=8c6678b657ede1e7883fc164ef73ed483c7796c3 # Media3 1.11.1
 ffmpeg_version=6.1.6
-ffmpeg_sha256=d4fcb164028dd3beee5d92c0ac72e46aac6973c75ea12dc14de07bf8f407370a
+source_manifest="$(cd "$(dirname "$0")" && pwd)/media3-ffmpeg-sources.sha256"
 ndk=$1
 api=$2
 output=$3
@@ -20,20 +20,31 @@ trap 'rm -rf "$work"' EXIT
 generated="$work/generated"
 
 archive="ffmpeg-$ffmpeg_version.tar.xz"
-curl --fail --location --silent --show-error --retry 2 "https://ffmpeg.org/releases/$archive" -o "$work/$archive"
-(cd "$work" && printf '%s  %s\n' "$ffmpeg_sha256" "$archive" | shasum -a 256 --check)
-tar -xf "$work/$archive" -C "$work"
-ffmpeg="$work/ffmpeg-$ffmpeg_version"
-
 upstream="https://raw.githubusercontent.com/androidx/media/$media3_commit/libraries/decoder_ffmpeg/src/main"
 package=androidx/media3/decoder/ffmpeg
+java_files=(FfmpegAudioDecoder FfmpegAudioRenderer FfmpegDecoderException FfmpegLibrary)
+# The CI archive-only cache is optional. Local builds retain the original
+# upstream download path. Never compile or extract before checking every byte.
+if [[ -n "${IPTVNATOR_MEDIA3_SOURCE_DIR:-}" ]]; then
+    cp "$IPTVNATOR_MEDIA3_SOURCE_DIR/$archive" "$IPTVNATOR_MEDIA3_SOURCE_DIR/ffmpeg_jni.cc" "$work/"
+    for name in "${java_files[@]}"; do
+        cp "$IPTVNATOR_MEDIA3_SOURCE_DIR/$name.java" "$work/"
+    done
+else
+    curl --fail --location --silent --show-error --retry 2 "https://ffmpeg.org/releases/$archive" -o "$work/$archive"
+    for name in "${java_files[@]}"; do
+        curl --fail --location --silent --show-error --retry 2 "$upstream/java/$package/$name.java" -o "$work/$name.java"
+    done
+    curl --fail --location --silent --show-error --retry 2 "$upstream/jni/ffmpeg_jni.cc" -o "$work/ffmpeg_jni.cc"
+fi
+(cd "$work" && shasum -a 256 --check "$source_manifest")
+tar -xf "$work/$archive" -C "$work"
+ffmpeg="$work/ffmpeg-$ffmpeg_version"
 mkdir -p "$generated/java/$package" "$generated/assets/tvshell" "$generated/source"
 mv "$work/$archive" "$generated/source/"
-for name in FfmpegAudioDecoder FfmpegAudioRenderer FfmpegDecoderException FfmpegLibrary; do
-    curl --fail --location --silent --show-error --retry 2 "$upstream/java/$package/$name.java" \
-        -o "$generated/java/$package/$name.java"
+for name in "${java_files[@]}"; do
+    mv "$work/$name.java" "$generated/java/$package/"
 done
-curl --fail --location --silent --show-error --retry 2 "$upstream/jni/ffmpeg_jni.cc" -o "$work/ffmpeg_jni.cc"
 cp "$ffmpeg/COPYING.LGPLv2.1" "$generated/assets/tvshell/FFmpeg-LGPL-2.1.txt"
 
 build_abi() (

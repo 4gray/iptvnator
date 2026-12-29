@@ -1,7 +1,8 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { applyTheme } from './theme-contrast';
 import { get as getTls } from 'node:https';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -292,6 +293,128 @@ test('starts locally, reconnects through the hosted library, and stops on reques
     }
 });
 
+test('recovers a failed connection reset after restart without losing the library', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'iptvnator-reset-e2e-'));
+    const access = join(directory, 'hosted-server', 'access-code');
+    const api = `http://127.0.0.1:${HOSTED_SERVER_PORT}/api/v1`;
+    const instance = async () =>
+        (await (await fetch(api + '/instance')).json()).instanceId;
+    async function start(page: Page) {
+        await page.getByTestId('hosted-network-address').click();
+        await page.getByRole('option', { name: 'This computer only' }).click();
+        await page.getByTestId('hosted-server-start').click();
+        await expect(page.getByTestId('hosted-server-status')).toHaveText(
+            'Server running'
+        );
+    }
+    const reset = async (page: Page) => {
+        await page.getByTestId('hosted-server-reset-setup').click();
+        const confirm = page.getByTestId('confirm-dialog-confirm');
+        await expect(confirm).toBeVisible();
+        await page.screenshot({
+            path: test.info().outputPath('reset-confirmation.png'),
+            animations: 'disabled',
+        });
+        await confirm.click();
+    };
+    let desktop: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
+    try {
+        desktop = await launchElectronApp(directory);
+        let page = desktop.mainWindow;
+        await openSettings(page);
+        await openSettingsSection(page, 'server');
+        await start(page);
+        const id = await instance();
+        expect(id).toEqual(expect.any(String));
+        // Local hosting only accepts paired device tokens over HTTP.
+        // Seed a paired device without requiring a private network interface.
+        const pair = async () => {
+            const token = randomBytes(32).toString('base64url');
+            await desktop!.electronApp.evaluate(
+                (_electron, { dependency, file, id, digest }) => {
+                    const Database = process
+                        .getBuiltinModule('module')
+                        .createRequire(dependency)(dependency);
+                    const db = new Database(file, { fileMustExist: true });
+                    try {
+                        db.prepare(
+                            'INSERT INTO server_paired_devices (id, name, token_digest) VALUES (?, ?, ?)'
+                        ).run(id, 'Synthetic phone', digest);
+                    } finally {
+                        db.close();
+                    }
+                },
+                {
+                    dependency: join(
+                        workspaceRoot,
+                        'node_modules/better-sqlite3'
+                    ),
+                    file: join(
+                        directory,
+                        'hosted-server',
+                        'databases',
+                        'iptvnator.db'
+                    ),
+                    id: randomUUID(),
+                    digest: createHash('sha256').update(token).digest('hex'),
+                }
+            );
+            return token;
+        };
+        const oldCode = readFileSync(access, 'utf8');
+        const oldToken = await pair();
+        const source = api + '/sources/synthetic-reset';
+        const seed = await fetch(source, {
+            method: 'PUT',
+            headers: {
+                Authorization: 'Bearer ' + oldToken,
+                'If-None-Match': '*',
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                id: 'synthetic-reset',
+                kind: 'm3u-text',
+                title: 'Synthetic reset library',
+                rawM3u: '#EXTM3U\n#EXTINF:-1,Synthetic channel\nhttps://streams.example.test/test',
+            }),
+        });
+        expect(seed.status).toBe(201);
+
+        // A directory cannot be removed by unlink, even by privileged test runners.
+        rmSync(access);
+        mkdirSync(access);
+        await reset(page);
+        const failure = 'Connection reset could not complete.';
+        await expect(page.getByText(failure, { exact: false })).toBeVisible();
+        await closeElectronApp(desktop);
+        desktop = undefined;
+
+        desktop = await launchElectronApp(directory);
+        page = desktop.mainWindow;
+        await openSettings(page);
+        await openSettingsSection(page, 'server');
+        await expect(page.getByText(failure, { exact: false })).toBeVisible();
+        await expect(page.getByTestId('hosted-server-start')).toHaveCount(0);
+        rmSync(access, { recursive: true });
+        await reset(page);
+        await expect(
+            page.getByText('Connection setup reset. Your library is unchanged.')
+        ).toBeVisible();
+        await start(page);
+        expect(await instance()).toBe(id);
+        const read = async (code: string) =>
+            fetch(source, { headers: { Authorization: 'Bearer ' + code } });
+        expect(readFileSync(access, 'utf8') !== oldCode).toBe(true);
+        expect((await read(oldToken)).status).toBe(401);
+        const restored = await read(await pair());
+        expect(restored.status).toBe(200);
+        expect(await restored.text()).toContain('Synthetic reset library');
+    } finally {
+        if (desktop) await closeElectronApp(desktop);
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
 test('lets a paired phone approve a TV and revokes access per device', async ({
     browser,
 }) => {
@@ -508,6 +631,20 @@ test('lets a paired phone approve a TV and revokes access per device', async ({
                 new URL(await qrAddress(pairQr)),
                 tvDevice.token
             );
+            await page.getByTestId('hosted-devices-revoke-all').click();
+            await page.getByTestId('confirm-dialog-confirm').click();
+            await expect(
+                page.getByText(
+                    'All paired devices and pending invitations revoked.'
+                )
+            ).toBeVisible();
+            expect(
+                (
+                    await fetch(`${invite.origin}/api/v1/sources`, {
+                        headers: { Authorization: `Bearer ${tvDevice.token}` },
+                    })
+                ).status
+            ).toBe(401);
         } finally {
             await device.close();
         }
@@ -593,6 +730,46 @@ test('approves and revokes a TV over native HTTPS', async ({ browser }) => {
                 { data: body }
             );
         const approval = await phone.newPage();
+        // A PWA installed on the phone must leave these navigations to the server.
+        const manifest = await phone.request.get(httpsOrigin + '/ngsw.json');
+        await expect(manifest).toBeOK();
+        const { navigationUrls } = (await manifest.json()) as {
+            navigationUrls: { positive: boolean; regex: string }[];
+        };
+        const excluded = (path: string) =>
+            navigationUrls.some(
+                ({ positive, regex }) =>
+                    !positive && new RegExp(regex).test(path)
+            );
+        expect(excluded('/approve-tv')).toBe(true);
+        expect(excluded('/api/v1/device-pairing/tv-oauth/callback')).toBe(true);
+        expect(excluded('/workspace/dashboard')).toBe(false);
+        const state = 'q'.repeat(43);
+        const pairingLink = httpsOrigin + '/approve-tv#' + state;
+        const openApp = approval.getByRole('link', { name: 'Open IPTVnator' });
+        for (const link of [
+            pairingLink,
+            httpsOrigin +
+                '/approve-tv?from=browser#state=' +
+                state +
+                '&authorize=https%3A%2F%2Fignored.example.test',
+        ]) {
+            await approval.goto(link);
+            await expect(approval).toHaveURL(httpsOrigin + '/approve-tv');
+            await expect(openApp).toHaveAttribute(
+                'href',
+                'iptvnator://approve-tv?request=' +
+                    encodeURIComponent(pairingLink)
+            );
+        }
+        await approval.screenshot({
+            path: test.info().outputPath('tv-approval.png'),
+        });
+        await approval.reload();
+        await expect(openApp).toBeHidden();
+        await expect(
+            approval.getByText('missing or expired', { exact: false })
+        ).toBeVisible();
         const password = approval.getByLabel('Phone approval password');
         const appOnly = await (
             await tvPost('start', { name: 'App-only TV' })

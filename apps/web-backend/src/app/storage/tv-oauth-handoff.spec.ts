@@ -3,7 +3,8 @@ import Database from 'better-sqlite3';
 import { markHostedIngress } from '../hosted-ingress';
 import { createHostedWorkerTransport } from '../hosted-worker-transport';
 import { DevicePairingStore } from './device-pairing-store';
-import { createTvOAuthHandoff, mountTvOAuthHandoff } from './tv-oauth-handoff';
+import { createTvOAuthHandoff } from './tv-oauth-enrollment';
+import { mountTvOAuthHandoff } from './tv-oauth-handoff';
 
 const origin = 'https://library.example.test';
 const challenge = 'a'.repeat(43);
@@ -71,9 +72,10 @@ describe('TV OAuth handoff', () => {
 
     function setup() {
         const store = new DevicePairingStore(db);
-        jest.spyOn(store, 'cloudflareApprover').mockImplementation(
-            (candidate) => (candidate === key ? 'approver' : undefined)
-        );
+        const invite = store.invite(origin, true)!;
+        store.registerCloudflareDevice(invite.inviteId, origin, 'Phone', key);
+        const phone = store.list(true).devices[0];
+        store.setApproval(phone.id, true, true);
         const app = express();
         app.use(express.json());
         app.use((req, _res, next) => {
@@ -102,7 +104,7 @@ describe('TV OAuth handoff', () => {
                 headers: h,
                 body: body as Record<string, unknown>,
             });
-        return { post, headers, send };
+        return { post, headers, send, store, phone };
     }
 
     it('validates ingress, Access, device, instance, callback mode, and one-time Android approval', async () => {
@@ -211,7 +213,30 @@ describe('TV OAuth handoff', () => {
         expect(fetcher).toHaveBeenCalledTimes(2);
     });
 
+    it.each(['permission', 'phone', 'all'])(
+        'invalidates an unclaimed authorization when the host revokes %s',
+        async (target) => {
+            const { post, store, phone } = setup();
+            const { state, proof } = store.tvOAuth.start('android')!;
+            const other = store.tvOAuth.start()!;
+            expect((await post('approve', { state })).status).toBe(204);
+            expect(
+                (await post('complete', { state, code: 'fixture' })).status
+            ).toBe(204);
+            if (target === 'permission')
+                store.setApproval(phone.id, false, true);
+            else if (target === 'phone') store.revoke(phone.id, true);
+            else store.revokeAll();
+
+            expect((await post('claim', { state, proof })).status).toBe(404);
+            expect((await post('claim', other)).status).toBe(
+                target === 'all' ? 404 : 200
+            );
+        }
+    );
+
     it.each([
+        [{ issuer: origin, registration_endpoint: origin + '/register' }],
         [
             {
                 issuer: 'https://evil.example.test',
@@ -244,6 +269,7 @@ describe('TV OAuth handoff', () => {
             const { post } = setup();
             const fetcher = jest
                 .spyOn(global, 'fetch')
+                .mockRejectedValue(new Error('Unexpected request'))
                 .mockResolvedValueOnce(Response.json(metadata));
             expect(
                 (await post('start', { codeChallenge: challenge })).status

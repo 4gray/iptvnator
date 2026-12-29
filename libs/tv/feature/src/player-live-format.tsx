@@ -40,18 +40,20 @@ export function PlayerLiveFormat({
                     close={close}
                     className="tv-card-menu"
                 >
-                    {choices.map((item) => (
-                        <button
-                            key={item.format}
-                            aria-pressed={item.selected}
-                            onClick={() => {
-                                player?.switchLiveFormat(item.format);
-                                close();
-                            }}
-                        >
-                            {label(item.format)}
-                        </button>
-                    ))}
+                    <div class="tv-picker-options">
+                        {choices.map((item) => (
+                            <button
+                                key={item.format}
+                                aria-pressed={item.selected}
+                                onClick={() => {
+                                    player?.switchLiveFormat(item.format);
+                                    close();
+                                }}
+                            >
+                                {label(item.format)}
+                            </button>
+                        ))}
+                    </div>
                 </TvDialog>
             ) : null}
         </>

@@ -133,4 +133,14 @@ public class HostedAccessCallbackTest extends TestCase {
         assertNull(HostedAccessOAuth.restorePending(store));
         assertFalse(store.contains(PENDING));
     }
+
+    public void testRestoredSignInRetainsSeparateAuthorizationEndpoint() throws Exception {
+        prepare(STATE, System.currentTimeMillis() + 120_000);
+        String endpoint = "https://synthetic-team.cloudflareaccess.com/authorize";
+        store.saveRecord(PENDING, store.readRecord(PENDING).put("authorizationEndpoint", endpoint));
+        HostedAccessOAuth oauth = HostedAccessOAuth.restorePending(store);
+        assertNotNull(oauth);
+        oauth.awaitFallbackLink(store);
+        assertEquals(endpoint, store.readRecord(PENDING).getString("authorizationEndpoint"));
+    }
 }
