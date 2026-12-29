@@ -96,6 +96,42 @@ function buildArtworkJobs(saved: ArtworkJob[]): ArtworkJob[] {
     ];
 }
 
+function validateManifest(
+    saved:
+        | { version: number; outputFormat: string; assets: ArtworkJob[] }
+        | undefined,
+    allJobs: ArtworkJob[]
+): void {
+    if (
+        saved?.version !== 2 ||
+        saved.outputFormat !== 'webp' ||
+        saved.assets.length !== allJobs.length
+    ) {
+        throw new Error('Artwork manifest does not match the catalog.');
+    }
+    const byFile = new Map<string, ArtworkJob>(
+        saved.assets.map((item) => [item.file, item])
+    );
+    for (const job of allJobs) {
+        const asset = byFile.get(job.file);
+        if (
+            !asset ||
+            asset.title !== job.title ||
+            asset.slug !== job.slug ||
+            asset.kind !== job.kind ||
+            asset.contentType !== job.contentType ||
+            asset.width !== job.width ||
+            asset.height !== job.height ||
+            !asset.prompt?.trim() ||
+            !asset.tool?.trim()
+        ) {
+            throw new Error(
+                `Invalid or missing artwork manifest entry: ${job.file}`
+            );
+        }
+    }
+}
+
 async function main(): Promise<void> {
     const saved = existsSync(manifestPath)
         ? JSON.parse(readFileSync(manifestPath, 'utf8'))
@@ -147,34 +183,7 @@ async function main(): Promise<void> {
             if (delayMs > 0 && index < jobs.length - 1) await sleep(delayMs);
         }
     } else {
-        if (
-            saved?.version !== 2 ||
-            saved.outputFormat !== 'webp' ||
-            saved.assets.length !== allJobs.length
-        ) {
-            throw new Error('Artwork manifest does not match the catalog.');
-        }
-        const byFile = new Map<string, ArtworkJob>(
-            saved.assets.map((item: ArtworkJob) => [item.file, item])
-        );
-        for (const job of allJobs) {
-            const asset = byFile.get(job.file);
-            if (
-                !asset ||
-                asset.title !== job.title ||
-                asset.slug !== job.slug ||
-                asset.kind !== job.kind ||
-                asset.contentType !== job.contentType ||
-                asset.width !== job.width ||
-                asset.height !== job.height ||
-                !asset.prompt?.trim() ||
-                !asset.tool?.trim()
-            ) {
-                throw new Error(
-                    `Invalid or missing artwork manifest entry: ${job.file}`
-                );
-            }
-        }
+        validateManifest(saved, allJobs);
     }
 
     for (const job of jobs) {

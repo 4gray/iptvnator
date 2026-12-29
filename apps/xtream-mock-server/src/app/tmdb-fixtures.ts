@@ -92,31 +92,7 @@ export function installTmdbFixtures(app: Express): void {
         );
         response.json(resultPage(matches));
     });
-    app.get('/tmdb/3/tv/:id/season/:season', (request, response) => {
-        const series = seasons.get(Number(request.params['id']));
-        const key = request.params['season'];
-        const season = series?.summaries.find(
-            (item) => String(item.season_number) === key
-        );
-        if (!series || !season) {
-            response.status(404).json({ status_code: 34 });
-            return;
-        }
-        response.json({
-            ...season,
-            episodes: series.episodes[String(key)].map((episode) => ({
-                episode_number: episode.episode_num,
-                season_number: episode.season,
-                name: episode.title,
-                overview: episode.info.plot,
-                still_path: artworkPath(episode.info.movie_image),
-                air_date: episode.info.releasedate,
-                runtime: episode.info.duration_secs / 60,
-                vote_average: episode.info.rating,
-                vote_count: 100,
-            })),
-        });
-    });
+    installSeasonRoute(app, seasons);
     app.get('/tmdb/3/person/:id', (request, response) => {
         const member = people.get(Number(request.params['id']));
         if (!member) {
@@ -187,6 +163,37 @@ export function installTmdbFixtures(app: Express): void {
             return;
         }
         response.sendStatus(404);
+    });
+}
+
+function installSeasonRoute(
+    app: Express,
+    seasons: ReturnType<typeof demoSeasons>
+): void {
+    app.get('/tmdb/3/tv/:id/season/:season', (request, response) => {
+        const series = seasons.get(Number(request.params['id']));
+        const key = request.params['season'];
+        const season = series?.summaries.find(
+            (item) => String(item.season_number) === key
+        );
+        if (!series || !season) {
+            response.status(404).json({ status_code: 34 });
+            return;
+        }
+        response.json({
+            ...season,
+            episodes: series.episodes[String(key)].map((episode) => ({
+                episode_number: episode.episode_num,
+                season_number: episode.season,
+                name: episode.title,
+                overview: episode.info.plot,
+                still_path: artworkPath(episode.info.movie_image),
+                air_date: episode.info.releasedate,
+                runtime: episode.info.duration_secs / 60,
+                vote_average: episode.info.rating,
+                vote_count: 100,
+            })),
+        });
     });
 }
 
