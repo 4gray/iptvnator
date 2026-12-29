@@ -81,6 +81,9 @@ public class MainActivity extends ComponentActivity {
     private static final String STATE_PLAYBACK_ID = "nativePlaybackId";
     private static final String STATE_PLAYBACK_CONTENT = "nativePlaybackContent";
     private static final String STATE_PLAYBACK_CHECKPOINT = "nativePlaybackCheckpoint";
+    private static final String STATE_EXTERNAL_ID = "externalPlaybackId";
+    private static final String STATE_EXTERNAL_CONTENT = "externalPlaybackContent";
+    private static final String STATE_EXTERNAL_PACKAGE = "externalPlaybackPackage";
     private static int rendererDeaths;
     private static long lastRendererDeathAt;
 
@@ -192,6 +195,11 @@ public class MainActivity extends ComponentActivity {
                     if (checkpoint != null) nativePlaybackCheckpoints.save(checkpoint);
                 }
             }
+            // A for-result external launch in flight when the system recreated us: without this
+            // the result arrives with no content and the resume position is dropped silently.
+            externalPlaybackId = savedInstanceState.getString(STATE_EXTERNAL_ID);
+            externalPlaybackContent = savedInstanceState.getBundle(STATE_EXTERNAL_CONTENT);
+            externalPlaybackPackage = savedInstanceState.getString(STATE_EXTERNAL_PACKAGE);
         }
         setContentView(R.layout.activity_main);
         accessFlow = new HostedAccessFlow(this);
@@ -1437,6 +1445,11 @@ public class MainActivity extends ComponentActivity {
         if (url != null) outState.putString(STATE_URL, url);
         outState.putString(STATE_PLAYBACK_ID, nativePlaybackId);
         outState.putBundle(STATE_PLAYBACK_CONTENT, nativePlaybackContent);
+        if (externalPlaybackId != null) {
+            outState.putString(STATE_EXTERNAL_ID, externalPlaybackId);
+            outState.putBundle(STATE_EXTERNAL_CONTENT, externalPlaybackContent);
+            outState.putString(STATE_EXTERNAL_PACKAGE, externalPlaybackPackage);
+        }
     }
 
     /** Display changes the manifest keeps the Activity through: the pinned page scale must follow. */
