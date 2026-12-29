@@ -1,3 +1,4 @@
+import { displayM3uGroupName } from '@iptvnator/shared/interfaces/category-selection';
 import { isLikelyM3uVod } from '@iptvnator/shared/m3u-utils';
 import {
     Catalog,
@@ -112,12 +113,7 @@ export class M3uProvider implements ProviderClient {
         return Array.from(new Set(this.items.map((i) => i.category ?? ''))).map(
             (id) => ({
                 id,
-                name:
-                    id === ''
-                        ? 'Ungrouped'
-                        : id.trim()
-                          ? id
-                          : 'Blank group (' + id.length + ' spaces)',
+                name: displayM3uGroupName(id, 'Ungrouped'),
             })
         );
     }
