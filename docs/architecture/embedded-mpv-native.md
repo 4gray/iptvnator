@@ -795,7 +795,8 @@ keeps separate lists and reads `aid` every tick and `sid` only when there are
 subtitle tracks. A non-numeric value means no selection. Switching sends
 `set_property` with the corresponding ID or `sid` set to `"no"` for Off.
 The next poll reports the selection that mpv applied. If a required type or
-ID read fails, the poller retries the walk before caching the new count.
+ID read fails, the poller keeps both menus and invalidates the cached count
+so the next poll retries even if the count returns to its previous value.
 Automatic reconnects launch a fresh Linux process with the user's explicit
 `sid` choice after the session options. A user-driven load clears that choice.
 

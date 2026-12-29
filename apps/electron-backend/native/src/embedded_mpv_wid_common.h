@@ -1095,7 +1095,8 @@ void refreshLinuxMpvSnapshot(const std::shared_ptr<Session>& session)
         hasSubtitles = !session->snapshot.subtitleTracks.empty();
     }
     std::optional<LinuxMpvTracks> refreshedTracks;
-    if (trackCount && *trackCount != cachedTrackCount) {
+    const bool needsTrackRefresh = trackCount && *trackCount != cachedTrackCount;
+    if (needsTrackRefresh) {
         refreshedTracks = queryLinuxMpvTracks(socketPath, *trackCount);
         if (refreshedTracks) {
             hasSubtitles = !refreshedTracks->subtitles.empty();
@@ -1149,6 +1150,8 @@ void refreshLinuxMpvSnapshot(const std::shared_ptr<Session>& session)
         session->mpvTrackListCount = *trackCount;
         session->snapshot.audioTracks = std::move(refreshedTracks->audio);
         session->snapshot.subtitleTracks = std::move(refreshedTracks->subtitles);
+    } else if (needsTrackRefresh) {
+        session->mpvTrackListCount = -1;
     }
     // Both properties read back as "no"/false when disabled.
     session->snapshot.selectedAudioTrackId = selectedAudioTrackId.value_or(-1);

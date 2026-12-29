@@ -459,7 +459,7 @@ describe('Embedded MPV native source recording invariants', () => {
         );
         // Full track walks only happen when the track count changes.
         expect(widCommonSource).toContain(
-            'if (trackCount && *trackCount != cachedTrackCount) {'
+            'trackCount && *trackCount != cachedTrackCount;'
         );
         expect(widCommonSource).toContain('session->mpvTrackListCount = -1;');
     });
@@ -474,6 +474,10 @@ describe('Embedded MPV native source recording invariants', () => {
         expect(walk).toMatch(/if \(!id\) \{\s*return std::nullopt;/);
         expect(widCommonSource).toMatch(
             /if \(trackCount && refreshedTracks\) \{\s*session->mpvTrackListCount = \*trackCount;/
+        );
+        // A 2 → 3 → 2 transition must retry even when the last count matches.
+        expect(widCommonSource).toMatch(
+            /else if \(needsTrackRefresh\) \{\s*session->mpvTrackListCount = -1;/
         );
     });
 
