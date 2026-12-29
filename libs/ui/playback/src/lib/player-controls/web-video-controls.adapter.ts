@@ -50,6 +50,7 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
     getAudioTracks?: () => PlayerTrack[];
     setAudioTrack?: (id: number) => void | Promise<void>;
     getSubtitleTracks?: () => PlayerTrack[];
+    discoverSubtitleTracks?: () => void;
     setSubtitleTrack?: (id: number) => void | Promise<void>;
     /** Opens the engine's subtitle file picker; loads + selects the pick. */
     addExternalSubtitleFile?: () => void;
@@ -240,6 +241,7 @@ export class WebVideoControlsAdapter implements PlayerController {
             applyTrackSelection(this.opts.setSubtitleTrack, id, () =>
                 this.refresh()
             ),
+        discoverSubtitleTracks: () => this.opts.discoverSubtitleTracks?.(),
         addExternalSubtitleFile: () => {
             try {
                 // The picker refreshes through its own callback once the
