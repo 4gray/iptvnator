@@ -177,12 +177,15 @@ export async function getContent(
     capturePhase?: DatabaseOperationPerformancePhaseCapture,
     snapshot?: CategorySelectionSnapshot
 ) {
-    const selected = (
-        await selectedXtreamCategoryCondition(
-            db,
-            singleCategoryPolicy(snapshot)
-        )
-    )?.();
+    const selected =
+        snapshot === undefined
+            ? undefined
+            : (
+                  await selectedXtreamCategoryCondition(
+                      db,
+                      singleCategoryPolicy(snapshot)
+                  )
+              )?.();
     const query = buildContentListQuery(db, playlistId, type, selected);
 
     return capturePhase

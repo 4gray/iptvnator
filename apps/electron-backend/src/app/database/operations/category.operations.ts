@@ -144,12 +144,15 @@ export async function getCategories(
 ) {
     // Startup refresh retains category IDs and stores the new provider order.
     // Older rows and first imports are already numbered in provider order.
-    const selected = (
-        await selectedXtreamCategoryCondition(
-            db,
-            singleCategoryPolicy(snapshot)
-        )
-    )?.(false, false);
+    const selected =
+        snapshot === undefined
+            ? undefined
+            : (
+                  await selectedXtreamCategoryCondition(
+                      db,
+                      singleCategoryPolicy(snapshot)
+                  )
+              )?.(false, false);
     // A linked result is visible by its profile's choice. Keep the saved
     // device-local hidden bit untouched for standalone and management reads.
     const query = db
