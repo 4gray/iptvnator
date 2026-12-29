@@ -50,7 +50,8 @@ export class XtreamEditorCatalogLoader {
 
     async load(
         playlist: Playlist,
-        signal: AbortSignal
+        signal: AbortSignal,
+        enabled?: (id: string) => boolean
     ): Promise<EditorCatalog> {
         const playlistId = playlist._id;
         const credentials = await this.dataSource.getPlaylist(playlistId);
@@ -74,6 +75,14 @@ export class XtreamEditorCatalogLoader {
         );
         const categories = allCategories.filter(
             (category) =>
+                (!enabled ||
+                    (this.runtime.supportsXtreamSqliteDataSource
+                        ? category.rawCategoryId != null &&
+                          enabled(category.rawCategoryId)
+                        : enabled(
+                              category.rawCategoryId ??
+                                  String(category.xtream_id)
+                          ))) &&
                 !this.locks.isXtreamCategoryLocked(
                     playlistId,
                     'live',
@@ -109,10 +118,11 @@ export class XtreamEditorCatalogLoader {
         return {
             sourceId: playlistId,
             sourceName,
+            categoriesManagedRemotely: !!enabled,
             categories: categories.map((category) => ({
                 key: String(category.xtream_id),
                 name: category.name,
-                hidden: Boolean(category.hidden),
+                hidden: !enabled && Boolean(category.hidden),
             })),
             allCategoryKeys: [...rowIds.keys()],
             channels,

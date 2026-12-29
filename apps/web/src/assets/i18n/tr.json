@@ -1817,6 +1817,9 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
+            "RAW_ID_UNAVAILABLE": "Özgün kategori kimliklerini doğrulamak için kaynağı yenileyin. Eşitleme için her kategorinin benzersiz bir kimliği olmalıdır.",
+            "SHARED_SELECTION": "Bu kaynağın varsayılan seçimini, onu devralan profiller için kaydedin. Görüntülenen seçimler eşitlenecektir.",
+            "PROFILE_SELECTION": "Görüntülenen seçimleri yalnızca bu profil için kaydedin. Diğer profiller değişmez.",
             "TITLE": "Kategorileri yönet",
             "LOADING": "Kategoriler yükleniyor...",
             "SELECTED": "Toplam seçilen",

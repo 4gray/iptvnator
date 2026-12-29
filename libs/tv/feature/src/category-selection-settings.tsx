@@ -57,7 +57,11 @@ export function CategorySelectionSettings(props: Props) {
     return <CategoryEditor {...props} />;
 }
 
-function useCategoryInventory(client: ProviderClient | undefined, kind: Kind) {
+function useCategoryInventory(
+    client: ProviderClient | undefined,
+    kind: Kind,
+    m3u: boolean
+) {
     const [rows, setRows] = useState<Category[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
@@ -76,7 +80,7 @@ function useCategoryInventory(client: ProviderClient | undefined, kind: Kind) {
                         Array.from(
                             new Map(
                                 categories
-                                    .filter((r) => !!r.id)
+                                    .filter((r) => m3u || !!r.id)
                                     .map((r) => [r.id, r])
                             ).values()
                         )
@@ -90,7 +94,7 @@ function useCategoryInventory(client: ProviderClient | undefined, kind: Kind) {
                 if (!controller.signal.aborted) setLoading(false);
             });
         return () => controller.abort();
-    }, [client, kind, revision]);
+    }, [client, kind, revision, m3u]);
     return { rows, loading, error, reload: () => setRevision((n) => n + 1) };
 }
 
@@ -111,7 +115,7 @@ function CategoryEditor({ selection, client, m3u }: Props) {
     }, [page]);
     const section = selection.sectionOf(kind);
     const snapshot = selection.snapshots[section];
-    const inventory = useCategoryInventory(client, kind);
+    const inventory = useCategoryInventory(client, kind, m3u);
     const draft = useSelectionDraft(selection, snapshot, kind);
     const disabled =
         selection.status !== 'ready' || selection.saving || draft.changed;

@@ -246,7 +246,7 @@
         <button
             mat-flat-button
             (click)="saveRequested.emit()"
-            [disabled]="isLoading() || isSaving()"
+            [disabled]="isLoading() || isSaving() || totalCount() === 0"
         >
             @if (isSaving()) {
                 <mat-spinner diameter="16" />

@@ -3,6 +3,7 @@ import {
     Component,
     effect,
     inject,
+    Injector,
     OnInit,
     signal,
 } from '@angular/core';
@@ -22,6 +23,16 @@ import {
     USER_DATA_STORAGE,
     XCategoryFromDb,
 } from '@iptvnator/services';
+import {
+    categorySelectionClientFor,
+    categorySelectionChanges,
+    categorySelectionInitialized,
+} from '@iptvnator/services/category-selection';
+import {
+    compileCategorySelection,
+    type CategorySelectionSnapshot,
+} from '@iptvnator/shared/interfaces/category-selection';
+import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     CategoryEditorComponent,
@@ -32,11 +43,14 @@ export interface CategoryManagementDialogData {
     playlistId: string;
     contentType: 'live' | 'vod' | 'series';
     itemCounts: Map<number, number>;
+    /** A queued Save can outlive the source and section in the workspace. */
+    readonly isCurrent?: () => boolean;
 }
 
 interface CategoryWithSelection extends CategoryEditorRow {
     readonly id: number;
     readonly providerId: number;
+    readonly rawCategoryId?: string;
 }
 
 @Component({
@@ -45,7 +59,7 @@ interface CategoryWithSelection extends CategoryEditorRow {
     template: `
         <app-category-editor
             [(categories)]="categories"
-            subtitle="DIALOGS.XTREAM_CATEGORIES"
+            [subtitle]="subtitle()"
             [showLocks]="showLocks()"
             [editChannelsOf]="
                 data.contentType === 'live' ? data.playlistId : null
@@ -60,6 +74,13 @@ interface CategoryWithSelection extends CategoryEditorRow {
 })
 export class CategoryManagementDialogComponent implements OnInit {
     private readonly dbService = inject(DatabaseService);
+    private readonly injector = inject(Injector);
+    private readonly requireEditorScope = capturePersonalScopeGuard();
+    private readonly selection = signal<CategorySelectionSnapshot | undefined>(
+        undefined
+    );
+    readonly subtitle = signal('DIALOGS.XTREAM_CATEGORIES');
+    private selectionLoadFailed = false;
     private readonly dataSource = inject(XTREAM_DATA_SOURCE);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly sourceActivity = inject(SourceActivityService);
@@ -106,6 +127,47 @@ export class CategoryManagementDialogComponent implements OnInit {
                     (await this.parentalLock.ensureLocksReadable())
             );
             const allCategories = await this.waitForCategories(type);
+            const snapshot = await categorySelectionClientFor(
+                this.injector
+            )?.read(
+                {
+                    sourceId: this.data.playlistId,
+                    provider: 'xtream',
+                    section: type === 'movies' ? 'movie' : type,
+                },
+                true
+            );
+            this.requireEditorScope();
+            this.selection.set(snapshot);
+            // Numeric parental-lock IDs cannot distinguish aliases such as 007 and 7.
+            // Electron must also witness each exact key before syncing a cached row.
+            if (
+                snapshot &&
+                ((this.runtime.supportsXtreamSqliteDataSource &&
+                    allCategories.some(
+                        (category) => !category.rawCategoryId
+                    )) ||
+                    new Set(allCategories.map((category) => category.xtream_id))
+                        .size !== allCategories.length)
+            ) {
+                this.selectionLoadFailed = true;
+                this.showLocks.set(false);
+                this.notifications.error(
+                    'XTREAM.CATEGORY_MANAGEMENT.RAW_ID_UNAVAILABLE'
+                );
+                this.dialogRef.close(false);
+                return;
+            }
+            if (snapshot)
+                this.subtitle.set(
+                    snapshot.address.scope === 'shared'
+                        ? 'XTREAM.CATEGORY_MANAGEMENT.SHARED_SELECTION'
+                        : 'XTREAM.CATEGORY_MANAGEMENT.PROFILE_SELECTION'
+                );
+            const enabled =
+                snapshot && categorySelectionInitialized(snapshot)
+                    ? compileCategorySelection(snapshot)
+                    : undefined;
             // The renderer's lock store is authoritative; the row's `locked`
             // column is only its SQLite mirror.
             const lockedIds = new Set(
@@ -114,20 +176,31 @@ export class CategoryManagementDialogComponent implements OnInit {
             this.initialSelection = new Map(
                 allCategories.map((category) => [
                     category.xtream_id,
-                    !category.hidden,
+                    enabled?.(
+                        category.rawCategoryId ?? String(category.xtream_id)
+                    ) ?? !category.hidden,
                 ])
             );
             this.categories.set(
                 allCategories.map((c) => ({
                     id: c.id,
                     providerId: c.xtream_id,
+                    ...(c.rawCategoryId !== undefined
+                        ? { rawCategoryId: c.rawCategoryId }
+                        : {}),
                     name: c.name,
                     count: this.data.itemCounts.get(c.id) ?? 0,
-                    selected: !c.hidden,
+                    selected:
+                        enabled?.(c.rawCategoryId ?? String(c.xtream_id)) ??
+                        !c.hidden,
                     lockedDraft: lockedIds.has(c.xtream_id),
                 }))
             );
         } catch (error) {
+            this.selectionLoadFailed = true;
+            this.showLocks.set(false);
+            this.notifications.error('PORTALS.CATALOG_LOAD_ERROR.TITLE');
+            this.dialogRef.close(false);
             this.logger.error('Error loading categories', error);
         } finally {
             this.isLoading.set(false);
@@ -170,6 +243,14 @@ export class CategoryManagementDialogComponent implements OnInit {
     }
 
     async save(): Promise<void> {
+        if (
+            this.selectionLoadFailed ||
+            !this.categories().length ||
+            this.isLoading() ||
+            this.isSaving() ||
+            this.parentalLock.active()
+        )
+            return;
         this.isSaving.set(true);
         try {
             const categories = this.categories();
@@ -196,6 +277,8 @@ export class CategoryManagementDialogComponent implements OnInit {
     private async saveDraft(
         categories: CategoryWithSelection[]
     ): Promise<void> {
+        if (this.data.isCurrent?.() === false)
+            return this.dialogRef.close(false);
         try {
             await this.saveVisibility(categories);
         } catch (error) {
@@ -203,16 +286,38 @@ export class CategoryManagementDialogComponent implements OnInit {
             this.notifications.error('XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED');
             return;
         }
+        if (this.data.isCurrent?.() === false)
+            return this.dialogRef.close(false);
         if (!(await this.saveLocks(categories))) {
             this.notifications.error('PARENTAL_LOCK.SAVE_FAILED');
             return;
         }
-        this.dialogRef.close(true);
+        this.dialogRef.close(
+            this.selection() ? { remoteSelectionSaved: true } : true
+        );
     }
 
     private async saveVisibility(
         categories: CategoryWithSelection[]
     ): Promise<void> {
+        this.requireEditorScope();
+        const snapshot = this.selection();
+        if (snapshot) {
+            const client = categorySelectionClientFor(this.injector);
+            if (!client)
+                throw new Error('Category selection connection unavailable');
+            const patch = categorySelectionChanges(
+                snapshot,
+                categories.map((row) => ({
+                    categoryId: row.rawCategoryId ?? String(row.providerId),
+                    enabled: row.selected,
+                }))
+            );
+            const next = await client.save(snapshot, patch);
+            this.requireEditorScope();
+            this.selection.set(next);
+            return;
+        }
         if (!this.runtime.supportsXtreamSqliteDataSource) {
             const changes = new Map(
                 categories

@@ -1,5 +1,8 @@
+import { Injector } from '@angular/core';
+import { CategorySelectionService } from '../category-selection/category-selection.service';
 import {
     sourceAuthorization,
+    rejectSourceInstance,
     assertSourceRequestAllowed,
     sourceVerificationRefusal,
 } from './source-authorization';
@@ -693,6 +696,108 @@ describe('source synchronization lifecycle', () => {
             expect(service.state()).toBe('connected');
         }
     );
+
+    describe('category support after a cold offline start', () => {
+        const target = {
+            sourceId: 'a',
+            provider: 'xtream',
+            section: 'movie',
+        } as const;
+
+        let restart: ReturnType<typeof Injector.create> | undefined;
+        afterEach(() => restart?.destroy());
+
+        async function restartOffline() {
+            restart = Injector.create({
+                parent: TestBed.inject(Injector),
+                providers: [SourceSyncService, CategorySelectionService],
+            });
+            const next = restart.get(SourceSyncService);
+            const client = restart.get(CategorySelectionService);
+            request.mockResolvedValueOnce({ status: 503 });
+            await next.initialize();
+            await next.refresh();
+            expect(next.lastSync()).toBeNull();
+            expect(next.state()).toBe('offline');
+            expect(next.hasCachedLibrary).toBe(true);
+            return client;
+        }
+
+        beforeEach(async () => {
+            inventory = [source];
+            await service.initialize();
+            await service.refresh();
+        });
+
+        it('allows only local category reads after a successful legacy inventory', async () => {
+            const client = await restartOffline();
+            expect(client.mayRequireSelection(target.sourceId)).toBe(false);
+            expect(client.supports(target.sourceId)).toBe(false);
+            await expect(client.read(target)).resolves.toBeUndefined();
+        });
+
+        it('withdraws the local fallback as soon as the server adds selection, even if its list fails', async () => {
+            request
+                .mockResolvedValueOnce({
+                    status: 200,
+                    body: {
+                        ...instance,
+                        capabilities: ['sources-v1', 'category-selection-v1'],
+                    },
+                })
+                .mockResolvedValueOnce({ status: 503 });
+            await service.refresh();
+            await expect(
+                (await restartOffline()).read(target)
+            ).rejects.toThrow();
+        });
+
+        it('keeps linked visibility blocked after a successful upgrade and a cold restart', async () => {
+            request.mockResolvedValueOnce({
+                status: 200,
+                body: {
+                    ...instance,
+                    capabilities: ['sources-v1', 'category-selection-v1'],
+                },
+            });
+            await service.refresh();
+            expect(service.state()).toBe('connected');
+            const client = await restartOffline();
+            expect(client.mayRequireSelection(target.sourceId)).toBe(true);
+            await expect(client.read(target)).rejects.toThrow(
+                'support unknown'
+            );
+        });
+
+        it.each([401, 403, 409])(
+            'forgets the legacy capability after refusal %i',
+            async (status) => {
+                rejectSourceInstance(status);
+                (sourceConnection as jest.Mock).mockReturnValue({
+                    ...service.connection,
+                });
+                await expect(
+                    (await restartOffline()).read(target)
+                ).rejects.toThrow();
+            }
+        );
+
+        it.each([
+            { instanceId: 'other' },
+            { apiUrl: 'https://replacement.test/api' },
+        ])(
+            'never gives a different connection the original fallback %j',
+            async (change) => {
+                (sourceConnection as jest.Mock).mockReturnValue({
+                    ...service.connection,
+                    ...change,
+                });
+                await expect(
+                    (await restartOffline()).read(target)
+                ).rejects.toThrow();
+            }
+        );
+    });
 
     it('preserves a completed cache offline and rejects source writes until reconnecting', async () => {
         receipt = '1';

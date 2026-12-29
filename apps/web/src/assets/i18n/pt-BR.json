@@ -1817,6 +1817,9 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
+            "RAW_ID_UNAVAILABLE": "Atualize a fonte para verificar os IDs originais das categorias. A sincronização requer um ID exclusivo por categoria.",
+            "SHARED_SELECTION": "Salvar a seleção padrão desta fonte para os perfis que a herdam. As escolhas exibidas serão sincronizadas.",
+            "PROFILE_SELECTION": "Salvar as escolhas exibidas apenas para este perfil. Os demais perfis permanecem inalterados.",
             "TITLE": "Gerenciar categorias",
             "LOADING": "Carregando categorias...",
             "SELECTED": "Total selecionado",
