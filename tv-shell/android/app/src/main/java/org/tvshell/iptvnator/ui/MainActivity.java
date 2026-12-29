@@ -1065,6 +1065,21 @@ public class MainActivity extends ComponentActivity {
         if (pageReady && resumed && canShareStream(url)) ExternalPlayer.choose(this, url, title);
     }
 
+    /**
+     * The player menu's external action. A tracked player set as the preferred app resumes and
+     * reports its final position back through {@link #openExternal}; any other configuration keeps
+     * the chooser so the user can still pick a player for this one launch.
+     */
+    void chooseExternalPlayback(String url, String title, String id, Object payload, long resumeMs) {
+        if (!(pageReady && resumed && canShareStream(url))) return;
+        if (id != null && id.matches("[a-f0-9-]{36}")
+            && ExternalPlayer.tracksResult(prefs.externalPlayerPackage())) {
+            openExternal(url, title, id, payload, resumeMs);
+        } else {
+            ExternalPlayer.choose(this, url, title);
+        }
+    }
+
     void openExternal(String url, String title) {
         openExternal(url, title, null, null, 0);
     }

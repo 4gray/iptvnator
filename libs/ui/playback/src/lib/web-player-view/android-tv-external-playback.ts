@@ -163,6 +163,33 @@ export class AndroidTvExternalPlayback {
         const url = this.url();
         const title =
             this.playback().title?.slice(0, MAX_EXTERNAL_TITLE_LENGTH) ?? '';
+        // Carry the resume metadata so the shell can resume a tracked configured
+        // player (VLC, MX Player, Just Player) and record the position it returns;
+        // without it this action launches plain and loses resume and watched state.
+        const resume = this.window?.iptvnatorAndroidExternalPlayback;
+        if (
+            resume &&
+            typeof resume.id === 'string' &&
+            resume.checkpoint &&
+            typeof resume.checkpoint === 'object'
+        ) {
+            const resumeMs =
+                typeof resume.position === 'number' && resume.position > 0
+                    ? Math.floor(resume.position * 1000)
+                    : 0;
+            const resumeMessage = JSON.stringify([
+                command,
+                url,
+                title,
+                resume.id,
+                { checkpoint: resume.checkpoint },
+                resumeMs,
+            ]);
+            if (resumeMessage.length <= MAX_BRIDGE_MESSAGE_LENGTH) {
+                this.send(resumeMessage);
+                return;
+            }
+        }
         const message = JSON.stringify([command, url, title]);
         this.send(
             message.length <= MAX_BRIDGE_MESSAGE_LENGTH

@@ -63,7 +63,17 @@ final class TvShellBridge {
             case "chooseExternalPlayback":
                 String stream = stringAt(args, 1);
                 String label = stringAt(args, 2);
-                if (stream != null && label != null) activity.chooseExternalPlayback(stream, label);
+                if (stream != null && label != null) {
+                    // ['chooseExternalPlayback', url, title, id, {checkpoint}, resumeMs] resumes a
+                    // tracked configured player instead of opening the chooser.
+                    if (args.size() == 6 && stringAt(args, 3) != null
+                        && args.get(4) instanceof Map<?, ?> && args.get(5) instanceof Number) {
+                        activity.chooseExternalPlayback(stream, label, stringAt(args, 3), args.get(4),
+                            ((Number) args.get(5)).longValue());
+                    } else {
+                        activity.chooseExternalPlayback(stream, label);
+                    }
+                }
                 break;
             case "openExternal":
             case "onUrlCopied":
