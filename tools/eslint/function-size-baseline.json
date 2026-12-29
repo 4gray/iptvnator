@@ -955,11 +955,6 @@
             "Function 'librarySource'": [24]
         }
     },
-    "libs/tv/data-access/src/parent-series.ts": {
-        "complexity": {
-            "Async function 'findParentSeries'": [26]
-        }
-    },
     "libs/tv/data-access/src/tmdb.ts": {
         "complexity": {
             "Async arrow function": [33]
@@ -1055,12 +1050,7 @@
     },
     "libs/tv/feature/src/use-catalog.ts": {
         "max-lines-per-function": {
-            "Function 'useCatalog'": [186]
-        }
-    },
-    "libs/tv/feature/src/use-content.ts": {
-        "max-lines-per-function": {
-            "Function 'useContent'": [165]
+            "Function 'useCatalog'": [183]
         }
     },
     "libs/tv/feature/src/use-favorites-sync.ts": {
@@ -1099,7 +1089,7 @@
             "Async function 'play'": [25]
         },
         "max-lines-per-function": {
-            "Function 'useTv'": [361]
+            "Function 'useTv'": [360]
         }
     },
     "libs/tv/feature/src/use-vod-sequence.ts": {

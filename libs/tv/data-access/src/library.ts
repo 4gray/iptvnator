@@ -2,7 +2,7 @@ import { findLibraryUploadMatch } from './library-upload-match';
 import { readLibrarySources } from './library-read-sources';
 import { libraryFetch, libraryRequestInit } from './native-library-fetch';
 import { accessFor } from './cloudflare-access-session';
-import { LibraryError } from './library-error';
+import { LibraryError, libraryErrorForStatus } from './library-error';
 import type {
     HistoryScope,
     HistoryOperation,
@@ -35,7 +35,7 @@ import { validatedProfileList } from './validated-profile-list';
 import { HistoryRefusal, preserveRefusal } from './history-scope-refusal';
 import { librarySource, sourceDocument } from './library-sources';
 
-export { LibraryError } from './library-error';
+export { LibraryError, isTransientLibraryError } from './library-error';
 type LibraryInit = RequestInit & {
     readEtag?: (v: string | null) => void;
     requireCatalogueFence?: boolean;
@@ -101,13 +101,7 @@ export class ServerLibrary {
             );
             if (!response.ok) {
                 if (namedHistory) await preserveRefusal(response);
-                throw new LibraryError(
-                    response.status === 401
-                        ? 'Server access denied. Check the library access token.'
-                        : response.status === 412
-                          ? 'This source already exists. Refresh the library before trying again.'
-                          : 'The server library request failed. Your saved library is unchanged.'
-                );
+                throw libraryErrorForStatus(response.status);
             }
             init.readEtag?.(response.headers.get('etag'));
             return await response.json();

@@ -864,6 +864,11 @@ expose desktop-only actions in the PWA/shared UI.
 
 ## Optional stored Xtream catalogue API
 
+See [server category selection](category-selection.md) for the authenticated
+preference resource and scoped catalogue queries. A server with this feature
+filters ordinary requests by the shared Default selection when no scope is
+specified. Exact-ID artwork lookups remain independent of visibility settings.
+
 A backend with server storage advertises `xtream-catalogue-v1` in
 `GET /v1/instance`. Existing clients are unchanged, and a stateless proxy does
 not advertise the capability. The optional `GET /v1/playlists/:id/catalog`

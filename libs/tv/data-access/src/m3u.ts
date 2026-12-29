@@ -1,6 +1,7 @@
 import { isLikelyM3uVod } from '@iptvnator/shared/m3u-utils';
 import {
     Catalog,
+    type CategoryProjection,
     tvCatalogPageSize,
     CatalogSort,
     sortCatalog,
@@ -103,13 +104,23 @@ export class M3uProvider implements ProviderClient {
             };
         });
     }
+    async catalogCategories(_kind: Kind, signal: AbortSignal) {
+        // A URL playlist may have staged newer groups since the last grid visit.
+        if (!this.built || !this.source.m3uItems) await this.connect(signal);
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        // M3U selections use exact group identity across live and movie sections.
+        return Array.from(new Set(this.items.map((i) => i.category ?? '')))
+            .filter(Boolean)
+            .map((id) => ({ id, name: id }));
+    }
     async catalog(
         kind: Kind,
         category: string,
         page: number,
         query: string,
         signal?: AbortSignal,
-        sort: CatalogSort = 'recent'
+        sort: CatalogSort = 'recent',
+        selection?: CategoryProjection
     ): Promise<Catalog> {
         // A first page may adopt a playlist refreshed in the background.
         if (!page && this.built && !this.source.m3uItems)
@@ -120,7 +131,11 @@ export class M3uProvider implements ProviderClient {
                     signal ?? new AbortController().signal
                 )
             );
-        const all = this.items.filter((i) => i.kind === kind);
+        const all = this.items.filter(
+            (i) =>
+                i.kind === kind &&
+                (!selection || selection.allows(i.category ?? ''))
+        );
         const categories = Array.from(
             new Set(all.map((i) => i.category ?? '').filter(Boolean))
         ).map((id) => ({ id, name: id }));

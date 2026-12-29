@@ -259,6 +259,7 @@ test('native metadata allows only the advertised bounded source-fenced operation
 test('native catalogue fence refuses downgraded capability before sending a bearer or page', async () => {
     let call: Handler | undefined;
     const paths: string[] = [];
+    const capabilities = ['xtream-catalogue-v1'];
     registerNativeLibrary(
         {
             register(name: string, handler: Handler) {
@@ -277,7 +278,10 @@ test('native catalogue fence refuses downgraded capability before sending a bear
             callback: (error: unknown, result: unknown) => void
         ) => {
             paths.push(path);
-            assert.equal(headers.Authorization, undefined);
+            assert.equal(
+                headers.Authorization,
+                path === '/v1/instance' ? undefined : 'Bearer ' + base.token
+            );
             queueMicrotask(() =>
                 callback(null, {
                     status: 200,
@@ -288,7 +292,7 @@ test('native catalogue fence refuses downgraded capability before sending a bear
                         storage: 'server',
                         auth: 'token',
                         instanceId: 'synthetic',
-                        capabilities: ['xtream-catalogue-v1'],
+                        capabilities,
                     }),
                 })
             );
@@ -310,6 +314,36 @@ test('native catalogue fence refuses downgraded capability before sending a bear
     );
     assert.equal(reply.returnValue, false);
     assert.deepEqual(paths, ['/v1/instance']);
+    const send = (payload: unknown) =>
+        new Promise<{ returnValue: boolean }>((resolve) =>
+            call!({ sender: owner, payload, respond: resolve })
+        );
+    for (const [path, capability] of [
+        [
+            '/v1/playlists/source/category-selection?section=live&scope=shared',
+            'category-selection-v1',
+        ],
+        [
+            '/v1/playlists/source/catalog?kind=live&scope=shared&categorySelectionEtag=%22selection1%22',
+            'category-selection-catalogue-v1',
+        ],
+    ] as const) {
+        const payload = {
+            ...base,
+            path,
+            ...(path.includes('/catalog?') ? { ifMatch: '"revision"' } : {}),
+        };
+        paths.length = 0;
+        assert.equal((await send(payload)).returnValue, false);
+        assert.deepEqual(paths, ['/v1/instance']);
+        capabilities.push(capability);
+        assert.equal((await send(payload)).returnValue, true);
+        assert.deepEqual(paths, [
+            '/v1/instance',
+            '/v1/instance',
+            decodeOperation(payload).path,
+        ]);
+    }
     assert.throws(() =>
         decodeOperation({ ...base, requireCatalogueFence: true })
     );
@@ -333,6 +367,144 @@ test('native warm artwork allows exact bounded IDs only', () => {
         'cacheOnly=1&ids=' + ids + '&q=search',
     ])
         assert.throws(() => op(query));
+});
+
+test('native category reads and conditional writes accept only exact scoped operations', () => {
+    const category = {
+        ...base,
+        path: '/v1/playlists/source/category-selection?section=live&scope=shared',
+        method: 'GET',
+    };
+    assert.equal(decodeOperation(category).method, 'GET');
+    const patch = {
+        ...category,
+        method: 'PATCH',
+        ifMatch: '"selection1"',
+        body: JSON.stringify({
+            sourceIncarnation: 'fixture',
+            changes: [{ categoryId: '007', enabled: true }],
+        }),
+    };
+    assert.equal(decodeOperation(patch).headers['If-Match'], '"selection1"');
+    for (const bad of [
+        { ...patch, ifMatch: '*' },
+        { ...patch, body: '{}' },
+        {
+            ...patch,
+            body: JSON.stringify({ sourceIncarnation: 'fixture', changes: [] }),
+        },
+        { ...patch, token: undefined },
+        {
+            ...base,
+            path: '/v1/playlists/source/catalog?kind=live&scope=shared',
+        },
+    ])
+        assert.throws(() => decodeOperation(bad));
+});
+
+test('native owning service propagates positively classified unavailable transport but not identity/auth failures', async () => {
+    const methods = new Map<string, Handler>();
+    let err: unknown = Object.assign(
+        new Error('synthetic connection unavailable'),
+        { transportUnavailable: true }
+    );
+    registerNativeLibrary(
+        {
+            register(name: string, handler: Handler) {
+                methods.set(name, handler);
+            },
+        },
+        owner,
+        (
+            _target: unknown,
+            _path: string,
+            _method: string,
+            _headers: unknown,
+            _body: unknown,
+            _max: number,
+            _timeout: number,
+            callback: (error: unknown, result: unknown) => void
+        ) => {
+            queueMicrotask(() => callback(err, undefined));
+        }
+    );
+    const call = (sender = owner) =>
+        new Promise((resolve) =>
+            methods.get('libraryRequest')!({
+                sender,
+                payload: base,
+                respond: resolve,
+            })
+        );
+    assert.deepEqual(await call(), {
+        returnValue: false,
+        errorText: 'synthetic connection unavailable',
+        transportUnavailable: true,
+    });
+    err = new Error('Library identity changed.');
+    assert.deepEqual(await call(), {
+        returnValue: false,
+        errorText: 'Library identity changed.',
+    });
+    assert.deepEqual(await call('foreign'), {
+        returnValue: false,
+        errorText: 'Native library caller is not the owning app.',
+    });
+});
+
+test('native HTTP transport distinguishes connection refusal from security and unknown errors without networking', async () => {
+    const http = require('http'),
+        { EventEmitter } = require('events');
+    const nativeHttp = require('./native-library-http.cjs');
+    const original = http.request;
+    let code = 'ECONNREFUSED';
+    http.request = () => {
+        const request = new EventEmitter();
+        request.end = () =>
+            queueMicrotask(() => request.emit('error', { code }));
+        request.abort = () => undefined;
+        return request;
+    };
+    try {
+        const request = () =>
+            new Promise<{ transportUnavailable?: boolean }>((resolve) => {
+                nativeHttp(
+                    {
+                        protocol: 'http:',
+                        hostname: '127.0.0.1',
+                        port: 80,
+                        base: '',
+                    },
+                    '/v1/instance',
+                    'GET',
+                    {},
+                    undefined,
+                    65536,
+                    1000,
+                    resolve
+                );
+            });
+        for (const transient of [
+            'ECONNREFUSED',
+            'ETIMEDOUT',
+            'ENETUNREACH',
+            'EHOSTUNREACH',
+            'EAI_AGAIN',
+        ]) {
+            code = transient;
+            assert.equal((await request()).transportUnavailable, true);
+        }
+        for (const rejected of [
+            'CERT_HAS_EXPIRED',
+            'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+            'EUNKNOWN',
+        ]) {
+            code = rejected;
+            assert.equal((await request()).transportUnavailable, undefined);
+        }
+    } finally {
+        http.request = original;
+    }
 });
 
 test('only the owner can discard a reply after losing an in-flight chunk', () => {

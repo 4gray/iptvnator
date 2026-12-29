@@ -1,6 +1,7 @@
 import { xtreamCatalogTimestamp } from '@iptvnator/portal/xtream/client';
 import {
     CatalogSort,
+    type CategoryProjection,
     Kind,
     catalogTitleMatcher,
     sortCatalog,
@@ -9,6 +10,16 @@ import {
 import { SearchTitleScan, type SearchTitleMemo } from './search-title-memo';
 
 type Row = Record<string, unknown>;
+function matchesCategory(
+    row: Row,
+    category: string,
+    selection?: CategoryProjection
+) {
+    const id = text(row.category_id);
+    return (
+        (!selection || selection.allows(id)) && (!category || id === category)
+    );
+}
 const CATALOG_ORDER_CACHE_KILL_SWITCH =
     'iptvnator.tv.disableXtreamCatalogOrderCache';
 
@@ -45,6 +56,7 @@ export class XtreamCatalogOrder {
             category: string;
             query: string;
             sort: CatalogSort;
+            selection?: CategoryProjection;
         },
         signal: AbortSignal,
         keep: () => boolean
@@ -53,7 +65,7 @@ export class XtreamCatalogOrder {
             if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
         };
         check();
-        const { kind, category, query } = filter;
+        const { kind, category, query, selection } = filter;
         const order = kind === 'live' ? 'provider' : filter.sort;
         // Only the latest nonempty search may publish its staged titles; empty
         // Home requests for other lists must not displace this memo.
@@ -62,7 +74,14 @@ export class XtreamCatalogOrder {
             this.searchType = type;
             run = ++this.searchRun;
         } else if (this.searchType === type) this.searchRun++;
-        const key = JSON.stringify([kind, category, query, order]);
+        const key = JSON.stringify([
+            kind,
+            category,
+            query,
+            order,
+            selection?.scope,
+            selection?.fence,
+        ]);
         const cached = this.cachedOrder(type, data, key, query, keep);
         if (cached) return cached;
         const scan = this.scanFor(type, data, query);
@@ -87,7 +106,7 @@ export class XtreamCatalogOrder {
                 sliceStarted = Date.now();
             }
             const raw = data[i];
-            if (category && text(raw.category_id) !== category) continue;
+            if (!matchesCategory(raw, category, selection)) continue;
             const title = text(raw.name ?? raw.title);
             if (!matchesTitle(title)) continue;
             matching.push({
