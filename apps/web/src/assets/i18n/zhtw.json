@@ -1817,6 +1817,9 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
+            "RAW_ID_UNAVAILABLE": "請重新整理來源以驗證原始分類 ID。同步時每個分類都必須有唯一的 ID。",
+            "SHARED_SELECTION": "為繼承此來源設定的個人設定檔儲存預設選項。顯示的選項將同步。",
+            "PROFILE_SELECTION": "僅為此個人設定檔儲存顯示的選項。其他個人設定檔保持不變。",
             "TITLE": "管理類別",
             "LOADING": "正在載入類別...",
             "SELECTED": "已選總數",

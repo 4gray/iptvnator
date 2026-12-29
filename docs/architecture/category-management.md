@@ -93,6 +93,13 @@ ALTER TABLE categories ADD COLUMN hidden INTEGER DEFAULT 0
 - **No content deletion**: The category and its content remain in the database. Hiding filters section browsing/search and Recently Added; global advanced search retains its separate "visible categories only" option and its existing default.
 - **Runtime scope**: Section visibility filtering uses `supportsXtreamSqliteDataSource`, matching data-source selection. API-backed sources, including a partial Electron bridge using the PWA source, retain uncategorized and unknown-category items.
 - **Reactive updates**: Section lists and the Xtream Recently Added rails share the visible-content selector in `withSelection()`. Reloading categories after Save updates both, including hiding every category and subsequently restoring one. SQLite content references local category IDs, not provider `xtream_id` values.
+- Linked Xtream edits reload both categories and their filtered content on
+  desktop so that enabling a previously hidden category restores its items
+  immediately. Local changes only need to reload the categories.
+- **Dashboard Recently Added** uses the linked profile's effective Xtream
+  selection before each movie and series SQL limit. Uninitialized sections
+  and other providers keep their saved local visibility. The dashboard clears
+  the rail on a profile switch and discards late results for the previous profile.
 - **Display order**: The sidebar defaults to server order. Users can switch the
   category panel to `A-Z` or `Z-A` from the sort menu next to category search.
 - **Selection scrolling**: After a selection change the panel reads the

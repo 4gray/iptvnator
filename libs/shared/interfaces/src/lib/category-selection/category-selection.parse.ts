@@ -82,10 +82,11 @@ function categoryId(
 ): string {
     if (
         typeof value !== 'string' ||
-        !value.trim() ||
         value.length > CATEGORY_SELECTION_MAX_ID_LENGTH ||
         hasControl(value) ||
-        (provider !== undefined && provider !== 'm3u' && value === '*')
+        (provider !== undefined &&
+            provider !== 'm3u' &&
+            (!value.trim() || value === '*'))
     )
         return invalid('category ID');
     // Provider IDs and M3U group names are opaque; never trim, case-fold or rename.

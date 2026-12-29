@@ -567,3 +567,58 @@ test('repointing a server row separates old favorites and resume from the new ac
         .toBe(replacement);
     expect((await snapshot(page)).favorites[0]).toEqual(savedFavorite);
 });
+
+test('linked M3U keeps ungrouped and blank group choices distinct after reload', async ({
+    page,
+    request,
+}, testInfo) => {
+    const groups = ['', ' ', '  ', 'Group A', 'Group A '];
+    await put(request, 'synthetic-m3u', {
+        count: groups.length,
+        playlist: {
+            items: groups.map((title, index) => ({
+                name: 'Synthetic item ' + index,
+                url: 'https://media.example.test/live/' + index + '.ts',
+                ...(title ? { group: { title } } : {}),
+            })),
+        },
+    });
+    await start(page);
+    await connect(page);
+    const tab = page.getByRole('tab', { name: 'Category selections' });
+    await tab.click();
+    const rows = page.locator('[data-focus^="category-selection:"]');
+    await expect(rows).toHaveCount(groups.length);
+    await expect(rows.nth(0)).toContainText('Ungrouped');
+    await expect(rows.nth(1)).toContainText('␠');
+    await expect(rows.nth(2)).toContainText('␠␠');
+    await expect(rows.nth(4)).toContainText('Group A␠');
+    await rows.nth(0).focus();
+    await page.keyboard.press('Enter');
+    await rows.nth(2).click();
+    const save = page.getByRole('button', { name: /^Save selections/ });
+    const patch = page.waitForRequest(
+        (r) =>
+            r.method() === 'PATCH' && r.url().includes('/category-selection?')
+    );
+    await save.click();
+    expect((await patch).postDataJSON().changes).toEqual([
+        { categoryId: '', enabled: false },
+        { categoryId: '  ', enabled: false },
+    ]);
+    await expect(save).toBeDisabled();
+    await expect(page.getByRole('tabpanel').getByRole('status')).toHaveText(
+        'Category selections saved.'
+    );
+    await page.reload();
+    await nav(page, 'Settings');
+    await tab.click();
+    for (const [i, id] of groups.entries()) {
+        await expect(rows.nth(i)).toHaveAttribute(
+            'aria-pressed',
+            String(id !== '' && id !== '  ')
+        );
+    }
+    await rows.first().focus();
+    await page.screenshot({ path: testInfo.outputPath('tv-m3u-groups.png') });
+});

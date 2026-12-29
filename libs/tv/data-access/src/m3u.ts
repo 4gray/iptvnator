@@ -1,3 +1,4 @@
+import { displayM3uGroupName } from '@iptvnator/shared/interfaces/category-selection';
 import { isLikelyM3uVod } from '@iptvnator/shared/m3u-utils';
 import {
     Catalog,
@@ -109,9 +110,12 @@ export class M3uProvider implements ProviderClient {
         if (!this.built || !this.source.m3uItems) await this.connect(signal);
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
         // M3U selections use exact group identity across live and movie sections.
-        return Array.from(new Set(this.items.map((i) => i.category ?? '')))
-            .filter(Boolean)
-            .map((id) => ({ id, name: id }));
+        return Array.from(new Set(this.items.map((i) => i.category ?? ''))).map(
+            (id) => ({
+                id,
+                name: displayM3uGroupName(id, 'Ungrouped'),
+            })
+        );
     }
     async catalog(
         kind: Kind,

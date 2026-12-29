@@ -921,7 +921,9 @@ fenced, and delivery remains retryable after restart.
 
 Settings › Category selections edits the active linked source on a compatible
 authenticated library. Xtream keeps Live TV, Movies and Series separate. M3U
-uses the same group selection across sections. The Default profile sets the
+uses the same group selection across sections. Ungrouped represents a missing
+or empty group name. The editor shows each leading, trailing or repeated space
+as `␠` and saves the original group name. The Default profile sets the
 household choices, including how to handle new categories. A named profile can
 override a choice or use Inherit to follow Default again. The TV does not offer
 the Stalker editor yet. A restrictive Stalker selection cannot be applied to a

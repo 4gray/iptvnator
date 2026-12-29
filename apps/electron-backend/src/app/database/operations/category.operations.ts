@@ -1,3 +1,8 @@
+import {
+    selectedXtreamCategoryCondition,
+    singleCategoryPolicy,
+} from './search-category-selection';
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import { XTREAM_DATABASE_PERFORMANCE_PHASE } from '@iptvnator/shared/interfaces';
@@ -11,6 +16,11 @@ import type { DatabaseOperationPerformancePhaseCapture } from './performance-pha
 import { chunkValues } from './operation-control';
 import { isXtreamCatalogMergeArmed } from './xtream-catalog-merge-state';
 import { mergeXtreamCategories } from './xtream-category-merge';
+
+import {
+    rawCategoryEvidence,
+    uniqueRawCategoryEvidence,
+} from './xtream-raw-category-evidence';
 
 type XtreamCategoryInput = {
     category_name: string;
@@ -50,6 +60,7 @@ function normalizeXtreamCategories(
     lockedCategoryXtreamIds?: number[],
     retainedCategoryIds?: [number, number][]
 ): XtreamCategoryValue[] {
+    const rawIds = uniqueRawCategoryEvidence(categories);
     const hiddenSet = new Set(hiddenCategoryXtreamIds || []);
     const lockedSet = new Set(lockedCategoryXtreamIds || []);
     const retained = retainedCategoryIds && new Map(retainedCategoryIds);
@@ -72,6 +83,7 @@ function normalizeXtreamCategories(
                 name: category.category_name,
                 type,
                 xtreamId,
+                rawCategoryId: rawIds.get(xtreamId) ?? null,
                 hidden: hiddenSet.has(xtreamId),
                 locked: lockedSet.has(xtreamId),
             },
@@ -127,18 +139,37 @@ export async function getCategories(
     db: AppDatabase,
     playlistId: string,
     type: 'live' | 'movies' | 'series',
-    capturePhase?: DatabaseOperationPerformancePhaseCapture
+    capturePhase?: DatabaseOperationPerformancePhaseCapture,
+    snapshot?: CategorySelectionSnapshot
 ) {
     // Startup refresh retains category IDs and stores the new provider order.
     // Older rows and first imports are already numbered in provider order.
+    const selected =
+        snapshot === undefined
+            ? undefined
+            : (
+                  await selectedXtreamCategoryCondition(
+                      db,
+                      singleCategoryPolicy(snapshot)
+                  )
+              )?.(false, false);
+    // A linked result is visible by its profile's choice. Keep the saved
+    // device-local hidden bit untouched for standalone and management reads.
     const query = db
-        .select(categoryWireShape)
+        .select(
+            selected
+                ? {
+                      ...categoryWireShape,
+                      hidden: sql<boolean>`0`.mapWith(schema.categories.hidden),
+                  }
+                : categoryWireShape
+        )
         .from(schema.categories)
         .where(
             and(
                 eq(schema.categories.playlistId, playlistId),
                 eq(schema.categories.type, type),
-                eq(schema.categories.hidden, false),
+                selected ?? eq(schema.categories.hidden, false),
                 unlockedCategoryCondition()
             )
         )
@@ -246,8 +277,11 @@ export async function getAllCategories(
     playlistId: string,
     type: 'live' | 'movies' | 'series'
 ) {
-    return db
-        .select(categoryWireShape)
+    const categories = await db
+        .select({
+            ...categoryWireShape,
+            rawCategoryId: schema.categories.rawCategoryId,
+        })
         .from(schema.categories)
         .where(
             and(
@@ -256,6 +290,14 @@ export async function getAllCategories(
             )
         )
         .orderBy(sql`name COLLATE NOCASE`);
+    // Old caches and collapsed decimal aliases have no authoritative ID.
+    // The editor must never synthesize one from the numeric lock index.
+    return categories.map(({ rawCategoryId, ...row }) => {
+        const raw = rawCategoryEvidence(rawCategoryId);
+        return raw !== null && Number(raw) === row.xtream_id
+            ? { ...row, rawCategoryId: raw }
+            : row;
+    });
 }
 
 export async function updateCategoryVisibility(

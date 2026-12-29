@@ -1817,6 +1817,9 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
+            "RAW_ID_UNAVAILABLE": "Vernieuw de bron om de oorspronkelijke categorie-ID’s te controleren. Voor synchronisatie moet elke categorie een unieke ID hebben.",
+            "SHARED_SELECTION": "Sla de standaardselectie voor deze bron op voor profielen die deze overnemen. De weergegeven keuzes worden gesynchroniseerd.",
+            "PROFILE_SELECTION": "Sla de weergegeven keuzes alleen voor dit profiel op. Andere profielen blijven ongewijzigd.",
             "TITLE": "Categorieën beheren",
             "LOADING": "Categorieën laden...",
             "SELECTED": "Totaal geselecteerd",

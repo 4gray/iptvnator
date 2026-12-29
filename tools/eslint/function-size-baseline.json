@@ -119,13 +119,13 @@
     },
     "apps/electron-backend/src/app/events/source-sync-profile-route.ts": {
         "complexity": {
-            "Function 'validateProfileRequest'": [42]
+            "Function 'validateProfileRequest'": [35]
         }
     },
     "apps/electron-backend/src/app/events/source-sync.events.ts": {
         "complexity": {
             "Async arrow function": [61],
-            "Async function 'sourceServerRequest'": [32]
+            "Async function 'sourceServerRequest'": [27]
         },
         "max-lines-per-function": {
             "Function 'registerSourceSyncEvents'": [188]
@@ -774,10 +774,10 @@
     },
     "libs/services/src/lib/source-sync/source-api.ts": {
         "complexity": {
-            "Async function 'requestSourceServer'": [76]
+            "Async function 'requestSourceServer'": [66]
         },
         "max-lines-per-function": {
-            "Async function 'requestSourceServer'": [189]
+            "Async function 'requestSourceServer'": [175]
         }
     },
     "libs/services/src/lib/source-sync/source-browser-settings.ts": {

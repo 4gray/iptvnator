@@ -1817,6 +1817,9 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
+            "RAW_ID_UNAVAILABLE": "Actualisez la source pour vérifier les identifiants de catégorie d’origine. La synchronisation nécessite un identifiant unique par catégorie.",
+            "SHARED_SELECTION": "Enregistrer la sélection par défaut de cette source pour les profils qui en héritent. Les choix affichés seront synchronisés.",
+            "PROFILE_SELECTION": "Enregistrer les choix affichés pour ce profil uniquement. Les autres profils restent inchangés.",
             "TITLE": "Gérer les catégories",
             "LOADING": "Chargement des catégories…",
             "SELECTED": "Total sélectionné",

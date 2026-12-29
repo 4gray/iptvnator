@@ -1817,6 +1817,9 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
+            "RAW_ID_UNAVAILABLE": "Frissítsd a forrást az eredeti kategóriaazonosítók ellenőrzéséhez. A szinkronizáláshoz minden kategóriának egyedi azonosítóra van szüksége.",
+            "SHARED_SELECTION": "Az alapértelmezett kijelölés mentése ehhez a forráshoz az azt öröklő profilok számára. A megjelenített kijelölések szinkronizálódnak.",
+            "PROFILE_SELECTION": "A megjelenített kijelölések mentése csak ehhez a profilhoz. A többi profil változatlan marad.",
             "TITLE": "Kategóriák kezelése",
             "LOADING": "Kategóriák betöltése…",
             "SELECTED": "Összesen kijelölve",
