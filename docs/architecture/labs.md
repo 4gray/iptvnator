@@ -556,8 +556,10 @@ and `library.operations.ts`; contract in
 - A copy is read again when its crawl state changed, not while a crawl runs.
 - A title opens over its category list with `?from=library&item=<id>`; without
   `item` the route is a plain category.
-- The copy has no category names, so a language is known only when the title
-  itself names one.
+- The copy has no category names. A title that names no language itself gets
+  the one at least 90 % of the portal's descriptions are written in, Russian or
+  Ukrainian only. It is a guess at the sound, made for the whole portal and
+  never from a single description.
 
 ### How a page is read
 

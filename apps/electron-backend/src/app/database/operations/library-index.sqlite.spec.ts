@@ -58,6 +58,7 @@ interface Scenario {
         hidden: string[];
         whileFilling: number;
         afterRefresh: string[];
+        languages: Record<string, string[]>;
         cleared: { ids: string[]; titles: string[]; categories: number };
     };
     plan: string[];
@@ -231,6 +232,24 @@ function runScenario(): Scenario {
         state('vod', 'complete', 't4', 't4');
         sync();
         stalker.afterRefresh = titles(movies, 'title').titles;
+        // The language of a portal, by what its descriptions are written in.
+        const languagesFor = (name, describe) => {
+            for (let i = 0; i < 40; i++) saved('vod', 'd' + i, 'Synthetic Dune ' + 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN'[i], '5', { description: describe(i) });
+            saved('vod', 'tagged', '[DE] Synthetic Tagged', '5', { description: describe(0) });
+            state('vod', 'complete', name, name);
+            sync();
+            return ['synthetic dune a', 'synthetic tagged'].map((text) => titles({ kind: 'movie', text, excludedPlaylistIds: ['synthetic-c'] }).items[0].languages.join());
+        };
+        const russian = 'Вымышленный фильм о дюнах';
+        const ukrainian = 'Вигаданий фільм про дюни';
+        stalker.languages = {
+            russian: languagesFor('r', (i) => i % 20 ? russian : 'A fictional film'),
+            ukrainian: languagesFor('u', () => ukrainian),
+            mixed: languagesFor('m', (i) => i % 4 ? russian : ukrainian),
+            belarusian: languagesFor('b', () => 'Выдуманы фільм пра дзюны, ў якім'),
+            latin: languagesFor('l', () => 'A fictional film'),
+            few: languagesFor('f', (i) => i < 5 ? russian : ''),
+        };
         sqlite.exec('DELETE FROM stalker_catalog_items; DELETE FROM stalker_catalog_state');
         sync();
         stalker.cleared = { ids: libraryOperation(sqlite, { action: 'sync', cursor: 99 }).stalkerPlaylistIds, titles: titles(movies, 'title').titles, categories: sqlite.prepare('SELECT count(*) FROM library_categories').pluck().get() };
@@ -475,6 +494,18 @@ describe('Library index on real SQLite', () => {
         expect(stalker.locked).toHaveLength(stalker.movies.length - 1);
         expect(stalker.lockedFacets).toBe(1);
         expect(stalker.hidden).toEqual(stalker.locked);
+    });
+
+    it('takes the language of a portal from its descriptions', () => {
+        // The first title names none, the second one says German itself.
+        expect(scenario.stalker.languages).toEqual({
+            russian: ['ru', 'de'],
+            ukrainian: ['uk', 'de'],
+            mixed: ['', 'de'],
+            belarusian: ['', 'de'],
+            latin: ['', 'de'],
+            few: ['', 'de'],
+        });
     });
 
     it('reads a Stalker copy again after a refresh, not during one', () => {

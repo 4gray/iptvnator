@@ -65,6 +65,39 @@ function listedYear(value: unknown): number {
     return Number(/^(?:19|20)\d{2}(?!\d)/.exec(text(value))?.[0]) || 0;
 }
 
+/** Fewer descriptions say nothing about a whole portal. */
+const MIN_DESCRIPTIONS = 20;
+const SOURCE_LANGUAGE_SHARE = 0.9;
+/** Letters of the other Cyrillic alphabets, from Belarusian to Kazakh. */
+const OTHER_CYRILLIC = /[ўјљњћђџәғқңөұүһ]/i;
+
+/** Told by letters only one of the two alphabets has. */
+function descriptionLanguage(description: string): 'ru' | 'uk' | null {
+    if (OTHER_CYRILLIC.test(description)) return null;
+    const russian = /[ыэё]/i.test(description);
+    const ukrainian = /[іїєґ]/i.test(description);
+    if (russian === ukrainian) return null;
+    return russian ? 'ru' : 'uk';
+}
+
+/**
+ * The language nearly all descriptions of a portal are in: a guess at its
+ * sound, as such a portal is made for viewers of that language. Languages in
+ * Latin script are not told apart.
+ */
+function sourceLanguage(descriptions: readonly string[]): string | null {
+    const written = descriptions.filter(Boolean);
+    if (written.length < MIN_DESCRIPTIONS) return null;
+    const languages = written.map(descriptionLanguage);
+    return (
+        ['ru', 'uk'].find(
+            (code) =>
+                languages.filter((language) => language === code).length >=
+                written.length * SOURCE_LANGUAGE_SHARE
+        ) ?? null
+    );
+}
+
 /** The rows of a source's finished copies; writes their categories. */
 export function readStalkerRows(
     sqlite: BetterSqlite3.Database,
@@ -103,8 +136,12 @@ export function readStalkerRows(
         added: string | null;
         payload: string;
     }[];
-    return copies.map((copy) => {
-        const item = parseItem(copy.payload);
+    const items = copies.map((copy) => parseItem(copy.payload));
+    const language = sourceLanguage(
+        items.map((item) => text(item['description']))
+    );
+    return copies.map((copy, index) => {
+        const item = items[index];
         const original = text(item['o_name']);
         return {
             id: 0,
@@ -124,6 +161,7 @@ export function readStalkerRows(
                     .find((rating) => Number.parseFloat(rating) > 0) ?? null,
             added: Date.parse(normalizeStalkerDate(copy.added)) || 0,
             releaseYear: null,
+            sourceLanguage: language,
             listedYear: listedYear(item['year']),
             genre: text(item['genres_str']) || null,
         };

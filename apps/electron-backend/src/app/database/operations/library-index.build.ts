@@ -53,6 +53,8 @@ export interface LibrarySourceRow {
     /** Stalker rows only, see `library-index.schema.ts`. */
     readonly providerId?: string;
     readonly names?: string;
+    /** What the source as a whole is in, for titles that name nothing. */
+    readonly sourceLanguage?: string | null;
     /** The year the source lists beside the title. */
     readonly listedYear?: number;
 }
@@ -298,7 +300,9 @@ export class LibraryIndexBuilder {
                         namedYear
                     ),
                     year,
-                    labels.language,
+                    labels.language ??
+                        (labels.subtitles ? null : row.sourceLanguage) ??
+                        null,
                     labels.subtitles,
                     labels.quality ? QUALITY_RANK[labels.quality] : 0,
                     row.genre ? catalogGenreMask(row.genre) : 0,
