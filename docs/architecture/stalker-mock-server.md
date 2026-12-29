@@ -111,7 +111,7 @@ portal.
 Beside the portal endpoints, `main.ts` mounts a handful of non-portal routes:
 `GET /stalker` (the PWA CORS-proxy mirror), `GET /stream/gated/:file` (the
 credential-gated media fixtures for the `gated-stream` scenario),
-`GET /assets/marketing/poster/*` (the committed screenshot-safe posters) and
+`GET /assets/marketing/poster/*` (the shared poster directory, with companion backdrop and episode directories) and
 the `/health` + `/reset` + `/invalidate-session` utilities. The full list with
 request shapes is in `apps/stalker-mock-server/README.md`.
 
@@ -133,7 +133,7 @@ faker.seed(config.seed)   // scenario seed; unknown MACs: macToSeed(mac)
 │           ├── is_series=1 items (fraction, Ministra flow)
 │           └── embedded series[] items (fraction)
 │
-├── marketingFixture?             → shared curated VOD catalog
+├── marketingFixture?             → shared curated VOD, series, ITV and local radio
 │     ├── @iptvnator/shared/marketing-fixtures
 │     ├── vod Map<categoryId, item[]>
 │     └── vodOrder[] preserves screenshot catalog order
@@ -324,7 +324,8 @@ interface ScenarioConfig {
   inlineSeriesFixture?: true;    // first VOD row carries scalar series=1
   supportsGetAllChannels?: boolean; // default true; false mimics legacy portals
                                     // without the ITV get_all_channels action
-  marketingFixture?: true;          // replace generated VOD with shared posters
+  edgeFixture?: true;               // use the shared diagnostic channels
+  marketingFixture?: true;          // use the shared synthetic catalog
   requiresLogin?: true;             // get_profile answers status 2 until do_auth
   gatedStream?: true;               // create_link returns a credential-gated URL
   staticChannelCmd?: true;          // ITV rows need no temporary link
@@ -361,14 +362,25 @@ The login-required scenario also recognizes
 `status: 2`/`do_auth` contract while giving concurrent Playwright parallel
 slots independent per-MAC auth state.
 
-The `marketing-demo` scenario (`00:1A:79:00:00:07`) replaces faker-generated
-VOD with the 35-movie provider-neutral showcase catalog from
-`@iptvnator/shared/marketing-fixtures`. Its newest 20 movies are returned first
-for the wildcard VOD listing. Fixtures keep deployment-neutral poster paths,
-then the JSON middleware resolves them against the request origin (including
-forwarded host/protocol) as
-`<portal-origin>/assets/marketing/poster/<slug>.png`. `main.ts` serves the
-committed PNG directory directly, so the Xtream server does not need to run.
+The `marketing-demo` scenario (`00:1A:79:00:00:07`) serves 53 movies, 12
+series with three seasons of six episodes each, 72 live channels and 32 radio
+stations. Xtream and Stalker use the same video catalog and rolling schedules
+from `@iptvnator/shared/marketing-fixtures`. The wildcard VOD listing keeps
+the first 20 showcase movies at the front. Each series category has six titles.
+For ITV, `create_link` maps channel IDs 11000–11071 to the local rolling HLS
+signals 52000–52071. Movies and series retain the local WebM fixture.
+
+Use `00:1A:79:00:00:17` to access the [diagnostic sources](../development/cinematic-demo.md#diagnostic-sources).
+The separate catalog uses IDs 53000–53015 for live and 63000 for a movie
+with no artwork or descriptive metadata. An explicit empty list for 53010
+keeps `get_short_epg` from generating a replacement schedule.
+
+The grid reads a portrait from both `cover` and `screenshot_uri`. The separate
+`backdrop_path` points to the wide still. JSON middleware resolves paths
+against the request origin, including forwarded host and protocol.
+`main.ts` serves the shared WebP directories directly at
+`/assets/marketing/{poster,backdrop,episode}/<slug>.webp` and renders local
+SVG channel and station logos. The Xtream process can stay stopped.
 
 Every generated ITV channel and radio station carries `use_http_tmp_link` and
 `use_load_balancing`, the flags a real portal uses to tell a client whether the

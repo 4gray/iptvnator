@@ -328,10 +328,11 @@ For the desktop-hosting shot, also build `web-backend:build` and
 the server stopped and shows no access code. The parental-lock shot leaves
 both PIN fields empty.
 
-For the release 0.25 dashboard and detail showcase, run
+For the dashboard and detail showcase, run
 `pnpm release:screenshots --cinematic --release v0-25` after the standard
-capture. This overlays four screenshot pairs using committed original artwork
-and a synthetic offline metadata cache. The default capture keeps enrichment
+capture. This overlays five screenshot pairs using local original artwork
+and a synthetic offline metadata cache. These include a discovery view with
+recent additions, recommendations and weekly trends. The default capture keeps enrichment
 disabled; the explicit preset accepts only its invalid fixture key and retains
 the external-request and personal-database guards. Saved prompts, the interactive
 `pnpm demo:cinematic` / `pnpm demo:cinematic:live` launchers and validation commands are in the
