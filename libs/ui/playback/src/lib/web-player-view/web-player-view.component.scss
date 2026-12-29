@@ -36,9 +36,12 @@ app-html-video-player {
 .web-player-android-actions {
     position: absolute;
     inset-block-start: 8px;
-    // Reserve the shared controls' top-right Stream Info hit area.
+    // Reserve the shared controls' full top-right cluster (start over, copy,
+    // stream info, close) so the menu button never overlaps them. A short
+    // reservation left the wide "open in another player" button sitting under
+    // those icons, where D-pad focus could never land on it.
     left: 8px;
-    right: 72px;
+    right: 216px;
     z-index: 6;
     display: flex;
     flex-wrap: wrap;
