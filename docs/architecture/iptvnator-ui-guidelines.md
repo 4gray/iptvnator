@@ -1786,6 +1786,13 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   hairline, a 12px radius between the dialog's 16 and the menu's 10. The
   panel keeps its own anchor, width, z-index and entrance; the notice that
   replaces a panel whose deferred chunk failed to load shares the frame.
+- **External player bar.** `app-external-playback-dock` is docked, not
+  floating: a 64px strip on `--app-rail-bg` with one `--app-line-strong`
+  hairline on top and no radius, gradient or shadow. The player name is a
+  neutral tag. A failure colours only its icon and message
+  (`--app-danger-text`), and the message wraps to three lines on a narrow
+  window. Close player is `secondary-button(sm)`, Dismiss `ghost-button(sm)`;
+  both drop to a 32px icon at the `compact` step.
 - **Header.** `floating-panel-header` is the row (hairline under it) and
   `floating-panel-title` the title: the kit's 12.5px uppercase label with an
   18px accent icon. Header actions are `ghost-icon-button(28px, 18px)`, row

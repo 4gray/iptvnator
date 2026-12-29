@@ -131,7 +131,10 @@ package-manager `lib/**` and `usr/lib/**` runtime trees onto that same payload
 root, so the post-target verifier excludes exactly those two target-provided
 trees while continuing to scan every other directory recursively. Electron
 libraries are still required to be regular files and free of libmpv linkage;
-Snap runtime symlinks are outside that ownership boundary.
+Snap runtime symlinks are outside that ownership boundary. The static AppImage
+toolset adds its libraries and their SONAME links to `usr/lib`. That directory
+stays in the scan: a link is accepted only when it points to a regular shared
+library in the same directory, which is then inspected itself.
 
 ARM Linux packages remain marker-only. They never borrow x64 native artifacts,
 even when build environment variables claim a matching staged architecture.
@@ -834,6 +837,11 @@ render target; aspect-fit target sizing would otherwise make these commands
 visually ineffective. Fit returns to the existing aspect-fit target size.
 
 ## Stream Stats Properties
+
+Frame-copy clears the display size at each file start. When playback restarts
+with either dimension missing, the helper reads both `dwidth` and `dheight`
+from libmpv and reapplies the render size. Equal dimensions across files may
+produce no property change. Audio-only loads keep zero dimensions.
 
 The shared controls' stream-info popover (top-right `info` button, contract in
 [player-controls-contract.md](./player-controls-contract.md#stream-info-popover))
@@ -1731,8 +1739,10 @@ flat archives, and preserves the DLL basename encoded by the import library.
 
 The Linux builder pins FFmpeg `8.1`, mpv `0.41.0`, libplacebo `7.360.1`,
 libass `0.17.3`, FreeType `2.13.3`, FriBidi `1.0.16`, HarfBuzz `8.5.0`,
-Expat `2.8.2`, Fontconfig `2.16.0`, OpenSSL `3.5.7`, hwdata `0.409`, and
-libdisplay-info `0.1.1`. FFmpeg disables autodetected external libraries.
+Expat `2.8.2`, Fontconfig `2.16.0`, OpenSSL `3.5.7`, libxml2 `2.15.4`,
+hwdata `0.409`, and libdisplay-info `0.1.1`. FFmpeg disables autodetected
+external libraries. Its DASH demuxer requires the shared libxml2 parser,
+enabled explicitly alongside HLS. Fontconfig continues to use Expat.
 Libplacebo is checked out at an exact git commit with all required submodules.
 The hwdata archive and its `pnp.ids` build input are pinned so
 libdisplay-info cannot silently consume `/usr/share/hwdata` from the builder.
