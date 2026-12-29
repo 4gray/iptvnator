@@ -72,6 +72,8 @@ describe('linked category selection', () => {
         capabilities: signal(new Set([CATEGORY_SELECTION_CAPABILITY])),
         state: signal('connected'),
         lastSync: signal<number | null>(0),
+        hasCachedLibrary: true,
+        errorKey: signal('SOURCE_SYNC.OFFLINE'),
         connection: { instanceId: 'server-a', apiUrl: 'https://example.test' },
         refresh: jest.fn(),
         changes,
