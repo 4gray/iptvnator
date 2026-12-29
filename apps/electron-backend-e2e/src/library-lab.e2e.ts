@@ -9,6 +9,7 @@ import {
     openSettingsSection,
     resetMockServers,
     setSwitch,
+    stalkerMockServer,
     test,
     waitForXtreamWorkspaceReady,
     xtreamMockServer,
@@ -218,6 +219,15 @@ test('@library @stalker @electron the Library lab holds a copied Stalker portal'
         await page.getByTestId('labs-library-open').click();
         await expect(sources).toContainText('Sources: 1 of 1');
 
+        // Portals send artwork as paths of their own host.
+        const cover = `${stalkerMockServer}/library-cover.svg`;
+        await page.route(cover, (route) =>
+            route.fulfill({
+                contentType: 'image/svg+xml',
+                body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="30"><rect width="20" height="30" fill="teal"/></svg>',
+            })
+        );
+
         // What a finished sync stores; the crawl itself is slow on purpose.
         await page.evaluate(
             ([id, rows]) =>
@@ -236,7 +246,13 @@ test('@library @stalker @electron the Library lab holds a copied Stalker portal'
                     title: getStalkerTitle(item),
                     categoryId,
                     added: null,
-                    payload: { ...item, category_id: categoryId },
+                    payload: {
+                        ...item,
+                        category_id: categoryId,
+                        cover: undefined,
+                        logo: undefined,
+                        screenshot_uri: '/library-cover.svg',
+                    },
                 })),
             ] as const
         );
@@ -260,6 +276,9 @@ test('@library @stalker @electron the Library lab holds a copied Stalker portal'
         await page.screenshot({
             path: test.info().outputPath('library-stalker.png'),
         });
+        await expect(
+            cards.first().locator(`img[src="${cover}"]`)
+        ).toBeVisible();
         await cards.first().click();
 
         await page.waitForURL(
@@ -274,6 +293,9 @@ test('@library @stalker @electron the Library lab holds a copied Stalker portal'
         await expect(
             page.getByTestId('playlist-switcher-trigger')
         ).toContainText('All sources together');
+        await expect(
+            page.locator(`app-portal-detail-shell img[src="${cover}"]`).first()
+        ).toBeVisible();
         await page.screenshot({
             animations: 'disabled',
             path: test.info().outputPath('library-stalker-detail.png'),
