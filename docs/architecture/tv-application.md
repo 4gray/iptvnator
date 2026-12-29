@@ -572,8 +572,9 @@ The phone never reads source credentials back. QR transfer is source entry,
 not account synchronization, playlist-file upload or a media relay.
 
 Settings uses a fixed category column beside one independently scrolling panel:
-Connection (including direct diagnostics), Library & sync, Appearance, Programme
-guide, Metadata · TMDB and Your remote. Forms stay mounted while switching
+Connection (including direct diagnostics), Library & sync, Category selections,
+Appearance, Programme guide, Playback, Metadata · TMDB, Your remote,
+Diagnostics and About. Forms stay mounted while switching
 categories, preserving unsaved input. Appearance and programme-guide saves each
 patch only their own field in the current snapshot; hidden drafts are never
 submitted. An explicit committed phone update refreshes all phone-managed drafts, even
@@ -915,6 +916,28 @@ local history and viewing progress stay intact. Closing the title removal
 confirmation restores card focus and scroll; if removal drops that card, lost
 focus falls back to the current History navigation button. Old view/consent requests are
 fenced, and delivery remains retryable after restart.
+
+## Category selections
+
+Settings › Category selections edits the active linked source on a compatible
+authenticated library. Xtream keeps Live TV, Movies and Series separate. M3U
+uses the same group selection across sections. The Default profile sets the
+household choices, including how to handle new categories. A named profile can
+override a choice or use Inherit to follow Default again. The TV does not offer
+the Stalker editor yet. A restrictive Stalker selection cannot be applied to a
+partial page, so the TV explains the limitation.
+
+Only Save writes changes. Moving between Settings tabs retains the draft.
+An update to the section being edited requires reviewing the new values.
+Unrelated sections keep their drafts. A temporary outage can retain verified
+choices for the same source and profile, with editing disabled. A changed
+library identity, revoked access or different pairing cannot reuse that state.
+
+The [server contract](category-selection.md) defines exact category identity,
+profile inheritance and conditional updates. Apply the selection before
+search, counts and pagination. Keep Favorites, History and their exact-ID
+artwork lookups independent. These are display preferences. Parental controls
+and authorization still apply separately.
 
 ## Optional server search and browsing
 
