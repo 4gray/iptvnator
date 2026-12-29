@@ -18,13 +18,20 @@ changing profiles never publish local choices. Reopen the editor if the source,
 server, profile or revision changes while editing. Local parental locks and
 channel visibility remain independent.
 
-A cached source list alone cannot establish server capabilities. While initial
-discovery is still pending, wait for the in-flight refresh. If it fails, leave
-linked catalogue reads unavailable until the server can be verified. Sources
-and Settings stay accessible. A server already verified in this session to
-lack selection support continues to use local choices. A first named-profile
-save with every category inherited clears one absent override to establish the
-revision without pinning a choice. Empty catalogues cannot be saved.
+A cached source list alone cannot establish server capabilities. Wait for
+initial discovery before classifying a source. If the server is unreachable
+after a restart, allow local category reads only for an initialized library
+whose last accepted inventory confirmed that the server lacked
+`category-selection-v1`. The client checks both the server instance and the
+API address. The stored hint never authorizes a request. Discard it on access
+refusal, instance mismatch or as soon as the server advertises selection,
+even if the subsequent inventory request fails. An unknown or selection-aware
+server still requires verification before linked browsing. Sources and
+Settings stay accessible.
+
+A first named-profile save with every category inherited clears one absent
+override to establish the revision without pinning a choice. Empty catalogues
+cannot be saved.
 
 A missing M3U group uses the empty string. Preserve whitespace-only groups and
 literal asterisks as distinct keys. The editor displays leading, trailing and
