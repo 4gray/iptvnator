@@ -42,6 +42,7 @@ interface Scenario {
     afterRelabel: string[];
     unionGenres: Record<string, number>;
     afterRename: string[];
+    afterOpening: { steps: number; titles: string[]; copies: number };
     afterRemoval: { items: number; titles: string[] };
     plan: string[];
     dropped: boolean;
@@ -145,6 +146,21 @@ function runScenario(): Scenario {
         result.afterHide = titles(germanByTitle, 'title').titles;
         result.countAfterHide = libraryOperation(sqlite, { action: 'count', filter: germanByTitle });
         sqlite.exec('UPDATE categories SET hidden = 0 WHERE id = 3');
+
+        // Opening a title's page stores the year it learned, for that copy only.
+        sqlite.exec("UPDATE content SET title = '[EN] Synthetic Harbour' WHERE id = 30");
+        sqlite.exec("UPDATE content SET title = '[DE] Synthetic Harbour' WHERE id = 22");
+        sync();
+        sqlite.exec('UPDATE content SET release_year = 2021 WHERE id = 30');
+        const opened = sync();
+        // Another change makes the source be read again, now with that year.
+        sqlite.exec("UPDATE content SET rating = '6.0' WHERE id = 30");
+        sync();
+        const harbours = titles({ kind: 'movie', text: 'harbour' });
+        result.afterOpening = { steps: opened.steps, titles: harbours.titles, copies: harbours.items[0].copies };
+        sqlite.exec("UPDATE content SET title = 'Synthetic Harbour (2021)', release_year = NULL, rating = NULL WHERE id = 30");
+        sqlite.exec("UPDATE content SET title = '[DE] Synthetic Orbit (2025)' WHERE id = 22");
+        sync();
 
         // Edits that keep every length: another tag, another genre.
         sqlite.exec("UPDATE content SET title = '[DE] Synthetic Compass (2023)' WHERE id = 13");
@@ -334,6 +350,14 @@ describe('Library index on real SQLite', () => {
             'Synthetic Lantern 2020',
             'Synthetic Signal 2025',
         ]);
+    });
+
+    it('keeps one card for a title one copy of which was opened', () => {
+        expect(scenario.afterOpening).toEqual({
+            steps: 1,
+            titles: ['Synthetic Harbour 2021'],
+            copies: 2,
+        });
     });
 
     it('forgets a removed source', () => {

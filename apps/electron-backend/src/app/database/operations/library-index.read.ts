@@ -286,7 +286,7 @@ function toCard(
         key: String(row.key),
         kind: row.kind === 1 ? 'series' : 'movie',
         title: row.title,
-        year: row.year || null,
+        year: row.year || Math.max(0, ...copies.map((c) => c.year)) || null,
         posterUrl: poster,
         rating: rating || null,
         languages: [...languages.entries()]

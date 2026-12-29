@@ -229,8 +229,10 @@ export class LibraryIndexBuilder {
                 const row = build.rows[i];
                 const labels = build.reader.read(row.title, row.categoryId);
                 const keys = normalizeTitleKeys(labels.title);
-                const year =
-                    row.releaseYear || labels.year || keys.trailingYear || 0;
+                // `release_year` is learned when a title's page is opened, for
+                // that copy alone: shown, but never part of the identity.
+                const namedYear = labels.year || keys.trailingYear || 0;
+                const year = namedYear || row.releaseYear || 0;
                 const kind = row.type === 'series' ? 1 : 0;
                 insert.run(
                     build.src,
@@ -242,7 +244,7 @@ export class LibraryIndexBuilder {
                     libraryKey(
                         kind,
                         keys.base || row.title.toLowerCase(),
-                        year
+                        namedYear
                     ),
                     year,
                     labels.language,
@@ -290,7 +292,8 @@ function withRowHash(sqlite: BetterSqlite3.Database): void {
 /**
  * What a source looked like when it was read. A refresh rewrites changed
  * rows in place, so the mark covers every value the index takes from a
- * row, not just how many rows there are.
+ * row, not just how many rows there are. Except `release_year`: opening a
+ * title fills it in, and that must not read the whole source again.
  */
 function sourceStamp(
     sqlite: BetterSqlite3.Database,
@@ -301,7 +304,7 @@ function sourceStamp(
         .prepare(
             `SELECT count(*) AS n,
                     total(library_row_hash(c.id, c.category_id, c.xtream_id,
-                        c.type, c.title, c.genre, c.rating, c.release_year,
+                        c.type, c.title, c.genre, c.rating,
                         c.catalog_added, c.added)) AS rows
              FROM categories cat CROSS JOIN content c
              WHERE cat.playlist_id = ? AND c.category_id = cat.id

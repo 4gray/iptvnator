@@ -566,8 +566,9 @@ and `library.operations.ts`; contract in
 
 - The index is disposable: nothing else may read it, and no user data lives
   in it.
-- Titles merge by cleaned title and year only. A copy without a year joins
-  only other copies without one.
+- Titles merge by cleaned title and the year the source lists. A copy without
+  one joins only other copies without one. The year a detail page learns later
+  (`release_year`) is shown but never decides which copies belong together.
 - The page remembers its choices (kind, sort, languages, quality, sources) in
   `localStorage` under `iptvnator.library`, per device.
 
