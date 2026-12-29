@@ -123,6 +123,8 @@ export interface NativeEmbeddedMpvAddon {
     ): string;
     loadPlayback(sessionId: string, playback: ResolvedPortalPlayback): void;
     setBounds(sessionId: string, bounds: EmbeddedMpvBounds): void;
+    /** True when `setBounds` honours `controlsInset`. */
+    readonly controlsOverlay?: boolean;
     setPaused(sessionId: string, paused: boolean): void;
     /**
      * Whether anything displays the session's view. Hidden sessions keep
@@ -434,6 +436,7 @@ export class EmbeddedMpvNativeService {
             subtitleStyle: typeof addon?.setSubtitleStyle === 'function',
             subtitlePosition: typeof addon?.setSubtitleStyle === 'function',
             pictureAdjust: typeof addon?.setPictureAdjustments === 'function',
+            controlsOverlay: addon?.controlsOverlay === true,
         };
     }
 

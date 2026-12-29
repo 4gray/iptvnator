@@ -233,11 +233,20 @@ When `embedded-mpv` is the saved player, the settings store schedules an idle `p
 For the native-view engine, the MPV video surface is a platform view/window,
 not a normal DOM element. Do not place critical Angular overlays on top of that
 video viewport and expect CSS `z-index` to win. Native-view controls use a
-compositor-safe dock below the viewport instead of a true overlay.
+compositor-safe dock at the bottom edge that the video never covers while the
+controls are shown.
 
-The native-view dock has a stable reserved height while embedded controls are
-enabled. Controls fade in and out inside that fixed dock, so normal show/hide
-behavior does not resize the native MPV viewport or make the video jump. Volume
+On macOS (`controlsOverlay` capability) the video fills the whole player. The
+mpv view sits in a clip view; while the controls are shown, `controlsInset` in
+the bounds shortens only the clip view, which uncovers the DOM dock under it.
+The mpv view keeps its full size, so the picture never moves or rescales.
+Subtitles are raised by the covered share of the height (on top of the user's
+own position) while the dock is up. The dock is opaque: a translucent one
+would show the black page, not the video.
+
+Engines without that capability (Windows and Linux native-view, older macOS
+addons) reserve the dock height permanently. Controls fade in and out inside
+that fixed dock, so show/hide does not resize the native MPV viewport. Volume
 and audio-track panels replace the default transport controls inside the same
 dock and provide a back button to return to the default controls. Popovers and
 menus must stay inside that dock unless the native layering strategy changes.
@@ -1276,7 +1285,9 @@ closure on the controller that returns one of two bound shapes, evaluated
 each time the active bounds-sync runs:
 
 - **Modal overlay open** (any MatDialog, including the command palette) → `HIDDEN_BOUNDS`. The MPV video host moves off-screen so the dialog has the full window.
-- **Otherwise** → full host bounds.
+- **Otherwise** → full host bounds. With `controlsOverlay`, they carry
+  `controlsInset`: the strip's height while the controls are shown, 0 while
+  they are hidden. Showing or hiding the controls triggers a sync.
 
 Control menus never influence bounds: all five (volume, audio, subtitle,
 speed, aspect) render horizontally inside the fixed-height controls strip
@@ -1306,8 +1317,9 @@ layout, so folding never moves the native view. The metrics in `planDock`
 mirror the component stylesheet; change them together. Live playback renders
 neither the seek bar nor the ±10 buttons.
 
-The viewport DOM element reserves `--embedded-mpv-controls-height` (64 px;
-88 px under the narrow breakpoint) at the bottom when controls are enabled, so
+Without `controlsOverlay`, the viewport DOM element reserves
+`--embedded-mpv-controls-height` (64 px; 88 px under the narrow breakpoint) at
+the bottom when controls are enabled, so
 the controls strip — including the in-dock panels — is always DOM and always
 reachable for hover-to-reveal.
 
