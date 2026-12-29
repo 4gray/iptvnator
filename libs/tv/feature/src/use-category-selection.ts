@@ -9,6 +9,7 @@ import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import {
     CategorySelectionLibrary,
     isTransientLibraryError,
+    libraryCredentialKey,
 } from '@iptvnator/tv/data-access';
 import type {
     CategoryProjections,
@@ -25,6 +26,7 @@ type State = {
     key: string;
     status: 'loading' | 'legacy' | 'ready' | 'stale' | 'blocked';
     snapshots: Snapshots;
+    requiresSelection?: boolean;
     error?: string;
 };
 const sections = (source: Source): Section[] =>
@@ -110,17 +112,16 @@ export function useCategorySelection(
             !controller.signal.aborted &&
             current.current.key === key &&
             current.current.owns();
-        const known = knownSnapshots(current.current.state, key);
-        void readSelections(client(), source, scope, controller.signal, known)
-            .then((snapshots) => {
-                if (!owned()) return;
-                if (snapshots) setState({ key, status: 'ready', snapshots });
-                else setState((old) => unsupportedState(old, key));
-            })
-            .catch((error) => {
-                if (owned())
-                    setState((old) => blockedState(old, key, source, error));
-            });
+        void refreshSelections(
+            client(),
+            source,
+            scope,
+            controller.signal,
+            stateForKey(current.current.state, key),
+            (next) => {
+                if (owned()) setState(next);
+            }
+        );
         return () => controller.abort();
     }, [key, revision, source?.m3uItems, linked]);
     useSelectionRefresh(
@@ -179,10 +180,10 @@ export function useCategorySelection(
                 snapshots: { ...shown.snapshots, [section]: next },
             });
             return true;
-        } catch {
+        } catch (error) {
             if (owned()) {
                 setState({
-                    ...shown,
+                    ...blockedState(shown, source, error),
                     error: 'Category changes were not confirmed. Refresh and review before retrying.',
                 });
                 reload();
@@ -216,11 +217,39 @@ export function useCategorySelection(
 }
 export type TvCategorySelection = ReturnType<typeof useCategorySelection>;
 
-function knownSnapshots(state: State, key: string): Snapshots | undefined {
-    return state.key === key &&
-        (state.status === 'ready' || state.status === 'stale')
-        ? state.snapshots
-        : undefined;
+async function refreshSelections(
+    server: CategorySelectionLibrary,
+    source: Source,
+    scope: PersonalScope,
+    signal: AbortSignal,
+    previous: State,
+    publish: (state: State) => void
+) {
+    let state = previous;
+    try {
+        if (!(await server.supportsSelection(signal)))
+            return publish(unsupportedState(state));
+        const known =
+            state.status === 'ready' || state.status === 'stale'
+                ? state.snapshots
+                : undefined;
+        // Never reopen unrestricted browsing after an upgrade, even if the
+        // first preference read fails before any snapshot arrives.
+        if (!known) {
+            state = { ...state, status: 'loading', requiresSelection: true };
+            publish(state);
+        }
+        const snapshots = await readSelections(
+            server,
+            source,
+            scope,
+            signal,
+            known
+        );
+        publish({ key: state.key, status: 'ready', snapshots });
+    } catch (error) {
+        publish(blockedState(state, source, error));
+    }
 }
 
 async function readSelections(
@@ -229,8 +258,7 @@ async function readSelections(
     scope: PersonalScope,
     signal: AbortSignal,
     known?: Snapshots
-): Promise<Snapshots | undefined> {
-    if (!(await server.supportsSelection(signal))) return undefined;
+): Promise<Snapshots> {
     const previouslyVerified =
         known && Object.values(known)[0]?.address.sourceIncarnation;
     const before = previouslyVerified
@@ -291,40 +319,32 @@ async function readSelections(
         throw new Error('Source changed.');
     return snapshots;
 }
-function unsupportedState(old: State, key: string): State {
-    const snapshots = old.key === key ? old.snapshots : {};
-    const known = !!Object.keys(snapshots).length;
+function unsupportedState(old: State): State {
+    const known = old.requiresSelection || !!Object.keys(old.snapshots).length;
     return {
-        key,
+        ...old,
         status: known ? 'blocked' : 'legacy',
-        snapshots,
         error: known
             ? 'Server no longer supports category selections.'
             : undefined,
     };
 }
-function blockedState(
-    old: State,
-    key: string,
-    source: Source,
-    error: unknown
-): State {
-    const snapshots = old.key === key ? old.snapshots : {};
-    if (
-        isTransientLibraryError(error) &&
-        (old.status === 'ready' || old.status === 'stale') &&
-        sections(source).every((section) => !!snapshots[section])
-    )
-        return {
-            key,
-            status: 'stale',
-            snapshots,
-            error: 'Using last verified category selections. Reconnect or retry to edit.',
-        };
+function blockedState(old: State, source: Source, error: unknown): State {
+    if (isTransientLibraryError(error)) {
+        if (old.status === 'legacy') return old;
+        if (
+            (old.status === 'ready' || old.status === 'stale') &&
+            sections(source).every((section) => !!old.snapshots[section])
+        )
+            return {
+                ...old,
+                status: 'stale',
+                error: 'Using last verified category selections. Reconnect or retry to edit.',
+            };
+    }
     return {
-        key,
+        ...old,
         status: 'blocked',
-        snapshots: old.key === key ? old.snapshots : {},
         error: 'Could not refresh category selections. Retry in Settings.',
     };
 }
@@ -353,7 +373,7 @@ function useSelectionKey(
         source?.libraryId,
         library?.instanceId,
         library?.url,
-        library?.token,
+        libraryCredentialKey(library),
         scope,
     ]);
 }

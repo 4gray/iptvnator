@@ -6,7 +6,7 @@ import { tvOrigins } from '../ports';
 test('populated server Home remains responsive and resolves exact saved artwork', async ({
     page,
     request,
-}) => {
+}, testInfo) => {
     // Mock broker posters must never use external image services in this proof.
     await page.route(
         (url) => !['127.0.0.1', 'localhost'].includes(url.hostname),
@@ -376,6 +376,9 @@ test('populated server Home remains responsive and resolves exact saved artwork'
             parentPoster,
             { timeout: 2000 }
         );
+        await page.screenshot({
+            path: testInfo.outputPath('saved-artwork.png'),
+        });
         expect(parentLookups).toBe(parentBefore);
         expect(exactLookups).toBe(beforeSaved);
         console.log(

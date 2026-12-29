@@ -109,3 +109,39 @@ test('server catalogue preference fence is sent and selected metadata is checked
         provider.dispose();
     }
 });
+
+for (const mode of ['tv', 'server'] as const) {
+    test(`Xtream category editor reports an unavailable inventory in ${mode} browsing`, async () => {
+        let offline = true;
+        const signal = new AbortController().signal;
+        const client = createBrowsingProvider(
+            { ...source, searchBrowsing: mode },
+            {
+                clear: () => undefined,
+                request: async (_source, _route, { action }) => {
+                    if (action === 'get_vod_streams') return [];
+                    assert.equal(action, 'get_vod_categories');
+                    if (offline) throw new Error('Synthetic inventory failure');
+                    return [{ category_id: '1', category_name: 'Group 1' }];
+                },
+            },
+            { library },
+            async () => undefined
+        );
+        try {
+            const categories = () => client.catalogCategories!('movie', signal);
+            const expected = [{ id: '1', name: 'Group 1' }];
+            await assert.rejects(categories(), /Synthetic inventory failure/);
+            offline = false;
+            assert.deepEqual(await categories(), expected);
+            offline = true;
+            await assert.rejects(categories(), /Synthetic inventory failure/);
+            if (mode === 'tv') {
+                const page = await client.catalog('movie', '', 0, '', signal);
+                assert.deepEqual(page.categories, expected);
+            }
+        } finally {
+            client.dispose();
+        }
+    });
+}

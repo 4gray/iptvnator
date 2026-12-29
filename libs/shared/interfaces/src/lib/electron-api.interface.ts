@@ -572,6 +572,7 @@ interface ElectronBridgeCategoryRow {
     playlist_id: string;
     type: 'movies' | 'live' | 'series';
     xtream_id: number;
+    /** Exact provider ID. Missing or null may be recovered. An empty string marks a conflict requiring a full refresh. */
     rawCategoryId?: string | null;
     hidden: boolean;
     /** Parental lock index, stamped from the renderer's lock store. */
@@ -1336,6 +1337,12 @@ export interface ElectronBridgeApi {
         playlistId: string,
         type: string
     ) => Promise<ElectronBridgeCategoryRow[]>;
+    dbRecoverXtreamCategoryIds: (
+        playlistId: string,
+        categories: XtreamCategory[],
+        type: 'live' | 'movies' | 'series',
+        instanceId: string
+    ) => Promise<void>;
     dbReadStandaloneCategorySelection: (
         playlistId: string,
         type: 'live' | 'movies' | 'series',
@@ -1409,7 +1416,8 @@ export interface ElectronBridgeApi {
     dbGetGlobalRecentlyAdded: (
         kind: ElectronBridgeGlobalRecentlyAddedKind,
         limit?: number,
-        playlistType?: ElectronBridgePlaylistType
+        playlistType?: ElectronBridgePlaylistType,
+        categoryPolicy?: CategorySearchPolicy
     ) => Promise<ElectronBridgeGlobalRecentlyAddedItem[]>;
     dbGetRecentlyViewed: () => Promise<ElectronBridgeGlobalRecentItem[]>;
     dbClearRecentlyViewed: () => Promise<ElectronBridgeResult>;

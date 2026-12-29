@@ -75,6 +75,7 @@ import {
     audioTrackLabel,
     formatTime,
     measureBounds,
+    measureOverlaidBounds,
     persistVolume,
     readStoredVolume,
     speedLabel,
@@ -402,6 +403,10 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
                 this.menus.anyOpen() ||
                 Boolean(this.statusLabel()))
     );
+    /** The video fills the player; controls cover it only while shown. */
+    readonly controlsOverlay = computed(
+        () => !this.isFrameCopyEngine() && !!this.capabilities().controlsOverlay
+    );
     readonly hideCursor = computed(
         () =>
             this.isFullscreen() &&
@@ -582,22 +587,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             untracked(() => this.syncFullscreenState());
         });
 
-        this.controller.setBoundsProvider((host) => {
-            // The frame-copy engine paints into an ordinary DOM canvas:
-            // dialogs and overlays stack above it natively, so the
-            // hide-offscreen compositor workaround must not shrink its
-            // render size.
-            if (this.isFrameCopyEngine()) {
-                return measureBounds(host);
-            }
-            if (this.overlayVisibility.overlayActive()) {
-                return HIDDEN_BOUNDS;
-            }
-            // Control menus render as horizontal panels inside the
-            // fixed-height dock strip below the video host, so open menus
-            // never require shrinking the native MPV view.
-            return measureBounds(host);
-        });
+        this.controller.setBoundsProvider((host) => this.measureViewport(host));
 
         this.shortcuts.attach({
             isAvailable: () =>
@@ -644,6 +634,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
 
         effect(() => {
             this.overlayVisibility.overlayActive();
+            if (this.controlsOverlay()) this.controlsAreVisible();
             this.controller.triggerBoundsSync();
         });
 
@@ -756,6 +747,23 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             playerRoot: () => this.playerRoot()?.nativeElement ?? null,
             revealControls: () => this.legacyInteractions.revealControls(),
         });
+    }
+
+    private measureViewport(host: HTMLElement) {
+        // The frame-copy engine paints into an ordinary DOM canvas: dialogs
+        // and overlays stack above it natively, so the hide-offscreen
+        // compositor workaround must not shrink its render size.
+        if (this.isFrameCopyEngine()) {
+            return measureBounds(host);
+        }
+        if (this.overlayVisibility.overlayActive()) {
+            return HIDDEN_BOUNDS;
+        }
+        // Control menus render as horizontal panels inside the fixed-height
+        // dock strip, so open menus never require shrinking the native view.
+        return this.controlsOverlay()
+            ? measureOverlaidBounds(host, this.controlsAreVisible())
+            : measureBounds(host);
     }
 
     ngOnDestroy(): void {

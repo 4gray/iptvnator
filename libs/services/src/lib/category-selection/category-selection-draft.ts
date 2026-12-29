@@ -1,7 +1,8 @@
 import {
-    compileCategorySelection,
+    type CategorySelectionChange,
     type CategorySelectionPatch,
     type CategorySelectionSnapshot,
+    compileCategorySelection,
 } from '@iptvnator/shared/interfaces/category-selection';
 
 export interface CategorySelectionDraftRow {
@@ -35,16 +36,21 @@ export function categorySelectionChanges(
     rows: readonly CategorySelectionDraftRow[]
 ): CategorySelectionPatch {
     const enabled = compileCategorySelection(snapshot);
+    const { scope, sourceIncarnation } = snapshot.address;
+    const initial = !categorySelectionInitialized(snapshot);
+    const changes: CategorySelectionChange[] = rows
+        .filter((row) => enabled(row.categoryId) !== row.enabled)
+        .map(({ categoryId, enabled }) => ({ categoryId, enabled }));
+    if (initial && scope !== 'shared' && !changes.length) {
+        // PATCH requires a change. Clearing an absent override creates revision
+        // one without pinning the inherited choice to its current value.
+        if (!rows.length) throw new Error('No categories to initialize');
+        changes.push({ categoryId: rows[0].categoryId, enabled: null });
+    }
     return {
-        sourceIncarnation: snapshot.address.sourceIncarnation,
-        changes: rows
-            .filter((row) => enabled(row.categoryId) !== row.enabled)
-            .map((row) => ({
-                categoryId: row.categoryId,
-                enabled: row.enabled,
-            })),
-        ...(!categorySelectionInitialized(snapshot) &&
-        snapshot.address.scope === 'shared'
+        sourceIncarnation,
+        changes,
+        ...(initial && scope === 'shared'
             ? { defaultEnabled: snapshot.baseline.defaultEnabled }
             : {}),
     };

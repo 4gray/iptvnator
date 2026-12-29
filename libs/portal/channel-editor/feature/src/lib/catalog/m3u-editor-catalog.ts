@@ -28,7 +28,10 @@ export class M3uEditorCatalogLoader {
     private readonly playlists = inject(PlaylistsService);
     private readonly store = inject(Store);
 
-    load(playlist: Playlist): EditorCatalog {
+    load(
+        playlist: Playlist,
+        enabled?: (title: string) => boolean
+    ): EditorCatalog {
         const items: Channel[] = playlist.playlist?.items ?? [];
         const visibility =
             playlist.channelVisibility ?? emptyChannelVisibility();
@@ -41,6 +44,7 @@ export class M3uEditorCatalogLoader {
             const title = item.group?.title ?? '';
             const identity = m3uChannelIdentity(item);
             allKeys.add(identity.category);
+            if (enabled && !enabled(title)) continue;
             if (this.locks.isM3uGroupLocked(playlist._id, title)) continue;
             const addedAt = visibility.added?.[identity.key];
             raw.set(identity.key, item);
@@ -62,9 +66,9 @@ export class M3uEditorCatalogLoader {
             ([key, spellings]) => ({
                 key,
                 name: key,
-                hidden: [...spellings].every((title) =>
-                    hiddenTitles.has(title)
-                ),
+                hidden:
+                    !enabled &&
+                    [...spellings].every((title) => hiddenTitles.has(title)),
             })
         );
         const sourceName = playlistDisplayLabel(
@@ -74,6 +78,7 @@ export class M3uEditorCatalogLoader {
         return {
             sourceId: playlist._id,
             sourceName,
+            categoriesManagedRemotely: !!enabled,
             categories,
             allCategoryKeys: [...allKeys],
             channels,

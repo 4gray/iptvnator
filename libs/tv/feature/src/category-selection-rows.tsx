@@ -33,12 +33,13 @@ export function CategoryRows({
                                 draft.effective(row.id) ? 'true' : 'false'
                             }
                         />
-                        {row.name}
+                        <span class="category-name">{row.name}</span>
                     </button>
                     {!shared && (
                         <button
                             disabled={disabled}
                             onClick={() => draft.choose(row.id, null)}
+                            data-focus={'categories:inherit:' + row.id}
                             aria-label={'Reset ' + row.name}
                         >
                             Inherit

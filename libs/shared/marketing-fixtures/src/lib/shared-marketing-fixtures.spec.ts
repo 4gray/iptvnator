@@ -4,7 +4,7 @@ import {
 } from './shared-marketing-fixtures';
 
 const EXPECTED_NEW_TITLES = [
-    'Black Harbor',
+    'The Bellora Job',
     'The Paper Astronaut',
     'Summer Static',
     'House of Tides',

@@ -572,8 +572,9 @@ The phone never reads source credentials back. QR transfer is source entry,
 not account synchronization, playlist-file upload or a media relay.
 
 Settings uses a fixed category column beside one independently scrolling panel:
-Connection (including direct diagnostics), Library & sync, Appearance, Programme
-guide, Metadata · TMDB and Your remote. Forms stay mounted while switching
+Connection (including direct diagnostics), Library & sync, Category selections,
+Appearance, Programme guide, Playback, Metadata · TMDB, Your remote,
+Diagnostics and About. Forms stay mounted while switching
 categories, preserving unsaved input. Appearance and programme-guide saves each
 patch only their own field in the current snapshot; hidden drafts are never
 submitted. An explicit committed phone update refreshes all phone-managed drafts, even
@@ -916,6 +917,40 @@ confirmation restores card focus and scroll; if removal drops that card, lost
 focus falls back to the current History navigation button. Old view/consent requests are
 fenced, and delivery remains retryable after restart.
 
+## Category selections
+
+Settings › Category selections edits the active linked source on a compatible
+authenticated library. Xtream keeps Live TV, Movies and Series separate. M3U
+uses the same group selection across sections. Ungrouped represents a missing
+or empty group name. The editor shows each leading, trailing or repeated space
+as `␠` and saves the original group name. The Default profile sets the
+household choices, including how to handle new categories. A named profile can
+override a choice or use Inherit to follow Default again. Choose categories
+opens a searchable checklist of up to 25 rows per page and refreshes the
+server selection. Only the expanded checklist requests a category inventory.
+
+The TV can apply an existing Stalker selection but cannot edit it. It verifies
+membership, item identity and counts across all provider pages of the selected
+groups before presenting results. Later TV pages reuse the same snapshot.
+If the portal response is incomplete or exceeds the bounds, show an
+unavailable message and keep the restriction. See the [Stalker request and
+paging limits](../../apps/tv/docs/stalker-selected-categories.md).
+
+Only Save writes changes. Moving between Settings tabs retains the draft.
+An update to the section being edited requires reviewing the new values.
+Unrelated sections keep their drafts. A temporary outage can retain verified
+choices for the same source and profile, with editing disabled. A changed
+library identity, revoked access or different pairing cannot reuse that state.
+After an authorization or revision conflict on Save, browsing waits for a new
+verified selection even if the next refresh fails. Refreshing a URL playlist’s
+group list adopts any newer playlist already available on the TV.
+
+The [server contract](category-selection.md) defines exact category identity,
+profile inheritance and conditional updates. Apply the selection before
+search, counts and pagination. Keep Favorites, History and their exact-ID
+artwork lookups independent. These are display preferences. Parental controls
+and authorization still apply separately.
+
 ## Optional server search and browsing
 
 In Default's Library & sync settings, a verified linked Xtream source on a
@@ -957,6 +992,19 @@ the projection. Artwork from these lookups may appear in the UI but must
 never be saved to a favorite or playback checkpoint. Home retains its rails on
 detail return while refreshing the same source. Continue watching uses the
 effective synced position to decide which series need a next episode lookup.
+
+On a server advertising `xtream-catalogue-warm-artwork-v1`, artwork uses
+`cacheOnly=1` for batches of up to 40 exact IDs. A cold index never starts
+a full import for these requests. Up to four missing film or series covers
+per pass can use exact linked metadata. Unattempted IDs can be retried on
+the next ten-second tick while the TV is visible. A live channel waits for
+a warm catalogue. The saved views render their rows before the artwork
+arrives. Read-only history can display the first linked source while others
+are loading. A refresh keeps the previous snapshot until completion.
+
+Set `iptvnator.tv.disableCatalogueArtwork` to `1` in local storage and
+reload to stop catalogue artwork reads and retries. Existing images stored
+with personal records remain available. Remove the setting to re-enable reads.
 
 For rollback set `iptvnator.tv.disableLibraryReadOptimizations` to `1` in
 local storage and reload the TV app. This restores per-request source checks,
@@ -1048,6 +1096,18 @@ controls. Source changes clear source-owned route filters and Back history;
 stale details return Home. Detail and playback requests reject another source's
 media, and provider readiness is scoped to its source/backend identity before
 passive connection effects run.
+
+The audio and subtitle chooser follows the current video element's native
+track lists. It offers audio alternatives and captions or subtitles with
+an Off option. Unsupported changes leave the prior selection in place
+where the decoder permits. The list scrolls inside the dialog.
+Xtream Live offers HLS and MPEG-TS switching only when the account
+advertises both. Automatic recovery tries one alternative on a supported
+failure. A user pause or a replacement playback request cancels recovery.
+The stall monitor checks for a stopped media clock after 25 seconds or a
+stopped positive frame count after 12 seconds with at least four seconds of
+media progress. A missing or permanently zero frame counter cannot establish
+a frozen picture. These checks do not certify hardware codec support.
 
 Live shows three columns: categories, the channels of the open category, and
 the preview with the selected channel's programme. OK on a category loads it and
@@ -1459,8 +1519,11 @@ original saved media identity, while Details opens the parent series and episode
 list for an episode. The feature uses the series title, artwork and description;
 episode coordinates and title remain secondary progress information. A saved
 parent works even outside the Home catalog preview after relaunch. Historical
-entries retain Details and resolve their exact parent in the current provider,
-using the saved series name to narrow catalog queries. Only a matching
+entries retain Details and resolve their exact parent in the current provider.
+On Xtream servers supporting category selection, a saved parent ID is looked
+up independently of browsing filters. This lookup never copies artwork to
+history. Other providers use the saved series name to narrow catalog queries.
+Only a matching
 source/parent identity can open; title similarity never synthesizes a parent.
 Recent episode entries recover exact parent context and supplied sequences on
 Home, sequentially for at most three parents in the active source. Parents are
@@ -1577,6 +1640,8 @@ Circular actor/director/creator controls open cached, language-scoped person
 details and the complete combined acting/directing/creating filmography. Missing
 photos keep initials. Selecting a filmography card searches only the current
 provider, trying display and original titles and paging its search results.
+Every page uses the active profile’s category selection for that catalogue.
+Changing the selection cancels pending searches and retires saved choices.
 Each title/catalog lookup shares the exact-parent lookup limit: 30 requests for
 40-title pages, and the previous 20 for other page sizes.
 Stalker TV credits search both the regular series catalog and VOD-embedded/lazy
@@ -1637,6 +1702,12 @@ Changing key/language or disabling enrichment replaces the cache. No key or API
 response is logged. The settings section includes the official logo and attribution.
 
 ## Remote Back and connection ownership
+
+Movies, Series and Live share a remote-editable search field. Typing resets
+paging. Backspace edits the focused input and an active input method owns
+composition keys, including Escape. An open player dialog owns navigation
+even after the controls behind it fade. Tab navigation in the Live drawer
+includes the search field.
 
 Dialogs, channel and programme overlays, and the Up next card retain their
 existing Back priority. A pending Next episode activation also takes priority:
