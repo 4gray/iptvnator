@@ -271,7 +271,7 @@
     },
     "apps/web-backend/src/app/storage/device-pairing-router.ts": {
         "max-lines-per-function": {
-            "Function 'createDevicePairingRouter'": [340]
+            "Function 'createDevicePairingRouter'": [312]
         }
     },
     "apps/web-backend/src/app/storage/profiles-router.ts": {
@@ -1063,11 +1063,6 @@
             "Function 'useCatalog'": [183]
         }
     },
-    "libs/tv/feature/src/use-content.ts": {
-        "max-lines-per-function": {
-            "Function 'useContent'": [167]
-        }
-    },
     "libs/tv/feature/src/use-favorites-sync.ts": {
         "max-lines-per-function": {
             "Function 'useFavoritesSync'": [345]
@@ -1109,7 +1104,7 @@
     },
     "libs/tv/feature/src/use-vod-sequence.ts": {
         "max-lines-per-function": {
-            "Function 'useVodSequence'": [195]
+            "Function 'useVodSequence'": [190]
         }
     },
     "libs/tv/ui/src/focus.ts": {
