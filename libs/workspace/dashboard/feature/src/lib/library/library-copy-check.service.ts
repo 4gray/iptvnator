@@ -38,7 +38,7 @@ const UNKNOWN: LibraryCopyCheck = {
     quality: null,
 };
 
-export function libraryCopyId(kind: LibraryKind, copy: LibraryCopy): string {
+function libraryCopyId(kind: LibraryKind, copy: LibraryCopy): string {
     // The film page's id of an Xtream copy: both share the kept verdicts.
     if (!copy.stalker && kind === 'movie') {
         return `${copy.playlistId}:xtream:${copy.xtreamId}`;

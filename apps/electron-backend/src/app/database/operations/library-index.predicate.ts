@@ -161,6 +161,49 @@ function searchSql(text: string): { sql: string; params: string[] } | null {
     };
 }
 
+/** Language, quality, genre and year terms of the filter. */
+function pushLabelTerms(
+    filter: LibraryFilter,
+    parts: string[],
+    params: unknown[]
+): void {
+    const languages = (filter.languages ?? []).filter(
+        (language) => language !== LIBRARY_LANGUAGE_NOT_STATED
+    );
+    const notStated = (filter.languages ?? []).includes(
+        LIBRARY_LANGUAGE_NOT_STATED
+    );
+    const either: string[] = [];
+    if (languages.length) {
+        const marks = languages.map(() => '?').join(', ');
+        either.push(`$.lang IN (${marks})`, `$.sub IN (${marks})`);
+        params.push(...languages, ...languages);
+    }
+    if (notStated) either.push('($.lang IS NULL AND $.sub IS NULL)');
+    if (either.length) parts.push(`(${either.join(' OR ')})`);
+
+    const quality = LIBRARY_QUALITIES.indexOf(filter.quality ?? null);
+    if (quality > 0) {
+        parts.push('$.quality = ?');
+        params.push(quality);
+    }
+    const bit = filter.genre
+        ? (CATALOG_GENRE_KEYS as readonly string[]).indexOf(filter.genre)
+        : -1;
+    if (bit >= 0) {
+        parts.push('($.genres & ?) != 0');
+        params.push(1 << bit);
+    }
+    if (filter.yearFrom) {
+        parts.push('$.year >= ?');
+        params.push(Math.trunc(filter.yearFrom));
+    }
+    if (filter.yearTo) {
+        parts.push('$.year BETWEEN 1 AND ?');
+        params.push(Math.trunc(filter.yearTo));
+    }
+}
+
 /** The filter as SQL over one alias; `scopeOnly` keeps kind and sources. */
 export function libraryPredicate(
     sqlite: BetterSqlite3.Database,
@@ -195,41 +238,7 @@ export function libraryPredicate(
             parts.push(`$.key IN (${search.sql})`);
             params.push(...search.params);
         }
-        const languages = (filter.languages ?? []).filter(
-            (language) => language !== LIBRARY_LANGUAGE_NOT_STATED
-        );
-        const notStated = (filter.languages ?? []).includes(
-            LIBRARY_LANGUAGE_NOT_STATED
-        );
-        const either: string[] = [];
-        if (languages.length) {
-            const marks = languages.map(() => '?').join(', ');
-            either.push(`$.lang IN (${marks})`, `$.sub IN (${marks})`);
-            params.push(...languages, ...languages);
-        }
-        if (notStated) either.push('($.lang IS NULL AND $.sub IS NULL)');
-        if (either.length) parts.push(`(${either.join(' OR ')})`);
-
-        const quality = LIBRARY_QUALITIES.indexOf(filter.quality ?? null);
-        if (quality > 0) {
-            parts.push('$.quality = ?');
-            params.push(quality);
-        }
-        const bit = filter.genre
-            ? (CATALOG_GENRE_KEYS as readonly string[]).indexOf(filter.genre)
-            : -1;
-        if (bit >= 0) {
-            parts.push('($.genres & ?) != 0');
-            params.push(1 << bit);
-        }
-        if (filter.yearFrom) {
-            parts.push('$.year >= ?');
-            params.push(Math.trunc(filter.yearFrom));
-        }
-        if (filter.yearTo) {
-            parts.push('$.year BETWEEN 1 AND ?');
-            params.push(Math.trunc(filter.yearTo));
-        }
+        pushLabelTerms(filter, parts, params);
     }
     const template = parts.join(' AND ');
     return {
