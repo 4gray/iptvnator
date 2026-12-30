@@ -34,6 +34,7 @@ export interface HtmlVideoElementSessionConfig {
 
 export class HtmlVideoElementSession {
     private attached = false;
+    private waitingForFrame = false;
 
     private readonly handleNativePlaybackError = (): void => {
         this.reportPlaybackError(this.config.video.error);
@@ -48,6 +49,9 @@ export class HtmlVideoElementSession {
 
     private reportPlaybackError(error: Pick<MediaError, 'code'> | null): void {
         const video = this.config.video;
+        // A first frame may have arrived before the first timeupdate.
+        this.confirmFirstFrame();
+        this.waitingForFrame = false;
         // A failed seek never ticks; recovery resumes from its target.
         if (video.seeking) this.handleTimeUpdate();
         const url = this.config.getChannelUrl() ?? video.currentSrc;
@@ -64,8 +68,32 @@ export class HtmlVideoElementSession {
 
     private readonly handlePlaying = (): void => {
         this.clearPlaybackIssue();
-        this.config.emitPlaybackStarted?.();
+        // Chromium can fire playing, then fail to decode native HLS at time
+        // zero. Keep the one-shot engine retry available in that gap (#1959).
+        const { video } = this.config;
+        this.waitingForFrame =
+            video.videoWidth > 0 &&
+            !video.currentSrc.startsWith('blob:') &&
+            this.beforeFirstFrame();
+        if (!this.waitingForFrame) this.config.emitPlaybackStarted?.();
     };
+
+    private beforeFirstFrame(): boolean {
+        const { video } = this.config;
+        if (video.currentTime > 0) return false;
+        try {
+            return video.getVideoPlaybackQuality?.().totalVideoFrames === 0;
+        } catch {
+            return false;
+        }
+    }
+
+    private confirmFirstFrame(): void {
+        if (this.waitingForFrame && !this.beforeFirstFrame()) {
+            this.waitingForFrame = false;
+            this.config.emitPlaybackStarted?.();
+        }
+    }
 
     private readonly clearPlaybackIssue = (): void => {
         this.config.emitPlaybackIssue(null);
@@ -78,6 +106,7 @@ export class HtmlVideoElementSession {
     };
 
     private readonly handleLoadedMetadata = (): void => {
+        this.waitingForFrame = false;
         const seekElement = (seconds: number) => {
             this.config.video.currentTime = seconds;
         };
@@ -91,6 +120,7 @@ export class HtmlVideoElementSession {
 
     private readonly handleTimeUpdate = (): void => {
         const video = this.config.video;
+        this.confirmFirstFrame();
         const archive = this.config.timeline?.();
         this.config.emitTimeUpdate({
             currentTime: archive?.position() ?? video.currentTime,
@@ -151,6 +181,7 @@ export class HtmlVideoElementSession {
             return;
         }
         this.attached = false;
+        this.waitingForFrame = false;
         for (const [event, listener] of this.listeners) {
             this.config.video.removeEventListener(event, listener);
         }
