@@ -4,7 +4,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { createProjectGraphAsync } from '@nx/devkit';
 
-const { nodes } = await createProjectGraphAsync({ exitOnError: true });
+const { nodes, dependencies } = await createProjectGraphAsync({
+    exitOnError: true,
+});
 
 function nxJson(command) {
     return JSON.parse(
@@ -41,15 +43,39 @@ for (const file of [
     });
 }
 
+const { files: tvInputs } = nxJson('show target inputs tv:build');
+
 test('TV builds follow both wire clients independently of Angular stores', () => {
-    const { files } = nxJson('show target inputs tv:build');
     for (const provider of ['xtream', 'stalker']) {
         const root = `libs/portal/${provider}`;
         assert.equal(
-            files.find((file) => file.startsWith(`${root}/data-access/`)),
+            tvInputs.find((file) => file.startsWith(`${root}/data-access/`)),
             undefined
         );
-        assert.ok(files.includes(`${root}/client/src/index.ts`), provider);
+        assert.ok(tvInputs.includes(`${root}/client/src/index.ts`), provider);
+    }
+});
+
+test('TV sync follows IndexedDB without pulling in services or SQLite', () => {
+    for (const root of ['libs/services/', 'libs/shared/database/']) {
+        assert.equal(
+            tvInputs.find((file) => file.startsWith(root)),
+            undefined
+        );
+    }
+    const store =
+        'libs/shared/sync-storage/src/lib/indexeddb-sync-record-store.ts';
+    assert.ok(tvInputs.includes(store), store);
+});
+
+test('activity and favorites depend on storage independently', () => {
+    for (const [source, other] of [
+        ['services', 'shared-sync'],
+        ['shared-sync', 'services'],
+    ]) {
+        const imports = dependencies[source].map(({ target }) => target);
+        assert.ok(imports.includes('shared-sync-storage'), source);
+        assert.ok(!imports.includes(other), `${source} imports ${other}`);
     }
 });
 
