@@ -7,7 +7,7 @@ import {
     type FavoriteLocalStore,
     type FavoritePending,
 } from '@iptvnator/shared/interfaces/favorites-sync';
-import { IndexedDbSyncRecordStore } from '../source-sync/indexeddb-sync-record-store';
+import { IndexedDbSyncRecordStore } from '@iptvnator/shared/sync-storage';
 
 const STALE = Symbol('stale shared storage');
 /** How long a tab waits for another tab's write before it goes on. */

@@ -91,7 +91,8 @@ export function useArtworkPresentation(tv: TvModel, feature: HomeFeature) {
               : undefined,
         tv.data.tmdb,
         tv.viewSignal,
-        tv.ready
+        tv.ready,
+        tv.optimizeDescriptions
     );
     const featured =
         cinematic && metadata.item
@@ -107,11 +108,12 @@ export function useArtworkPresentation(tv: TvModel, feature: HomeFeature) {
                             metadata.item.poster),
               }
             : metadata.item;
-    // Lookup-only artwork belongs to the presentation. Actions can persist
+    // Recovered artwork and text belong to the presentation. Actions can persist
     // their media in local favorites, history and playback checkpoints.
     const display = {
         ...tv,
         detailPoster: featured?.poster,
+        featuredDescription: featured?.description,
         selected: r.view === 'detail' ? metadata.item : tv.selected,
         home:
             r.view === 'home' && metadata.item

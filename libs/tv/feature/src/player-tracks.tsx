@@ -3,18 +3,20 @@ import { TvDialog } from '@iptvnator/tv/ui';
 import {
     nativeTrackLists,
     nativeTrackOptions,
+    type NativePlayer,
     type TrackOption,
 } from '@iptvnator/tv/data-access';
 
 export function PlayerTracks({
-    video,
+    player,
     itemId,
     reveal,
 }: {
-    video?: HTMLVideoElement | null;
+    player?: NativePlayer;
     itemId?: string;
     reveal: () => void;
 }) {
+    const video = player?.video;
     const [open, setOpen] = useState(false),
         [revision, refresh] = useState(0),
         [failed, setFailed] = useState(false);
@@ -77,7 +79,10 @@ export function PlayerTracks({
                         key={index}
                         aria-pressed={track.selected}
                         onClick={() => {
-                            setFailed(!track.choose());
+                            const chosen = track.choose();
+                            if (chosen && tracks === options.audio)
+                                player?.rememberAudioChoice();
+                            setFailed(!chosen);
                             refresh((n) => n + 1);
                             reveal();
                         }}

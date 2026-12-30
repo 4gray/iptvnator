@@ -222,6 +222,7 @@
                 "libs/shared/epg-store/**/*",
                 "libs/shared/marketing-fixtures/**/*",
                 "libs/shared/sync/**/*",
+                "libs/shared/sync-storage/**/*",
                 "libs/ui/remote-control/**/*",
                 "libs/workspace/dashboard/data-access/**/*",
                 "libs/workspace/dashboard/feature/**/*",

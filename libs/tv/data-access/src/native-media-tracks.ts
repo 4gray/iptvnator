@@ -142,11 +142,11 @@ export function nativeTrackOptions(
 export class NativeResumeAudio {
     private preferred?: { source: string; track: AudioTrack };
     private pendingUntil = 0;
-    remember(video: HTMLVideoElement) {
+    remember(video: HTMLVideoElement, explicitChoice = false) {
         if (
             !nativeSourceMatches(video) ||
             video.readyState < 1 ||
-            video.seeking
+            (video.seeking && !explicitChoice)
         )
             return;
         try {

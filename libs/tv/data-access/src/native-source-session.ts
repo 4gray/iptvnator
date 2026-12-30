@@ -24,6 +24,7 @@ export class NativeSourceSession {
     get pendingTsAttach() {
         return this.attachingTs;
     }
+    private pending?: { url: string; allowNative: boolean };
 
     constructor(
         private readonly video: HTMLVideoElement,
@@ -33,9 +34,10 @@ export class NativeSourceSession {
 
     clear() {
         this.active = false;
+        this.pending = undefined;
+        this.attachingTs = false;
         this.revision++;
         this.triedTs = false;
-        this.attachingTs = false;
         this.ts.stop();
         clearNativeSource(this.video);
     }
@@ -53,30 +55,16 @@ export class NativeSourceSession {
     load(url: string, live: boolean): boolean | Promise<boolean> {
         this.activate();
         const revision = ++this.revision;
+        this.pending = undefined;
         if (this.canUseTs(url, live) && !this.video.canPlayType('video/mp2t')) {
-            this.triedTs = true;
-            return this.startTs(url, revision).then((result) => {
-                if (result !== 'native') return result === 'started';
-                if (
-                    !this.active ||
-                    revision !== this.revision ||
-                    !this.events.ownsPlayback()
-                )
-                    return false;
-                return this.loadNative(url);
-            });
+            return this.startTs(url, revision, true);
         }
         return this.loadNative(url);
     }
     private loadNative(url: string) {
         const revision = this.revision;
         setNativeSource(this.video, url, () => {
-            if (
-                this.active &&
-                revision === this.revision &&
-                this.events.ownsPlayback()
-            )
-                this.events.nativeError();
+            if (this.owns(revision)) this.events.nativeError();
         });
         this.video.load();
         return true;
@@ -87,7 +75,6 @@ export class NativeSourceSession {
             'player',
             'Retrying the exact raw MPEG-TS source using local MSE'
         );
-        this.triedTs = true;
         const revision = ++this.revision;
         const play = prepare();
         this.activate();
@@ -95,26 +82,44 @@ export class NativeSourceSession {
         clearNativeSource(this.video);
         // Retire the native media download before opening the same URL via MSE.
         this.video.load();
-        void this.startTs(url, revision).then((result) => {
-            if (
-                !this.active ||
-                revision !== this.revision ||
-                !this.events.ownsPlayback() ||
-                result === 'retired'
-            )
-                return;
-            if (result === 'started') play();
-            else if (result === 'native' && !this.events.retryAlternative())
-                this.events.failure(
-                    'MPEG-TS playback is not supported by this device.'
-                );
+        this.attachAndPlay(url, revision, false, play);
+        return true;
+    }
+
+    /** A repeated Play joins the current attach. Only an explicit resume
+     * after cancellation may start a fresh attach for this same source. */
+    resumePending(play: () => void, prepareOwnership: () => void) {
+        if (!this.pending) return false;
+        if (!this.active) {
+            const { url, allowNative } = this.pending;
+            prepareOwnership();
+            this.activate();
+            this.attachAndPlay(url, ++this.revision, allowNative, play);
+        }
+        return true;
+    }
+
+    private attachAndPlay(
+        url: string,
+        revision: number,
+        allowNative: boolean,
+        play: () => void
+    ) {
+        void this.startTs(url, revision, allowNative).then((ready) => {
+            if (!this.owns(revision)) return;
+            if (ready) play();
             this.events.changed();
         });
-        return true;
     }
 
     canRetryTs(url: string | undefined, live: boolean) {
         return !!url && !this.triedTs && this.canUseTs(url, live);
+    }
+
+    private owns(revision: number) {
+        return (
+            this.active && revision === this.revision && this.events.ownsPlayback()
+        );
     }
 
     private canUseTs(url: string, live: boolean) {
@@ -125,12 +130,11 @@ export class NativeSourceSession {
         );
     }
 
-    private async startTs(url: string, revision: number) {
+    private async startTs(url: string, revision: number, allowNative: boolean) {
+        this.pending = { url, allowNative };
+        this.triedTs = true;
         this.attachingTs = true;
-        const owns = () =>
-            this.active &&
-            revision === this.revision &&
-            this.events.ownsPlayback();
+        const owns = () => this.owns(revision);
         const result = await this.ts.start(
             this.video,
             url,
@@ -145,9 +149,17 @@ export class NativeSourceSession {
             owns
         );
         if (revision === this.revision) this.attachingTs = false;
-        if (!owns() || result === 'retired') return 'retired';
+        if (!owns() || result === 'retired') return false;
+        this.pending = undefined;
+        if (result === 'native') {
+            if (allowNative) return this.loadNative(url);
+            if (!this.events.retryAlternative())
+                this.events.failure(
+                    'MPEG-TS playback is not supported by this device.'
+                );
+        }
         if (result === 'failed')
             this.events.failure('The MPEG-TS media pipeline could not start.');
-        return result;
+        return result === 'started';
     }
 }
