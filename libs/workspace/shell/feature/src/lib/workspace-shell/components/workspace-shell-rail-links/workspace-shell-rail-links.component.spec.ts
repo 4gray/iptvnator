@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { WorkspaceShellRailLinksComponent } from './workspace-shell-rail-links.component';
 
 describe('WorkspaceShellRailLinksComponent', () => {
@@ -43,5 +43,39 @@ describe('WorkspaceShellRailLinksComponent', () => {
         expect(
             Array.from(current, (link) => link.getAttribute('aria-label'))
         ).toEqual(['Movies']);
+    });
+
+    it('marks the link of the open page and a link marked by its owner', async () => {
+        TestBed.configureTestingModule({
+            imports: [WorkspaceShellRailLinksComponent],
+            providers: [provideRouter([{ path: '**', children: [] }])],
+        });
+        const fixture = TestBed.createComponent(
+            WorkspaceShellRailLinksComponent
+        );
+        const library = {
+            icon: 'video_library',
+            tooltip: 'Library',
+            path: ['/workspace/library'],
+        };
+        const current = async (url: string, active?: boolean) => {
+            fixture.componentRef.setInput('links', [{ ...library, active }]);
+            await TestBed.inject(Router).navigateByUrl(url);
+            await fixture.whenStable();
+            fixture.detectChanges();
+            const link = fixture.nativeElement.querySelector('a');
+            return [
+                link.getAttribute('aria-current'),
+                link.classList.contains('is-active'),
+            ];
+        };
+        fixture.componentRef.setInput('label', 'Main');
+
+        expect(await current('/workspace/library')).toEqual(['page', true]);
+        expect(await current('/workspace/sources')).toEqual([null, false]);
+        expect(await current('/workspace/xtreams/p1', true)).toEqual([
+            'page',
+            true,
+        ]);
     });
 });

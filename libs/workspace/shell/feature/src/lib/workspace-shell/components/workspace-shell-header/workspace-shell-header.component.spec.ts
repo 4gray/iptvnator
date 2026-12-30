@@ -26,6 +26,7 @@ import { WorkspaceShellHeaderComponent } from './workspace-shell-header.componen
 })
 class MockPlaylistSwitcherComponent {
     readonly currentTitle = input.required<string>();
+    readonly libraryActive = input(false);
     readonly subtitle = input('');
     readonly addPlaylistRequested = output<void>();
 }
@@ -362,7 +363,10 @@ describe('WorkspaceShellHeaderComponent', () => {
     });
 
     it('keeps the all-items scope non-interactive', () => {
-        fixture.componentRef.setInput('searchScopeLabel', 'Movies / All categories');
+        fixture.componentRef.setInput(
+            'searchScopeLabel',
+            'Movies / All categories'
+        );
         fixture.componentRef.setInput('canClearCategoryScope', false);
         fixture.detectChanges();
 

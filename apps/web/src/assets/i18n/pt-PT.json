@@ -1096,7 +1096,10 @@
                 "SPORTS_CHANNELS_HINT": "Os canais são ligados ao guia pelo ID, pelo que pode começar a ver a partir de um jogo. Os canais Stalker ainda não são ligados.",
                 "STALKER_CATALOG_RUNTIME_HINT": "A cópia fica guardada na base de dados da aplicação para computador.",
                 "STALKER_SOURCE": "Uma fonte Stalker",
-                "STALKER_SOURCE_HINT": "Adicione um portal Stalker e depois inicie a cópia com o botão de sincronização no respetivo cabeçalho."
+                "STALKER_SOURCE_HINT": "Adicione um portal Stalker e depois inicie a cópia com o botão de sincronização no respetivo cabeçalho.",
+                "LIBRARY_RUNTIME_HINT": "A Biblioteca lê os catálogos guardados pela aplicação de computador.",
+                "LIBRARY_SOURCE": "Fonte Xtream ou Stalker",
+                "LIBRARY_SOURCE_HINT": "Adicione uma fonte Xtream e deixe que carregue os filmes e séries. Uma fonte Stalker participa quando o seu catálogo está guardado localmente (a experiência de catálogos Stalker locais). As fontes M3U ainda não fazem parte da Biblioteca."
             },
             "SPORTS": "Desporto",
             "SPORTS_DESCRIPTION": "Jogos encontrados no seu guia de TV, agrupados por canais: o que está em direto, o que é repetição e onde pode ver. Funciona só com o guia, sem serviço desportivo.",
@@ -1107,7 +1110,10 @@
             "STALKER_CATALOG": "Cópia local dos catálogos Stalker",
             "STALKER_CATALOG_DESCRIPTION": "Adiciona um botão de sincronização às fontes Stalker. Permite guardar os filmes e séries de uma fonte neste dispositivo, devagar e uma página de cada vez, para não sobrecarregar o portal. Quando a cópia está completa, as listas de filmes e séries e a pesquisa são lidas a partir dela.",
             "SHOW_DETAILS": "Mostrar detalhes",
-            "HIDE_DETAILS": "Ocultar detalhes"
+            "HIDE_DETAILS": "Ocultar detalhes",
+            "LIBRARY": "Biblioteca",
+            "LIBRARY_DESCRIPTION": "Filmes e séries de todas as suas fontes Xtream e das fontes Stalker com catálogo guardado num só catálogo. Um cartão por título, com filtros por idioma, género, ano e qualidade, e as fontes que o têm. Cria um índice na base de dados da aplicação, que ocupa espaço em disco.",
+            "OPEN_LIBRARY": "Abrir Biblioteca"
         },
         "EXPLORE": {
             "TITLE": "Explorar",
@@ -3738,5 +3744,48 @@
         "LOAD_FAILED": "Não foi possível carregar os canais",
         "LOAD_FAILED_HINT": "Verifique a ligação e tente novamente.",
         "SAVE_FAILED": "Não foi possível guardar a alteração"
+    },
+    "LIBRARY": {
+        "LEAD": "Filmes e séries de todas as suas fontes Xtream e das fontes Stalker com catálogo guardado, um cartão por título.",
+        "SUMMARY": "Títulos: {{titles}} · Cópias: {{copies}} · Fontes: {{sources}}",
+        "UPDATING": "a verificar alterações nas fontes",
+        "KIND": "Filmes ou séries",
+        "MOVIES": "Filmes",
+        "SERIES": "Séries",
+        "SORT": {
+            "new": "Adicionados recentemente",
+            "title": "Título A-Z",
+            "year": "Estreias mais recentes",
+            "rating": "Mais bem avaliados"
+        },
+        "SOURCES": "Fontes: {{on}} de {{all}}",
+        "SOURCE_EXPIRED": "Conta expirada",
+        "REFRESH": "Verificar alterações nas fontes",
+        "LANGUAGE": "Idioma",
+        "ALL_LANGUAGES": "Todos os idiomas",
+        "MORE_LANGUAGES": "Mais",
+        "NOT_STATED": "Idioma não indicado",
+        "YEAR": "Ano",
+        "ANY_YEAR": "Qualquer ano",
+        "YEAR_FROM": "{{year}} e posteriores",
+        "YEAR_UNTIL": "{{year}} e anteriores",
+        "QUALITY": "Qualidade",
+        "ANY_QUALITY": "Qualquer qualidade",
+        "CLEAR_FILTERS": "Limpar filtros",
+        "EMPTY": "Nada corresponde",
+        "EMPTY_DESCRIPTION": "Nenhum título nas fontes escolhidas corresponde a estes filtros.",
+        "UNAVAILABLE": "A Biblioteca precisa da aplicação de computador",
+        "NO_SOURCES": "Ainda sem fonte com catálogo guardado",
+        "BUILDING": "A criar a sua biblioteca",
+        "BUILDING_PROGRESS": "Fontes lidas: {{done}} de {{all}} · Títulos até agora: {{items}}",
+        "BUILDING_HINT": "Isto acontece uma vez. Depois, só as fontes alteradas são lidas.",
+        "CARD_SOURCES": "{{count}} fontes",
+        "COPIES_LEAD": "Várias fontes têm este título. Escolha a cópia a abrir.",
+        "COPIES_CHECK_HINT": "Verifique se cada cópia está disponível e com que qualidade",
+        "COPIES_CHECK_HINT_SERIES": "Verifique se o primeiro episódio de cada cópia está disponível",
+        "COPIES_CHECKED": "Disponíveis: {{available}} de {{all}}",
+        "COPY_NOT_CHECKED": "Não foi possível verificar",
+        "SUBTITLES": "Legendas: {{language}}",
+        "SWITCHER_NOTE": "Todas as fontes juntas"
     }
 }
