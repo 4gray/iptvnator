@@ -10,6 +10,7 @@ const mockElectronApp = {
 jest.mock('electron', () => ({ app: mockElectronApp }));
 
 import {
+    EMBEDDED_MPV_FRAME_COPY_ENV,
     getEmbeddedMpvAddonCandidatePaths,
     getFrameCopyRuntimeAvailability,
     isFrameCopyPlatformSupported,
@@ -24,6 +25,20 @@ import type {
 } from './embedded-mpv-frame-copy-runtime';
 
 describe('embedded-mpv-frame-copy-platform.util', () => {
+    const originalFrameCopyEnv = process.env[EMBEDDED_MPV_FRAME_COPY_ENV];
+
+    // The variable opens the Intel gate, so one exported in the shell must
+    // not reach the default cases.
+    beforeEach(() => {
+        delete process.env[EMBEDDED_MPV_FRAME_COPY_ENV];
+    });
+
+    afterAll(() => {
+        if (originalFrameCopyEnv !== undefined) {
+            process.env[EMBEDDED_MPV_FRAME_COPY_ENV] = originalFrameCopyEnv;
+        }
+    });
+
     describe('isFrameCopyPlatformSupported', () => {
         const originalPlatform = process.platform;
         const originalArch = process.arch;
@@ -48,6 +63,20 @@ describe('embedded-mpv-frame-copy-platform.util', () => {
             Object.defineProperty(process, 'arch', { value: arch });
             expect(isFrameCopyPlatformSupported()).toBe(expected);
         });
+
+        it.each<[NodeJS.Platform, string, string, boolean]>([
+            ['darwin', 'x64', '1', true],
+            ['darwin', 'x64', '0', false],
+            ['linux', 'arm64', '1', false],
+        ])(
+            '%s/%s with the env var set to %s -> %s',
+            (platform, arch, value, expected) => {
+                Object.defineProperty(process, 'platform', { value: platform });
+                Object.defineProperty(process, 'arch', { value: arch });
+                process.env[EMBEDDED_MPV_FRAME_COPY_ENV] = value;
+                expect(isFrameCopyPlatformSupported()).toBe(expected);
+            }
+        );
     });
 
     describe('resolveFrameCopyHelperPath', () => {

@@ -254,10 +254,13 @@
             "inputs": [
                 "{workspaceRoot}/package.json",
                 "{workspaceRoot}/electron-builder.json",
+                "{workspaceRoot}/apps/electron-backend/linux/com.fourgray.iptvnator.metainfo.xml",
+                "{workspaceRoot}/tools/release/release-index.json",
                 "{workspaceRoot}/tools/packaging/generate-electron-builder-metadata.mjs"
             ],
             "outputs": [
                 "{workspaceRoot}/apps/electron-backend/src/app/options/electron-builder.metadata.generated.json",
+                "{workspaceRoot}/dist/packaging/com.fourgray.iptvnator.metainfo.xml",
                 "{workspaceRoot}/dist/apps/electron-backend/package.json"
             ],
             "options": {

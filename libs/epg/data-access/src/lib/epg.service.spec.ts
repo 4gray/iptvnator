@@ -3,6 +3,7 @@ import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom, of, skip } from 'rxjs';
 import {
+    EpgPreferencesService,
     EpgSourceSettingsService,
     PlaylistsService,
     SettingsStore,
@@ -1285,6 +1286,27 @@ describe('EpgService', () => {
         try {
             service.refreshEpgData();
             expect(notifications).toBe(1);
+        } finally {
+            sub.unsubscribe();
+        }
+    });
+
+    it('emits epgDataRefreshed$ once per source change while EPG is on, none while off', async () => {
+        const sources = TestBed.inject(EpgSourceSettingsService);
+        // Already available: a repeated `true` carries no news to a list.
+        sources.changed$.next();
+        let notifications = 0;
+        const sub = service.epgDataRefreshed$.subscribe(() => {
+            notifications += 1;
+        });
+        try {
+            sources.changed$.next();
+            expect(notifications).toBe(1);
+
+            await TestBed.inject(EpgPreferencesService).apply(false);
+            notifications = 0;
+            sources.changed$.next();
+            expect(notifications).toBe(0);
         } finally {
             sub.unsubscribe();
         }

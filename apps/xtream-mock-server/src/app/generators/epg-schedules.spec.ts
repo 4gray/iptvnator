@@ -49,6 +49,10 @@ describe('mock EPG schedules', () => {
     it('uses the same whole programmes in marketing Xtream and XMLTV', () => {
         const fixture = buildMarketingPortalFixture();
         const xml = renderDemoXmltv('http://localhost:3211', NOW);
+        // Index once. Each channel contributes nine days of whole programmes.
+        const xmlProgrammes = new Set(
+            xml.match(/<programme [^>]+>\n {4}<title>[^<]+<\/title>/g) ?? []
+        );
         const now = NOW.getTime() / 1000;
         for (const [index, channel] of MARKETING_LIVE_CHANNELS.entries()) {
             const expected = generateSyntheticEpg(
@@ -58,9 +62,8 @@ describe('mock EPG schedules', () => {
                 channel.epgProgrammes
             );
             const stream = fixture.liveStreams[index];
-            const listings = fixture.epgListingsByStreamId.get(
-                stream.stream_id
-            ) ?? [];
+            const listings =
+                fixture.epgListingsByStreamId.get(stream.stream_id) ?? [];
             expect(
                 listings.map((p) => ({
                     id: p.id,
@@ -77,9 +80,11 @@ describe('mock EPG schedules', () => {
                 }))
             );
             for (const p of expected) {
-                expect(xml).toContain(
-                    `<programme start="${xmltvDate(p.start)}" stop="${xmltvDate(p.stop)}" channel="${marketingSlug(channel.name)}.fictional">\n    <title>${p.title}</title>`
-                );
+                expect(
+                    xmlProgrammes.has(
+                        `<programme start="${xmltvDate(p.start)}" stop="${xmltvDate(p.stop)}" channel="${marketingSlug(channel.name)}.fictional">\n    <title>${p.title}</title>`
+                    )
+                ).toBe(true);
             }
         }
         expect((xml.match(/<programme /g) ?? []).length).toBe(

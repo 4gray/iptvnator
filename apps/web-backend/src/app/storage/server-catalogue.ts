@@ -278,6 +278,7 @@ export class ServerCatalogue {
                 categories: [],
                 revision: 0,
                 sourceEtag,
+                ...(selection ? { categorySelectionEtag: selection.etag } : {}),
                 lookup: true as const,
                 uncached: true as const,
             };

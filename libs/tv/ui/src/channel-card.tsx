@@ -6,9 +6,7 @@ export function ChannelLogo({ src }: { src?: string }) {
     return (
         <span class="channel-logo" aria-hidden="true">
             <TvIcon name="live" />
-            {src ? (
-                <ArtworkImage key={src} src={src} />
-            ) : null}
+            {src ? <ArtworkImage key={src} src={src} /> : null}
         </span>
     );
 }

@@ -207,6 +207,7 @@ const CREATE_TABLE_STATEMENTS = [
     `CREATE TABLE IF NOT EXISTS content (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       category_id INTEGER NOT NULL,
+      raw_category_id TEXT,
       title TEXT NOT NULL,
       rating TEXT,
       added TEXT,
@@ -326,6 +327,7 @@ const COLUMN_MIGRATION_STATEMENTS = [
     `ALTER TABLE categories ADD COLUMN locked INTEGER DEFAULT 0`,
     `ALTER TABLE categories ADD COLUMN provider_order INTEGER`,
     `ALTER TABLE categories ADD COLUMN raw_category_id TEXT`,
+    `ALTER TABLE content ADD COLUMN raw_category_id TEXT`,
     // v1.1.0 -> v1.2.0: Add playlist metadata/payload columns for M3U + unified playlist persistence
     `ALTER TABLE playlists ADD COLUMN portal_url TEXT`,
     `ALTER TABLE playlists ADD COLUMN count INTEGER`,

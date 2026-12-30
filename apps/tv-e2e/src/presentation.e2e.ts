@@ -12,6 +12,7 @@ import {
     start,
 } from './helpers';
 import { enableMarketingTmdb } from './marketing-tmdb';
+import { expectMarketingHome, seedMarketingActivity } from './marketing-home';
 
 test('a physical key starts editing a focused TV field without OK', async ({
     page,
@@ -155,6 +156,7 @@ test('remote arrows can leave source fields and reach native disclosure controls
 test('cinema/showcase, direct catalog diagnostic and TV layout widths', async ({
     page,
 }) => {
+    const featuredMovie = 'The Bellora Job';
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.name));
     await start(page);
@@ -164,9 +166,7 @@ test('cinema/showcase, direct catalog diagnostic and TV layout widths', async ({
     });
     await enableMarketingTmdb(page);
     await nav(page, 'Home');
-    await expect(page.locator('.hero h1')).not.toHaveText(
-        'Make yourself at home.'
-    );
+    await expect(page.locator('.hero h1')).toHaveText(featuredMovie);
     await mkdir(join(workspaceRoot, 'dist/tv-verification'), {
         recursive: true,
     });
@@ -189,14 +189,7 @@ test('cinema/showcase, direct catalog diagnostic and TV layout widths', async ({
             .locator('.hero')
             .evaluate((hero) => getComputedStyle(hero).backgroundImage)
     ).toBe('none');
-    await expect
-        .poll(() =>
-            page
-                .locator('.poster-art img')
-                .first()
-                .evaluate((img) => (img as HTMLImageElement).naturalWidth)
-        )
-        .toBeGreaterThan(0);
+    await expectMarketingHome(page);
     await page.screenshot({
         path: join(workspaceRoot, 'dist/tv-verification/cinema-home.png'),
     });
@@ -217,7 +210,7 @@ test('cinema/showcase, direct catalog diagnostic and TV layout widths', async ({
     );
     const chips = page.getByRole('list', { name: 'Title information' });
     await expect(
-        chips.getByLabel('Genre: Maritime Crime Thriller', { exact: true })
+        chips.getByLabel('Genre: Heist Comedy', { exact: true })
     ).toBeVisible();
     await expect(
         chips.getByLabel('Country: Meridian Union', { exact: true })
@@ -256,7 +249,7 @@ test('cinema/showcase, direct catalog diagnostic and TV layout widths', async ({
         page.getByRole('region', { name: 'Person filmography' })
     ).toBeVisible();
     await expect(page.locator('.filmography-card').first()).toContainText(
-        'Black Harbor'
+        featuredMovie
     );
     await nav(page, 'Series');
     await page.locator('.poster-card').first().click();
@@ -298,8 +291,11 @@ test('cinema/showcase, direct catalog diagnostic and TV layout widths', async ({
     await page.getByRole('tab', { name: 'Appearance', exact: false }).click();
     await chooseTv(page, 'Home composition', 'shelf');
     await page.getByRole('button', { name: 'Save settings' }).click();
+    await expect(page.getByText('Settings saved')).toBeVisible();
+    await seedMarketingActivity(page);
     await nav(page, 'Home');
     await expect(page.locator('.hero.compact')).toBeVisible();
+    await expectMarketingHome(page, true);
     await page.screenshot({
         path: join(workspaceRoot, 'dist/tv-verification/showcase-home.png'),
     });

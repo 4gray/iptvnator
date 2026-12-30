@@ -1,5 +1,7 @@
 'use strict';
 // An explicit PR6/PR7/PR11 library operation allowlist, not a general URL relay.
+var dns = require('dns');
+var net = require('net');
 var pairingBackend = require('./native-pairing.cjs').pairingBackend;
 var nativeHttp = require('./native-library-http.cjs');
 var createReplies = require('./native-library-replies.cjs');
@@ -20,7 +22,10 @@ function scope(value) {
 function segment(raw) {
     if(typeof raw!=='string'|| !raw || raw.length>1536) invalid();
     var value=decodeURIComponent(raw);
-    if(!value||value.length>512||value==='.'||value==='..'||/[\/\\%\x00-\x1f\x7f]/.test(value)||encodeURIComponent(value)!==raw) invalid();
+    // Source IDs are opaque server keys (including encoded slash and percent).
+    // Keep the canonical encoded segment on the wire; never construct a path from its decoded value.
+    if(!value||value.length>512||value!==value.trim()||/[\\\x00-\x1f\x7f]/.test(value)||encodeURIComponent(value)!==raw||
+        value.split('/').some(function(part){return !part||part==='.'||part==='..';})) invalid();
     return value;
 }
 function query(raw, allowed) {
@@ -74,6 +79,7 @@ function categoryPatch(input,values) {
     if(!exactKeys(body,keys)||typeof body.sourceIncarnation!=='string'||!body.sourceIncarnation||
         body.sourceIncarnation!==body.sourceIncarnation.trim()||body.sourceIncarnation.length>1024||
         /[\x00-\x1f\x7f]/.test(body.sourceIncarnation)||!Array.isArray(body.changes)||body.changes.length>10000||
+        (!body.changes.length&&!Object.prototype.hasOwnProperty.call(body,'defaultEnabled'))||
         (Object.prototype.hasOwnProperty.call(body,'defaultEnabled')&&(values.scope!=='shared'||typeof body.defaultEnabled!=='boolean')))invalid();
     var seen=Object.create(null);
     body.changes.forEach(function(change){
@@ -114,7 +120,25 @@ function validateProviderMetadata(raw) {
     if(!detail&&!category||detail&&(typeof values.mediaId!=='string'||!/^\d{1,15}$/.test(values.mediaId)||Number(values.mediaId)<=0)||category&&values.mediaId!==undefined)invalid();
     return values;
 }
-function decodeOperation(input) {
+// The TV companion serves its library at /library, separate from the TV API.
+// For HTTP names, resolve once and pass only the pinned IPv4 to the LAN check.
+function lanName(raw) {
+    var match = typeof raw === 'string' && raw.length <= 2048 &&
+        /^http:\/\/([a-z0-9.-]+)(:\d{1,5})?(?:\/(?:api|library))?\/?$/.exec(raw);
+    return match && !net.isIP(match[1]) ? match : null;
+}
+function libraryBackend(raw, address) {
+    if (typeof raw !== 'string' || raw.length > 2048) invalid();
+    var parts = /^(https?:\/\/[^/?#\\\s]+)(\/(?:api|library))?\/?$/.exec(raw);
+    if (!parts) invalid();
+    var name = lanName(raw);
+    if (name && net.isIP(address) !== 4) invalid();
+    var target = pairingBackend(name ? 'http://' + address + (name[2] || '') : parts[1]);
+    target.base = parts[2] || '';
+    if (name) target.host = name[1] + (name[2] || '');
+    return target;
+}
+function decodeOperation(input, address) {
     if(!input || typeof input!=='object' ||
         Object.keys(input).some(function(k){return ['backend','instanceId','path','method','token','deviceKey','body','ifMatch','ifNoneMatch','requireCatalogueFence'].indexOf(k)<0;})) invalid();
     var raw=input.path, method=input.method;
@@ -123,8 +147,8 @@ function decodeOperation(input) {
     if(parts.length>2||parts.length===2&&!parts[1]) invalid();
     var path=parts[0], rawQuery=parts[1], match, values, body=input.body;
     if(input.requireCatalogueFence!==undefined&&(input.requireCatalogueFence!==true||method!=='GET'||!/^\/v1\/playlists\/[^/]+\/catalog$/.test(path)))invalid();
-    var headers={Accept:'application/json'}, timeout=15000;
-    var target=pairingBackend(input.backend);
+    var headers={Accept:'application/json'}, timeout=15000, categoryCapability;
+    var target=libraryBackend(input.backend,address);
     var access=input.deviceKey!==undefined;
     if(access&&(target.protocol!=='https:'||typeof input.deviceKey!=='string'||!(/^[A-Za-z0-9_-]{43}$/).test(input.deviceKey)||typeof input.token!=='string'))invalid();
     var publicRequest=path==='/v1/instance'&&method==='GET'&&!access;
@@ -186,6 +210,7 @@ function decodeOperation(input) {
             syncMutation(input,'activity',path==='/v1/activity/read');
         } else if((method==='GET'||method==='PATCH')&&(match=/^\/v1\/playlists\/([^/]+)\/category-selection$/.exec(path))) {
             segment(match[1]);
+            categoryCapability='category-selection-v1';
             values=query(rawQuery,['section','scope']);
             if(!headers.Authorization||!scope(values.scope)||['live','movie','series','radio'].indexOf(values.section)<0)invalid();
             path+=canonicalQuery(values);
@@ -205,6 +230,7 @@ function decodeOperation(input) {
             segment(match[1]);
             if(typeof input.ifMatch!=='string'||!/^"[\x21\x23-\x7e]{1,510}"$/.test(input.ifMatch)) invalid();
             values=validateCatalogue(rawQuery);
+            if(values.scope!==undefined)categoryCapability='category-selection-catalogue-v1';
             path+=canonicalQuery(values);
             headers['If-Match']=input.ifMatch;
             timeout=310000;
@@ -219,7 +245,8 @@ function decodeOperation(input) {
         }
     }
     return {target:target,access:access,path:path,method:method,headers:headers,
-        body:body,publicRequest:publicRequest,timeout:timeout,requireCatalogueFence:input.requireCatalogueFence===true};
+        body:body,publicRequest:publicRequest,timeout:timeout,categoryCapability:categoryCapability,
+        requireCatalogueFence:input.requireCatalogueFence===true};
 }
 function validIdentity(text, expected) {
     try {
@@ -229,24 +256,48 @@ function validIdentity(text, expected) {
             (body.auth==='token'||body.auth==='none') ? body : null;
     } catch(_) {return null;}
 }
-function registerNativeLibrary(service, appId, transport) {
+function resolveLibraryHost(message, lookup, dispatch) {
+    var name = lanName((message.payload || {}).backend);
+    if (!name) return dispatch(message);
+    var pending = true;
+    function stop() {
+        if (!pending) return;
+        pending = false;
+        clearTimeout(timer);
+        message.respond({returnValue:false,errorText:'Library name resolution failed.'});
+    }
+    var timer = setTimeout(stop, 5000);
+    message.cancelLibrary = stop;
+    try {
+        (lookup || dns.lookup)(name[1], 4, function(error, address) {
+            if (!pending) return;
+            if (error || net.isIP(address) !== 4) return stop();
+            clearTimeout(timer);
+            pending = false;
+            dispatch(message, address);
+        });
+    } catch (_) { stop(); }
+}
+function registerNativeLibrary(service, appId, transport, lookup) {
     var store=createReplies(service,appId);
-    require('./native-linked-provider.cjs').registerLinkedProvider(service,appId,store);
-
+    require('./native-linked-provider.cjs').registerLinkedProvider(service,appId,store,transport,lookup);
 
     service.register('libraryRequest',function(message){
         if(!appId||message.sender!==appId){
             message.respond({returnValue:false,errorText:'Native library caller is not the owning app.'});return;
         }
+        resolveLibraryHost(message, lookup, dispatch);
+    },function(message){if(message.cancelLibrary)message.cancelLibrary();});
+    function dispatch(message, address) {
         var op;
-        try {op=decodeOperation(message.payload||{});} catch(_){
+        try {op=decodeOperation(message.payload||{},address);} catch(_){
             message.respond({returnValue:false,errorText:'Unsupported native library operation.'});return;
         }
         var deadline=Date.now()+op.timeout;
         var finished=false;
         function answer(error,result){
             if(finished)return;finished=true;
-            if(error){message.respond({returnValue:false,errorText:error.message});return;}
+            if(error){var failure={returnValue:false,errorText:error.message};if(error.transportUnavailable===true)failure.transportUnavailable=true;message.respond(failure);return;}
             try {
                 var reply={returnValue:true,status:result.status,headers:result.headers};
                 if(result.body.length>65536)reply.reply=store(result.body);
@@ -255,6 +306,7 @@ function registerNativeLibrary(service, appId, transport) {
             } catch(_){message.respond({returnValue:false,errorText:'Native library reply budget exceeded.'});}
         }
         function send(path,method,headers,body,max,timeout,callback){
+            if (op.target.host) headers.Host = op.target.host;
             try {message.cancelLibrary=(transport||nativeHttp)(op.target,path,method,headers,body,max,timeout,callback);}
             catch(_){answer(new Error('Native library connection failed.'));}
         }
@@ -270,10 +322,12 @@ function registerNativeLibrary(service, appId, transport) {
             if(result.status<200||result.status>=300)return answer(null,result);
             var identity=validIdentity(result.body,message.payload.instanceId);
             if(!identity) return answer(new Error('Library identity changed.'));
-            if(/\/provider-meta(?:\?|$)/.test(op.path)&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('xtream-linked-provider-meta-v1')<0))
+            if(/^\/v1\/playlists\/[^/]+\/provider-meta\?/.test(op.path)&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('xtream-linked-provider-meta-v1')<0))
                 return answer(new Error('Server provider metadata capability changed.'));
             if(/^\/v1\/profiles(?:\/|$)/.test(op.path)&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('profiles-v1')<0))
                 return answer(new Error('Server profiles are no longer available.'));
+            if(op.categoryCapability&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf(op.categoryCapability)<0))
+                return answer(new Error('Server category selection is no longer available.'));
             if(op.requireCatalogueFence&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('xtream-catalogue-fenced-v1')<0))
                 return answer(new Error('Server catalogue fence unavailable.'));
             if(identity.auth==='token'&&!op.headers.Authorization)return answer(new Error('Library access token required.'));
@@ -281,6 +335,12 @@ function registerNativeLibrary(service, appId, transport) {
             if(remaining<=0)return answer(new Error('Native library request timed out.'));
             send(op.path,op.method,op.headers,op.body,MAX_REPLY,remaining,answer);
         });
-    },function(message){if(message.cancelLibrary)message.cancelLibrary();});
+    }
 }
-module.exports={registerNativeLibrary:registerNativeLibrary,decodeOperation:decodeOperation};
+module.exports = {
+    registerNativeLibrary: registerNativeLibrary,
+    decodeOperation: decodeOperation,
+    segment: segment,
+    libraryBackend: libraryBackend,
+    resolveLibraryHost: resolveLibraryHost
+};

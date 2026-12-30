@@ -23,11 +23,19 @@ test('phone settings require TV confirmation, preserve the saved key on blank re
                 .getByRole('button', { name: 'Set up from phone', exact: true })
                 .click();
             const session = await (await response).json();
+            await expect(
+                page.locator('.phone-pairing').getByRole('heading', {
+                    name: 'Change TV settings',
+                })
+            ).toBeVisible();
             await phone.goto(
                 `${backend}/tv/setup#${session.id}.${session.phoneToken}`
             );
             await expect(
                 phone.getByRole('button', { name: 'Send settings to TV' })
+            ).toBeVisible();
+            await expect(
+                phone.getByRole('heading', { name: 'Change TV settings' })
             ).toBeVisible();
             await expect(
                 phone.getByLabel('TMDB API key or read access token')

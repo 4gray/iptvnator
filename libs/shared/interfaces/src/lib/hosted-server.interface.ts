@@ -117,7 +117,7 @@ export interface HostedServerStatus {
     lanUrl?: string;
     lanAddress?: string;
     availableAddresses?: string[];
-    error?: 'port' | 'startup' | 'tls' | 'connector';
+    error?: 'port' | 'startup' | 'tls' | 'connector' | 'reset';
     configuration?: HostedServerMode;
     savedConfigurations?: Partial<
         Record<HostedServerMode['mode'], HostedServerMode>

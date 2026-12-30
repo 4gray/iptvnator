@@ -10,18 +10,28 @@ describe('catalogue search accents', () => {
     ] as unknown as XtreamSelectionItem[];
 
     it('matches both spellings and preserves the visible catalogue order', () => {
-        expect(filterBySearchTerm(visible, 'ecole')).toEqual(visible.slice(0, 2));
-        expect(filterBySearchTerm(visible, '\u00e9cole')).toEqual(visible.slice(0, 2));
-        expect(filterBySearchTerm(visible, 'E\u0301COLE')).toEqual(visible.slice(0, 2));
+        expect(filterBySearchTerm(visible, 'ecole')).toEqual(
+            visible.slice(0, 2)
+        );
+        expect(filterBySearchTerm(visible, '\u00e9cole')).toEqual(
+            visible.slice(0, 2)
+        );
+        expect(filterBySearchTerm(visible, 'E\u0301COLE')).toEqual(
+            visible.slice(0, 2)
+        );
     });
 
     it('matches composed and decomposed accents on the name fallback', () => {
         expect(filterBySearchTerm(visible, 'noel')).toEqual([visible[3]]);
-        expect(filterBySearchTerm(visible, 'qu\u00e9bec')).toEqual([visible[3]]);
+        expect(filterBySearchTerm(visible, 'qu\u00e9bec')).toEqual([
+            visible[3],
+        ]);
     });
 
     it('does not change source membership, reorder or clone an empty search', () => {
-        expect(filterBySearchTerm(visible.slice(1, 2), 'ecole')).toEqual([visible[1]]);
+        expect(filterBySearchTerm(visible.slice(1, 2), 'ecole')).toEqual([
+            visible[1],
+        ]);
         expect(filterBySearchTerm(visible, '')).toBe(visible);
     });
 });

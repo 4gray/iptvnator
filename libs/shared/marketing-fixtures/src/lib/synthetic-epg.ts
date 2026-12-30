@@ -4,6 +4,8 @@ export interface SyntheticEpgTemplate {
     title: string;
     category: string;
     durations: readonly number[];
+    /** A programme without a slot can run throughout the broadcast day. */
+    daypart?: 'morning' | 'daytime' | 'evening' | 'overnight';
 }
 
 export interface SyntheticEpgProgramme {
@@ -45,6 +47,32 @@ const SYNTHETIC_EPG_TEMPLATES: readonly SyntheticEpgTemplate[] = [
 ];
 
 const DAY = 86_400;
+const HOUR = 3600;
+
+/** A station starts its day just after 05:00 UTC. Each block opens with a
+ * featured show. The other shows rotate without repeating the last three. */
+function stationBlocks(templates: readonly SyntheticEpgTemplate[]) {
+    if (!templates.some((item) => item.daypart)) return undefined;
+    return (
+        [
+            ['morning', 6],
+            ['daytime', 12],
+            ['evening', 17],
+            ['overnight', 24],
+        ] as const
+    ).map(([slot, until]) => {
+        const features = templates.filter((item) => item.daypart === slot);
+        const rotation = templates.filter(
+            (item) => !item.daypart || item.daypart === slot
+        );
+        const shows = rotation.length ? rotation : templates;
+        return {
+            end: until * HOUR,
+            opening: features.length ? features : shows,
+            shows,
+        };
+    });
+}
 
 /**
  * A stable UTC-day seed and channel phase make overlapping requests agree.
@@ -78,19 +106,47 @@ export function generateSyntheticEpg(
             'Synthetic EPG durations must be positive finite minutes'
         );
     }
-    const phase = (marketingHash(channel) % 12) * 5 * 60;
+    const blocks = stationBlocks(templates);
+    // Keep unslotted fixtures on their original UTC clock and seeded sequence.
+    const phase =
+        (marketingHash(channel) % 12) * 5 * 60 + (blocks ? 5 * HOUR : 0);
     const firstDay = Math.floor((from - phase) / DAY);
     const programmes: SyntheticEpgProgramme[] = [];
     for (let day = firstDay; day * DAY + phase < to; day++) {
-        let state = marketingHash(`${channel}:${day}`);
+        // Mix in the channel after the day for the slot opener. Consecutive
+        // dates at the end of the seed would repeat the first draw for weeks.
+        let state = marketingHash(
+            blocks ? `${day}:${channel}` : `${channel}:${day}`
+        );
         const random = () => {
             state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
             return state / 0x1_0000_0000;
         };
-        const end = (day + 1) * DAY + phase;
-        let start = day * DAY + phase;
+        const dayStart = day * DAY + phase;
+        const end = dayStart + DAY;
+        const recent: SyntheticEpgTemplate[] = [];
+        let lastBlockEnd = 0;
+        let start = dayStart;
         while (start < end) {
-            const template = templates[Math.floor(random() * templates.length)];
+            let choices = templates;
+            if (blocks) {
+                // A long game can cross into the next slot. Never cut it at a slot change.
+                const block = blocks.find(
+                    (item) => start - dayStart < item.end
+                );
+                if (!block)
+                    throw new Error('Unscheduled hour in the broadcast day');
+                const pool =
+                    block.end === lastBlockEnd ? block.shows : block.opening;
+                const fresh = pool.filter((item) => !recent.includes(item));
+                choices = fresh.length ? fresh : pool;
+                lastBlockEnd = block.end;
+            }
+            const template = choices[Math.floor(random() * choices.length)];
+            if (blocks) {
+                recent.push(template);
+                if (recent.length > 3) recent.shift();
+            }
             const duration =
                 template.durations[
                     Math.floor(random() * template.durations.length)
