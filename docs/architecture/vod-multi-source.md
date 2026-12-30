@@ -14,7 +14,7 @@ current source is dead, serves an unsupported codec, or buffers badly.
 | ------------- | ------------------------------------------------------------------------------------------------- |
 | Source types  | **Xtream ↔ Xtream only**                                                                          |
 | Content       | Movies only: series are not offered other sources                                                 |
-| Environment   | **Electron only** — the PWA renders no list, no line and no chip                                  |
+| Environment   | **Electron only**: the PWA renders no list, no line and no chip                                   |
 | Auto-failover | Opt-in, **off by default** (`Settings.vodAutoFailover`); offered only on the built-in web players |
 | Pin scope     | Per movie (a global portal priority is out of scope)                                              |
 | Stream probe  | HEAD → reachable + latency, sent with the playlist's own playback headers. **No codec probing**   |
