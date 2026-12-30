@@ -518,8 +518,7 @@ switcher. The platform gestures above and browser Back still work there.
    "Back to Downloads" button beside Retry or Remove. It is the error state's
    recovery action, not page chrome; the header shows the same Back.
 2. Back controls internal to a surface, which leave a panel rather than the
-   page: the Embedded MPV dock panel and the alternative-sources panel inside
-   the VOD "…" menu.
+   page: the Embedded MPV dock panel.
 3. The M3U player sidebar's Home button, which renders only outside the
    workspace shell.
 

@@ -1,0 +1,78 @@
+<div class="copy" [class.copy--same-playlist]="!row().leadsPlaylist">
+    @if (row().leadsPlaylist) {
+        <span
+            class="copy__state copy__state--{{ row().state }}"
+            role="img"
+            [attr.aria-label]="stateLabelKey() | translate"
+            [title]="stateLabelKey() | translate"
+        ></span>
+    }
+    <span
+        class="copy__name"
+        [class.cdk-visually-hidden]="!row().leadsPlaylist"
+        [title]="row().label"
+        >{{ row().label }}</span
+    >
+    <span class="copy__facts" [title]="source().rawTitle">
+        <app-vod-source-facts [source]="source()" />
+        @if (row().title; as title) {
+            <span class="copy__title">{{ title }}</span>
+        }
+    </span>
+
+    <div class="copy__status">
+        <button
+            mat-icon-button
+            type="button"
+            class="copy__pin"
+            [class.is-active]="source().isPinned"
+            [attr.aria-pressed]="source().isPinned"
+            [matTooltip]="pinLabelKey() | translate"
+            [attr.aria-label]="pinLabelKey() | translate"
+            (click)="pinRequested.emit(source().id)"
+        >
+            <mat-icon>push_pin</mat-icon>
+        </button>
+        <app-vod-source-tag-list [tags]="tags()" />
+        @if (canCheck()) {
+            <button
+                mat-button
+                type="button"
+                class="copy__button"
+                [matTooltip]="'PORTALS.MULTI_SOURCE.CHECK_TOOLTIP' | translate"
+                (click)="checkRequested.emit(source().id)"
+            >
+                {{ 'PORTALS.MULTI_SOURCE.CHECK' | translate }}
+            </button>
+        }
+    </div>
+
+    <div class="copy__action">
+        @if (row().isCurrent) {
+            <span class="copy__badge">
+                <mat-icon aria-hidden="true">{{
+                    playbackLive() ? 'volume_up' : 'check'
+                }}</mat-icon>
+                {{
+                    (playbackLive()
+                        ? 'PORTALS.MULTI_SOURCE.PLAYING'
+                        : 'PORTALS.MULTI_SOURCE.CURRENT'
+                    ) | translate
+                }}
+            </span>
+        } @else {
+            <button
+                mat-button
+                type="button"
+                class="copy__button"
+                [matTooltip]="
+                    'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE' | translate
+                "
+                (click)="playRequested.emit(source().id)"
+            >
+                <mat-icon>play_arrow</mat-icon>
+                {{ 'EPG.TIMELINE.WATCH' | translate }}
+            </button>
+        }
+    </div>
+</div>

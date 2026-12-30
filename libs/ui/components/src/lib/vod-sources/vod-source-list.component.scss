@@ -1,0 +1,56 @@
+@use '../../../../styles/app-controls' as controls;
+
+:host {
+    display: block;
+}
+
+.copies {
+    border-radius: var(--app-radius-lg);
+    scroll-margin-block: var(--app-space-6);
+
+    // Focused by the controls that lead here, not a tab stop of its own.
+    &:focus {
+        outline: none;
+    }
+}
+
+.copies__header {
+    margin-bottom: var(--app-space-2);
+}
+
+// The rows' hover fill reaches past the text, which stays on the page's edge.
+.copies__list {
+    margin: 0 calc(var(--app-space-3) * -1);
+    padding: 0;
+    list-style: none;
+}
+
+.copies__heading {
+    margin: var(--app-space-3) 0 var(--app-space-0-5);
+    color: var(--app-eyebrow-color);
+    font-size: var(--app-text-sm);
+    font-weight: 500;
+}
+
+.copies__button {
+    @include controls.ghost-button;
+}
+
+.copies--revealed {
+    --copies-revealed-bg: color-mix(
+        in srgb,
+        var(--app-selection-color) 14%,
+        transparent
+    );
+
+    animation: copies-revealed 1.1s ease;
+}
+
+// The shadow carries the fill out to where the rows' hover fill ends.
+@keyframes copies-revealed {
+    0%,
+    60% {
+        background: var(--copies-revealed-bg);
+        box-shadow: 0 0 0 var(--app-space-3) var(--copies-revealed-bg);
+    }
+}

@@ -1,0 +1,79 @@
+<section
+    class="copies"
+    tabindex="-1"
+    [id]="listId"
+    [attr.aria-labelledby]="listId + '-heading'"
+>
+    <app-detail-section-header
+        class="copies__header"
+        [title]="'PORTALS.MULTI_SOURCE.WHERE_TO_WATCH' | translate"
+        [count]="sources().length"
+        [headingId]="listId + '-heading'"
+    >
+        @if (canCheckAll()) {
+            <button
+                mat-button
+                type="button"
+                class="copies__button"
+                section-header-end
+                (click)="checkAll()"
+            >
+                {{ 'PORTALS.MULTI_SOURCE.CHECK_ALL' | translate }}
+            </button>
+        }
+    </app-detail-section-header>
+
+    <ul class="copies__list">
+        @for (row of visibleRows(); track row.source.id) {
+            <li>
+                <app-vod-source-list-row
+                    [row]="row"
+                    [playbackLive]="playbackLive()"
+                    (playRequested)="playRequested.emit($event)"
+                    (pinRequested)="pinRequested.emit($event)"
+                    (checkRequested)="checkRequested.emit($event)"
+                />
+            </li>
+        }
+    </ul>
+    @if (collapsible()) {
+        <button
+            mat-button
+            type="button"
+            class="copies__button"
+            data-test-id="vod-sources-more"
+            [attr.aria-expanded]="expanded()"
+            (click)="expanded.set(!expanded())"
+        >
+            <mat-icon>{{
+                expanded() ? 'expand_less' : 'expand_more'
+            }}</mat-icon>
+            @if (expanded()) {
+                {{ 'PORTALS.MULTI_SOURCE.SHOW_LESS' | translate }}
+            } @else {
+                {{
+                    'PORTALS.MULTI_SOURCE.SHOW_MORE'
+                        | translate: { count: hiddenCount() }
+                }}
+            }
+        </button>
+    }
+
+    @if (rows().unreachable.length) {
+        <h3 class="copies__heading" data-test-id="sources-unreachable">
+            {{ 'WORKSPACE.SOURCES.STATUS_BAD' | translate }}
+        </h3>
+        <ul class="copies__list">
+            @for (row of rows().unreachable; track row.source.id) {
+                <li>
+                    <app-vod-source-list-row
+                        [row]="row"
+                        (playRequested)="playRequested.emit($event)"
+                        (pinRequested)="pinRequested.emit($event)"
+                        (checkRequested)="checkRequested.emit($event)"
+                    />
+                </li>
+            }
+        </ul>
+    }
+</section>

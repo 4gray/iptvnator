@@ -2109,7 +2109,6 @@
             "PROBE_FAIL": "Indisponible",
             "PROBE_CHECKING": "Vérification",
             "AUTO_FAILOVER": "Bascule automatique en cas d'erreur",
-            "PLAYING_FROM": "Lecture depuis :",
             "SWITCH_TITLE": "Source indisponible: bascule vers {{playlist}}",
             "SWITCH_DETAIL": "reprise à {{timecode}}",
             "SWITCHED_TO": "Basculé vers {{playlist}}",
@@ -2131,7 +2130,11 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "Toutes les langues",
             "LANGUAGE": "Langue",
-            "SHOWING_OF_TOTAL": "{{visible}} sur {{total}}"
+            "SHOWING_OF_TOTAL": "{{visible}} sur {{total}}",
+            "WHERE_TO_WATCH": "Où regarder",
+            "NOTHING_KNOWN": "Qualité et langue inconnues",
+            "SHOW_MORE": "Afficher {{count}} de plus",
+            "SHOW_LESS": "Afficher moins"
         },
         "GRID": {
             "LOADING_MORE": "Chargement de la suite…",
@@ -2151,7 +2154,6 @@
             "EPISODE_NUMBER": "Épisode {{episode}}",
             "RESET_PROGRESS": "Réinitialiser la progression",
             "PLAY_FROM_BEGINNING": "Lire depuis le début",
-            "OTHER_SOURCES": "Autres sources",
             "OPEN_IN_EXTERNAL_PLAYER": "Ouvrir dans un lecteur externe",
             "SHOW_IN_CATEGORY": "Afficher dans la catégorie",
             "HIDE_FROM_CONTINUE_WATCHING": "Masquer de « Reprendre »",

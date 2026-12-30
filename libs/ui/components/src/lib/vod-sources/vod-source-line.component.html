@@ -1,0 +1,45 @@
+<span class="line__label">{{ 'PORTALS.MULTI_SOURCE.SOURCE' | translate }}</span>
+<div class="line__body">
+    <span class="line__value">
+        <span class="line__name">{{ label() }}</span>
+        <span class="line__separator" aria-hidden="true">·</span>
+        <app-vod-source-facts [source]="source()" />
+    </span>
+    @if (isOnlyCopy()) {
+        <app-vod-source-tag-list [tags]="tags()" />
+        @if (canCheck()) {
+            <button
+                type="button"
+                class="line__link"
+                (click)="checkRequested.emit(source().id)"
+            >
+                {{ 'PORTALS.MULTI_SOURCE.CHECK' | translate }}
+            </button>
+        }
+    } @else {
+        <button
+            type="button"
+            class="line__link"
+            data-test-id="vod-source-line-more"
+            (click)="listRequested.emit()"
+        >
+            @switch (otherPlaylists()) {
+                @case (0) {
+                    {{
+                        'PORTALS.MULTI_SOURCE.VERSIONS'
+                            | translate: { count: sources().length }
+                    }}
+                }
+                @case (1) {
+                    {{ 'PORTALS.MULTI_SOURCE.ALSO_FOUND_IN_ONE' | translate }}
+                }
+                @default {
+                    {{
+                        'PORTALS.MULTI_SOURCE.ALSO_FOUND_IN_OTHER'
+                            | translate: { count: otherPlaylists() }
+                    }}
+                }
+            }
+        </button>
+    }
+</div>

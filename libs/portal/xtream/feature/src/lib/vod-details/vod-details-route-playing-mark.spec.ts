@@ -12,11 +12,11 @@ import {
 /**
  * What the page CLAIMS is playing.
  *
- * "Playing from ..." is a statement of fact about the stream on screen, and
- * discovery marks a source active long before one exists — so the line has to
+ * "Playing" is a statement of fact about the stream on screen, and
+ * discovery marks a source active long before one exists, so the mark has to
  * be gated on playback rather than on selection.
  */
-describe('VodDetailsRouteComponent — source caption', () => {
+describe('VodDetailsRouteComponent , playing mark', () => {
     let fixture: ComponentFixture<VodDetailsRouteComponent>;
     let restoreLogging: (() => void) | undefined;
     const stubs = createVodDetailsRouteStubs();
@@ -92,9 +92,9 @@ describe('VodDetailsRouteComponent — source caption', () => {
         withActiveSource('playlist-1', 650020);
 
         // Discovery marks a source active as soon as the page opens, so the
-        // caption would otherwise say "Playing from ..." before Play is
+        // mark would otherwise say "Playing" before Play is
         // pressed — and again after the player is closed.
-        expect(component.activeSourceCaption()).toBeNull();
+        expect(component.playbackLive()).toBe(false);
 
         // Mounting the player is a REQUEST to play. The stream may still be
         // opening, or about to fail; naming a source now is a guess.
@@ -102,14 +102,14 @@ describe('VodDetailsRouteComponent — source caption', () => {
             streamUrl: 'http://example.com/movie.mkv',
             title: 'Example',
         });
-        expect(component.activeSourceCaption()).toBeNull();
+        expect(component.playbackLive()).toBe(false);
 
         // The engine reporting time is the evidence that it really is playing.
         component.handleInlineTimeUpdate({ currentTime: 3, duration: 90 });
-        expect(component.activeSourceCaption()).not.toBeNull();
+        expect(component.playbackLive()).toBe(true);
 
         playback.inlinePlayback.set(null);
-        expect(component.activeSourceCaption()).toBeNull();
+        expect(component.playbackLive()).toBe(false);
     });
 
     it('waits for the next stream to start after Play is pressed again', async () => {
@@ -127,10 +127,10 @@ describe('VodDetailsRouteComponent — source caption', () => {
             title: 'Example',
         });
         component.handleInlineTimeUpdate({ currentTime: 3, duration: 90 });
-        expect(component.activeSourceCaption()).not.toBeNull();
+        expect(component.playbackLive()).toBe(true);
 
         // Restart keeps the same host mounted, so without clearing the latch
-        // the caption would carry the previous stream's claim into the new one.
+        // the mark would carry the previous stream's claim into the new one.
         await component.playVod({
             movie_data: {
                 stream_id: 650020,
@@ -139,7 +139,7 @@ describe('VodDetailsRouteComponent — source caption', () => {
             },
         } as never);
         expect(playback.inlinePlayback()).not.toBeNull();
-        expect(component.activeSourceCaption()).toBeNull();
+        expect(component.playbackLive()).toBe(false);
     });
 
     it('waits again after a manual source switch', async () => {
@@ -155,7 +155,7 @@ describe('VodDetailsRouteComponent — source caption', () => {
             title: 'Example',
         });
         component.handleInlineTimeUpdate({ currentTime: 3, duration: 90 });
-        expect(component.activeSourceCaption()).not.toBeNull();
+        expect(component.playbackLive()).toBe(true);
 
         // A switch mounts a DIFFERENT stream in the same host and marks the
         // new source active at once, so the old stream's timeupdate must not
@@ -180,10 +180,10 @@ describe('VodDetailsRouteComponent — source caption', () => {
         expect(playback.inlinePlayback()?.streamUrl).toBe(
             'http://example.com/alt.mkv'
         );
-        expect(component.activeSourceCaption()).toBeNull();
+        expect(component.playbackLive()).toBe(false);
 
         component.handleInlineTimeUpdate({ currentTime: 4, duration: 90 });
-        expect(component.activeSourceCaption()).not.toBeNull();
+        expect(component.playbackLive()).toBe(true);
     });
 
     it('says nothing while an external player is still launching', () => {
@@ -203,11 +203,11 @@ describe('VodDetailsRouteComponent — source caption', () => {
 
         // MPV has been asked to open; nothing is on screen yet.
         activeSession.set(session('launching'));
-        expect(component.activeSourceCaption()).toBeNull();
+        expect(component.playbackLive()).toBe(false);
 
         // Its window is up, so the film really is playing — just not here.
         activeSession.set(session('playing'));
-        expect(component.activeSourceCaption()).not.toBeNull();
+        expect(component.playbackLive()).toBe(true);
     });
 
     it('stops claiming playback once the error screen is up', async () => {
@@ -222,16 +222,16 @@ describe('VodDetailsRouteComponent — source caption', () => {
             title: 'Example',
         });
         component.handleInlineTimeUpdate({ currentTime: 3, duration: 90 });
-        expect(component.activeSourceCaption()).not.toBeNull();
+        expect(component.playbackLive()).toBe(true);
 
-        // The host stays mounted through a failure, so the caption would go on
+        // The host stays mounted through a failure, so the mark would go on
         // naming a source while the diagnostic says it could not be played.
         await component.onPlaybackFailed();
-        expect(component.activeSourceCaption()).toBeNull();
+        expect(component.playbackLive()).toBe(false);
 
         // And comes back when the engine produces time again.
         component.handleInlineTimeUpdate({ currentTime: 3, duration: 90 });
-        expect(component.activeSourceCaption()).not.toBeNull();
+        expect(component.playbackLive()).toBe(true);
     });
 
     it('keeps the failure state when the chosen source will not resolve', async () => {
@@ -247,15 +247,15 @@ describe('VodDetailsRouteComponent — source caption', () => {
         });
         component.handleInlineTimeUpdate({ currentTime: 3, duration: 90 });
         await component.onPlaybackFailed();
-        expect(component.activeSourceCaption()).toBeNull();
+        expect(component.playbackLive()).toBe(false);
 
         // Picking an alternative off the error screen that cannot be resolved
-        // leaves the diagnostic up — so the caption must stay away too.
+        // leaves the diagnostic up — so the mark must stay away too.
         jest.spyOn(component.multiSource, 'play').mockResolvedValue(false);
         component.playFromSource('playlist-2:xtream:991');
         await Promise.resolve();
         await Promise.resolve();
 
-        expect(component.activeSourceCaption()).toBeNull();
+        expect(component.playbackLive()).toBe(false);
     });
 });

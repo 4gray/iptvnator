@@ -12,23 +12,11 @@
             (pressed)="onPrimaryAction(playableItem)"
         />
         @if (versions(); as version) {
-            <app-vod-sources-chip
-                variant="versions"
+            <app-vod-versions-button
                 data-testid="vod-versions"
-                [versionQuality]="
-                    isOfflinePrimary() ? undefined : version.quality
-                "
+                [quality]="isOfflinePrimary() ? undefined : version.quality"
                 [count]="version.count"
-                [sources]="multiSource.sources()"
-                [title]="multiSourceTitle()"
-                [matchKind]="multiSource.matchKind()"
-                [autoFailoverEnabled]="multiSource.autoFailoverEnabled()"
-                [autoFailoverSupported]="autoFailoverSupported()"
-                [playbackLive]="playbackLive()"
-                (playRequested)="playFromSource($event)"
-                (pinRequested)="pinSource($event)"
-                (checkRequested)="checkSource($event)"
-                (autoFailoverToggled)="setAutoFailover($event)"
+                (pressed)="revealSourceList()"
             />
         }
         @if (menu.startOver(); as startOver) {
@@ -184,48 +172,25 @@
         [sections]="menu.sections()"
         [label]="'PORTALS.DETAIL.MORE_ACTIONS' | translate"
         testId="vod-more-menu"
-        [sources]="multiSource.sources()"
-        [sourcesTitle]="multiSourceTitle()"
-        [matchKind]="multiSource.matchKind()"
-        [autoFailoverEnabled]="multiSource.autoFailoverEnabled()"
-        [autoFailoverSupported]="autoFailoverSupported()"
-        [playbackLive]="playbackLive()"
         (selected)="menu.run($event)"
-        (sourcePlayRequested)="playFromSource($event)"
-        (sourcePinRequested)="pinSource($event)"
-        (sourceCheckRequested)="checkSource($event)"
-        (autoFailoverToggled)="setAutoFailover($event)"
     />
 </ng-template>
 
 <ng-template #vodCredits>
-    @if (activeSourceCaption(); as caption) {
-        <p class="source-caption">
-            <span class="source-caption__label">
-                {{ 'PORTALS.MULTI_SOURCE.PLAYING_FROM' | translate }}
-            </span>
-            <span class="source-caption__source">{{ caption.source }}</span>
-            @if (caption.alternativeCount > 0) {
-                <span class="source-caption__extra">
-                    @if (caption.alternativeCount === 1) {
-                        {{
-                            'PORTALS.MULTI_SOURCE.ALSO_FOUND_IN_ONE' | translate
-                        }}
-                    } @else {
-                        {{
-                            'PORTALS.MULTI_SOURCE.ALSO_FOUND_IN_OTHER'
-                                | translate: { count: caption.alternativeCount }
-                        }}
-                    }
-                </span>
-            }
-        </p>
-    }
     <app-detail-credits
         [cast]="hero.castNames()"
         [directors]="hero.directorNames()"
         (moreRequested)="scrollToCast()"
-    />
+    >
+        @if (currentSource(); as source) {
+            <app-vod-source-line
+                [source]="source"
+                [sources]="multiSource.sources()"
+                (checkRequested)="checkSource($event)"
+                (listRequested)="revealSourceList()"
+            />
+        }
+    </app-detail-credits>
     @if (selectedVodInfo()?.rating_kinopoisk; as kinopoisk) {
         <div class="details__meta-item">
             <span class="label">{{
@@ -233,6 +198,19 @@
             }}</span>
             <span class="value">{{ kinopoisk }}</span>
         </div>
+    }
+</ng-template>
+
+<ng-template #sourceList>
+    @if (multiSource.sources().length > 1) {
+        <app-vod-source-list
+            [sources]="multiSource.sources()"
+            [currentId]="currentSource()?.id ?? null"
+            [playbackLive]="playbackLive()"
+            (playRequested)="playFromSource($event)"
+            (pinRequested)="pinSource($event)"
+            (checkRequested)="checkSource($event)"
+        />
     }
 </ng-template>
 
@@ -366,6 +344,7 @@
         <ng-container detail-player [ngTemplateOutlet]="inlinePlayer" />
 
         <div detail-extras>
+            <ng-container [ngTemplateOutlet]="sourceList" />
             <app-cast-crew-row
                 [cast]="hero.castMembers()"
                 [directors]="hero.directorMembers()"
@@ -438,6 +417,9 @@
             <ng-container [ngTemplateOutlet]="vodActions" />
         </ng-template>
         <ng-container detail-player [ngTemplateOutlet]="inlinePlayer" />
+        <div detail-extras>
+            <ng-container [ngTemplateOutlet]="sourceList" />
+        </div>
     </app-portal-detail-shell>
 } @else if (detailsError() || detailsStalled()) {
     <app-xtream-detail-load-error

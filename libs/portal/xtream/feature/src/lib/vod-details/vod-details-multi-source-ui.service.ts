@@ -6,7 +6,6 @@ import { SettingsStore } from '@iptvnator/services';
 import {
     PlaybackPositionData,
     PlayerContentInfo,
-    playlistDisplayLabel,
     reportsPlaybackFailures,
     type VodSourceCandidate,
     type VodSourceDescriptor,
@@ -42,15 +41,9 @@ export class VodDetailsMultiSourceUiService {
 
     /** The vod id the route is showing; bound once by the host component. */
     private routeContentId: Signal<number> = signal(NaN);
-    /** The movie identity, for the sources popover header. */
-    private movieTitle: Signal<string> = signal('');
 
-    bind(bindings: {
-        routeContentId: Signal<number>;
-        movieTitle: Signal<string>;
-    }): void {
+    bind(bindings: { routeContentId: Signal<number> }): void {
         this.routeContentId = bindings.routeContentId;
-        this.movieTitle = bindings.movieTitle;
     }
 
     /** True from a playback failure until something plays again. */
@@ -69,10 +62,10 @@ export class VodDetailsMultiSourceUiService {
     /**
      * Whether a stream is on screen right now.
      *
-     * Both the "Playing from" caption and the row's Playing badge are claims
-     * about the present, and discovery marks a source active the moment the
-     * page opens — long before anything plays, and again after the player is
-     * closed. Gating both on this keeps them from lying.
+     * The Playing mark on a copy is a claim about the present, and discovery
+     * marks a source active the moment the page opens: long before anything
+     * plays, and again after the player is closed. Gating the mark on this
+     * keeps it from lying.
      */
     readonly playbackLive = computed(() => {
         if (this.playback.inlinePlayback()) {
@@ -147,6 +140,30 @@ export class VodDetailsMultiSourceUiService {
     });
 
     /**
+     * The copy the page speaks of: the one a player holds, otherwise the one
+     * Play would start. Null until discovery has published its list, and in
+     * the PWA, which has none.
+     */
+    readonly currentSource = computed<VodSourceDescriptor | null>(() => {
+        const sources = this.multiSource.sources();
+        const active = sources.find((source) => source.isActive) ?? null;
+        if (
+            this.playback.inlinePlayback() ||
+            this.playback.matchedExternalPlayback()
+        ) {
+            return active;
+        }
+        const target = this.primaryTarget();
+        return (
+            sources.find(
+                (source) =>
+                    source.playlistId === target?.playlistId &&
+                    source.contentId === target.contentId
+            ) ?? active
+        );
+    });
+
+    /**
      * The version button beside Play: shown when the playlist that Play uses
      * lists the film more than once, and naming the copy Play starts.
      */
@@ -211,47 +228,6 @@ export class VodDetailsMultiSourceUiService {
         () => this.primaryAction.foreignPin() !== null
     );
 
-    /** Title shown in the sources popover header. */
-    readonly multiSourceTitle = computed(() => this.movieTitle());
-
-    /** The ".srcbar" caption under the action row: where this is playing from. */
-    readonly activeSourceCaption = computed(() => {
-        const active = this.multiSource
-            .sources()
-            .find((source) => source.isActive);
-        // "Playing from" only while something actually is. Discovery marks a
-        // source active as soon as the page opens, so gating on that alone
-        // makes the line a claim about a player that has not started, one the
-        // user has since closed, or one that failed and is showing an error.
-        if (!active || !this.playbackLive()) {
-            return null;
-        }
-
-        // Only FACTS reach the caption. A guessed quality would read as a
-        // claim about the stream the user is watching right now.
-        const facts = [
-            active.quality?.provenance !== 'parsed'
-                ? active.quality?.value
-                : null,
-            active.container?.provenance !== 'parsed'
-                ? active.container?.value
-                : null,
-        ].filter(Boolean);
-
-        return {
-            // Never the raw playlist name: it is routinely the pasted URL,
-            // credentials and all, and this line sits in the open on every
-            // screenshot of the detail page.
-            source: [
-                playlistDisplayLabel(active.playlistName, active.playlistId),
-                ...facts,
-            ].join(' · '),
-            // The caption speaks of PLAYLISTS ("also found in 2 others"), so
-            // three copies inside one portal must not read as three portals.
-            alternativeCount: this.multiSource.alternativePlaylistCount(),
-        };
-    });
-
     /**
      * Only the built-in web players raise a playback diagnostic, so on MPV,
      * VLC or Embedded MPV nothing would ever call `onPlaybackFailed()`. The
@@ -276,7 +252,7 @@ export class VodDetailsMultiSourceUiService {
     playFromSource(sourceId: string): void {
         // Only once the switch actually starts something. A source picked off
         // the error screen that cannot be resolved leaves the diagnostic up,
-        // and clearing eagerly would have the caption claim playback again.
+        // and clearing eagerly would have the list claim playback again.
         void this.multiSource.play(sourceId).then((switched) => {
             if (switched) {
                 this.playbackFailed.set(false);

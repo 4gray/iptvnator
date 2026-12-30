@@ -2109,7 +2109,6 @@
             "PROBE_FAIL": "Недоступне",
             "PROBE_CHECKING": "Перевірка",
             "AUTO_FAILOVER": "Автоперемикання при помилці",
-            "PLAYING_FROM": "Відтворюється з:",
             "SWITCH_TITLE": "Джерело недоступне: переключаємося на {{playlist}}",
             "SWITCH_DETAIL": "продовжуємо з {{timecode}}",
             "SWITCHED_TO": "Переключено на {{playlist}}",
@@ -2131,7 +2130,11 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "Всі мови",
             "LANGUAGE": "Мова",
-            "SHOWING_OF_TOTAL": "{{visible}} із {{total}}"
+            "SHOWING_OF_TOTAL": "{{visible}} із {{total}}",
+            "WHERE_TO_WATCH": "Де є",
+            "NOTHING_KNOWN": "Якість і мова невідомі",
+            "SHOW_MORE": "Показати ще {{count}}",
+            "SHOW_LESS": "Згорнути"
         },
         "GRID": {
             "LOADING_MORE": "Завантажується ще…",
@@ -2151,7 +2154,6 @@
             "EPISODE_NUMBER": "Серія {{episode}}",
             "RESET_PROGRESS": "Скинути прогрес",
             "PLAY_FROM_BEGINNING": "Відтворити з початку",
-            "OTHER_SOURCES": "Інші джерела",
             "OPEN_IN_EXTERNAL_PLAYER": "Відкрити у зовнішньому плеєрі",
             "SHOW_IN_CATEGORY": "Відобразити в категорії",
             "HIDE_FROM_CONTINUE_WATCHING": "Приховати з «Продовжити перегляд»",

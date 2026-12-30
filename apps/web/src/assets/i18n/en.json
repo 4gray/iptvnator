@@ -2109,7 +2109,6 @@
             "PROBE_FAIL": "Unavailable",
             "PROBE_CHECKING": "Checking",
             "AUTO_FAILOVER": "Auto-switch on error",
-            "PLAYING_FROM": "Playing from:",
             "SWITCH_TITLE": "Source unavailable: switching to {{playlist}}",
             "SWITCH_DETAIL": "resuming at {{timecode}}",
             "SWITCHED_TO": "Switched to {{playlist}}",
@@ -2131,7 +2130,11 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "All languages",
             "LANGUAGE": "Language",
-            "SHOWING_OF_TOTAL": "{{visible}} of {{total}}"
+            "SHOWING_OF_TOTAL": "{{visible}} of {{total}}",
+            "WHERE_TO_WATCH": "Where to watch",
+            "NOTHING_KNOWN": "Quality and language unknown",
+            "SHOW_MORE": "Show {{count}} more",
+            "SHOW_LESS": "Show less"
         },
         "GRID": {
             "LOADING_MORE": "Loading more…",
@@ -2151,7 +2154,6 @@
             "EPISODE_NUMBER": "Episode {{episode}}",
             "RESET_PROGRESS": "Reset progress",
             "PLAY_FROM_BEGINNING": "Play from beginning",
-            "OTHER_SOURCES": "Other sources",
             "OPEN_IN_EXTERNAL_PLAYER": "Open in external player",
             "SHOW_IN_CATEGORY": "Show in category",
             "HIDE_FROM_CONTINUE_WATCHING": "Hide from Continue watching",
