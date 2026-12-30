@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { isBackKey } from '@iptvnator/tv/util';
 import { backspaceEdits } from '@iptvnator/tv/ui';
-/** Back must cancel a pending action or reach a visible warning, not hide the controls. */
+/** Pending actions and playback errors keep the controls active. */
 export const playerNeedsAttention = (
     tv: {
         error: string;
-        progressSaveNotice: { message?: string };
         replayPending: boolean;
     },
     vod: { activating: boolean },
@@ -16,14 +15,14 @@ export const playerNeedsAttention = (
     sourceActions.pending ||
     seriesDetails.busy ||
     tv.replayPending ||
-    !!tv.error ||
-    !!tv.progressSaveNotice.message;
+    !!tv.error;
 
 /** Controls reappear on remote/pointer input; Back first hides visible controls. */
 export function usePlayerControls(
     fullscreen: boolean,
     paused: boolean,
-    requiresAttention = false
+    requiresAttention = false,
+    verifiedPicture = false
 ) {
     const [visible, setVisible] = useState(true);
     const visibleRef = useRef(true);
@@ -33,15 +32,19 @@ export function usePlayerControls(
     const dismissed = useRef(false);
     const dismissedControl = useRef<HTMLElement | null>(null);
     const timer = useRef<ReturnType<typeof setTimeout>>();
-    const reveal = () => {
+    const interacted = useRef(false);
+    const show = (delay: number) => {
         dismissed.current = false;
         dismissedControl.current = null;
         visibleRef.current = true;
         setVisible(true);
         clearTimeout(timer.current);
-        if (fullscreen && !paused)
-            timer.current = setTimeout(() => hide(false), 5000);
+        if (fullscreen && !paused && !attention.current)
+            timer.current = setTimeout(() => {
+                if (!attention.current) hide(false);
+            }, delay);
     };
+    const reveal = () => show(5000);
     const hide = (dismissFocus: boolean) => {
         clearTimeout(timer.current);
         visibleRef.current = false;
@@ -55,19 +58,26 @@ export function usePlayerControls(
         setVisible(false);
     };
     useEffect(() => {
-        if (!fullscreen || !dismissed.current) reveal();
+        if (!fullscreen) interacted.current = false;
+        if (!fullscreen || !dismissed.current)
+            show(verifiedPicture && !interacted.current ? 900 : 5000);
         return () => clearTimeout(timer.current);
-    }, [fullscreen, paused]);
+    }, [fullscreen, paused, verifiedPicture, requiresAttention]);
     useEffect(() => {
         if (!fullscreen) return;
         const key = (event: KeyboardEvent) => {
+            interacted.current = true;
             if (isBackKey(event)) {
                 if (
                     visibleRef.current &&
                     !event.repeat &&
                     !attention.current &&
                     !backspaceEdits(event) &&
-                    !document.querySelector('[data-tv-modal]')
+                    // A save notice stays visible over idle controls. Back must
+                    // reach it without disabling the Live drawer's idle shortcut.
+                    !document.querySelector(
+                        '[data-tv-modal], [data-progress-save-notice]'
+                    )
                 ) {
                     event.preventDefault();
                     event.stopImmediatePropagation();
@@ -110,7 +120,10 @@ export function usePlayerControls(
         };
         document.addEventListener('keydown', key, true);
         const pointer = (event: MouseEvent) => {
-            if (event.movementX || event.movementY) reveal();
+            if (event.movementX || event.movementY) {
+                interacted.current = true;
+                reveal();
+            }
         };
         document.addEventListener('mousemove', pointer);
         return () => {

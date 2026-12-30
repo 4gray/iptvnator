@@ -56,7 +56,10 @@ import {
 } from './provider-url-policy';
 import { mountConfiguredServerStorage } from './storage/mount-server-storage';
 import type { ServerStorage } from './storage/server-storage';
-import { storedCatalogueFetcher } from './storage/catalogue-fetch';
+import {
+    storedCatalogueFetcher,
+    fetchStoredXtream,
+} from './storage/catalogue-fetch';
 import { createLogger } from '@iptvnator/shared/logging';
 
 const logger = createLogger('web-backend');
@@ -93,6 +96,24 @@ export interface WebBackendAppOptions {
     readonly providerTargets?: ProviderTargetRegistry;
     /** Server storage; `null` or absent keeps the backend stateless. */
     readonly storage?: ServerStorage | null;
+}
+
+function mountBackendInfo(
+    app: Express,
+    corsMiddleware: ReturnType<typeof cors>,
+    runtimeBackendUrl: string
+): void {
+    app.get('/', (_req, res) => res.send('IPTVnator web backend'));
+    app.get('/health', (_req, res) =>
+        res.json({ status: 'ok', service: 'iptvnator-web-backend' })
+    );
+
+    app.get('/config.js', corsMiddleware, (_req, res) => {
+        const config = JSON.stringify({ BACKEND_URL: runtimeBackendUrl });
+        res.type('application/javascript').send(
+            `window.__IPTVNATOR_CONFIG__ = Object.assign({}, window.__IPTVNATOR_CONFIG__, ${config});\n`
+        );
+    });
 }
 
 export function createWebBackendApp(
@@ -145,17 +166,7 @@ export function createWebBackendApp(
         optionsSuccessStatus: 200,
     });
 
-    app.get('/', (_req, res) => res.send('IPTVnator web backend'));
-    app.get('/health', (_req, res) =>
-        res.json({ status: 'ok', service: 'iptvnator-web-backend' })
-    );
-
-    app.get('/config.js', corsMiddleware, (_req, res) => {
-        const config = JSON.stringify({ BACKEND_URL: runtimeBackendUrl });
-        res.type('application/javascript').send(
-            `window.__IPTVNATOR_CONFIG__ = Object.assign({}, window.__IPTVNATOR_CONFIG__, ${config});\n`
-        );
-    });
+    mountBackendInfo(app, corsMiddleware, runtimeBackendUrl);
 
     mountTvSetup(app, corsMiddleware, options.accessToken ?? null);
 
@@ -163,7 +174,9 @@ export function createWebBackendApp(
         app,
         options,
         corsMiddleware,
-        storedCatalogueFetcher(httpClient, hostGuard)
+        storedCatalogueFetcher(httpClient, hostGuard),
+        (source, query, signal) =>
+            fetchStoredXtream(httpClient, hostGuard, source, query, signal)
     );
 
     app.options('/provider-targets', corsMiddleware);

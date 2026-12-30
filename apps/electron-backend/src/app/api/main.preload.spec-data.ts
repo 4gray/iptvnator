@@ -19,6 +19,28 @@ type PreloadInvokeCase = {
 };
 
 const playlistId = 'playlist-1';
+const categorySelection = {
+    version: 1,
+    address: {
+        instanceId: 'instance',
+        sourceId: playlistId,
+        sourceIncarnation: 'incarnation',
+        provider: 'xtream',
+        section: 'live',
+        scope: 'shared',
+    },
+    baseline: {
+        revision: 1,
+        defaultEnabled: false,
+        choices: [{ categoryId: '123', enabled: true }],
+    },
+    overrides: null,
+    etag: '"revision1"',
+};
+const categoryPolicy = {
+    categorySelections: [categorySelection],
+    categorySelectionLegacySources: [],
+};
 const m3uHistoryItem = {
     source: 'm3u',
     id: 'https://streams.example.test/a',
@@ -243,6 +265,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
+        method: 'dbGetM3uFavoritesDocument',
+        args: [playlistId],
+        channel: 'DB_GET_M3U_FAVORITES_DOCUMENT',
+        forwardedArgs: [playlistId],
+    },
+    {
         method: 'dbUpdatePlaylist',
         args: [playlistId, playlistUpdates],
         channel: 'DB_UPDATE_PLAYLIST',
@@ -332,6 +360,42 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
     },
     {
         method: 'dbGetCategories',
+        channel: 'DB_GET_CATEGORIES',
+        args: [playlistId, 'live', categorySelection],
+        forwardedArgs: [playlistId, 'live', categorySelection],
+    },
+    {
+        method: 'dbGetContent',
+        channel: 'DB_GET_CONTENT',
+        args: [playlistId, 'live', categorySelection],
+        forwardedArgs: [playlistId, 'live', categorySelection],
+    },
+    {
+        method: 'dbSearchContent',
+        channel: 'DB_SEARCH_CONTENT',
+        args: [playlistId, 'news', ['live'], true, categoryPolicy],
+        forwardedArgs: [playlistId, 'news', ['live'], true, categoryPolicy],
+    },
+    {
+        method: 'dbGlobalSearch',
+        channel: 'DB_GLOBAL_SEARCH',
+        args: [
+            'news',
+            ['live'],
+            true,
+            ['xtream'],
+            { limit: 40, ...categoryPolicy },
+        ],
+        forwardedArgs: [
+            'news',
+            ['live'],
+            true,
+            ['xtream'],
+            { limit: 40, ...categoryPolicy },
+        ],
+    },
+    {
+        method: 'dbGetCategories',
         args: [playlistId, 'live'],
         channel: 'DB_GET_CATEGORIES',
         forwardedArgs: [playlistId, 'live'],
@@ -361,6 +425,18 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [playlistId, 'live'],
         channel: 'DB_GET_ALL_CATEGORIES',
         forwardedArgs: [playlistId, 'live'],
+    },
+    {
+        method: 'dbRecoverXtreamCategoryIds',
+        args: [playlistId, categories, 'live', 'instance'],
+        channel: 'DB_RECOVER_XTREAM_CATEGORY_IDS',
+        forwardedArgs: [playlistId, categories, 'live', 'instance'],
+    },
+    {
+        method: 'dbReadStandaloneCategorySelection',
+        args: [playlistId, 'live', 'instance'],
+        channel: 'DB_READ_STANDALONE_CATEGORY_SELECTION',
+        forwardedArgs: [playlistId, 'live', 'instance'],
     },
     {
         method: 'dbUpdateCategoryVisibility',

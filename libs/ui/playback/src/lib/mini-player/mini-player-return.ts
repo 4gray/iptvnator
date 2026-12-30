@@ -1,7 +1,9 @@
 import {
     buildStalkerLiveNavigationTarget,
     buildXtreamNavigationTarget,
+    OPEN_M3U_CHANNEL_ID_STATE_KEY,
     OPEN_M3U_CHANNEL_URL_STATE_KEY,
+    resolveOpenM3uChannelId,
 } from '@iptvnator/portal/shared/util';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 
@@ -44,11 +46,18 @@ export function miniPlayerReturnTarget(
     };
     const [, workspace, kind, playlistId] = pagePath(returnUrl).split('/');
     if (workspace !== 'workspace' || !playlistId) return fallback;
-    // An M3U entry, a channel or a recognised movie, opens by its URL.
+    // Rows can share an address. Catch-up plays a different address
+    // altogether, so its page provides the underlying channel id.
     if (kind === 'playlists' && playback.streamUrl) {
+        const channelId = String(
+            playback.catalogIdentity?.id ??
+                resolveOpenM3uChannelId(source.returnState)
+        ).trim();
         return {
             url: `/workspace/playlists/${playlistId}/all`,
-            state: { [OPEN_M3U_CHANNEL_URL_STATE_KEY]: playback.streamUrl },
+            state: channelId
+                ? { [OPEN_M3U_CHANNEL_ID_STATE_KEY]: channelId }
+                : { [OPEN_M3U_CHANNEL_URL_STATE_KEY]: playback.streamUrl },
             resume: false,
         };
     }

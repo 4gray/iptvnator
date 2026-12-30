@@ -35,8 +35,10 @@
             </section>
         }
     } @else if (isEmpty()) {
-        <app-state-view
-            icon="new_releases"
+        <app-standby-view
+            role="status"
+            mascot="recently-added"
+            [plate]="'PORTALS.SIDEBAR.RECENTLY_ADDED' | translate"
             [heading]="'PORTALS.RECENTLY_ADDED_PAGE.EMPTY_TITLE' | translate"
             [description]="
                 'PORTALS.RECENTLY_ADDED_PAGE.EMPTY_DESCRIPTION' | translate

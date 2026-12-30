@@ -120,6 +120,12 @@
                     >
                         {{ 'HOSTED_SERVER.CONNECT_LOCAL' | translate }}
                     </button>
+                    <p
+                        class="settings-card__note"
+                        data-test-id="hosted-library-separate"
+                    >
+                        {{ 'HOSTED_SERVER.LOCAL_LIBRARY_SEPARATE' | translate }}
+                    </p>
                 }
             </div>
             @if (useSwitcher) {
@@ -309,7 +315,7 @@
                                             >qr_code_2</mat-icon
                                         >
                                         {{
-                                            'SETTINGS.ANDROID_SCAN_QR'
+                                            'SETTINGS.ANDROID_SCAN_TV_QR'
                                                 | translate
                                         }}
                                     </button>

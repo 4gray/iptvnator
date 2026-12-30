@@ -8,7 +8,10 @@ import { EMPTY, of } from 'rxjs';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { DialogService } from '@iptvnator/ui/components';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
-import { WorkspaceViewCommandService } from '@iptvnator/portal/shared/util';
+import {
+    COLLECTION_VIEW_STATE_KEY,
+    WorkspaceViewCommandService,
+} from '@iptvnator/portal/shared/util';
 import {
     FavoriteChannelFoldersService,
     UnifiedFavoritesDataService,
@@ -23,7 +26,7 @@ import { UnifiedLiveTabComponent } from './unified-live-tab.component';
 
 @Component({
     selector: 'app-unified-live-tab',
-    template: ` <ng-content select="[unifiedLiveEmpty]" /> `,
+    template: '',
 })
 class StubLiveTabComponent {
     readonly items = input<unknown>();
@@ -46,6 +49,8 @@ class StubLiveTabComponent {
 const EMPTY_STATE = '[data-test-id="collection-playlist-scope-empty"]';
 
 describe('collection playlist-scope empty state', () => {
+    const ready = signal(true);
+    const sources = signal([{ _id: 'playlist-1' }, { _id: 'other' }]);
     const favoritesData = {
         getFavorites: jest.fn(),
         removeFavorite: jest.fn(),
@@ -54,8 +59,25 @@ describe('collection playlist-scope empty state', () => {
     const collectionScope = signal<'switch' | 'all'>('switch');
 
     beforeEach(async () => {
+        ready.set(true);
         collectionScope.set('switch');
-        favoritesData.getFavorites.mockReset().mockResolvedValue([]);
+        sources.set([{ _id: 'playlist-1' }, { _id: 'other' }]);
+        favoritesData.getFavorites
+            .mockReset()
+            .mockImplementation(async (scope) =>
+                scope === 'all'
+                    ? [
+                          {
+                              uid: 'm3u::other::live:1',
+                              name: 'Synthetic channel',
+                              contentType: 'live',
+                              sourceType: 'm3u',
+                              playlistId: 'other',
+                              playlistName: 'Other playlist',
+                          },
+                      ]
+                    : []
+            );
         favoritesData.removeFavorite.mockReset();
         const paramMap = convertToParamMap({ id: 'playlist-1' });
         const queryParamMap = convertToParamMap({});
@@ -94,9 +116,9 @@ describe('collection playlist-scope empty state', () => {
                     useValue: {
                         selectSignal: (selector: unknown) =>
                             selector === selectPlaylistsLoadingFlag
-                                ? signal(true)
+                                ? ready
                                 : selector === selectAllPlaylistsMeta
-                                  ? signal([])
+                                  ? sources
                                   : signal(null),
                     },
                 },
@@ -157,6 +179,126 @@ describe('collection playlist-scope empty state', () => {
         fixture.detectChanges();
     }
 
+    async function returnToSource(): Promise<void> {
+        expect(fixture.componentInstance.scope()).toBe('all');
+        expect(fixture.debugElement.query(By.css(EMPTY_STATE))).toBeNull();
+        fixture.componentInstance.onScopeChange('playlist');
+        await render();
+        expect(fixture.componentInstance.scope()).toBe('playlist');
+    }
+
+    it('respects a local scope restored from browser history', async () => {
+        fixture.destroy();
+        window.history.replaceState(
+            { [COLLECTION_VIEW_STATE_KEY]: { scope: 'playlist' } },
+            document.title
+        );
+        fixture = TestBed.createComponent(UnifiedCollectionPageComponent);
+        fixture.componentRef.setInput('mode', 'favorites');
+        fixture.componentRef.setInput('portalType', 'm3u');
+        await render();
+        expect(fixture.componentInstance.scope()).toBe('playlist');
+        expect(fixture.componentInstance.otherFavorites()).toBe(true);
+    });
+
+    it('waits for the source inventory and reuses the global read', async () => {
+        ready.set(false);
+        sources.set([]);
+        await render();
+        expect(fixture.componentInstance.scope()).toBe('playlist');
+        sources.set([{ _id: 'playlist-1' }, { _id: 'other' }]);
+        ready.set(true);
+        await render();
+        expect(fixture.componentInstance.scope()).toBe('all');
+        expect(fixture.componentInstance.allItems()[0]?.playlistId).toBe(
+            'other'
+        );
+        expect(
+            favoritesData.getFavorites.mock.calls.filter(
+                ([scope]) => scope === 'all'
+            )
+        ).toHaveLength(1);
+    });
+
+    it('reconsiders the default after moving to another playlist in place', async () => {
+        favoritesData.getFavorites.mockResolvedValueOnce([
+            {
+                uid: 'local',
+                playlistId: 'playlist-1',
+                contentType: 'live',
+            },
+        ]);
+        await render();
+        expect(fixture.componentInstance.scope()).toBe('playlist');
+        window.history.replaceState({}, document.title);
+        fixture.componentRef.setInput('playlistId', 'empty');
+        await render();
+        expect(fixture.componentInstance.scope()).toBe('all');
+    });
+
+    it('restores a manual choice after visiting a populated source and going back', async () => {
+        await render();
+        await returnToSource();
+        const saved = window.history.state;
+        expect(saved[COLLECTION_VIEW_STATE_KEY].scope).toBe('playlist');
+        window.history.replaceState({}, document.title);
+        favoritesData.getFavorites.mockResolvedValueOnce([
+            { uid: 'local', playlistId: 'other', contentType: 'live' },
+        ]);
+        fixture.componentRef.setInput('playlistId', 'other');
+        await render();
+        expect(fixture.componentInstance.allItems()).toHaveLength(1);
+        window.history.replaceState(saved, document.title);
+        fixture.componentInstance.restoreFromHistory();
+        fixture.componentRef.setInput('playlistId', 'playlist-1');
+        await render();
+        expect(fixture.componentInstance.scope()).toBe('playlist');
+        expect(fixture.componentInstance.otherFavorites()).toBe(true);
+    });
+
+    it('stays local when favorites appear elsewhere after opening an empty source', async () => {
+        sources.set([{ _id: 'playlist-1' }]);
+        await render();
+        sources.set([{ _id: 'playlist-1' }, { _id: 'other' }]);
+        await render();
+        expect(fixture.componentInstance.scope()).toBe('playlist');
+        expect(fixture.componentInstance.otherFavorites()).toBe(true);
+    });
+    it('shows the heart and saving hint without checking a single source twice', async () => {
+        sources.set([{ _id: 'playlist-1' }]);
+        await render();
+        const empty = fixture.debugElement.query(By.css(EMPTY_STATE));
+        expect(empty.componentInstance.mascot()).toBe('favorites');
+        expect(empty.componentInstance.description()).toBe(
+            'WORKSPACE.GLOBAL_FAVORITES.NO_ITEMS_BODY'
+        );
+        expect(empty.nativeElement.querySelector('button')).toBeNull();
+        expect(favoritesData.getFavorites).toHaveBeenCalledTimes(1);
+        expect(fixture.componentInstance.scope()).toBe('playlist');
+    });
+
+    it.each(['empty', 'failed', 'same source'])(
+        'omits the shortcut when the global check returns %s',
+        async (result) => {
+            favoritesData.getFavorites.mockResolvedValueOnce([]);
+            if (result === 'failed') {
+                favoritesData.getFavorites.mockRejectedValueOnce(
+                    new Error('offline')
+                );
+            } else {
+                favoritesData.getFavorites.mockResolvedValueOnce(
+                    result === 'empty' ? [] : [{ playlistId: 'playlist-1' }]
+                );
+            }
+            await render();
+            const empty = fixture.debugElement.query(By.css(EMPTY_STATE));
+            expect(empty.componentInstance.mascot()).toBe('favorites');
+            expect(empty.nativeElement.querySelector('button')).toBeNull();
+            expect(favoritesData.getFavorites).toHaveBeenCalledWith('all');
+            expect(fixture.componentInstance.scope()).toBe('playlist');
+        }
+    );
+
     it.each(['movie', 'series'] as const)(
         'offers All playlists after removing the last %s with folders enabled',
         async (contentType) => {
@@ -183,6 +325,7 @@ describe('collection playlist-scope empty state', () => {
             expect(favoritesData.removeFavorite).toHaveBeenCalledWith(item);
             const empty = fixture.debugElement.query(By.css(EMPTY_STATE));
             expect(empty).not.toBeNull();
+            expect(empty.nativeElement.querySelector('button')).not.toBeNull();
             empty.triggerEventHandler('action');
             await render();
             expect(fixture.componentInstance.scope()).toBe('all');
@@ -194,6 +337,7 @@ describe('collection playlist-scope empty state', () => {
         async (mode) => {
             fixture.componentRef.setInput('mode', mode);
             await render();
+            if (mode === 'favorites') await returnToSource();
 
             const emptyState = fixture.debugElement.query(By.css(EMPTY_STATE));
             expect(emptyState).not.toBeNull();
@@ -208,6 +352,12 @@ describe('collection playlist-scope empty state', () => {
                     : 'WORKSPACE.GLOBAL_RECENT.PLAYLIST_EMPTY_BODY'
             );
 
+            expect(emptyState.componentInstance.mascot()).toBe(
+                mode === 'favorites' ? 'favorites' : null
+            );
+            expect(
+                emptyState.nativeElement.querySelector('button')
+            ).not.toBeNull();
             emptyState.triggerEventHandler('action');
             await render();
 
@@ -222,22 +372,9 @@ describe('collection playlist-scope empty state', () => {
     );
 
     it('hands focus to the scope toggle after the empty-state action', async () => {
-        favoritesData.getFavorites.mockImplementation(async (scope) =>
-            scope === 'all'
-                ? [
-                      {
-                          uid: 'm3u::other::live:1',
-                          name: 'Synthetic channel',
-                          contentType: 'live',
-                          sourceType: 'm3u',
-                          playlistId: 'other',
-                          playlistName: 'Other playlist',
-                      },
-                  ]
-                : []
-        );
         document.body.appendChild(fixture.nativeElement);
         await render();
+        await returnToSource();
 
         const action = fixture.nativeElement.querySelector(
             `${EMPTY_STATE} button`
@@ -268,42 +405,35 @@ describe('collection playlist-scope empty state', () => {
         expect(fixture.nativeElement.querySelector('.scope-toggle')).toBeNull();
     });
 
-    it('shows it inside the live tab on folder-enabled Favorites, keeping the header', async () => {
+    it('fills the source pane with the Favorites standby screen and keeps header controls', async () => {
         fixture.componentRef.setInput('enableFavoriteFolders', true);
         await render();
+        await returnToSource();
 
-        const liveTab = fixture.nativeElement.querySelector(
-            'app-unified-live-tab'
+        const page = fixture.nativeElement;
+        const standby = fixture.debugElement.query(
+            By.css('app-standby-view' + EMPTY_STATE)
         );
-        expect(liveTab).not.toBeNull();
-        expect(liveTab.querySelector(EMPTY_STATE)).not.toBeNull();
-        // The header with the scope toggle stays above the tabs.
-        expect(liveTab.querySelector('.scope-toggle')).toBeNull();
+        expect(standby).not.toBeNull();
+        expect(standby.componentInstance.mascot()).toBe('favorites');
+        expect(standby.componentInstance.plate()).toBe(
+            'WORKSPACE.GLOBAL_FAVORITES.EMPTY_PLATE'
+        );
+        expect(page.querySelector('app-unified-live-tab')).toBeNull();
+        expect(page.querySelector('.collection-sidebar-toggle')).toBeNull();
         expect(
-            fixture.nativeElement.querySelector(
-                '.collection-header .scope-toggle'
-            )
+            page.querySelector('.collection-header .scope-toggle')
+        ).not.toBeNull();
+        expect(
+            page.querySelector('[data-test-id="favorite-first-folder"]')
         ).not.toBeNull();
     });
 
     it('hands focus to the header toggle after the action on folder-enabled Favorites', async () => {
-        favoritesData.getFavorites.mockImplementation(async (scope) =>
-            scope === 'all'
-                ? [
-                      {
-                          uid: 'm3u::other::live:1',
-                          name: 'Synthetic channel',
-                          contentType: 'live',
-                          sourceType: 'm3u',
-                          playlistId: 'other',
-                          playlistName: 'Other playlist',
-                      },
-                  ]
-                : []
-        );
         fixture.componentRef.setInput('enableFavoriteFolders', true);
         document.body.appendChild(fixture.nativeElement);
         await render();
+        await returnToSource();
 
         const action = fixture.nativeElement.querySelector(
             `${EMPTY_STATE} button`
@@ -322,23 +452,10 @@ describe('collection playlist-scope empty state', () => {
     });
 
     it('leaves focus where the user moved it after the empty-state action', async () => {
-        favoritesData.getFavorites.mockImplementation(async (scope) =>
-            scope === 'all'
-                ? [
-                      {
-                          uid: 'm3u::other::live:1',
-                          name: 'Synthetic channel',
-                          contentType: 'live',
-                          sourceType: 'm3u',
-                          playlistId: 'other',
-                          playlistName: 'Other playlist',
-                      },
-                  ]
-                : []
-        );
         const outside = document.createElement('button');
         document.body.append(fixture.nativeElement, outside);
         await render();
+        await returnToSource();
 
         const action = fixture.nativeElement.querySelector(
             `${EMPTY_STATE} button`

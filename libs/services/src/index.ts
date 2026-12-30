@@ -1,3 +1,4 @@
+export * from './lib/category-selection/category-selection-loader';
 export * from './lib/data.service';
 export { withIndexedDbExclusiveAccess } from './lib/indexeddb-exclusive-access';
 export * from './lib/lazy-snack-bar/lazy-snack-bar';
@@ -18,6 +19,7 @@ export * from './lib/vod-source-pin.service';
 
 export * from './lib/epg-source-settings.service';
 export * from './lib/epg-preferences.service';
+export * from './lib/epg-runtime-backend.token';
 
 export * from './lib/source-health-evidence.service';
 

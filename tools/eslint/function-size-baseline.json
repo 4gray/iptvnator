@@ -14,11 +14,6 @@
             "Function 'toXtreamContentValue'": [35]
         }
     },
-    "apps/electron-backend/src/app/database/operations/epg-search.operations.ts": {
-        "complexity": {
-            "Generator function 'unindexedPages'": [22]
-        }
-    },
     "apps/electron-backend/src/app/database/operations/favorite-restore.ts": {
         "complexity": {
             "Function 'favoriteValue'": [45]
@@ -82,14 +77,6 @@
             "Async function 'handleFetchEpg'": [23]
         }
     },
-    "apps/electron-backend/src/app/events/epg-query.service.ts": {
-        "complexity": {
-            "Async method 'getCurrentProgramsBatch'": [21]
-        },
-        "max-lines-per-function": {
-            "Async method 'getCurrentProgramsBatch'": [151]
-        }
-    },
     "apps/electron-backend/src/app/events/epg.events.ts": {
         "max-lines-per-function": {
             "Static method 'bootstrapEpgEvents'": [189]
@@ -132,13 +119,13 @@
     },
     "apps/electron-backend/src/app/events/source-sync-profile-route.ts": {
         "complexity": {
-            "Function 'validateProfileRequest'": [42]
+            "Function 'validateProfileRequest'": [35]
         }
     },
     "apps/electron-backend/src/app/events/source-sync.events.ts": {
         "complexity": {
             "Async arrow function": [61],
-            "Async function 'sourceServerRequest'": [32]
+            "Async function 'sourceServerRequest'": [27]
         },
         "max-lines-per-function": {
             "Function 'registerSourceSyncEvents'": [188]
@@ -221,7 +208,7 @@
     },
     "apps/electron-backend/src/app/services/hosted-device-control.ts": {
         "complexity": {
-            "Async arrow function": [44]
+            "Async arrow function": [28]
         }
     },
     "apps/electron-backend/src/app/services/hosted-mode-config.ts": {
@@ -274,7 +261,7 @@
     },
     "apps/tv-setup/src/main.ts": {
         "max-lines-per-function": {
-            "Function 'phoneClient'": [169]
+            "Function 'phoneClient'": [164]
         }
     },
     "apps/tv-webos-service/src/server.ts": {
@@ -284,7 +271,7 @@
     },
     "apps/web-backend/src/app/storage/device-pairing-router.ts": {
         "max-lines-per-function": {
-            "Function 'createDevicePairingRouter'": [346]
+            "Function 'createDevicePairingRouter'": [312]
         }
     },
     "apps/web-backend/src/app/storage/profiles-router.ts": {
@@ -309,7 +296,7 @@
     },
     "apps/web-backend/src/app/web-backend-app.ts": {
         "max-lines-per-function": {
-            "Function 'createWebBackendApp'": [301]
+            "Function 'createWebBackendApp'": [294]
         }
     },
     "apps/web-backend/src/main.ts": {
@@ -317,7 +304,7 @@
             "Async function 'start'": [39]
         },
         "max-lines-per-function": {
-            "Async function 'start'": [220]
+            "Async function 'start'": [212]
         }
     },
     "apps/web/src/app/services/android-playback-checkpoint.ts": {
@@ -328,11 +315,6 @@
     "apps/web/src/app/services/electron.service.ts": {
         "complexity": {
             "Async method 'sendIpcEvent'": [21]
-        }
-    },
-    "apps/xtream-mock-server/src/app/tmdb-fixtures.ts": {
-        "max-lines-per-function": {
-            "Function 'installTmdbFixtures'": [167]
         }
     },
     "libs/m3u-state/src/lib/reducers/playlist.reducers.ts": {
@@ -353,9 +335,6 @@
     "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts": {
         "complexity": {
             "Method 'handleKeyPress'": [24]
-        },
-        "max-lines-per-function": {
-            "Constructor": [165]
         }
     },
     "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-saver.ts": {
@@ -496,11 +475,11 @@
     },
     "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-player.feature.ts": {
         "complexity": {
-            "Async arrow function": [40, 29, 25]
+            "Async arrow function": [34, 25, 22]
         },
         "max-lines-per-function": {
-            "Arrow function": [494],
-            "Function 'withStalkerPlayer'": [501]
+            "Arrow function": [446],
+            "Function 'withStalkerPlayer'": [453]
         }
     },
     "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-series.feature.ts": {
@@ -601,7 +580,6 @@
     },
     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts": {
         "complexity": {
-            "Async method 'loadCategories'": [22],
             "Async method 'loadContent'": [31]
         }
     },
@@ -695,7 +673,7 @@
             "Method 'applyLivePlayback'": [44]
         },
         "max-lines-per-function": {
-            "Constructor": [246]
+            "Constructor": [235]
         }
     },
     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-external-live-sessions.service.ts": {
@@ -795,10 +773,10 @@
     },
     "libs/services/src/lib/source-sync/source-api.ts": {
         "complexity": {
-            "Async function 'requestSourceServer'": [76]
+            "Async function 'requestSourceServer'": [66]
         },
         "max-lines-per-function": {
-            "Async function 'requestSourceServer'": [189]
+            "Async function 'requestSourceServer'": [175]
         }
     },
     "libs/services/src/lib/source-sync/source-browser-settings.ts": {
@@ -976,16 +954,6 @@
             "Function 'librarySource'": [24]
         }
     },
-    "libs/tv/data-access/src/parent-series.ts": {
-        "complexity": {
-            "Async function 'findParentSeries'": [26]
-        }
-    },
-    "libs/tv/data-access/src/player.ts": {
-        "complexity": {
-            "Method 'tryRestore'": [26]
-        }
-    },
     "libs/tv/data-access/src/tmdb.ts": {
         "complexity": {
             "Async arrow function": [33]
@@ -998,10 +966,10 @@
     },
     "libs/tv/feature/src/app.tsx": {
         "complexity": {
-            "Function 'TvApp'": [31]
+            "Function 'TvApp'": [25]
         },
         "max-lines-per-function": {
-            "Function 'TvApp'": [228]
+            "Function 'TvApp'": [223]
         }
     },
     "libs/tv/feature/src/detail.tsx": {
@@ -1040,7 +1008,7 @@
             "Function 'NativePlayerView'": [56]
         },
         "max-lines-per-function": {
-            "Function 'NativePlayerView'": [263]
+            "Function 'NativePlayerView'": [245]
         }
     },
     "libs/tv/feature/src/person-page.tsx": {
@@ -1053,7 +1021,7 @@
     },
     "libs/tv/feature/src/phone-setup.tsx": {
         "max-lines-per-function": {
-            "Function 'PhoneSetup'": [273]
+            "Function 'PhoneSetup'": [270]
         }
     },
     "libs/tv/feature/src/programme-guide.tsx": {
@@ -1063,7 +1031,7 @@
     },
     "libs/tv/feature/src/settings-navigation.ts": {
         "complexity": {
-            "Arrow function": [41]
+            "Arrow function": [39]
         }
     },
     "libs/tv/feature/src/up-next-card.tsx": {
@@ -1081,12 +1049,7 @@
     },
     "libs/tv/feature/src/use-catalog.ts": {
         "max-lines-per-function": {
-            "Function 'useCatalog'": [186]
-        }
-    },
-    "libs/tv/feature/src/use-content.ts": {
-        "max-lines-per-function": {
-            "Function 'useContent'": [177]
+            "Function 'useCatalog'": [183]
         }
     },
     "libs/tv/feature/src/use-favorites-sync.ts": {
@@ -1125,12 +1088,12 @@
             "Async function 'play'": [25]
         },
         "max-lines-per-function": {
-            "Function 'useTv'": [361]
+            "Function 'useTv'": [360]
         }
     },
     "libs/tv/feature/src/use-vod-sequence.ts": {
         "max-lines-per-function": {
-            "Function 'useVodSequence'": [219]
+            "Function 'useVodSequence'": [190]
         }
     },
     "libs/tv/ui/src/focus.ts": {
@@ -1153,7 +1116,7 @@
             "Arrow function": [24, 21]
         },
         "max-lines-per-function": {
-            "Function 'VirtualCollection'": [291]
+            "Function 'VirtualCollection'": [282]
         }
     },
     "libs/tv/util/src/detail-metadata.ts": {
@@ -1183,7 +1146,7 @@
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-player.component.ts": {
         "max-lines-per-function": {
-            "Constructor": [190]
+            "Constructor": [179]
         }
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-shortcuts.ts": {
@@ -1346,11 +1309,6 @@
     "libs/workspace/settings/feature/src/lib/settings-form.utils.ts": {
         "complexity": {
             "Function 'createSettingsFromFormValue'": [42]
-        }
-    },
-    "libs/workspace/settings/feature/src/lib/settings-hosted-server.component.ts": {
-        "complexity": {
-            "Method 'showMode'": [42]
         }
     },
     "libs/workspace/settings/feature/src/lib/settings-server-section.component.ts": {

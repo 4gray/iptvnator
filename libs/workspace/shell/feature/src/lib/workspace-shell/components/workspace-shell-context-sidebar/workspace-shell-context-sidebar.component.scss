@@ -218,3 +218,36 @@
         overflow: hidden;
     }
 }
+
+// Handheld Settings uses one in-flow page, never a modal off-canvas drawer.
+:host(.handheld-settings-menu) {
+    position: static;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    transform: none;
+    transition: none;
+    visibility: visible;
+    pointer-events: auto;
+    box-shadow: none;
+    z-index: auto;
+    display: flex;
+
+    .context-drawer-header {
+        display: none;
+    }
+    .context-panel {
+        // appResizable writes an inline desktop width; do not use it on this page.
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        box-sizing: border-box;
+        padding: 0;
+        border-right: 0;
+        flex: 1;
+        transition: none;
+        ::ng-deep > .resize-handle {
+            display: none;
+        }
+    }
+}

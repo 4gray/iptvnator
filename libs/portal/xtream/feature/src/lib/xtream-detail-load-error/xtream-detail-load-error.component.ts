@@ -80,11 +80,13 @@ export class XtreamDetailLoadErrorComponent {
         excludePlaylistId: this.playlistId,
     });
 
-    /** Why the source failed, or the request's own error when it answers. */
+    /**
+     * Why the source failed. When it answers, only the request did, and its
+     * error is written for developers ("Error invoking remote method ...").
+     */
     protected readonly message = computed<{
-        key?: string;
+        key: string;
         params?: { name: string };
-        text?: string;
     }>(() => {
         const source = this.source();
         const key = source && failureKey(source.status);
@@ -97,10 +99,7 @@ export class XtreamDetailLoadErrorComponent {
                 },
             };
         }
-        const error = this.store.detailsError();
-        return error && !isChecking(source?.status)
-            ? { text: error }
-            : { key: 'PORTALS.DETAILS_LOAD_FAILED' };
+        return { key: 'PORTALS.DETAILS_LOAD_FAILED' };
     });
 
     constructor() {
@@ -141,10 +140,6 @@ export class XtreamDetailLoadErrorComponent {
         const target = titleMatchNavigation(match, this.router.url);
         void this.router.navigate(target.link, { state: target.state });
     }
-}
-
-function isChecking(status: SourceStatus | undefined): boolean {
-    return status?.reachability === 'checking' || status?.pending === true;
 }
 
 function failureKey({ reachability, reason }: SourceStatus): string | null {

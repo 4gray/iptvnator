@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { SettingsStore } from '@iptvnator/services';
+import { EPG_RUNTIME_BACKEND, SettingsStore } from '@iptvnator/services';
 import { EpgSourceSettingsService } from '@iptvnator/services';
 import { Subject } from 'rxjs';
 import { EpgQueueResult, EpgQueueService } from './epg-queue.service';
@@ -10,6 +10,7 @@ import { buildXtreamEpgMappingKey } from '@iptvnator/shared/interfaces';
 import { normalizeEpgName } from './epg-name-normalization';
 
 describe('EpgQueueService', () => {
+    let selected: { getEpgMappingsBatch: jest.Mock } | undefined;
     let service: EpgQueueService;
     let xtreamApi: { getShortEpg: jest.Mock; getFullEpg: jest.Mock };
     let fallback: {
@@ -39,6 +40,7 @@ describe('EpgQueueService', () => {
     };
 
     beforeEach(() => {
+        selected = undefined;
         jest.useFakeTimers();
 
         xtreamApi = {
@@ -58,6 +60,7 @@ describe('EpgQueueService', () => {
         TestBed.configureTestingModule({
             providers: [
                 EpgQueueService,
+                { provide: EPG_RUNTIME_BACKEND, useValue: () => selected ?? window.electron },
                 { provide: XtreamApiService, useValue: xtreamApi },
                 { provide: XtreamXmltvFallbackService, useValue: fallback },
                 { provide: SettingsStore, useValue: settings },
@@ -465,6 +468,22 @@ describe('EpgQueueService', () => {
         expect(service.getCached(21)?.[0].channel_id).toBe('manual.epg');
         expect(service.getCached(22)?.[0].channel_id).toBe('valid.epg');
         expect(fallback.findChannelIdsByName).not.toHaveBeenCalled();
+    });
+
+    it('uses a batch-only backend without requiring mapping edit permissions', async () => {
+        const key = buildXtreamEpgMappingKey('playlist', 23);
+        const getEpgMappingsBatch = jest.fn().mockResolvedValue({ [key]: 'mapped.id' });
+        selected = { getEpgMappingsBatch };
+        settings.preferUploadedEpgOverXtream.mockReturnValue(true);
+        fallback.getCurrentProgramsBatch.mockResolvedValue({});
+        await service.enqueue(
+            [{ streamId: 23, epgChannelId: 'old', playlistId: 'playlist' }],
+            new Set([23]),
+            credentials
+        );
+        expect(getEpgMappingsBatch).toHaveBeenCalledWith([key]);
+        expect(getEpgMappingsBatch.mock.contexts[0]).toBe(selected);
+        expect(fallback.getCurrentProgramsBatch).toHaveBeenCalledWith(['mapped.id']);
     });
 
     it('does not use name recovery when a manual EPG mapping has no programmes', async () => {

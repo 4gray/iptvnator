@@ -3,6 +3,7 @@ import type { MarkdownHeading } from 'astro';
 import BaseLayout from './BaseLayout.astro';
 import BlogTagChip from '../components/BlogTagChip.astro';
 import type { BlogTag } from '../lib/blog-tags';
+import { HERO_SIZES, heroSources } from '../lib/hero-variants';
 import GiscusComments from '../components/GiscusComments.astro';
 import PostSchedule from '../components/blog/PostSchedule.astro';
 import { readingMinutes } from '../lib/reading-schedule';
@@ -30,6 +31,9 @@ interface Props {
 }
 
 const { title, description, pubDate, updatedDate, author, tags = [], heroImage, faq = [], headings = [], source = '' } = Astro.props;
+
+/** A body that repeats the hero loads the original anyway; a variant would be an extra download. */
+const heroVariants = heroImage && !source.includes(heroImage) ? heroSources(heroImage, HERO_SIZES.post) : {};
 
 const TOC_MIN_SECTIONS = 4;
 const sections = headings.filter((heading) => heading.depth === 2);
@@ -123,7 +127,7 @@ const jsonLd = faqSchema ? [blogPostSchema, faqSchema] : blogPostSchema;
           )}
         </header>
 
-        {heroImage && <img src={heroImage} alt="" class="mt-9 w-full rounded-xl" loading="eager" />}
+        {heroImage && <img src={heroImage} {...heroVariants} alt="" class="mt-9 w-full rounded-xl" loading="eager" />}
 
         {toc.length > 0 && (
           <div class="sticky top-[4.25rem] z-30 mt-8 xl:hidden">

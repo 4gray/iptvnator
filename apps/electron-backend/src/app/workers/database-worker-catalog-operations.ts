@@ -1,3 +1,4 @@
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 /** Database worker operations: Local sync records, Xtream categories and content, EPG reads and search. */
 import { historyLocalOperation } from '../database/operations/history-local.operations';
 import type { HistoryLocalRequest } from '@iptvnator/shared/interfaces/history-sync';
@@ -9,11 +10,17 @@ import {
     getWorkerSqlite,
     optimizeWorkerDatabase,
 } from './database.worker-connection';
-import type { ContentMetadataPatch } from '@iptvnator/shared/interfaces';
+import type {
+    CategorySearchPolicy,
+    XtreamCategory,
+    GlobalSearchPaginationOptions,
+    ContentMetadataPatch,
+} from '@iptvnator/shared/interfaces';
 import {
     DB_OPERATION_NAMES,
     DB_OPERATION_PHASES,
 } from './database-worker.types';
+import { recoverRawCategoryIds } from '../database/operations/xtream-raw-category-evidence';
 import {
     getAllCategories,
     getCategories,
@@ -86,6 +93,7 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
         const payload = message.payload as {
             playlistId: string;
             type: 'live' | 'movies' | 'series';
+            categorySelection?: CategorySelectionSnapshot;
         };
         const capturePhase =
             createWorkerPerformancePhaseAdapter(performanceCapture);
@@ -93,7 +101,10 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
             db,
             payload.playlistId,
             payload.type,
-            capturePhase
+            capturePhase,
+            ...(payload.categorySelection === undefined
+                ? []
+                : [payload.categorySelection])
         );
     },
     DB_SAVE_CATEGORIES: ({ db, message, performanceCapture }) => {
@@ -127,6 +138,19 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
             type: 'live' | 'movies' | 'series';
         };
         return getAllCategories(db, payload.playlistId, payload.type);
+    },
+    DB_RECOVER_XTREAM_CATEGORY_IDS: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            type: 'live' | 'movies' | 'series';
+            categories: XtreamCategory[];
+        };
+        return recoverRawCategoryIds(
+            db,
+            payload.playlistId,
+            payload.categories,
+            payload.type
+        );
     },
     DB_UPDATE_CATEGORY_VISIBILITY: ({ db, message }) => {
         const payload = message.payload as {
@@ -166,6 +190,7 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
             playlistId: string;
             type: 'live' | 'movie' | 'series';
             text?: boolean;
+            categorySelection?: CategorySelectionSnapshot;
         };
         const capturePhase =
             createWorkerPerformancePhaseAdapter(performanceCapture);
@@ -173,7 +198,10 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
             db,
             payload.playlistId,
             payload.type,
-            capturePhase
+            capturePhase,
+            ...(payload.categorySelection === undefined
+                ? []
+                : [payload.categorySelection])
         );
         return payload.text === true ? rows.then(contentRowsAsText) : rows;
     },
@@ -194,6 +222,7 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
         const payload = message.payload as {
             kind?: 'all' | 'vod' | 'series';
             limit?: number;
+            categoryPolicy?: CategorySearchPolicy;
             playlistType?:
                 'xtream' | 'stalker' | 'm3u-file' | 'm3u-text' | 'm3u-url';
         };
@@ -201,7 +230,8 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
             db,
             payload.kind,
             payload.limit,
-            payload.playlistType
+            payload.playlistType,
+            payload.categoryPolicy
         );
     },
     DB_SAVE_CONTENT: ({
@@ -333,6 +363,7 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
             searchTerm: string;
             types: string[];
             excludeHidden?: boolean;
+            categoryPolicy?: CategorySearchPolicy;
         };
         const capturePhase =
             createWorkerPerformancePhaseAdapter(performanceCapture);
@@ -342,7 +373,10 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
             payload.searchTerm,
             payload.types,
             payload.excludeHidden,
-            capturePhase
+            capturePhase,
+            ...(payload.categoryPolicy === undefined
+                ? []
+                : [payload.categoryPolicy])
         );
     },
     DB_GLOBAL_SEARCH: ({ db, message }) => {
@@ -351,10 +385,7 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
             types: string[];
             excludeHidden?: boolean;
             sources?: Array<'xtream' | 'm3u'>;
-            options?: {
-                limit?: number;
-                offset?: number;
-            };
+            options?: GlobalSearchPaginationOptions;
         };
         return globalSearch(
             db,

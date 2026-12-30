@@ -27,6 +27,8 @@ const LICENSE_PATHS_BY_PACKAGE = Object.freeze({
     fontconfig: Object.freeze(['COPYING']),
     libass: Object.freeze(['COPYING']),
     openssl: Object.freeze(['LICENSE.txt']),
+    // Upstream Copyright delegates two notices to the source headers.
+    libxml2: Object.freeze(['Copyright', 'dict.c', 'list.c']),
     ffmpeg: Object.freeze(['LICENSE.md', 'COPYING.LGPLv2.1']),
     libplacebo: Object.freeze([
         'LICENSE',

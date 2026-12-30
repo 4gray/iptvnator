@@ -15,8 +15,12 @@ import { Router, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { map } from 'rxjs';
 import { SettingsStore } from '@iptvnator/services';
+import { focusIfFocusLost } from '@iptvnator/portal/shared/util';
 import { ExternalPlaybackDockComponent } from '@iptvnator/ui/components/external-playback-dock';
-import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
+import {
+    MINI_PLAYER_ACTION,
+    MiniPlayerService,
+} from '@iptvnator/ui/playback/mini-player';
 import { MiniPlayerComponent } from '@iptvnator/ui/playback/mini-player-window';
 import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback/embedded-mpv-player';
 import { loadWebPlaybackEngine } from '@iptvnator/ui/playback/web-engines';
@@ -79,6 +83,10 @@ import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
         WorkspaceShellStalkerCatalogSyncService,
         WorkspaceShellCommandPaletteService,
         WorkspaceKeyboardShortcutsService,
+        {
+            provide: MINI_PLAYER_ACTION,
+            useExisting: WorkspaceKeyboardShortcutsService,
+        },
         // Mouse Back, the Back chord and the Electron window gestures; the
         // shortcuts service creates it for the chord.
         WorkspaceBackGesturesService,
@@ -102,6 +110,9 @@ export class WorkspaceShellComponent {
         viewChild<WorkspaceShellHeaderShortcutTarget>('workspaceHeader');
     private readonly workspaceContent =
         viewChild<ElementRef<HTMLElement>>('workspaceContent');
+    private readonly contextSidebar = viewChild('contextSidebar', {
+        read: ElementRef<HTMLElement>,
+    });
 
     constructor() {
         const settingsStore = inject(SettingsStore);
@@ -135,6 +146,25 @@ export class WorkspaceShellComponent {
             ) {
                 this.contextDrawer.close();
             }
+        });
+
+        // The handheld settings index replaces the section in place. Pick up
+        // focus lost with the hidden page, leaving the header search alone.
+        let wasSettingsIndex = false;
+        effect(() => {
+            const index = this.contextDrawer.settingsIndexOpen();
+            if (
+                index !== wasSettingsIndex &&
+                this.contextDrawer.handheldSettings()
+            ) {
+                queueMicrotask(() => {
+                    const target = index
+                        ? this.contextSidebar()
+                        : this.workspaceContent();
+                    focusIfFocusLost(target?.nativeElement);
+                });
+            }
+            wasSettingsIndex = index;
         });
 
         // Focus restoration is the closing half of the drawer's focus

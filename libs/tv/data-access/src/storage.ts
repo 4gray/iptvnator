@@ -43,24 +43,29 @@ export class UserDataStorage {
      * save finds the TV full; it answers whether it freed any.
      */
     constructor(
-        private makeRoom: () => Promise<boolean> = freeStoredCatalogs
+        private makeRoom: () => Promise<boolean> = freeStoredCatalogs,
+        private openState?: () => Promise<IDBDatabase>
     ) {}
     async open(): Promise<void> {
-        this.db = await new Promise<IDBDatabase>((resolve, reject) => {
-            const request = indexedDB.open(DATABASE, VERSION);
-            request.onupgradeneeded = () => {
-                request.result.createObjectStore('state');
-            };
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () =>
-                reject(new Error('Local TV storage could not be opened.'));
-            request.onblocked = () =>
-                reject(
-                    new Error(
-                        'Close other IPTVnator TV windows to upgrade local storage.'
-                    )
-                );
-        });
+        this.db = this.openState
+            ? await this.openState()
+            : await new Promise<IDBDatabase>((resolve, reject) => {
+                  const request = indexedDB.open(DATABASE, VERSION);
+                  request.onupgradeneeded = () => {
+                      request.result.createObjectStore('state');
+                  };
+                  request.onsuccess = () => resolve(request.result);
+                  request.onerror = () =>
+                      reject(
+                          new Error('Local TV storage could not be opened.')
+                      );
+                  request.onblocked = () =>
+                      reject(
+                          new Error(
+                              'Close other IPTVnator TV windows to upgrade local storage.'
+                          )
+                      );
+              });
         this.db.onversionchange = () => {
             this.db?.close();
             this.db = undefined;
@@ -232,6 +237,9 @@ export class UserDataStorage {
             return await save();
         } catch (error) {
             if (error instanceof ProfileStateError) throw error;
+            // A private state store has its own byte limit. Evicting IndexedDB
+            // catalogs cannot make room in it.
+            if (this.openState) throw saveFailed(error);
             // Sources, settings and progress come before lists, which the
             // TV can download again. Browsers report a full TV only when the
             // save aborts, never as an exception of put().

@@ -552,6 +552,8 @@ its HTML/JS/CSS as assets and mounts the session API in
 backend authorization. Separate random capabilities authorize the TV and phone;
 the QR carries only the phone capability in a URL fragment, removed from the
 address bar after loading. No global backend token is sent to the phone.
+The TV labels the QR code “Add a TV source” or “Change TV settings”. The phone
+shows the same heading once the server identifies the session purpose.
 Session creation is rate-limited; at most 32 sessions exist in backend memory.
 The public setup HTML, JS and CSS share a 60-request/minute in-memory budget
 per direct network peer (IPv6 grouped by /56); excess requests receive HTTP 429
@@ -570,8 +572,9 @@ The phone never reads source credentials back. QR transfer is source entry,
 not account synchronization, playlist-file upload or a media relay.
 
 Settings uses a fixed category column beside one independently scrolling panel:
-Connection (including direct diagnostics), Library & sync, Appearance, Programme
-guide, Metadata · TMDB and Your remote. Forms stay mounted while switching
+Connection (including direct diagnostics), Library & sync, Category selections,
+Appearance, Programme guide, Playback, Metadata · TMDB, Your remote,
+Diagnostics and About. Forms stay mounted while switching
 categories, preserving unsaved input. Appearance and programme-guide saves each
 patch only their own field in the current snapshot; hidden drafts are never
 submitted. An explicit committed phone update refreshes all phone-managed drafts, even
@@ -642,6 +645,37 @@ Startup, visible app return and a 60-second foreground timer refresh sources whi
 not playing; Settings also exposes manual refresh, status and last successful sync.
 This timer is independent of backend health checks and provider reconnection.
 
+On packaged webOS, installing the legacy fetch shim also selects the private
+Luna service for pairing and shared library requests. A missing bridge fails
+the request. Tizen, browser sessions and webOS with native AbortController
+keep using fetch. The service checks the caller and the server instance before
+sending credentials or mutations. Library requests support the root, `/api`
+and the [companion](../../docker/tv/README.md) prefix `/library`. HTTP library
+hostnames must resolve to a private IPv4 address. The service uses that same
+address and original Host for the identity check and the operation.
+It accepts only known routes and retains
+encoded source IDs on the wire. The system profile ID `default` is valid for PIN
+unlock, while named profiles still require a UUID. Replies over 65,536 characters
+use ordered chunks that the owning client can discard after cancellation.
+The phone pairing button remains hidden on `file:` pending device verification.
+The standard and nightly packages continue to use IndexedDB. Setting
+`TV_SERVER_CLIENT_VERSION` to a numeric webOS version builds the separate LG
+app `com.iptvnator.tv.serverclient`. Only this app can open its private DB8
+state on the matching webOS origin. It does not import the standard app's data.
+The 256 KiB DB8 limit is independent of IndexedDB, so checkpoint recovery
+leaves downloaded catalogs intact. This build cannot target Tizen.
+
+In this separate build, **Library & sync → Cloudflare sign-in (QR code)**
+starts [phone approval](pwa-self-hosted.md#optional-tv-approval-through-cloudflare).
+The phone needs permission to approve devices. The TV displays the public
+request identifier and keeps the claim proof and PKCE verifier on the device.
+The private Luna service verifies the HTTPS token endpoint against discovery
+before exchanging or refreshing a grant. Concurrent requests share a refresh,
+and retrying a failed local save reuses the rotated grant. A token refresh
+keeps the same device and profile identity. Newly linked Xtream sources use
+server browsing when the library advertises the catalogue capability. Existing
+choices remain in effect.
+
 The Library & sync panel also supports the existing approved-device pairing API.
 The QR contains only the public claim ID; the claim secret stays on the TV. The
 approval link must match the selected server origin and exact approval route.
@@ -651,7 +685,7 @@ instance identity before sending the device token. The credential is committed t
 TV storage before any source refresh; a failed local save can retry the same
 approved credential in the dialog, and a failed refresh retains the saved pairing.
 Changing libraries detaches cached sources as with an explicit disconnect; viewing
-records survive. This does not introduce OAuth renewal or Cloudflare configuration.
+records survive. This ordinary pairing flow uses a device token.
 
 M3U URLs, stored file/pasted M3U payloads, Xtream and Stalker sources are supported.
 The mapper preserves provider credentials, explicit MAG identity and observed
@@ -701,16 +735,11 @@ unlock when protected, including the Default profile. Default cannot be a kids
 profile. The client rechecks the identity and household revision
 before returning a protected choice. Cancelled or invalid responses fail closed.
 
-This is a transport foundation, not a profile picker or an active personal scope.
-The PIN is the existing household client-side light lock, not an independent
-authorization boundary. No PIN, selection, or profile data is persisted by the
-adapter. Callers must reject asynchronous results after changing the local library
-or selection. Before wiring a picker, TV needs to route local favorites, history,
-playback/resume, shared-state outboxes and consent through the appropriate
-partition and fence delayed edits. Remote requests must use the selected scope.
-Kids remain unavailable until the parental
-lock and safe exit policy are supported. Existing TV behavior continues to use
-the Default profile; no automatic scope migration or switch occurs.
+The PIN is a household light lock. Server authorization remains independent.
+The adapter persists neither the PIN nor the selection. The picker activates an
+adult profile only after verifying that the library and choice are still current.
+Kids profiles stay unavailable until safe exit and parental locks are supported.
+There is no automatic migration of personal data between profiles.
 
 Named adult profile viewing state has a separate record in the existing IndexedDB
 state store. The key uses the normalized, full library URL, exact instance ID and
@@ -783,7 +812,9 @@ household keeps the old owner and offers retry; enabled protected Default still
 requires verified PIN selection.
 
 Each profile card uses the verified server model and existing modal remote
-controls. The Default choice also goes through verified selection and any
+controls. A light fill identifies the focused card. The chooser labels locked
+and unavailable profiles and shows the chosen name while opening a profile.
+The Default choice also goes through verified selection and any
 required PIN; there is no shortcut around it. While selecting, focus moves to
 the enabled Close button; the picker owns Back even if focus leaves its panel.
 Closing a PIN prompt aborts the
@@ -886,6 +917,40 @@ confirmation restores card focus and scroll; if removal drops that card, lost
 focus falls back to the current History navigation button. Old view/consent requests are
 fenced, and delivery remains retryable after restart.
 
+## Category selections
+
+Settings › Category selections edits the active linked source on a compatible
+authenticated library. Xtream keeps Live TV, Movies and Series separate. M3U
+uses the same group selection across sections. Ungrouped represents a missing
+or empty group name. The editor shows each leading, trailing or repeated space
+as `␠` and saves the original group name. The Default profile sets the
+household choices, including how to handle new categories. A named profile can
+override a choice or use Inherit to follow Default again. Choose categories
+opens a searchable checklist of up to 25 rows per page and refreshes the
+server selection. Only the expanded checklist requests a category inventory.
+
+The TV can apply an existing Stalker selection but cannot edit it. It verifies
+membership, item identity and counts across all provider pages of the selected
+groups before presenting results. Later TV pages reuse the same snapshot.
+If the portal response is incomplete or exceeds the bounds, show an
+unavailable message and keep the restriction. See the [Stalker request and
+paging limits](../../apps/tv/docs/stalker-selected-categories.md).
+
+Only Save writes changes. Moving between Settings tabs retains the draft.
+An update to the section being edited requires reviewing the new values.
+Unrelated sections keep their drafts. A temporary outage can retain verified
+choices for the same source and profile, with editing disabled. A changed
+library identity, revoked access or different pairing cannot reuse that state.
+After an authorization or revision conflict on Save, browsing waits for a new
+verified selection even if the next refresh fails. Refreshing a URL playlist’s
+group list adopts any newer playlist already available on the TV.
+
+The [server contract](category-selection.md) defines exact category identity,
+profile inheritance and conditional updates. Apply the selection before
+search, counts and pagination. Keep Favorites, History and their exact-ID
+artwork lookups independent. These are display preferences. Parental controls
+and authorization still apply separately.
+
 ## Optional server search and browsing
 
 In Default's Library & sync settings, a verified linked Xtream source on a
@@ -910,12 +975,41 @@ backend still wins. Playback media URLs remain handled by the selected TV player
 not proxied by the new mode. The original local list cache and direct/device
 provider paths remain usable after an explicit switch back.
 
-Saved Favorites and History covers without artwork can request exact provider
-IDs from the verified stored Xtream catalogue in sequential bounded batches.
-Only the selected TV view owns the temporary cover projection; source changes,
-profile changes and consent changes discard it. No personal record or provider
-credential is published or persisted by this lookup. Older servers and direct
-browsing retain their existing cover fallback.
+A library with the [linked metadata API](pwa-self-hosted.md#optional-stored-xtream-catalogue-api)
+can supply details, categories and short guides using the verified source ETag.
+Browser and Tizen check the public instance before sending the saved token,
+even when reusing an ETag. On webOS the native library service checks the
+instance and capability before forwarding the authenticated request. Only
+this service can also reuse the source ETag for bounded catalogue pages.
+Refused requests invalidate the cached revision. Older servers use the
+existing account checks and provider gateway.
+
+Home, details, Favorites and History can request missing covers by exact
+provider ID in bounded batches. The TV keeps up to 512 entries in memory.
+Hits are eligible for refresh after ten minutes and misses after one minute.
+A profile switch, library change, account change or consent change invalidates
+the projection. Artwork from these lookups may appear in the UI but must
+never be saved to a favorite or playback checkpoint. Home retains its rails on
+detail return while refreshing the same source. Continue watching uses the
+effective synced position to decide which series need a next episode lookup.
+
+On a server advertising `xtream-catalogue-warm-artwork-v1`, artwork uses
+`cacheOnly=1` for batches of up to 40 exact IDs. A cold index never starts
+a full import for these requests. Up to four missing film or series covers
+per pass can use exact linked metadata. Unattempted IDs can be retried on
+the next ten-second tick while the TV is visible. A live channel waits for
+a warm catalogue. The saved views render their rows before the artwork
+arrives. Read-only history can display the first linked source while others
+are loading. A refresh keeps the previous snapshot until completion.
+
+Set `iptvnator.tv.disableCatalogueArtwork` to `1` in local storage and
+reload to stop catalogue artwork reads and retries. Existing images stored
+with personal records remain available. Remove the setting to re-enable reads.
+
+For rollback set `iptvnator.tv.disableLibraryReadOptimizations` to `1` in
+local storage and reload the TV app. This restores per-request source checks,
+the original provider route and view-local artwork. Remove the setting and
+reload to re-enable these optimizations.
 
 ## Optional shared favorites
 
@@ -1003,6 +1097,18 @@ stale details return Home. Detail and playback requests reject another source's
 media, and provider readiness is scoped to its source/backend identity before
 passive connection effects run.
 
+The audio and subtitle chooser follows the current video element's native
+track lists. It offers audio alternatives and captions or subtitles with
+an Off option. Unsupported changes leave the prior selection in place
+where the decoder permits. The list scrolls inside the dialog.
+Xtream Live offers HLS and MPEG-TS switching only when the account
+advertises both. Automatic recovery tries one alternative on a supported
+failure. A user pause or a replacement playback request cancels recovery.
+The stall monitor checks for a stopped media clock after 25 seconds or a
+stopped positive frame count after 12 seconds with at least four seconds of
+media progress. A missing or permanently zero frame counter cannot establish
+a frozen picture. These checks do not certify hardware codec support.
+
 Live shows three columns: categories, the channels of the open category, and
 the preview with the selected channel's programme. OK on a category loads it and
 moves focus to its channels; Left from a channel or Back within the channel and
@@ -1066,7 +1172,12 @@ or chooses another action. The source activation uses the result of the current
 connection attempt even when a progress-save error is already visible. A failed
 progress write retains its own retry when the source switch fails as well. A
 later checkpoint or manual watch-state save for the same title clears the
-warning once it supersedes the failure.
+warning once it supersedes the failure. During playback, dismissing the warning
+or waiting eight seconds silences it for the current title. Automatic saves
+continue and playback errors stay independent. After playback stops, a failed
+final checkpoint keeps its retry action available for profile switching.
+If the warning times out while another title plays, stopping playback brings
+back the unresolved retry. A successful save for another title cannot clear it.
 If the warning had focus when it closed, fullscreen returns focus to Play/Pause.
 The Up Next card waits while the progress warning is visible. If a warning hides
 the focused card, focus moves to Retry saving progress. Recovering a save leaves
@@ -1386,8 +1497,9 @@ the twelve most recently saved entries; favorite channels remain capped at eight
 Home focus keys include the rail identity, so copies of a title in different rails
 restore to the initiating placement. Catalog preview rails remain
 explicitly labeled with the selected source; full catalogs stay source-scoped.
-The source picker belongs to catalog/detail/settings screens, while Home displays
-All sources. Settings renders the page header inside its own navigation root and
+The source picker belongs to catalog, detail and settings screens. Home
+identifies the source on the cards and rails without an extra header. History
+keeps the All sources label. Settings renders the page header inside its own navigation root and
 places Set up from phone in it, between the title and the picker; Up from the
 first category or from the top of a panel reaches that button. A series contributes one continuation derived from its latest
 activity. Known sequences advance to the next supplied unwatched episode after
@@ -1407,8 +1519,11 @@ original saved media identity, while Details opens the parent series and episode
 list for an episode. The feature uses the series title, artwork and description;
 episode coordinates and title remain secondary progress information. A saved
 parent works even outside the Home catalog preview after relaunch. Historical
-entries retain Details and resolve their exact parent in the current provider,
-using the saved series name to narrow catalog queries. Only a matching
+entries retain Details and resolve their exact parent in the current provider.
+On Xtream servers supporting category selection, a saved parent ID is looked
+up independently of browsing filters. This lookup never copies artwork to
+history. Other providers use the saved series name to narrow catalog queries.
+Only a matching
 source/parent identity can open; title similarity never synthesizes a parent.
 Recent episode entries recover exact parent context and supplied sequences on
 Home, sequentially for at most three parents in the active source. Parents are
@@ -1525,6 +1640,8 @@ Circular actor/director/creator controls open cached, language-scoped person
 details and the complete combined acting/directing/creating filmography. Missing
 photos keep initials. Selecting a filmography card searches only the current
 provider, trying display and original titles and paging its search results.
+Every page uses the active profile’s category selection for that catalogue.
+Changing the selection cancels pending searches and retires saved choices.
 Each title/catalog lookup shares the exact-parent lookup limit: 30 requests for
 40-title pages, and the previous 20 for other page sizes.
 Stalker TV credits search both the regular series catalog and VOD-embedded/lazy
@@ -1586,6 +1703,12 @@ response is logged. The settings section includes the official logo and attribut
 
 ## Remote Back and connection ownership
 
+Movies, Series and Live share a remote-editable search field. Typing resets
+paging. Backspace edits the focused input and an active input method owns
+composition keys, including Escape. An open player dialog owns navigation
+even after the controls behind it fade. Tab navigation in the Live drawer
+includes the search field.
+
 Dialogs, channel and programme overlays, and the Up next card retain their
 existing Back priority. A pending Next episode activation also takes priority:
 one Back cancels it and leaves fullscreen. With no modal or activation pending,
@@ -1606,6 +1729,10 @@ through verification, but once verified settings are queued to storage, Back
 navigates normally and the save completes with its actual result. Cancelled
 source attempts cannot publish a late ready or failed state and offer manual
 Retry connection. Periodic backend health checks are not treated as explicit setup.
+
+In Settings, moving focus reveals the control inside its own category list
+or settings pane on both axes. It preserves the outer page scroll position
+even on older TVs that ignore the `preventScroll` focus option.
 
 ## Horizontal navigation
 

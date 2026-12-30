@@ -1,5 +1,6 @@
 import { observeSyncRefresh } from './observe-sync-refresh';
 import { syncChangeFlag } from './sync-change-flag';
+import { pollSourceIds } from './sync-source-list';
 import {
     readFavoriteSummary,
     favoriteFailureState,
@@ -226,11 +227,12 @@ export class FavoritesSyncRuntime {
             const client = this.ensureClient();
             await this.sources.refresh();
             this.assertInventoryReady();
-            const sources = await this.sourceRows();
-            await refreshFavoriteSources(
-                client,
-                sources.map((source) => source._id)
+            const sourceIds = await pollSourceIds(
+                this.sources,
+                this.playlists,
+                this.sourceNames
             );
+            await refreshFavoriteSources(client, sourceIds);
             const summary = await this.summary();
             if (!summary || client.options.profileActive?.() === false) return;
             this.lastSync.set(new Date());

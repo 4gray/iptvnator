@@ -16,7 +16,12 @@ const paths = JSON.parse(readFileSync('tsconfig.base.json', 'utf8'))
 export default defineConfig({
     root: resolve(workspace, 'apps/tv'),
     base: './',
-    define: { __TV_BUILD_INFO__: JSON.stringify(buildInfo) },
+    define: {
+        __TV_BUILD_INFO__: JSON.stringify(buildInfo),
+        __TV_SERVER_CLIENT_ENABLED__: JSON.stringify(
+            buildInfo.serverClient === true
+        ),
+    },
     plugins: [
         preact({ devToolsEnabled: false }),
         {
@@ -61,6 +66,8 @@ export default defineConfig({
                 app.id = buildInfo.appId;
                 app.title = buildInfo.title;
                 app.version = buildInfo.version;
+                if (buildInfo.serverClient)
+                    app.requiredACG.push('database.operation');
                 writeFileSync(manifest, JSON.stringify(app, null, 4) + '\n');
                 const file = resolve(output, 'index.html');
                 // Packaged file:// pages need a classic script, not a CORS module fetch.

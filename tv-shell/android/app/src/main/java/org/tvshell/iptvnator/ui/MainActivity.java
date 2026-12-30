@@ -717,8 +717,25 @@ public class MainActivity extends ComponentActivity {
 
     private void acceptAccessCallback(Intent intent) {
         Uri uri = intent.getData();
+        boolean claimedByTv = TvOAuthCompletion.handle(this, intent);
         intent.setData(null);
-        accessFlow.callback(uri);
+        routeAccessCallback(uri, claimedByTv, link -> {
+            String request = TvApprovalLink.request(link);
+            if (request == null || !libraryQrScanner.openTvPairingLink(request))
+                toast(getString(R.string.scan_tv_invalid));
+        }, accessFlow::callback);
+    }
+
+    /** Both OAuth flows share a callback URI; only a claimed TV state stops routing. */
+    static void routeAccessCallback(Uri uri, boolean claimedByTv,
+                                    java.util.function.Consumer<Uri> approval,
+                                    java.util.function.Consumer<Uri> phone) {
+        if (claimedByTv) return;
+        if (uri != null && "iptvnator".equals(uri.getScheme()) && "approve-tv".equals(uri.getHost())) {
+            approval.accept(uri);
+            return;
+        }
+        phone.accept(uri);
     }
 
     private boolean loadsRemotePage() {

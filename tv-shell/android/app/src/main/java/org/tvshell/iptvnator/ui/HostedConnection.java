@@ -75,6 +75,12 @@ final class HostedConnection {
             if (!"iptvnator".equals(json.optString("service")) || json.optInt("apiVersion") != 1
                 || !"server".equals(json.optString("storage")) || instance.isEmpty() || instance.length() > 200)
                 return R.string.connection_incompatible;
+            org.json.JSONArray capabilities = json.optJSONArray("capabilities");
+            if (origin.startsWith("https://") && capabilities != null) {
+                for (int i = 0; i < capabilities.length(); i++) {
+                    if ("cloudflare-device-v1".equals(capabilities.optString(i))) return R.string.connection_access;
+                }
+            }
             String auth = json.optString("auth");
             if ("none".equals(auth)) return 0;
             String savedToken = "token".equals(auth) ? credentials.read(origin, instance) : null;

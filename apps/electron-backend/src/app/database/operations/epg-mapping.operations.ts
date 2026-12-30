@@ -1,4 +1,5 @@
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { isEpgBatchFastPathEnabled } from '@iptvnator/shared/epg-store/queries';
+import { eq, inArray, or, sql } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import type { AppDatabase } from '../database.types';
 import { chunkValues } from './operation-control';
@@ -9,17 +10,7 @@ import { chunkValues } from './operation-control';
  */
 const MAPPING_LOOKUP_CHUNK_SIZE = 10_000;
 
-/**
- * Kill switch for the large-batch EPG fast paths (mapping probe, empty-table
- * short-circuit, and single-scan candidate lookup). Set to `1` to restore the
- * previous chunked IN queries. Remove within two releases once proven in prod.
- */
-export const EPG_BATCH_FAST_PATH_DISABLE_ENV =
-    'IPTVNATOR_DISABLE_EPG_BATCH_FAST_PATH';
-
-export function isEpgBatchFastPathEnabled(): boolean {
-    return process.env[EPG_BATCH_FAST_PATH_DISABLE_ENV] !== '1';
-}
+export { EPG_BATCH_FAST_PATH_DISABLE_ENV } from '@iptvnator/shared/epg-store/queries';
 
 /**
  * When a batch lookup asks for more keys than this, probe the mappings table
@@ -34,7 +25,12 @@ const MAPPING_FULL_SCAN_THRESHOLD = 1_000;
 export async function getEpgMapping(
     db: AppDatabase,
     channelKey: string
-): Promise<{ id: number; channelKey: string; epgChannelId: string; playlistId: string | null } | null> {
+): Promise<{
+    id: number;
+    channelKey: string;
+    epgChannelId: string;
+    playlistId: string | null;
+} | null> {
     const rows = await db
         .select({
             id: schema.epgChannelMappings.id,

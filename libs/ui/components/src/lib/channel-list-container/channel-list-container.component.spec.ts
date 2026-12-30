@@ -24,11 +24,14 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import { CategorySelectionService } from '@iptvnator/services/category-selection';
 import {
     Channel,
     EpgProgram,
     PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import { linkedGroups, linkedServer } from './linked-groups.fixture';
 import { ChannelListContainerComponent } from './channel-list-container.component';
 import { M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY } from './epg-enrichment.util';
 import {
@@ -36,6 +39,14 @@ import {
     VISIBLE_EPG_FETCH_DEBOUNCE_MS,
     VisibleEpgKeys,
 } from './visible-epg-keys';
+
+vi.mock(
+    '@iptvnator/services/source-sync/connection',
+    async (importOriginal) => ({
+        ...(await importOriginal<object>()),
+        sourceConnection: vi.fn(),
+    })
+);
 
 function createChannel(id: string, url: string): Channel {
     return {
@@ -80,6 +91,12 @@ function createTrackedUrlChannel(
 
 describe('ChannelListContainerComponent', () => {
     let fixture: ComponentFixture<ChannelListContainerComponent>;
+    const selectionClient = {
+        observe: vi.fn(() => 'shared'),
+        mayRequireSelection: vi.fn(() => true),
+        peek: vi.fn(),
+        read: vi.fn(),
+    };
     let dispatch: Mock;
     let activePlaylistSignal: ReturnType<typeof signal<PlaylistMeta | null>>;
     let epgService: {
@@ -100,6 +117,9 @@ describe('ChannelListContainerComponent', () => {
     );
 
     beforeEach(async () => {
+        vi.mocked(sourceConnection).mockReturnValue(null);
+        selectionClient.peek.mockReset();
+        selectionClient.read.mockReset();
         localStorage.setItem(M3U_VISIBLE_ROWS_EPG_KILL_SWITCH_KEY, 'off');
         const routerEvents$ = new Subject<NavigationEnd>();
         dispatch = vi.fn();
@@ -147,6 +167,10 @@ describe('ChannelListContainerComponent', () => {
         await TestBed.configureTestingModule({
             imports: [ChannelListContainerComponent],
             providers: [
+                {
+                    provide: CategorySelectionService,
+                    useValue: selectionClient,
+                },
                 { provide: MatSnackBar, useValue: { open: vi.fn() } },
                 {
                     provide: TranslateService,
@@ -271,17 +295,15 @@ describe('ChannelListContainerComponent', () => {
         const setM3uLocks = vi
             .spyOn(parentalLock, 'setM3uLocks')
             .mockResolvedValue(true);
-        vi.spyOn(parentalLock, 'requestUnlock').mockImplementation(
-            async () => {
-                activePlaylistSignal.set({
-                    _id: 'playlist-2',
-                    title: 'Playlist Two',
-                    count: 0,
-                    importDate: '2026-04-11T00:00:00.000Z',
-                } as PlaylistMeta);
-                return true;
-            }
-        );
+        vi.spyOn(parentalLock, 'requestUnlock').mockImplementation(async () => {
+            activePlaylistSignal.set({
+                _id: 'playlist-2',
+                title: 'Playlist Two',
+                count: 0,
+                importDate: '2026-04-11T00:00:00.000Z',
+            } as PlaylistMeta);
+            return true;
+        });
 
         await fixture.componentInstance.onGroupLockToggled({
             groupKey: 'News',
@@ -483,8 +505,8 @@ describe('ChannelListContainerComponent', () => {
             ];
             epgService.getCurrentProgramsForChannels.mockClear();
 
-            epgService.epgAvailable$.next(true);
-            epgService.epgAvailable$.next(true);
+            epgService.epgDataRefreshed$.next();
+            epgService.epgDataRefreshed$.next();
             vi.advanceTimersByTime(1999);
 
             expect(
@@ -505,6 +527,79 @@ describe('ChannelListContainerComponent', () => {
             fixture.destroy();
             vi.useRealTimers();
         }
+    });
+
+    describe('refetch triggers', () => {
+        const listChannels = () => {
+            fixture.detectChanges();
+            fixture.componentInstance.channelList = [
+                createChannel('guide-news', 'https://example.com/news.m3u8'),
+            ];
+        };
+        const metadataReads = () =>
+            epgService.getChannelMetadataForChannels.mock.calls.length;
+
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => {
+            localStorage.removeItem(M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY);
+            fixture.destroy();
+            vi.useRealTimers();
+        });
+
+        it('reads nothing again when a schedule read reports availability', () => {
+            globalEpgUrls.set(['https://example.test/epg.xml']);
+            // The guide knows the channel: no retry of an empty answer.
+            epgService.getChannelMetadataForChannels.mockReturnValue(
+                of(new Map([['guide-news', { id: 'guide-news' }]]))
+            );
+            listChannels();
+            epgService.getChannelMetadataForChannels.mockClear();
+            epgService.getCurrentProgramsForChannels.mockClear();
+
+            for (const available of [true, true, true, false, true]) {
+                epgService.epgAvailable$.next(available);
+                vi.advanceTimersByTime(2_500);
+            }
+
+            expect(metadataReads()).toBe(0);
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).not.toHaveBeenCalled();
+        });
+
+        it('reads once when mounted after the guide was already available', () => {
+            epgService.epgAvailable$.next(true);
+            listChannels();
+            vi.advanceTimersByTime(5_000);
+
+            expect(metadataReads()).toBe(1);
+        });
+
+        it('reads once for two refreshes within two seconds', () => {
+            listChannels();
+            epgService.getChannelMetadataForChannels.mockClear();
+
+            epgService.epgDataRefreshed$.next();
+            vi.advanceTimersByTime(1_000);
+            epgService.epgDataRefreshed$.next();
+            vi.advanceTimersByTime(1_999);
+            expect(metadataReads()).toBe(0);
+            vi.advanceTimersByTime(1);
+            expect(metadataReads()).toBe(1);
+        });
+
+        it('listens to availability again with the kill switch', () => {
+            localStorage.setItem(
+                M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY,
+                'off'
+            );
+            listChannels();
+            epgService.getChannelMetadataForChannels.mockClear();
+
+            epgService.epgAvailable$.next(true);
+            vi.advanceTimersByTime(2_000);
+            expect(metadataReads()).toBe(1);
+        });
     });
 
     it('dispatches playlist meta updates when hidden group titles change', () => {
@@ -974,16 +1069,61 @@ describe('ChannelListContainerComponent', () => {
         ).toEqual(['Sports', '10', '2']);
     });
 
+    it('filters M3U synced selections by exact source group before All browsing while preserving management rows', async () => {
+        const component = fixture.componentInstance;
+        const sourceId = 'linked-source';
+        vi.mocked(sourceConnection).mockReturnValue(linkedServer);
+        const snapshot = linkedGroups(sourceId);
+        selectionClient.peek.mockReturnValue(snapshot);
+        selectionClient.read.mockResolvedValue(snapshot);
+        activePlaylistSignal.update(
+            (playlist) =>
+                playlist && {
+                    ...playlist,
+                    _id: sourceId,
+                    hiddenGroupTitles: ['News'],
+                }
+        );
+        const channels = ['News', 'news', ''].map((title, index) => ({
+            ...createChannel(String(index), 'https://example.test/' + index),
+            group: { title },
+        }));
+        component.channelList = channels;
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(component.hiddenGroupTitles()).toEqual(['news']);
+        expect(component.allViewChannels()).toEqual([channels[0], channels[2]]);
+        expect(component.managementGroups().map((row) => row.key)).toEqual([
+            'News',
+            'news',
+            '',
+        ]);
+    });
+
+    it('withholds all groups on a failed linked read and restores local choices for an unlinked source', async () => {
+        vi.mocked(sourceConnection).mockReturnValue(linkedServer);
+        selectionClient.read.mockRejectedValue(new Error('Offline'));
+        const component = fixture.componentInstance;
+        component.channelList = [createChannel('1', 'https://example.test/1')];
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(component.allViewChannels()).toEqual([]);
+        expect(component.hiddenGroupTitles()).toEqual(['Group']);
+        selectionClient.mayRequireSelection.mockReturnValueOnce(false);
+        activePlaylistSignal.update(
+            (playlist) => playlist && { ...playlist, _id: 'local' }
+        );
+        fixture.detectChanges();
+        expect(component.hiddenGroupTitles()).toEqual(['News']);
+        expect(component.allViewChannels()).toHaveLength(1);
+    });
+
     it('keeps numeric group order while filtering hidden and parentally locked groups', async () => {
         const parentalLock = TestBed.inject(ParentalLockService);
         const lockActive = signal(true);
-        vi.spyOn(parentalLock, 'active').mockImplementation(() =>
-            lockActive()
-        );
+        vi.spyOn(parentalLock, 'active').mockImplementation(() => lockActive());
         vi.spyOn(parentalLock, 'withholdsEverything').mockReturnValue(false);
-        vi.spyOn(parentalLock, 'lockedGroupTitles').mockReturnValue([
-            'Sports',
-        ]);
+        vi.spyOn(parentalLock, 'lockedGroupTitles').mockReturnValue(['Sports']);
         activePlaylistSignal.set({
             ...activePlaylistSignal()!,
             hiddenGroupTitles: ['10'],
