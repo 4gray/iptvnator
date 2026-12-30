@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    ipcMain,
     utilityProcess,
     type BrowserWindow,
     type IpcMainInvokeEvent,
@@ -23,7 +22,6 @@ import {
 } from './store.service';
 
 import {
-    getHostedServerAccessCode,
     HOSTED_SERVER_LOCAL_URL,
     setHostedServerSession,
 } from './hosted-server-session';
@@ -45,7 +43,6 @@ import {
     shutdownHostedCloudflare,
 } from './hosted-cloudflare.service';
 import { registerHostedServerControl } from './hosted-server-control-events';
-import { handleBridgeInvoke } from '../events/bridge-invoke-handler';
 import {
     registerHostedCloudflareSetup,
     stopHostedCloudflareSetup,
@@ -403,11 +400,5 @@ export function registerHostedServerEvents(
         run,
         resetSetup: setup.reset,
         isResetting: setup.isResetting,
-    });
-    handleBridgeInvoke(ipcMain, 'hostedServerAccessCode', (event) => {
-        checkSender(event);
-        if (state.state !== 'running' || state.mode)
-            throw new Error('Server access code is unavailable');
-        return getHostedServerAccessCode();
     });
 }

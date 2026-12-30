@@ -1818,6 +1818,13 @@
         },
         "CATEGORY_MANAGEMENT": {
             "RAW_ID_UNAVAILABLE": "Refresh the source to verify the original category IDs. Sync requires a unique ID for each category.",
+            "IMPORT_REVIEW_SCOPE": "Linked sources · {{sources}}. Sections to update · {{sections}} ({{linkedSections}} from the linked cache). Existing server selections and profile overrides will stay the same.",
+            "IMPORT_REVIEW_COUNTS": "Review: {{verified}} existing categories verified ({{enabled}} enabled), {{unavailable}} previous categories unavailable or changed, {{unverifiedCurrent}} current categories unverified.",
+            "IMPORT_REVIEW_DETAIL": "Only previously selected categories verified against the local library will be enabled. In those sections, unverified and new categories stay hidden until selected.",
+            "IMPORT_CONFIRM_VERIFIED": "Import verified choices",
+            "IMPORT_EXISTING": "Use my existing category selections",
+            "IMPORT_RESULT": "Sections synced · {{imported}}. Skipped · {{skipped}}.",
+            "IMPORT_FAILED": "Could not finish importing categories. Sections synced · {{imported}}. Previously saved selections are preserved. Reopen and review before retrying.",
             "SHARED_SELECTION": "Save the default selection for this source for profiles that inherit it. The displayed choices will be synced.",
             "PROFILE_SELECTION": "Save the displayed choices for this profile only. Other profiles remain unchanged.",
             "TITLE": "Manage categories",
@@ -2814,7 +2821,7 @@
             "NO_ITEMS_BODY": "Tap the heart icon on any channel, movie, or series to save it here.",
             "EMPTY_PLATE": "Favorites: 0",
             "PLAYLIST_EMPTY_TITLE": "No favorites in this source",
-            "PLAYLIST_EMPTY_BODY": "Your other sources may have some. Switch to All sources to see them.",
+            "PLAYLIST_EMPTY_BODY": "You have favorites in other sources. Switch to All sources to see them.",
             "UNKNOWN_CHANNEL": "Unknown",
             "ITEM_ACTIONS": "More actions for {{name}}",
             "EXPORT_M3U": "Export as M3U playlist",
@@ -2988,6 +2995,7 @@
         }
     },
     "HOSTED_SERVER": {
+        "LOCAL_LIBRARY_SEPARATE": "Connect to manage the shared sources and profiles on paired devices. Changes in your local library stay on this computer.",
         "MODE": "Server mode",
         "TUNNEL": "Cloudflare Tunnel",
         "PC_ONLY": "This computer only",

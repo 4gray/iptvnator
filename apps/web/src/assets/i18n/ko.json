@@ -1818,6 +1818,13 @@
         },
         "CATEGORY_MANAGEMENT": {
             "RAW_ID_UNAVAILABLE": "소스를 새로 고쳐 원래 카테고리 ID를 확인하세요. 동기화하려면 각 카테고리의 ID가 고유해야 합니다.",
+            "IMPORT_REVIEW_SCOPE": "연결된 소스 {{sources}}개에서 섹션 {{sections}}개를 가져옵니다. 이 중 {{linkedSections}}개는 연결된 라이브러리의 캐시를 사용합니다. 기존 서버 선택 항목과 프로필별 재정의 설정은 유지됩니다.",
+            "IMPORT_REVIEW_COUNTS": "확인 결과: 기존 카테고리 {{verified}}개 확인됨({{enabled}}개 활성화), 이전 카테고리 {{unavailable}}개 사용 불가 또는 변경됨, 현재 카테고리 {{unverifiedCurrent}}개 미확인.",
+            "IMPORT_REVIEW_DETAIL": "확인되고 활성화된 독립형 카테고리만 가져옵니다. 해당 섹션에서 확인되지 않은 카테고리와 새 카테고리는 선택할 때까지 숨겨집니다.",
+            "IMPORT_CONFIRM_VERIFIED": "확인된 선택 항목 가져오기",
+            "IMPORT_EXISTING": "기존 카테고리 선택 항목 사용",
+            "IMPORT_RESULT": "섹션 {{imported}}개를 동기화하고 {{skipped}}개를 건너뛰었습니다.",
+            "IMPORT_FAILED": "카테고리 가져오기를 완료할 수 없습니다. {{imported}}개 섹션이 동기화되었습니다. 이전에 저장된 선택 항목은 유지됩니다. 다시 시도하기 전에 열어서 확인하세요.",
             "SHARED_SELECTION": "이 소스의 기본 선택 항목을 이를 상속하는 프로필용으로 저장합니다. 표시된 선택 항목이 동기화됩니다.",
             "PROFILE_SELECTION": "표시된 선택 항목을 이 프로필에만 저장합니다. 다른 프로필은 변경되지 않습니다.",
             "TITLE": "카테고리 관리",
@@ -2988,6 +2995,7 @@
         }
     },
     "HOSTED_SERVER": {
+        "LOCAL_LIBRARY_SEPARATE": "이 컴퓨터의 서버에 연결하여 페어링된 기기에서 사용하는 공유 소스와 프로필을 관리하세요. 로컬 라이브러리는 별도로 관리되며 변경 사항이 자동으로 동기화되지 않습니다.",
         "USE_OWN_CONNECTOR": "내 Cloudflare 커넥터 사용",
         "GUIDED_TITLE": "Cloudflare 원격 액세스 설정",
         "BROWSER_SETUP_TITLE": "Cloudflare 계정 연결",

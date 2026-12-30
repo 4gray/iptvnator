@@ -360,7 +360,6 @@ export class LatestRequest {
 }
 
 export { recordProgress } from './record-progress';
-
 export function hydrateUserData(saved: Partial<UserData>): UserData {
     const data = { ...initialData(), ...saved };
     data.favoriteScope = saved.favoriteScope === 'current' ? 'current' : 'all';

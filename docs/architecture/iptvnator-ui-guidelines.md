@@ -2145,9 +2145,12 @@ the heading, one description and the host's content.
   drawing names the page and offers "Add source". The two drawings carry a
   motif above the mascot where the pane is tall enough (560px): a blank
   card whose heart pops and lights every 7 s, or a time scale running under
-  a fixed playhead while cards fill their progress bars. A playlist scope
-  that is empty while other sources hold items keeps the plain empty state
-  with "All playlists".
+  a fixed playhead while cards fill their progress bars. In an empty
+  playlist scope, Favorites uses the same standby view across the content
+  pane, with the welcome screen’s smaller mascot and no channel list or
+  sidebar toggle. It offers "All sources"
+  only when favorites exist elsewhere. Recently viewed keeps its plain
+  empty state and "All sources" action.
 - Dashboard: the block sits on the bottom edge with the paste field and one
   line of small buttons, one per source type ("Or choose a source type").
   It carries no feature list: the description already says what the app

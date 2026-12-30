@@ -31,7 +31,7 @@ import {
     sourceVerificationRefusal,
 } from '../source-sync/source-authorization';
 import { SourceSyncService } from '../source-sync/source-sync.service';
-import { categorySelectionInitialized } from './category-selection-draft';
+import { categorySelectionUsesServer } from './category-selection-draft';
 
 export * from './category-selection-draft';
 
@@ -385,7 +385,7 @@ export async function linkedCategorySelection(
     target: CategorySelectionTarget
 ): Promise<CategorySelectionSnapshot | undefined> {
     const snapshot = await categorySelectionClientFor(injector)?.read(target);
-    return snapshot && categorySelectionInitialized(snapshot)
+    return snapshot && categorySelectionUsesServer(snapshot)
         ? snapshot
         : undefined;
 }
@@ -419,7 +419,7 @@ export async function categorySelectionSearchPolicy(
     const categorySelections: CategorySelectionSnapshot[] = [];
     const categorySelectionLegacySources: CategorySelectionSearchTarget[] = [];
     for (const { target, snapshot } of resolved) {
-        if (snapshot && categorySelectionInitialized(snapshot))
+        if (snapshot && categorySelectionUsesServer(snapshot))
             categorySelections.push(snapshot);
         else categorySelectionLegacySources.push(target);
     }

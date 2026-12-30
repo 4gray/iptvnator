@@ -18,8 +18,8 @@ import { isXtreamCatalogMergeArmed } from './xtream-catalog-merge-state';
 import { mergeXtreamCategories } from './xtream-category-merge';
 
 import {
+    exactRawCategoryIds,
     rawCategoryEvidence,
-    uniqueRawCategoryEvidence,
 } from './xtream-raw-category-evidence';
 
 type XtreamCategoryInput = {
@@ -40,6 +40,7 @@ const categoryWireShape = {
     name: schema.categories.name,
     type: schema.categories.type,
     xtream_id: schema.categories.xtreamId,
+    rawCategoryId: schema.categories.rawCategoryId,
     hidden: schema.categories.hidden,
     locked: schema.categories.locked,
 };
@@ -60,7 +61,7 @@ function normalizeXtreamCategories(
     lockedCategoryXtreamIds?: number[],
     retainedCategoryIds?: [number, number][]
 ): XtreamCategoryValue[] {
-    const rawIds = uniqueRawCategoryEvidence(categories);
+    const rawIds = exactRawCategoryIds(categories);
     const hiddenSet = new Set(hiddenCategoryXtreamIds || []);
     const lockedSet = new Set(lockedCategoryXtreamIds || []);
     const retained = retainedCategoryIds && new Map(retainedCategoryIds);
@@ -83,7 +84,8 @@ function normalizeXtreamCategories(
                 name: category.category_name,
                 type,
                 xtreamId,
-                rawCategoryId: rawIds.get(xtreamId) ?? null,
+                // Empty marks a known collision. NULL is reserved for old caches.
+                rawCategoryId: rawIds.get(xtreamId)?.raw ?? '',
                 hidden: hiddenSet.has(xtreamId),
                 locked: lockedSet.has(xtreamId),
             },
@@ -278,10 +280,7 @@ export async function getAllCategories(
     type: 'live' | 'movies' | 'series'
 ) {
     const categories = await db
-        .select({
-            ...categoryWireShape,
-            rawCategoryId: schema.categories.rawCategoryId,
-        })
+        .select(categoryWireShape)
         .from(schema.categories)
         .where(
             and(
@@ -293,6 +292,9 @@ export async function getAllCategories(
     // Old caches and collapsed decimal aliases have no authoritative ID.
     // The editor must never synthesize one from the numeric lock index.
     return categories.map(({ rawCategoryId, ...row }) => {
+        // A conflict needs a full refresh. Preserve its empty marker so
+        // only missing legacy evidence triggers automatic recovery.
+        if (rawCategoryId === '') return { ...row, rawCategoryId };
         const raw = rawCategoryEvidence(rawCategoryId);
         return raw !== null && Number(raw) === row.xtream_id
             ? { ...row, rawCategoryId: raw }

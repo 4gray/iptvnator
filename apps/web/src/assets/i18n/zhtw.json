@@ -1818,6 +1818,13 @@
         },
         "CATEGORY_MANAGEMENT": {
             "RAW_ID_UNAVAILABLE": "請重新整理來源以驗證原始分類 ID。同步時每個分類都必須有唯一的 ID。",
+            "IMPORT_REVIEW_SCOPE": "將從 {{sources}} 個連結來源匯入 {{sections}} 個區段，其中 {{linkedSections}} 個來自已連結媒體庫的快取。伺服器上的現有選項及個人設定檔的自訂設定均會保留。",
+            "IMPORT_REVIEW_COUNTS": "檢查結果：已驗證 {{verified}} 個現有分類（{{enabled}} 個已啟用），{{unavailable}} 個先前的分類無法使用或已變更，{{unverifiedCurrent}} 個目前的分類尚未驗證。",
+            "IMPORT_REVIEW_DETAIL": "僅匯入已驗證且啟用的獨立分類。在這些區段中，未驗證及新增分類會保持隱藏，直到選取為止。",
+            "IMPORT_CONFIRM_VERIFIED": "匯入已驗證的選項",
+            "IMPORT_EXISTING": "使用現有的分類選項",
+            "IMPORT_RESULT": "已同步 {{imported}} 個區段，略過 {{skipped}} 個。",
+            "IMPORT_FAILED": "無法完成分類匯入。已同步 {{imported}} 個區段。先前儲存的選項已保留；請重新開啟並檢查後再試。",
             "SHARED_SELECTION": "為繼承此來源設定的個人設定檔儲存預設選項。顯示的選項將同步。",
             "PROFILE_SELECTION": "僅為此個人設定檔儲存顯示的選項。其他個人設定檔保持不變。",
             "TITLE": "管理類別",
@@ -2988,6 +2995,7 @@
         }
     },
     "HOSTED_SERVER": {
+        "LOCAL_LIBRARY_SEPARATE": "連線至這部電腦上的伺服器，以管理配對裝置使用的共用來源和個人設定檔。本機媒體庫是獨立的，其變更不會自動同步。",
         "USE_OWN_CONNECTOR": "使用自己的 Cloudflare 連接器",
         "GUIDED_TITLE": "設定 Cloudflare 遠端存取",
         "BROWSER_SETUP_TITLE": "連結 Cloudflare 帳戶",
