@@ -99,6 +99,22 @@ test('catalogue and Favorites header buttons reach page controls and content wit
     await expect(page.locator('[data-focus="nav:home"]')).toBeFocused();
 });
 
+test('Live vertical navigation moves between the first channel and its search field', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    await nav(page, 'TV');
+    const channel = page.locator('.channel').first();
+    const search = page.locator('[data-focus="live-search"]');
+    await expect(channel).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(search).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(channel).toBeFocused();
+    await expect(page.locator('video[src], video source')).toHaveCount(0);
+});
+
 test('Home hero and rows accept vertical remote traversal without leaving the page', async ({
     page,
 }) => {

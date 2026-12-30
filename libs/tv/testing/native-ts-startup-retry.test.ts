@@ -23,6 +23,7 @@ test('native maybe-TS with no picture retires its pipeline and starts exact MSE 
     const url = 'https://fixture.invalid/live/42.ts';
     const state = {
         decoderLoads: 0,
+        mseLivePlayback: true,
         liveNativeStarts: 0,
         paused: false,
         attached: false,
@@ -98,7 +99,7 @@ test('native maybe-TS with no picture retires its pipeline and starts exact MSE 
     };
     Object.assign(dom.window, {
         mpegts: {
-            getFeatureList: () => ({ mseLivePlayback: true }),
+            getFeatureList: () => ({ mseLivePlayback: state.mseLivePlayback }),
             LoggingControl: { enableAll: true },
             Events: { ERROR: 'error' },
             createPlayer: (input: { url: string }) => {
@@ -167,6 +168,7 @@ async function verifyNativeTsScenarios(
         current: () => string;
         state: {
             decoderLoads: number;
+            mseLivePlayback: boolean;
             liveNativeStarts: number;
             paused: boolean;
             attached: boolean;
@@ -272,4 +274,17 @@ async function verifyNativeTsScenarios(
         [url, url, url],
         'late start is fenced by the source revision'
     );
+
+    // MediaSource can exist without live stream IO. A slow native start
+    // still has its ordinary 25-second window when MSE cannot replace it.
+    state.mseLivePlayback = false;
+    const previousFailures = failures.length;
+    void player.play(item, { url }, 0);
+    for (let second = 0; second < 11; second++) t.mock.timers.tick(1000);
+    for (let i = 0; i < 15; i++) await Promise.resolve();
+    assert.equal(current(), url, 'an unavailable fallback must not unload TS');
+    assert.equal(failures.length, previousFailures);
+    state.nativeGood = true;
+    video.dispatchEvent(new dom.window.Event('playing'));
+    assert.equal(player.hasConfirmedPlayback, true);
 }

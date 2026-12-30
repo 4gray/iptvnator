@@ -3,4 +3,4 @@ type: fix
 area: tv
 ---
 
-When a supported native MPEG-TS attempt stalls, the TV can retry that same stream once through its local playback engine and record a concise diagnostic if it still fails.
+If a live MPEG-TS stream stalls on TV, the player can retry the same stream once using a compatible local decoder. Playback errors include a short diagnostic without the stream address.

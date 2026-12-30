@@ -22,12 +22,18 @@ export function HorizontalRail({
         const row = scroller();
         if (!row) return;
         const end = row.scrollWidth - row.clientWidth;
+        const bounds = row.getBoundingClientRect();
+        const first = row.firstElementChild?.getBoundingClientRect();
+        const last = row.lastElementChild?.getBoundingClientRect();
+        // Minimal scrolling leaves the outer padding and card gap offscreen.
+        // Offer a direction only if it can reveal more of an actual item.
         const next = {
             overflow: end > 1,
-            left: row.scrollLeft > 1,
-            // The trailing padding holds the focus ring and the focused card's
-            // scale; scrolling stops there, so it does not count as content.
-            right: row.scrollLeft < end - 24,
+            left: row.scrollLeft > 1 && !!first && first.left < bounds.left - 1,
+            right:
+                row.scrollLeft < end - 1 &&
+                !!last &&
+                last.right > bounds.right + 1,
         };
         setEdges((previous) =>
             previous.overflow === next.overflow &&

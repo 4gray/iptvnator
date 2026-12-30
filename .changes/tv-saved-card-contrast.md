@@ -3,4 +3,4 @@ type: fix
 area: tv
 ---
 
-Favorites and History cards retain their brightness, with cleaner playback status labels.
+Moving the focus in Favorites or History on TV keeps the other cards at full brightness.
