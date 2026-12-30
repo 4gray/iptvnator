@@ -21,7 +21,7 @@ import { extractXtreamCredentialsFromUrl } from './xtream-portal.utils';
  * adds no rules of its own about what a source looks like, with one
  * exception: a line that is exactly "url, login, password".
  */
-export interface ProviderImportListEntry {
+interface ProviderImportListEntry {
     /** Identity of the source, stable across edits of the text around it. */
     key: string;
     candidate: ProviderImportCandidate;
