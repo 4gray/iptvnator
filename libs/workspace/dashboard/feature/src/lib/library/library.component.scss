@@ -1,0 +1,198 @@
+@use '../../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../../ui/styles/focus-ring' as focus-ring;
+
+:host {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    box-sizing: border-box;
+}
+
+.library {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.library__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--app-space-3) var(--app-space-4);
+    padding: var(--app-space-6) var(--app-space-6) var(--app-space-3);
+}
+
+.library__title {
+    margin: 0;
+    font-size: var(--app-text-2xl);
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--app-heading-color);
+}
+
+.library__lead {
+    margin: var(--app-space-1) 0 0;
+    font-size: var(--app-text-sm);
+    color: var(--app-muted-color);
+    font-variant-numeric: tabular-nums;
+}
+
+.library__tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--app-space-2);
+}
+
+.library__kind {
+    @include controls.segmented-control(26px);
+}
+
+.library__trigger {
+    @include controls.ghost-button(sm);
+
+    // Filled only while its menu is open.
+    &[aria-expanded='true'] {
+        background: color-mix(in srgb, var(--app-on-surface) 10%, transparent);
+    }
+}
+
+// Outweighs the icon size the button sets.
+.library__trigger .library__chevron.mat-icon {
+    @include controls.trigger-chevron;
+}
+
+.library__refresh {
+    @include controls.ghost-icon-button(32px);
+}
+
+.library__clear {
+    @include controls.ghost-button(sm);
+}
+
+.library__filters {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: var(--app-space-2) var(--app-space-6);
+    margin: 0 var(--app-space-6) var(--app-space-3);
+    // Leaves room for focus rings and hides the divider below once the menus
+    // wrap to a row of their own.
+    clip-path: inset(-6px);
+}
+
+.library__menus {
+    position: relative;
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset-block: 6px;
+        inset-inline-start: calc(var(--app-space-3) * -1);
+        width: 1px;
+        background: var(--app-line-strong);
+    }
+}
+
+.library__chips,
+.library__menus {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--app-space-1-5);
+    min-width: 0;
+}
+
+.library__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--app-space-1-5);
+    border: 0;
+    border-radius: var(--app-radius-full);
+    padding: var(--app-space-1-5) var(--app-space-3);
+    font: inherit;
+    font-size: var(--app-text-sm);
+    font-weight: 500;
+    color: var(--app-body-color);
+    background: var(--app-widget-bg);
+    cursor: pointer;
+    white-space: nowrap;
+
+    mat-icon {
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+    }
+
+    &:hover {
+        background: var(--app-card-hover-bg);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+
+    &.is-active {
+        background: var(--app-selection-surface);
+        color: var(--app-selection-text-color);
+    }
+}
+
+.library__count {
+    font-size: var(--app-text-xs);
+    font-variant-numeric: tabular-nums;
+    opacity: 0.7;
+}
+
+.library__menu-note {
+    margin-inline-start: auto;
+    padding-inline-start: var(--app-space-3);
+    white-space: nowrap;
+    font-size: var(--app-text-xs);
+    font-variant-numeric: tabular-nums;
+    color: var(--app-muted-color);
+}
+
+.library__grid {
+    flex: 1;
+    min-height: 0;
+    display: block;
+    overflow-y: auto;
+    padding: var(--app-space-2) var(--app-space-6) var(--app-space-6);
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--app-muted-color) 55%, transparent)
+        transparent;
+}
+
+.library__empty {
+    flex: 1;
+}
+
+.library__building {
+    max-width: 520px;
+    margin: var(--app-space-12) auto;
+    padding: 0 var(--app-space-6);
+    text-align: center;
+
+    h2 {
+        margin: 0 0 var(--app-space-2);
+        font-size: var(--app-text-xl);
+        font-weight: 600;
+        color: var(--app-heading-color);
+    }
+
+    p {
+        margin: 0 0 var(--app-space-4);
+        color: var(--app-body-color);
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+.library__hint {
+    margin-top: var(--app-space-4) !important;
+    font-size: var(--app-text-sm);
+    color: var(--app-muted-color) !important;
+}

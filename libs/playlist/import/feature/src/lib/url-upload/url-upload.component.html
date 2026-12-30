@@ -9,8 +9,10 @@
             type="url"
             formControlName="playlistUrl"
             placeholder="https://provider.example/playlist.m3u8"
+            (paste)="onPaste($event)"
         />
     </app-field>
+    <ng-content />
     <div class="xtream-suggestion-slot" aria-live="polite">
         @if (xtreamSuggestion()) {
             <div class="xtream-suggestion" data-test-id="xtream-url-suggestion">
@@ -69,16 +71,16 @@
                     placeholder="VLC/3.0.20 LibVLC/3.0.20"
                 />
             </app-field>
+            @if (!isDesktop) {
+                <p class="url-server-note cors-note">
+                    {{ 'HOME.URL_UPLOAD.CORS_NOTE' | translate }}
+                </p>
+            }
         </div>
     </details>
     @if (!isDesktop) {
-        <details class="app-dialog-disclosure url-server-info">
-            <summary>
-                {{ 'HOME.URL_UPLOAD.SERVER_SUMMARY' | translate }}
-            </summary>
-            <p class="cors-note">
-                {{ 'HOME.URL_UPLOAD.CORS_NOTE' | translate }}
-            </p>
-        </details>
+        <p class="url-server-note">
+            {{ 'HOME.URL_UPLOAD.SERVER_SUMMARY' | translate }}
+        </p>
     }
 </form>

@@ -27,6 +27,8 @@ export interface PortalRailLink {
     path: (string | number)[];
     exact?: boolean;
     section?: PortalRailSection;
+    /** Marked as current although the URL belongs to another page. */
+    active?: boolean;
 }
 
 interface BuildPortalRailLinksOptions {

@@ -2,15 +2,15 @@ import { foldChannelRuleText, foldSearchText } from './search-text-fold.util';
 
 describe('foldSearchText', () => {
     it.each([
-        ['Am\u00e9lie', 'Amelie'],
-        ['Ame\u0301lie', 'Amelie'],
-        ['\u00c9cole', 'Ecole'],
-        ['Qu\u00e9bec', 'Quebec'],
-        ['No\u00ebl', 'Noel'],
-        ['Gar\u00e7on', 'Garcon'],
-        ['D\u00e9j\u00e0 vu', 'Deja vu'],
-        ['\u00dcnl\u00fc \u015eef', 'Unlu Sef'],
-        ['\u0130n\u015faat', 'Insaat'],
+        ['Xélo-01', 'Xelo-01'],
+        ['Xe\u0301lo-01', 'Xelo-01'],
+        ['Épx-02', 'Epx-02'],
+        ['Qéx-03', 'Qex-03'],
+        ['Nöx-04', 'Nox-04'],
+        ['Gçx-05', 'Gcx-05'],
+        ['Délà X6', 'Dela X6'],
+        ['Üxü Ş7', 'Uxu S7'],
+        ['İnş-08', 'Ins-08'],
     ])(
         'matches accented and plain forms in either direction: %s / %s',
         (accented, plain) => {
@@ -24,34 +24,47 @@ describe('foldSearchText', () => {
         }
     );
 
-    it('keeps non-diacritic letters, punctuation and whitespace distinct', () => {
-        expect(foldSearchText('I\u015f\u0131k')).toBe('is\u0131k');
-        expect(foldSearchText('\u0131\u015f\u0131k')).toBe('\u0131s\u0131k');
-        expect(foldSearchText('Stra\u00dfe')).toBe('stra\u00dfe');
-        expect(foldSearchText('A&E  HD')).toBe('a&e  hd');
-        expect(foldSearchText('\u041f\u0435\u0440\u0432\u044b\u0439')).toBe(
-            '\u043f\u0435\u0440\u0432\u044b\u0438'
+    it.each([
+        ['가', '각'],
+        ['시', '신'],
+        ['か', 'が'],
+    ])('does not match %s inside a different syllable %s', (query, other) => {
+        expect(foldSearchText(`Test ${other}`)).not.toContain(
+            foldSearchText(query)
         );
     });
 
+    it('matches canonically equivalent Korean and Japanese syllables', () => {
+        expect(foldSearchText('\u1100\u1161')).toBe(foldSearchText('가'));
+        expect(foldSearchText('か\u3099')).toBe(foldSearchText('が'));
+    });
+
+    it('keeps non-diacritic letters, punctuation and whitespace distinct', () => {
+        expect(foldSearchText('Işık')).toBe('isık');
+        expect(foldSearchText('ışık')).toBe('ısık');
+        expect(foldSearchText('Straße')).toBe('straße');
+        expect(foldSearchText('X&Z  HD')).toBe('x&z  hd');
+        expect(foldSearchText('Тестовый')).toBe('тестовыи');
+    });
+
     it('does not expand saved case-only visibility rules', () => {
-        expect(foldChannelRuleText('Am\u00e9lie')).not.toBe(
-            foldChannelRuleText('Amelie')
+        expect(foldChannelRuleText('Qéx-03')).not.toBe(
+            foldChannelRuleText('Qex-03')
         );
-        expect(foldChannelRuleText('Ame\u0301lie')).toBe(
-            foldChannelRuleText('Am\u00e9lie')
+        expect(foldChannelRuleText('Qe\u0301x-03')).toBe(
+            foldChannelRuleText('Qéx-03')
         );
-        expect(foldChannelRuleText('\u0130n\u015faat')).toBe(
-            foldChannelRuleText('in\u015faat')
+        expect(foldChannelRuleText('İnş-08')).toBe(
+            foldChannelRuleText('inş-08')
         );
     });
 });
 
 describe('foldChannelRuleText', () => {
     it('folds the Turkish dotted capital I onto a plain lower-case i (issue #609)', () => {
-        expect(foldChannelRuleText('İnşaat Kanalı')).toBe('inşaat kanalı');
+        expect(foldChannelRuleText('İnş-08 Test')).toBe('inş-08 test');
         expect(
-            foldChannelRuleText('İnşaat Kanalı').includes(
+            foldChannelRuleText('İnş-08 Test').includes(
                 foldChannelRuleText('inş')
             )
         ).toBe(true);
@@ -59,13 +72,13 @@ describe('foldChannelRuleText', () => {
     });
 
     it.each([
-        ['Ünlü Şef', 'ünlü şef'],
-        ['ÇANAKKALE', 'çanakkale'],
-        ['Первый канал HD', 'первый канал hd'],
-        ['Ёжик', 'ёжик'],
-        ['Йога для всех', 'йога для всех'],
-        ['Ελλάδα Σήμερα', 'ελλάδα σήμερα'],
-        ['Amélie', 'amélie'],
+        ['Üxü Ş7', 'üxü ş7'],
+        ['ÇÖX-02', 'çöx-02'],
+        ['Тестовый ряд HD', 'тестовый ряд hd'],
+        ['Ёкс-04', 'ёкс-04'],
+        ['Йкс Тест', 'йкс тест'],
+        ['Έλεγχος Δείγμα', 'έλεγχος δείγμα'],
+        ['Xélo-01', 'xélo-01'],
         ['Straße', 'straße'],
     ])(
         'keeps precomposed letters of other scripts intact: %s',
@@ -75,12 +88,12 @@ describe('foldChannelRuleText', () => {
     );
 
     it.each([
-        ['Amélie', 'Amélie'],
-        ['İnşaat', 'İnşaat'],
-        ['Ёжик', 'Ёжик'],
-        ['Йога', 'Йога'],
-        ['Ünlü', 'Ünlü'],
-        ['Ά', 'Ά'],
+        ['Xélo-01', 'Xe\u0301lo-01'],
+        ['İnş-08', 'I\u0307nş-08'],
+        ['Ёкс-04', 'Е\u0308кс-04'],
+        ['Йкс-05', 'И\u0306кс-05'],
+        ['Üxü', 'U\u0308xu\u0308'],
+        ['Ά', 'Α\u0301'],
     ])(
         'folds canonically equivalent spellings of %s to one string',
         (precomposed, decomposed) => {
@@ -90,12 +103,9 @@ describe('foldChannelRuleText', () => {
         }
     );
 
-    it('stays accent-sensitive, unlike the diacritic-folding SQL index', () => {
-        // The renderer filters were accent-sensitive before this helper and
-        // stay so: only marks that cannot compose are dropped. Accent-blind
-        // matching is the FTS index's own behaviour, not this fold's.
-        expect(foldChannelRuleText('Amélie')).not.toBe(
-            foldChannelRuleText('Amelie')
+    it('keeps saved channel rules accent-sensitive when search ignores accents', () => {
+        expect(foldChannelRuleText('Xélo-01')).not.toBe(
+            foldChannelRuleText('Xelo-01')
         );
     });
 
