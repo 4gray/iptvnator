@@ -262,6 +262,48 @@ describe('WorkspaceShellRailComponent', () => {
             expect(trigger.textContent?.trim()).toBe('A');
         });
 
+        it('drops the menu below the phone bar and beside the desktop rail', () => {
+            let onChange: () => void = () => undefined;
+            const query = {
+                matches: true,
+                addEventListener: jest.fn((_type: string, run: () => void) => {
+                    onChange = run;
+                }),
+                removeEventListener: jest.fn(),
+            };
+            const original = window.matchMedia;
+            window.matchMedia = jest.fn(
+                () => query as unknown as MediaQueryList
+            );
+            try {
+                available.set(true);
+                const rail = TestBed.createComponent(
+                    WorkspaceShellRailComponent
+                );
+                rail.detectChanges();
+                const menu = () =>
+                    rail.debugElement
+                        .query(By.directive(MatMenuTrigger))
+                        .injector.get(MatMenuTrigger).menu as MatMenu;
+                expect(menu().yPosition).toBe('below');
+                expect(menu().overlapTrigger).toBe(false);
+
+                query.matches = false;
+                onChange();
+                rail.detectChanges();
+                expect(menu().yPosition).toBe('above');
+                expect(menu().overlapTrigger).toBe(true);
+
+                rail.destroy();
+                expect(query.removeEventListener).toHaveBeenCalledWith(
+                    'change',
+                    onChange
+                );
+            } finally {
+                window.matchMedia = original;
+            }
+        });
+
         it('lists the other profiles and Manage profiles', () => {
             available.set(true);
             fixture.detectChanges();
