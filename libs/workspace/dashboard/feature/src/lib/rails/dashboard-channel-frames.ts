@@ -70,7 +70,7 @@ export function injectDashboardChannelFrames(): (
     const translate = inject(TranslateService);
     return (item) => {
         if (item.type !== 'live') return null;
-        if (settings.channelFrameCovers?.() === false) return null;
+        if (settings.channelFramesLab?.() !== true) return null;
         const frame = frames.frameFor(item.playlist_id, item.title);
         if (!frame) return null;
         const locale = translate.currentLang || translate.defaultLang || 'en';

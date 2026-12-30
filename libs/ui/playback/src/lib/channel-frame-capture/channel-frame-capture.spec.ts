@@ -84,7 +84,7 @@ describe('startChannelFrameCapture', () => {
                 { provide: ChannelFramesService, useValue: frames },
                 {
                     provide: SettingsStore,
-                    useValue: { channelFrameCovers: enabled },
+                    useValue: { channelFramesLab: enabled },
                 },
                 { provide: ParentalLockService, useValue: { unlocked } },
             ],

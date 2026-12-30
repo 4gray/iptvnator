@@ -82,7 +82,6 @@ export const DEFAULT_SETTINGS = {
     coverSize: 'medium',
     showCoverTitles: true,
     groupMovieVersions: false,
-    channelFrameCovers: true,
     collectionScope: 'switch',
     epgViewMode: 'timeline',
     epgOffsetMinutes: 0,

@@ -47,7 +47,7 @@ describe('injectDashboardChannelFrames', () => {
             providers: [
                 {
                     provide: SettingsStore,
-                    useValue: { channelFrameCovers: enabled },
+                    useValue: { channelFramesLab: enabled },
                 },
                 { provide: ChannelFramesService, useValue: { frameFor } },
                 {

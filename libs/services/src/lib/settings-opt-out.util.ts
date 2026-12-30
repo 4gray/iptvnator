@@ -15,7 +15,6 @@ const DEFAULT_ON_SETTINGS = [
     'embeddedMpvAutoReconnect',
     'seriesAutoplay',
     'showCoverTitles',
-    'channelFrameCovers',
     'checkForUpdatesOnStartup',
 ] as const satisfies readonly (keyof Settings)[];
 

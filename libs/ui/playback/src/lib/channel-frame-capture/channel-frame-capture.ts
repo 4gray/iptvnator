@@ -93,7 +93,7 @@ export function startChannelFrameCapture(options: {
     const parentalUnlocked = () =>
         injector.get(ParentalLockService, null)?.unlocked?.() === true;
     const enabled = () =>
-        settings.channelFrameCovers?.() !== false && !parentalUnlocked();
+        settings.channelFramesLab?.() === true && !parentalUnlocked();
 
     const flush = (finished: CaptureState | null) => {
         if (!finished || finished.done || !finished.best) return;

@@ -40,6 +40,8 @@ export interface LabsSettings {
     stalkerCatalog: boolean;
     /** Xtream catch-up in the browser and self-hosted web version. */
     webCatchUp: boolean;
+    /** Channel frames: covers kept from live channels while watched. */
+    channelFrames: boolean;
 }
 
 /** Ids of the labs: the boolean keys of the stored shape. */
@@ -343,6 +345,20 @@ const WEB_CATCHUP_LAB: LabDefinition = {
     runtime: 'web',
 };
 
+/**
+ * Covers from watched channels: once a day the player keeps one good frame
+ * of a live channel being watched (local only, never synced) and the
+ * Dashboard shows it instead of the bare logo.
+ */
+const CHANNEL_FRAMES_LAB: LabDefinition = {
+    id: 'channelFrames',
+    icon: 'wallpaper',
+    titleKey: 'SETTINGS.CHANNEL_FRAME_COVERS',
+    descriptionKey: 'SETTINGS.CHANNEL_FRAME_COVERS_DESCRIPTION',
+    requirements: [],
+    searchKeywords: ['frame', 'cover', 'screenshot', 'dashboard', 'live'],
+};
+
 /** Every lab, in the order the Labs page lists them. */
 export const LAB_DEFINITIONS: readonly LabDefinition[] = [
     EXPLORE_LAB,
@@ -351,6 +367,7 @@ export const LAB_DEFINITIONS: readonly LabDefinition[] = [
     LIBRARY_LAB,
     STALKER_CATALOG_LAB,
     WEB_CATCHUP_LAB,
+    CHANNEL_FRAMES_LAB,
 ];
 
 /** The labs this runtime offers: web-only labs are left out on the desktop. */
