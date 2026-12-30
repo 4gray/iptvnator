@@ -304,7 +304,12 @@
     .player-shell__screen:has(.web-player-android-actions)
     > .player-shell__header--overlay
     .player-shell__heading {
-    padding-right: min(50%, 372px);
+    --launcher-width: 360px;
+
+    max-width: max(
+        50%,
+        calc(100% - var(--launcher-width) - var(--app-space-3))
+    );
 }
 
 // The settings panel opens over the right edge: the header ends where the
@@ -347,12 +352,12 @@
         right: 200px;
     }
 
-    // Its label is hidden here: a 44px icon and a gap.
+    // Its label is hidden here, only the 44px icon is left.
     ::ng-deep
         .player-shell__screen:has(.web-player-android-actions)
         > .player-shell__header--overlay
         .player-shell__heading {
-        padding-right: 56px;
+        --launcher-width: 44px;
     }
 }
 
