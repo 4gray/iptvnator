@@ -103,7 +103,8 @@ export function useArtworkPresentation(tv: TvModel, feature: HomeFeature) {
                   poster:
                       metadata.item.metadata && metadata.item.poster
                           ? metadata.item.poster
-                          : homeArtwork(metadata.item) || metadata.item.poster,
+                          : (homeArtwork(metadata.item) ??
+                            metadata.item.poster),
               }
             : metadata.item;
     // Lookup-only artwork belongs to the presentation. Actions can persist
