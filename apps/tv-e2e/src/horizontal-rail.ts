@@ -73,7 +73,16 @@ export async function checkHorizontalRail(
     await expect
         .poll(() => row.evaluate((element) => element.scrollLeft))
         .toBeGreaterThan(0);
-    await items.first().focus();
+    // Returning with the remote may leave the leading padding offscreen.
+    // The pointer arrow must not cover an already visible first item.
+    const index = await items.evaluateAll((buttons) =>
+        buttons.findIndex((button) => button === document.activeElement)
+    );
+    expect(index).toBeGreaterThan(0);
+    for (let step = 0; step < index; step++)
+        await page.keyboard.press('ArrowLeft');
+    await expect(items.first()).toBeFocused();
+    await expect(left).toBeDisabled();
     await page.keyboard.press('ArrowUp');
     await expect(items.first()).not.toBeFocused();
 }

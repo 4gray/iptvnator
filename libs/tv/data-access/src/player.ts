@@ -98,8 +98,8 @@ export class NativePlayer extends NativePlayerTransport {
         this.handlers = {
             playing: () => {
                 if (
+                    !this.ownsPlayback() ||
                     !this.item ||
-                    this.activePlayIntent === undefined ||
                     !nativeSourcePlaying(this.video)
                 )
                     return;
@@ -143,31 +143,7 @@ export class NativePlayer extends NativePlayerTransport {
                 this.persist();
                 this.changed();
             },
-            error: () => {
-                if (!this.item || this.activePlayIntent === undefined) return;
-                const media = this.video.error;
-                if (
-                    (media?.code === 3 || media?.code === 4) &&
-                    this.retryTsPipeline()
-                )
-                    return;
-                if (
-                    ((!media && !this.confirmed) ||
-                        media?.code === 3 ||
-                        media?.code === 4) &&
-                    this.retryLiveFormat()
-                )
-                    return;
-                this.cancelPendingStart();
-                this.formats.finish();
-                tvLog().error(
-                    'player',
-                    `Playback error${media ? ` ${media.code}` : ''}`
-                );
-                this.failure(
-                    'This stream could not be played. Check codec, network and provider media headers. The API backend does not relay video.'
-                );
-            },
+            error: () => this.handleNativeError(),
             timeupdate: () => {
                 this.positionRestore.tryRestore(true);
                 this.recoverResumeAudio();
@@ -175,7 +151,8 @@ export class NativePlayer extends NativePlayerTransport {
             },
         };
         this.sourceSession = new NativeSourceSession(video, {
-            nativeError: this.handlers.error,
+            nativeError: () => this.handleNativeError(true),
+            ownsPlayback: () => this.ownsPlayback(),
             retryAlternative: () => this.retryLiveFormat(),
             failure: (message) => {
                 this.cancelPendingStart();
@@ -191,6 +168,37 @@ export class NativePlayer extends NativePlayerTransport {
         document.addEventListener('visibilitychange', this.visibility);
         window.addEventListener('pagehide', this.visibility);
         this.timer = setInterval(() => this.persist(), 10000);
+    }
+    private ownsPlayback() {
+        return !!this.item && this.activePlayIntent === this.playIntent;
+    }
+    protected handleNativeError(sourceRejected = false) {
+        // Native teardown can emit a late error while local MSE attaches.
+        if (this.sourceSession.pendingTsAttach || !this.ownsPlayback()) return;
+        const media = this.video.error;
+        if (this.retryNativeError(media)) return;
+        if (this.formats.switching && !media && !sourceRejected) return;
+        this.cancelPendingStart();
+        tvLog().error(
+            'player',
+            `Playback error${media ? ` ${media.code}` : ''}`
+        );
+        this.failure(
+            'This stream could not be played. Check codec, network and provider media headers. The API backend does not relay video.'
+        );
+    }
+    private retryNativeError(media: MediaError | null) {
+        if (
+            (media?.code === 2 || media?.code === 3 || media?.code === 4) &&
+            this.retryTsPipeline()
+        )
+            return true;
+        return (
+            ((!media && !this.confirmed) ||
+                media?.code === 3 ||
+                media?.code === 4) &&
+            this.retryLiveFormat()
+        );
     }
     private visibility = () => {
         this.persist();
@@ -222,13 +230,15 @@ export class NativePlayer extends NativePlayerTransport {
             this.positionRestore.start(resume);
         this.confirmed = false;
         const intent = this.playIntent;
+        this.activePlayIntent = intent;
         const loaded = this.sourceSession.load(
             playback.url,
             item.kind === 'live'
         );
         if (
             (typeof loaded === 'boolean' ? loaded : await loaded) &&
-            intent === this.playIntent
+            intent === this.playIntent &&
+            intent === this.activePlayIntent
         )
             await this.requestNativePlay(generation, false);
         this.changed();
@@ -272,6 +282,7 @@ export class NativePlayer extends NativePlayerTransport {
         // Checkpoint confirmation survives a pause. Audio recovery must wait
         // for the new playing event, even if a queued timeupdate arrives first.
         if (
+            this.ownsPlayback() &&
             this.activePlayIntent !== undefined &&
             this.confirmedPlayIntent === this.activePlayIntent &&
             this.item?.kind !== 'live' &&
@@ -299,9 +310,14 @@ export class NativePlayer extends NativePlayerTransport {
         // A running video need not emit a second playing event for MediaPlay.
         if (this.hasConfirmedPlayback) return;
         if (
-            this.sourceSession.resumePending(() => {
-                void this.requestNativePlay(this.generation, true);
-            })
+            this.sourceSession.resumePending(
+                () => {
+                    void this.requestNativePlay(this.generation, true);
+                },
+                () => {
+                    this.activePlayIntent = this.playIntent;
+                }
+            )
         )
             return;
         if (this.item && this.item.kind !== 'live')
@@ -315,6 +331,7 @@ export class NativePlayer extends NativePlayerTransport {
         this.resumeAudio.cancel();
         this.playIntent++;
         this.activePlayIntent = undefined;
+        this.formats.finish();
         this.sourceSession.cancelPendingAttach();
         this.cancelStallWatch();
     }

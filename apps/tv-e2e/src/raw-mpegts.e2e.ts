@@ -118,3 +118,45 @@ test('native HLS failure falls back to the exact advertised raw TS asset', async
     expect(ts).toEqual([hls[0].replace(/\.m3u8(?=\?|$)/, '.ts')]);
     expect(engineLoads).toBe(1);
 });
+
+test('raw TS HTTP refusal logs only the actual engine category and HTTP status', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    await page.route(/\/live\/[^/]+\/[^/]+\/[^/?]+\.m3u8(?:\?|$)/, (route) =>
+        route.fulfill({
+            status: 400,
+            headers: { 'Access-Control-Allow-Origin': '*' },
+        })
+    );
+    await page.route(/\/live\/[^/]+\/[^/]+\/[^/?]+\.ts(?:\?|$)/, (route) =>
+        route.fulfill({
+            status: 403,
+            body: 'synthetic-private-marker',
+            headers: { 'Access-Control-Allow-Origin': '*' },
+        })
+    );
+    await nav(page, 'TV', true);
+    const video = page.locator('video');
+    await video.evaluate((el: HTMLVideoElement) => {
+        el.muted = true;
+    });
+    await page.locator('.channel').first().click();
+    await expect
+        .poll(
+            () =>
+                page.evaluate(() => {
+                    const serialized =
+                        localStorage.getItem('iptvnator.tv.log') || '';
+                    return {
+                        found: serialized.includes(
+                            'MPEG-TS engine error (NetworkError/HttpStatusCodeInvalid, HTTP 403)'
+                        ),
+                        marker: serialized.includes('synthetic-private-marker'),
+                    };
+                }),
+            { timeout: 15000 }
+        )
+        .toEqual({ found: true, marker: false });
+});

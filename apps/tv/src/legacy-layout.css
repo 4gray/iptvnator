@@ -159,13 +159,3 @@
     border-radius: var(--tv-control-radius);
     box-shadow: 0 0 0 12px var(--tv-focus-bg);
 }
-.tv-legacy-focus .rail.tv-focus-within > .poster-card:not(:focus),
-.tv-legacy-focus .rail.tv-focus-within > .channel-card:not(:focus),
-.tv-legacy-focus .rail.tv-focus-within > .person-chip:not(:focus),
-.tv-legacy-focus .people-list.tv-focus-within .person-chip:not(:focus),
-.tv-legacy-focus .station-grid.tv-focus-within .channel-card:not(:focus),
-.tv-legacy-focus .rail.tv-focus-within > .resume-entry:not(.tv-focus-within),
-.tv-legacy-focus .episode-rail.tv-focus-within > .episode:not(:focus),
-.tv-legacy-focus .poster-grid.tv-focus-within .poster-card:not(:focus) {
-    opacity: var(--tv-unfocused-opacity);
-}

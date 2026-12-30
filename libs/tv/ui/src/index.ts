@@ -1,6 +1,7 @@
 export * from './components';
 export { Backdrop } from './backdrop';
 export * from './focus';
+export { revealInScroller } from './focus-scroll';
 export * from './ime-guard';
 export * from './platform';
 export { TvIcon } from './icon';

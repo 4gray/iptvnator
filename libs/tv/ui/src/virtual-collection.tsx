@@ -1,6 +1,7 @@
 import { cloneElement, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { measureVirtualGrid, type VirtualLayout } from './virtual-grid-metrics';
+import { focusInView } from './focus-scroll';
 
 const windowRow = (index: number, columns: number) =>
     Math.max(0, Math.floor(index / columns) - 2);
@@ -250,8 +251,7 @@ export function VirtualCollection<T extends { id: string }>({
                       `[data-virtual-index="${index}"]`
                   );
         if (target) {
-            target.focus({ preventScroll: true });
-            target.scrollIntoView({ block: 'nearest' });
+            focusInView(target);
             focusAfterRender.current = undefined;
         }
         update.current?.();
@@ -283,8 +283,7 @@ export function VirtualCollection<T extends { id: string }>({
                     if (destination) {
                         event.preventDefault();
                         event.stopPropagation();
-                        destination.focus();
-                        destination.scrollIntoView({ block: 'nearest' });
+                        focusInView(destination);
                     }
                 }
                 if ((down || up) && entryIndex) {
@@ -299,8 +298,7 @@ export function VirtualCollection<T extends { id: string }>({
                                 `[data-virtual-index="${next}"]`
                             );
                         if (destination) {
-                            destination.focus();
-                            destination.scrollIntoView({ block: 'nearest' });
+                            focusInView(destination);
                         } else {
                             focusAfterRender.current = next;
                             setWindow((w) => ({

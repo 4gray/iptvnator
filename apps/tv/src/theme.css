@@ -1785,7 +1785,6 @@ main.catalogue-page {
     --tv-catalogue-gutter: 12px;
     --tv-card-gap: 24px;
     --tv-control-height: 56px;
-    --tv-unfocused-opacity: 0.85;
     padding: 24px var(--tv-catalogue-gutter) 12px;
 }
 .catalogue-page .page-header {
