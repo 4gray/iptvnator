@@ -742,6 +742,24 @@ describe('WorkspaceShellHeaderComponent', () => {
             expect(inlineLock()).not.toBeNull();
         });
 
+        it('names the unlocked state on the lock and stays quiet while locked', () => {
+            expect(inlineLock()?.dataset['state']).toBe('unlocked');
+            expect(inlineLock()?.getAttribute('aria-label')).toBe(
+                'PARENTAL_LOCK.HEADER_UNLOCKED. PARENTAL_LOCK.HEADER_LOCK'
+            );
+
+            fixture.componentRef.setInput('parentalLockState', 'locked');
+            fixture.detectChanges();
+
+            expect(inlineLock()?.dataset['state']).toBe('locked');
+            expect(inlineLock()?.getAttribute('aria-label')).toBe(
+                'PARENTAL_LOCK.HEADER_UNLOCK'
+            );
+            expect(inlineLock()?.textContent).not.toContain(
+                'PARENTAL_LOCK.HEADER_UNLOCKED'
+            );
+        });
+
         it('never opens a menu for a single action', () => {
             setOverflowCount(1);
 

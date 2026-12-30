@@ -2,7 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
-import { CategoryPicker } from '@iptvnator/tv/feature';
+import {
+    CategoryPicker,
+    useLiveBrowse,
+    type TvModel,
+} from '@iptvnator/tv/feature';
 import type { ProviderClient } from '@iptvnator/tv/util';
 import { browser } from './dom';
 import { settle } from './catalog-fixtures';
@@ -127,6 +131,99 @@ test('browse dropdown exposes Manage categories, unfiltered exact rows and expli
             await new Promise<void>((resolve) => setTimeout(resolve, 0));
     });
 });
+test('empty Xtream inventories protect shared defaults until Refresh returns usable categories', async (t) => {
+    browser(t);
+    const oldRaf = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = () => 1;
+    t.after(() => {
+        globalThis.requestAnimationFrame = oldRaf;
+    });
+    const { selection, saved } = fixture('shared');
+    let rows: { id: string; name: string }[] = [];
+    const client = {
+        catalogCategories: async () => rows,
+    } as unknown as ProviderClient;
+    const root = document.createElement('div');
+    document.body.append(root);
+    const button = (key: string) => {
+        const control = document.querySelector<HTMLButtonElement>(
+            '[data-focus="' + key + '"]'
+        );
+        assert.ok(control, key);
+        return control;
+    };
+    const click = async (key: string) => {
+        await act(() => button(key).click());
+        await act(async () => {
+            for (let i = 0; i < 4; i++) await settle();
+        });
+    };
+    const assertReadOnly = async () => {
+        for (const action of ['default', 'none', 'all']) {
+            const key = 'categories:' + action;
+            assert.equal(button(key).disabled, true, key);
+            await click(key);
+        }
+        assert.equal(button('categories:save').disabled, true);
+        await click('categories:save');
+        assert.deepEqual(saved, []);
+        assert.equal(button('categories:refresh').disabled, false);
+    };
+    await act(() =>
+        render(
+            h(CategoryPicker, { selection, client, m3u: false, kind: 'live' }),
+            root
+        )
+    );
+    await click('live-manage-categories');
+    await assertReadOnly();
+    rows = [{ id: '', name: 'Missing ID' }];
+    await click('categories:refresh');
+    await assertReadOnly();
+    rows = [{ id: '2', name: 'Group two' }];
+    await click('categories:refresh');
+    assert.equal(button('categories:default').disabled, false);
+    assert.equal(
+        button('category-selection:2').getAttribute('aria-pressed'),
+        'false'
+    );
+    await click('category-selection:2');
+    await click('categories:save');
+    assert.deepEqual(saved, [
+        ['live', [{ categoryId: '2', enabled: true }], undefined],
+    ]);
+    await act(() => render(null, root));
+});
+
+test('Live rail drops cached groups when Deselect all returns an empty catalogue', async (t) => {
+    browser(t);
+    const root = document.createElement('div');
+    const { selection } = fixture('shared');
+    let ids: string[] = [];
+    function Rail({ cleared }: { cleared: boolean }) {
+        const fence = cleared ? 'pref-2' : 'pref-1';
+        const live = { fence, allows: () => !cleared };
+        const categories = cleared ? [] : [{ id: '1', name: 'Group one' }];
+        const browse = useLiveBrowse({
+            data: { activeId: 'source' },
+            route: { view: 'live', kind: 'live', category: '' },
+            catalog: { items: [], categories },
+            categorySelection: {
+                ...selection,
+                key: fence,
+                projections: { live },
+            },
+        } as unknown as TvModel);
+        ids = browse.categories.map((row) => row.categoryId);
+        return null;
+    }
+    await act(() => render(h(Rail, { cleared: false }), root));
+    assert.deepEqual(ids, ['', '1']);
+    await act(() => render(h(Rail, { cleared: true }), root));
+    assert.deepEqual(ids, [''], 'only All channels remains');
+    await act(() => render(null, root));
+});
+
 test('Live categories rail management preserves named profile overrides; closing a draft is not a write', async (t) => {
     browser(t);
     const oldRaf = globalThis.requestAnimationFrame;

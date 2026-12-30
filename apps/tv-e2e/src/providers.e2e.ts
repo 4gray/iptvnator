@@ -39,10 +39,27 @@ test('Xtream: source, live preview/fullscreen, movie, episode, favorites and rel
     const id = await first.getAttribute('data-focus');
     await first.focus();
     await expect(page.locator('video[src], video source')).toHaveCount(0);
+    // Chromium can reject HLS and switch to the advertised TS fallback
+    // before Playwright polls. Check the first actual native source instead.
+    const video = page.locator('video');
+    await video.evaluate((element: HTMLVideoElement) => {
+        const observer = new MutationObserver(() => {
+            const source =
+                element.getAttribute('src') ||
+                element.querySelector('source')?.src;
+            if (!source) return;
+            observer.disconnect();
+            element.dataset.firstLivePath = new URL(source).pathname;
+        });
+        observer.observe(element, {
+            attributeFilter: ['src'],
+            childList: true,
+        });
+    });
     await first.click();
     await expect(page.locator('.native-player.preview')).toBeVisible();
-    await expect(page.locator('video[src], video source')).toHaveAttribute(
-        'src',
+    await expect(video).toHaveAttribute(
+        'data-first-live-path',
         /\/live\/.+\.m3u8$/
     );
     await first.click();

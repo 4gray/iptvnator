@@ -89,10 +89,7 @@ export function Detail({
         (e) => (e.season ?? 1) === currentSeason
     );
     const action = primary;
-    const saved = tv.isFavorite(item);
     const position = tv.data.positions[item.id];
-    // Rare actions live in ⋯: the title itself, or a series' next episode.
-    const options = item.kind === 'series' ? action?.item : item;
     return (
         <>
             <section class="detail-hero">
@@ -107,7 +104,7 @@ export function Detail({
                         </div>
                     ) : null}
                     <DetailActions tv={tv} item={item} action={primary} />
-                    {tv.opening ? <p role="status">Opening video�</p> : null}
+                    {tv.opening ? <p role="status">Opening video...</p> : null}
                     <MetadataChips item={item} />
                     <TvDescription
                         key={item.id}
@@ -256,7 +253,7 @@ function DetailActions({
 
 function seriesPlayLabel(action: NonNullable<ReturnType<typeof seriesAction>>) {
     return action.kind === 'caught-up'
-        ? 'Caught up � Watch again'
+        ? 'Caught up · Watch again'
         : action.kind === 'start'
           ? 'Start'
           : action.kind === 'resume'

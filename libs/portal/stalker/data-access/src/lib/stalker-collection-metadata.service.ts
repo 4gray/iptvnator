@@ -20,7 +20,7 @@ import {
     resolveStalkerArtwork,
     stalkerArtworkCandidates,
     stalkerCoverMatch,
-} from './stalker-artwork.utils';
+} from '@iptvnator/portal/stalker/client';
 
 type StalkerReference = NonNullable<
     ReturnType<typeof stalkerFavoriteReference>

@@ -3016,7 +3016,8 @@
         "LOCKED_CATEGORIES_ROW": "Заблакіравана: {{count}}",
         "UNLOCK_TO_SHOW": "Увядзіце PIN, каб паказаць",
         "HEADER_LOCK": "Заблакіраваць зараз (бацькоўскі кантроль)",
-        "HEADER_UNLOCK": "Увядзіце бацькоўскі PIN"
+        "HEADER_UNLOCK": "Увядзіце бацькоўскі PIN",
+        "HEADER_UNLOCKED": "Разблакіравана"
     },
     "EXTERNAL_PLAYER": {
         "OPENING_IN": "Адкрыццё ў {{player}}…",

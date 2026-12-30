@@ -31,7 +31,7 @@ import {
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
 import { searchStalkerCatalogPage } from './stalker-local-search';
 import type { StalkerSearchContentType } from './stalker-search-page';
-import type { StalkerMappedEpisode } from './stalker-series.adapters';
+import type { StalkerMappedEpisode } from '@iptvnator/portal/stalker/client';
 import { StalkerSessionService } from './stalker-session.service';
 import {
     createStalkerInfo,

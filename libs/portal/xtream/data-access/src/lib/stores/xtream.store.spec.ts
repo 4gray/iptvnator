@@ -24,7 +24,7 @@ import { XtreamApiService } from '../services/xtream-api.service';
 import {
     resolveXtreamVodPlaybackSource,
     type XtreamVodPlaybackItem,
-} from '../services/xtream-vod-playback-source';
+} from '@iptvnator/portal/xtream/client/vod';
 import { XtreamUrlService } from '../services/xtream-url.service';
 import { XtreamXmltvFallbackService } from '../services/xtream-xmltv-fallback.service';
 import { XtreamStore } from './xtream.store';

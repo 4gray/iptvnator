@@ -1,6 +1,6 @@
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { StalkerItvChannel } from './models';
-import { StalkerPagedCatalog } from './stalker-paged-client';
+import { StalkerPagedCatalog } from '@iptvnator/portal/stalker/client';
 import {
     executeStalkerRequest,
     StalkerRequestDeps,
