@@ -179,7 +179,8 @@
             "plugin": "@nx/playwright/plugin",
             "options": {
                 "targetName": "e2e",
-                "waitForWebServer": false
+                "waitForWebServer": false,
+                "installBrowsers": false
             }
         },
         {

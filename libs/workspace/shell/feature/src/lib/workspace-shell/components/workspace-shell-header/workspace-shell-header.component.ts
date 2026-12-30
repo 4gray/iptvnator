@@ -115,6 +115,8 @@ export class WorkspaceShellHeaderComponent {
      * isSettingsRoute computed.
      */
     readonly isSettingsRoute = input(false);
+    /** The switcher then names the Library instead of a source. */
+    readonly isLibraryRoute = input(false);
     /**
      * Parental lock indicator: `off` hides the button, `locked` offers the
      * PIN prompt, `unlocked` offers "Lock now".

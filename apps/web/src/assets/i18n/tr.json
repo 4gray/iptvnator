@@ -1096,7 +1096,10 @@
                 "SPORTS_CHANNELS_HINT": "Kanallar rehbere rehber kimliğiyle bağlanır, böylece bir maçtan izlemeye başlayabilirsiniz. Stalker kanalları henüz eşleştirilmiyor.",
                 "STALKER_CATALOG_RUNTIME_HINT": "Kopya, masaüstü uygulamasının veritabanında saklanır.",
                 "STALKER_SOURCE": "Bir Stalker kaynağı",
-                "STALKER_SOURCE_HINT": "Bir Stalker portalı ekleyin, ardından başlığındaki eşitleme düğmesiyle kopyalamayı başlatın."
+                "STALKER_SOURCE_HINT": "Bir Stalker portalı ekleyin, ardından başlığındaki eşitleme düğmesiyle kopyalamayı başlatın.",
+                "LIBRARY_RUNTIME_HINT": "Kitaplık, masaüstü uygulamasının kaydettiği katalogları okur.",
+                "LIBRARY_SOURCE": "Xtream veya Stalker kaynağı",
+                "LIBRARY_SOURCE_HINT": "Bir Xtream kaynağı ekleyin ve filmlerini ve dizilerini yüklemesine izin verin. Bir Stalker kaynağı, kataloğu yerel olarak kaydedildiğinde katılır (yerel Stalker katalogları deneyi). M3U kaynakları henüz Kitaplığa dahil değil."
             },
             "SPORTS": "Spor",
             "SPORTS_DESCRIPTION": "TV rehberinizde bulunan maçlar, kanallar arasında gruplanmış olarak: hangisi canlı, hangisi tekrar ve nereden izleyebilirsiniz. Yalnızca rehberle çalışır, spor servisi gerekmez.",
@@ -1107,7 +1110,10 @@
             "STALKER_CATALOG": "Stalker kataloglarının yerel kopyası",
             "STALKER_CATALOG_DESCRIPTION": "Stalker kaynaklarına bir eşitleme düğmesi ekler. Bir kaynağın filmlerini ve dizilerini bu cihaza, portalı aşırı yüklememek için yavaşça ve sayfa sayfa kaydedebilir. Kopya tamamlandığında film ve dizi listeleri ile arama kopyadan okunur.",
             "SHOW_DETAILS": "Ayrıntıları göster",
-            "HIDE_DETAILS": "Ayrıntıları gizle"
+            "HIDE_DETAILS": "Ayrıntıları gizle",
+            "LIBRARY": "Kitaplık",
+            "LIBRARY_DESCRIPTION": "Tüm Xtream kaynaklarınızdaki ve kataloğu kaydedilmiş Stalker kaynaklarındaki filmler ve diziler tek katalogda. Her başlık için bir kart, dil, tür, yıl ve kalite filtreleri ve başlığı içeren kaynaklar. Uygulama veritabanında disk alanı kaplayan bir dizin oluşturur.",
+            "OPEN_LIBRARY": "Kitaplığı aç"
         },
         "EXPLORE": {
             "TITLE": "Keşfet",
@@ -3738,5 +3744,48 @@
         "LOAD_FAILED": "Kanallar yüklenemedi",
         "LOAD_FAILED_HINT": "Bağlantıyı kontrol edip yeniden deneyin.",
         "SAVE_FAILED": "Değişiklik kaydedilemedi"
+    },
+    "LIBRARY": {
+        "LEAD": "Tüm Xtream kaynaklarınızdaki ve kataloğu kaydedilmiş Stalker kaynaklarındaki filmler ve diziler, her başlık için bir kart.",
+        "SUMMARY": "Başlıklar: {{titles}} · Kopyalar: {{copies}} · Kaynaklar: {{sources}}",
+        "UPDATING": "kaynaklardaki değişiklikler denetleniyor",
+        "KIND": "Filmler veya diziler",
+        "MOVIES": "Filmler",
+        "SERIES": "Diziler",
+        "SORT": {
+            "new": "Son eklenenler",
+            "title": "Başlık A-Z",
+            "year": "En yeni yapımlar",
+            "rating": "En yüksek puanlılar"
+        },
+        "SOURCES": "Kaynaklar: {{on}} / {{all}}",
+        "SOURCE_EXPIRED": "Hesabın süresi doldu",
+        "REFRESH": "Kaynaklardaki değişiklikleri denetle",
+        "LANGUAGE": "Dil",
+        "ALL_LANGUAGES": "Tüm diller",
+        "MORE_LANGUAGES": "Daha fazla",
+        "NOT_STATED": "Dil belirtilmemiş",
+        "YEAR": "Yıl",
+        "ANY_YEAR": "Herhangi bir yıl",
+        "YEAR_FROM": "{{year}} ve sonrası",
+        "YEAR_UNTIL": "{{year}} ve öncesi",
+        "QUALITY": "Kalite",
+        "ANY_QUALITY": "Herhangi bir kalite",
+        "CLEAR_FILTERS": "Filtreleri temizle",
+        "EMPTY": "Eşleşen yok",
+        "EMPTY_DESCRIPTION": "Seçilen kaynaklarda bu filtrelere uyan başlık yok.",
+        "UNAVAILABLE": "Kitaplık için masaüstü uygulaması gerekir",
+        "NO_SOURCES": "Henüz kataloğu kaydedilmiş kaynak yok",
+        "BUILDING": "Kitaplığınız oluşturuluyor",
+        "BUILDING_PROGRESS": "Okunan kaynaklar: {{done}} / {{all}} · Şimdiye kadar başlık: {{items}}",
+        "BUILDING_HINT": "Bu bir kez olur. Sonra yalnızca değişen kaynaklar okunur.",
+        "CARD_SOURCES": "{{count}} kaynak",
+        "COPIES_LEAD": "Birkaç kaynağınızda bu başlık var. Açılacak kopyayı seçin.",
+        "COPIES_CHECK_HINT": "Her kopyanın erişilebilir olup olmadığını ve kalitesini denetleyin",
+        "COPIES_CHECK_HINT_SERIES": "Her kopyanın ilk bölümünün erişilebilir olup olmadığını denetleyin",
+        "COPIES_CHECKED": "Kullanılabilir: {{available}} / {{all}}",
+        "COPY_NOT_CHECKED": "Denetlenemedi",
+        "SUBTITLES": "Altyazı: {{language}}",
+        "SWITCHER_NOTE": "Tüm kaynaklar birlikte"
     }
 }
