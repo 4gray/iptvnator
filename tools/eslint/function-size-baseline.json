@@ -411,19 +411,9 @@
             "Function 'createUnifiedLiveSelection'": [239]
         }
     },
-    "libs/portal/stalker/data-access/src/lib/stalker-auth.api.ts": {
-        "complexity": {
-            "Async method 'resolveProfile'": [23]
-        }
-    },
     "libs/portal/stalker/data-access/src/lib/stalker-collection-metadata.service.ts": {
         "complexity": {
             "Method 'historyItem'": [22]
-        }
-    },
-    "libs/portal/stalker/data-access/src/lib/stalker-episode-command.ts": {
-        "complexity": {
-            "Async function 'resolveStalkerEpisodeCommand'": [24]
         }
     },
     "libs/portal/stalker/data-access/src/lib/stalker-favorite-playback.service.ts": {

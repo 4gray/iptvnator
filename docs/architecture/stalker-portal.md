@@ -27,6 +27,14 @@ Stalker support covers:
 - External player playback (shared Xtream player infrastructure)
 - Remote control for live ITV navigation
 
+The `portal-stalker-client` Nx project exposes framework-free authentication,
+discovery, catalog paging, artwork and playback helpers through
+`@iptvnator/portal/stalker/client`. Both TV and the Angular data-access
+library consume that API. The Angular entry point re-exports discovery,
+error and series helpers through `@iptvnator/portal/stalker/client/catalog`.
+The Angular session service and store remain in
+`libs/portal/stalker/data-access`.
+
 ## Routing Structure
 
 Primary route tree lives in
@@ -52,9 +60,9 @@ below is reached as `/workspace/stalker/:id/…`.
 
 ## Framework-free artwork
 
-`libs/portal/stalker/data-access/src/lib/stalker-artwork.utils.ts` owns the
+`libs/portal/stalker/client/src/lib/stalker-artwork.utils.ts` owns the
 existing portal-root `makeAbsoluteUrl` helper, re-exported by the Angular content
-mapper for compatibility. The client sub-entrypoint exports
+mapper for compatibility. The client exports
 `resolveStalkerArtwork` for TV: it resolves relative screenshot/logo paths,
 tries nonblank candidates in order and rejects unsafe URL schemes or embedded
 credentials. Artwork normalization does not change MAG identity or media URLs.
@@ -826,7 +834,7 @@ Full portals authenticate through `StalkerSessionService`
 is a thin facade over focused modules (it was split when the single file
 outgrew the `max-lines` budget; never re-add it to the baseline):
 
-- `stalker-auth.api.ts` — the raw `handshake` / `get_profile` / `do_auth`
+- `libs/portal/stalker/client/src/lib/stalker-auth.api.ts` — the raw `handshake` / `get_profile` / `do_auth`
   requests and the `authenticate()` orchestration.
 - `stalker-watchdog.controller.ts` — the periodic `get_events` keep-alive.
 - `stalker-token-cache.ts` — the in-run token and pending-auth state, tagged
@@ -1209,7 +1217,7 @@ and gained a failure point that the reference client does not have.
 
 One helper owns the decision:
 `resolveStalkerStaticPlaybackUrl(row, cmd)` in
-`libs/portal/stalker/data-access/src/lib/stores/utils/stalker-link-semantics.utils.ts`.
+`libs/portal/stalker/client/src/lib/stalker-link-semantics.utils.ts`.
 It returns the playable URL when the static path applies and `null` when the
 portal has to resolve the command. `null` is deliberately wider than the flag
 check alone; the extra guards can only push a row back onto the `create_link`
@@ -2466,8 +2474,8 @@ profile and device-conflict classification) is covered by:
 
 - `libs/shared/interfaces/src/lib/stalker-mac-address.util.spec.ts`
 - `libs/shared/interfaces/src/lib/stalker-identity.utils.spec.ts`
-- `libs/portal/stalker/data-access/src/lib/stalker-portal-error.spec.ts`
-- `libs/portal/stalker/data-access/src/lib/stalker-auth.api.spec.ts`
+- `libs/portal/stalker/client/src/lib/stalker-portal-error.spec.ts`
+- `libs/portal/stalker/client/src/lib/stalker-auth.api.spec.ts`
 - `libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-portal-import.component.spec.ts`
 - `libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts`
 - `apps/web-e2e/src/stalker.e2e.ts` — "explains a device conflict instead of

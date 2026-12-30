@@ -1,5 +1,5 @@
 import { XtreamVodStream } from '@iptvnator/shared/interfaces';
-import { resolveXtreamVodPlaybackSource } from '../services/xtream-vod-playback-source';
+import { resolveXtreamVodPlaybackSource } from '@iptvnator/portal/xtream/client/vod';
 import {
     buildXtreamVodSelection,
     findXtreamVodCatalogItem,

@@ -13,7 +13,7 @@ import {
     buildXtreamArchiveSeek,
     type XtreamCatchupPlaybackExtras,
 } from './xtream-catchup-playback-extras';
-import { resolveXtreamVodPlaybackSource } from './xtream-vod-playback-source';
+import { resolveXtreamVodPlaybackSource } from '@iptvnator/portal/xtream/client/vod';
 
 const XTREAM_CATCHUP_SCHEME = {
     LEGACY: 'legacy',
