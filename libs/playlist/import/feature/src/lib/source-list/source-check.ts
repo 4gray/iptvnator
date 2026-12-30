@@ -62,8 +62,8 @@ const NO_ANSWER: SourceCheck = {
 };
 
 /**
- * Checks sources of a pasted list and builds the playlists they are stored
- * as. It runs the services behind the single-source forms, so a source from a
+ * Checks sources of a pasted list; `playlistFor` builds the playlists they are
+ * stored as. It runs the services behind the single-source forms, so a source from a
  * list is judged and saved the way it would be on its own; there is no form
  * to mount here, because many sources are checked at once.
  */
@@ -72,139 +72,6 @@ export function createSourceChecks() {
     const portalStatus = inject(PortalStatusService);
     const discovery = inject(StalkerPortalDiscoveryService);
     const data = inject(DataService);
-
-    async function checkXtream(
-        candidate: ProviderImportCandidate,
-        signal: AbortSignal
-    ): Promise<SourceCheck> {
-        const { serverUrl = '', username = '', password = '' } = candidate;
-        // Same rule as the paste view: no silent downgrade to HTTP.
-        const { status, failure } = await xtreamTest.test(
-            { serverUrl, username, password },
-            () => !signal.aborted,
-            false
-        );
-        const fail = (key: string, more?: Partial<SourceCheck>) => ({
-            verdict: 'fail' as const,
-            messageKey: STATUS + key,
-            addable: true,
-            ...more,
-        });
-        if (status === 'inactive') return fail('LOGIN_REJECTED');
-        if (status === 'unavailable') {
-            switch (failure?.kind) {
-                case 'connection':
-                    return { ...NO_ANSWER, silent: true };
-                case 'tls':
-                    return fail('TLS');
-                case 'http':
-                    return failure.status === 401 || failure.status === 403
-                        ? fail('LOGIN_REJECTED')
-                        : fail('HTTP', { params: { status: failure.status } });
-                default:
-                    return fail('NO_ACCOUNT');
-            }
-        }
-        // The test has just filled this cache, so no request goes out.
-        const { expiresAtSeconds } =
-            await portalStatus.checkPortalStatusDetails(
-                serverUrl,
-                username,
-                password
-            );
-        return accountCheck(status === 'expired', expiresAtSeconds, 'ACTIVE');
-    }
-
-    async function checkStalker(
-        candidate: ProviderImportCandidate,
-        signal: AbortSignal
-    ): Promise<{ check: SourceCheck; settled?: Promise<void> }> {
-        const outcome = await discovery.discover(
-            candidate.portalUrl ?? '',
-            candidate.macAddress ?? '',
-            identityOf(candidate),
-            {
-                signal,
-                credentials: {
-                    username: candidate.username ?? '',
-                    password: candidate.password ?? '',
-                },
-            }
-        );
-        if (outcome.status === 'unreachable')
-            return { check: { ...NO_ANSWER, silent: true } };
-        if (outcome.status === 'auth-rejected') {
-            const kind = asStalkerPortalError(outcome.error)?.kind;
-            return {
-                check: {
-                    verdict: 'fail',
-                    messageKey:
-                        STATUS +
-                        (kind === 'login-required'
-                            ? 'LOGIN_NEEDED'
-                            : kind === 'login-rejected'
-                              ? 'LOGIN_REJECTED'
-                              : 'MAC_REJECTED'),
-                    // Discovery's contract: a refusal is never stored.
-                    addable: false,
-                },
-                settled: outcome.abandonedInFlight
-                    ? (outcome.abandonedAuthenticationSettled ??
-                      new Promise<void>(() => undefined))
-                    : undefined,
-            };
-        }
-        const connection = resolvedStalkerConnection(outcome);
-        const expiresAt = parseStalkerDate(
-            connection.stalkerAccountInfo?.expireDate
-        );
-        return {
-            check: {
-                ...accountCheck(
-                    !!expiresAt && expiresAt * 1000 < Date.now(),
-                    expiresAt ?? null,
-                    'PORTAL_OK'
-                ),
-                found: stalkerFields(candidate, connection),
-            },
-        };
-    }
-
-    async function checkM3u(
-        candidate: ProviderImportCandidate,
-        signal: AbortSignal
-    ): Promise<SourceCheck> {
-        // Without its content there is no playlist to store.
-        const fail = (messageKey: string): SourceCheck => ({
-            verdict: 'fail',
-            messageKey,
-            addable: false,
-        });
-        try {
-            const found = await data.fetchPlaylistDefinition(
-                candidate.url ?? '',
-                undefined,
-                { signal }
-            );
-            const count = found.count ?? 0;
-            if (count === 0) return fail(STATUS + 'NO_CHANNELS');
-            return {
-                verdict: 'ok',
-                messageKey:
-                    count === 1
-                        ? 'WORKSPACE.SOURCES.ROW.CHANNELS_ONE'
-                        : 'HOME.PLAYLISTS.CHANNELS_COUNT',
-                count,
-                addable: true,
-                found,
-            };
-        } catch (error) {
-            const status = /ERROR_(\d{3})$/.exec(importErrorKey(error))?.[1];
-            return status
-                ? { ...fail(STATUS + 'HTTP'), params: { status } }
-                : fail(STATUS + 'NO_ANSWER');
-        }
-    }
 
     /** Runs one check within its time budget; `signal` stops it early. */
     function check(
@@ -219,12 +86,19 @@ export function createSourceChecks() {
             switch (candidate.kind) {
                 case 'xtream':
                     return {
-                        check: await checkXtream(candidate, budget.signal),
+                        check: await checkXtream(
+                            xtreamTest,
+                            portalStatus,
+                            candidate,
+                            budget.signal
+                        ),
                     };
                 case 'stalker':
-                    return checkStalker(candidate, budget.signal);
+                    return checkStalker(discovery, candidate, budget.signal);
                 default:
-                    return { check: await checkM3u(candidate, budget.signal) };
+                    return {
+                        check: await checkM3u(data, candidate, budget.signal),
+                    };
             }
         })().catch(() => ({
             check: { ...NO_ANSWER, addable },
@@ -255,55 +129,189 @@ export function createSourceChecks() {
         return { result, settled: work.then((done) => done.settled) };
     }
 
-    /** Null when the source cannot be stored on what is known about it. */
-    function playlistFor(
-        candidate: ProviderImportCandidate,
-        found: Partial<Playlist> | undefined,
-        autoImportEpg: boolean
-    ): Playlist | null {
-        const title = candidate.suggestedTitle ?? '';
-        const base = {
-            _id: createRandomId(),
-            title,
-            importDate: new Date().toISOString(),
-        };
-        switch (candidate.kind) {
-            case 'xtream':
-                return {
-                    ...base,
-                    serverUrl: normalizeXtreamServerUrl(
-                        candidate.serverUrl ?? ''
-                    ),
-                    username: candidate.username,
-                    password: candidate.password,
-                    xtreamContentTypes: [...XTREAM_CONTENT_TYPES],
-                } as Playlist;
-            case 'stalker':
-                return {
-                    ...base,
-                    ...(found ??
-                        stalkerFields(
-                            candidate,
-                            unverifiedStalkerConnection(candidate)
-                        )),
-                } as Playlist;
-            case 'm3u-url':
-                return found
-                    ? ({
-                          ...applyPlaylistEpgImportPreference(
-                              found as Playlist,
-                              autoImportEpg
-                          ),
-                          title,
-                          filename: title,
-                      } as Playlist)
-                    : null;
+    return { check };
+}
+
+async function checkXtream(
+    xtreamTest: XtreamConnectionTestService,
+    portalStatus: PortalStatusService,
+    candidate: ProviderImportCandidate,
+    signal: AbortSignal
+): Promise<SourceCheck> {
+    const { serverUrl = '', username = '', password = '' } = candidate;
+    // Same rule as the paste view: no silent downgrade to HTTP.
+    const { status, failure } = await xtreamTest.test(
+        { serverUrl, username, password },
+        () => !signal.aborted,
+        false
+    );
+    const fail = (key: string, more?: Partial<SourceCheck>) => ({
+        verdict: 'fail' as const,
+        messageKey: STATUS + key,
+        addable: true,
+        ...more,
+    });
+    if (status === 'inactive') return fail('LOGIN_REJECTED');
+    if (status === 'unavailable') {
+        switch (failure?.kind) {
+            case 'connection':
+                return { ...NO_ANSWER, silent: true };
+            case 'tls':
+                return fail('TLS');
+            case 'http':
+                return failure.status === 401 || failure.status === 403
+                    ? fail('LOGIN_REJECTED')
+                    : fail('HTTP', { params: { status: failure.status } });
             default:
-                return null;
+                return fail('NO_ACCOUNT');
         }
     }
+    // The test has just filled this cache, so no request goes out.
+    const { expiresAtSeconds } = await portalStatus.checkPortalStatusDetails(
+        serverUrl,
+        username,
+        password
+    );
+    return accountCheck(status === 'expired', expiresAtSeconds, 'ACTIVE');
+}
 
-    return { check, playlistFor };
+async function checkStalker(
+    discovery: StalkerPortalDiscoveryService,
+    candidate: ProviderImportCandidate,
+    signal: AbortSignal
+): Promise<{ check: SourceCheck; settled?: Promise<void> }> {
+    const outcome = await discovery.discover(
+        candidate.portalUrl ?? '',
+        candidate.macAddress ?? '',
+        identityOf(candidate),
+        {
+            signal,
+            credentials: {
+                username: candidate.username ?? '',
+                password: candidate.password ?? '',
+            },
+        }
+    );
+    if (outcome.status === 'unreachable')
+        return { check: { ...NO_ANSWER, silent: true } };
+    if (outcome.status === 'auth-rejected') {
+        const kind = asStalkerPortalError(outcome.error)?.kind;
+        return {
+            check: {
+                verdict: 'fail',
+                messageKey:
+                    STATUS +
+                    (kind === 'login-required'
+                        ? 'LOGIN_NEEDED'
+                        : kind === 'login-rejected'
+                          ? 'LOGIN_REJECTED'
+                          : 'MAC_REJECTED'),
+                // Discovery's contract: a refusal is never stored.
+                addable: false,
+            },
+            settled: outcome.abandonedInFlight
+                ? (outcome.abandonedAuthenticationSettled ??
+                  new Promise<void>(() => undefined))
+                : undefined,
+        };
+    }
+    const connection = resolvedStalkerConnection(outcome);
+    const expiresAt = parseStalkerDate(
+        connection.stalkerAccountInfo?.expireDate
+    );
+    return {
+        check: {
+            ...accountCheck(
+                !!expiresAt && expiresAt * 1000 < Date.now(),
+                expiresAt ?? null,
+                'PORTAL_OK'
+            ),
+            found: stalkerFields(candidate, connection),
+        },
+    };
+}
+
+async function checkM3u(
+    data: DataService,
+    candidate: ProviderImportCandidate,
+    signal: AbortSignal
+): Promise<SourceCheck> {
+    // Without its content there is no playlist to store.
+    const fail = (messageKey: string): SourceCheck => ({
+        verdict: 'fail',
+        messageKey,
+        addable: false,
+    });
+    try {
+        const found = await data.fetchPlaylistDefinition(
+            candidate.url ?? '',
+            undefined,
+            { signal }
+        );
+        const count = found.count ?? 0;
+        if (count === 0) return fail(STATUS + 'NO_CHANNELS');
+        return {
+            verdict: 'ok',
+            messageKey:
+                count === 1
+                    ? 'WORKSPACE.SOURCES.ROW.CHANNELS_ONE'
+                    : 'HOME.PLAYLISTS.CHANNELS_COUNT',
+            count,
+            addable: true,
+            found,
+        };
+    } catch (error) {
+        const status = /ERROR_(\d{3})$/.exec(importErrorKey(error))?.[1];
+        return status
+            ? { ...fail(STATUS + 'HTTP'), params: { status } }
+            : fail(STATUS + 'NO_ANSWER');
+    }
+}
+
+/** Null when the source cannot be stored on what is known about it. */
+export function playlistFor(
+    candidate: ProviderImportCandidate,
+    found: Partial<Playlist> | undefined,
+    autoImportEpg: boolean
+): Playlist | null {
+    const title = candidate.suggestedTitle ?? '';
+    const base = {
+        _id: createRandomId(),
+        title,
+        importDate: new Date().toISOString(),
+    };
+    switch (candidate.kind) {
+        case 'xtream':
+            return {
+                ...base,
+                serverUrl: normalizeXtreamServerUrl(candidate.serverUrl ?? ''),
+                username: candidate.username,
+                password: candidate.password,
+                xtreamContentTypes: [...XTREAM_CONTENT_TYPES],
+            } as Playlist;
+        case 'stalker':
+            return {
+                ...base,
+                ...(found ??
+                    stalkerFields(
+                        candidate,
+                        unverifiedStalkerConnection(candidate)
+                    )),
+            } as Playlist;
+        case 'm3u-url':
+            return found
+                ? ({
+                      ...applyPlaylistEpgImportPreference(
+                          found as Playlist,
+                          autoImportEpg
+                      ),
+                      title,
+                      filename: title,
+                  } as Playlist)
+                : null;
+        default:
+            return null;
+    }
 }
 
 function accountCheck(

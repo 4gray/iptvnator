@@ -51,33 +51,39 @@ export function prefillFromCandidate(
         case 'xtream': {
             const child = children.xtream();
             if (!child) return false;
-            child.form.patchValue({
-                title: candidate.suggestedTitle ?? '',
-                serverUrl: candidate.serverUrl ?? '',
-                username: candidate.username ?? '',
-                password: candidate.password ?? '',
-                ...(candidate.userAgent
-                    ? { userAgent: candidate.userAgent }
-                    : {}),
-            });
+            child.form.patchValue(xtreamValues(candidate));
             return true;
         }
         case 'stalker': {
             const child = children.stalker();
             if (!child) return false;
-            child.form.patchValue({
-                title: candidate.suggestedTitle ?? '',
-                portalUrl: candidate.portalUrl ?? '',
-                macAddress: candidate.macAddress ?? '',
-                serialNumber: candidate.serialNumber ?? '',
-                deviceId1: candidate.deviceId1 ?? '',
-                deviceId2: candidate.deviceId2 ?? '',
-                signature1: candidate.signature1 ?? '',
-                signature2: candidate.signature2 ?? '',
-                username: candidate.username ?? '',
-                password: candidate.password ?? '',
-            });
+            child.form.patchValue(stalkerValues(candidate));
             return true;
         }
     }
+}
+
+function xtreamValues(candidate: UrlXtreamSuggestion) {
+    return {
+        title: candidate.suggestedTitle ?? '',
+        serverUrl: candidate.serverUrl ?? '',
+        username: candidate.username ?? '',
+        password: candidate.password ?? '',
+        ...(candidate.userAgent ? { userAgent: candidate.userAgent } : {}),
+    };
+}
+
+function stalkerValues(candidate: UrlXtreamSuggestion) {
+    return {
+        title: candidate.suggestedTitle ?? '',
+        portalUrl: candidate.portalUrl ?? '',
+        macAddress: candidate.macAddress ?? '',
+        serialNumber: candidate.serialNumber ?? '',
+        deviceId1: candidate.deviceId1 ?? '',
+        deviceId2: candidate.deviceId2 ?? '',
+        signature1: candidate.signature1 ?? '',
+        signature2: candidate.signature2 ?? '',
+        username: candidate.username ?? '',
+        password: candidate.password ?? '',
+    };
 }

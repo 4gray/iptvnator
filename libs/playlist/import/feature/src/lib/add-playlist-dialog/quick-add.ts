@@ -103,49 +103,55 @@ export function createQuickAdd(deps: {
         failed.set(false);
     }
 
+    function runText(): void {
+        const text = children.text()?.textForm.value.text;
+        if (text) deps.submitText(text);
+        else reset();
+    }
+
+    async function runUrl(): Promise<void> {
+        const form = children.url()?.form;
+        if (!form) return reset();
+        if (form.invalid) return reveal(form);
+        await deps.submitUrl();
+        if (kind() === 'm3u-url' && urlImport.errorKey()) failed.set(true);
+    }
+
+    async function runXtream(): Promise<void> {
+        const child = children.xtream();
+        if (!child) return reset();
+        if (child.form.invalid) return reveal(child.form);
+        // No silent downgrade to HTTP here: that needs the notice the form's
+        // own Test button carries.
+        await child.testConnection(false);
+        if (kind() !== 'xtream') return;
+        const result = child.connectionTest.result();
+        if (result?.status === 'active' && !result.failure) child.addPlaylist();
+        else if (child.connectionTest.messageKey()) failed.set(true);
+        else reveal(child.form);
+    }
+
+    async function runStalker(): Promise<void> {
+        const child = children.stalker();
+        if (!child) return reset();
+        if (child.form.invalid) return reveal(child.form);
+        await child.addPlaylist();
+        if (kind() === 'stalker' && child.feedback()) failed.set(true);
+    }
+
     /** Runs once the candidate's form has mounted and holds its values. */
     async function run(candidateKind: CandidateKind): Promise<void> {
         kind.set(candidateKind);
         failed.set(false);
         switch (candidateKind) {
-            case 'm3u-text': {
-                const text = children.text()?.textForm.value.text;
-                if (text) deps.submitText(text);
-                else reset();
-                return;
-            }
-            case 'm3u-url': {
-                const form = children.url()?.form;
-                if (!form) return reset();
-                if (form.invalid) return reveal(form);
-                await deps.submitUrl();
-                if (kind() === 'm3u-url' && urlImport.errorKey())
-                    failed.set(true);
-                return;
-            }
-            case 'xtream': {
-                const child = children.xtream();
-                if (!child) return reset();
-                if (child.form.invalid) return reveal(child.form);
-                // No silent downgrade to HTTP here: that needs the notice the
-                // form's own Test button carries.
-                await child.testConnection(false);
-                if (kind() !== 'xtream') return;
-                const result = child.connectionTest.result();
-                if (result?.status === 'active' && !result.failure)
-                    child.addPlaylist();
-                else if (child.connectionTest.messageKey()) failed.set(true);
-                else reveal(child.form);
-                return;
-            }
-            case 'stalker': {
-                const child = children.stalker();
-                if (!child) return reset();
-                if (child.form.invalid) return reveal(child.form);
-                await child.addPlaylist();
-                if (kind() === 'stalker' && child.feedback()) failed.set(true);
-                return;
-            }
+            case 'm3u-text':
+                return runText();
+            case 'm3u-url':
+                return runUrl();
+            case 'xtream':
+                return runXtream();
+            case 'stalker':
+                return runStalker();
         }
     }
 

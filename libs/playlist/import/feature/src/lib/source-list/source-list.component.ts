@@ -20,7 +20,8 @@ import { normalizeDateLocale } from '@iptvnator/pipes';
 import { formatSourceDate } from '@iptvnator/playlist/shared/util';
 import { maskUrlPasswords } from '../auto-import/mask-url-passwords';
 import type { SourceCheck } from './source-check';
-import type { SourceListAdd, SourceListRow } from './source-list-add';
+import type { SourceListAdd } from './source-list-add';
+import type { SourceListRow } from './source-list-rows';
 
 type ListedKind = 'xtream' | 'stalker' | 'm3u-url';
 
