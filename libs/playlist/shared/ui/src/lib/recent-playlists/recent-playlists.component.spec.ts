@@ -408,8 +408,28 @@ describe('RecentPlaylistsComponent', () => {
             PlaylistActions.updatePlaylistPositions({
                 positionUpdates: [
                     { id: 'file', changes: { position: 0 } },
-                    { id: 'xtream', changes: { position: 1 } },
                     { id: 'm3u', changes: { position: 2 } },
+                ],
+            })
+        );
+    });
+
+    it('stores a first position for sources that have none', () => {
+        store.overrideSelector(selectAllPlaylistsMeta, [
+            M3U,
+            XTREAM,
+            source('new-a'),
+            source('new-b'),
+        ]);
+        store.refreshState();
+        component.drop({ previousIndex: 1, currentIndex: 0 } as never);
+        expect(store.dispatch).toHaveBeenCalledWith(
+            PlaylistActions.updatePlaylistPositions({
+                positionUpdates: [
+                    { id: 'xtream', changes: { position: 0 } },
+                    { id: 'm3u', changes: { position: 1 } },
+                    { id: 'new-a', changes: { position: 2 } },
+                    { id: 'new-b', changes: { position: 3 } },
                 ],
             })
         );

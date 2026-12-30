@@ -45,6 +45,10 @@ describe('compileChannelPattern', () => {
         ['re:\\+\\d$', 'Orbit One +2', true],
         ['re:\\+\\d$', 'Orbit +2 One', false],
         ['ЗВЕЗДА', 'Звезда HD', true],
+        ['Amelie', 'Amélie HD', false],
+        ['Amélie', 'Amelie HD', false],
+        ['Amélie', 'Ame\u0301lie HD', true],
+        ['re:^Amelie', 'Amélie HD', false],
     ])('%s on %s is %s', (pattern, name, expected) => {
         expect(compileChannelPattern(pattern)?.(name)).toBe(expected);
     });

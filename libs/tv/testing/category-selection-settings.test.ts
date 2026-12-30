@@ -2,12 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
-import { CategorySelectionSettings } from '@iptvnator/tv/feature';
+import {
+    CategorySelectionPanel,
+    CategorySelectionSettings,
+} from '@iptvnator/tv/feature';
 import type { ProviderClient } from '@iptvnator/tv/util';
 import { browser } from './dom';
 import { settle } from './catalog-fixtures';
 
-import { fixture } from './category-selection-settings-fixture';
+import { fixture, type Selection } from './category-selection-settings-fixture';
 
 test('TV editor explicit shared default save and profile reset inherit; cancel never writes', async (t) => {
     browser(t);
@@ -51,6 +54,13 @@ test('TV editor explicit shared default save and profile reset inherit; cancel n
             ?.getAttribute('aria-pressed'),
         'false'
     );
+    await click('Change default');
+    assert.equal(
+        root.querySelector<HTMLButtonElement>('[data-focus="categories:save"]')
+            ?.textContent,
+        'Save selections'
+    );
+    await click('Cancel changes');
     await click('Deselect all categories');
     assert.equal(saved.length, 0);
     await click('French');
@@ -83,6 +93,12 @@ test('TV editor explicit shared default save and profile reset inherit; cancel n
     const reset = root.querySelector<HTMLButtonElement>(
         '[aria-label="Reset Other"]'
     )!;
+    assert.equal(reset.dataset['focus'], 'categories:inherit:2');
+    assert.equal(
+        root.querySelector('[data-focus="category-selection:2"] .category-name')
+            ?.textContent,
+        'Other'
+    );
     await act(() => reset.click());
     await flush();
     await click('Save selections (1)');
@@ -94,6 +110,137 @@ test('TV editor explicit shared default save and profile reset inherit; cancel n
         for (let i = 0; i < 4; i++)
             await new Promise<void>((resolve) => setTimeout(resolve, 0));
     });
+});
+
+test('category panel retains Live draft on other-section refresh and remote focus away/back, but fences same section', async (t) => {
+    browser(t);
+    const { selection, saved } = fixture('shared');
+    let current: Selection = selection,
+        active = false,
+        reads = 0;
+    const client = {
+        catalogCategories: async () => {
+            reads++;
+            return [
+                { id: '1', name: 'French' },
+                { id: '2', name: 'Other' },
+            ];
+        },
+    } as unknown as ProviderClient;
+    const root = document.createElement('div');
+    document.body.append(root);
+    function View() {
+        return h(
+            'div',
+            {},
+            h(
+                'button',
+                {
+                    onFocus: () => {
+                        active = true;
+                        draw();
+                    },
+                },
+                'Categories'
+            ),
+            h(
+                'button',
+                {
+                    onFocus: () => {
+                        active = false;
+                        draw();
+                    },
+                },
+                'Other tab'
+            ),
+            h(
+                'section',
+                { hidden: !active },
+                h(CategorySelectionPanel, {
+                    active,
+                    selection: current,
+                    client,
+                    m3u: false,
+                })
+            )
+        );
+    }
+    function draw() {
+        render(h(View, {}), root);
+    }
+    const flush = () =>
+        act(async () => {
+            for (let i = 0; i < 4; i++) await settle();
+        });
+    const button = (label: string) => {
+        const b = [...root.querySelectorAll('button')].find(
+            (b) => b.textContent?.trim() === label
+        );
+        assert.ok(b, label);
+        return b;
+    };
+    await act(draw);
+    await flush();
+    assert.equal(reads, 0);
+    await act(() => button('Categories').focus());
+    await flush();
+    assert.equal(reads, 0);
+    await act(() => button('Choose categories').click());
+    await flush();
+    assert.equal(reads, 1);
+    await act(() => button('French').click());
+    await flush();
+    assert.equal(button('Save selections (1)').disabled, false);
+    current = {
+        ...current,
+        key: 'other-section-updated',
+        snapshots: {
+            ...current.snapshots,
+            movie: {
+                ...current.snapshots.live!,
+                address: {
+                    ...current.snapshots.live!.address,
+                    section: 'movie',
+                },
+                etag: '"other-section-updated"',
+            },
+        },
+    };
+    await act(draw);
+    await flush();
+    assert.equal(button('Save selections (1)').disabled, false);
+    await act(() => button('Other tab').focus());
+    await flush();
+    assert.equal(root.querySelector('section')?.hidden, true);
+    await act(() => button('Categories').focus());
+    await flush();
+    assert.equal(button('Save selections (1)').disabled, false);
+    assert.equal(saved.length, 0);
+    assert.equal(reads, 1);
+    current = { ...current, status: 'stale', ready: true };
+    await act(draw);
+    await flush();
+    assert.equal(button('Save selections (1)').disabled, true);
+    current = { ...current, status: 'ready' };
+    await act(draw);
+    await flush();
+    assert.equal(button('Save selections (1)').disabled, false);
+    current = {
+        ...current,
+        snapshots: {
+            live: {
+                ...current.snapshots.live!,
+                etag: '"new"',
+                baseline: { ...current.snapshots.live!.baseline, revision: 2 },
+            },
+        },
+    };
+    await act(draw);
+    await flush();
+    assert.equal(button('Save selections').disabled, true);
+    assert.equal(saved.length, 0);
+    await act(() => render(null, root));
+    root.remove();
 });
 
 test('M3U editor saves ungrouped display row using the exact empty category ID', async (t) => {
@@ -119,7 +266,7 @@ test('M3U editor saves ungrouped display row using the exact empty category ID',
     );
     await flush();
     const open = root.querySelector<HTMLButtonElement>(
-        '[data-focus="category-selection:open"]'
+        '[data-focus="categories:open"]'
     )!;
     await act(() => open.click());
     await flush();
@@ -185,9 +332,7 @@ test('opening the TV dropdown refreshes exact preselection, and newer remote rev
     );
     await act(() =>
         root
-            .querySelector<HTMLButtonElement>(
-                '[data-focus="category-selection:open"]'
-            )!
+            .querySelector<HTMLButtonElement>('[data-focus="categories:open"]')!
             .click()
     );
     await flush();

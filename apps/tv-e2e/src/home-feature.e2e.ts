@@ -277,6 +277,38 @@ test('historical Home episodes recover exact series details and cover without re
     );
 });
 
+async function forgetStoredSeriesParents(page: Page) {
+    await page.evaluate(
+        () =>
+            new Promise<void>((resolve, reject) => {
+                const request = indexedDB.open('iptvnator-tv-user-data', 1);
+                request.onsuccess = () => {
+                    const db = request.result;
+                    const tx = db.transaction('state', 'readwrite');
+                    const store = tx.objectStore('state');
+                    const read = store.get('user');
+                    read.onsuccess = () => {
+                        const saved = read.result;
+                        for (const progress of [
+                            ...saved.data.history,
+                            ...Object.values(saved.data.positions),
+                        ] as { item: Record<string, unknown> }[])
+                            delete progress.item.parentSeries;
+                        store.put(saved, 'user');
+                    };
+                    tx.oncomplete = () => {
+                        db.close();
+                        resolve();
+                    };
+                    tx.onerror = () => {
+                        db.close();
+                        reject(Error('Fixture write failed'));
+                    };
+                };
+            })
+    );
+}
+
 for (const action of ['exit', 'play'] as const) {
     const name =
         action === 'exit'
@@ -327,35 +359,7 @@ for (const action of ['exit', 'play'] as const) {
             await route.fulfill({ response, json });
         });
         const title = await watch(page, 0, true);
-        await page.evaluate(
-            () =>
-                new Promise<void>((resolve, reject) => {
-                    const request = indexedDB.open('iptvnator-tv-user-data', 1);
-                    request.onsuccess = () => {
-                        const db = request.result;
-                        const tx = db.transaction('state', 'readwrite');
-                        const store = tx.objectStore('state');
-                        const read = store.get('user');
-                        read.onsuccess = () => {
-                            const saved = read.result;
-                            for (const progress of [
-                                ...saved.data.history,
-                                ...Object.values(saved.data.positions),
-                            ] as { item: Record<string, unknown> }[])
-                                delete progress.item.parentSeries;
-                            store.put(saved, 'user');
-                        };
-                        tx.oncomplete = () => {
-                            db.close();
-                            resolve();
-                        };
-                        tx.onerror = () => {
-                            db.close();
-                            reject(Error('Fixture write failed'));
-                        };
-                    };
-                })
-        );
+        await forgetStoredSeriesParents(page);
         historical = true;
         try {
             await page.reload();
@@ -453,7 +457,21 @@ test('a retained series-details retry cannot reopen the previous source', async 
         name: 'Retry series details',
         exact: true,
     });
+    // A fully populated episode needs no repair, so a failed progress save
+    // alone cannot exercise the series-details retry. Recreate a historical
+    // episode on each attempt and keep the autoplay lookup from repairing it.
+    let repairing = false;
+    await page.route('**/xtream?**', (route) =>
+        repairing &&
+        new URL(route.request().url()).searchParams.get('action') ===
+            'get_series_info'
+            ? route.fulfill({ status: 503 })
+            : route.fallback()
+    );
     async function failDetails() {
+        repairing = true;
+        await forgetStoredSeriesParents(page);
+        await page.reload();
         await page.locator('[data-focus="hero-resume"]').click();
         await expect(
             page.locator('[data-focus="player-series-details"]')
@@ -473,6 +491,7 @@ test('a retained series-details retry cannot reopen the previous source', async 
         });
         await page.locator('[data-focus="player-series-details"]').click();
         await expect(retry).toBeVisible();
+        repairing = false;
         await page.evaluate(() =>
             window.dispatchEvent(new Event('release-fixture-quota'))
         );

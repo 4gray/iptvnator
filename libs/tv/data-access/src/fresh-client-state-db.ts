@@ -93,8 +93,13 @@ class StateTransaction {
             put: (value: unknown, key: string) => {
                 this.requireWrite();
                 const copy = clone(value);
-                if (!copy || typeof copy !== 'object' || Array.isArray(copy))
+                if (!validKey(key) || !copy || typeof copy !== 'object')
                     throw invalid();
+                // Snapshots are objects; only the playback journal is an array.
+                const journal =
+                    key !== 'user' &&
+                    JSON.parse(key)[0] === 'playback-checkpoints';
+                if (Array.isArray(copy) !== journal) throw invalid();
                 return this.enqueue(key, (state) => {
                     this.changed = true;
                     state[key] = copy;

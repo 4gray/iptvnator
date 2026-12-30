@@ -64,7 +64,8 @@ final class HostedApiRequest {
 
     static JSONObject responseHeaders(Response response) throws Exception {
         JSONObject headers = new JSONObject();
-        for (String name : new String[]{"content-type", "etag", "cache-control", "www-authenticate", "x-iptvnator-device-status"}) {
+        for (String name : new String[]{"content-type", "etag", "cache-control", "retry-after",
+                "www-authenticate", "x-iptvnator-device-status"}) {
             String value = response.header(name);
             if (value != null) headers.put(name, value);
         }

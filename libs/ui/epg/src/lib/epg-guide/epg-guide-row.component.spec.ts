@@ -115,6 +115,31 @@ describe('EpgGuideRowComponent', () => {
         component = fixture.componentInstance;
     });
 
+    it('shows the channel icon for a logo that does not load, until its URL changes', () => {
+        render([]);
+        const logo = () =>
+            fixture.nativeElement.querySelector('.epg-guide-row__logo img');
+        const icon = () =>
+            fixture.nativeElement.querySelector('.epg-guide-row__logo mat-icon')
+                ?.textContent;
+        const setLogo = (logoUrl: string) => {
+            fixture.componentRef.setInput('channel', { ...CHANNEL, logoUrl });
+            fixture.detectChanges();
+        };
+        setLogo('https://example.test/broken.png');
+        expect(logo()).not.toBeNull();
+
+        logo().dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(logo()).toBeNull();
+        expect(icon()).toBe('live_tv');
+
+        setLogo('https://example.test/next.png');
+        expect(logo()?.getAttribute('src')).toBe(
+            'https://example.test/next.png'
+        );
+    });
+
     it('allows a double-click retry only when the row was active on its first click', () => {
         render([]);
         const committed = vi.fn();

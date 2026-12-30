@@ -265,6 +265,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
+        method: 'dbGetM3uFavoritesDocument',
+        args: [playlistId],
+        channel: 'DB_GET_M3U_FAVORITES_DOCUMENT',
+        forwardedArgs: [playlistId],
+    },
+    {
         method: 'dbUpdatePlaylist',
         args: [playlistId, playlistUpdates],
         channel: 'DB_UPDATE_PLAYLIST',
@@ -419,6 +425,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [playlistId, 'live'],
         channel: 'DB_GET_ALL_CATEGORIES',
         forwardedArgs: [playlistId, 'live'],
+    },
+    {
+        method: 'dbRecoverXtreamCategoryIds',
+        args: [playlistId, categories, 'live', 'instance'],
+        channel: 'DB_RECOVER_XTREAM_CATEGORY_IDS',
+        forwardedArgs: [playlistId, categories, 'live', 'instance'],
     },
     {
         method: 'dbReadStandaloneCategorySelection',

@@ -10,7 +10,7 @@ export const settingsCategories = [
     ['appearance', 'Appearance', 'Home composition'],
     ['epg', 'Programme guide', 'Provider schedules'],
     ['playback', 'Playback', 'Autoplay next episode'],
-    ['metadata', 'Metadata / TMDB', 'Artwork & descriptions'],
+    ['metadata', 'Metadata · TMDB', 'Artwork & descriptions'],
     ['remote', 'Your remote', 'Buttons & navigation'],
     ['diagnostics', 'Diagnostics', 'Activity log'],
     ['about', 'About', 'Version & device information'],
@@ -71,8 +71,12 @@ function focusSetting(target: HTMLElement | undefined | null) {
     const rect = target.getBoundingClientRect();
     const top = bounds.top + owner.clientTop;
     const bottom = top + owner.clientHeight;
+    const left = bounds.left + owner.clientLeft;
+    const right = left + owner.clientWidth;
     if (rect.top < top) owner.scrollTop += rect.top - top;
     else if (rect.bottom > bottom) owner.scrollTop += rect.bottom - bottom;
+    if (rect.left < left) owner.scrollLeft += rect.left - left;
+    else if (rect.right > right) owner.scrollLeft += rect.right - right;
 }
 /** Above the first category sits the header's phone setup. */
 function focusCategoryNeighbour(

@@ -9,6 +9,12 @@ export interface EmbeddedMpvBounds {
     y: number;
     width: number;
     height: number;
+    /**
+     * Height at the bottom edge the video leaves uncovered for the controls,
+     * without moving or resizing the picture. Only engines with the
+     * `controlsOverlay` capability read it.
+     */
+    controlsInset?: number;
 }
 
 export interface EmbeddedMpvCapabilities {
@@ -32,6 +38,12 @@ export interface EmbeddedMpvCapabilities {
      * equalizer). Requires a rebuilt addon/helper; older runtimes hide it.
      */
     pictureAdjust?: boolean;
+    /**
+     * `controlsInset` in the bounds is honoured (macOS native-view), so the
+     * video fills the player and controls cover it only while shown. Without
+     * it a native view reserves a strip for them.
+     */
+    controlsOverlay?: boolean;
 }
 
 /**

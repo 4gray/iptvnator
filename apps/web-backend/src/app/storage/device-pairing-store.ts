@@ -10,6 +10,7 @@ import {
 } from 'node:crypto';
 import type { Database } from 'better-sqlite3';
 import { ensureDevicePairingSchema } from './device-pairing-schema';
+import { createTvOAuthHandoff } from './tv-oauth-enrollment';
 import { revokeHostedPairingCredentials } from '@iptvnator/shared/database';
 
 const LIFETIME = 5 * 60_000;
@@ -33,6 +34,7 @@ const digest = (value: string) =>
 
 /** Invitations and pending claims die with the process; only token digests persist. */
 export class DevicePairingStore {
+    readonly tvOAuth: ReturnType<typeof createTvOAuthHandoff>;
     private readonly invites = new Map<
         string,
         {
@@ -50,6 +52,7 @@ export class DevicePairingStore {
         private readonly now = Date.now
     ) {
         ensureDevicePairingSchema(db);
+        this.tvOAuth = createTvOAuthHandoff(now);
     }
     private prune(): void {
         const now = this.now();
@@ -382,13 +385,17 @@ export class DevicePairingStore {
         // Synchronous with the transaction; pending claims, invites and
         // browser approval sessions can no longer be completed.
         this.invites.clear();
+        this.tvOAuth.clear();
         this.claims.clear();
         this.sessions.clear();
     }
 
     private retractInvites(id: string): void {
         for (const [inviteId, invite] of this.invites)
-            if (invite.approverId === id) this.invites.delete(inviteId);
+            if (invite.approverId === id) {
+                this.invites.delete(inviteId);
+                this.tvOAuth.retract(inviteId);
+            }
     }
     accepts(token: string): boolean {
         return !!this.db

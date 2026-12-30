@@ -1,3 +1,4 @@
+import { EPG_RUNTIME_BACKEND } from '@iptvnator/services';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ParentalLockService, SettingsStore } from '@iptvnator/services';
@@ -56,6 +57,14 @@ describe('ExploreAiringsService', () => {
         lock.version.set(0);
         lock.withholdsEverything.set(false);
         delete (window as { electron?: unknown }).electron;
+    });
+
+    it('keeps desktop airings inaccessible with a guide-only backend', async () => {
+        TestBed.overrideProvider(EPG_RUNTIME_BACKEND, { useValue: () => ({}) });
+        const { service, findEpgAirings } = setup(0, () => answer);
+        expect(service.isAvailable).toBe(false);
+        expect(await service.find([node])).toEqual(new Map());
+        expect(findEpgAirings).not.toHaveBeenCalled();
     });
 
     it('applies the saved EPG time correction to the window and times', async () => {

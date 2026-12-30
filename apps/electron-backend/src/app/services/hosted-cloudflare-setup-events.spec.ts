@@ -1,14 +1,17 @@
-import { app, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
-import { registerHostedCloudflareSetup } from './hosted-cloudflare-setup-events';
+import { ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
+import {
+    registerHostedCloudflareSetup,
+    stopHostedCloudflareSetup,
+} from './hosted-cloudflare-setup-events';
 import { HostedCloudflareSetupBroker } from './hosted-cloudflare-setup-broker';
 import {
     createCloudflareSetupCli,
     resolveCloudflareCliBundle,
 } from './cloudflare-setup-cli';
 import { join } from 'node:path';
+import type { CloudflareSetupResult } from '@iptvnator/shared/interfaces';
 
 jest.mock('electron', () => ({
-    app: { once: jest.fn(), quit: jest.fn() },
     ipcMain: { handle: jest.fn() },
     shell: { openExternal: jest.fn() },
 }));
@@ -27,7 +30,10 @@ jest.mock('./cloudflare-setup-cli');
 describe('Cloudflare setup IPC admission', () => {
     const command = jest.fn();
     const blockedHost = jest.fn();
-    const cancel = jest.fn(async () => undefined);
+    const cancel = jest.fn<Promise<CloudflareSetupResult>, []>(async () => ({
+        stage: 'cancelled',
+    }));
+    let setup: ReturnType<typeof registerHostedCloudflareSetup>;
     const sender = jest.fn();
     let stopped = true;
     let active = false;
@@ -48,7 +54,7 @@ describe('Cloudflare setup IPC admission', () => {
                     },
                 }) as unknown as HostedCloudflareSetupBroker
         );
-        registerHostedCloudflareSetup(sender, () => stopped, jest.fn());
+        setup = registerHostedCloudflareSetup(sender, () => stopped, jest.fn());
     });
 
     function invoke(value: unknown) {
@@ -157,19 +163,60 @@ describe('Cloudflare setup IPC admission', () => {
             keyPath: join('test-root', 'tunnel-origin-tls', 'origin-key.pem'),
         });
     });
-    it('prevents quitting while an active setup is being cancelled', async () => {
-        const listener = jest.mocked(app.once).mock.calls[0][1] as (event: {
-            preventDefault: () => void;
-        }) => void;
-        const preventDefault = jest.fn();
-        listener({ preventDefault });
+    it('leaves idle setup alone and cancels an active session on shutdown', async () => {
+        expect(stopHostedCloudflareSetup()).toBeUndefined();
         expect(cancel).not.toHaveBeenCalled();
         active = true;
-        listener({ preventDefault });
-        expect(preventDefault).toHaveBeenCalledTimes(1);
+        await stopHostedCloudflareSetup();
         expect(cancel).toHaveBeenCalledTimes(1);
+    });
+    it('fences new setup while draining an active operation before reset', async () => {
+        active = true;
+        let resolveCancel!: (value: CloudflareSetupResult) => void;
+        cancel.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    resolveCancel = resolve;
+                })
+        );
+        let finishReset!: () => void;
+        const operation = jest.fn(async () => {
+            await new Promise<void>((resolve) => {
+                finishReset = resolve;
+            });
+            return { state: 'stopped' as const };
+        });
+        const pending = setup.reset(operation);
+        expect(setup.isResetting()).toBe(true);
+        expect(cancel).toHaveBeenCalledTimes(1);
+        expect(operation).not.toHaveBeenCalled();
+        expect(invoke({ action: 'begin' })).toEqual({ stage: 'busy' });
+        expect(
+            invoke({ action: 'connect', origin: 'https://example.test' })
+        ).toEqual({ stage: 'busy' });
+        expect(command).not.toHaveBeenCalled();
+        await expect(setup.reset(operation)).rejects.toThrow('already running');
+        resolveCancel({ stage: 'cancelled' });
         await Promise.resolve();
-        await Promise.resolve();
-        expect(app.quit).toHaveBeenCalledTimes(1);
+        expect(operation).toHaveBeenCalledTimes(1);
+        expect(invoke({ action: 'begin' })).toEqual({ stage: 'busy' });
+        finishReset();
+        await expect(pending).resolves.toEqual({ state: 'stopped' });
+        expect(setup.isResetting()).toBe(false);
+        invoke({ action: 'begin' });
+        expect(command).toHaveBeenCalledWith({ action: 'begin' });
+    });
+    it('does not claim successful reset when temporary authorization cleanup fails', async () => {
+        active = true;
+        cancel.mockResolvedValueOnce({
+            stage: 'error',
+            issue: 'session-local-files',
+        });
+        const operation = jest.fn(async () => ({ state: 'stopped' as const }));
+        await expect(setup.reset(operation)).rejects.toThrow(
+            'temporary Cloudflare authorization'
+        );
+        expect(operation).not.toHaveBeenCalled();
+        expect(setup.isResetting()).toBe(false);
     });
 });

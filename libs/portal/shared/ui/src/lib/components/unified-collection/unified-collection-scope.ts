@@ -11,6 +11,7 @@ import { ActivatedRoute } from '@angular/router';
 import {
     CollectionScope,
     focusIfFocusLost,
+    getCollectionViewState,
     queryParamSignal,
     routeParamSignal,
 } from '@iptvnator/portal/shared/util';
@@ -23,6 +24,7 @@ export interface CollectionScopeState {
     readonly showToggle: Signal<boolean>;
     /** Whether the header shows "This source / All sources" (Settings). */
     readonly switchVisible: Signal<boolean>;
+    readonly pendingDefault: WritableSignal<boolean>;
     /** The scope to load with: `all` wherever no source is open. */
     readonly effective: Signal<CollectionScope>;
     /**
@@ -59,6 +61,16 @@ export function createCollectionScopeState(options: {
     );
     const switchable = computed(() => settings.collectionScope?.() !== 'all');
     const showToggle = computed(() => Boolean(options.playlistId()));
+
+    // On in-place navigation the history signal may still describe the
+    // previous playlist. Read the incoming entry before history sync writes.
+    const pendingDefault = linkedSignal<string | undefined, boolean>({
+        source: options.playlistId,
+        computation: (id) =>
+            !!id &&
+            !queryScope() &&
+            !getCollectionViewState(window.history.state)?.scope,
+    });
 
     const scope = linkedSignal<CollectionScope>(() => {
         if (!showToggle()) {
@@ -119,6 +131,7 @@ export function createCollectionScopeState(options: {
 
     return {
         scope,
+        pendingDefault,
         showToggle,
         switchVisible: computed(() => showToggle() && switchable()),
         effective: computed(() => (showToggle() ? scope() : 'all')),
@@ -130,6 +143,7 @@ export function createCollectionScopeState(options: {
             const group = host?.ownerDocument.activeElement?.closest(
                 '[data-scope-focus-origin]'
             );
+            pendingDefault.set(false);
             scope.set(value);
             if (host && group && host.contains(group)) {
                 keepScopeFocus(group, host);

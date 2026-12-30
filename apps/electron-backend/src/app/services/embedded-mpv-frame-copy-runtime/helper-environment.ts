@@ -275,6 +275,9 @@ export function createLinuxFrameCopyHelperEnvironment(
     } else if (isTrustedFlatpakRuntime(environment, nativeDir)) {
         helperEnvironment.__EGL_EXTERNAL_PLATFORM_CONFIG_DIRS =
             TRUSTED_FLATPAK_EGL_EXTERNAL_PLATFORM_CONFIG_DIRS;
+        // Freedesktop's openssl.cnf loads a PKCS#11 engine that breaks TLS
+        // with our no-engine build. An empty path selects OpenSSL defaults.
+        helperEnvironment.OPENSSL_CONF ??= '';
     }
     helperEnvironment.LD_LIBRARY_PATH = [...new Set(libraryPaths)].join(':');
     return helperEnvironment;

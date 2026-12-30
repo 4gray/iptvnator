@@ -254,7 +254,7 @@ async function main() {
             const sqlite = new Database(databasePath);
 
             try {
-                verifyCurrentSchema(sqlite);
+                verifyCurrentSchema(sqlite, !currentSchema, startup);
                 assertCatalogDateUpgrade(sqlite, preCatalogDate, startup);
                 assertEpgProgrammeFtsRemoved(sqlite);
                 if (existingEpgRows) {

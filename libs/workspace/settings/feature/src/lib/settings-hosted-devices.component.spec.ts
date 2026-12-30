@@ -404,4 +404,143 @@ describe('hosted device settings', () => {
         fixture.detectChanges();
         expect(root.querySelector(passwordSelector)).toBeNull();
     });
+
+    it('expires a visible invitation and refuses to copy an expired link', async () => {
+        const component = fixture.componentInstance;
+        await component.pair();
+        fixture.detectChanges();
+        expect(component.invite()).not.toBeNull();
+        vi.setSystemTime(new Date('2030-01-01T12:05:00.000Z'));
+        component.copyPairingLink();
+        expect(copy).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(component.invite()).toBeNull();
+        expect(component.inviteExpired()).toBe(true);
+        fixture.detectChanges();
+        expect(root.querySelector('qrcode')).toBeNull();
+    });
+
+    it('does not display a pairing invitation from an address that changed during its request', async () => {
+        let finish!: (value: { url: string; expiresAt: string }) => void;
+        control.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    finish = resolve;
+                })
+        );
+        const component = fixture.componentInstance;
+        const pending = component.pair();
+        fixture.componentRef.setInput(
+            'deviceEndpoint',
+            'http://alternate.example.test:4334'
+        );
+        fixture.detectChanges();
+        finish({ url: inviteUrl, expiresAt: '2030-01-01T12:05:00.000Z' });
+        await pending;
+        expect(component.invite()).toBeNull();
+        expect(component.busy()).toBe(false);
+        expect(root.querySelector('qrcode')).toBeNull();
+    });
+
+    it('reports a failed clipboard operation and never sends a pairing request when no endpoint is available', async () => {
+        const component = fixture.componentInstance;
+        await component.pair();
+        copy.mockReturnValueOnce(false);
+        component.copyPairingLink();
+        expect(component.message()).toBe('HOSTED_SERVER.COPY_FAILED');
+        fixture.componentRef.setInput('lanAvailable', false);
+        fixture.detectChanges();
+        control.mockClear();
+        await component.pair();
+        expect(control).not.toHaveBeenCalled();
+        expect(component.invite()).toBeNull();
+    });
+
+    it('keeps a stale device list response from restoring a device after revoke-all', async () => {
+        let finish!: (list: HostedDeviceList) => void;
+        control.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    finish = resolve;
+                })
+        );
+        const component = fixture.componentInstance;
+        component.toggleDevices();
+        component.confirmRevokeAll();
+        confirm.mock.lastCall![0].onConfirm();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(component.list()).toEqual({ pending: [], devices: [] });
+        finish({ pending: [], devices: [device] });
+        await vi.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        expect(component.list()).toEqual({ pending: [], devices: [] });
+        expect(root.textContent).not.toContain(device.name);
+        expect(component.listFailed()).toBe(false);
+    });
+
+    it('reports a list failure then refreshes on a later poll', async () => {
+        const component = fixture.componentInstance;
+        control.mockRejectedValueOnce(new Error('synthetic list error'));
+        component.toggleDevices();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(component.listFailed()).toBe(true);
+        snapshot = { pending: [], devices: [device] };
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(component.listFailed()).toBe(false);
+        expect(component.list()).toEqual(snapshot);
+    });
+
+    it('does not expose bridge details if pairing becomes unavailable', async () => {
+        window.electron = {} as typeof window.electron;
+        const component = fixture.componentInstance;
+        await component.pair();
+        expect(component.message()).toBe('HOSTED_SERVER.DEVICE_ACTION_FAILED');
+        expect(component.busy()).toBe(false);
+        expect(component.invite()).toBeNull();
+    });
+
+    it('reports a password write failure and suppresses success from an obsolete origin', async () => {
+        const component = fixture.componentInstance;
+        fixture.componentRef.setInput(
+            'httpsOrigin',
+            'https://library.example.test'
+        );
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(0);
+        const password = document.createElement('input');
+        password.value = 'synthetic-passphrase';
+        control.mockRejectedValueOnce(
+            new Error('synthetic password write failure')
+        );
+        component.savePassword(new Event('submit'), password);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(password.value).toBe('');
+        expect(component.passwordNotice()).toEqual({
+            key: 'HOSTED_SERVER.PHONE_PASSWORD_UPDATE_FAILED',
+            error: true,
+        });
+
+        let finish!: () => void;
+        control.mockImplementationOnce(
+            () =>
+                new Promise<void>((resolve) => {
+                    finish = resolve;
+                })
+        );
+        password.value = 'another-synthetic-password';
+        component.savePassword(new Event('submit'), password);
+        expect(component.passwordBusy()).toBe(true);
+        fixture.componentRef.setInput(
+            'httpsOrigin',
+            'https://different.example.test'
+        );
+        fixture.detectChanges();
+        finish();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(component.passwordNotice()).toBeNull();
+        expect(component.passwordBusy()).toBe(false);
+        expect(component.passwordSettings.value()).toEqual({
+            passwordConfigured: false,
+        });
+    });
 });

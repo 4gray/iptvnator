@@ -179,7 +179,7 @@ function iterateSearchRows(
     searchTerm: string,
     searchText: string,
     useIndex: boolean,
-    exactGroup = false
+    exactGroup: boolean
 ): IterableIterator<SearchRow> {
     const sqlite = clientOf(db);
     const document = 'COALESCE(pl.payload, pp.payload)';
@@ -261,7 +261,7 @@ function searchRowAllowed(
               row.id,
               'm3u',
               'live',
-              channel.categoryGroupId ?? undefined,
+              channel.categoryGroupId ?? '',
               visibility?.groupHidden(channel) ?? false
           )
         : !(excludeHidden && (visibility?.groupHidden(channel) ?? false));
