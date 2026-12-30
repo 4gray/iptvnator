@@ -93,7 +93,13 @@ test('browse category manager reads source defaults and explicit TV edits reach 
     await expect(row(firstId)).toHaveAttribute('aria-pressed', 'true');
     await expect(row(secondId)).toHaveAttribute('aria-pressed', 'false');
     await expect(row(firstId)).toBeEnabled();
-    await row(firstId).focus();
+    const search = dialog.getByLabel('Find a category');
+    await search.focus();
+    await page.keyboard.press('Tab');
+    await expect(row(firstId)).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(search).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(row(firstId)).toBeFocused();
     const refreshed = page.waitForResponse(
         (response) =>
