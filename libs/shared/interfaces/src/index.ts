@@ -95,6 +95,7 @@ export * from './lib/epg-name-normalization.util';
 export * from './lib/title-normalization.util';
 export * from './lib/storage-usage.interface';
 export * from './lib/tmdb.interface';
+export * from './lib/library-catalog.interface';
 export * from './lib/stalker-catalog.interface';
 export * from './lib/vod-source.interface';
 export * from './lib/vod-source-language.util';

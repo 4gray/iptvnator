@@ -33,6 +33,30 @@ async function saveSettings(page: Page) {
     await expect(saveButton).toBeHidden();
 }
 
+test('@settings @web compact Android opens the section index on a cold settings route', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => {
+        Object.defineProperty(window, '__tvShell', {
+            configurable: true,
+            value: {
+                handheld: true,
+                openDeviceSettings: () => undefined,
+                openExternal: () => false,
+            },
+        });
+    });
+    await page.goto('/workspace/settings');
+    await page.waitForURL(/\/workspace\/settings\/general$/);
+    const general = page.locator('[data-test-id="settings-section-general"]');
+    await expect(general).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.settings-container')).toBeHidden();
+    await general.click();
+    await expect(page.locator('.settings-container')).toBeVisible();
+    await expect(general).toBeHidden();
+});
+
 test.describe('Settings', () => {
     test.beforeEach(async ({ page }) => {
         // Playwright creates a fresh browser context per test, so extra
@@ -574,7 +598,7 @@ test.describe('Settings', () => {
 
     test('@settings @search @web Search settings from the header and open a result', async ({
         page,
-    }) => {
+    }, testInfo) => {
         await openSettings(page);
         // The fresh browser context has no playlists; settings search must
         // still be offered.
@@ -599,6 +623,15 @@ test.describe('Settings', () => {
             page.locator('[data-test-id="settings-section-matches-general"]')
         ).toHaveText('0');
 
+        await search.fill('súbtitles');
+        await expect(page).toHaveURL(/\?q=s%C3%BAbtitles$/);
+        await expect(
+            page.locator('[data-test-id="settings-section-matches-playback"]')
+        ).toHaveText('3');
+        await page.screenshot({
+            path: testInfo.outputPath('settings-accent-search.png'),
+            animations: 'disabled',
+        });
         await page
             .locator('[data-test-id="settings-search-result-show-captions"]')
             .click();

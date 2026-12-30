@@ -1,0 +1,84 @@
+<app-dialog-shell
+    icon="video_library"
+    [heading]="data.title"
+    [subtitle]="'LIBRARY.COPIES_LEAD' | translate"
+>
+    <ul class="copies">
+        @for (row of rows(); track $index) {
+            @let copy = row.copy;
+            <li>
+                <button
+                    type="button"
+                    class="copies__row"
+                    data-test-id="library-copy"
+                    [class.copies__row--unavailable]="row.status === 'fail'"
+                    (click)="ref.close(copy)"
+                >
+                    <span class="copies__main">
+                        <span class="copies__source">{{
+                            copy.playlistName
+                        }}</span>
+                        <span class="copies__raw">{{ copy.rawTitle }}</span>
+                    </span>
+                    <span class="copies__labels">
+                        @if (copy.language) {
+                            <span>{{ data.languageName(copy.language) }}</span>
+                        }
+                        @if (copy.subtitles) {
+                            <span>{{
+                                'LIBRARY.SUBTITLES'
+                                    | translate
+                                        : {
+                                              language: data.languageName(
+                                                  copy.subtitles
+                                              ),
+                                          }
+                            }}</span>
+                        }
+                        @if (row.quality) {
+                            <span
+                                class="copies__quality"
+                                data-test-id="library-copy-quality"
+                                >{{ row.quality }}</span
+                            >
+                        }
+                        <app-vod-source-tag-list [tags]="row.tags" />
+                    </span>
+                    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+                </button>
+            </li>
+        }
+    </ul>
+    <span
+        appDialogFooterStart
+        class="copies__status"
+        role="status"
+        data-test-id="library-copies-checked"
+    >
+        @if (checked()) {
+            {{
+                'LIBRARY.COPIES_CHECKED'
+                    | translate
+                        : { available: available(), all: data.copies.length }
+            }}
+        } @else {
+            {{
+                (data.kind === 'series'
+                    ? 'LIBRARY.COPIES_CHECK_HINT_SERIES'
+                    : 'LIBRARY.COPIES_CHECK_HINT'
+                ) | translate
+            }}
+        }
+    </span>
+    <div appDialogFooter>
+        <button
+            mat-flat-button
+            type="button"
+            data-test-id="library-copies-check"
+            [disabled]="checking()"
+            (click)="checkAll()"
+        >
+            {{ 'PORTALS.MULTI_SOURCE.CHECK_ALL' | translate }}
+        </button>
+    </div>
+</app-dialog-shell>

@@ -179,7 +179,12 @@
                     <mat-card-actions>
                         <div class="title">{{ title }}</div>
                         @if (i.caption !== undefined) {
-                            <div class="caption">{{ i.caption }}</div>
+                            <div
+                                class="caption"
+                                [matTooltip]="i.captionHint ?? ''"
+                            >
+                                {{ i.caption }}
+                            </div>
                         }
                         <!-- Windowed rows need one height, so there the line
                              stays even when it has nothing to say. -->
