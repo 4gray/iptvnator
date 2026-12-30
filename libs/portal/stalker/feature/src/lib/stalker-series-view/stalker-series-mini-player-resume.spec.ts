@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { SeriesResumeTarget } from '@iptvnator/portal/shared/util';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 import {
     injectStalkerSeriesResumeTarget,
     miniPlayerSeriesResumeTarget,
@@ -14,6 +15,7 @@ import {
 
 const resumeFromMiniPlayer = jest.fn();
 jest.mock('@iptvnator/ui/playback/mini-player', () => ({
+    MiniPlayerService: class {},
     resumeFromMiniPlayer: (...args: unknown[]) => resumeFromMiniPlayer(...args),
 }));
 
@@ -82,8 +84,10 @@ describe('injectStalkerSeriesResumeTarget', () => {
             episodeNumber: 1,
         };
         const handoff = signal<SeriesResumeTarget | null>(handoffTarget);
+        const session = signal<{ key: string } | null>({ key: 'first' });
         TestBed.configureTestingModule({
             providers: [
+                { provide: MiniPlayerService, useValue: { session } },
                 { provide: STALKER_SERIES_RESUME_TARGET, useValue: handoff },
             ],
         });
@@ -145,5 +149,12 @@ describe('injectStalkerSeriesResumeTarget', () => {
         expect(stalkerSeriesResumeKey('p1', readTarget())).not.toBe(
             stalkerSeriesResumeKey('p1', first)
         );
+
+        session.set({ key: 'next' });
+        expect(target()).toBeNull();
+        start(episode, 118);
+        expect(target()?.miniPlayer?.positionSeconds).toBe(118);
+        session.set(null);
+        expect(target()).toBeNull();
     });
 });

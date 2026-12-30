@@ -2,6 +2,7 @@ import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-s
 import {
     Component,
     OnDestroy,
+    afterRenderEffect,
     computed,
     effect,
     inject,
@@ -547,8 +548,9 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         });
 
         // Dashboard and mini player handoffs share lazy season loading.
-        // Only the dashboard depends on a stored position.
-        effect(() => {
+        // Wait for the season picker to process its new inputs first, so
+        // its initial selection cannot overwrite the returning season.
+        afterRenderEffect(() => {
             const target = this.seriesResumeTarget();
             const item = this.displayItem();
             const playlistId = this.stalkerStore.currentPlaylist()?._id;

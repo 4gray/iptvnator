@@ -1,6 +1,9 @@
 import { computed, inject, signal, type Signal } from '@angular/core';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
-import { resumeFromMiniPlayer } from '@iptvnator/ui/playback/mini-player';
+import {
+    MiniPlayerService,
+    resumeFromMiniPlayer,
+} from '@iptvnator/ui/playback/mini-player';
 import {
     STALKER_SERIES_RESUME_TARGET,
     type StalkerSeriesResumeTarget,
@@ -40,14 +43,29 @@ export function miniPlayerSeriesResumeTarget(
 /** The running episode takes precedence over a previous dashboard handoff. */
 export function injectStalkerSeriesResumeTarget(): Signal<StalkerSeriesResumeTarget | null> {
     const handoff = inject(STALKER_SERIES_RESUME_TARGET);
-    const fromMiniPlayer = signal<StalkerSeriesResumeTarget | null>(null);
+    const session = inject(MiniPlayerService).session;
+    const fromMiniPlayer = signal<{
+        key: string;
+        target: StalkerSeriesResumeTarget;
+    } | null>(null);
     let request = 0;
     resumeFromMiniPlayer(
         (playing) => playing.contentInfo?.contentType === 'episode',
-        (playing, position) =>
-            fromMiniPlayer.set(
-                miniPlayerSeriesResumeTarget(playing, position, ++request)
-            )
+        (playing, position) => {
+            const key = session()?.key;
+            const target = miniPlayerSeriesResumeTarget(
+                playing,
+                position,
+                ++request
+            );
+            if (key && target) fromMiniPlayer.set({ key, target });
+        }
     );
-    return computed(() => fromMiniPlayer() ?? handoff());
+    return computed(() => {
+        const pending = fromMiniPlayer();
+        if (!pending) return handoff();
+        // Closing or replacing the window while a season loads cancels the
+        // request. Never fall back to an older dashboard episode in that case.
+        return session()?.key === pending.key ? pending.target : null;
+    });
 }

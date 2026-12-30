@@ -44,7 +44,29 @@ export class MiniPlayerNextEpisodeService implements MiniPlayerNextEpisode {
         if (!following) return null;
         const { playback } = await this.vod.resolveEpisode(series, following);
         signal.throwIfAborted();
-        return playback;
+        // Multiview omits contentInfo when a Stalker series has no numeric
+        // ID. The window still needs the next row's identity to return to it.
+        const { episode, season } = following;
+        const identity = episode.activityIdentity;
+        if (
+            playback.contentInfo ||
+            series.sourceType !== 'stalker' ||
+            identity?.provider !== 'stalker' ||
+            identity.kind !== 'episode'
+        )
+            return playback;
+        return {
+            ...playback,
+            contentInfo: {
+                playlistId: series.playlistId,
+                contentType: 'episode',
+                seriesXtreamId: info.seriesXtreamId ?? 0,
+                contentXtreamId: Number(episode.id),
+                seasonNumber: season,
+                episodeNumber: episode.episode_num,
+                activityIdentity: identity,
+            },
+        };
     }
 
     /** The series of the playing episode, as the page-free services take it. */
@@ -104,13 +126,27 @@ export class MiniPlayerNextEpisodeService implements MiniPlayerNextEpisode {
 }
 
 /**
- * The row after the playing episode: by its id, or by season and number for
- * a source whose ids differ between the page and the list.
+ * Stalker tracking IDs can differ between the page and the list, or repeat
+ * across seasons. Prefer the portal identity when the page supplied one.
  */
 export function episodeAfter(
     episodes: readonly SecondStreamEpisode[],
     info: PlayerContentInfo
 ): SecondStreamEpisode | null {
+    const playing = info.activityIdentity;
+    if (playing?.provider === 'stalker' && playing.kind === 'episode') {
+        const index = episodes.findIndex(
+            ({ episode: { activityIdentity: row } }) =>
+                row?.provider === 'stalker' &&
+                row.kind === 'episode' &&
+                row.seriesId === playing.seriesId &&
+                row.mode === playing.mode &&
+                row.seasonKey === playing.seasonKey &&
+                row.id === playing.id &&
+                row.episodeNumber === playing.episodeNumber
+        );
+        return index < 0 ? null : (episodes[index + 1] ?? null);
+    }
     let index = episodes.findIndex(
         (row) => Number(row.episode.id) === info.contentXtreamId
     );

@@ -83,7 +83,7 @@ test.describe('@stalker mini player', () => {
         });
     });
 
-    async function leaveAndReturn(page: Page): Promise<void> {
+    async function leaveForDashboard(page: Page) {
         const detailUrl = page.url();
         const original = await page
             .locator(inlineVideo)
@@ -102,7 +102,24 @@ test.describe('@stalker mini player', () => {
                 .evaluate((video: HTMLVideoElement) => video.currentSrc);
             expect(fresh).not.toBe(original);
         }
+        return { detailUrl, mini };
+    }
 
+    async function advanceInMiniPlayer(page: Page): Promise<void> {
+        const mini = page.locator(miniPlayer);
+        await mini.hover();
+        await mini.locator('[data-test-id="mini-player-next"]').click();
+        await expect
+            .poll(() => currentTime(page, `${miniPlayer} video`))
+            .toBeLessThan(10);
+        await expect
+            .poll(() => currentTime(page, `${miniPlayer} video`))
+            .toBeGreaterThan(0.5);
+    }
+
+    async function leaveAndReturn(page: Page, advance = false): Promise<void> {
+        const { detailUrl, mini } = await leaveForDashboard(page);
+        if (advance) await advanceInMiniPlayer(page);
         await mini.hover();
         await mini.locator('[data-test-id="mini-player-expand"]').click();
         await page.waitForURL(detailUrl);
@@ -111,7 +128,7 @@ test.describe('@stalker mini player', () => {
         await expect(mini).toHaveCount(0);
         await expect
             .poll(() => currentTime(page, inlineVideo))
-            .toBeGreaterThan(13);
+            .toBeGreaterThan(advance ? 0.5 : 13);
     }
 
     async function playFrom12(page: Page): Promise<void> {
@@ -182,12 +199,7 @@ test.describe('@stalker mini player', () => {
         await expect(detailTitle).toHaveText(title);
     }
 
-    test('@ministra returns to the selected season of a series with a composite ID', async ({
-        page,
-    }) => {
-        await page
-            .getByRole('button', { name: /^Coastal Signals( |$)/ })
-            .click();
+    async function playSeason20(page: Page) {
         await page.locator('.season-tabs__dropdown').click();
         await page
             .locator('.season-tabs__menu-item')
@@ -196,6 +208,109 @@ test.describe('@stalker mini player', () => {
         const episode = page.locator('.episode-item').nth(1);
         await episode.locator('.episode-item__target').click();
         await playFrom12(page);
+        return episode;
+    }
+
+    test.describe('regular series with a text ID', () => {
+        test.beforeEach(async ({ page }) => {
+            const show = {
+                id: 'show-a',
+                name: 'Quiet Waters',
+                category_id: '2001',
+                cmd: '/media/30.mpg',
+            };
+            const seasons = Array.from({ length: 20 }, (_, i) => ({
+                id: String(300 + i),
+                name: `Season ${i + 1}`,
+                cmd: `/media/file_${301 + i}.mpg`,
+                series: ['1', '2', '3'],
+            }));
+            await page.route('**/stalker?**', (route) => {
+                const params = new URL(route.request().url()).searchParams;
+                if (
+                    params.get('type') !== 'series' ||
+                    params.get('action') !== 'get_ordered_list'
+                )
+                    return route.fallback();
+                const data = params.has('movie_id') ? seasons : [show];
+                return route.fulfill({
+                    json: {
+                        payload: { js: { data, total_items: data.length } },
+                    },
+                });
+            });
+            await page.goto(page.url().replace(/\/vod.*$/, '/series'));
+            await page.locator('.category-item').nth(1).click();
+            await page.locator('app-grid-list mat-card').first().click();
+            await playSeason20(page);
+        });
+
+        for (const advance of [false, true]) {
+            const action = advance ? 'after Next' : 'without changing episodes';
+            test(`returns to season 20 ${action}`, async ({ page }) => {
+                await leaveAndReturn(page, advance);
+                await expect(
+                    page.locator('.season-tabs__dropdown')
+                ).toContainText('Season 20');
+                await expect(
+                    page.locator('.episode-item').nth(advance ? 2 : 1)
+                ).toContainClass('episode-item--playing');
+            });
+        }
+
+        test('cancels the return when closed while seasons load', async ({
+            page,
+        }) => {
+            const { detailUrl, mini } = await leaveForDashboard(page);
+            let release!: () => void;
+            const held = new Promise<void>((resolve) => (release = resolve));
+            let loading = false;
+            let starts = 0;
+            await page.route('**/stalker?**', async (route) => {
+                const params = new URL(route.request().url()).searchParams;
+                if (params.get('action') === 'create_link') starts++;
+                if (
+                    params.get('action') === 'get_ordered_list' &&
+                    params.get('movie_id') === 'show-a'
+                ) {
+                    loading = true;
+                    await held;
+                }
+                return route.fallback();
+            });
+            try {
+                await mini.hover();
+                await mini
+                    .locator('[data-test-id="mini-player-expand"]')
+                    .click();
+                await page.waitForURL(detailUrl);
+                await expect.poll(() => loading).toBe(true);
+                await mini.hover();
+                await mini
+                    .locator('[data-test-id="mini-player-close"]')
+                    .click();
+                await expect(mini).toHaveCount(0);
+            } finally {
+                release();
+            }
+            // Wait for the returned page to render the response and accept input.
+            await expect(page.locator('.episode-item')).toHaveCount(3);
+            await page.locator('.season-tabs__dropdown').click();
+            await expect(page.locator('.season-tabs__menu-item')).toHaveCount(
+                20
+            );
+            await expect(page.locator(inlineVideo)).toHaveCount(0);
+            expect(starts).toBe(0);
+        });
+    });
+
+    test('@ministra returns to the selected season of a series with a composite ID', async ({
+        page,
+    }) => {
+        await page
+            .getByRole('button', { name: /^Coastal Signals( |$)/ })
+            .click();
+        const episode = await playSeason20(page);
 
         await leaveAndReturn(page);
 
@@ -305,14 +420,7 @@ test.describe('@stalker mini player', () => {
             .toBeGreaterThan(13);
 
         // The next episode starts from its beginning.
-        await mini.hover();
-        await mini.locator('[data-test-id="mini-player-next"]').click();
-        await expect
-            .poll(() => currentTime(page, `${miniPlayer} video`))
-            .toBeLessThan(10);
-        await expect
-            .poll(() => currentTime(page, `${miniPlayer} video`))
-            .toBeGreaterThan(0.5);
+        await advanceInMiniPlayer(page);
 
         await mini.click({ position: { x: 160, y: 90 } });
         await page.waitForURL(detailUrl);

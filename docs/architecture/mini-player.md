@@ -203,8 +203,10 @@ playlist and full catalog ID, falling back to the numeric ID if the session
 has no catalog identity. For a series, `injectStalkerSeriesResumeTarget`
 carries the playlist and the episode's `activityIdentity`. The view matches
 the full series ID, loads the season by its provider key if needed, and
-selects the playing episode's season. A second click can retry a failed
-return. Dashboard resume still waits for the series' stored positions.
+selects the playing episode's season after the picker receives the list.
+Closing the window or changing episodes while the list loads cancels that
+return. A second click can retry a failed return. Dashboard resume still
+waits for the series' stored positions.
 
 ### A title closed in place
 
@@ -257,6 +259,11 @@ answers without any page: it rebuilds the series as a
 history state) and reads the episode list and the stream with
 `SecondStreamVodService`, the lookup multiview uses. The service imports it on the first request, so
 the data-access code does not load with the shell.
+
+For Stalker episodes, the lookup matches the full portal identity when
+available. When the series lacks a numeric ID, the window takes the next
+episode's identity and coordinates from the list so a later return can
+reopen it.
 
 ## Shortcut
 
