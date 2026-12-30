@@ -3,6 +3,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { createProjectGraphAsync } from '@nx/devkit';
+import { buildSync } from 'esbuild';
 
 const { nodes, dependencies } = await createProjectGraphAsync({
     exitOnError: true,
@@ -40,6 +41,37 @@ for (const file of [
             expected.filter((name) => !selected.includes(name)),
             []
         );
+    });
+}
+
+// Nx sees each library as a single node. Inspect the static imports and
+// re-exports that remain inside it after TypeScript types are erased.
+for (const project of ['ui-epg']) {
+    test(`${project} has no internal runtime import cycles`, () => {
+        const { inputs } = buildSync({
+            entryPoints: [`${nodes[project].data.sourceRoot}/index.ts`],
+            bundle: true,
+            write: false,
+            metafile: true,
+            // Leave package imports and workspace aliases outside the library.
+            packages: 'external',
+            tsconfigRaw: {},
+        }).metafile;
+        const done = new Set();
+        function visit(file, stack) {
+            if (done.has(file)) return;
+            const start = stack.indexOf(file);
+            if (start !== -1) {
+                assert.fail([...stack.slice(start), file].join(' -> '));
+            }
+            for (const edge of inputs[file].imports) {
+                if (!edge.external && edge.kind === 'import-statement') {
+                    visit(edge.path, [...stack, file]);
+                }
+            }
+            done.add(file);
+        }
+        for (const file of Object.keys(inputs)) visit(file, []);
     });
 }
 

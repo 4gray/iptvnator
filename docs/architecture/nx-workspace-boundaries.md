@@ -435,6 +435,14 @@ sub-entrypoints are `@iptvnator/shared/interfaces/ipc-commands` and
 preload bundle must not carry, so the preload only type-imports the barrel
 and value-imports those two dependency-free modules directly.
 
+The Nx project graph treats each library as one node. To detect cycles
+inside `ui-epg`, `tools/nx/project-inputs.test.mjs` follows
+static runtime imports and re-exports from its public entry point.
+
+- In `ui-epg`, the timeline utilities and renderer share the minute constant
+  and block types through `epg-timeline.model.ts`. The renderer must stay
+  independent of the utility module that re-exports it.
+
 Use `@iptvnator/portal/shared/ui/catalog-grid` for the catalog grid and
 infinite scroll directive, and `@iptvnator/portal/shared/data-access/workspace-back`
 for back navigation in shared portal views. These public entry points let

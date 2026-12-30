@@ -7,27 +7,19 @@ import {
     resolveTimelineLane,
     type TimelineLaneEntry,
 } from './epg-timeline-lane.util';
-export type { TimelineAxis } from '@iptvnator/shared/epg';
+import {
+    TIMELINE_MINUTE_MS,
+    type TimelineBlock,
+    type TimelineWhen,
+} from './epg-timeline.model';
 
-export const TIMELINE_MINUTE_MS = 60_000;
+export type { TimelineAxis } from '@iptvnator/shared/epg';
+export { TIMELINE_MINUTE_MS, type TimelineBlock, type TimelineWhen };
+
 /** Pixels per minute on the ribbon (matches the prototype's SCALE). */
 export const TIMELINE_DEFAULT_SCALE = 1.75;
 /** Hour grid spacing in minutes (a tick every two hours). */
 const TIMELINE_TICK_STEP_MIN = 120;
-
-export type TimelineWhen = 'past' | 'now' | 'future';
-
-export interface TimelineBlock {
-    readonly program: EpgProgram;
-    readonly key: string;
-    readonly startMs: number;
-    readonly stopMs: number;
-    readonly when: TimelineWhen;
-    /** Offset in minutes from the axis start. */
-    readonly offsetMin: number;
-    /** Duration in minutes. */
-    readonly durationMin: number;
-}
 
 /**
  * Keep the on-air programme centred unless its midpoint would switch the
