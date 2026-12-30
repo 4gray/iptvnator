@@ -290,7 +290,7 @@
         "@types/debug": "^4.1.13",
         "@types/express": "5.0.6",
         "@types/jest": "^30.0.0",
-        "@types/jsdom": "21.1.7",
+        "@types/jsdom": "30.0.0",
         "@types/node": "20.19.43",
         "@types/proxy-from-env": "1.0.4",
         "@types/qrcode": "1.5.6",
