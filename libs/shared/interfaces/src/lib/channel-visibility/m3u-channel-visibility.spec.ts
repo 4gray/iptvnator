@@ -106,6 +106,36 @@ describe('refreshM3uChannelVisibility', () => {
         expect(next?.entries[m3uChannelIdentity(rotated).key].at).toBe(0);
     });
 
+    it.each([true, false])(
+        'keeps the hidden group across duplicate rows and URL rotation (duplicate last: %s)',
+        (duplicateLast) => {
+            const original = channel('Demo A', 'a', '', 'Group A');
+            const duplicate = channel('Demo A', 'a', '', 'Group B');
+            const rows = duplicateLast
+                ? [original, duplicate]
+                : [duplicate, original];
+            const same = refreshM3uChannelVisibility(
+                hide(original),
+                rows,
+                rows,
+                1
+            );
+            const rotated = channel('Demo A', 'b', '', 'Group A');
+            const next = refreshM3uChannelVisibility(same, rows, [rotated], 2);
+            expect(isHidden(next, rotated)).toBe(true);
+        }
+    );
+
+    it('prefers the saved guide id when duplicates share a group', () => {
+        const original = channel('Demo A', 'a', 'guide-a', 'Group A');
+        const duplicate = channel('Demo A', 'a', 'guide-b', 'Group A');
+        const rows = [original, duplicate];
+        const same = refreshM3uChannelVisibility(hide(original), rows, rows, 1);
+        const renamed = channel('Demo B', 'b', 'guide-a', 'Group A');
+        const next = refreshM3uChannelVisibility(same, rows, [renamed], 2);
+        expect(isHidden(next, renamed)).toBe(true);
+    });
+
     it('updates hints even if only the group and guide id change', () => {
         const moved = {
             ...one,

@@ -53,6 +53,27 @@ function uniqueChannels(
     return index;
 }
 
+/** One address and name can occur in multiple groups. Prefer the saved row. */
+function channelsByKey(
+    rows: readonly ChannelIdentity[],
+    entries: ChannelVisibilityState['entries'] | undefined
+) {
+    const index = new Map<string, ChannelIdentity>();
+    for (const row of rows) {
+        const current = index.get(row.key);
+        const saved = entries?.[row.key];
+        if (current && saved) {
+            const currentGroup = current.category === saved.category;
+            const rowGroup = row.category === saved.category;
+            if (currentGroup && !rowGroup) continue;
+            if (currentGroup === rowGroup && current.tvgId === saved.tvgId)
+                continue;
+        }
+        index.set(row.key, row);
+    }
+    return index;
+}
+
 interface RefreshedChannels {
     rows: readonly ChannelIdentity[];
     byKey: ReadonlyMap<string, ChannelIdentity>;
@@ -139,7 +160,7 @@ export function refreshM3uChannelVisibility(
     const rows = after.map(m3uChannelIdentity);
     const next: RefreshedChannels = {
         rows,
-        byKey: new Map(rows.map((channel) => [channel.key, channel])),
+        byKey: channelsByKey(rows, state?.entries),
         byName: uniqueChannels(rows, nameInCategory),
     };
     const added = collectAdded(

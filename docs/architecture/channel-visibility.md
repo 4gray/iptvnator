@@ -48,9 +48,10 @@ never has to rewrite them. The first match wins:
 | Stalker | channel id | genre id |
 
 `refreshM3uChannelVisibility` matches the exact M3U key first, then a unique
-name and category, then a unique `tvg-id`. A match updates the hints for the
-next refresh. A decision expires after 90 days of absence, even if the next
-refresh already contains the channel again.
+name and category, then a unique `tvg-id`. When several rows share the exact
+key, the saved group takes precedence and the saved `tvg-id` breaks ties.
+A match updates the hints for the next refresh. A decision expires after
+90 days of absence, even if the next refresh already contains the channel again.
 
 When only the stream address changes, a name and category unique in both
 lists carry the original seven-day "new" date forward. A replaced list
