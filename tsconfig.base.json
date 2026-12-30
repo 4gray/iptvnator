@@ -518,8 +518,8 @@
             "@iptvnator/shared/sync/activity": [
                 "libs/shared/sync/src/activity-sync.ts"
             ],
-            "@iptvnator/services/sync-support": [
-                "libs/services/src/sync-support.ts"
+            "@iptvnator/shared/sync-storage": [
+                "libs/shared/sync-storage/src/index.ts"
             ],
             "@iptvnator/services/testing": ["libs/services/src/testing.ts"],
             "@iptvnator/shared/interfaces/favorites-sync": [

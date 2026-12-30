@@ -2,8 +2,10 @@ import {
     activityAddressKey,
     type ActivityAddress,
 } from '@iptvnator/shared/interfaces/activity-sync';
-import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
-import type { ScopeRefusal } from '@iptvnator/services/sync-support';
+import type {
+    PersonalScope,
+    ScopeRefusal,
+} from '@iptvnator/shared/interfaces/profiles';
 import type { ActivitySyncClient } from './activity-sync-client';
 
 /** A failed activity request; `refusal` is set when the server refused the profile scope itself. */
