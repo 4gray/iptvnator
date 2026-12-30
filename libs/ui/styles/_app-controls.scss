@@ -411,6 +411,40 @@ $_sizes: (
     }
 }
 
+/// The pointer of an `app-menu--anchored` menu that also carries
+/// `app-menu--beside`: it opens to the side of a 44px rail button and points
+/// back at it. The menu overlaps its trigger for Material (`overlapTrigger`),
+/// and the margin moves the panel past it. The pane still covers the button,
+/// so it lets clicks through to the backdrop: a second click closes the menu.
+@mixin menu-pointer-beside {
+    $target: 44px;
+    $gap: 12px;
+    $size: 10px;
+
+    pointer-events: none !important;
+
+    > .app-menu--beside {
+        margin-block: 0;
+        margin-inline-start: $target + $gap;
+        pointer-events: auto;
+    }
+
+    &::after {
+        inset-inline: ($target + $gap - $size * 0.5) auto;
+    }
+
+    // Level with the middle of the button, which shares the panel's edge.
+    &:has(> .mat-menu-above)::after {
+        bottom: ($target - $size) * 0.5;
+        border-width: 0 0 1px 1px;
+    }
+
+    &:has(> .mat-menu-below)::after {
+        top: ($target - $size) * 0.5;
+        border-width: 0 0 1px 1px;
+    }
+}
+
 // The segmented control: a recessed track, no dividers, the chosen segment
 // filled. `segmented-control` dresses a `mat-button-toggle-group`;
 // `segmented-track` and `segment` build the same look from plain buttons
