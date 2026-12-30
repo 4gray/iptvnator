@@ -153,7 +153,8 @@ await expect(materialDialog).toBeVisible();
 await expect.poll(async () => (await state()).scope).toBe('overlay');
 
 console.log('3. fill the Xtream form');
-check(await page.evaluate(() => /Xtream/i.test((document.querySelector('.apd-method.active') || {}).textContent || '')), 'method "Xtream credentials" preselected by the "Add Xtream" card');
+await expect(materialDialog.getByRole('radio', { name: 'Xtream account', exact: true }))
+    .toHaveAttribute('aria-checked', 'true');
 const fields = [
     [/title|titre/i, 'Mock portal'],
     [/server|serveur|url/i, PROVIDER],
@@ -183,14 +184,21 @@ await page.keyboard.press('ArrowLeft');
 await page.waitForTimeout(200);
 const takenByDpad = (await page.evaluate(() => window.__arrowSeen)) === passedThrough;
 check(passedThrough === 1 && takenByDpad, 'arrows pass through a text field only while the caret can move');
-let f = await reach(/^button.*"Add"$|^button.*\bAdd\b/i, ['ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowRight'], 12);
-check(!!f, 'submit button focused: ' + f);
+const advanced = materialDialog.locator('[data-test-id="xtream-advanced-settings"]');
+await key('ArrowDown');
+await expect(advanced.locator('summary')).toBeFocused();
+await expect(advanced).toHaveJSProperty('open', false);
+// Down must skip the collapsed user-agent field and reach the footer.
+await key('ArrowDown');
+await expect(materialDialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+await key('ArrowRight', 2);
+await expect(materialDialog.getByRole('button', { name: 'Add source', exact: true })).toBeFocused();
+await snap('add-source-focused');
 await key('Enter');
-await page.waitForTimeout(3500);
+await expect(materialDialog).toBeHidden();
+await page.waitForURL(/xtreams.*vod/);
 await snap('after-submit');
-let st = await state();
-console.log('  url:', page.url());
-check(/xtream|portal|workspace/i.test(page.url()) && st.scope === 'document', 'dialog closed, portal opened: ' + st.active);
+await expect.poll(async () => (await state()).scope).toBe('document');
 
 console.log('3b. source switcher keeps its expanded combobox keyboard navigation');
 await page.locator('[data-test-id="playlist-switcher-trigger"]').focus();
@@ -261,7 +269,7 @@ check(menuEvents.keyboard === 2 && menuEvents.mouse === 1,
     'Menu honors keyboard handling and preserves the mouse fallback when unhandled');
 
 console.log('4. browse Live TV with the D-pad');
-f = await reach(/\[Live/i, ['ArrowLeft', 'ArrowDown']);
+let f = await reach(/\[Live/i, ['ArrowLeft', 'ArrowDown']);
 console.log('  focused:', f);
 await key('Enter');
 await page.waitForTimeout(1500);
@@ -278,7 +286,7 @@ await snap('channels');
 await key('Enter');
 await page.waitForTimeout(2000);
 await snap('channel-selected');
-st = await state();
+let st = await state();
 const streamUrl = await page.evaluate(() => window.__tvShell.currentStreamUrl());
 console.log('  after Enter on channel:', st.active);
 check(!!streamUrl, 'stream URL known for the external player: ' + streamUrl);

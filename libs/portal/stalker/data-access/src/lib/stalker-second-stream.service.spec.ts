@@ -7,7 +7,7 @@ import {
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import type { StalkerVodSource } from './models';
 import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
-import type { StalkerMappedEpisode } from './stalker-series.adapters';
+import type { StalkerMappedEpisode } from '@iptvnator/portal/stalker/client';
 import { StalkerEpisodeResolver } from './stalker-episode-resolver.service';
 import { StalkerFavoritePlaybackResolver } from './stalker-favorite-playback.service';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';

@@ -1,4 +1,4 @@
-import type { StalkerRequestOptions } from './stalker-request-options';
+import type { StalkerRequestOptions } from '@iptvnator/portal/stalker/client';
 import { Injectable, Injector, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { PlaylistsService } from '@iptvnator/services';

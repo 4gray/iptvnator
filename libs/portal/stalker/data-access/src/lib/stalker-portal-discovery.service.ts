@@ -1,4 +1,12 @@
-import type { StalkerRequestOptions } from './stalker-request-options';
+import {
+    type StalkerRequestOptions,
+    buildStalkerEndpointCandidates,
+    buildStalkerPortalPageCandidates,
+    classifyStalkerProbeResponse,
+    getStalkerRequestErrorStatus,
+    isStalkerAuthFailureResponse,
+    isStalkerProbeTimeout,
+} from '@iptvnator/portal/stalker/client';
 import { Injectable, inject } from '@angular/core';
 import { DataService } from '@iptvnator/services';
 import { resetHostConnectivityGuard } from '@iptvnator/services/host-connectivity-reset';
@@ -13,14 +21,6 @@ import {
     StalkerSessionService,
 } from './stalker-session.service';
 import { type StalkerPortalIdentity } from './stalker-identity.utils';
-import {
-    buildStalkerEndpointCandidates,
-    buildStalkerPortalPageCandidates,
-    classifyStalkerProbeResponse,
-    getStalkerRequestErrorStatus,
-    isStalkerAuthFailureResponse,
-    isStalkerProbeTimeout,
-} from './stalker-portal-discovery.utils';
 
 /** A candidate endpoint answered and its auth behavior was observed. */
 export interface StalkerPortalEndpointResolution {

@@ -34,11 +34,11 @@ const outputDirLabel = outputDirArg ?? policy.reporting.e2eSummaryDir;
 
 function valueFor(flag) {
     const prefixed = args.find((arg) => arg.startsWith(`${flag}=`));
-    if (prefixed) {
-        return prefixed.slice(flag.length + 1);
-    }
     const index = args.indexOf(flag);
-    return index >= 0 ? args[index + 1] : undefined;
+    if (!prefixed && index < 0) return undefined;
+    const value = prefixed ? prefixed.slice(flag.length + 1) : args[index + 1];
+    if (!value || value.startsWith('--')) fail(`${flag} requires a value`);
+    return value;
 }
 
 function listFiles(directory, predicate) {
@@ -82,30 +82,43 @@ function fail(message) {
 }
 
 const FAILURE_STATUSES = new Set(['failed', 'timedOut']);
-// A spec runs once per Playwright project (browser). Flaky outranks skipped so
-// a retried test in one browser is not hidden by a skip in another.
-const STATUS_PRECEDENCE = ['failed', 'flaky', 'skipped'];
+// A spec can run in multiple browsers. Preserve failures and recovered retries,
+// then prefer a completed pass over browsers that could not run the test.
+const STATUS_PRECEDENCE = [
+    'failed',
+    'flaky',
+    'passed',
+    'expected-failure',
+    'interrupted',
+    'unknown',
+    'skipped',
+];
 
-// Playwright retries a failing test and records every attempt. Only a final
-// pass turns earlier failures into flaky, which Playwright itself does not
-// count as unexpected; any other ending after a failure stays failed.
-function attemptsStatus(results) {
-    const statuses = results.map((result) => result.status);
+// A pass must be expected, even when it follows retries. A test marked with
+// test.fail can satisfy Playwright without demonstrating a successful journey.
+function attemptsStatus({ results, status, expectedStatus = 'passed' }) {
+    if (status === 'unexpected') return 'failed';
+    const statuses = (results ?? []).map((result) => result.status);
     const finalStatus = statuses.at(-1);
-    if (finalStatus === undefined) {
-        return 'unknown';
-    }
-    const anyFailure = statuses.some((status) => FAILURE_STATUSES.has(status));
+    const anyFailure = statuses.some((attempt) => FAILURE_STATUSES.has(attempt));
     if (finalStatus === 'passed') {
-        return anyFailure ? 'flaky' : 'passed';
+        if (expectedStatus !== 'passed') return 'failed';
+        return anyFailure || status === 'flaky' ? 'flaky' : 'passed';
     }
-    return anyFailure ? 'failed' : finalStatus;
+    if (finalStatus === 'failed' && expectedStatus === 'failed') {
+        return 'expected-failure';
+    }
+    if (anyFailure) return 'failed';
+    return finalStatus === 'skipped' || finalStatus === 'interrupted'
+        ? finalStatus
+        : 'unknown';
 }
 
 function specStatus(spec) {
-    const statuses = (spec.tests ?? []).map((test) => attemptsStatus(test.results ?? []));
+    if (spec.ok === false) return 'failed';
+    const statuses = (spec.tests ?? []).map(attemptsStatus);
     return (
-        STATUS_PRECEDENCE.find((status) => statuses.includes(status)) ?? statuses[0] ?? 'unknown'
+        STATUS_PRECEDENCE.find((status) => statuses.includes(status)) ?? 'unknown'
     );
 }
 
@@ -144,11 +157,8 @@ function collectFromPlaywrightJson(report, projectName) {
 }
 
 function collectFromSource(projectName) {
-    const root =
-        projectName === 'electron-backend-e2e'
-            ? 'apps/electron-backend-e2e/src'
-            : 'apps/web-e2e/src';
-    const files = listFiles(path.join(workspaceRoot, root), (file) => file.endsWith('.e2e.ts'));
+    const root = path.join(workspaceRoot, 'apps', projectName, 'src');
+    const files = listFiles(root, (file) => file.endsWith('.e2e.ts'));
     const tests = [];
 
     for (const file of files) {
@@ -256,7 +266,18 @@ function journeyMatches(journey, tests) {
     );
 }
 
-function markdownFor(projectName, tests, reportsLabel) {
+function journeyStatus(matches) {
+    if (matches.length === 0) return 'missing';
+    const statuses = new Set(matches.map((test) => test.status));
+    if (statuses.has('failed')) return 'failing';
+    if (statuses.has('passed') || statuses.has('flaky')) return 'covered';
+    if (statuses.has('expected-failure')) return 'expected-failure';
+    // Only the source scanner emits 'not-run' for individual tests.
+    if (statuses.size === 1 && statuses.has('not-run')) return 'detected';
+    return 'not-run';
+}
+
+function markdownFor(projectName, tests, reportsLabel, sourceLabel) {
     const counts = statusCounts(tests);
     const countsText = Object.entries(counts)
         .map(([status, count]) => `${status}: ${count}`)
@@ -269,15 +290,14 @@ function markdownFor(projectName, tests, reportsLabel) {
         .filter((journey) => !projectName || journey.projects.includes(projectName))
         .map((journey) => {
             const matches = journeyMatches(journey, tests);
-            const failed = matches.some((test) => test.status === 'failed');
-            const status = matches.length === 0 ? 'missing' : failed ? 'failing' : 'covered';
+            const status = journeyStatus(matches);
             return `| ${journey.name} | ${journey.matchAnyTags.join(', ')} | ${matches.length} | ${status} |`;
         })
         .join('\n');
 
     return `# E2E Semantic Coverage${projectName ? `: ${projectName}` : ''}
 
-Source: ${tests.some((test) => test.status === 'not-run') ? 'spec source scan' : 'Playwright JSON report'}
+Source: ${sourceLabel}
 
 Reports: ${reportsLabel}
 
@@ -299,12 +319,23 @@ ${journeys || '| _none_ | _n/a_ | 0 | missing |'}
 `;
 }
 
-const projects = projectArg ? [projectArg] : ['web-e2e', 'electron-backend-e2e'];
+const defaultProjects = ['web-e2e', 'electron-backend-e2e'];
+if (inputArg && !projectArg) fail('--input requires --project');
+if (projectArg && ![...defaultProjects, 'tv-e2e'].includes(projectArg)) {
+    fail(`Unknown E2E project: ${projectArg}`);
+}
+const projects = projectArg ? [projectArg] : defaultProjects;
 const collected = projects.map((projectName) => ({
     projectName,
     ...collectTests(projectName),
 }));
 const allTests = collected.flatMap((entry) => entry.tests);
+const sourceLabel = [
+    collected.some(({ reports }) => reports.length > 0) && 'Playwright JSON report',
+    collected.some(({ reports }) => reports.length === 0) && 'spec source scan',
+]
+    .filter(Boolean)
+    .join(' and ');
 const reportsLabel = collected
     .map((entry) =>
         projectArg
@@ -313,28 +344,15 @@ const reportsLabel = collected
     )
     .join('; ');
 
+const name = projectArg ? `${projectArg}-semantic-summary` : 'semantic-summary';
+const content = markdownFor(projectArg, allTests, reportsLabel, sourceLabel);
 mkdirSync(outputDir, { recursive: true });
-
-if (projectArg) {
-    const content = markdownFor(projectArg, allTests, reportsLabel);
-    writeFileSync(path.join(outputDir, `${projectArg}-semantic-summary.md`), content);
-    writeFileSync(
-        path.join(outputDir, `${projectArg}-semantic-summary.json`),
-        `${JSON.stringify(allTests, null, 4)}\n`
-    );
-    if (process.env.GITHUB_STEP_SUMMARY) {
-        writeFileSync(process.env.GITHUB_STEP_SUMMARY, `\n${content}\n`, { flag: 'a' });
-    }
-    console.log(`Wrote ${outputDirLabel}/${projectArg}-semantic-summary.md`);
-} else {
-    const content = markdownFor(undefined, allTests, reportsLabel);
-    writeFileSync(path.join(outputDir, 'semantic-summary.md'), content);
-    writeFileSync(
-        path.join(outputDir, 'semantic-summary.json'),
-        `${JSON.stringify(allTests, null, 4)}\n`
-    );
-    if (process.env.GITHUB_STEP_SUMMARY) {
-        writeFileSync(process.env.GITHUB_STEP_SUMMARY, `\n${content}\n`, { flag: 'a' });
-    }
-    console.log(`Wrote ${outputDirLabel}/semantic-summary.md`);
+writeFileSync(path.join(outputDir, `${name}.md`), content);
+writeFileSync(
+    path.join(outputDir, `${name}.json`),
+    `${JSON.stringify(allTests, null, 4)}\n`
+);
+if (process.env.GITHUB_STEP_SUMMARY) {
+    writeFileSync(process.env.GITHUB_STEP_SUMMARY, `\n${content}\n`, { flag: 'a' });
 }
+console.log(`Wrote ${outputDirLabel}/${name}.md`);

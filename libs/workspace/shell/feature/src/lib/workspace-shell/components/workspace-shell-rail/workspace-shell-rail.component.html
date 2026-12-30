@@ -79,33 +79,87 @@
             </button>
             <mat-menu
                 #profileMenu="matMenu"
+                class="app-menu--anchored app-menu--beside"
                 xPosition="after"
+                [yPosition]="phoneViewport() ? 'below' : 'above'"
+                [overlapTrigger]="!phoneViewport()"
                 [attr.data-test-id]="'rail-profile-menu'"
             >
-                @for (profile of switcher?.others() ?? []; track profile.id) {
-                    <button
-                        type="button"
-                        mat-menu-item
-                        [attr.data-test-id]="'rail-profile-' + profile.id"
-                        (click)="switcher?.choose(profile.id)"
-                    >
-                        <span
-                            class="rail-profile__avatar rail-profile__avatar--menu"
-                            aria-hidden="true"
-                            [style.background-color]="profile.colour"
-                            [style.color]="profile.textColour"
-                            >{{ profile.glyph }}</span
+                <div
+                    role="group"
+                    [attr.aria-label]="'PROFILES.PICKER.TITLE' | translate"
+                >
+                    <div class="app-menu__title" aria-hidden="true">
+                        {{ 'PROFILES.PICKER.TITLE' | translate }}
+                    </div>
+                    <div class="app-menu__list" role="none">
+                        <button
+                            type="button"
+                            mat-menu-item
+                            role="menuitemradio"
+                            aria-checked="true"
+                            data-test-id="rail-profile-current"
                         >
-                        <span>{{ profile.name }}</span>
-                    </button>
-                }
+                            <span
+                                class="rail-profile__avatar rail-profile__avatar--menu"
+                                aria-hidden="true"
+                                [style.background-color]="current.colour"
+                                [style.color]="current.textColour"
+                                >{{ current.glyph }}</span
+                            >
+                            <span class="rail-profile__name">{{
+                                current.name
+                            }}</span>
+                            @if (current.kids) {
+                                <span class="rail-profile__kids">{{
+                                    'SETTINGS.PROFILES.KIDS' | translate
+                                }}</span>
+                            }
+                            <!-- In a span: Material moves a direct icon ahead of the label. -->
+                            <span class="rail-profile__check"
+                                ><mat-icon aria-hidden="true"
+                                    >check</mat-icon
+                                ></span
+                            >
+                        </button>
+                        @for (
+                            profile of switcher?.others() ?? [];
+                            track profile.id
+                        ) {
+                            <button
+                                type="button"
+                                mat-menu-item
+                                role="menuitemradio"
+                                aria-checked="false"
+                                [attr.data-test-id]="
+                                    'rail-profile-' + profile.id
+                                "
+                                (click)="switcher?.choose(profile.id)"
+                            >
+                                <span
+                                    class="rail-profile__avatar rail-profile__avatar--menu"
+                                    aria-hidden="true"
+                                    [style.background-color]="profile.colour"
+                                    [style.color]="profile.textColour"
+                                    >{{ profile.glyph }}</span
+                                >
+                                <span class="rail-profile__name">{{
+                                    profile.name
+                                }}</span>
+                            </button>
+                        }
+                    </div>
+                </div>
+                <mat-divider />
                 <button
                     type="button"
                     mat-menu-item
                     data-test-id="rail-profile-manage"
                     (click)="switcher?.manage()"
                 >
-                    <mat-icon aria-hidden="true">manage_accounts</mat-icon>
+                    <mat-icon class="rail-profile__manage" aria-hidden="true"
+                        >manage_accounts</mat-icon
+                    >
                     <span>{{ 'PROFILES.SWITCHER.MANAGE' | translate }}</span>
                 </button>
             </mat-menu>

@@ -35,10 +35,10 @@ make its source files inputs to the test hash.
 
 ## Nx Dependency Updates
 
-Keep `nx` and every official `@nx/*` package on the same exact version. Run
-`pnpm run deps:nx:validate` after any manifest or lockfile update; CI runs the
-same policy check and rejects both direct specifier drift and multiple resolved
-Nx versions.
+Keep `nx` and every official `@nx/*` package on the same exact version.
+Run `pnpm run deps:nx:validate` after updating a manifest, lockfile or
+`pnpm-workspace.yaml`. The check covers direct specifiers, resolved Nx
+versions and the allowances for Nx peers in `peerDependencyRules.allowedVersions`.
 
 Dependabot groups routine minor and patch Nx updates when possible. A security
 update may still contain only the vulnerable package, so replace an incomplete
@@ -73,8 +73,13 @@ Shared ESLint config patterns have an explicit workspace base path so inferred
 project-local lint commands preserve existing rule scopes and baseline entries.
 Coverage tooling reads resolved Nx project targets, including inferred tasks;
 raw `project.json` alone is no longer a complete target inventory.
-`affected.legacy` keeps the previous project-level affected selection during
-this toolchain migration.
+
+An explicit `lint.inputs` list replaces the defaults. Include the named
+`eslintConfig` input alongside project-specific files, as in
+`electron-backend:lint` with its embedded MPV contracts.
+`pnpm run e2e:task-graphs:validate` checks affected ESLint targets for both
+the root configuration and the line-count baseline. The PR preview of
+affected E2E suites sets `NX_LEGACY_AFFECTED` only for that preview.
 
 ## Angular 22 Toolchain Compatibility
 
@@ -150,7 +155,10 @@ Vitest projects declare an explicit `nx:run-commands` test target with
 `vitest` in `metadata.technologies`. The project filter under
 `targetDefaults.test` in `nx.json` lists these projects and supplies the
 command, project root, cache inputs and coverage output. Keep them out of
-the Jest plugin's include list.
+the Jest plugin's include list. The framework-free `portal-stalker-client`
+and `portal-xtream-client` libraries use Vitest in Node. TV and Angular
+depend on those libraries independently. The graph tests check that
+`tv:build` hashes both clients and excludes the Angular provider stores.
 
 `libs/shared/testing/vitest.config.mts` resolves public aliases from
 `tsconfig.base.json` and isolates each spec in a VM context. Node is the
