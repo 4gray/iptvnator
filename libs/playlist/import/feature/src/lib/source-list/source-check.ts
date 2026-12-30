@@ -321,11 +321,13 @@ function accountCheck(
             addable: true,
             ...dated,
         };
+    // The server's word counts, not a date it has left in the past.
+    const until = expiresAt && expiresAt * 1000 > Date.now() ? dated : null;
     return {
         verdict: 'ok',
-        messageKey: STATUS + (expiresAt ? 'ACTIVE_UNTIL' : openEnded),
+        messageKey: STATUS + (until ? 'ACTIVE_UNTIL' : openEnded),
         addable: true,
-        ...dated,
+        ...until,
     };
 }
 

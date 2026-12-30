@@ -170,6 +170,22 @@ describe('createSourceListAdd', () => {
         ]);
     });
 
+    it('names no past date for an account the server calls active', async () => {
+        open([xtream('a.example.com', 'ok'), xtream('b.example.com', 'fine')]);
+        xtreamTest.test.mockResolvedValue({ status: 'active' });
+        portalStatus.checkPortalStatusDetails.mockResolvedValue({
+            status: 'active',
+            expiresAtSeconds: 1_577_836_800,
+        });
+
+        await list.check();
+
+        expect(states()).toEqual([
+            ['ok', 'ACTIVE', true],
+            ['ok', 'ACTIVE', true],
+        ]);
+    });
+
     it('asks three servers at a time and each for one account at a time', async () => {
         open([
             xtream('a.example.com', 'a1'),
