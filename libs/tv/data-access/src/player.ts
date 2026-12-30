@@ -63,6 +63,7 @@ export class NativePlayer extends NativePlayerTransport {
     private resumeAudio = new NativeResumeAudio();
 
     protected playIntent = 0;
+    protected activePlayIntent?: number;
     private handlers: Record<string, () => void>;
     constructor(
         readonly video: HTMLVideoElement,
@@ -95,7 +96,12 @@ export class NativePlayer extends NativePlayerTransport {
         );
         this.handlers = {
             playing: () => {
-                if (!this.item || !nativeSourcePlaying(this.video)) return;
+                if (
+                    !this.item ||
+                    this.activePlayIntent === undefined ||
+                    !nativeSourcePlaying(this.video)
+                )
+                    return;
                 this.vodStart.end();
                 this.confirmed = true;
                 if (this.item.kind !== 'live')
@@ -136,7 +142,7 @@ export class NativePlayer extends NativePlayerTransport {
                 this.changed();
             },
             error: () => {
-                if (!this.item) return;
+                if (!this.item || this.activePlayIntent === undefined) return;
                 const media = this.video.error;
                 if (
                     (media?.code === 3 || media?.code === 4) &&
@@ -150,9 +156,8 @@ export class NativePlayer extends NativePlayerTransport {
                     this.retryLiveFormat()
                 )
                     return;
-                if (this.formats.switching && !media) return;
-                this.cancelStallWatch();
-                this.resumeAudio.cancel();
+                this.cancelPendingStart();
+                this.formats.finish();
                 tvLog().error(
                     'player',
                     `Playback error${media ? ` ${media.code}` : ''}`
@@ -172,6 +177,7 @@ export class NativePlayer extends NativePlayerTransport {
             retryAlternative: () => this.retryLiveFormat(),
             failure: (message) => {
                 this.cancelPendingStart();
+                this.formats.finish();
                 this.confirmed = false;
                 this.failure(message);
             },
@@ -291,6 +297,7 @@ export class NativePlayer extends NativePlayerTransport {
     cancelPendingStart() {
         this.resumeAudio.cancel();
         this.playIntent++;
+        this.activePlayIntent = undefined;
         this.sourceSession.cancelPendingAttach();
         this.cancelStallWatch();
     }
@@ -298,6 +305,7 @@ export class NativePlayer extends NativePlayerTransport {
         if (this.item && this.item.kind !== 'live')
             this.resumeAudio.remember(this.video);
         this.cancelPendingStart();
+        this.formats.finish();
         this.video.pause();
     }
     toggle() {

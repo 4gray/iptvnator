@@ -71,7 +71,7 @@ test('selected guide marks pending, ignores late cancelled channel and reuses ex
     await act(() => delay(220));
     await act(async () => a.resolve([{ title: 'old', start: 1, end: 2 }]));
     assert.equal(result.epgLoading, true);
-    assert.equal(result.epg.length, 0);
+    assert.deepEqual([...result.epg], []);
     await act(async () => {
         b.resolve([{ title: 'new', start: 2, end: 3 }]);
         await delay(10);

@@ -41,13 +41,28 @@ export class ServerCategorySelection {
         );
     }
 
+    private sourceContext(sourceId: string) {
+        try {
+            return this.contexts.context(sourceId);
+        } catch (error) {
+            // Fingerprinting runs before the catalogue validates legacy URLs.
+            if ((error as NodeJS.ErrnoException)?.code !== 'ERR_INVALID_URL')
+                throw error;
+            throw new StorageRequestError(
+                400,
+                'unsupported_catalogue',
+                'Invalid source URL.'
+            );
+        }
+    }
+
     private address(
         sourceId: string,
         section: CategorySelectionSection,
         scope: PersonalScope
     ): CategorySelectionAddress {
         requireProfileScope(this.storage, scope);
-        const context = this.contexts.context(sourceId);
+        const context = this.sourceContext(sourceId);
         try {
             return parseCategorySelectionAddress({
                 ...context,

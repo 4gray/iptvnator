@@ -7,6 +7,7 @@ import {
     type CategorySelectionSnapshot,
 } from '@iptvnator/shared/interfaces/category-selection';
 import type { AppDatabase } from '../database.types';
+import { rawCategoryEvidence } from './xtream-raw-category-evidence';
 
 /** Renderer supplies only freshly verified, active-scope snapshots. Local DB
  * verifies exact provider, source and section; selection never grants access.
@@ -108,24 +109,51 @@ export async function selectedXtreamCategoryCondition(
             eq(schema.categories.playlistId, schema.playlists.id)
         )
         .where(eq(schema.playlists.type, 'xtream'));
-    const ids = rows
-        .filter((row) =>
-            enabled(
+    const linked = new Set(
+        policy?.categorySelections?.map((raw) => {
+            const { sourceId, provider, section } =
+                parseCategorySelectionSnapshot(raw).address;
+            return JSON.stringify([sourceId, provider, section]);
+        })
+    );
+    const ids = rows.filter((row) =>
+        enabled(
+            row.sourceId,
+            'xtream',
+            row.section === 'movies' ? 'movie' : row.section,
+            rawCategoryEvidence(row.category) ?? undefined,
+            row.hidden !== false
+        )
+    );
+    const isLinked = (row: (typeof rows)[number]) =>
+        linked.has(
+            JSON.stringify([
                 row.sourceId,
                 'xtream',
                 row.section === 'movies' ? 'movie' : row.section,
-                row.category || undefined,
-                row.hidden !== false
-            )
-        )
-        .map((row) => row.id);
+            ])
+        );
+    const legacyIds = ids.filter((row) => !isLinked(row)).map((row) => row.id);
+    const linkedRows = ids
+        .filter(isLinked)
+        .map((row) => [row.id, row.category]);
     return (alias = false, content = true) => {
         const column = alias ? sql`cat.id` : sql`${schema.categories.id}`;
         const categoryType = alias
             ? sql`cat.type`
             : sql`${schema.categories.type}`;
         const contentType = alias ? sql`c.type` : sql`${schema.content.type}`;
-        const idCondition = sql`${column} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
+        const categoryRaw = alias
+            ? sql`cat.raw_category_id`
+            : sql`${schema.categories.rawCategoryId}`;
+        const contentRaw = alias
+            ? sql`c.raw_category_id`
+            : sql`${schema.content.rawCategoryId}`;
+        const witness = sql`json_array(${column}, ${categoryRaw}) IN (SELECT value FROM json_each(${JSON.stringify(linkedRows)}))`;
+        const legacyCondition = sql`${column} IN (SELECT value FROM json_each(${JSON.stringify(legacyIds)}))`;
+        const idCondition = content
+            ? sql`(${legacyCondition} OR (${witness} AND ${contentRaw} = ${categoryRaw}))`
+            : sql`(${legacyCondition} OR ${witness})`;
         return content
             ? sql`(${idCondition} AND ${contentType} = CASE ${categoryType} WHEN 'movies' THEN 'movie' ELSE ${categoryType} END)`
             : idCondition;

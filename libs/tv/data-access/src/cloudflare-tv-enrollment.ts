@@ -251,11 +251,12 @@ export async function authorizeTv(
         typeof proof !== 'string' ||
         !key.test(proof) ||
         !Number.isFinite(expiresAt) ||
-        expiresAt <= Date.now() ||
-        expiresAt > Date.now() + 300000
+        expiresAt <= Date.now()
     )
         throw new Error('Invalid TV pairing request.');
     const phoneLink = origin + '/approve-tv#' + state;
+    // A server clock ahead of this TV can put a fresh code beyond the local
+    // five-minute window. Cap polling here. The server enforces its own expiry.
     const deadline = Math.min(expiresAt, Date.now() + 300_000);
     showQr(
         await QRCode.toDataURL(phoneLink, { width: 420, margin: 4 }),

@@ -115,6 +115,9 @@ test('TV Live comfort previous toggles confirmed channels and preserves drawer, 
     await expect(
         page.getByRole('dialog', { name: 'Multi-channel programme guide' })
     ).toBeVisible();
+    // Opening the guide moves focus on the next frame. Otherwise the grid
+    // trigger may still appear focused while its restoration is pending.
+    await expect(page.locator('[data-focus="grid-close"]')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-focus="player-grid"]')).toBeFocused();
     await previous(page).focus();
@@ -206,6 +209,81 @@ for (const focusWarning of [true, false]) {
     });
 }
 
+// playLive verifies native playback first. The progress tests then advance
+// the clock by tens of seconds, so advance the live decoder on that same clock.
+async function useLiveClock(page: Page) {
+    await page.locator('video').evaluate((video: HTMLVideoElement) => {
+        const started = Date.now();
+        const elapsed = () => (Date.now() - started) / 1000;
+        Object.defineProperties(video, {
+            currentTime: { get: elapsed },
+            getVideoPlaybackQuality: {
+                value: () => ({
+                    totalVideoFrames: 1 + Math.floor(elapsed() * 25),
+                    droppedVideoFrames: 0,
+                }),
+            },
+        });
+    });
+}
+
+for (const close of ['dismiss', 'timeout']) {
+    test(`TV progress warning stays quiet for the same channel after ${close}`, async ({
+        page,
+    }) => {
+        await page.clock.install();
+        await start(page);
+        await addSource(page, 'm3u', { name: 'Demo North' });
+        const video = await playLive(page);
+        await useLiveClock(page);
+        await switchInDrawer(page, 0);
+        const warning = page.locator('[data-progress-save-notice]');
+        const failNextSave = async () => {
+            await video.evaluate((element) => {
+                const put = IDBObjectStore.prototype.put;
+                IDBObjectStore.prototype.put = function () {
+                    IDBObjectStore.prototype.put = put;
+                    element.setAttribute('data-save-failed', '');
+                    throw new DOMException(
+                        'Synthetic quota',
+                        'QuotaExceededError'
+                    );
+                };
+                element.removeAttribute('data-save-failed');
+            });
+        };
+        await failNextSave();
+        await page.clock.fastForward(10_000);
+        await expect(warning).toBeVisible();
+        if (close === 'dismiss') {
+            await warning.getByRole('button', { name: 'Dismiss' }).focus();
+            await page.keyboard.press('Enter');
+            await page.clock.runFor(50);
+            await expect(
+                page.locator('[data-focus="player-toggle"]')
+            ).toBeFocused();
+        } else {
+            await page.clock.fastForward(7_000);
+            await expect(warning).toBeVisible();
+            await page.clock.fastForward(1_100);
+        }
+        await expect(warning).toHaveCount(0);
+        await failNextSave();
+        // Check the next write before a repeated warning could time out.
+        await page.clock.runFor(close === 'timeout' ? 2_500 : 10_000);
+        await expect(video).toHaveAttribute('data-save-failed', '');
+        await expect(warning).toHaveCount(0);
+        if (close === 'timeout') await page.clock.runFor(7_500);
+        await expect(page.locator('.player-controls')).toHaveClass(/dormant/);
+
+        await page.keyboard.press('Enter');
+        await switchInDrawer(page, 1);
+        await failNextSave();
+        await page.clock.fastForward(10_000);
+        await expect(warning).toBeVisible();
+    });
+}
+
 test('TV Left still opens the channel drawer with an older progress warning', async ({
     page,
 }) => {
@@ -213,6 +291,7 @@ test('TV Left still opens the channel drawer with an older progress warning', as
     await start(page);
     await addSource(page, 'm3u', { name: 'Demo North' });
     await playLive(page);
+    await useLiveClock(page);
     const first = await switchInDrawer(page, 0);
     await page.evaluate((id) => {
         const put = IDBObjectStore.prototype.put;
@@ -236,10 +315,27 @@ test('TV Left still opens the channel drawer with an older progress warning', as
     await expect(retry).toBeVisible();
     await switchInDrawer(page, 1);
     await expect(page.locator('[data-focus="player-channels"]')).toBeFocused();
-    await page.clock.runFor(6_000);
+    // Allow two one-second picture samples, then the five-second idle timer.
+    await page.clock.runFor(7_100);
+    await expect(page.locator('.player-controls')).toHaveAttribute(
+        'data-controls-idle',
+        ''
+    );
     await expect(retry).toBeVisible();
     await page.keyboard.press('ArrowLeft');
     await expect(drawer(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.clock.runFor(3_000);
+    await expect(retry).toHaveCount(0);
+
+    // Saving the second channel cannot settle the first one's failed write.
+    await page.evaluate(() =>
+        document.dispatchEvent(
+            new KeyboardEvent('keydown', { keyCode: 413, bubbles: true })
+        )
+    );
+    await expect(page.locator('.native-player')).toBeHidden();
+    await expect(retry).toBeVisible();
 });
 
 test('TV Live comfort failed resolution and retry leave confirmed pair and recents untouched', async ({

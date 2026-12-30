@@ -162,7 +162,7 @@ export function TvApp({
                 {r.view === 'home' ? (
                     <Home
                         tv={display}
-                        feature={{ ...feature, item: featured }}
+                        feature={{ ...feature, item: metadata.item }}
                         artwork={homeArtwork}
                         actions={homeActions}
                         detailsBusy={seriesDetails.busy || homeActions.pending}

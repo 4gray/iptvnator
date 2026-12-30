@@ -204,6 +204,15 @@ export async function selectWebPlayer(
     await expect(saveButton).toBeHidden();
 }
 
+export async function expectMiniPlayerEnabled(
+    page: Page,
+    enabled: boolean
+): Promise<void> {
+    await expect(
+        page.getByRole('switch', { name: 'Mini player', exact: true })
+    ).toBeChecked({ checked: enabled });
+}
+
 /** Add the mock portal and start the first episode of the first series. */
 export async function playFirstSeriesEpisode(
     page: Page,

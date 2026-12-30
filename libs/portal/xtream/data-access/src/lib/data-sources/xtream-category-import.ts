@@ -12,7 +12,6 @@ import type {
 import type { Injector } from '@angular/core';
 import { loadCategorySelectionRuntime } from '@iptvnator/services';
 import type { XtreamImportStatus } from '@iptvnator/services';
-import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
 import { awaitRemoteGate } from './xtream-data-source.interface';
 import type {
     CategoryType,
@@ -44,6 +43,7 @@ export async function loadRemoteCategories(
         api: XtreamApiService;
         pending: XtreamPendingRestoreService;
         locks: ParentalLockService;
+        requireOwner: () => void;
     },
     playlistId: string,
     credentials: XtreamCredentials,
@@ -51,13 +51,13 @@ export async function loadRemoteCategories(
     dbType: DbCategoryType,
     options?: XtreamOperationOptions
 ): Promise<XtreamCategoryFromDb[]> {
-    options?.signal?.throwIfAborted();
+    services.requireOwner();
     options?.onPhaseChange?.('loading-categories');
-    options?.signal?.throwIfAborted();
+    services.requireOwner();
     const remoteData = await services.api.getCategories(credentials, type, {
         sessionId: options?.sessionId,
     });
-    options?.signal?.throwIfAborted();
+    services.requireOwner();
     if (remoteData && Array.isArray(remoteData) && remoteData.length > 0) {
         const hidden = services.pending.get(playlistId)?.hiddenCategories;
         const hiddenIds = hidden?.length
@@ -66,7 +66,7 @@ export async function loadRemoteCategories(
                   .map((category) => category.xtreamId)
             : undefined;
         options?.onPhaseChange?.('saving-categories');
-        options?.signal?.throwIfAborted();
+        services.requireOwner();
         await services.db.saveXtreamCategories(
             playlistId,
             remoteData,
@@ -75,7 +75,10 @@ export async function loadRemoteCategories(
             services.locks.lockedXtreamIds(playlistId, dbType)
         );
     }
-    return services.db.getXtreamCategories(playlistId, dbType);
+    services.requireOwner();
+    const cached = await services.db.getXtreamCategories(playlistId, dbType);
+    services.requireOwner();
+    return cached;
 }
 
 interface CatalogLoadContext {
@@ -84,6 +87,7 @@ interface CatalogLoadContext {
     pendingRestoreService: XtreamPendingRestoreService;
     parentalLock: ParentalLockService;
     injector: Injector;
+    requireOwner: () => void;
     recoverRawCategoryIds: (
         playlistId: string,
         type: DbCategoryType,
@@ -100,12 +104,13 @@ export async function loadCategories(
     dbType: DbCategoryType,
     options?: XtreamOperationOptions
 ): Promise<XtreamCategoryFromDb[]> {
+    this.requireOwner();
     const importType = type === 'vod' ? 'movie' : type;
     const importStatus = await this.dbService.getXtreamImportStatus(
         playlistId,
         importType
     );
-    options?.signal?.throwIfAborted();
+    this.requireOwner();
     await recoverIncompleteCategoryImport.call(
         this,
         playlistId,
@@ -115,41 +120,45 @@ export async function loadCategories(
     );
     // Fetch from DB directly — avoids a separate 'has' round-trip.
     // An empty result means the cache is cold; proceed to fetch from API.
-    options?.signal?.throwIfAborted();
-    const requireScope = capturePersonalScopeGuard();
+    this.requireOwner();
     const runtime = await loadCategorySelectionRuntime();
-    requireScope();
+    this.requireOwner();
     if (
-        runtime?.categorySelectionClientFor(this.injector)?.supports(playlistId)
-    )
-        await this.recoverRawCategoryIds(
+        runtime
+            ?.categorySelectionClientFor(this.injector)
+            ?.mayRequireSelection(playlistId)
+    ) {
+        const rows = await this.dbService.getAllXtreamCategories(
             playlistId,
-            dbType,
-            await this.dbService.getAllXtreamCategories(playlistId, dbType),
-            credentials
+            dbType
         );
-    options?.signal?.throwIfAborted();
+        this.requireOwner();
+        await this.recoverRawCategoryIds(playlistId, dbType, rows, credentials);
+        this.requireOwner();
+    }
+    this.requireOwner();
     const cached = await this.dbService.getXtreamCategories(playlistId, dbType);
-    options?.signal?.throwIfAborted();
+    this.requireOwner();
     // The read is filtered by the parental lock, so an empty result is
     // not proof of a cold cache: a type whose every category is locked
     // is complete and must not be refetched from the provider.
-    if (
-        importStatus === 'completed' &&
-        (cached.length > 0 ||
-            (await this.dbService.hasXtreamCategories(playlistId, dbType)))
-    ) {
-        return cached;
+    if (importStatus === 'completed') {
+        const exists =
+            cached.length > 0 ||
+            (await this.dbService.hasXtreamCategories(playlistId, dbType));
+        this.requireOwner();
+        if (exists) return cached;
     }
 
     await awaitRemoteGate(options);
-    options?.signal?.throwIfAborted();
+    this.requireOwner();
     return loadRemoteCategories(
         {
             db: this.dbService,
             api: this.apiService,
             pending: this.pendingRestoreService,
             locks: this.parentalLock,
+            requireOwner: this.requireOwner,
         },
         playlistId,
         credentials,
@@ -175,8 +184,9 @@ async function recoverIncompleteCategoryImport(
                 ?.preservePlaybackPositions)
     ) {
         await awaitRemoteGate(options);
-        options?.signal?.throwIfAborted();
+        this.requireOwner();
         await clearIncompleteCatalog(this.dbService, playlistId, importType);
+        this.requireOwner();
     }
 }
 
@@ -189,27 +199,29 @@ export async function loadContent(
     onTotal?: (total: number) => void,
     options?: XtreamOperationOptions
 ): Promise<XtreamContentItem[]> {
+    this.requireOwner();
     const importStatus = await this.dbService.getXtreamImportStatus(
         playlistId,
         type
     );
-    options?.signal?.throwIfAborted();
+    this.requireOwner();
     // Fetch from DB directly — avoids a separate 'has' round-trip.
     // An empty result means the cache is cold; proceed to fetch from API.
     const cached = await this.dbService.getXtreamContent(playlistId, type);
-    options?.signal?.throwIfAborted();
+    this.requireOwner();
     // Filtered by the parental lock like the category read: empty is not
     // cold while unfiltered rows exist.
-    if (
-        importStatus === 'completed' &&
-        (cached.length > 0 ||
-            (await this.dbService.hasXtreamContent(playlistId, type)))
-    ) {
-        return cached;
+    if (importStatus === 'completed') {
+        const exists =
+            cached.length > 0 ||
+            (await this.dbService.hasXtreamContent(playlistId, type));
+        this.requireOwner();
+        if (exists) return cached;
     }
 
     // Fetch from API
     await awaitRemoteGate(options);
+    this.requireOwner();
     options?.onPhaseChange?.(
         type === 'live'
             ? 'loading-live'
@@ -217,11 +229,11 @@ export async function loadContent(
               ? 'loading-movies'
               : 'loading-series'
     );
-    options?.signal?.throwIfAborted();
+    this.requireOwner();
     const remoteData = await this.apiService.getStreams(credentials, type, {
         sessionId: options?.sessionId,
     });
-    options?.signal?.throwIfAborted();
+    this.requireOwner();
 
     await saveRemoteContent.call(
         this,
@@ -235,7 +247,10 @@ export async function loadContent(
     );
 
     // Return from cache (now populated)
-    return this.dbService.getXtreamContent(playlistId, type);
+    this.requireOwner();
+    const result = await this.dbService.getXtreamContent(playlistId, type);
+    this.requireOwner();
+    return result;
 }
 
 async function saveRemoteContent(
@@ -250,21 +265,27 @@ async function saveRemoteContent(
 ): Promise<void> {
     if (remoteData && Array.isArray(remoteData) && remoteData.length > 0) {
         // Report total items to import
+        this.requireOwner();
         if (onTotal) {
             onTotal(remoteData.length);
         }
 
         // Save to cache with progress tracking
-        options?.signal?.throwIfAborted();
+        this.requireOwner();
         await this.dbService.saveXtreamContent(
             playlistId,
             remoteData as
                 XtreamLiveStream[] | XtreamVodStream[] | XtreamSerieItem[],
             type,
-            onProgress,
+            onProgress
+                ? (count) => {
+                      this.requireOwner();
+                      onProgress(count);
+                  }
+                : undefined,
             options
         );
-        options?.signal?.throwIfAborted();
+        this.requireOwner();
         // A refill of a completed empty type has no bootstrap owner to finish it.
         if (
             !options?.sessionId &&
@@ -277,5 +298,6 @@ async function saveRemoteContent(
         ) {
             throw new Error('Could not persist catalog completion status.');
         }
+        this.requireOwner();
     }
 }

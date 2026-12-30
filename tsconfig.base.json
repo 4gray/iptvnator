@@ -47,6 +47,12 @@
                 "libs/shared/tmdb/src/lib/tmdb-matcher.ts"
             ],
             "@iptvnator/shared/epg": ["libs/shared/epg/src/index.ts"],
+            "@iptvnator/shared/epg-store": [
+                "libs/shared/epg-store/src/index.ts"
+            ],
+            "@iptvnator/shared/epg-store/queries": [
+                "libs/shared/epg-store/src/queries/index.ts"
+            ],
             "@iptvnator/shared/epg-parser": [
                 "libs/shared/epg-parser/src/index.ts"
             ],
@@ -460,6 +466,9 @@
             ],
             "@iptvnator/tv/data-access/tv-mpegts-session": [
                 "libs/tv/data-access/src/tv-mpegts-session.ts"
+            ],
+            "@iptvnator/tv/data-access/native-source-session": [
+                "libs/tv/data-access/src/native-source-session.ts"
             ],
             "@iptvnator/tv/feature/episode-card": [
                 "libs/tv/feature/src/episode-card.tsx"

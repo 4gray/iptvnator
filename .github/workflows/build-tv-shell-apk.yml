@@ -181,11 +181,33 @@ jobs:
         working-directory: ${{ env.SHELL_DIR }}/android
         run: ./gradlew --no-daemon :backend:check
 
+      # One exact 10 MiB source-only cache, not native libraries/APKs. Fork PRs
+      # may restore but never write. Every byte is reverified before compilation.
+      - name: Restore pinned Media3 and FFmpeg sources (read only)
+        id: media3-source-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/media3-ffmpeg-sources
+          key: tv-shell-media3-ffmpeg-sources-v1-${{ hashFiles('tv-shell/scripts/media3-ffmpeg-sources.sha256') }}
+
+      - name: Verify or fetch pinned Media3 and FFmpeg sources
+        run: node tv-shell/scripts/fetch-media3-ffmpeg-sources.mjs "$RUNNER_TEMP/media3-ffmpeg-sources"
+
+      - name: Save verified source-only cache (master pushes only)
+        if: >-
+          steps.media3-source-cache.outputs.cache-hit != 'true' &&
+          github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/media3-ffmpeg-sources
+          key: tv-shell-media3-ffmpeg-sources-v1-${{ hashFiles('tv-shell/scripts/media3-ffmpeg-sources.sha256') }}
+
       - name: Build the APK
         id: apk
         shell: bash
         working-directory: ${{ env.SHELL_DIR }}/android
         env:
+          IPTVNATOR_MEDIA3_SOURCE_DIR: ${{ runner.temp }}/media3-ffmpeg-sources
           TVSHELL_KEYSTORE_B64: ${{ secrets.TVSHELL_KEYSTORE_B64 }}
           TVSHELL_KEYSTORE_PASSWORD: ${{ secrets.TVSHELL_KEYSTORE_PASSWORD }}
           TVSHELL_KEY_ALIAS: ${{ secrets.TVSHELL_KEY_ALIAS }}

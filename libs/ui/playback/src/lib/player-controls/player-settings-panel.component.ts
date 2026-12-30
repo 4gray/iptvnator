@@ -124,6 +124,7 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
         // alone (a focused control would capture Space from the shortcuts).
         afterNextRender(() => {
             this.controlsHost = this.host.closest('.player-controls-host');
+            this.controller().commands.discoverSubtitleTracks?.();
             if (this.openedByKeyboard) {
                 this.host.focus({ preventScroll: true });
                 this.focusInside = this.host.contains(document.activeElement);

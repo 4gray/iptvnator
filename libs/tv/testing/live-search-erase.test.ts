@@ -257,3 +257,143 @@ test('topmost menu owns document Back before Live drawer and player', async (t) 
     await back();
     assert.equal(backs, 1);
 });
+test('Live drawer Tab includes the search editor and wraps only visible enabled modal controls', async (t) => {
+    let cleanup: () => void = () => undefined;
+    t.after(() => cleanup());
+    const dom = browser(t);
+    const root = document.createElement('main');
+    document.body.append(root);
+    const raf = globalThis.requestAnimationFrame;
+    const cancel = globalThis.cancelAnimationFrame;
+    globalThis.requestAnimationFrame = () => 1;
+    globalThis.cancelAnimationFrame = () => undefined;
+    const { tv, browse } = fixture();
+    tv.fullscreen = true;
+    let overlay: ReturnType<typeof useLiveOverlay> | undefined;
+    function Drawer() {
+        overlay = useLiveOverlay(tv, browse);
+        return h(LiveOverlay, { tv, browse, overlay });
+    }
+    cleanup = () => {
+        render(null, root);
+        globalThis.requestAnimationFrame = raf;
+        globalThis.cancelAnimationFrame = cancel;
+    };
+    const visible = (element: HTMLElement) =>
+        Object.defineProperty(element, 'offsetWidth', {
+            value: 10,
+            configurable: true,
+        });
+    const tab = (
+        target: EventTarget,
+        shiftKey = false,
+        isComposing = false
+    ) => {
+        const event = new dom.window.KeyboardEvent('keydown', {
+            key: 'Tab',
+            shiftKey,
+            isComposing,
+            bubbles: true,
+            cancelable: true,
+        });
+        target.dispatchEvent(event);
+        return event.defaultPrevented;
+    };
+    await act(() => render(h(Drawer, {}), root));
+    await act(() => overlay?.openChannels());
+    const modal = root.querySelector<HTMLElement>('[data-tv-modal]');
+    const search = root.querySelector<HTMLInputElement>(
+        '[data-focus="live-search"]'
+    );
+    const categories = root.querySelector<HTMLButtonElement>(
+        '[data-focus="live-categories"]'
+    );
+    const first = root.querySelector<HTMLButtonElement>(
+        '[data-focus="channels-close"]'
+    );
+    assert.ok(modal && search && categories && first);
+    modal
+        .querySelectorAll<HTMLElement>('button,input,[data-tv-scroll]')
+        .forEach(visible);
+
+    const extra = document.createElement('div');
+    extra.innerHTML =
+        '<input disabled><div hidden><input></div><input type="hidden">' +
+        '<button data-tv-pointer-only>Pointer</button><textarea></textarea>' +
+        '<select><option>Fixture</option></select><details><summary>Last</summary></details>';
+    modal.append(extra);
+    extra
+        .querySelectorAll<HTMLElement>(
+            'input:not([type="hidden"]),button,textarea,select,summary'
+        )
+        .forEach(visible);
+    const textarea = extra.querySelector('textarea');
+    const select = extra.querySelector('select');
+    const last = extra.querySelector('summary');
+    assert.ok(textarea && select && last);
+    categories.focus();
+    assert.equal(tab(categories), true);
+    assert.equal(document.activeElement, search);
+    assert.equal(tab(search, true), true);
+    assert.equal(document.activeElement, categories);
+    search.focus();
+    assert.equal(tab(search, false, true), false);
+    assert.equal(document.activeElement, search);
+    const lastBrowseControl =
+        Array.from(
+            modal.querySelectorAll<HTMLElement>('[data-tv-scroll]')
+        ).pop() ?? search;
+    lastBrowseControl.focus();
+    assert.equal(tab(lastBrowseControl), true);
+    assert.equal(
+        document.activeElement,
+        textarea,
+        'skip hidden, disabled and pointer-only controls'
+    );
+    select.focus();
+    assert.equal(tab(select, true), true);
+    assert.equal(document.activeElement, textarea);
+    assert.equal(tab(select), true);
+    assert.equal(document.activeElement, select);
+    assert.equal(tab(select), true);
+    assert.equal(document.activeElement, last);
+    assert.equal(tab(last), true);
+    assert.equal(document.activeElement, first);
+    assert.equal(tab(first, true), true);
+    assert.equal(document.activeElement, last);
+    const outside = document.body.querySelector('button');
+    assert.ok(outside);
+    outside.focus();
+    assert.equal(tab(outside, true), true);
+    assert.equal(document.activeElement, last);
+    outside.focus();
+    assert.equal(tab(outside), true);
+    assert.equal(document.activeElement, first);
+
+    const nested = document.createElement('div');
+    nested.setAttribute('data-tv-modal', '');
+    const nestedButton = document.createElement('button');
+    nested.append(nestedButton);
+    document.body.append(nested);
+    visible(nestedButton);
+    nestedButton.focus();
+    assert.equal(tab(nestedButton), false, 'Live must not trap a nested modal');
+    assert.equal(document.activeElement, nestedButton);
+    assert.equal(overlay?.panel, 'channels');
+    nested.hidden = true;
+    nestedButton.focus();
+    assert.equal(tab(nestedButton), true);
+    assert.equal(document.activeElement, first);
+    modal.querySelectorAll<HTMLElement>('*').forEach((element) =>
+        Object.defineProperty(element, 'offsetWidth', {
+            value: 0,
+            configurable: true,
+        })
+    );
+    outside.focus();
+    assert.equal(
+        tab(outside),
+        false,
+        'no visible controls must not swallow Tab'
+    );
+});

@@ -63,6 +63,7 @@ export function useMovieDescription(
         const owns = () =>
             lane.current.owns(job) &&
             !owner?.aborted &&
+            provider.current === client &&
             !job.signal.aborted &&
             latest.current.key === key &&
             latest.current.owner === owner &&
@@ -81,12 +82,20 @@ export function useMovieDescription(
                 if (!owns()) return;
                 if (itemKey(detail) !== key)
                     throw Error('Mismatched movie detail');
-                const value =
-                    detail.description || description || selected.description;
+                const value = [
+                    detail.description,
+                    description,
+                    selected.description,
+                ]
+                    .find(
+                        (entry): entry is string =>
+                            typeof entry === 'string' && !!entry.trim()
+                    )
+                    ?.slice(0, 8192);
                 if (value) {
                     entries.delete(key);
                     entries.set(key, {
-                        description: value.slice(0, 8192),
+                        description: value,
                         until: Date.now() + TTL,
                     });
                     if (entries.size > MAX_DESCRIPTIONS) {

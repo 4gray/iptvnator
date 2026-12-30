@@ -195,7 +195,9 @@ describe('source server settings', () => {
                 );
                 expect(findControl('android-library-connection')).toBeNull();
                 const scan = findControl('android-library-scan');
-                expect(scan?.textContent).toContain('SETTINGS.ANDROID_SCAN_TV_QR');
+                expect(scan?.textContent).toContain(
+                    'SETTINGS.ANDROID_SCAN_TV_QR'
+                );
                 expect(scan?.closest('details')).toBeNull();
                 expect(findControl('android-source-sync-options')).toBeNull();
                 expect(
@@ -794,9 +796,13 @@ describe('source server settings', () => {
             hostedServerAccessCode: accessCode,
         } as unknown as typeof window.electron;
         const component = fixture.componentInstance;
-        vi.spyOn(component, 'localServerUrl').mockReturnValue('http://127.0.0.1:4334');
+        vi.spyOn(component, 'localServerUrl').mockReturnValue(
+            'http://127.0.0.1:4334'
+        );
         fixture.detectChanges();
-        expect(findControl('hosted-library-separate')?.textContent).toContain('HOSTED_SERVER.LOCAL_LIBRARY_SEPARATE');
+        expect(findControl('hosted-library-separate')?.textContent).toContain(
+            'HOSTED_SERVER.LOCAL_LIBRARY_SEPARATE'
+        );
         const host = { status: () => ({ mode: 'lan' }) };
         vi.spyOn(component, 'hostedServer').mockReturnValue(
             host as unknown as ReturnType<typeof component.hostedServer>

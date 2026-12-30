@@ -1,5 +1,9 @@
 import { libraryTarget, verifyLibrary } from './source-library';
 import { SOURCE_SYNC_CAPABILITY } from './source-sync.interface';
+import {
+    XTREAM_CATALOGUE_CAPABILITY,
+    XTREAM_CATALOGUE_WARM_ARTWORK_CAPABILITY,
+} from './xtream-catalogue.contract';
 
 const saved = { apiUrl: 'https://studio.test/api', instanceId: 'studio' };
 const edit = { action: 'save', apiUrl: saved.apiUrl, previous: saved } as const;
@@ -60,6 +64,23 @@ describe('library selection and verification', () => {
         });
         expect(request.mock.calls).toEqual([[], [saved, 'synthetic']]);
         expect(read).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not reuse credentials when artwork is advertised without source sync', async () => {
+        const read = vi.fn();
+        const capabilities = [
+            XTREAM_CATALOGUE_CAPABILITY,
+            XTREAM_CATALOGUE_WARM_ARTWORK_CAPABILITY,
+        ];
+        const request = vi.fn().mockResolvedValue({
+            status: 200,
+            body: { ...info, capabilities },
+        });
+        await expect(verifyLibrary(edit, read, request)).rejects.toThrow(
+            'INCOMPATIBLE'
+        );
+        expect(read).not.toHaveBeenCalled();
+        expect(request).toHaveBeenCalledTimes(1);
     });
 
     it('requires an explicit new credential for a replacement at the same address', async () => {
