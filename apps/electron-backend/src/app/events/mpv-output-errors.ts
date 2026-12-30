@@ -1,4 +1,5 @@
 import type { ChildProcess } from 'child_process';
+import { playerHttpStatus } from './external-player-http-status';
 import {
     externalPlayerSessions,
     sendPlayerErrorNotification,
@@ -57,14 +58,14 @@ function readMpvLines(
 }
 
 function isMpvError(output: string): boolean {
+    if (output.startsWith('Playing:')) return false;
     return (
         output.includes('Failed to open') ||
         output.includes('Error opening') ||
         output.includes('Protocol not found') ||
         output.includes('Connection refused') ||
         output.includes('error') ||
-        output.includes('403') ||
-        output.includes('404')
+        playerHttpStatus(output) !== undefined
     );
 }
 
