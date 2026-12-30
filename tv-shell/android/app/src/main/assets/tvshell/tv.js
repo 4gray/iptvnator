@@ -603,6 +603,11 @@
         return el && el.closest ? el.closest('aside') : null;
     }
 
+    /** The outer left rail as a vertical column, when el sits inside it. */
+    function railColumn(el) {
+        return el && el.closest ? el.closest('aside.app-rail') : null;
+    }
+
     /** The closest qualifying element of scope straight ahead of src (overlapping its beam). */
     function nearestInBeam(dir, src, scope, exclude) {
         var list = candidates(scope, exclude, true);
@@ -889,6 +894,17 @@
                         if (intoNext) next = { el: listEntry(intoNext.el, exclude) };
                     }
                 }
+            }
+        }
+        // The outer left rail is a vertical column of shortcuts (sections, search, settings) with
+        // large gaps between its groups. Up/Down must walk the rail itself: a content rail that sits
+        // beside a gap is nearer by weighted distance, so without this Down from Search jumps right
+        // into a content row (e.g. Continue watching) instead of down the rail to Settings.
+        if (next && exclude && (dir === 'up' || dir === 'down')) {
+            var fromRail = railColumn(exclude);
+            if (fromRail && railColumn(next.el) !== fromRail) {
+                var withinRail = findNext(dir, src, fromRail, exclude);
+                if (withinRail) next = { el: withinRail.el };
             }
         }
         // Channel list beside a preview player: keep the row's own actions reachable. When
