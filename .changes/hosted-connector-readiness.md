@@ -3,4 +3,4 @@ type: fix
 area: hosted
 ---
 
-Hosted connection setup recognizes complete readiness messages from its own Cloudflare connector instead of reporting startup failure incorrectly.
+Desktop settings show the bundled Cloudflare connector as starting while the app waits for its readiness check. Long or fragmented startup logs no longer cause a false connection error.

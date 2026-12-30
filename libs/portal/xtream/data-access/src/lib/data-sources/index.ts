@@ -12,6 +12,7 @@ import {
 
 // Re-export all types and interfaces
 export * from './xtream-data-source.interface';
+export { captureCategoryOwnerGuard } from './category-owner-guard';
 export { ElectronXtreamDataSource } from './electron-xtream-data-source';
 export { PwaXtreamDataSource } from './pwa-xtream-data-source';
 

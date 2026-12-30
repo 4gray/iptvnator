@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { EventEmitter } from 'node:events';
@@ -110,6 +110,25 @@ describe('cinematic capture isolation', () => {
         }
     });
 
+    it('uses the wire spelling of a title with punctuation for offline searches', () => {
+        const rows = cinematicCacheRows('movie', 98765, {
+            info: {
+                name: 'Synthetic Harbour & Hill',
+                plot: 'A fictional journey.',
+                genre: 'Nature',
+                rating: 7.9,
+                releasedate: '2026-03-20',
+            },
+        });
+        assert.deepEqual(
+            rows.slice(1).map((row) => row.lookupKey),
+            [
+                'title:synthetic harbour hill|year:|v5',
+                'title:synthetic harbour hill|year:2026|v5',
+            ]
+        );
+    });
+
     it('uses only known setup actions and both themes in the cinematic manifest', () => {
         const manifest = JSON.parse(
             readFileSync(
@@ -118,14 +137,14 @@ describe('cinematic capture isolation', () => {
             )
         );
         assert.deepEqual(validateManifest(manifest), []);
-        assert.equal(manifest.shots.length, 4);
+        assert.equal(manifest.shots.length, 5);
         assert.deepEqual(
             manifest.shots
                 .filter((shot: { slug: string }) =>
                     shot.slug.startsWith('dashboard')
                 )
                 .map((shot: { slug: string }) => shot.slug),
-            ['dashboard', 'dashboard-live-channels']
+            ['dashboard', 'dashboard-live-channels', 'dashboard-discovery']
         );
     });
 });
@@ -182,25 +201,41 @@ describe('cinematic live dashboard frame', () => {
 describe('committed cinematic artwork', () => {
     const root = 'apps/xtream-mock-server/public/marketing';
     const manifest = JSON.parse(
-        readFileSync(path.join(root, 'cinematic-artwork.json'), 'utf8')
+        readFileSync(path.join(root, 'manifest.json'), 'utf8')
     );
 
-    it('keeps ten decodable original assets with their final prompts and reference continuity', async () => {
-        assert.equal(manifest.generationMode, 'built-in image_gen');
-        assert.equal(manifest.assets.length, 10);
+    it('covers every title with two original, decodable images and both episode stills', async () => {
+        const posters = readdirSync(path.join(root, 'poster'));
+        assert.ok(posters.length >= 65);
+        const expected = new Set([
+            ...posters.flatMap((file) => [
+                `poster/${file}`,
+                `backdrop/${file}`,
+            ]),
+            'episode/skyline-sentinels-episode-1.webp',
+            'episode/skyline-sentinels-episode-2.webp',
+        ]);
+        const files = ['poster', 'backdrop', 'episode'].flatMap((kind) =>
+            readdirSync(path.join(root, kind)).map((file) => `${kind}/${file}`)
+        );
+        assert.deepEqual(new Set(files), expected);
+        assert.equal(manifest.assets.length, expected.size);
         const seen = new Set();
         for (const asset of manifest.assets) {
             assert.match(
                 asset.file,
-                /^(poster|backdrop|episode)\/[a-z0-9-]+\.png$/
+                /^(poster|backdrop|episode)\/[a-z0-9-]+\.webp$/
             );
             assert.ok(!seen.has(asset.file), 'duplicate artwork identity');
             seen.add(asset.file);
+            assert.ok(expected.has(asset.file), asset.file);
+            assert.equal(asset.file, `${asset.kind}/${asset.slug}.webp`);
+            assert.ok(asset.tool?.length > 0);
             const file = path.join(root, asset.file);
             const image = sharp(file);
             const metadata = await image.metadata();
             await image.raw().toBuffer();
-            assert.equal(metadata.format, 'png');
+            assert.equal(metadata.format, 'webp');
             assert.equal(metadata.width, asset.width);
             assert.equal(metadata.height, asset.height);
             assert.equal(statSync(file).size, asset.bytes);
@@ -212,8 +247,8 @@ describe('committed cinematic artwork', () => {
             );
             assert.ok(asset.prompt.length > 500);
             assert.equal(asset.status, 'generated-and-visually-reviewed');
-            if (asset.reference)
-                assert.ok(statSync(path.join(root, asset.reference)).size > 0);
+            if (asset.kind === 'poster')
+                assert.ok(asset.prompt.includes(asset.title));
         }
     });
 });

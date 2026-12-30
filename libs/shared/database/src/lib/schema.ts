@@ -108,6 +108,7 @@ export const content = sqliteTable(
         categoryId: integer('category_id')
             .notNull()
             .references(() => categories.id, { onDelete: 'cascade' }),
+        rawCategoryId: text('raw_category_id'),
         title: text('title').notNull(),
         rating: text('rating'),
         added: text('added'),

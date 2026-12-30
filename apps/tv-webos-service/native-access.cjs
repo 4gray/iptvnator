@@ -12,7 +12,13 @@ function https(raw){
     if(typeof raw!=='string'||raw.length>4096||!/^https:\/\/[^/?#\\\s]+(?:\/[^?#\\\s]*)?$/.test(raw))invalid();
     var p=url.parse(raw);
     if(!p.hostname||!(/^[a-z0-9.-]+$/i).test(p.hostname)||p.port&&(!/^\d{1,5}$/.test(p.port)||Number(p.port)<1||Number(p.port)>65535)||p.auth||p.hash||p.search||p.protocol!=='https:')invalid();
-    return {origin:'https://'+p.host,target:{protocol:'https:',hostname:p.hostname,port:p.port||443,base:''},path:p.pathname||'/'};
+    // Match the browser's URL.origin, which omits the default HTTPS port.
+    var port = Number(p.port || 443);
+    return {
+        origin: 'https://' + p.hostname + (port === 443 ? '' : ':' + port),
+        target: { protocol: 'https:', hostname: p.hostname, port: port, base: '' },
+        path: p.pathname || '/'
+    };
 }
 function exact(obj,keys){
     return obj&&typeof obj==='object'&&!Array.isArray(obj)&&Object.keys(obj).length===keys.length&&keys.every(function(k){return Object.prototype.hasOwnProperty.call(obj,k);});

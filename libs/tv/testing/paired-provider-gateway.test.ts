@@ -278,7 +278,20 @@ test('legacy gateway sends the canonical Xtream user agent when no custom value 
     );
 });
 
-test('fenced metadata reuses verified source generation and makes only one warm browser HTTP request', async (t) => {
+test('warm browser metadata verifies a replacement instance without sending the saved token', async (t) => {
+    const mock = mockLibrary(t, true);
+    const transport = createProviderGateway(settings, source);
+    await transport.request(source, 'xtream', params, signal());
+    mock.replaceInstance();
+    const start = mock.calls.length;
+    await assert.rejects(transport.request(source, 'xtream', params, signal()));
+    assert.deepEqual(
+        mock.calls.slice(start).map((url) => url.pathname),
+        ['/api/v1/instance']
+    );
+});
+
+test('warm browser metadata checks identity and reuses the verified source generation', async (t) => {
     const mock = mockLibrary(t, true);
     const transport = createProviderGateway(settings, source);
     await transport.request(source, 'xtream', params, signal());
@@ -287,7 +300,10 @@ test('fenced metadata reuses verified source generation and makes only one warm 
         await transport.request(source, 'xtream', params, signal()),
         { movie_data: { stream_id: 1 } }
     );
-    assert.equal(mock.calls.length - first, 1);
+    assert.deepEqual(
+        mock.calls.slice(first).map((url) => url.pathname),
+        ['/api/v1/instance', '/api/v1/playlists/linked-source/provider-meta']
+    );
     assert.ok(
         !mock.calls.some((url) => url.pathname.endsWith('/provider-targets'))
     );
@@ -300,4 +316,38 @@ test('fenced metadata reuses verified source generation and makes only one warm 
             .slice(first + 2)
             .some((url) => url.pathname.endsWith('/v1/playlists/linked-source'))
     );
+});
+
+test('TV library rollback keeps verified legacy requests on capable servers', async (t) => {
+    const mock = mockLibrary(t, true);
+    const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
+    Object.defineProperty(globalThis, 'window', {
+        configurable: true,
+        value: {
+            localStorage: {
+                getItem: (key: string) =>
+                    key === 'iptvnator.tv.disableLibraryReadOptimizations'
+                        ? '1'
+                        : null,
+            },
+        },
+    });
+    try {
+        const gateway = createProviderGateway(settings, source);
+        await gateway.request(source, 'xtream', params, signal());
+        assert.deepEqual(
+            mock.calls.map((url) => url.pathname),
+            [
+                '/api/v1/instance',
+                '/api/v1/playlists/linked-source',
+                '/api/provider-targets',
+                '/api/xtream',
+                '/api/v1/instance',
+                '/api/v1/playlists/linked-source',
+            ]
+        );
+    } finally {
+        if (previous) Object.defineProperty(globalThis, 'window', previous);
+        else Reflect.deleteProperty(globalThis, 'window');
+    }
 });

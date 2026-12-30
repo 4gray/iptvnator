@@ -12,12 +12,13 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { TranslatePipe } from '@ngx-translate/core';
 import { registerWorkspaceBack } from '@iptvnator/portal/shared/data-access';
 import { InfiniteScrollDirective } from '../../directives/infinite-scroll.directive';
-import { StateViewComponent } from '@iptvnator/ui/state';
+import { StandbyViewComponent, StateViewComponent } from '@iptvnator/ui/state';
 
 @Component({
     selector: 'app-search-layout',
     standalone: true,
     imports: [
+        StandbyViewComponent,
         StateViewComponent,
         InfiniteScrollDirective,
         MatButton,

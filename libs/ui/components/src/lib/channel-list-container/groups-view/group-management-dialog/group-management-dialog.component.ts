@@ -18,6 +18,7 @@ import {
 import {
     type CategorySelectionSnapshot,
     compileCategorySelection,
+    displayM3uGroupName,
 } from '@iptvnator/shared/interfaces/category-selection';
 import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
 import { NotificationService } from '@iptvnator/services/notifications';
@@ -36,6 +37,8 @@ export interface GroupManagementDialogData {
     readonly playlistId?: string | null;
     readonly groups: GroupManagementDialogGroup[];
     readonly snapshot?: CategorySelectionSnapshot;
+    /** Remote saves run before the opener can discard a stale dialog result. */
+    readonly isCurrent?: () => boolean;
     readonly hiddenGroupTitles: string[];
     /** Parental lock: present only while the lock feature is enabled. */
     readonly lockedGroupTitles?: string[];
@@ -87,20 +90,19 @@ export class GroupManagementDialogComponent {
         this.data.snapshot && categorySelectionUsesServer(this.data.snapshot)
             ? compileCategorySelection(this.data.snapshot)
             : undefined;
-    private readonly translate = inject(TranslateService);
+    private readonly ungrouped =
+        inject(TranslateService).instant('CHANNELS.UNGROUPED');
 
     readonly showLocks = this.data.lockedGroupTitles !== undefined;
     readonly categories = signal<CategoryEditorRow[]>(
         this.data.groups.map((group) => ({
             id: group.key,
             providerId: group.key,
-            name: group.key
-                ? this.data.snapshot
-                    ? group.key.trim()
-                        ? group.key
-                        : JSON.stringify(group.key)
-                    : new TitleCasePipe().transform(group.key)
-                : this.translate.instant('CHANNELS.UNGROUPED'),
+            name: this.data.snapshot
+                ? displayM3uGroupName(group.key, this.ungrouped)
+                : group.key
+                  ? new TitleCasePipe().transform(group.key)
+                  : this.ungrouped,
             count: group.count,
             selected:
                 this.effective?.(group.key) ??
@@ -131,10 +133,12 @@ export class GroupManagementDialogComponent {
         snapshot: CategorySelectionSnapshot
     ): Promise<void> {
         if (this.isSaving()) return;
+        const current = () =>
+            !this.parentalLock.active() && this.data.isCurrent?.() !== false;
         this.isSaving.set(true);
         try {
             this.requireScope();
-            if (this.parentalLock.active()) return;
+            if (!current()) return this.dialogRef.close(undefined);
             const client = categorySelectionClientFor(this.injector);
             if (!client)
                 throw new Error('Category selection connection unavailable');
@@ -147,7 +151,8 @@ export class GroupManagementDialogComponent {
             );
             await client.save(snapshot, patch);
             this.requireScope();
-            if (!this.parentalLock.active()) this.closeResult(true);
+            if (current()) this.closeResult(true);
+            else this.dialogRef.close(undefined);
         } catch {
             this.injector
                 .get(NotificationService)

@@ -245,7 +245,10 @@ for (const routeRetry of [false, true])
                 saved
             );
             await openGlobalRecent(page);
-            await switchUnifiedCollectionScope(page, 'All sources');
+            // Only the route retry opens a source. From Settings the global
+            // collection can already cover every source with no scope switch.
+            if (routeRetry)
+                await switchUnifiedCollectionScope(page, 'All sources');
             // A Live-only history omits the content toggle and selects Live itself.
             const recent = channelItemByTitle(page, retainedTitle).first();
             await expect(recent).toBeVisible();

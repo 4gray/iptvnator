@@ -26,9 +26,9 @@ describe('marketing poster URLs', () => {
             js: {
                 data: [
                     {
-                        cover: '/assets/marketing/poster/black-harbor.png',
+                        cover: '/assets/marketing/poster/the-bellora-job.webp',
                         screenshot_uri:
-                            '/assets/marketing/poster/black-harbor.png',
+                            '/assets/marketing/poster/the-bellora-job.webp',
                     },
                 ],
             },
@@ -40,9 +40,9 @@ describe('marketing poster URLs', () => {
             js: {
                 data: [
                     {
-                        cover: 'https://demo.example:9443/assets/marketing/poster/black-harbor.png',
+                        cover: 'https://demo.example:9443/assets/marketing/poster/the-bellora-job.webp',
                         screenshot_uri:
-                            'https://demo.example:9443/assets/marketing/poster/black-harbor.png',
+                            'https://demo.example:9443/assets/marketing/poster/the-bellora-job.webp',
                     },
                 ],
             },

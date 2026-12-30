@@ -12,11 +12,6 @@ const account = (user_info: Record<string, unknown>) =>
 
 describe('XtreamClient.account', () => {
     it.each([
-        [
-            'an expiry date in the past',
-            { auth: 1, status: 'Active', exp_date: '1577836800' },
-            'expired',
-        ],
         ['a stated expiry', { auth: 1, status: 'Expired' }, 'expired'],
         ['a disabled account', { auth: 1, status: 'Disabled' }, 'disabled'],
         ['any other stated state', { auth: '1', status: 'Banned' }, 'disabled'],
@@ -47,6 +42,12 @@ describe('XtreamClient.account', () => {
             });
         }
     );
+
+    it('accepts an active account whose expiry date is in the past', async () => {
+        await expect(
+            account({ auth: 1, status: 'Active', exp_date: '1577836800' })
+        ).resolves.toBeDefined();
+    });
 
     it('does not blame the account for account information it cannot read', async () => {
         const error = await account({}).catch((caught: unknown) => caught);

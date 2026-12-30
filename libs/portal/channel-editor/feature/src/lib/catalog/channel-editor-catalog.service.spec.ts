@@ -1,3 +1,4 @@
+import { linkedCategorySelection } from '@iptvnator/services/category-selection';
 import { TestBed } from '@angular/core/testing';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
@@ -24,6 +25,35 @@ import {
     type EditorCatalog,
 } from './channel-editor-catalog.model';
 import { ChannelEditorCatalogService } from './channel-editor-catalog.service';
+
+jest.mock('@iptvnator/services/category-selection', () => ({
+    linkedCategorySelection: jest.fn(),
+}));
+
+function setSelection(
+    provider: 'm3u' | 'xtream',
+    defaultEnabled: boolean,
+    ...ids: string[]
+) {
+    jest.mocked(linkedCategorySelection).mockResolvedValueOnce({
+        version: 1,
+        address: {
+            instanceId: 'test',
+            sourceId,
+            sourceIncarnation: 'initial',
+            section: 'live',
+            provider,
+            scope: 'shared',
+        },
+        baseline: {
+            revision: 1,
+            defaultEnabled,
+            choices: ids.map((categoryId) => ({ categoryId, enabled: true })),
+        },
+        overrides: null,
+        etag: '"one"',
+    });
+}
 
 const sourceId = 'synthetic-source';
 
@@ -158,6 +188,21 @@ describe('ChannelEditorCatalogService', () => {
             } as unknown as Playlist;
         });
 
+        it('keeps only the exact selected M3U groups in the channel editor', async () => {
+            setSelection('m3u', false, 'News ', 'Sports');
+            const catalog = await load();
+            expect(channelsOf(catalog)).toEqual([
+                ['Beta', 'News'],
+                ['Gamma', 'Sports'],
+            ]);
+            expect(catalog.categories.map((row) => row.hidden)).toEqual([
+                false,
+                false,
+            ]);
+            expect(catalog.categoriesManagedRemotely).toBe(true);
+            expect(catalog.allCategoryKeys).toEqual(['News', 'Sports', '']);
+        });
+
         it('groups by trimmed title and marks what a refresh added', async () => {
             const catalog = await load();
             expect(channelsOf(catalog)).toEqual([
@@ -243,6 +288,51 @@ describe('ChannelEditorCatalogService', () => {
                 { id: 501, xtream_id: 7, name: 'News', hidden: 0 },
                 { id: 502, xtream_id: 8, name: 'Sports', hidden: 1 },
             ]);
+        });
+
+        it('excludes conflicting SQLite categories even when new groups are enabled by default', async () => {
+            dataSource.getAllCategories.mockResolvedValueOnce([
+                {
+                    id: 501,
+                    xtream_id: 7,
+                    rawCategoryId: '',
+                    name: 'Group A',
+                    hidden: 0,
+                },
+                {
+                    id: 502,
+                    xtream_id: 8,
+                    rawCategoryId: '008',
+                    name: 'Group B',
+                    hidden: 0,
+                },
+            ]);
+            setSelection('xtream', true);
+            const catalog = await load();
+            expect(catalog.categories.map(({ key }) => key)).toEqual(['8']);
+            expect(catalog.channels.map(({ category }) => category)).toEqual([
+                '8',
+            ]);
+        });
+
+        it('respects linked Xtream category IDs instead of the local hidden flag', async () => {
+            dataSource.getAllCategories.mockResolvedValueOnce([
+                { id: 501, xtream_id: 7, name: 'Group A', hidden: 0 },
+                {
+                    id: 502,
+                    xtream_id: 8,
+                    rawCategoryId: '008',
+                    name: 'Group B',
+                    hidden: 1,
+                },
+            ]);
+            setSelection('xtream', false, '008', '7');
+            const catalog = await load();
+            expect(channelsOf(catalog)).toEqual([['Beta', '8']]);
+            expect(catalog.categories).toEqual([
+                { key: '8', name: 'Group B', hidden: false },
+            ]);
+            expect(catalog.categoriesManagedRemotely).toBe(true);
         });
 
         it('names categories by the provider id a refresh keeps', async () => {

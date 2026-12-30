@@ -236,6 +236,51 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
         }
     });
 
+    it('fills the player and uncovers the dock only while controls show', () => {
+        const overlayClass = '.embedded-mpv-player--controls-overlay';
+        configureReadyController();
+        // An addon without the capability keeps the reserved strip.
+        expect(query(overlayClass)).toBeNull();
+        expect(boundsProvider()(HOST_STUB)).toEqual(FULL_BOUNDS);
+
+        controller.support.update(
+            (support) =>
+                support && {
+                    ...support,
+                    capabilities: {
+                        ...player.capabilities(),
+                        controlsOverlay: true,
+                    },
+                }
+        );
+        fixture.detectChanges();
+        expect(query(overlayClass)).not.toBeNull();
+
+        const controls = query('.embedded-mpv-player__controls').nativeElement;
+        controls.getBoundingClientRect = () => ({ height: 64 }) as DOMRect;
+        const host = {
+            ...HOST_STUB,
+            parentElement: controls.parentElement,
+        } as unknown as HTMLElement;
+        const sync = vi.spyOn(controller, 'triggerBoundsSync');
+
+        player.controlsVisible.set(true);
+        fixture.detectChanges();
+        expect(boundsProvider()(host)).toEqual({
+            ...FULL_BOUNDS,
+            controlsInset: 64,
+        });
+
+        sync.mockClear();
+        player.controlsVisible.set(false);
+        fixture.detectChanges();
+        expect(sync).toHaveBeenCalled();
+        expect(boundsProvider()(host)).toEqual({
+            ...FULL_BOUNDS,
+            controlsInset: 0,
+        });
+    });
+
     it('still hides the native view while a modal overlay is active', () => {
         overlayActive.set(true);
         expect(boundsProvider()(HOST_STUB)).toEqual(HIDDEN_BOUNDS);

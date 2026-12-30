@@ -25,6 +25,7 @@ import {
 import {
     clearCancelledPlaylistInitializationLock,
     hasCancelledPlaylistInitializationLock,
+    requestBlockReason,
     resolveInitBlockReason,
 } from './with-content.state';
 
@@ -347,17 +348,11 @@ async function handleInitializationError(
             contentInitBlockReason: state.contentInitBlockReason ?? 'cancelled',
         }));
     } else {
-        const requestBlockReason =
-            error instanceof Error &&
-            'code' in error &&
-            error.code === 'PROVIDER_RESPONSE_TOO_LARGE'
-                ? 'response-too-large'
-                : 'error';
         patchState(store, {
             contentInitBlockReason:
                 resolveInitBlockReason(
                     getPortalStore(runtime).portalStatus?.()
-                ) ?? requestBlockReason,
+                ) ?? requestBlockReason(error),
         });
         if (!(error instanceof XtreamAccountNotActiveError)) {
             runtime.logger.error('Error initializing content', error);

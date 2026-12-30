@@ -12,30 +12,33 @@ export function createM3uWorkspaceRoutes(): Route[] {
             redirectTo: 'all',
         },
         {
-            path: 'favorites',
+            path: '',
             providers: provideM3uWorkspaceRouteSession(),
-            component: M3uCollectionRouteComponent,
-            data: {
-                mode: 'favorites',
-                portalType: 'm3u',
-                defaultScope: 'playlist',
-            },
-        },
-        {
-            path: 'recent',
-            providers: provideM3uWorkspaceRouteSession(),
-            component: M3uCollectionRouteComponent,
-            data: {
-                mode: 'recent',
-                portalType: 'm3u',
-                defaultScope: 'playlist',
-            },
-        },
-        {
-            path: ':view',
-            resolve: { favoriteEditsReady: prepareM3uFavoriteEdits },
-            providers: provideM3uWorkspaceRouteSession(),
-            component: VideoPlayerComponent,
+            children: [
+                {
+                    path: 'favorites',
+                    component: M3uCollectionRouteComponent,
+                    data: {
+                        mode: 'favorites',
+                        portalType: 'm3u',
+                        defaultScope: 'playlist',
+                    },
+                },
+                {
+                    path: 'recent',
+                    component: M3uCollectionRouteComponent,
+                    data: {
+                        mode: 'recent',
+                        portalType: 'm3u',
+                        defaultScope: 'playlist',
+                    },
+                },
+                {
+                    path: ':view',
+                    resolve: { favoriteEditsReady: prepareM3uFavoriteEdits },
+                    component: VideoPlayerComponent,
+                },
+            ],
         },
     ];
 }

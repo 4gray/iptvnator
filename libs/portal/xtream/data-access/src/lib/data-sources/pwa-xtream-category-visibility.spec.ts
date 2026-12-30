@@ -4,6 +4,10 @@ import {
     XtreamApiService,
     XtreamCredentials,
 } from '../services/xtream-api.service';
+import {
+    PersonalScopeChangedError,
+    setActivePersonalScope,
+} from '@iptvnator/services/profiles/active-scope';
 import { ParentalLockService } from '@iptvnator/services';
 import { CategorySelectionService } from '@iptvnator/services/category-selection';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
@@ -61,9 +65,67 @@ describe('PwaXtreamDataSource category visibility', () => {
     });
 
     afterEach(() => {
+        setActivePersonalScope('shared');
         localStorage.clear();
         (sourceConnection as jest.Mock).mockReturnValue(null);
         readSelection.mockReset();
+    });
+
+    it.each(['categories', 'content'] as const)(
+        'rejects a cold %s response from a previous profile even after switching back',
+        async (kind) => {
+            (sourceConnection as jest.Mock).mockReturnValue({
+                instanceId: 'server',
+                apiUrl: 'https://example.test',
+            });
+            apiService.getCategories.mockResolvedValue([
+                { category_id: '1', category_name: 'Synthetic group' },
+            ]);
+            apiService.getStreams.mockResolvedValue([
+                { stream_id: 1, name: 'Synthetic item', category_id: '1' },
+            ]);
+            const pending =
+                kind === 'categories'
+                    ? dataSource.getCategories('source', credentials, 'vod')
+                    : dataSource.getContent('source', credentials, 'movie');
+            setActivePersonalScope(
+                'profile:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+            );
+            setActivePersonalScope('shared');
+            await expect(pending).rejects.toBeInstanceOf(
+                PersonalScopeChangedError
+            );
+            expect(readSelection).not.toHaveBeenCalled();
+        }
+    );
+    it('rejects a live search started under an earlier profile while channel visibility loads', async () => {
+        const pending = dataSource.searchContent(
+            'source',
+            'synthetic',
+            ['live'],
+            true
+        );
+        setActivePersonalScope('profile:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+        await expect(pending).rejects.toBeInstanceOf(PersonalScopeChangedError);
+    });
+
+    it('keeps locks authoritative when a local caller includes hidden categories', async () => {
+        const lock = TestBed.inject(ParentalLockService);
+        jest.spyOn(lock, 'active').mockReturnValue(true);
+        jest.spyOn(lock, 'lockedXtreamIds').mockReturnValue([2]);
+        apiService.getStreams.mockResolvedValue([
+            { stream_id: 1, name: 'Synthetic available', category_id: '1' },
+            { stream_id: 2, name: 'Synthetic locked', category_id: '002' },
+        ]);
+        const results = await dataSource.getContent(
+            'source',
+            credentials,
+            'movie',
+            undefined,
+            undefined,
+            { includeHidden: true }
+        );
+        expect(results).toMatchObject([{ stream_id: 1 }]);
     });
 
     it('uses the inherited and overridden synced selection before matching even with the legacy include-hidden toggle', async () => {
@@ -100,6 +162,7 @@ describe('PwaXtreamDataSource category visibility', () => {
             { category_id: '1', category_name: 'Hidden' },
             { category_id: '2', category_name: 'Selected' },
             { category_id: '3', category_name: 'Unknown' },
+            { category_name: 'Missing category' },
         ]);
         apiService.getStreams.mockResolvedValue([
             { stream_id: 1, name: 'Synthetic first', category_id: '1' },

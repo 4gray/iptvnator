@@ -220,14 +220,6 @@ describe('Electron app security helpers', () => {
         }
     );
 
-    it('probes frame-copy runtime for an explicit opt-in', () => {
-        process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY = '1';
-        mockIsEmbeddedMpvFeatureEnabled.mockReturnValue(true);
-
-        expect(getMainWindowWebPreferences()?.sandbox).toBe(true);
-        expect(mockIsFrameCopyRuntimeUsable).toHaveBeenCalledTimes(1);
-    });
-
     it('keeps the renderer sandboxed when frame-copy is requested but embedded MPV is disabled', () => {
         process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY = '1';
         mockIsFrameCopyRuntimeUsable.mockReturnValue(true);

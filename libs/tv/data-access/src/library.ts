@@ -35,7 +35,7 @@ import { validatedProfileList } from './validated-profile-list';
 import { HistoryRefusal, preserveRefusal } from './history-scope-refusal';
 import { librarySource, sourceDocument } from './library-sources';
 
-export { LibraryError } from './library-error';
+export { LibraryError, isTransientLibraryError } from './library-error';
 type LibraryInit = RequestInit & {
     readEtag?: (v: string | null) => void;
     requireCatalogueFence?: boolean;
@@ -389,8 +389,8 @@ export class ServerLibrary {
             sources,
         };
     }
-    async upload(source: Source, signal: AbortSignal) {
-        const current = await this.read(signal);
+    async upload(source: Source, signal: AbortSignal, preferServer = false) {
+        const current = await this.read(signal, preferServer);
         if (!findLibraryUploadMatch(current.sources, source)) {
             await this.identify(signal);
             await this.request(
@@ -406,6 +406,6 @@ export class ServerLibrary {
                 }
             );
         }
-        return this.read(signal);
+        return this.read(signal, preferServer);
     }
 }

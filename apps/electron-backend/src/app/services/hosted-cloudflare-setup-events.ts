@@ -1,4 +1,4 @@
-import { app, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
+import { ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 import { join } from 'node:path';
 import type {
     HostedServerMode,
@@ -12,6 +12,14 @@ import {
 import { HostedCloudflareSetupBroker } from './hosted-cloudflare-setup-broker';
 import { createCloudflareSetupDiagnosticStore } from './cloudflare-setup-diagnostic';
 import { hostedDataDir } from './hosted-server-files';
+
+let registeredBroker: HostedCloudflareSetupBroker | undefined;
+
+/** Both will-quit and the source profile restart must await CLI cleanup. */
+export function stopHostedCloudflareSetup(): Promise<void> | undefined {
+    if (!registeredBroker?.hasActiveSetup) return;
+    return registeredBroker.cancel().then(() => undefined);
+}
 
 function boundedPath(
     command: object,
@@ -30,7 +38,13 @@ export function registerHostedCloudflareSetup(
         configuration: HostedServerMode,
         token: string
     ) => Promise<HostedServerStatus>
-): void {
+): {
+    isResetting: () => boolean;
+    reset: (
+        operation: () => Promise<HostedServerStatus>
+    ) => Promise<HostedServerStatus>;
+} {
+    let resetting = false;
     const bundle = () => resolveCloudflareCliBundle(process.resourcesPath);
     const diagnostics = createCloudflareSetupDiagnosticStore(hostedDataDir());
     const broker = new HostedCloudflareSetupBroker(
@@ -60,6 +74,7 @@ export function registerHostedCloudflareSetup(
         diagnostics.write,
         diagnostics.read()
     );
+    registeredBroker = broker;
     handleBridgeInvoke(
         ipcMain,
         'hostedCloudflareSetupControl',
@@ -72,6 +87,7 @@ export function registerHostedCloudflareSetup(
             )
                 throw new Error('Invalid Cloudflare setup command');
             const action = command.action;
+            if (resetting) return { stage: 'busy' } as const;
             if (action === 'status' || action === 'cancel')
                 return broker.command({ action });
             if (!stopped()) return broker.blockedHost();
@@ -98,9 +114,29 @@ export function registerHostedCloudflareSetup(
             throw new Error('Invalid Cloudflare setup command');
         }
     );
-    app?.once?.('will-quit', (event) => {
-        if (!broker.hasActiveSetup) return;
-        event.preventDefault();
-        void broker.cancel().finally(() => app.quit());
-    });
+    return {
+        isResetting: () => resetting,
+        async reset(operation) {
+            if (resetting)
+                throw new Error('Hosted setup reset already running');
+            resetting = true;
+            try {
+                // Drain before entering the serialized hosted lifecycle queue:
+                // a confirmed local-start may itself be waiting on that queue.
+                if (broker.hasActiveSetup) {
+                    const result = await broker.cancel();
+                    if (
+                        result.stage === 'error' &&
+                        result.issue?.startsWith('session-')
+                    )
+                        throw new Error(
+                            'Could not close temporary Cloudflare authorization safely'
+                        );
+                }
+                return await operation();
+            } finally {
+                resetting = false;
+            }
+        },
+    };
 }

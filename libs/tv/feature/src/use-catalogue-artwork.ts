@@ -2,6 +2,7 @@ import { libraryCredentialKey } from '@iptvnator/tv/data-access';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
     catalogueArtwork,
+    catalogueArtworkEnabled,
     safeCataloguePoster,
     ServerCatalogueLibrary,
 } from '@iptvnator/tv/data-access';
@@ -89,8 +90,10 @@ export function useCatalogueArtwork(
     cache: CatalogueArtworkCache
 ) {
     const { data } = tv;
+    const enabled = catalogueArtworkEnabled();
     const sources = data.sources.filter(
         (s) =>
+            enabled &&
             s.provider === 'xtream' &&
             s.searchBrowsing === 'server' &&
             s.libraryId
@@ -110,7 +113,7 @@ export function useCatalogueArtwork(
         supported,
         cache,
         scope,
-        tv.ownsView()
+        enabled && tv.ownsView()
     );
     const mounted = useRef(true);
     useLayoutEffect(() => {
@@ -123,7 +126,14 @@ export function useCatalogueArtwork(
     latest.current = key;
     const [, repaint] = useState(0);
     useEffect(() => {
-        if (!data.library || !targets.length || tv.fullscreen || !tv.ownsView())
+        if (
+            !enabled ||
+            !catalogueArtworkEnabled() ||
+            !data.library ||
+            !targets.length ||
+            tv.fullscreen ||
+            !tv.ownsView()
+        )
             return;
         const abort = new AbortController();
         const { url, token, instanceId, access } = data.library;
@@ -134,6 +144,7 @@ export function useCatalogueArtwork(
             access
         );
         const owns = () =>
+            catalogueArtworkEnabled() &&
             !abort.signal.aborted &&
             !owner.aborted &&
             tv.ownsView() &&
@@ -211,8 +222,9 @@ export function useCatalogueArtwork(
             clearInterval(timer);
             abort.abort();
         };
-    }, [key, tv.fullscreen, owner]);
+    }, [enabled, key, tv.fullscreen, owner]);
     const owns = () =>
+        catalogueArtworkEnabled() &&
         mounted.current &&
         cache.scope === scope &&
         cache.owner === owner &&

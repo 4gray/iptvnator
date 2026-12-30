@@ -12,8 +12,10 @@
     </header>
 
     @if (!tmdbEnabled()) {
-        <app-state-view
-            icon="movie"
+        <app-standby-view
+            role="status"
+            mascot="tmdb-off"
+            [plate]="'SETTINGS.TMDB' | translate"
             data-test-id="discover-disabled"
             [heading]="'XTREAM.DISCOVER_DISABLED' | translate"
             [actionLabel]="'WORKSPACE.SHELL.OPEN_SETTINGS' | translate"

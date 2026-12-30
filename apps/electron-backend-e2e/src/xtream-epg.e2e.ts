@@ -54,7 +54,7 @@ test('@epg @xtream @electron opens the multi-channel guide without remounting th
         await openWorkspaceSection(page, 'Live TV');
         await clickCategoryByNameExact(page, fixture.categoryName);
         const shortcut = page.getByTestId('xtream-epg-guide');
-        await expect(shortcut).toBeDisabled();
+        await expect(shortcut).toBeEnabled();
         await channelItemByTitle(page, first.name ?? '')
             .first()
             .click();

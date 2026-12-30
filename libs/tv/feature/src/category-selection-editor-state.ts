@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     compileCategorySelection,
+    categorySelectionFenceKey,
     CATEGORY_SELECTION_MAX_CHOICES,
     type CategorySelectionSnapshot,
 } from '@iptvnator/shared/interfaces/category-selection';
@@ -79,7 +80,7 @@ export function useSelectionDraft(
     const [defaultDraft, setDefaultDraft] = useState<boolean>();
     const [error, setError] = useState('');
     const section = selection.sectionOf(kind);
-    const fence = snapshot ? selection.key + section : undefined;
+    const fence = snapshot ? categorySelectionFenceKey(snapshot) : undefined;
     const previous = useRef(fence);
     const pending = draft.size > 0 || defaultDraft !== undefined;
     const changed = previous.current !== fence;
@@ -117,9 +118,11 @@ export function useSelectionDraft(
             setError('Save these changes before editing more categories.');
             return;
         }
+        setError('');
         setDraft((old) => new Map(old).set(id, choice));
     };
     const all = (enabled: boolean) => {
+        setError('');
         setDefaultDraft(enabled);
         setDraft(
             new Map(snapshot?.baseline.choices.map((c) => [c.categoryId, null]))
@@ -148,7 +151,10 @@ export function useSelectionDraft(
         choose,
         all,
         defaultEnabled,
-        changeDefault: () => setDefaultDraft(!defaultEnabled),
+        changeDefault: () => {
+            setError('');
+            setDefaultDraft(!defaultEnabled);
+        },
         save,
         changed,
         pending,
