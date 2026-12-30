@@ -693,7 +693,7 @@
         "SHOW_DASHBOARD": "Mostrar panel",
         "SHOW_DASHBOARD_DESCRIPTION": "Mantén el panel disponible en la barra del espacio de trabajo. Cuando se desactiva, Fuentes pasa a ser la primera página del espacio de trabajo.",
         "CHANNEL_FRAME_COVERS": "Covers from watched channels",
-        "CHANNEL_FRAME_COVERS_DESCRIPTION": "Once a day, keep one frame of a live channel you watch in the built-in player and show it on the Dashboard instead of the logo. Frames stay on this device.",
+        "CHANNEL_FRAME_COVERS_DESCRIPTION": "Once a day, keep one frame of a live channel you watch in the built-in player. It shows on the Dashboard, in the channel details and while the channel starts. Frames stay on this device.",
         "ADD_EPG_SOURCE": "Agregar fuente EPG",
         "CLEAR_EPG_DATA": "Borrar datos EPG",
         "CLEAR_EPG_DIALOG": {

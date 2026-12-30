@@ -7,11 +7,10 @@ import {
     signal,
 } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
-import { TranslatePipe } from '@ngx-translate/core';
 
 /**
  * A live TV channel as a compact card: logo, channel name and what is on
- * air, over the LIVE chip, the programme's progress and its time range.
+ * air, over the programme's progress and its time range.
  *
  * Presentational only. The host owns activation (a link or a button around
  * the card) and the guide lookup; the card shows what it is handed. Used by
@@ -23,7 +22,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     templateUrl: './live-channel-card.component.html',
     styleUrl: './live-channel-card.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatIcon, TranslatePipe],
+    imports: [MatIcon],
 })
 export class LiveChannelCardComponent {
     readonly name = input.required<string>();
@@ -40,7 +39,7 @@ export class LiveChannelCardComponent {
     readonly progress = input<number | null | undefined>(null);
     /** Localised "18:45 – 19:05". */
     readonly timeRange = input<string | null | undefined>(null);
-    /** Hide the LIVE / progress row, e.g. when the guide is switched off. */
+    /** Hide the progress row, e.g. when the guide is switched off. */
     readonly showProgress = input(true);
     /** Short note beside the name, e.g. "New · today". */
     readonly note = input<string | null | undefined>(null);

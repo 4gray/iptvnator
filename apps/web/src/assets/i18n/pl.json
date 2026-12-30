@@ -693,7 +693,7 @@
         "SHOW_DASHBOARD": "Pokaż pulpit",
         "SHOW_DASHBOARD_DESCRIPTION": "Zachowaj pulpit dostępny w pasku obszaru roboczego. Po wyłączeniu pierwszą stroną obszaru roboczego stają się Źródła.",
         "CHANNEL_FRAME_COVERS": "Covers from watched channels",
-        "CHANNEL_FRAME_COVERS_DESCRIPTION": "Once a day, keep one frame of a live channel you watch in the built-in player and show it on the Dashboard instead of the logo. Frames stay on this device.",
+        "CHANNEL_FRAME_COVERS_DESCRIPTION": "Once a day, keep one frame of a live channel you watch in the built-in player. It shows on the Dashboard, in the channel details and while the channel starts. Frames stay on this device.",
         "ADD_EPG_SOURCE": "Dodaj źródło EPG",
         "CLEAR_EPG_DATA": "Wyczyść dane EPG",
         "CLEAR_EPG_DIALOG": {

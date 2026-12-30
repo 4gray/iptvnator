@@ -1,7 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
-import { ChannelFramesService, SettingsStore } from '@iptvnator/services';
+import {
+    ChannelFramesService,
+    ParentalLockService,
+    SettingsStore,
+} from '@iptvnator/services';
 import {
     formatChannelFrameAge,
     injectDashboardChannelFrames,
@@ -41,6 +45,15 @@ describe('formatChannelFrameAge', () => {
 describe('injectDashboardChannelFrames', () => {
     const enabled = signal(true);
     const frameFor = jest.fn();
+    const lockActive = signal(false);
+    const lock = {
+        active: lockActive,
+        withholdsEverything: signal(false),
+        isXtreamCategoryLocked: jest.fn(
+            (_pl: string, _type: string, id: number) => lockActive() && id === 7
+        ),
+        isStalkerCategoryLocked: jest.fn(() => false),
+    };
 
     const setup = () => {
         TestBed.configureTestingModule({
@@ -50,6 +63,7 @@ describe('injectDashboardChannelFrames', () => {
                     useValue: { channelFramesLab: enabled },
                 },
                 { provide: ChannelFramesService, useValue: { frameFor } },
+                { provide: ParentalLockService, useValue: lock },
                 {
                     provide: TranslateService,
                     useValue: { currentLang: 'en', defaultLang: 'en' },
@@ -63,6 +77,7 @@ describe('injectDashboardChannelFrames', () => {
 
     beforeEach(() => {
         enabled.set(true);
+        lockActive.set(false);
         frameFor.mockReset().mockReturnValue({
             url: 'blob:frame',
             capturedAt: Date.now(),
@@ -86,5 +101,20 @@ describe('injectDashboardChannelFrames', () => {
         expect(
             frameOf({ type: 'live', playlist_id: 'pl-1', title: 'News' })
         ).toBeNull();
+    });
+
+    it('hides the frame of a channel in a locked category', () => {
+        const frameOf = setup();
+        const item = {
+            type: 'live' as const,
+            playlist_id: 'pl-1',
+            title: 'News',
+            source: 'xtream' as const,
+            category_id: 7,
+        };
+        expect(frameOf(item)?.url).toBe('blob:frame');
+        lockActive.set(true);
+        expect(frameOf(item)).toBeNull();
+        expect(frameOf({ ...item, category_id: 8 })?.url).toBe('blob:frame');
     });
 });

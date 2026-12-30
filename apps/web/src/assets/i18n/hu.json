@@ -693,7 +693,7 @@
         "SHOW_DASHBOARD": "Vezérlőpult megjelenítése",
         "SHOW_DASHBOARD_DESCRIPTION": "A Vezérlőpult maradjon elérhető a munkaterület oldalsávjában. Kikapcsolásakor a Források lesz a munkaterület első oldala.",
         "CHANNEL_FRAME_COVERS": "Covers from watched channels",
-        "CHANNEL_FRAME_COVERS_DESCRIPTION": "Once a day, keep one frame of a live channel you watch in the built-in player and show it on the Dashboard instead of the logo. Frames stay on this device.",
+        "CHANNEL_FRAME_COVERS_DESCRIPTION": "Once a day, keep one frame of a live channel you watch in the built-in player. It shows on the Dashboard, in the channel details and while the channel starts. Frames stay on this device.",
         "ADD_EPG_SOURCE": "EPG-forrás hozzáadása",
         "CLEAR_EPG_DATA": "EPG-adatok törlése",
         "CLEAR_EPG_DIALOG": {

@@ -64,3 +64,31 @@
     color: var(--app-muted-color, var(--mat-sys-on-surface-variant));
     font-size: var(--app-text-sm);
 }
+
+// The channel's kept frame (Labs: channel frames), above the fields.
+.channel-details__frame {
+    position: relative;
+    margin-bottom: var(--app-space-3, 12px);
+    aspect-ratio: 16 / 7;
+    border-radius: var(--app-radius-md, 12px);
+    overflow: hidden;
+    background: #000;
+
+    img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+}
+
+.channel-details__frame-age {
+    position: absolute;
+    inset-block-end: var(--app-space-2, 8px);
+    inset-inline-end: var(--app-space-2, 8px);
+    padding: 2px var(--app-space-2, 8px);
+    border-radius: 999px;
+    font-size: var(--app-text-2xs, 11px);
+    color: #fff;
+    background: rgb(0 0 0 / 55%);
+}

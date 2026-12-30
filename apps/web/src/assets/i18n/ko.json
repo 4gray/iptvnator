@@ -693,7 +693,7 @@
         "SHOW_DASHBOARD": "대시보드 표시",
         "SHOW_DASHBOARD_DESCRIPTION": "작업 공간 레일에서 대시보드를 사용할 수 있게 유지합니다. 비활성화하면 소스가 작업 공간의 첫 번째 페이지가 됩니다.",
         "CHANNEL_FRAME_COVERS": "Covers from watched channels",
-        "CHANNEL_FRAME_COVERS_DESCRIPTION": "Once a day, keep one frame of a live channel you watch in the built-in player and show it on the Dashboard instead of the logo. Frames stay on this device.",
+        "CHANNEL_FRAME_COVERS_DESCRIPTION": "Once a day, keep one frame of a live channel you watch in the built-in player. It shows on the Dashboard, in the channel details and while the channel starts. Frames stay on this device.",
         "ADD_EPG_SOURCE": "EPG 소스 추가",
         "CLEAR_EPG_DATA": "EPG 데이터 지우기",
         "CLEAR_EPG_DIALOG": {

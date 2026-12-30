@@ -131,9 +131,15 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
   players (Video.js, HTML5, ArtPlayer) and Embedded MPV's frame-copy engine
   keep one scored frame of a watched
   live channel per day in IndexedDB (`ChannelFramesService`, 50 MB, 30 days,
-  removed with its playlist), and the Dashboard hero and channel rails show
-  it instead of the logo. Nothing is captured while the parental lock is
-  open. Frames are cleared under Storage. The frame-copy canvas is WebGL
+  removed with its playlist). The Dashboard hero and channel rails show it
+  instead of the logo, the channel details dialog shows it as a banner, and
+  every player shows it dimmed under a spinner while a live channel starts
+  (`ChannelFramePosterComponent`, gone at the first playing picture or after
+  30 s). `injectChannelFrame` is the one lookup; it returns nothing while
+  the lab is off or a closed lock withholds everything, and the Dashboard
+  also hides frames of Xtream and Stalker channels in locked categories
+  (recents are not lock-filtered yet; M3U recents carry no group). Nothing
+  is captured while the parental lock is open. Frames are cleared under Storage. The frame-copy canvas is WebGL
   without `preserveDrawingBuffer`, so it is read right after an animation
   frame (`grabChannelFrameSource`); the player marks it `data-playing`
   while the session plays. MPV's native-view engine and external players do

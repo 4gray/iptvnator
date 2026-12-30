@@ -30,6 +30,7 @@ import { of } from 'rxjs';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
 import {
     StubArtPlayerComponent,
+    StubChannelFramePosterComponent,
     StubEmbeddedMpvPlayerComponent,
     StubSecondStreamComponent,
     StubFullscreenChannelPanelComponent,
@@ -134,6 +135,7 @@ describe('WebPlayerViewComponent live format integration', () => {
                         MatTooltipModule,
                         PlaybackDiagnosticPanelComponent,
                         StubArtPlayerComponent,
+                        StubChannelFramePosterComponent,
                         StubEmbeddedMpvPlayerComponent,
                         StubSecondStreamComponent,
                         StubFullscreenChannelPanelComponent,

@@ -693,7 +693,7 @@
         "SHOW_DASHBOARD": "顯示儀表板",
         "SHOW_DASHBOARD_DESCRIPTION": "在工作區側邊欄保留儀表板。停用時，「來源」將成為工作區的第一個頁面。",
         "CHANNEL_FRAME_COVERS": "Covers from watched channels",
-        "CHANNEL_FRAME_COVERS_DESCRIPTION": "Once a day, keep one frame of a live channel you watch in the built-in player and show it on the Dashboard instead of the logo. Frames stay on this device.",
+        "CHANNEL_FRAME_COVERS_DESCRIPTION": "Once a day, keep one frame of a live channel you watch in the built-in player. It shows on the Dashboard, in the channel details and while the channel starts. Frames stay on this device.",
         "ADD_EPG_SOURCE": "新增 EPG 來源",
         "CLEAR_EPG_DATA": "清除 EPG 資料",
         "CLEAR_EPG_DIALOG": {

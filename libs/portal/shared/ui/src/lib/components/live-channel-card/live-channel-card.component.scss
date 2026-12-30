@@ -119,26 +119,6 @@
     color: var(--app-muted-color);
 }
 
-.live-channel-card__live-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--app-space-1);
-    font-size: var(--app-text-2xs);
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--app-status-live);
-    text-transform: uppercase;
-
-    &::before {
-        content: '';
-        width: 5px;
-        height: 5px;
-        border-radius: 50%;
-        background: var(--app-status-live);
-        box-shadow: 0 0 5px var(--app-status-live);
-    }
-}
-
 .live-channel-card__progress {
     position: relative;
     flex: 1;

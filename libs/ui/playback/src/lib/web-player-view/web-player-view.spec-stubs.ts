@@ -230,3 +230,9 @@ export class StubSecondStreamComponent {
         // The Electron workflow exercises selecting a canvas by number.
     }
 }
+
+@Component({ selector: 'app-channel-frame-poster', template: '' })
+export class StubChannelFramePosterComponent {
+    readonly playback = input<unknown>(null);
+    readonly host = input<HTMLElement | null>(null);
+}

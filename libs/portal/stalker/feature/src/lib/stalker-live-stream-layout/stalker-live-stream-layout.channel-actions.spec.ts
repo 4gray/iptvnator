@@ -26,6 +26,7 @@ describe('Stalker live channel menu: stream address and details', () => {
             {
                 stalkerStore: {
                     resolveItvPlayback,
+                    currentPlaylist: () => ({ _id: 'pl-1' }),
                     resolveRadioPlayback,
                     itvCategories: () => [
                         { category_id: '*', category_name: '' },

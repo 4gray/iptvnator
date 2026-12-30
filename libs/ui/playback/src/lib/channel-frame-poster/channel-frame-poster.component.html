@@ -1,0 +1,18 @@
+@if (frame(); as frame) {
+    <div class="channel-frame-poster" data-test-id="channel-frame-poster">
+        <img
+            class="channel-frame-poster__image"
+            [src]="frame.url"
+            alt=""
+            decoding="async"
+        />
+        <div class="channel-frame-poster__status">
+            <mat-progress-spinner mode="indeterminate" diameter="40" />
+            <span class="channel-frame-poster__title">{{ title() }}</span>
+            <span class="channel-frame-poster__age">{{
+                'WORKSPACE.DASHBOARD.FRAME_CAPTURED'
+                    | translate: { when: frame.capturedLabel }
+            }}</span>
+        </div>
+    </div>
+}
