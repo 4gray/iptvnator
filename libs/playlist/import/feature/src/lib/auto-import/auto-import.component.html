@@ -197,8 +197,9 @@
         @if (!busy()) {
             <div class="auto-import__links">
                 <button
+                    mat-button
                     type="button"
-                    class="apd-link"
+                    class="apd-action"
                     data-test-id="auto-detect-use"
                     (click)="editDetails()"
                 >
@@ -206,8 +207,9 @@
                 </button>
                 @if (status()?.canAddAnyway) {
                     <button
+                        mat-button
                         type="button"
-                        class="apd-link"
+                        class="apd-action"
                         data-test-id="auto-detect-add-anyway"
                         (click)="addAnywayRequested.emit()"
                     >
@@ -224,24 +226,28 @@
     @if (!list()) {
         <div class="auto-import__other">
             <button
+                mat-flat-button
                 type="button"
-                class="apd-link"
+                class="apd-way"
                 data-test-id="add-source-file"
                 [disabled]="busy()"
                 (click)="fileRequested.emit()"
             >
+                <mat-icon aria-hidden="true">upload_file</mat-icon>
                 {{ 'HOME.AUTO_DETECT.FILE' | translate }}
             </button>
             <div class="auto-import__by-hand">
                 <span>{{ 'HOME.AUTO_DETECT.BY_HAND' | translate }}</span>
                 @for (kind of manualKinds; track kind.value) {
                     <button
+                        mat-flat-button
                         type="button"
-                        class="apd-link"
+                        class="apd-way"
                         [attr.data-test-id]="'add-source-manual-' + kind.value"
                         [disabled]="busy()"
                         (click)="manualRequested.emit(kind.value)"
                     >
+                        <mat-icon aria-hidden="true">{{ kind.icon }}</mat-icon>
                         {{ kind.labelKey | translate }}
                     </button>
                 }

@@ -362,7 +362,7 @@ export class AddPlaylistDialogComponent {
         this.selectMethod(kind === 'm3u' ? this.lastM3uWay : kind);
     }
 
-    /** Follows a link to another view; the link goes away with the switch. */
+    /** Follows a button to another view; it goes away with the switch. */
     switchForm(method: PlaylistType): void {
         this.quick.reset();
         this.selectMethod(method);

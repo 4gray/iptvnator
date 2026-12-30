@@ -10,7 +10,7 @@ const KIND_NAMES = {
 
 /**
  * Opens one of the add-source dialog's forms. The dialog starts on its paste
- * field, where the forms are behind the "Fill in by hand" links; once a form
+ * field, where the forms are behind the "Fill in by hand" buttons; once a form
  * is open the source types are a row of radios, and an M3U playlist is handed
  * over as a link, a file or pasted text.
  */
@@ -30,7 +30,7 @@ export async function openAddSourceForm(
     await type.and(dialog.locator('[aria-checked="true"]')).waitFor();
     if (kind !== 'm3u') return;
 
-    // The M3U form shows links to its other two ways, never to its own.
+    // The M3U form shows its other two ways, never to its own.
     const way = dialog.locator(`[data-test-id="m3u-way-${form}"]`);
     if ((await way.count()) > 0) await way.click();
     await way.waitFor({ state: 'detached' });

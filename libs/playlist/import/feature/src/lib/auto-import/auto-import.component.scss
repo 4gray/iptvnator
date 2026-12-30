@@ -187,14 +187,20 @@
 .auto-import__by-hand {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: var(--app-space-4);
+    align-items: center;
+    gap: var(--app-space-2);
+}
+
+.auto-import__links {
+    column-gap: var(--app-space-3);
 }
 
 .auto-import__other {
     display: flex;
     flex-direction: column;
-    padding-block-start: var(--app-space-2);
+    align-items: flex-start;
+    gap: var(--app-space-3);
+    padding-block-start: var(--app-space-4);
     border-block-start: 1px solid var(--app-widget-header-border);
 }
 

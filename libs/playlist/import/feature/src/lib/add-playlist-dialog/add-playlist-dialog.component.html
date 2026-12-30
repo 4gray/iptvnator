@@ -53,8 +53,9 @@
             <div class="apd-ways">
                 @for (way of otherM3uWays(); track way.value) {
                     <button
+                        mat-button
                         type="button"
-                        class="apd-link"
+                        class="apd-action"
                         [attr.data-test-id]="'m3u-way-' + way.value"
                         [disabled]="
                             urlImport.pending() || !!fileUpload()?.isImporting()
@@ -76,8 +77,9 @@
                 [attr.inert]="pasteView() ? '' : null"
             >
                 <button
+                    mat-button
                     type="button"
-                    class="apd-link apd-back"
+                    class="apd-action apd-back"
                     data-test-id="add-source-paste"
                     [disabled]="urlImport.pending()"
                     (click)="switchForm('auto')"

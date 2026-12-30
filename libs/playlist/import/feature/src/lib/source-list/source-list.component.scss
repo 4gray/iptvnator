@@ -39,11 +39,7 @@ app-source-list {
     }
 
     .source-list__again {
-        margin-inline-start: auto;
-    }
-
-    .source-list__copy {
-        align-self: flex-start;
+        margin-inline: auto var(--apd-action-inset);
     }
 
     // Keeps its place while idle, so the rows stay put when a check starts.
@@ -102,7 +98,7 @@ app-source-list {
 
     // In line with the rows that do have a checkbox.
     .source-list__row--known .source-list__cells {
-        padding-inline-start: 40px;
+        padding-inline-start: var(--app-space-10);
         opacity: 0.7;
     }
 
@@ -196,7 +192,9 @@ app-source-list {
         }
         .source-list__state {
             max-width: none;
-            margin-inline-start: calc(48px + var(--app-space-2-5));
+            margin-inline-start: calc(
+                var(--app-space-12) + var(--app-space-2-5)
+            );
             text-align: start;
         }
     }

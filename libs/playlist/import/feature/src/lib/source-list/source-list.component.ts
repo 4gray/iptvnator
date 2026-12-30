@@ -12,6 +12,7 @@ import {
     viewChild,
     ViewEncapsulation,
 } from '@angular/core';
+import { MatButton } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -43,6 +44,7 @@ const TYPE_LABELS: Record<ListedKind, string> = {
     // Styles Material's checkbox label, which holds the row.
     encapsulation: ViewEncapsulation.None,
     imports: [
+        MatButton,
         MatCheckboxModule,
         MatProgressBar,
         NgTemplateOutlet,

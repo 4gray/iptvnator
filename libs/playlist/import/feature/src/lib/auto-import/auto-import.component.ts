@@ -16,6 +16,7 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
+import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
@@ -80,10 +81,26 @@ const CONFIDENCE_LABEL_KEYS: Record<ProviderImportConfidence, string | null> = {
     low: 'HOME.AUTO_DETECT.CONFIDENCE_LOW',
 };
 
-const MANUAL_KINDS: { value: ManualSourceKind; labelKey: string }[] = [
-    { value: 'm3u', labelKey: 'DIALOGS.SOURCE_KIND.M3U' },
-    { value: 'xtream', labelKey: 'DIALOGS.SOURCE_KIND.XTREAM' },
-    { value: 'stalker', labelKey: 'DIALOGS.SOURCE_KIND.STALKER' },
+const MANUAL_KINDS: {
+    value: ManualSourceKind;
+    labelKey: string;
+    icon: string;
+}[] = [
+    {
+        value: 'm3u',
+        labelKey: 'DIALOGS.SOURCE_KIND.M3U',
+        icon: SOURCE_TYPE_ICONS.m3u,
+    },
+    {
+        value: 'xtream',
+        labelKey: 'DIALOGS.SOURCE_KIND.XTREAM',
+        icon: SOURCE_TYPE_ICONS.xtream,
+    },
+    {
+        value: 'stalker',
+        labelKey: 'DIALOGS.SOURCE_KIND.STALKER',
+        icon: SOURCE_TYPE_ICONS.stalker,
+    },
 ];
 
 /**
@@ -107,6 +124,7 @@ const MANUAL_KINDS: { value: ManualSourceKind; labelKey: string }[] = [
         DragDropFileUploadDirective,
         FieldComponent,
         FieldControlDirective,
+        MatButton,
         MatIcon,
         NgTemplateOutlet,
         RadioGroupDirective,

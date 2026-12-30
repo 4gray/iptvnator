@@ -59,8 +59,9 @@
             }
         </ul>
         <button
+            mat-button
             type="button"
-            class="apd-link source-list__copy"
+            class="apd-action source-list__copy"
             data-test-id="source-list-copy"
             (click)="copyNotAdded()"
         >
@@ -96,8 +97,9 @@
         }
         @if (model().phase() === 'checked' && canCheckAgain()) {
             <button
+                mat-button
                 type="button"
-                class="apd-link source-list__again"
+                class="apd-action source-list__again"
                 data-test-id="source-list-check-again"
                 (click)="model().check()"
             >

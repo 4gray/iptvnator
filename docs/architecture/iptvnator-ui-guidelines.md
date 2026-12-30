@@ -58,6 +58,9 @@ the subsystem's document.
 - A kit component that Material lacks is built on CDK primitives (overlay,
   a11y key managers), as the playlist switcher popover is.
 - A plain action button may become a native `<button>` with the kit mixins.
+- An action is a button in one of the kit roles, also when it only opens
+  another form. Text in the accent colour that underlines on hover is a link
+  and leads to a page or a website. The snack-bar action is the exception.
 - No wholesale replacement of Material. Re-evaluate Angular's headless
   `@angular/aria` (developer preview as of v21; not installed) for menu,
   listbox and combobox once it is stable.
@@ -1922,15 +1925,16 @@ can be edited in place. Nothing is sent while the user types or pastes.
   No source is opened. The footer (`app-source-list-actions`) hands the focus
   to the button that replaces the pressed one. Rules of the check itself are in
   the [M3U module](m3u-playlist-module.md#adding-a-list-of-sources).
-- **Other ways in** sit under the field as text links: "Choose or drop a
-  playlist file" and "Fill in by hand" with the three source types. A file
+- **Other ways in** sit under the field as small secondary buttons with
+  icons (`.apd-way`), the ones the welcome screen offers the three types
+  with: "Choose or drop a playlist file" and "Fill in by hand". A file
   dropped anywhere on the paste view goes to the file form; a `.txt` file is
   read into the field like a paste.
 - **The manual view** has a back link to the paste field ("Paste a link or
   message instead", the paste is kept) and the three source types as one
   segmented row of radios (`.apd-kinds`): M3U playlist, Xtream account,
   Stalker portal. The M3U form offers its other two ways (link, file, text)
-  as links, never a second row of tiles. Per-form drafts survive switching
+  as ghost buttons (`.apd-action`), never a second row of tiles. Per-form drafts survive switching
   within the open dialog; closing it clears them, including credentials and
   files. No form has a Clear button: emptying a field is enough.
 - Entry points that already know the type (the welcome cards, a file opened
