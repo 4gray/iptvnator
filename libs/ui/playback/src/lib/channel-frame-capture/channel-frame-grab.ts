@@ -10,20 +10,37 @@ const PROBE_WIDTH = 64;
 const PROBE_HEIGHT = 36;
 const WEBP_QUALITY = 0.72;
 
+/** Embedded MPV's frame-copy engine paints into a canvas the player marks. */
+const MPV_FRAME_CANVAS = 'canvas[data-embedded-mpv-frame][data-playing]';
+/** Animation frames to wait for the MPV canvas to hold a fresh picture. */
+const MPV_FRAME_ATTEMPTS = 12;
+
 export interface ChannelFrameCandidate {
     readonly canvas: HTMLCanvasElement;
     readonly score: ChannelFrameScore;
 }
 
+/** A picture of the playing channel: a web player's video or MPV's canvas. */
+export interface ChannelFrameSource {
+    readonly image: HTMLVideoElement | HTMLCanvasElement;
+    readonly width: number;
+    readonly height: number;
+    /**
+     * A WebGL canvas drawn without `preserveDrawingBuffer`: its pixels are
+     * readable only in the animation frame that drew them.
+     */
+    readonly drawnPerFrame: boolean;
+}
+
 /**
- * Copies the current picture of a playing `<video>` and rates it. Returns
- * `'tainted'` when the browser refuses to expose the pixels (a cross-origin
- * stream played without CORS): no later attempt on that video can succeed.
+ * Copies the current picture and rates it. Returns `'tainted'` when the
+ * browser refuses to expose the pixels (a cross-origin stream played
+ * without CORS): no later attempt on that video can succeed.
  */
 export function grabChannelFrame(
-    video: HTMLVideoElement
+    source: ChannelFrameSource
 ): ChannelFrameCandidate | 'tainted' | null {
-    const { videoWidth, videoHeight } = video;
+    const { width: videoWidth, height: videoHeight } = source;
     if (!videoWidth || !videoHeight) return null;
     const width = CHANNEL_FRAME_WIDTH;
     const height = Math.min(
@@ -35,7 +52,7 @@ export function grabChannelFrame(
     canvas.height = height;
     const context = canvas.getContext('2d');
     if (!context) return null;
-    context.drawImage(video, 0, 0, width, height);
+    context.drawImage(source.image, 0, 0, width, height);
 
     const probe = document.createElement('canvas');
     probe.width = PROBE_WIDTH;
@@ -62,6 +79,28 @@ export function grabChannelFrame(
     };
 }
 
+/**
+ * `grabChannelFrame` for any source. The MPV canvas is read right after an
+ * animation frame, when the frame pump has drawn (its callback was queued
+ * first); a frame without a new picture reads black, so it tries a few
+ * frames and keeps the first usable picture, or the best one it saw.
+ */
+export async function grabChannelFrameSource(
+    source: ChannelFrameSource
+): Promise<ChannelFrameCandidate | 'tainted' | null> {
+    if (!source.drawnPerFrame) return grabChannelFrame(source);
+    let best: ChannelFrameCandidate | null = null;
+    for (let attempt = 0; attempt < MPV_FRAME_ATTEMPTS; attempt++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const candidate = grabChannelFrame(source);
+        if (candidate === 'tainted') return candidate;
+        if (!candidate) continue;
+        if (candidate.score.usable) return candidate;
+        if (!best || candidate.score.score > best.score.score) best = candidate;
+    }
+    return best;
+}
+
 export function encodeChannelFrame(
     canvas: HTMLCanvasElement
 ): Promise<Blob | null> {
@@ -74,8 +113,14 @@ export function encodeChannelFrame(
     });
 }
 
-/** The first `<video>` under `host` that is showing moving pictures. */
-export function findPlayingVideo(host: HTMLElement): HTMLVideoElement | null {
+/**
+ * The first picture under `host` that is moving: a playing `<video>` of the
+ * web players, or the canvas of Embedded MPV's frame-copy engine while the
+ * session plays.
+ */
+export function findPlayingSource(
+    host: HTMLElement
+): ChannelFrameSource | null {
     for (const video of Array.from(host.querySelectorAll('video'))) {
         if (
             !video.paused &&
@@ -83,8 +128,21 @@ export function findPlayingVideo(host: HTMLElement): HTMLVideoElement | null {
             video.readyState >= 2 &&
             video.videoWidth > 0
         ) {
-            return video;
+            return {
+                image: video,
+                width: video.videoWidth,
+                height: video.videoHeight,
+                drawnPerFrame: false,
+            };
         }
     }
-    return null;
+    const canvas = host.querySelector<HTMLCanvasElement>(MPV_FRAME_CANVAS);
+    return canvas && canvas.width > 0 && canvas.height > 0
+        ? {
+              image: canvas,
+              width: canvas.width,
+              height: canvas.height,
+              drawnPerFrame: true,
+          }
+        : null;
 }

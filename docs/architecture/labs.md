@@ -128,12 +128,16 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
   [stalker-portal.md](stalker-portal.md), "Local Catalog Copy".
 - Covers from watched channels (`channelFrames`, read through
   `SettingsStore.channelFramesLab`): while it is on, the built-in web
-  players (Video.js, HTML5, ArtPlayer) keep one scored frame of a watched
+  players (Video.js, HTML5, ArtPlayer) and Embedded MPV's frame-copy engine
+  keep one scored frame of a watched
   live channel per day in IndexedDB (`ChannelFramesService`, 50 MB, 30 days,
   removed with its playlist), and the Dashboard hero and channel rails show
   it instead of the logo. Nothing is captured while the parental lock is
-  open. Frames are cleared under Storage. Embedded and external MPV do not
-  capture yet.
+  open. Frames are cleared under Storage. The frame-copy canvas is WebGL
+  without `preserveDrawingBuffer`, so it is read right after an animation
+  frame (`grabChannelFrameSource`); the player marks it `data-playing`
+  while the session plays. MPV's native-view engine and external players do
+  not capture yet.
 - Catch-up in the web version (`webCatchUp`, web version only, read through
   `SettingsStore.webCatchUpLab` by `ProviderCatchUpService`): Xtream archive
   playback, copy and download from the guide in the browser and self-hosted

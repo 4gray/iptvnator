@@ -9,9 +9,10 @@ import {
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import {
     encodeChannelFrame,
-    findPlayingVideo,
-    grabChannelFrame,
+    findPlayingSource,
+    grabChannelFrameSource,
     type ChannelFrameCandidate,
+    type ChannelFrameSource,
 } from './channel-frame-grab';
 import { createLogger } from '@iptvnator/shared/logging';
 
@@ -41,6 +42,8 @@ interface CaptureState {
     best: ChannelFrameCandidate | null;
     lastHash: string | null;
     done: boolean;
+    /** A grab is waiting for an animation frame. */
+    grabbing: boolean;
 }
 
 export function channelFrameTarget(
@@ -56,7 +59,8 @@ export function channelFrameTarget(
 
 /**
  * Keeps one good frame per watched live channel for the dashboard covers.
- * Watches the built-in web players' `<video>` under `host` every few seconds:
+ * Watches the picture under `host` every few seconds (the web players'
+ * `<video>` or Embedded MPV's frame-copy canvas):
  * after 25, 70 and 150 s of playback it rates the picture and keeps the best
  * usable one, saved when the session ends or after the last candidate. A
  * channel captured less than a day ago is left alone, and nothing is taken
@@ -65,14 +69,20 @@ export function channelFrameTarget(
  * Call in an injection context; stops with it.
  */
 export interface ChannelFrameCaptureIo {
-    readonly findPlayingVideo: typeof findPlayingVideo;
-    readonly grabChannelFrame: typeof grabChannelFrame;
+    readonly findPlayingSource: typeof findPlayingSource;
+    readonly grabChannelFrame: (
+        source: ChannelFrameSource
+    ) =>
+        | ChannelFrameCandidate
+        | 'tainted'
+        | null
+        | Promise<ChannelFrameCandidate | 'tainted' | null>;
     readonly encodeChannelFrame: typeof encodeChannelFrame;
 }
 
 const DOM_IO: ChannelFrameCaptureIo = {
-    findPlayingVideo,
-    grabChannelFrame,
+    findPlayingSource,
+    grabChannelFrame: grabChannelFrameSource,
     encodeChannelFrame,
 };
 
@@ -114,8 +124,14 @@ export function startChannelFrameCapture(options: {
         );
     };
 
-    const consider = (current: CaptureState, video: HTMLVideoElement) => {
-        const candidate = io.grabChannelFrame(video);
+    const consider = async (
+        current: CaptureState,
+        source: ChannelFrameSource
+    ) => {
+        current.grabbing = true;
+        const candidate = await io.grabChannelFrame(source);
+        current.grabbing = false;
+        if (current.done) return;
         if (candidate === 'tainted') {
             current.done = true;
             current.best = null;
@@ -155,6 +171,7 @@ export function startChannelFrameCapture(options: {
                       best: null,
                       lastHash: null,
                       done: false,
+                      grabbing: false,
                   }
                 : null;
             const fresh = state;
@@ -167,21 +184,23 @@ export function startChannelFrameCapture(options: {
         }
         const current = state;
         if (!current || current.done || current.due !== true) return;
+        if (current.grabbing) return;
         if (!enabled()) {
             current.best = null;
             return;
         }
-        const video = io.findPlayingVideo(options.host);
-        if (!video) return;
+        const source = io.findPlayingSource(options.host);
+        if (!source) return;
         current.playedMs += TICK_MS;
         const at = CHANNEL_FRAME_CANDIDATE_AT_S[current.next];
         if (at === undefined || current.playedMs < at * 1000) return;
         current.next += 1;
-        consider(current, video);
-        if (current.next >= CHANNEL_FRAME_CANDIDATE_AT_S.length) {
-            flush(current);
-            current.done = true;
-        }
+        void consider(current, source).then(() => {
+            if (current.next >= CHANNEL_FRAME_CANDIDATE_AT_S.length) {
+                flush(current);
+                current.done = true;
+            }
+        });
     };
 
     const timer = setInterval(tick, TICK_MS);

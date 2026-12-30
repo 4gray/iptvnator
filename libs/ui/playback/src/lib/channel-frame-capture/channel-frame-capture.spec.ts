@@ -12,9 +12,9 @@ import {
 } from './channel-frame-capture';
 
 const grab = {
-    findPlayingVideo: jest.fn(),
-    grabChannelFrame: jest.fn(),
-    encodeChannelFrame: jest.fn(),
+    findPlayingSource: vi.fn(),
+    grabChannelFrame: vi.fn(),
+    encodeChannelFrame: vi.fn(),
 };
 
 const live: ResolvedPortalPlayback = {
@@ -54,8 +54,8 @@ describe('startChannelFrameCapture', () => {
     const enabled = signal(true);
     const unlocked = signal(false);
     const frames = {
-        isDue: jest.fn(),
-        save: jest.fn(),
+        isDue: vi.fn(),
+        save: vi.fn(),
     };
 
     @Component({ template: '' })
@@ -70,13 +70,13 @@ describe('startChannelFrameCapture', () => {
     }
 
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         playback.set(live);
         enabled.set(true);
         unlocked.set(false);
         frames.isDue.mockReset().mockResolvedValue(true);
         frames.save.mockReset().mockResolvedValue(null);
-        grab.findPlayingVideo.mockReset().mockReturnValue({});
+        grab.findPlayingSource.mockReset().mockReturnValue({});
         grab.grabChannelFrame.mockReset();
         grab.encodeChannelFrame.mockReset().mockResolvedValue(new Blob(['x']));
         TestBed.configureTestingModule({
@@ -91,11 +91,11 @@ describe('startChannelFrameCapture', () => {
         });
     });
 
-    afterEach(() => jest.useRealTimers());
+    afterEach(() => vi.useRealTimers());
 
     const run = async (seconds: number) => {
         for (let t = 0; t < seconds; t += 5) {
-            jest.advanceTimersByTime(5_000);
+            vi.advanceTimersByTime(5_000);
             await Promise.resolve();
         }
         await Promise.resolve();
@@ -117,6 +117,19 @@ describe('startChannelFrameCapture', () => {
                 title: 'Sport 1',
                 score: 30,
             })
+        );
+    });
+
+    it('waits for a grab that needs an animation frame', async () => {
+        grab.grabChannelFrame
+            .mockResolvedValueOnce(candidate(10, '00000000000000ff'))
+            .mockResolvedValueOnce(candidate(40, 'ff00000000000000'))
+            .mockResolvedValueOnce(null);
+        TestBed.createComponent(HostComponent);
+        await run(160);
+        expect(grab.grabChannelFrame).toHaveBeenCalledTimes(3);
+        expect(frames.save).toHaveBeenCalledWith(
+            expect.objectContaining({ score: 40 })
         );
     });
 
