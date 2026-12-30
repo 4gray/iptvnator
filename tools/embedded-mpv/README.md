@@ -201,8 +201,9 @@ packages as direct dependencies; any transitive graphics-driver stack remains
 under the distro's dependency policy.
 
 The Snap is `base: core22` with strict confinement. It retains Electron
-Builder's default plugs and adds an auto-connected private `shared-memory`
-plug plus `graphics-core22`, targeting a real empty mode-0755 `$SNAP/graphics`
+Builder's default plugs and adds `screen-inhibit-control` for display sleep,
+an auto-connected private `shared-memory` plug and `graphics-core22`.
+The graphics plug targets a real empty mode-0755 `$SNAP/graphics`
 with external `mesa-core22` as default provider. The graphics provider supplies
 EGL/GL/GLX/GBM/DRM/VA, while Electron Builder's exact GNOME content runtime
 supplies ALSA/PulseAudio. Neither provider is bundled into IPTVnator's Snap,
@@ -289,7 +290,9 @@ shipped Electron libraries for a direct libmpv dependency. Before target
 packaging, that scan is recursive over the pristine Electron tree. After Snap
 has merged its template runtime into the payload root, the post-target scan
 excludes exactly its package-manager `lib/**` and `usr/lib/**` trees while
-remaining recursive everywhere else.
+remaining recursive everywhere else. In an extracted AppImage, SONAME links in
+`usr/lib` are accepted only when they point to a regular shared library in that
+same directory; the libraries themselves are still scanned.
 
 At startup, Linux x64 frame-copy is advertised only after the main process
 validates that manifest/files and successfully executes:

@@ -1,6 +1,6 @@
 import { isBackKey } from '@iptvnator/tv/util';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { backspaceEdits, restoreFocus } from '@iptvnator/tv/ui';
+import { backspaceEdits, imeOwnsKey, restoreFocus } from '@iptvnator/tv/ui';
 import type { TvModel } from './use-tv';
 import { categoryKey, type useLiveBrowse } from './use-live-browse';
 
@@ -27,7 +27,7 @@ export function usePlayerPlaylist(
             )
                 return;
             if (!isBackKey(event)) return;
-            if (backspaceEdits(event)) return;
+            if (backspaceEdits(event) || imeOwnsKey(event)) return;
             event.preventDefault();
             event.stopImmediatePropagation();
             returning.current = false;

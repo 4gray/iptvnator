@@ -2,8 +2,8 @@ import {
     useCategoryInventory,
     useSelectionDraft,
 } from './category-selection-editor-state';
-import { useState } from 'preact/hooks';
-import type { Category, Kind, ProviderClient } from '@iptvnator/tv/util';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { Kind, ProviderClient } from '@iptvnator/tv/util';
 import { CategoryRows } from './category-selection-rows';
 import type { TvCategorySelection } from './use-category-selection';
 
@@ -15,6 +15,17 @@ type Props = {
     /** A browse picker edits only the current section and opens all choices immediately. */
     browseKind?: Kind;
 };
+/** Lazily mount once during the Settings visit. The owning tabpanel is
+ * hidden by Settings rather than unmounted on remote focus changes. */
+export function CategorySelectionPanel({
+    active,
+    ...props
+}: Props & { active: boolean }) {
+    const visited = useRef(false);
+    if (active) visited.current = true;
+    return visited.current ? <CategorySelectionSettings {...props} /> : null;
+}
+
 export function CategorySelectionSettings(props: Props) {
     const { selection } = props;
     if (!selection.linked)
@@ -45,16 +56,34 @@ export function CategorySelectionSettings(props: Props) {
         );
     return <CategoryEditor {...props} />;
 }
+function useCategoryPaging() {
+    const [page, setPage] = useState(0);
+    const list = useRef<HTMLDivElement>(null);
+    const paging = useRef(false);
+    const changePage = (next: number) => {
+        paging.current = true;
+        setPage(next);
+    };
+    useLayoutEffect(() => {
+        if (!paging.current) return;
+        paging.current = false;
+        list.current?.querySelector('button')?.focus();
+    }, [page]);
+    return { page, setPage, list, changePage };
+}
+
 function CategoryEditor({ selection, client, m3u, browseKind }: Props) {
     const [kind, setKind] = useState<Kind>(browseKind ?? 'live');
     const [expanded, setExpanded] = useState(browseKind !== undefined);
     const [query, setQuery] = useState('');
-    const [page, setPage] = useState(0);
+    const paging = useCategoryPaging();
+    const { setPage } = paging;
     const section = selection.sectionOf(kind);
     const snapshot = selection.snapshots[section];
     const inventory = useCategoryInventory(client, kind, m3u, expanded);
     const draft = useSelectionDraft(selection, snapshot, kind);
     const disabled =
+        selection.status !== 'ready' ||
         selection.saving ||
         selection.refreshing ||
         draft.changed ||
@@ -83,7 +112,7 @@ function CategoryEditor({ selection, client, m3u, browseKind }: Props) {
     };
     if (!snapshot) return <p>Category selections unavailable.</p>;
     return (
-        <section>
+        <section class="category-editor">
             <h2>Category selections</h2>
             <p>
                 {shared
@@ -98,14 +127,17 @@ function CategoryEditor({ selection, client, m3u, browseKind }: Props) {
                     type="button"
                     aria-expanded={expanded}
                     aria-controls="category-editor-choices"
-                    data-focus="category-selection:open"
+                    data-focus="categories:open"
                     disabled={selection.saving}
                     onClick={() => {
                         if (expanded && draft.pending) {
                             draft.setError('Save or cancel changes first.');
                             return;
                         }
-                        if (!expanded) selection.reload();
+                        if (!expanded) {
+                            setPage(0);
+                            selection.reload();
+                        }
                         setExpanded(!expanded);
                     }}
                 >
@@ -123,12 +155,11 @@ function CategoryEditor({ selection, client, m3u, browseKind }: Props) {
                     shared={shared}
                     disabled={disabled}
                     selectedCount={selectedCount}
-                    browse={browseKind !== undefined}
+                    browseKind={browseKind}
                     filtered={filtered}
-                    page={page}
-                    setPage={setPage}
                     query={query}
                     setQuery={setQuery}
+                    paging={paging}
                 />
             )}
             {(draft.error || inventory.error || selection.error) && (
@@ -146,12 +177,11 @@ function CategoryChoices({
     shared,
     disabled,
     selectedCount,
-    browse,
+    browseKind,
     filtered,
-    page,
-    setPage,
     query,
     setQuery,
+    paging,
 }: {
     selection: TvCategorySelection;
     inventory: ReturnType<typeof useCategoryInventory>;
@@ -159,16 +189,16 @@ function CategoryChoices({
     shared: boolean;
     disabled: boolean;
     selectedCount: number;
-    browse: boolean;
-    filtered: Category[];
-    page: number;
-    setPage: (value: number | ((previous: number) => number)) => void;
+    browseKind?: Kind;
+    filtered: ReturnType<typeof useCategoryInventory>['rows'];
     query: string;
-    setQuery: (value: string) => void;
+    setQuery: (next: string) => void;
+    paging: ReturnType<typeof useCategoryPaging>;
 }) {
+    const { page, setPage, list, changePage } = paging;
     return (
         <div id="category-editor-choices" class="category-editor-choices">
-            {browse && inventory.loaded && (
+            {browseKind !== undefined && inventory.loaded && (
                 <p role="status">
                     {selectedCount}/{inventory.rows.length} categories selected
                 </p>
@@ -177,6 +207,7 @@ function CategoryChoices({
             <label>
                 Find a category{' '}
                 <input
+                    data-focus="categories:search"
                     value={query}
                     onInput={(e) => {
                         setQuery(e.currentTarget.value);
@@ -184,50 +215,45 @@ function CategoryChoices({
                     }}
                 />
             </label>
-            <p>
+            <p class="muted">
                 {inventory.loading
                     ? 'Loading categories.'
                     : filtered.length + ' categories'}
             </p>
-            <CategoryRows
-                rows={filtered.slice(page * PAGE, (page + 1) * PAGE)}
-                draft={draft}
-                shared={shared}
-                disabled={disabled}
-            />
+            <div ref={list}>
+                <CategoryRows
+                    rows={filtered.slice(page * PAGE, (page + 1) * PAGE)}
+                    draft={draft}
+                    shared={shared}
+                    disabled={disabled}
+                />
+            </div>
             {page > 0 && (
-                <button onClick={() => setPage((n) => n - 1)}>
+                <button
+                    data-focus="categories:previous"
+                    onClick={() => changePage(page - 1)}
+                >
                     Previous categories
                 </button>
             )}
             {(page + 1) * PAGE < filtered.length && (
-                <button onClick={() => setPage((n) => n + 1)}>
+                <button
+                    data-focus="categories:next"
+                    onClick={() => changePage(page + 1)}
+                >
                     More categories
                 </button>
             )}
-            <div>
-                <button
-                    disabled={!draft.pending || disabled}
-                    onClick={() => void draft.save()}
-                >
-                    Save selections ({draft.count})
-                </button>
-                <button
-                    disabled={!draft.pending || selection.saving}
-                    onClick={draft.cancel}
-                >
-                    Cancel changes
-                </button>
-                <button
-                    disabled={selection.saving || draft.pending}
-                    onClick={() => {
-                        selection.reload();
-                        inventory.reload();
-                    }}
-                >
-                    Refresh
-                </button>
-            </div>
+            <EditorActions
+                draft={draft}
+                selection={selection}
+                disabled={disabled}
+                refreshCategories={() => {
+                    setPage(0);
+                    selection.reload();
+                    inventory.reload();
+                }}
+            />
         </div>
     );
 }
@@ -248,6 +274,7 @@ function SectionButtons({
             {sections.map(([k, label]) => (
                 <button
                     key={k}
+                    data-focus={'categories:section:' + k}
                     aria-pressed={kind === k}
                     onClick={() => navigate(k)}
                 >
@@ -258,6 +285,66 @@ function SectionButtons({
     );
 }
 type Draft = ReturnType<typeof useSelectionDraft>;
+function EditorActions({
+    selection,
+    draft,
+    disabled,
+    refreshCategories,
+}: {
+    refreshCategories: () => void;
+    selection: TvCategorySelection;
+    draft: Draft;
+    disabled: boolean;
+}) {
+    const refresh = useRef<HTMLButtonElement>(null);
+    const save = useRef<HTMLButtonElement>(null);
+    const restore = useRef(false);
+    // Disabled controls drop native focus. Keep the remote in the editor
+    // unless the viewer moved to another control while the write was pending.
+    useEffect(() => {
+        if (!restore.current || selection.saving || draft.changed) return;
+        restore.current = false;
+        if (document.activeElement === document.body)
+            (draft.pending && !disabled ? save : refresh).current?.focus();
+    }, [draft.pending, draft.changed, selection.saving, disabled]);
+    return (
+        <div class="category-actions">
+            <button
+                ref={save}
+                class="primary"
+                data-focus="categories:save"
+                disabled={!draft.pending || disabled}
+                onClick={() => {
+                    restore.current = true;
+                    void draft.save();
+                }}
+            >
+                Save selections{draft.count ? ' (' + draft.count + ')' : ''}
+            </button>
+            <button
+                data-focus="categories:cancel"
+                disabled={!draft.pending || selection.saving}
+                onClick={() => {
+                    restore.current = true;
+                    draft.cancel();
+                }}
+            >
+                Cancel changes
+            </button>
+            <button
+                ref={refresh}
+                data-focus="categories:refresh"
+                disabled={
+                    selection.saving ||
+                    (draft.pending && selection.status !== 'stale')
+                }
+                onClick={refreshCategories}
+            >
+                Refresh
+            </button>
+        </div>
+    );
+}
 function DefaultButtons({
     draft,
     disabled,
@@ -271,13 +358,25 @@ function DefaultButtons({
                 New or unassigned categories:{' '}
                 {draft.defaultEnabled ? 'Selected' : 'Not selected'}
             </p>
-            <button disabled={disabled} onClick={draft.changeDefault}>
+            <button
+                data-focus="categories:default"
+                disabled={disabled}
+                onClick={draft.changeDefault}
+            >
                 Change default
             </button>
-            <button disabled={disabled} onClick={() => draft.all(false)}>
+            <button
+                data-focus="categories:none"
+                disabled={disabled}
+                onClick={() => draft.all(false)}
+            >
                 Deselect all categories
             </button>
-            <button disabled={disabled} onClick={() => draft.all(true)}>
+            <button
+                data-focus="categories:all"
+                disabled={disabled}
+                onClick={() => draft.all(true)}
+            >
                 Select all categories
             </button>
         </div>

@@ -138,6 +138,22 @@ for (const viewport of [
                 )
             ).toHaveCount(0);
             await expect(cards.nth(0)).toBeFocused();
+            const focusColor = await cards
+                .first()
+                .evaluate(
+                    (el) =>
+                        'rgb(' +
+                        getComputedStyle(el)
+                            .getPropertyValue('--tv-focus-rgb')
+                            .trim() +
+                        ')'
+                );
+            await expect(cards.first()).toHaveCSS(
+                'background-color',
+                focusColor
+            );
+            await expect(cards.nth(1).getByText('PIN required')).toBeVisible();
+            await expect(cards.nth(3).getByText('Unavailable')).toBeVisible();
             const boxes = await Promise.all(
                 [0, 1, 2, 3].map((index) => cards.nth(index).boundingBox())
             );

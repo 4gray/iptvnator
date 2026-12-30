@@ -431,8 +431,6 @@ describe('SportsViewComponent', () => {
         );
         const { fixture, find, all, root } = setup(guide([...games(), replay]));
         const view = fixture.componentInstance;
-        // The experiment's badge is gone from the title.
-        expect(root.querySelector('.sports__lab')).toBeNull();
         expect(view.airCounts()).toEqual({ all: 3, live: 1, replay: 1 });
         expect(find('sports-air-all')?.getAttribute('aria-pressed')).toBe(
             'true'
@@ -456,7 +454,9 @@ describe('SportsViewComponent', () => {
         view.air.set('replay');
         fixture.componentRef.setInput('guide', guide(games()));
         fixture.detectChanges();
-        expect(find('sports-no-results')).not.toBeNull();
+        expect(
+            find('sports-no-results')?.querySelector('img')?.getAttribute('src')
+        ).toBe('assets/images/mascot/no-results.webp');
         find('sports-air-all')?.click();
         fixture.detectChanges();
         expect(all('sports-match')).toHaveLength(2);
@@ -569,9 +569,10 @@ describe('SportsViewComponent', () => {
         TestBed.resetTestingModule();
         expect(setup(null, 'error').root.textContent).toContain('SPORTS.ERROR');
         TestBed.resetTestingModule();
-        expect(
-            setup(guide([], { rows: 0 })).find('sports-no-guide')
-        ).not.toBeNull();
+        const noGuide = setup(guide([], { rows: 0 })).find('sports-no-guide');
+        expect(noGuide?.querySelector('img')?.getAttribute('src')).toBe(
+            'assets/images/mascot/sports.webp'
+        );
         TestBed.resetTestingModule();
         expect(setup(guide([])).find('sports-no-matches')).not.toBeNull();
     });

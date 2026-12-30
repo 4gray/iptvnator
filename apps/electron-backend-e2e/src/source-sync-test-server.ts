@@ -7,8 +7,14 @@ import { workspaceRoot } from './electron-test-fixtures';
 
 /** A real, isolated NAS backend; never connects to a developer's source data. */
 export async function startSourceSyncServer(token = '') {
+    const explicitPort = process.env['SOURCE_SYNC_PORT'];
+    if (process.env['IPTVNATOR_E2E_PAIR_FAILURE_BUDGET'] && !explicitPort) {
+        throw new Error(
+            'Paired source-sync fixture requires its assigned SOURCE_SYNC_PORT'
+        );
+    }
+    const port = explicitPort ?? '3347';
     const directory = mkdtempSync(join(tmpdir(), 'iptvnator-sync-server-'));
-    const port = process.env['SOURCE_SYNC_PORT'] ?? '3347';
     const apiUrl = `http://127.0.0.1:${port}`;
     const child = spawn(
         process.execPath,

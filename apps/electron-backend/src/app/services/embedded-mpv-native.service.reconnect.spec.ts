@@ -426,6 +426,49 @@ describe('EmbeddedMpvNativeService reconnect', () => {
         }
     });
 
+    it.each([-1, 2])(
+        'restores Linux native subtitle choice %i only on automatic reloads',
+        (trackId) => {
+            Object.defineProperty(process, 'platform', { value: 'linux' });
+            Object.defineProperty(process, 'arch', { value: 'x64' });
+            const handle = jest
+                .spyOn(mainWindowMock, 'getNativeWindowHandle')
+                .mockReturnValue(Buffer.from([2, 0, 0, 0]));
+            try {
+                startPlayingLive();
+            } finally {
+                handle.mockRestore();
+            }
+            const reconnect = () => {
+                poll('error');
+                status = 'loading';
+                jest.advanceTimersByTime(2_000);
+                poll('playing');
+            };
+            service.setSubtitleTrack('session-1', trackId);
+            reconnect();
+            expect(addon.loadPlayback).toHaveBeenLastCalledWith(
+                'session-1',
+                LIVE,
+                trackId
+            );
+
+            service.loadPlayback('session-1', LIVE);
+            expect(addon.loadPlayback).toHaveBeenLastCalledWith(
+                'session-1',
+                LIVE
+            );
+            poll('loading');
+            poll('playing');
+            reconnect();
+            expect(addon.loadPlayback).toHaveBeenCalledTimes(4);
+            expect(addon.loadPlayback).toHaveBeenLastCalledWith(
+                'session-1',
+                LIVE
+            );
+        }
+    );
+
     describe('external subtitles', () => {
         let subtitleFile: string;
 
@@ -725,6 +768,24 @@ describe('EmbeddedMpvNativeService reconnect', () => {
         jest.advanceTimersByTime(60_000);
 
         expect(addon.loadPlayback).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores a reconnect callback delivered after disposal', () => {
+        startPlayingLive();
+        poll('error');
+        // Let the pending callback run despite the normal timer cancellation.
+        const cancel = jest
+            .spyOn(global, 'clearTimeout')
+            .mockImplementationOnce(() => undefined);
+        try {
+            service.disposeSession('session-1');
+        } finally {
+            cancel.mockRestore();
+        }
+        jest.advanceTimersByTime(2_000);
+
+        expect(addon.loadPlayback).toHaveBeenCalledTimes(1);
+        expect(addon.setPaused).not.toHaveBeenCalled();
     });
 
     it('still counts the attempt when only the unpause fails', () => {

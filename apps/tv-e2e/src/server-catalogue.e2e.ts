@@ -1,11 +1,13 @@
-import { expect, test } from '@playwright/test';
+import {
+    expect,
+    test,
+    type Page,
+    type APIRequestContext,
+} from '@playwright/test';
 import { backend, chooseTv, fillTvField, nav, start, xtream } from './helpers';
 import { tvOrigins } from '../ports';
 
-test('linked Xtream server browsing pages actual indexed titles, cancels searches and rolls back to local browsing', async ({
-    page,
-    request,
-}, testInfo) => {
+async function connectServerCatalogue(page: Page, request: APIRequestContext) {
     const server = tvOrigins.library;
     const headers = { Authorization: 'Bearer tv-library-test' };
     expect(
@@ -58,6 +60,14 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
     await chooseTv(page, 'Search and browsing', 'server');
     await pane.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(pane.getByRole('status')).toHaveText('Saved.');
+    return { pane, settings };
+}
+
+test('linked Xtream server browsing pages actual indexed titles, cancels searches and rolls back to local browsing', async ({
+    page,
+    request,
+}, testInfo) => {
+    const { pane, settings } = await connectServerCatalogue(page, request);
     await pane.scrollIntoViewIfNeeded();
     await page.screenshot({
         path: testInfo.outputPath('server-browsing-setting.png'),
@@ -275,4 +285,81 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
     await nav(page, 'Movies');
     await expect(page.locator('.poster-card').first()).toBeVisible();
     expect(catalogue.length).toBe(beforeDetach);
+});
+
+test('linked TV categories keep remote focus, persist selection and filter the server before browsing', async ({
+    page,
+    request,
+}, testInfo) => {
+    await connectServerCatalogue(page, request);
+    const tab = page.getByRole('tab', { name: 'Category selections' });
+    const pane = page.getByRole('tabpanel');
+    const rows = pane.locator('[data-focus^="category-selection:"]');
+    const save = pane.getByRole('button', { name: /^Save selections/ });
+    const toggle = pane.getByRole('button', { name: /^Choose categories/ });
+    await tab.click();
+    await expect(rows).toHaveCount(0);
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(rows.first()).toBeVisible();
+    await page.screenshot({
+        path: testInfo.outputPath('category-selection.png'),
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const clear = pane.getByRole('button', { name: 'Deselect all categories' });
+    await clear.click();
+    await expect(rows.first()).toHaveAttribute('aria-pressed', 'false');
+    await rows.first().click();
+    const id = (await rows.first().getAttribute('data-focus'))!.slice(
+        'category-selection:'.length
+    );
+    await page.keyboard.press('Escape');
+    await expect(tab).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowUp');
+    await expect(tab).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(rows.first()).toBeFocused();
+    await expect(rows.first()).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'false');
+    await expect
+        .poll(() => pane.evaluate((el) => el.scrollWidth <= el.clientWidth))
+        .toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('category-choice.png') });
+    await save.focus();
+    await page.keyboard.press('Enter');
+    await expect(pane.getByRole('status')).toHaveText(
+        'Category selections saved.'
+    );
+    await expect(save).toBeDisabled();
+    await expect(
+        pane.getByRole('button', { name: 'Refresh', exact: true })
+    ).toBeFocused();
+
+    const result = page.waitForResponse((r) => {
+        const url = new URL(r.url());
+        return (
+            url.pathname.endsWith('/catalog') &&
+            url.searchParams.get('kind') === 'live' &&
+            r.ok()
+        );
+    });
+    await nav(page, 'TV');
+    const response = await result;
+    const body = await response.json();
+    expect(new URL(response.url()).searchParams.get('scope')).toBe('shared');
+    expect(body.items.length).toBeGreaterThan(0);
+    expect(
+        body.items.every(
+            (item: { category_id: string }) => String(item.category_id) === id
+        )
+    ).toBe(true);
+    await expect(page.locator('.channel strong').first()).toBeVisible();
+    await page.reload();
+    await nav(page, 'Settings');
+    await tab.click();
+    await toggle.click();
+    await expect(rows.first()).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'false');
+    await expect(save).toBeDisabled();
 });

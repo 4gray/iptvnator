@@ -4,11 +4,20 @@ import {
     type XtreamCataloguePage,
 } from '@iptvnator/shared/interfaces';
 import { ServerCatalogueLibrary } from './server-catalogue-library';
-import {
-    validPage,
-    verifyAccount,
-    verifyCatalogueSource,
-} from './server-catalog-provider';
+import { validPage, verifyCatalogueSource } from './server-catalog-provider';
+
+const CATALOGUE_ARTWORK_KILL_SWITCH = 'iptvnator.tv.disableCatalogueArtwork';
+
+export function catalogueArtworkEnabled(): boolean {
+    try {
+        return (
+            typeof window === 'undefined' ||
+            window.localStorage.getItem(CATALOGUE_ARTWORK_KILL_SWITCH) !== '1'
+        );
+    } catch {
+        return true;
+    }
+}
 
 export function safeCataloguePoster(value: unknown, source: Source) {
     const poster = artwork(value);
@@ -66,13 +75,17 @@ export async function catalogueArtwork(
     attempted = new Set<string>()
 ) {
     if (
+        !catalogueArtworkEnabled() ||
+        signal.aborted ||
         source.provider !== 'xtream' ||
         source.searchBrowsing !== 'server' ||
         !source.libraryId
     )
         return;
     const etag = await verifyCatalogueSource(library, source, signal);
+    if (!catalogueArtworkEnabled() || signal.aborted) return;
     const warmOnly = await library.supportsWarmArtwork(signal);
+    if (!catalogueArtworkEnabled() || signal.aborted) return;
     const read: ArtworkRead = {
         library,
         source,
@@ -90,7 +103,7 @@ export async function catalogueArtwork(
         );
         for (
             let i = 0;
-            i < targets.length && !signal.aborted;
+            i < targets.length && !signal.aborted && catalogueArtworkEnabled();
             i += XTREAM_CATALOGUE_PAGE_SIZE
         )
             if (
@@ -116,10 +129,15 @@ function artworkTarget(item: Media, source: Source, kind: ArtworkKind) {
 
 async function current(read: ArtworkRead) {
     return (
+        catalogueArtworkEnabled() &&
         !read.signal.aborted &&
-        (await verifyAccount(read.library, read.source, read.signal)) ===
-            read.etag &&
-        !read.signal.aborted
+        (await verifyCatalogueSource(
+            read.library,
+            read.source,
+            read.signal
+        )) === read.etag &&
+        !read.signal.aborted &&
+        catalogueArtworkEnabled()
     );
 }
 
@@ -129,6 +147,7 @@ async function fetchBatch(
     batch: Media[]
 ) {
     const { library, source, signal, etag, warmOnly, publish } = read;
+    if (!catalogueArtworkEnabled() || signal.aborted) return false;
     const ids = [...new Set(batch.map((item) => item.providerId))];
     const result = await library.catalogue(
         source.libraryId!,
@@ -146,6 +165,7 @@ async function fetchBatch(
         etag,
         signal
     );
+    if (!catalogueArtworkEnabled() || signal.aborted) return false;
     if (warmOnly && isUncached(result, etag))
         return coldBatch(read, kind, batch);
     if (
@@ -157,7 +177,7 @@ async function fetchBatch(
     )
         return false;
     const found = collectPosters(result.items, batch, kind, source);
-    if (!signal.aborted) publish(found, batch);
+    if (!signal.aborted && catalogueArtworkEnabled()) publish(found, batch);
     return true;
 }
 
@@ -175,11 +195,11 @@ async function coldBatch(read: ArtworkRead, kind: ArtworkKind, batch: Media[]) {
         kind !== 'live' &&
         read.allowExact &&
         batch.some((item) => exactCandidate(read, item)) &&
-        (await read.library.supportsProviderMetadata(read.signal));
+        (await read.library.catalogueAuthority(read.signal)).metadata;
     if (read.budget && exactAvailable && !(await exactBatch(read, batch)))
         return false;
     // Cold/unknown remains retryable; no item absence is inferred.
-    if (!read.signal.aborted)
+    if (!read.signal.aborted && catalogueArtworkEnabled())
         read.publish(
             new Map(),
             batch,
@@ -190,17 +210,12 @@ async function coldBatch(read: ArtworkRead, kind: ArtworkKind, batch: Media[]) {
 
 async function exactBatch(read: ArtworkRead, batch: Media[]) {
     for (const item of batch) {
-        if (!read.budget || read.signal.aborted) break;
+        if (!read.budget || read.signal.aborted || !catalogueArtworkEnabled())
+            break;
         if (!exactCandidate(read, item)) continue;
         read.budget--;
         read.attempted.add(item.id);
-        const poster = await exactPoster(
-            read.library,
-            read.source,
-            item,
-            read.etag,
-            read.signal
-        );
+        const poster = await exactPoster(read, item);
         if (!(await current(read))) return false;
         read.publish(poster ? new Map([[item.id, poster]]) : new Map(), [item]);
     }
@@ -247,13 +262,8 @@ function isUncached(value: unknown, etag: string): boolean {
     );
 }
 
-async function exactPoster(
-    library: ServerCatalogueLibrary,
-    source: Source,
-    item: Media,
-    etag: string,
-    signal: AbortSignal
-) {
+async function exactPoster(read: ArtworkRead, item: Media) {
+    const { library, source, etag, signal } = read;
     const abort = new AbortController();
     const cancel = () => abort.abort();
     signal.addEventListener('abort', cancel);
@@ -266,7 +276,27 @@ async function exactPoster(
             item.providerId,
             etag,
             abort.signal
-        )) as { info?: { cover?: unknown; movie_image?: unknown } };
+        )) as {
+            stream_id?: unknown;
+            movie_data?: { stream_id?: unknown };
+            series_id?: unknown;
+            info?: {
+                series_id?: unknown;
+                cover?: unknown;
+                movie_image?: unknown;
+            };
+        };
+        // Older providers omit the ID. Never reuse a cover for a different title.
+        const ids =
+            item.kind === 'series'
+                ? [payload?.series_id, payload?.info?.series_id]
+                : [payload?.stream_id, payload?.movie_data?.stream_id];
+        if (
+            ids.some(
+                (id) => id != null && id !== '' && text(id) !== item.providerId
+            )
+        )
+            return undefined;
         if (!abort.signal.aborted)
             return safeCataloguePoster(
                 payload?.info?.movie_image ?? payload?.info?.cover,

@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import {
     getPlaylistSourceIcon,
+    isLabEnabled,
     isStalkerAccountPlaylist,
     isXtreamAccountPlaylist,
     normalizeDashboardRailsSettings,
@@ -303,6 +304,13 @@ export class WorkspaceDashboardRailsComponent {
             .items()
             .map((item) => this.toRecommendationCard(item));
     });
+
+    /** The For you lab: the page this rail is a short form of. */
+    readonly forYouLink = computed(() =>
+        isLabEnabled(this.settingsStore.labs?.(), 'forYou')
+            ? ['/workspace/for-you']
+            : null
+    );
 
     readonly recommendationsRailLabel = computed<string>(() => {
         this.languageTick();

@@ -26,7 +26,7 @@ import {
     readStoredVolume,
 } from '../player-controls/controls-format.utils';
 import { WebPlayerViewComponent } from '../web-player-view/web-player-view.component';
-import { MINI_PLAYER_HOST } from './mini-player-source';
+import { MINI_PLAYER_HOST } from './mini-player-action';
 import {
     readMiniPlayerPlacement,
     writeMiniPlayerPlacement,
@@ -188,7 +188,7 @@ export class MiniPlayerComponent {
     async next(closeWithoutOne = false): Promise<void> {
         const session = this.session();
         this.writer.flush();
-        const advanced = await this.service.advance();
+        const advanced = await this.service.advance(closeWithoutOne);
         // Nothing follows the last episode: the window has nothing to show.
         if (!advanced && closeWithoutOne && this.session() === session)
             this.service.close();

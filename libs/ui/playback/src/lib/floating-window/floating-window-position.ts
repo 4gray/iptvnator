@@ -1,5 +1,20 @@
 import { computed, signal } from '@angular/core';
 
+export type FloatingWindowCorner = 'left' | 'right' | 'top-left';
+
+interface ResizeOrigin {
+    left: number;
+    top: number;
+    width: number;
+}
+
+interface PointerStart extends ResizeOrigin {
+    id: number;
+    x: number;
+    y: number;
+    mode: 'move' | FloatingWindowCorner;
+}
+
 /**
  * Placement of a small draggable, resizable 16:9 window over the app.
  * Relative viewport placement survives resize, with separate fullscreen
@@ -92,17 +107,9 @@ export class FloatingWindowPosition {
             );
         }
     }
-    private start: {
-        id: number;
-        x: number;
-        y: number;
-        left: number;
-        top: number;
-        width: number;
-        mode: 'move' | 'left' | 'right';
-    } | null = null;
+    private start: PointerStart | null = null;
 
-    down(event: PointerEvent, mode: 'move' | 'left' | 'right' = 'move'): void {
+    down(event: PointerEvent, mode: PointerStart['mode'] = 'move'): void {
         if (event.button !== 0 || this.start) return;
         if (
             mode === 'move' &&
@@ -131,13 +138,14 @@ export class FloatingWindowPosition {
         if (this.start.mode !== 'move') {
             const dx =
                 (event.clientX - this.start.x) *
-                (this.start.mode === 'left' ? -1 : 1);
-            const dy = ((event.clientY - this.start.y) * 16) / 9;
+                (this.start.mode === 'right' ? 1 : -1);
+            const dy =
+                ((event.clientY - this.start.y) *
+                    (this.start.mode === 'top-left' ? -16 : 16)) /
+                9;
             this.resize(
                 this.start.width + (Math.abs(dx) >= Math.abs(dy) ? dx : dy),
-                this.start.left,
-                this.start.top,
-                this.start.width,
+                this.start,
                 this.start.mode
             );
             return;
@@ -167,7 +175,7 @@ export class FloatingWindowPosition {
         const { left, top } = this.geometry();
         this.place(left + delta[0], top + delta[1]);
     }
-    resizeKey(event: KeyboardEvent, corner: 'left' | 'right'): void {
+    resizeKey(event: KeyboardEvent, corner: FloatingWindowCorner): void {
         const delta = {
             ArrowRight: 16,
             ArrowUp: 16,
@@ -178,31 +186,43 @@ export class FloatingWindowPosition {
             return;
         event.preventDefault();
         event.stopPropagation();
-        const { left, top, width } = this.geometry();
+        const origin = this.geometry();
         const requested =
             event.key === 'Home'
                 ? this.minimumWidth()
                 : event.key === 'End'
                   ? this.maximumWidth()
-                  : width + (delta ?? 0);
-        this.resize(requested, left, top, width, corner);
+                  : origin.width + (delta ?? 0);
+        this.resize(requested, origin, corner);
     }
+
+    /** Stop at the viewport inset instead of pushing the bottom right away. */
+    resizeLimit(
+        corner: FloatingWindowCorner,
+        { left, top, width }: ResizeOrigin = this.geometry()
+    ): number {
+        if (corner !== 'top-left') return this.maximumWidth();
+        return Math.min(
+            this.maximumWidth(),
+            width + left - 8,
+            width + ((top - 8) * 16) / 9
+        );
+    }
+
     private resize(
         requested: number,
-        left: number,
-        top: number,
-        width: number,
-        corner: 'left' | 'right'
+        origin: ResizeOrigin,
+        corner: FloatingWindowCorner
     ): void {
-        this.preferredWidth.set(
-            Math.max(
-                this.minimumWidth(),
-                Math.min(requested, this.maximumWidth())
-            )
+        const width = Math.max(
+            this.minimumWidth(),
+            Math.min(requested, this.resizeLimit(corner, origin))
         );
+        this.preferredWidth.set(width);
+        const delta = origin.width - width;
         this.place(
-            corner === 'left' ? left + width - this.geometry().width : left,
-            top
+            origin.left + (corner === 'right' ? 0 : delta),
+            origin.top + (corner === 'top-left' ? (delta * 9) / 16 : 0)
         );
     }
     private place(left: number, top: number): void {

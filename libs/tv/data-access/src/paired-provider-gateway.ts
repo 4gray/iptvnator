@@ -5,7 +5,10 @@ import {
     type ProviderRoute,
 } from './gateway';
 import { ServerCatalogueLibrary } from './server-catalogue-library';
-import { verifyCatalogueSource } from './server-catalog-provider';
+import {
+    verifyAccount,
+    verifyCatalogueSource,
+} from './server-catalog-provider';
 import { ProviderTransport } from './transport';
 import { nativeLinkedProviderMeta } from './native-linked-provider';
 import { needsNativePairing } from './native-pairing';
@@ -32,6 +35,18 @@ function matchesSelectedSource(source: Source, selected: Source) {
         source.userAgent === selected.userAgent &&
         source.referrer === selected.referrer &&
         source.origin === selected.origin
+    );
+}
+
+function matchesCredentials(
+    source: Source,
+    params: Record<string, string | number>
+) {
+    return (
+        params.username === (source.username?.trim() ?? '') &&
+        params.password === (source.password?.trim() ?? '') &&
+        !('targetId' in params) &&
+        !('userAgent' in params)
     );
 }
 
@@ -102,28 +117,25 @@ export class PairedProviderGateway implements ProviderGateway {
             !this.library ||
             !this.transport ||
             route !== 'xtream' ||
+            !this.source.libraryId ||
             !matchesSelectedSource(source, this.source) ||
             endpoint !== this.source.url ||
-            params.username !== (source.username?.trim() ?? '') ||
-            params.password !== (source.password?.trim() ?? '') ||
-            'targetId' in params ||
-            'userAgent' in params
+            !matchesCredentials(source, params)
         )
             throw unavailable();
         const metadata = metadataOperation(params);
         if (
             metadata &&
-            (this.fencedRevision ||
-                (await this.library.supportsProviderMetadata(signal)))
-        ) {
+            this.fencedRevision &&
+            this.library.canReuseNativeMetadata()
+        )
             return this.fencedMetadata(this.library, metadata, signal);
-        }
+        const authority = await this.library.catalogueAuthority(signal);
+        if (!authority.catalogue) throw unavailable();
+        if (metadata && authority.metadata)
+            return this.fencedMetadata(this.library, metadata, signal);
         this.fencedRevision = undefined;
-        const revision = await verifyCatalogueSource(
-            this.library,
-            this.source,
-            signal
-        );
+        const revision = await verifyAccount(this.library, this.source, signal);
         const payload = await this.legacyMetadata(
             revision,
             route,
@@ -170,7 +182,7 @@ export class PairedProviderGateway implements ProviderGateway {
     ) {
         const etag =
             this.fencedRevision ??
-            (await verifyCatalogueSource(library, this.source, signal));
+            (await verifyAccount(library, this.source, signal));
         try {
             const payload = await library.providerMetadata(
                 this.source.libraryId!,

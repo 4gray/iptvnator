@@ -6,11 +6,16 @@ import {
     type GlobalSearchPaginationOptions,
     type PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
+import type {
+    GlobalRecentlyAddedKind,
+    GlobalRecentlyAddedPlaylistType,
+} from '../database-electron.service';
 import {
     categorySelectionClientFor,
     categorySelectionSearchPolicy,
     categorySelectionUsesServer,
     linkedCategorySelection,
+    prepareCategoryHeadSelection,
     type CategorySelectionSearchTarget,
 } from './category-selection.service';
 
@@ -49,7 +54,9 @@ export async function globalCategorySearchPolicy(
     for (const meta of metas) {
         if (isStalkerAccountPlaylist(meta)) continue;
         const provider = isXtreamAccountPlaylist(meta) ? 'xtream' : 'm3u';
-        if (sources && !sources.includes(provider)) continue;
+        // Match the worker's empty source list (all providers) and its live-only M3U index.
+        if (sources?.length && !sources.includes(provider)) continue;
+        if (provider === 'm3u' && !sections.includes('live')) continue;
         for (const section of provider === 'm3u'
             ? (['live'] as const)
             : sections)
@@ -70,12 +77,10 @@ export async function getLinkedCategoryHead(
         provider: 'xtream' as const,
         section: type,
     };
-    const client = categorySelectionClientFor(injector);
-    const linked = client?.supports(playlistId) === true;
-    const selection = linked ? await client!.read(target) : undefined;
-    const stamp = linked ? client!.catalogHeadStamp(target) : undefined;
+    const policy = await prepareCategoryHeadSelection(injector, target);
     requireScope();
-    if (linked && (!selection || !stamp)) return [];
+    if (!policy?.isCurrent()) return [];
+    const selection = policy.snapshot;
     const rows =
         selection && categorySelectionUsesServer(selection)
             ? await window.electron.dbGetContentHead(
@@ -86,12 +91,7 @@ export async function getLinkedCategoryHead(
               )
             : await window.electron.dbGetContentHead(playlistId, type, limit);
     requireScope();
-    const current = categorySelectionClientFor(injector);
-    if (
-        (current?.supports(playlistId) === true) !== linked ||
-        (linked && current?.catalogHeadStamp(target) !== stamp)
-    )
-        return [];
+    if (!policy.isCurrent()) return [];
     return rows;
 }
 
@@ -125,7 +125,11 @@ export async function getSelectedContent(
     assertCurrent();
     return selection
         ? window.electron.dbGetContent(playlistId, type, selection)
-        : window.electron.dbGetContent(playlistId, type);
+        : (await import('../xtream-content-read-join')).readXtreamContent(
+              window.electron,
+              playlistId,
+              type
+          );
 }
 export async function searchSelectedContent(
     injector: Injector,
@@ -175,5 +179,32 @@ export async function globalSearchSelectedContent(
         policy ? true : excludeHidden,
         sources,
         policy ? { ...options, ...policy } : options
+    );
+}
+
+export async function getSelectedRecentlyAdded(
+    injector: Injector,
+    readMetas: () => Promise<PlaylistMeta[]> | undefined,
+    kind: GlobalRecentlyAddedKind,
+    limit: number,
+    playlistType: GlobalRecentlyAddedPlaylistType | undefined,
+    assertCurrent: () => void
+) {
+    const types =
+        kind === 'all'
+            ? ['movie', 'series']
+            : [kind === 'vod' ? 'movie' : 'series'];
+    const policy =
+        !playlistType || playlistType === 'xtream'
+            ? await globalCategorySearchPolicy(injector, readMetas, types, [
+                  'xtream',
+              ])
+            : undefined;
+    assertCurrent();
+    return window.electron.dbGetGlobalRecentlyAdded(
+        kind,
+        limit,
+        playlistType,
+        ...(policy ? [policy] : [])
     );
 }

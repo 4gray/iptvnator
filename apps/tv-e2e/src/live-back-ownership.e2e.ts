@@ -42,3 +42,73 @@ for (const keyCode of [461, 10009]) {
         await expect(video).toHaveAttribute('data-loads', loads);
     });
 }
+
+test('Live playlist search keeps Escape during composition and returns on the next Back', async ({
+    page,
+}, info) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    await playLive(page);
+    await page.getByRole('button', { name: 'Go to playlist' }).click();
+    await expect(page.locator('.channel').first()).toBeFocused();
+    const search = page.getByRole('searchbox', { name: 'Search channels' });
+    await search.click();
+    await expect(search).toBeEditable();
+    await page.screenshot({ path: info.outputPath('live-search.png') });
+    await search.dispatchEvent('compositionstart');
+    await page.keyboard.press('Escape');
+    await expect(search).toBeFocused();
+    await expect(page.locator('.native-player.preview')).toBeVisible();
+    await search.dispatchEvent('compositionend');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.native-player.fullscreen')).toBeVisible();
+});
+
+test('Left in a format menu cannot open the channel drawer behind it when playback controls go idle', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    await playLive(page);
+    await page.getByRole('button', { name: 'Stream format' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Stream format' });
+    await expect(dialog).toBeVisible();
+    await expect(
+        page.locator('.player-controls[data-controls-idle]')
+    ).toBeAttached({
+        timeout: 10000,
+    });
+    await page.keyboard.press('ArrowLeft');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(
+        page.getByRole('dialog', { name: 'Channel browser' })
+    ).toHaveCount(0);
+    await expect(
+        page.locator('[data-focus="player-live-format"]')
+    ).toBeFocused();
+});
+
+test('Live drawer Tab visits channel search between categories and results', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    await playLive(page);
+    await page.getByRole('button', { name: 'Channels', exact: true }).click();
+    const drawer = page.getByRole('dialog', { name: 'Channel browser' });
+    const first = drawer.locator('.channel').first();
+    const search = drawer.getByRole('searchbox', { name: 'Search channels' });
+    await expect(first).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(search).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(
+        drawer.getByRole('button', { name: 'Back to categories' })
+    ).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(search).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(first).toBeFocused();
+});

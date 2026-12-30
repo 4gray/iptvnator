@@ -76,7 +76,10 @@ test('@electron @xtream the active Favorites or Recently viewed rail link return
                 .getByRole('button', { name: /^(Play|Continue|Resume)/ })
                 .first()
                 .click();
-            const player = page.locator('app-web-player-view video').first();
+            // The previous title can still be playing in the mini player.
+            const player = page
+                .locator('app-portal-inline-player app-web-player-view video')
+                .first();
             await expect
                 .poll(() =>
                     player.evaluate((v: HTMLVideoElement) => v.readyState)
@@ -88,6 +91,7 @@ test('@electron @xtream the active Favorites or Recently viewed rail link return
                     player.evaluate((v: HTMLVideoElement) => v.currentTime)
                 )
                 .toBeGreaterThan(4);
+            await expect(page.getByTestId('mini-player')).toHaveCount(0);
 
             await page
                 .locator(`app-workspace-shell-rail-links a[href*="${section}"]`)
@@ -95,6 +99,7 @@ test('@electron @xtream the active Favorites or Recently viewed rail link return
 
             await expect(card).toBeVisible();
             await expect(player).toHaveCount(0);
+            await expect(page.getByTestId('mini-player')).toBeVisible();
             await page.screenshot({
                 path: test.info().outputPath(`${section}.png`),
             });

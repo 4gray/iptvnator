@@ -3,4 +3,4 @@ type: perf
 area: hosted
 ---
 
-Server-assisted TV browsing can use a bounded catalogue response while checking that the connected device and selected source are still authorized.
+When you browse your server library on TV, the server checks that your device still has access and the source has not changed before showing each page.

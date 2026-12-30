@@ -1,8 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import {
+    lstatSync,
     statSync,
     mkdirSync,
     readFileSync,
+    rmdirSync,
     rmSync,
     writeFileSync,
 } from 'node:fs';
@@ -15,7 +17,14 @@ import { getIptvnatorDataRoot } from '@iptvnator/shared/database/path-utils';
 export const hostedDataDir = () =>
     join(getIptvnatorDataRoot(), 'hosted-server');
 
+const resetMarker = () => join(hostedDataDir(), '.connection-reset-pending');
+
+export function hostedResetPending(): boolean {
+    return !!lstatSync(resetMarker(), { throwIfNoEntry: false });
+}
+
 export function hostedAccessCode(): string {
+    if (hostedResetPending()) throw new Error('Retry connection reset');
     const dir = hostedDataDir();
     const filename = join(dir, 'access-code');
     mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -49,18 +58,30 @@ export function hostedWorkerPaths() {
 
 /** Called only after the hosted worker and managed connector have stopped.
  * Do not create a library or migrate it just to reset connection setup. */
-export function resetHostedConnectionFiles(): void {
+export function resetHostedConnectionFiles(clearSetup: () => void): void {
     const dir = hostedDataDir();
     const filename = join(dir, 'databases', 'iptvnator.db');
+    // Files and settings cannot roll back with SQLite. Keep an empty marker
+    // until commit so a restart never uses a partially cleared configuration.
+    const clearFiles = () => {
+        mkdirSync(resetMarker(), { recursive: true, mode: 0o700 });
+        rmSync(join(dir, 'access-code'), { force: true });
+        clearSetup();
+    };
     if (hostedDatabaseExists(filename)) {
         const db = new Database(filename, { fileMustExist: true });
         try {
-            revokeHostedPairingCredentials(db, true);
+            db.transaction(() => {
+                revokeHostedPairingCredentials(db, true);
+                clearFiles();
+            })();
         } finally {
             db.close();
         }
+    } else {
+        clearFiles();
     }
-    rmSync(join(dir, 'access-code'), { force: true });
+    rmdirSync(resetMarker());
 }
 
 function hostedDatabaseExists(filename: string): boolean {

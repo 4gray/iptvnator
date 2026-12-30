@@ -1704,8 +1704,7 @@ main.live-page {
     margin-bottom: 24px;
 }
 
-/* Use a block wrapper and custom search affordance on old TV WebKit, rather
- * than relying on native search-field decoration or nested flex sizing. */
+/* Older TV WebKit needs a block wrapper and an explicit search icon. */
 label.tv-search-field {
     display: block;
     position: relative;

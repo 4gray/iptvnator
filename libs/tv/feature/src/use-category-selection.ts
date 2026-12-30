@@ -1,4 +1,3 @@
-import { useSelectionRefresh } from './use-category-selection-refresh';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     categorySelectionFenceKey,
@@ -7,7 +6,11 @@ import {
     type CategorySelectionSnapshot,
 } from '@iptvnator/shared/interfaces/category-selection';
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
-import { CategorySelectionLibrary } from '@iptvnator/tv/data-access';
+import {
+    CategorySelectionLibrary,
+    isTransientLibraryError,
+    libraryCredentialKey,
+} from '@iptvnator/tv/data-access';
 import type {
     CategoryProjections,
     Kind,
@@ -15,16 +18,21 @@ import type {
     LibrarySettings,
 } from '@iptvnator/tv/util';
 
-type Section = CategorySelectionSnapshot['address']['section'];
-type Snapshots = Partial<Record<Section, CategorySelectionSnapshot>>;
+import { useSelectionRefresh } from './use-category-selection-refresh';
+
+import {
+    readSelections,
+    sections,
+    type Section,
+    type Snapshots,
+} from './category-selection-read';
 type State = {
     key: string;
-    status: 'loading' | 'legacy' | 'ready' | 'blocked';
+    status: 'loading' | 'legacy' | 'ready' | 'stale' | 'blocked';
     snapshots: Snapshots;
+    requiresSelection?: boolean;
     error?: string;
 };
-const sections = (source: Source): Section[] =>
-    source.provider === 'm3u' ? ['live'] : ['live', 'movie', 'series'];
 function compile(
     snapshot: CategorySelectionSnapshot,
     onConflict: (fence: string) => void
@@ -94,7 +102,12 @@ export function useCategorySelection(
         setRefreshing(true);
         setRevision((value) => value + 1);
     };
-    const onConflict = useSelectionConflict(key, owns, reload);
+    const onConflict = useSelectionConflict(key, owns, () => {
+        setState((old) =>
+            old.key === key ? { ...old, status: 'blocked' } : old
+        );
+        reload();
+    });
     useSelectionRead({
         linked,
         source,
@@ -123,7 +136,7 @@ export function useCategorySelection(
         };
     }, [key]);
     const shown = stateForKey(state, key);
-    const status = linked ? shown.status : 'legacy';
+    const status = linked ? (owns() ? shown.status : 'blocked') : 'legacy';
     async function save(
         section: Section,
         changes: CategorySelectionPatch['changes'],
@@ -165,10 +178,10 @@ export function useCategorySelection(
                 snapshots: { ...shown.snapshots, [section]: next },
             });
             return true;
-        } catch {
+        } catch (error) {
             if (owned()) {
                 setState({
-                    ...shown,
+                    ...blockedState(shown, source, error),
                     error: 'Category changes were not confirmed. Refresh and review before retrying.',
                 });
                 reload();
@@ -196,7 +209,7 @@ export function useCategorySelection(
             .map(categorySelectionFenceKey)
             .join('|'),
         projections: projections(shown.snapshots, source, onConflict),
-        ready: status === 'ready' || status === 'legacy',
+        ready: status === 'ready' || status === 'legacy' || status === 'stale',
         sectionOf: (kind: Kind): Section =>
             source?.provider === 'm3u' || kind === 'episode' ? 'live' : kind,
     };
@@ -245,88 +258,88 @@ function useSelectionRead({
             !controller.signal.aborted &&
             current.current.key === key &&
             current.current.owns();
-        const known =
-            current.current.state.key === key &&
-            current.current.state.status === 'ready'
-                ? current.current.state.snapshots
-                : undefined;
-        void readSelections(client(), source, scope, controller.signal, known)
-            .then((snapshots) => {
-                if (!owned()) return;
-                if (snapshots) setState({ key, status: 'ready', snapshots });
-                else setState((old) => unsupportedState(old, key));
-            })
-            .catch(() => {
-                if (owned()) setState((old) => blockedState(old, key));
-            })
-            .finally(() => {
-                if (owned() && request.current === controller)
-                    setRefreshing(false);
-            });
+        void refreshSelections(
+            client(),
+            source,
+            scope,
+            controller.signal,
+            stateForKey(current.current.state, key),
+            (next) => {
+                if (owned()) setState(next);
+            }
+        ).finally(() => {
+            if (owned() && request.current === controller) setRefreshing(false);
+        });
         return () => controller.abort();
     }, [key, revision, source?.m3uItems, linked]);
 }
 export type TvCategorySelection = ReturnType<typeof useCategorySelection>;
-async function readSelections(
+
+async function refreshSelections(
     server: CategorySelectionLibrary,
     source: Source,
     scope: PersonalScope,
     signal: AbortSignal,
-    known?: Snapshots
-): Promise<Snapshots | undefined> {
-    if (!(await server.supportsSelection(signal))) return undefined;
-    const previouslyVerified =
-        known && Object.values(known)[0]?.address.sourceIncarnation;
-    const before = previouslyVerified
-        ? undefined
-        : await server.verifySource(source, signal);
-    // At most the three independent section snapshots. All still share the
-    // validated source-incarnation and exact personal scope before publication.
-    const entries = await Promise.all(
-        sections(source).map(
-            async (section) =>
-                [
-                    section,
-                    await server.selection(source, section, scope, signal),
-                ] as const
-        )
-    );
-    const snapshots: Snapshots = {};
-    for (const [section, snapshot] of entries) snapshots[section] = snapshot;
-    const incarnations = new Set(
-        Object.values(snapshots).map((s) => s.address.sourceIncarnation)
-    );
-    if (incarnations.size !== 1) throw new Error('Source changed.');
-    const incarnation = Object.values(snapshots)[0]?.address.sourceIncarnation;
-    // An unchanged verified source incarnation does not need to download the
-    // entire linked M3U document again during every periodic preference read.
-    if (previouslyVerified === incarnation) return snapshots;
-    if (previouslyVerified)
-        throw new Error('Source incarnation changed. Refresh the library.');
-    if ((await server.verifySource(source, signal)) !== before)
-        throw new Error('Source changed.');
-    return snapshots;
+    previous: State,
+    publish: (state: State) => void
+) {
+    let state = previous;
+    try {
+        if (!(await server.supportsSelection(signal)))
+            return publish(unsupportedState(state));
+        const known =
+            state.status === 'ready' || state.status === 'stale'
+                ? state.snapshots
+                : undefined;
+        // Never reopen unrestricted browsing after an upgrade, even if the
+        // first preference read fails before any snapshot arrives.
+        if (!known) {
+            state = { ...state, status: 'loading', requiresSelection: true };
+            publish(state);
+        }
+        const snapshots = await readSelections(
+            server,
+            source,
+            scope,
+            signal,
+            known
+        );
+        publish({ key: state.key, status: 'ready', snapshots });
+    } catch (error) {
+        publish(blockedState(state, source, error));
+    }
 }
-function unsupportedState(old: State, key: string): State {
-    const snapshots = old.key === key ? old.snapshots : {};
-    const known = !!Object.keys(snapshots).length;
+
+function unsupportedState(old: State): State {
+    const known = old.requiresSelection || !!Object.keys(old.snapshots).length;
     return {
-        key,
+        ...old,
         status: known ? 'blocked' : 'legacy',
-        snapshots,
         error: known
             ? 'Server no longer supports category selections.'
             : undefined,
     };
 }
-function blockedState(old: State, key: string): State {
+function blockedState(old: State, source: Source, error: unknown): State {
+    if (isTransientLibraryError(error)) {
+        if (old.status === 'legacy') return old;
+        if (
+            (old.status === 'ready' || old.status === 'stale') &&
+            sections(source).every((section) => !!old.snapshots[section])
+        )
+            return {
+                ...old,
+                status: 'stale',
+                error: 'Using last verified category selections. Reconnect or retry to edit.',
+            };
+    }
     return {
-        key,
+        ...old,
         status: 'blocked',
-        snapshots: old.key === key ? old.snapshots : {},
         error: 'Could not refresh category selections. Retry in Settings.',
     };
 }
+
 function stateForKey(state: State, key: string): State {
     return state.key === key
         ? state
@@ -350,7 +363,7 @@ function useSelectionKey(
         source?.libraryId,
         library?.instanceId,
         library?.url,
-        library?.token,
+        libraryCredentialKey(library),
         scope,
     ]);
 }

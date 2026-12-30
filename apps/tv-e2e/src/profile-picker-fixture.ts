@@ -1,8 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { tvOrigins } from '../ports';
-import { readNamedState } from './profile-picker-storage';
-import { prepareLiveMedia } from './live-media';
-import { nav, start, xtream, stalker, backend, fillTvField } from './helpers';
+import { start, xtream, stalker, backend } from './helpers';
 import {
     identity,
     initialData,
@@ -22,7 +20,7 @@ export const token = 'synthetic-tv-profile-token';
 const aId = '11111111-2222-4333-8444-555555555555';
 const bId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const childId = 'cccccccc-dddd-4eee-8fff-000000000000';
-export const household: ServerProfile = {
+const household: ServerProfile = {
     id: 'default',
     scope: 'shared',
     name: 'Household',
@@ -57,7 +55,7 @@ const child: ServerProfile = {
     kids: true,
     sortOrder: 3,
 };
-export const source: Source = {
+const source: Source = {
     id: 'synthetic-tv-source',
     name: 'Demo source',
     provider: 'xtream',
@@ -73,16 +71,13 @@ export const item = (title: string): Media => ({
     title,
     raw: {},
 });
-export const progress = (title: string, seconds: number): Progress => ({
+const progress = (title: string, seconds: number): Progress => ({
     item: item(title),
     seconds,
     duration: 100,
     updated: Date.now(),
 });
-export const state = (
-    title: string,
-    seconds: number
-): ProfilePersonalState => ({
+const state = (title: string, seconds: number): ProfilePersonalState => ({
     favorites: [item(title)],
     favoriteScope: 'all',
     favoritesMode: 'local',
