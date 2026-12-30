@@ -266,6 +266,7 @@ console.log('  focused:', f);
 await key('Enter');
 await page.waitForTimeout(1500);
 await snap('live');
+const liveUrl = page.url();
 const path = [];
 for (const k of ['ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown']) {
     path.push(k.replace('Arrow', '') + '→' + ((await key(k)) || '∅').slice(0, 60));
@@ -307,6 +308,38 @@ console.log('  focused:', await focused());
 const walk = [];
 for (const k of ['ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowDown']) walk.push((await key(k)) || '∅');
 console.log('  ' + walk.map((w) => w.slice(0, 70)).join('\n  '));
+
+console.log('6b. the category sidebar and the content are two columns');
+{
+    // At the "large" interface size the sidebar's own toolbar is nearer to the upper
+    // categories than the first card, which used to win Right.
+    const settingsUrl = page.url();
+    await page.setViewportSize({ width: 960, height: 540 });
+    await page.goto(liveUrl.replace(/\/live.*$/, '/vod'));
+    const categories = page.locator('.workspace-body aside .category-item, .workspace-body aside .category-all-row');
+    const cards = page.locator('main').getByText(/Movie \d/);
+    await expect(categories.first()).toBeVisible();
+    await expect(cards.first()).toBeVisible();
+    const inPane = (pane) => page.evaluate((selector) => !!document.activeElement.closest(selector), pane);
+    for (const [label, category] of [['first', categories.first()], ['last', categories.last()]]) {
+        await category.focus();
+        await key('ArrowRight');
+        check(await inPane('main'), `Right from the ${label} category enters the content: ` + await focused());
+    }
+    await page.locator('main mat-card').first().focus();
+    await key('ArrowUp');
+    check(!await inPane('.workspace-body aside'), 'Up from the first card does not cross into the sidebar: ' + await focused());
+    const toolbar = page.locator('.workspace-body aside header button:visible');
+    await toolbar.first().focus();
+    await key('ArrowRight');
+    await expect(toolbar.nth(1)).toBeFocused();
+    await toolbar.last().focus();
+    await key('ArrowRight');
+    check(await inPane('main'), 'Right from the last sidebar toolbar button enters the content: ' + await focused());
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(settingsUrl);
+    await page.waitForTimeout(1200);
+}
 
 console.log('7. Back walks up to the root, then arms the exit instead of dead presses');
 let armed = false;
