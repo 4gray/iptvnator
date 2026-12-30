@@ -3016,7 +3016,8 @@
         "LOCKED_CATEGORIES_ROW": "{{count}} gesperrt",
         "UNLOCK_TO_SHOW": "PIN eingeben zum Anzeigen",
         "HEADER_LOCK": "Jetzt sperren (Kindersicherung)",
-        "HEADER_UNLOCK": "Kindersicherungs-PIN eingeben"
+        "HEADER_UNLOCK": "Kindersicherungs-PIN eingeben",
+        "HEADER_UNLOCKED": "Entsperrt"
     },
     "EXTERNAL_PLAYER": {
         "OPENING_IN": "Wird in {{player}} geöffnet…",

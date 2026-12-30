@@ -5,6 +5,7 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDivider } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -42,6 +43,7 @@ describe('WorkspaceShellRailComponent', () => {
         glyph: name[0],
         colour: '#336699',
         textColour: '#ffffff',
+        kids: false,
     });
     const available = signal(false);
     const others = signal<ProfileSwitcherEntry[]>([]);
@@ -81,6 +83,7 @@ describe('WorkspaceShellRailComponent', () => {
             .overrideComponent(WorkspaceShellRailComponent, {
                 set: {
                     imports: [
+                        MatDivider,
                         MatIcon,
                         MatMenu,
                         MatMenuItem,
@@ -268,6 +271,12 @@ describe('WorkspaceShellRailComponent', () => {
                 '[data-test-id="rail-profile-kid"]'
             );
             expect(kid?.textContent).toContain('Kai');
+            expect(kid?.getAttribute('aria-checked')).toBe('false');
+            const current = document.querySelector<HTMLElement>(
+                '[data-test-id="rail-profile-current"]'
+            );
+            expect(current?.textContent).toContain('Ana');
+            expect(current?.getAttribute('aria-checked')).toBe('true');
             kid!.click();
             expect(choose).toHaveBeenCalledWith('kid');
             fixture.detectChanges();

@@ -3016,7 +3016,8 @@
         "LOCKED_CATEGORIES_ROW": "Zablokowane: {{count}}",
         "UNLOCK_TO_SHOW": "Wpisz PIN, aby pokazać",
         "HEADER_LOCK": "Zablokuj teraz (kontrola rodzicielska)",
-        "HEADER_UNLOCK": "Wpisz rodzicielski kod PIN"
+        "HEADER_UNLOCK": "Wpisz rodzicielski kod PIN",
+        "HEADER_UNLOCKED": "Odblokowano"
     },
     "EXTERNAL_PLAYER": {
         "OPENING_IN": "Otwieranie w {{player}}…",
