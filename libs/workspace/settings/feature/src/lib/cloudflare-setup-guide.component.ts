@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 
 @Component({
@@ -13,7 +13,9 @@ import { TranslateModule } from '@ngx-translate/core';
             <h3 id="cloudflare-guided-title">
                 {{ 'HOSTED_SERVER.GUIDED_TITLE' | translate }}
             </h3>
-            <p>{{ 'HOSTED_SERVER.GUIDED_INTRO' | translate }}</p>
+            @if (managed()) {
+                <p>{{ 'HOSTED_SERVER.GUIDED_INTRO' | translate }}</p>
+            }
             <ol>
                 <li>
                     {{ 'HOSTED_SERVER.GUIDED_ACCESS' | translate }}
@@ -40,9 +42,18 @@ import { TranslateModule } from '@ngx-translate/core';
                         >{{ 'HOSTED_SERVER.GUIDED_TUNNEL_DOC' | translate }}</a
                     >
                 </li>
-                <li>{{ 'HOSTED_SERVER.GUIDED_VALUES' | translate }}</li>
+                <li>
+                    {{
+                        (managed()
+                            ? 'HOSTED_SERVER.GUIDED_VALUES'
+                            : 'HOSTED_SERVER.GUIDED_EXTERNAL'
+                        ) | translate
+                    }}
+                </li>
             </ol>
-            <p>{{ 'HOSTED_SERVER.GUIDED_LIMITATION' | translate }}</p>
+            @if (managed()) {
+                <p>{{ 'HOSTED_SERVER.GUIDED_LIMITATION' | translate }}</p>
+            }
         </section>
     `,
     styles: `
@@ -75,5 +86,6 @@ import { TranslateModule } from '@ngx-translate/core';
     `,
 })
 export class CloudflareSetupGuideComponent {
+    readonly managed = input(true);
     protected readonly localOrigin = 'http://127.0.0.1:4335';
 }

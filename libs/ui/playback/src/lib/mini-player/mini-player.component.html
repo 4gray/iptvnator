@@ -112,6 +112,12 @@
                 <span [style.width.%]="value * 100"></span>
             </div>
         }
+        <div
+            class="mini-player__resize"
+            appFloatingWindowResize="top-left"
+            [floatingWindowPosition]="placement"
+            [attr.aria-label]="'MINI_PLAYER.RESIZE_TOP_LEFT' | translate"
+        ></div>
         @for (corner of ['left', 'right']; track corner) {
             <div
                 class="mini-player__resize"

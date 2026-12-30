@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { isBackKey } from '@iptvnator/tv/util';
 import { backspaceEdits } from '@iptvnator/tv/ui';
-/** Back must cancel a pending action or reach a visible warning, not hide the controls. */
+/** Pending actions and playback errors keep the controls active. */
 export const playerNeedsAttention = (
     tv: {
         error: string;
-        progressSaveNotice: { message?: string };
         replayPending: boolean;
     },
     vod: { activating: boolean },
@@ -16,8 +15,7 @@ export const playerNeedsAttention = (
     sourceActions.pending ||
     seriesDetails.busy ||
     tv.replayPending ||
-    !!tv.error ||
-    !!tv.progressSaveNotice.message;
+    !!tv.error;
 
 /** Controls reappear on remote/pointer input; Back first hides visible controls. */
 export function usePlayerControls(
@@ -75,7 +73,11 @@ export function usePlayerControls(
                     !event.repeat &&
                     !attention.current &&
                     !backspaceEdits(event) &&
-                    !document.querySelector('[data-tv-modal]')
+                    // A save notice stays visible over idle controls. Back must
+                    // reach it without disabling the Live drawer's idle shortcut.
+                    !document.querySelector(
+                        '[data-tv-modal], [data-progress-save-notice]'
+                    )
                 ) {
                     event.preventDefault();
                     event.stopImmediatePropagation();

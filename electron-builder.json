@@ -97,7 +97,7 @@
         "icon": "apps/web/src/assets/icons/favicon.icns"
     },
     "linux": {
-        "category": "Video",
+        "category": "AudioVideo;Video",
         "executableName": "iptvnator",
         "executableArgs": ["--ozone-platform=x11"],
         "target": [
@@ -129,6 +129,9 @@
         "artifactName": "${name}-${version}-${os}-${arch}.${ext}",
         "icon": "apps/web/src/assets/icons"
     },
+    "toolsets": {
+        "appimage": "1.0.3"
+    },
     "appImage": {
         "desktop": {
             "entry": {
@@ -158,7 +161,7 @@
         ],
         "files": [
             [
-                "apps/electron-backend/linux/com.fourgray.iptvnator.metainfo.xml",
+                "dist/packaging/com.fourgray.iptvnator.metainfo.xml",
                 "/share/metainfo/com.fourgray.iptvnator.metainfo.xml"
             ]
         ]
@@ -172,6 +175,7 @@
         "executableArgs": ["--ozone-platform=x11"],
         "plugs": [
             "default",
+            "screen-inhibit-control",
             {
                 "graphics-core22": {
                     "interface": "content",

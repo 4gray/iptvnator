@@ -98,9 +98,13 @@ export class XtreamProvider implements ProviderClient {
     /**
      * Categories are asked for with every page, so labels stay current. When
      * the provider fails them, a stored list still opens with the categories
-     * it answered last, or none.
+     * it answered last, or none. Editing requires a fresh inventory.
      */
-    private async categories(type: string, signal: AbortSignal) {
+    private async categories(
+        type: string,
+        signal: AbortSignal,
+        forEditor = false
+    ) {
         const key = `${type}:categories`;
         try {
             // A page or an error object is no answer: only a list replaces the last one.
@@ -112,7 +116,7 @@ export class XtreamProvider implements ProviderClient {
             this.lists.remember(key, value);
             return value;
         } catch (error) {
-            if (signal.aborted) throw error;
+            if (signal.aborted || forEditor) throw error;
             const kept = this.lists.recall(key);
             tvLog().warn(
                 'lists',
@@ -124,7 +128,7 @@ export class XtreamProvider implements ProviderClient {
     async catalogCategories(kind: Kind, signal: AbortSignal) {
         const type = listOf(kind);
         if (!type) return [];
-        return rows(await this.categories(type, signal)).map((r) => ({
+        return rows(await this.categories(type, signal, true)).map((r) => ({
             id: text(r.category_id),
             name: text(r.category_name),
         }));

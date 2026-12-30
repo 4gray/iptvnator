@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TvMpegTsSession } from '@iptvnator/tv/data-access/tv-mpegts-session';
 import type mpegts from 'mpegts.js';
+import { NativeSourceSession } from '@iptvnator/tv/data-access/native-source-session';
 
 function fixture(supported = true) {
     const calls: string[] = [];
@@ -99,4 +100,53 @@ test('pause or source replacement retires delayed library load', async () => {
     release(f.library);
     assert.equal(await result, 'retired');
     assert.deepEqual(f.calls, []);
+});
+
+test('a paused attached TS error cannot start a new format until an explicit resume', async () => {
+    const fake = fixture();
+    const engine = new TvMpegTsSession(
+        async () => fake.library,
+        () => true
+    );
+    const globalMediaSource = Object.getOwnPropertyDescriptor(
+        globalThis,
+        'MediaSource'
+    );
+    Object.defineProperty(globalThis, 'MediaSource', {
+        value: class {},
+        configurable: true,
+    });
+    let alternates = 0;
+    const modelVideo = { canPlayType: () => '' } as unknown as HTMLVideoElement;
+    const source = new NativeSourceSession(
+        modelVideo,
+        {
+            nativeError: () => assert.fail('unexpected native error'),
+            retryAlternative: () => {
+                alternates++;
+                return true;
+            },
+            failure: () => assert.fail('unexpected TS failure'),
+            changed: () => undefined,
+        },
+        engine
+    );
+    try {
+        assert.equal(await source.load(ts, true), true);
+        source.cancelPendingAttach();
+        fake.trigger();
+        assert.equal(alternates, 0, 'paused source cannot retry');
+        source.activate();
+        fake.trigger();
+        assert.equal(
+            alternates,
+            1,
+            'explicit resume reauthorizes current source'
+        );
+    } finally {
+        if (globalMediaSource)
+            Object.defineProperty(globalThis, 'MediaSource', globalMediaSource);
+        else Reflect.deleteProperty(globalThis, 'MediaSource');
+        engine.stop();
+    }
 });

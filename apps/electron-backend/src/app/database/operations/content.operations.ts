@@ -1,3 +1,4 @@
+import { rawCategoryEvidence } from './xtream-raw-category-evidence';
 import { buildFoldedLatinPrefixPatterns } from './short-latin-prefix';
 import {
     selectedXtreamCategoryCondition,
@@ -548,42 +549,41 @@ export async function getGlobalRecentlyAdded(
     db: AppDatabase,
     kind: GlobalRecentlyAddedKind = 'all',
     limit = 200,
-    playlistType?: RecentlyAddedPlaylistType
+    playlistType?: RecentlyAddedPlaylistType,
+    categoryPolicy?: CategorySearchPolicy
 ) {
     const normalizedLimit = Number.isFinite(limit)
         ? Math.min(Math.max(Math.trunc(limit), 1), 200)
         : 200;
-
-    const contentTypes = getRecentlyAddedContentTypes(kind);
-
-    if (contentTypes.length > 1) {
-        const rows = await Promise.all(
-            contentTypes.map((type) =>
-                getGlobalRecentlyAddedByType(
-                    db,
-                    type,
-                    normalizedLimit,
-                    playlistType
-                )
+    const selected = (
+        await selectedXtreamCategoryCondition(db, categoryPolicy)
+    )?.();
+    const local = eq(schema.categories.hidden, false);
+    // Only Xtream participates in linked selection here. The combined feed
+    // must keep its other providers and their existing visibility rules.
+    const visible = selected
+        ? sql`CASE WHEN ${schema.playlists.type} = 'xtream' THEN ${selected} ELSE ${local} END`
+        : local;
+    const rows = await Promise.all(
+        getRecentlyAddedContentTypes(kind).map((type) =>
+            getGlobalRecentlyAddedByType(
+                db,
+                type,
+                normalizedLimit,
+                visible,
+                playlistType
             )
-        );
-
-        return rows
-            .flat()
-            .sort(
-                (left, right) =>
-                    getRecentlyAddedSortValue(right) -
-                    getRecentlyAddedSortValue(left)
-            )
-            .slice(0, normalizedLimit);
-    }
-
-    return getGlobalRecentlyAddedByType(
-        db,
-        contentTypes[0],
-        normalizedLimit,
-        playlistType
+        )
     );
+    if (rows.length === 1) return rows[0];
+    return rows
+        .flat()
+        .sort(
+            (left, right) =>
+                getRecentlyAddedSortValue(right) -
+                getRecentlyAddedSortValue(left)
+        )
+        .slice(0, normalizedLimit);
 }
 
 function getRecentlyAddedSortValue(item: {
@@ -599,12 +599,13 @@ function getGlobalRecentlyAddedByType(
     db: AppDatabase,
     type: 'movie' | 'series',
     limit: number,
+    visible: SQL,
     playlistType?: RecentlyAddedPlaylistType
 ) {
     const whereConditions = [
         enabledXtreamCatalogCondition(),
         eq(schema.content.type, type),
-        eq(schema.categories.hidden, false),
+        visible,
         unlockedCategoryCondition(),
         sql`${schema.content.added} <> ''`,
         sql`${schema.content.added} <= ${getXtreamRecentlyAddedMaxEpochSeconds()}`,
@@ -702,6 +703,7 @@ function toXtreamContentValue(
 
     return {
         categoryId,
+        rawCategoryId: rawCategoryEvidence(source.category_id),
         title,
         rating: String(source.rating || source.rating_imdb || ''),
         added: toXtreamRecentlyAddedEpochSeconds(

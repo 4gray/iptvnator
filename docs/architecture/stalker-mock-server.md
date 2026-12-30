@@ -52,21 +52,19 @@ No files or databases are written. All state (generated content + favorites + po
 The app classifies a portal by observed behavior, not by URL shape: endpoint
 discovery (see `docs/architecture/stalker-portal.md`, "Portal Mode and
 Endpoint Discovery") probes candidates at import and on lazy repair, treating
-a token-less content request that returns data as a token-free panel and the
-middleware's plain-text auth failure as a token-enforcing full portal. The
-mock serves the same action set at several paths so every classification
-branch is exercisable:
+a token-less genre list as proof of simple mode. A recognized auth failure
+or blank response triggers authentication to confirm full mode. The mock
+serves the same action set at several paths.
 
 | Path | Router | Behaviour |
 |---|---|---|
-| `/portal.php` | `createPortalRouter(false)` | Tolerant: ignores the token and the MAC format, like most reseller panels |
+| `/portal.php` | `createPortalRouter(false)` | Tolerant by default. The `reseller-panel` scenario enforces tokens here too. |
 | `/stalker_portal/server/load.php` | `createPortalRouter(true)` | Strict: enforces both, like the real middleware |
 | `/server/load.php` | `createPortalRouter(true)` | Strict: the bare canonical Ministra shape, enforced identically |
 | `/ministra/server/load.php` | `createPortalRouter(true)` | Strict; the `/ministra/*` prefix has **no portal.php** (404s like genuine Ministra), so `/ministra/c` proves the probe's 404 fallthrough |
 
-The `/stalker` proxy route applies the same rule through
-`isFullPortalUrlShape()` — every URL the client would authenticate against is
-enforced, so tests cannot silently fall into the tolerant branch.
+The `/stalker` proxy route uses `isFullPortalUrlShape()` for the default.
+The shared dispatcher checks the scenario before handling either route.
 
 Keeping the tolerant path is what lets the pre-existing e2e suite (which imports
 `portal.php`) stay meaningful — it covers the simple-portal branch — while the
@@ -113,7 +111,7 @@ portal.
 Beside the portal endpoints, `main.ts` mounts a handful of non-portal routes:
 `GET /stalker` (the PWA CORS-proxy mirror), `GET /stream/gated/:file` (the
 credential-gated media fixtures for the `gated-stream` scenario),
-`GET /assets/marketing/poster/*` (the committed screenshot-safe posters) and
+`GET /assets/marketing/poster/*` (the shared poster directory, with companion backdrop and episode directories) and
 the `/health` + `/reset` + `/invalidate-session` utilities. The full list with
 request shapes is in `apps/stalker-mock-server/README.md`.
 
@@ -135,7 +133,7 @@ faker.seed(config.seed)   // scenario seed; unknown MACs: macToSeed(mac)
 │           ├── is_series=1 items (fraction, Ministra flow)
 │           └── embedded series[] items (fraction)
 │
-├── marketingFixture?             → shared curated VOD catalog
+├── marketingFixture?             → shared curated VOD, series, ITV and local radio
 │     ├── @iptvnator/shared/marketing-fixtures
 │     ├── vod Map<categoryId, item[]>
 │     └── vodOrder[] preserves screenshot catalog order
@@ -326,10 +324,15 @@ interface ScenarioConfig {
   inlineSeriesFixture?: true;    // first VOD row carries scalar series=1
   supportsGetAllChannels?: boolean; // default true; false mimics legacy portals
                                     // without the ITV get_all_channels action
-  marketingFixture?: true;          // replace generated VOD with shared posters
+  edgeFixture?: true;               // use the shared diagnostic channels
+  marketingFixture?: true;          // use the shared synthetic catalog
   requiresLogin?: true;             // get_profile answers status 2 until do_auth
   gatedStream?: true;               // create_link returns a credential-gated URL
   staticChannelCmd?: true;          // ITV rows need no temporary link
+  tvLazySeriesFixture?: true;
+  inlineSeriesFixture?: true;
+  emptyAuthFailure?: true;          // enforce tokens and return a blank 200 on denial
+  rejectsQtEmbeddedStreamUa?: true; // local media server rejects the browser MAG UA
 }
 ```
 
@@ -338,6 +341,13 @@ row with scalar `series: 1` while leaving `is_series` at `0`. Lazy
 `type=vod` season requests use the same synthetic Ministra season/episode
 pages as `tv-lazy-series`, so browser coverage can open the row from Movies,
 verify its episodes, and reopen it from Favorites.
+
+Use `reseller-panel` for two independent checks. The portal returns an
+empty HTTP 200 on a token-less genre probe. The stream server returns HTTP
+401 for the QtEmbedded User-Agent. In `apps/electron-backend-e2e/src/`,
+`stalker-reseller-legacy-row.e2e.ts` covers repair and status after restart.
+`stalker-playback-headers.e2e.ts` and `embedded-mpv-stalker-mag-ua.e2e.ts`
+cover the browser player retry and native preflight respectively.
 
 The `legacy-pagination` scenario (`00:1A:79:00:00:06`) sets
 `supportsGetAllChannels: false`: `get_all_channels` then answers with an error
@@ -352,14 +362,25 @@ The login-required scenario also recognizes
 `status: 2`/`do_auth` contract while giving concurrent Playwright parallel
 slots independent per-MAC auth state.
 
-The `marketing-demo` scenario (`00:1A:79:00:00:07`) replaces faker-generated
-VOD with the 35-movie provider-neutral showcase catalog from
-`@iptvnator/shared/marketing-fixtures`. Its newest 20 movies are returned first
-for the wildcard VOD listing. Fixtures keep deployment-neutral poster paths,
-then the JSON middleware resolves them against the request origin (including
-forwarded host/protocol) as
-`<portal-origin>/assets/marketing/poster/<slug>.png`. `main.ts` serves the
-committed PNG directory directly, so the Xtream server does not need to run.
+The `marketing-demo` scenario (`00:1A:79:00:00:07`) serves 53 movies, 12
+series with three seasons of six episodes each, 72 live channels and 32 radio
+stations. Xtream and Stalker use the same video catalog and rolling schedules
+from `@iptvnator/shared/marketing-fixtures`. The wildcard VOD listing keeps
+the first 20 showcase movies at the front. Each series category has six titles.
+For ITV, `create_link` maps channel IDs 11000–11071 to the local rolling HLS
+signals 52000–52071. Movies and series retain the local WebM fixture.
+
+Use `00:1A:79:00:00:17` to access the [diagnostic sources](../development/cinematic-demo.md#diagnostic-sources).
+The separate catalog uses IDs 53000–53015 for live and 63000 for a movie
+with no artwork or descriptive metadata. An explicit empty list for 53010
+keeps `get_short_epg` from generating a replacement schedule.
+
+The grid reads a portrait from both `cover` and `screenshot_uri`. The separate
+`backdrop_path` points to the wide still. JSON middleware resolves paths
+against the request origin, including forwarded host and protocol.
+`main.ts` serves the shared WebP directories directly at
+`/assets/marketing/{poster,backdrop,episode}/<slug>.webp` and renders local
+SVG channel and station logos. The Xtream process can stay stopped.
 
 Every generated ITV channel and radio station carries `use_http_tmp_link` and
 `use_load_balancing`, the flags a real portal uses to tell a client whether the
@@ -499,7 +520,7 @@ test('browse VOD categories', async ({ page }) => {
 - **New content types**: Add a new generator function in `data-generator.ts` and a new handler in `handlers/`.
 - **New scenarios**: Add to `SCENARIOS` in `scenarios.ts`.
 - **Session behaviour**: `auth-store.ts` owns tokens and device pinning. Add TTLs or a "token replaced by another device" mode there rather than in the handlers.
-- **Error simulation**: Add a special MAC or query param to trigger error responses for testing error handling in the Stalker store. Note that portal-level auth errors are *not* HTTP errors — see [Endpoints With Different Strictness](#endpoints-with-different-strictness).
+- For error simulation, distinguish the mock's [HTTP 200 denials](#endpoints-with-different-strictness) from HTTP 401/403 transport failures. Exercise both in discovery tests.
 - **Slow responses**: Add a `MOCK_DELAY_MS` env var and apply it in middleware for testing loading states.
 
 ## Issue #1844 research fixture (2026-10-14)

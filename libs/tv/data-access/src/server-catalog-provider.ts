@@ -19,6 +19,7 @@ import {
     supportedSelection,
     selectionPageMatches,
     catalogueFailure,
+    catalogueTerms,
 } from './server-catalog-selection';
 import { ServerCatalogueLibrary } from './server-catalogue-library';
 import { sameLibrarySource } from './library-sources';
@@ -162,7 +163,8 @@ export class ServerCatalogProvider implements ProviderClient {
         return this.local.connect(signal);
     }
     private async authority(signal: AbortSignal) {
-        if (!this.library || signal.aborted || this.disposed) throw unavailable();
+        if (!this.library || signal.aborted || this.disposed)
+            throw unavailable();
         if (this.fencedAuthority)
             return { ...this.fencedAuthority, fenced: true };
         const capability = await this.library.catalogueAuthority(signal);
@@ -247,7 +249,8 @@ export class ServerCatalogProvider implements ProviderClient {
         query: string,
         signal: AbortSignal,
         sort: CatalogSort = 'recent',
-        selection?: CategoryProjection
+        selection?: CategoryProjection,
+        savedSeriesId?: string
     ): Promise<Catalog> {
         return this.requests.run(signal, (ownedSignal) =>
             this.readPage(
@@ -258,7 +261,8 @@ export class ServerCatalogProvider implements ProviderClient {
                 ownedSignal,
                 sort,
                 false,
-                selection
+                selection,
+                savedSeriesId
             )
         );
     }
@@ -270,15 +274,11 @@ export class ServerCatalogProvider implements ProviderClient {
         signal: AbortSignal,
         sort: CatalogSort,
         refresh: boolean,
-        selection?: CategoryProjection
+        selection?: CategoryProjection,
+        savedSeriesId?: string
     ): Promise<Catalog> {
         if (kind === 'episode')
             throw new Error('Episodes are opened from a series.');
-        if (query.length > 200)
-            throw new ProviderUnavailableError(
-                'Search must be 200 characters or fewer.',
-                false
-            );
         const epoch = this.forceEpoch.get(kind) ?? 0;
         try {
             if (!this.library) throw unavailable();
@@ -288,13 +288,17 @@ export class ServerCatalogProvider implements ProviderClient {
                 fenced && categorySelection
                     ? selection
                     : await supportedSelection(this.library, selection, signal);
+            const terms = catalogueTerms(
+                query,
+                categorySelection ? savedSeriesId : undefined
+            );
             const result = await this.library.catalogue(
                 this.source.libraryId!,
                 {
                     kind,
                     category,
                     page,
-                    q: query,
+                    ...terms,
                     sort: kind === 'live' ? 'provider' : sort,
                     limit: XTREAM_CATALOGUE_PAGE_SIZE,
                     refresh,
@@ -318,6 +322,7 @@ export class ServerCatalogProvider implements ProviderClient {
                 currentEtag !== etag ||
                 !validPage(result, kind, page) ||
                 result.sourceEtag !== etag ||
+                (terms.ids && result.lookup !== true) ||
                 !selectionPageMatches(result, scoped)
             )
                 throw unavailable();
@@ -332,7 +337,13 @@ export class ServerCatalogProvider implements ProviderClient {
             return {
                 items: result.items.map((raw) =>
                     this.local.media(
-                        raw,
+                        // Keep temporary artwork out of persisted parent snapshots.
+                        terms.ids
+                            ? {
+                                  series_id: raw.series_id,
+                                  name: raw.name ?? raw.title,
+                              }
+                            : raw,
                         kind,
                         names.get(text(raw.category_id))
                     )

@@ -17,31 +17,39 @@ interface SourceEvents {
 export class NativeSourceSession {
     private revision = 0;
     private triedTs = false;
-    private readonly ts = new TvMpegTsSession();
+    private active = false;
 
     constructor(
         private readonly video: HTMLVideoElement,
-        private readonly events: SourceEvents
+        private readonly events: SourceEvents,
+        private readonly ts = new TvMpegTsSession()
     ) {}
 
     clear() {
+        this.active = false;
         this.revision++;
         this.triedTs = false;
         this.ts.stop();
         clearNativeSource(this.video);
     }
 
+    activate() {
+        this.active = true;
+    }
+
     cancelPendingAttach() {
+        this.active = false;
         this.ts.cancelPendingAttach();
     }
 
     load(url: string, live: boolean): boolean | Promise<boolean> {
+        this.activate();
         const revision = ++this.revision;
         if (this.canUseTs(url, live) && !this.video.canPlayType('video/mp2t')) {
             this.triedTs = true;
             return this.startTs(url, revision).then((result) => {
                 if (result !== 'native') return result === 'started';
-                if (revision !== this.revision) return false;
+                if (!this.active || revision !== this.revision) return false;
                 return this.loadNative(url);
             });
         }
@@ -57,9 +65,15 @@ export class NativeSourceSession {
         this.triedTs = true;
         const revision = ++this.revision;
         const play = prepare();
+        this.activate();
         clearNativeSource(this.video);
         void this.startTs(url, revision).then((result) => {
-            if (revision !== this.revision || result === 'retired') return;
+            if (
+                !this.active ||
+                revision !== this.revision ||
+                result === 'retired'
+            )
+                return;
             if (result === 'started') play();
             else if (result === 'native' && !this.events.retryAlternative())
                 this.events.failure(
@@ -80,14 +94,14 @@ export class NativeSourceSession {
 
     private async startTs(url: string, revision: number) {
         const result = await this.ts.start(this.video, url, () => {
-            if (revision !== this.revision) return;
+            if (!this.active || revision !== this.revision) return;
             if (this.events.retryAlternative()) return;
             this.ts.stop();
             this.events.failure(
                 'MPEG-TS playback failed: codec or media access is unsupported.'
             );
         });
-        if (revision !== this.revision || result === 'retired')
+        if (!this.active || revision !== this.revision || result === 'retired')
             return 'retired';
         if (result === 'failed')
             this.events.failure('The MPEG-TS media pipeline could not start.');

@@ -153,7 +153,10 @@ export class UnifiedCollectionDataService {
      */
     async load(
         params: CollectionLoadRequest & { mode: CollectionMode },
-        options: { background?: boolean } = {}
+        options: {
+            background?: boolean;
+            prefetchedFavorites?: UnifiedCollectionItem[];
+        } = {}
     ): Promise<UnifiedCollectionItem[] | null> {
         const requestId = ++this.requestId;
         const current = () =>
@@ -178,11 +181,14 @@ export class UnifiedCollectionDataService {
         try {
             const items =
                 params.mode === 'favorites'
-                    ? await this.favoritesData.getFavorites(
+                    ? ((params.scope === 'all'
+                          ? options.prefetchedFavorites
+                          : undefined) ??
+                      (await this.favoritesData.getFavorites(
                           params.scope,
                           params.playlistId,
                           params.portalType
-                      )
+                      )))
                     : await this.recentData.getRecentItems(
                           params.scope,
                           params.playlistId,

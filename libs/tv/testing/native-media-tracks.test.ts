@@ -75,6 +75,43 @@ test('no fake tracks; retired owner or replaced track object cannot mutate anoth
     );
 });
 
+test('a refused switch preserves the existing audio and subtitle selections', () => {
+    const { audio, text, video } = model();
+    Object.defineProperty(audio[1], 'enabled', {
+        get: () => false,
+        set: () => undefined,
+    });
+    Object.defineProperty(text[0], 'mode', {
+        get: () => 'disabled',
+        set: () => undefined,
+    });
+    const options = nativeTrackOptions(video, () => true);
+    assert.equal(options.audio[1].choose(), false);
+    assert.equal(audio[0].enabled, true);
+    assert.equal(options.subtitles[1].choose(), false);
+    assert.equal(text[1].mode, 'showing');
+});
+
+test('a decoder refusing to disable a track does not leave two tracks active or report Off', () => {
+    const { audio, text, video } = model();
+    Object.defineProperty(audio[0], 'enabled', {
+        get: () => true,
+        set: () => {
+            throw new Error('Read-only track');
+        },
+    });
+    Object.defineProperty(text[1], 'mode', {
+        get: () => 'showing',
+        set: () => undefined,
+    });
+    const options = nativeTrackOptions(video, () => true);
+    assert.equal(options.audio[1].choose(), false);
+    assert.equal(audio[1].enabled, false);
+    assert.equal(options.subtitles[0].choose(), false);
+    assert.equal(options.subtitles[1].choose(), false);
+    assert.equal(text[0].mode, 'disabled');
+});
+
 function resumeModel() {
     const audio = [
         { enabled: true, language: 'en' },
@@ -165,3 +202,17 @@ for (const scenario of [
         assert.equal(media.volume, scenario === 'zero-volume' ? 0 : 0.35);
     });
 }
+
+test('a new native audio choice retires the old one-shot resume repair', () => {
+    const { audio, video, guard } = resumeModel();
+    guard.arm(video);
+    audio[0].enabled = false;
+    audio[1].enabled = true;
+    assert.equal(guard.settle(video, false), false);
+    audio[1].enabled = false;
+    assert.equal(guard.settle(video, false), false);
+    assert.deepEqual(
+        audio.map((track) => track.enabled),
+        [false, false]
+    );
+});

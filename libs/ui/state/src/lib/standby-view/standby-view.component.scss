@@ -149,6 +149,7 @@
     flex-direction: column;
     min-height: 0;
     overflow-y: auto;
+    overscroll-behavior-y: var(--app-overscroll-y, auto);
     padding: var(--standby-padding);
 }
 

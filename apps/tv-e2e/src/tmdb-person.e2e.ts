@@ -51,7 +51,9 @@ async function setup(
                                                 id: 1000 + index,
                                                 title: `Archive Film ${index}`,
                                                 media_type: 'movie',
-                                                release_date: '2020-01-01',
+                                                // Credits sort newest first. Tie the fixture year so
+                                                // the selected title stays after all 100 archive rows.
+                                                release_date: `${year ?? '2020'}-01-01`,
                                                 character:
                                                     index < 50
                                                         ? 'Lead'

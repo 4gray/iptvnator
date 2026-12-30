@@ -60,6 +60,40 @@ export function nativeTrackLists(video: HTMLVideoElement): EventTarget[] {
             !!list && typeof list.addEventListener === 'function'
     );
 }
+/** Native decoders may throw or silently ignore a write to an unsupported track. */
+function selectTrack<T extends object, K extends keyof T>(
+    tracks: T[],
+    selected: T | undefined,
+    key: K,
+    on: T[K],
+    off: T[K]
+) {
+    const previous = tracks.map((track) => track[key]);
+    try {
+        if (selected && selected[key] !== on) selected[key] = on;
+        if (!selected || selected[key] === on) {
+            for (const track of tracks)
+                if (track !== selected && track[key] !== off) track[key] = off;
+            if (
+                tracks.every(
+                    (track) => track[key] === (track === selected ? on : off)
+                )
+            )
+                return true;
+        }
+    } catch {
+        // Restore the prior choice if only part of the change succeeded.
+    }
+    tracks.forEach((track, i) => {
+        try {
+            if (track[key] !== previous[i]) track[key] = previous[i];
+        } catch {
+            // One read-only track must not prevent restoring the others.
+        }
+    });
+    return false;
+}
+
 export function nativeTrackOptions(
     video: HTMLVideoElement,
     owns: () => boolean
@@ -69,25 +103,12 @@ export function nativeTrackOptions(
     const changeAudio = (selected: AudioTrack) => {
         const current = selectableAudio(video);
         if (!owns() || !current.includes(selected)) return false;
-        try {
-            selected.enabled = true;
-            for (const track of current)
-                if (track !== selected) track.enabled = false;
-            return selected.enabled;
-        } catch {
-            return false;
-        }
+        return selectTrack(current, selected, 'enabled', true, false);
     };
     const changeText = (selected?: TextTrack) => {
         const current = selectableText(video);
         if (!owns() || (selected && !current.includes(selected))) return false;
-        try {
-            for (const track of current)
-                track.mode = track === selected ? 'showing' : 'disabled';
-            return !selected || selected.mode === 'showing';
-        } catch {
-            return false;
-        }
+        return selectTrack(current, selected, 'mode', 'showing', 'disabled');
     };
     return {
         audio:
@@ -170,6 +191,7 @@ export class NativeResumeAudio {
             if (tracks.some((track) => track.enabled)) {
                 // A later native/user language choice supersedes the previous one.
                 this.remember(video);
+                this.cancel();
                 return false;
             }
             const preferred = this.preferred?.track;

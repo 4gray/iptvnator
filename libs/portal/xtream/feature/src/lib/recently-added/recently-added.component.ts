@@ -19,7 +19,7 @@ import {
     ContentRailShellComponent,
     LiveChannelCardComponent,
 } from '@iptvnator/portal/shared/ui';
-import { StateViewComponent } from '@iptvnator/ui/state';
+import { StandbyViewComponent } from '@iptvnator/ui/state';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { ContentType } from '@iptvnator/portal/xtream/data-access';
 import { XtreamCatalogSortOverride } from '../xtream-catalog-sort-override';
@@ -53,7 +53,7 @@ type RailSection = 'vod' | 'series' | 'live';
         ContentRailShellComponent,
         LiveChannelCardComponent,
         RouterLink,
-        StateViewComponent,
+        StandbyViewComponent,
         TranslatePipe,
     ],
 })
