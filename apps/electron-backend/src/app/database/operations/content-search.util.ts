@@ -78,7 +78,7 @@ function normalizeSqlSearchText(value: unknown): string {
               // Re-compose first so canonically equivalent spellings of the
               // query produce one token: a decomposed "e" + U+0301 would
               // otherwise lose its accent below and stop matching a stored
-              // precomposed "é". Same rule as `foldSearchText`.
+              // precomposed "é". The index handles accent variants separately.
               .normalize('NFC')
               // Drop the combining marks case folding leaves behind, before the
               // split below can read them as word separators: "İ" (U+0130)

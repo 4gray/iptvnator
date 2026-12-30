@@ -20,6 +20,8 @@ describe('AutoImportComponent', () => {
         component = fixture.componentInstance;
     });
 
+    const root = () => fixture.nativeElement as HTMLElement;
+
     it('labels the paste textarea from above, without a Material form field', () => {
         fixture.detectChanges();
         const root = fixture.nativeElement as HTMLElement;
@@ -30,8 +32,8 @@ describe('AutoImportComponent', () => {
         expect(root.querySelector('mat-form-field')).toBeNull();
         expect(
             root.querySelector(`label[for="${textarea?.id}"]`)?.textContent
-        ).toContain('HOME.AUTO_DETECT.LABEL');
-        expect(textarea?.rows).toBe(6);
+        ).toContain('HOME.PLAYLISTS.PASTE_LABEL');
+        expect(textarea?.rows).toBe(3);
     });
 
     it('computes candidates from the pasted text', () => {
@@ -62,31 +64,171 @@ describe('AutoImportComponent', () => {
         expect(emitted).toEqual(['some text']);
     });
 
-    it('clears the textarea and the candidates', () => {
-        fixture.detectChanges();
-        component.textControl.setValue('https://lists.example.com/main.m3u');
-
-        component.clearForm();
-
-        expect(component.textControl.value).toBe('');
-        expect(component.candidates()).toHaveLength(0);
-    });
-
-    it('emits the picked candidate', () => {
+    it('hands the shown source to its form for editing', () => {
         fixture.detectChanges();
         const emitted: ProviderImportCandidate[] = [];
         component.candidateSelected.subscribe((candidate) =>
             emitted.push(candidate)
         );
-        const candidate: ProviderImportCandidate = {
-            kind: 'xtream',
-            confidence: 'high',
-            username: 'alice',
-        };
+        component.textControl.setValue('https://lists.example.com/main.m3u');
+        fixture.detectChanges();
 
-        component.selectCandidate(candidate);
+        root()
+            .querySelector<HTMLButtonElement>(
+                '[data-test-id="auto-detect-use"]'
+            )
+            ?.click();
 
-        expect(emitted).toEqual([candidate]);
+        expect(emitted).toEqual([
+            expect.objectContaining({
+                kind: 'm3u-url',
+                url: 'https://lists.example.com/main.m3u',
+            }),
+        ]);
+    });
+
+    it('offers one source without a choice and several as radios', () => {
+        fixture.detectChanges();
+        component.textControl.setValue('https://lists.example.com/main.m3u');
+        fixture.detectChanges();
+        expect(root().querySelector('[role="radiogroup"]')).toBeNull();
+        expect(component.current()?.suggestedTitle).toBe('lists.example.com');
+
+        component.textControl.setValue(
+            'https://one.example.com/a.m3u\nhttps://two.example.com/b.m3u'
+        );
+        fixture.detectChanges();
+        const radios = Array.from(
+            root().querySelectorAll<HTMLButtonElement>('[role="radio"]')
+        );
+        expect(radios.map((radio) => radio.ariaChecked)).toEqual([
+            'true',
+            'false',
+        ]);
+
+        radios[1].click();
+        fixture.detectChanges();
+
+        expect(component.current()?.url).toBe('https://two.example.com/b.m3u');
+        // The name field belongs to the picked source alone.
+        expect(
+            root().querySelectorAll('[data-test-id="auto-detect-name"]')
+        ).toHaveLength(1);
+    });
+
+    it('says an Xtream playlist link is one source with two ways in', () => {
+        fixture.detectChanges();
+        component.textControl.setValue(
+            'http://tv.example.com:8080/get.php?username=alice&password=s3cret&type=m3u_plus'
+        );
+        fixture.detectChanges();
+
+        expect(component.candidates().map((item) => item.kind)).toEqual([
+            'xtream',
+            'm3u-url',
+        ]);
+        expect(component.sameLink()).toBe(true);
+        expect(
+            root().querySelector('#auto-import-several')?.textContent
+        ).toContain('HOME.AUTO_DETECT.SAME_LINK');
+        // The playlist is an equal alternative here, not a weak guess.
+        expect(root().querySelector('.auto-import__confidence')).toBeNull();
+
+        component.textControl.setValue(
+            'https://one.example.com/a.m3u\nhttps://two.example.com/b.m3u'
+        );
+        fixture.detectChanges();
+        expect(component.sameLink()).toBe(false);
+        expect(
+            root().querySelector('#auto-import-several')?.textContent
+        ).toContain('HOME.AUTO_DETECT.SEVERAL');
+    });
+
+    it('uses the name typed on the card and forgets it with a new paste', () => {
+        fixture.detectChanges();
+        component.textControl.setValue('https://lists.example.com/main.m3u');
+        fixture.detectChanges();
+        const name = root().querySelector<HTMLInputElement>(
+            '[data-test-id="auto-detect-name"]'
+        )!;
+        name.value = ' Kitchen ';
+        name.dispatchEvent(new Event('input'));
+
+        expect(component.current()?.suggestedTitle).toBe('Kitchen');
+
+        component.textControl.setValue('https://other.example.com/b.m3u');
+        expect(component.current()?.suggestedTitle).toBe('other.example.com');
+    });
+
+    it('reports a running check, locks the field and hides the links', () => {
+        fixture.detectChanges();
+        component.textControl.setValue('https://lists.example.com/main.m3u');
+        fixture.componentRef.setInput('status', {
+            state: 'running',
+            messages: [{ key: 'HOME.URL_UPLOAD.FETCHING' }],
+        });
+        fixture.detectChanges();
+
+        const status = root().querySelector(
+            '[data-test-id="auto-detect-status"]'
+        );
+        expect(status?.getAttribute('role')).toBe('status');
+        expect(status?.textContent).toContain('HOME.URL_UPLOAD.FETCHING');
+        expect(component.textControl.disabled).toBe(true);
+        expect(
+            root().querySelector('[data-test-id="auto-detect-use"]')
+        ).toBeNull();
+    });
+
+    it('announces a failed check and offers to add anyway only when allowed', () => {
+        fixture.detectChanges();
+        component.textControl.setValue('https://lists.example.com/main.m3u');
+        fixture.componentRef.setInput('status', {
+            state: 'failed',
+            messages: [{ key: 'HOME.URL_UPLOAD.ERROR_404' }],
+            code: 'ENOTFOUND',
+        });
+        fixture.detectChanges();
+
+        const status = root().querySelector(
+            '[data-test-id="auto-detect-status"]'
+        );
+        expect(status?.getAttribute('role')).toBe('alert');
+        expect(status?.textContent).toContain('(ENOTFOUND)');
+        expect(component.textControl.enabled).toBe(true);
+        expect(
+            root().querySelector('[data-test-id="auto-detect-add-anyway"]')
+        ).toBeNull();
+
+        fixture.componentRef.setInput('status', {
+            state: 'failed',
+            messages: [{ key: 'X' }],
+            canAddAnyway: true,
+        });
+        fixture.detectChanges();
+        expect(
+            root().querySelector('[data-test-id="auto-detect-add-anyway"]')
+        ).not.toBeNull();
+    });
+
+    it('asks for a form by hand and for the file picker', () => {
+        fixture.detectChanges();
+        const asked: string[] = [];
+        component.manualRequested.subscribe((kind) => asked.push(kind));
+        component.fileRequested.subscribe(() => asked.push('file'));
+
+        root()
+            .querySelector<HTMLButtonElement>(
+                '[data-test-id="add-source-manual-xtream"]'
+            )
+            ?.click();
+        root()
+            .querySelector<HTMLButtonElement>(
+                '[data-test-id="add-source-file"]'
+            )
+            ?.click();
+
+        expect(asked).toEqual(['xtream', 'file']);
     });
 
     it('masks the query password of an M3U link on the card', () => {

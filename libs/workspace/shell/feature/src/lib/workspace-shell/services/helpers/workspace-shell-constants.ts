@@ -29,6 +29,9 @@ export const FILTER_SECTION_PLACEHOLDER =
     'WORKSPACE.SHELL.FILTER_SECTION_PLACEHOLDER';
 export const SEARCH_SOURCES_PLACEHOLDER =
     'WORKSPACE.SHELL.SEARCH_SOURCES_PLACEHOLDER';
+/** The Library searches the titles of every source it shows. */
+export const SEARCH_LIBRARY_PLACEHOLDER =
+    'WORKSPACE.SHELL.SEARCH_GLOBAL_PLACEHOLDER';
 /** The Sports lab filters its matches by team or channel. */
 export const SEARCH_SPORTS_PLACEHOLDER = 'SPORTS.SEARCH';
 export const SEARCH_SETTINGS_PLACEHOLDER =

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { openAddSourceForm } from './add-source-form';
 
 /**
  * Silent-audio notice of the web players (offline fixtures, no network).
@@ -90,7 +91,7 @@ async function importPlaylist(page: Page): Promise<void> {
     await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
+    await openAddSourceForm(dialog, 'text');
     await dialog.locator('textarea').fill(PLAYLIST);
     await Promise.all([
         page.waitForURL(/\/workspace\/playlists\/.+\/all$/),

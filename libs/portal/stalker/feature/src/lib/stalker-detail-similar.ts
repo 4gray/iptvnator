@@ -30,7 +30,10 @@ import {
 import { ParentalLockService, PlaylistsService } from '@iptvnator/services';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
+    isLibraryOriginUrl,
     isStalkerSeriesItem,
+    LIBRARY_ORIGIN_PARAMS,
+    libraryStalkerParams,
     type CatalogTitleMatch,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -198,8 +201,12 @@ export class StalkerDetailSimilar {
     ): void {
         const router = this.injector.get(Router);
         this.rememberOrigin();
+        // A title opened from a Library title stays in the Library.
+        const fromLibrary = isLibraryOriginUrl(router.url);
         if (!item) {
-            void router.navigate(target.link);
+            void router.navigate(target.link, {
+                ...(fromLibrary ? { queryParams: LIBRARY_ORIGIN_PARAMS } : {}),
+            });
             return;
         }
         // Stalker keeps details inline. A distinct history entry is needed even
@@ -211,6 +218,7 @@ export class StalkerDetailSimilar {
                 fragment === lastNavigation?.finalUrl?.fragment
                     ? fragment + '-next'
                     : fragment,
+            ...(fromLibrary ? { queryParams: libraryStalkerParams(item) } : {}),
             state: {
                 ...target.state,
                 [STALKER_RETURN_BY_HISTORY_STATE_KEY]:

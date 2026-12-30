@@ -128,7 +128,7 @@ function importErrorCode(error: unknown): string | null {
         : null;
 }
 
-function importErrorKey(error: unknown): string {
+export function importErrorKey(error: unknown): string {
     const details = error as {
         status?: number;
         response?: { status?: number };
