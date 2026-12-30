@@ -9,6 +9,7 @@ import { tvLog } from './tv-log';
 
 interface SourceEvents {
     nativeError: () => void;
+    ownsPlayback: () => boolean;
     retryAlternative: () => boolean;
     failure: (message: string) => void;
     changed: () => void;
@@ -19,6 +20,7 @@ interface SourceEvents {
 export class NativeSourceSession {
     private revision = 0;
     private triedTs = false;
+    private active = false;
     private attachingTs = false;
     private triedHls = false;
     private attachingHls = false;
@@ -29,14 +31,15 @@ export class NativeSourceSession {
     get activeHls() {
         return this.hls.active;
     }
-    private readonly ts = new TvMpegTsSession();
 
     constructor(
         private readonly video: HTMLVideoElement,
-        private readonly events: SourceEvents
+        private readonly events: SourceEvents,
+        private readonly ts = new TvMpegTsSession()
     ) {}
 
     clear() {
+        this.active = false;
         this.revision++;
         this.triedTs = false;
         this.triedHls = false;
@@ -48,7 +51,13 @@ export class NativeSourceSession {
         clearNativeSource(this.video);
     }
 
+    activate() {
+        this.active = true;
+    }
+
     cancelPendingAttach() {
+        this.active = false;
+        this.attachingTs = false;
         this.ts.cancelPendingAttach();
         if (this.attachingHls) {
             this.revision++;
@@ -58,19 +67,33 @@ export class NativeSourceSession {
     }
 
     load(url: string, live: boolean): boolean | Promise<boolean> {
+        this.activate();
         const revision = ++this.revision;
         if (this.canUseTs(url, live) && !this.video.canPlayType('video/mp2t')) {
             this.triedTs = true;
             return this.startTs(url, revision).then((result) => {
                 if (result !== 'native') return result === 'started';
-                if (revision !== this.revision) return false;
+                if (
+                    !this.active ||
+                    revision !== this.revision ||
+                    !this.events.ownsPlayback()
+                )
+                    return false;
                 return this.loadNative(url);
             });
         }
         return this.loadNative(url);
     }
     private loadNative(url: string) {
-        setNativeSource(this.video, url, this.events.nativeError);
+        const revision = this.revision;
+        setNativeSource(this.video, url, () => {
+            if (
+                this.active &&
+                revision === this.revision &&
+                this.events.ownsPlayback()
+            )
+                this.events.nativeError();
+        });
         this.video.load();
         return true;
     }
@@ -83,12 +106,19 @@ export class NativeSourceSession {
         this.triedTs = true;
         const revision = ++this.revision;
         const play = prepare();
+        this.activate();
         this.attachingTs = true;
         clearNativeSource(this.video);
         // Retire the native media download before opening the same URL via MSE.
         this.video.load();
         void this.startTs(url, revision).then((result) => {
-            if (revision !== this.revision || result === 'retired') return;
+            if (
+                !this.active ||
+                revision !== this.revision ||
+                !this.events.ownsPlayback() ||
+                result === 'retired'
+            )
+                return;
             if (result === 'started') play();
             else if (result === 'native' && !this.events.retryAlternative())
                 this.events.failure(
@@ -137,14 +167,21 @@ export class NativeSourceSession {
                 );
             this.events.changed();
         };
-        void this.hls.start(this.video, url, failed).then((result) => {
-            if (revision !== this.revision) return;
-            this.attachingHls = false;
-            if (result === 'retired' || !intent.owns()) return;
-            if (result === 'started') intent.play();
-            else failed();
-            this.events.changed();
-        });
+        void this.hls
+            .start(
+                this.video,
+                url,
+                failed,
+                () => revision === this.revision && intent.owns()
+            )
+            .then((result) => {
+                if (revision !== this.revision) return;
+                this.attachingHls = false;
+                if (result === 'retired' || !intent.owns()) return;
+                if (result === 'started') intent.play();
+                else failed();
+                this.events.changed();
+            });
         return true;
     }
     canRetryTs(url: string | undefined, live: boolean) {
@@ -161,17 +198,25 @@ export class NativeSourceSession {
 
     private async startTs(url: string, revision: number) {
         this.attachingTs = true;
-        const result = await this.ts.start(this.video, url, () => {
-            if (revision !== this.revision) return;
-            if (this.events.retryAlternative()) return;
-            this.ts.stop();
-            this.events.failure(
-                'MPEG-TS playback failed: codec or media access is unsupported.'
-            );
-        });
+        const owns = () =>
+            this.active &&
+            revision === this.revision &&
+            this.events.ownsPlayback();
+        const result = await this.ts.start(
+            this.video,
+            url,
+            () => {
+                if (!owns()) return;
+                if (this.events.retryAlternative()) return;
+                this.ts.stop();
+                this.events.failure(
+                    'MPEG-TS playback failed: codec or media access is unsupported.'
+                );
+            },
+            owns
+        );
         if (revision === this.revision) this.attachingTs = false;
-        if (revision !== this.revision || result === 'retired')
-            return 'retired';
+        if (!owns() || result === 'retired') return 'retired';
         if (result === 'failed')
             this.events.failure('The MPEG-TS media pipeline could not start.');
         return result;

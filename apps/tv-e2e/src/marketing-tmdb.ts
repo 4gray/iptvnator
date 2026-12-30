@@ -9,9 +9,19 @@ export async function enableMarketingTmdb(page: Page): Promise<void> {
     ]) {
         await page.route(origin, async (route) => {
             const url = new URL(route.request().url());
-            const response = await route.fetch({
-                url: `${xtream}/tmdb${url.pathname}${url.search}`,
-            });
+            url.searchParams.delete('api_key');
+            // Do not forward authorization headers or follow arbitrary redirects.
+            const local = (path: string) =>
+                page.request.get(`${xtream}${path}`, { maxRedirects: 0 });
+            let response = await local(`/tmdb${url.pathname}${url.search}`);
+            if (response.status() === 302) {
+                const asset = response.headers()['location'];
+                if (!asset?.startsWith('/assets/marketing/'))
+                    return route.abort();
+                response = await local(asset);
+            }
+            if (response.status() >= 300 && response.status() < 400)
+                return route.abort();
             await route.fulfill({ response });
         });
     }

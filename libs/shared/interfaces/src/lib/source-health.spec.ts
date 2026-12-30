@@ -12,6 +12,23 @@ describe('source health evidence', () => {
             expect(accountHealth(status).confirmedInactive).toBe(true);
         }
     );
+    it('detects expiry only from a real timestamp', () => {
+        expect(accountHealth('active', Date.now() / 1000 - 60).state).toBe(
+            'expired'
+        );
+        expect(accountHealth('active').state).toBe('active');
+    });
+    it('lets an accepted Xtream login outlive a past expiry date', () => {
+        const past = Date.now() / 1000 - 60;
+        expect(accountHealth('Active', past, true, true).state).toBe('active');
+        expect(accountHealth(undefined, past, true, true).state).toBe('active');
+        expect(accountHealth(undefined, past, false, true).state).toBe(
+            'expired'
+        );
+        expect(accountHealth('Expired', past, true, true).state).toBe(
+            'expired'
+        );
+    });
     it.each([
         'Authorization failed.',
         'HTTP Error 403: Forbidden',
@@ -35,12 +52,6 @@ describe('source health evidence', () => {
     it('does not treat unknown account statuses as disabled', () => {
         expect(accountHealth('2').confirmedInactive).toBe(false);
         expect(accountHealth(undefined, undefined, true).state).toBe('active');
-    });
-    it('detects expiry only from a real timestamp', () => {
-        expect(accountHealth('active', Date.now() / 1000 - 60).state).toBe(
-            'expired'
-        );
-        expect(accountHealth('active').state).toBe('active');
     });
     it('excludes local files and text, keys by connection rather than title', () => {
         expect(

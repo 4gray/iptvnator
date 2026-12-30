@@ -42,6 +42,10 @@ describe('SettingsPlaybackSectionComponent — VOD auto-failover', () => {
         fixture.componentRef.setInput('streamFormatEnum', StreamFormat);
     });
 
+    // PlayerPictureStore loads settings lazily. Finish that import before
+    // Vitest closes the module runner for this file.
+    afterAll(() => vi.dynamicImportSettled());
+
     it.each([
         VideoPlayer.Html5Player,
         VideoPlayer.VideoJs,
@@ -72,6 +76,7 @@ function createForm(player: VideoPlayer): FormGroup {
     return new FormGroup({
         player: new FormControl(player),
         webPlayerSharedControls: new FormControl(false),
+        miniPlayerEnabled: new FormControl(true),
         playerAmbientMode: new FormControl(false),
         detailTrailerBackdrop: new FormControl(false),
         showCaptions: new FormControl(false),

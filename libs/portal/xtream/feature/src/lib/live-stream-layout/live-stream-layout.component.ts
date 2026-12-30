@@ -696,6 +696,22 @@ export class LiveStreamLayoutComponent
         return program ? toSharedEpgProgram(program) : null;
     });
 
+    private readonly guidePlaying = computed(() =>
+        this.usesEmbeddedPlayer()
+            ? !!this.activeStreamUrl()
+            : !!this.externalGuide.confirmed() ||
+              !!this.externalGuide.unverifiedPlayback() ||
+              this.externalGuide.launching() ||
+              !!this.externalGuide.stoppedTuningSource()
+    );
+    private readonly guideCanTune = computed(
+        () =>
+            this.usesEmbeddedPlayer() ||
+            (this.externalGuide.hasSessionUpdates &&
+                typeof window.electron?.closeExternalPlayerSession ===
+                    'function')
+    );
+
     constructor() {
         this.externalGuide.bind({
             enabled: () => !this.usesEmbeddedPlayer(),
@@ -733,19 +749,7 @@ export class LiveStreamLayoutComponent
                 )
             );
         });
-        this.guide.bind(
-            computed(() =>
-                this.usesEmbeddedPlayer()
-                    ? !!this.activeStreamUrl()
-                    : typeof window.electron?.closeExternalPlayerSession ===
-                          'function' &&
-                      (!!this.externalGuide.confirmed() ||
-                          !!this.externalGuide.unverifiedPlayback() ||
-                          (this.guide.isOpen() &&
-                              (this.externalGuide.launching() ||
-                                  !!this.externalGuide.stoppedTuningSource())))
-            )
-        );
+        this.guide.bind(this.guidePlaying, this.guideCanTune);
         this.tuneRequests.bindGuide(this.guideSource, {
             usesInlinePlayer: this.usesEmbeddedPlayer,
             playingLiveChannel: () =>
@@ -804,6 +808,7 @@ export class LiveStreamLayoutComponent
                 this.panelCatchupProgram.set(null);
                 this.activeLiveProviderCategoryId = null;
                 untracked(() => {
+                    this.guide.close();
                     if (!this.usesEmbeddedPlayer())
                         this.externalGuide.restoreConfirmedPanel();
                 });

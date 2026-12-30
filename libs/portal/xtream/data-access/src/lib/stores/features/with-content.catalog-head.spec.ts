@@ -9,6 +9,7 @@ import {
     TEST_PLAYLIST,
     waitForCondition,
 } from './with-content.feature.spec-helpers';
+import { invalidateSourceVerification } from '@iptvnator/services/source-sync/connection';
 import { afterCatalogHeadPaint } from './with-content.catalog-head';
 
 jest.mock('@iptvnator/portal/shared/util', () => ({
@@ -102,6 +103,7 @@ describe('withContent catalog first page', () => {
             playlistId: TEST_PLAYLIST.id,
             type: 'vod',
             items: FIRST_PAGE,
+            categorySelectionOwnerStamp: expect.any(String),
         });
         // The list read waits for the frame that shows the page.
         expect(listReads('movie')).toHaveLength(0);
@@ -213,6 +215,22 @@ describe('withContent catalog first page', () => {
         await loading.catch(() => undefined);
 
         expect(store.catalogHead()).toBeNull();
+    });
+
+    it('drops a provisional producer response when the source verification is revoked during IPC', async () => {
+        const page = createDeferred<unknown[]>();
+        dataSource.getContentHead = jest.fn(() => page.promise);
+        configure();
+        const loading = store.initializeContent('vod');
+        await waitForCondition(
+            () => dataSource.getContentHead?.mock.calls.length === 1
+        );
+        invalidateSourceVerification();
+        page.resolve(FIRST_PAGE);
+        movies.resolve(WHOLE_LIST);
+        await loading;
+        expect(store.catalogHead()).toBeNull();
+        expect(store.vodStreams()).toEqual(WHOLE_LIST);
     });
 
     it('withholds the first page with the rest of the catalog when the lock changes', async () => {

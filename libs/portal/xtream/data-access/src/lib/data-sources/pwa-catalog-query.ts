@@ -74,12 +74,14 @@ export async function visibleCatalogRows<
         section: type === 'vod' ? 'movie' : type,
     });
     requireScope();
-    const selected = selection && runtime?.compileCategorySelection(selection);
+    const selected =
+        runtime && selection && runtime.compileCategorySelection(selection);
     const locked = deps.withheldCategoryIds(playlistId, type);
     const hidden =
         !selected && excludeHidden
             ? deps.hiddenCategoryIds(playlistId, dbCategoryType(type))
             : undefined;
+    requireScope();
     if (!selected && locked.size === 0 && !hidden?.size) return items;
     return items.filter((item) => {
         const id = canonicalCategoryId(item.category_id);
@@ -151,6 +153,7 @@ export async function getAllCategories(
             locked: locked.has(xtreamId),
         });
     }
+    requireScope();
     return rows;
 }
 
@@ -183,6 +186,7 @@ export async function searchContent(
             excludeHidden
         );
 
+        requireScope();
         const filtered = content.filter((item) => {
             if (type === 'live' && isChannelHidden?.(item)) return false;
             const title =

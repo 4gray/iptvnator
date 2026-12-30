@@ -99,7 +99,8 @@ export class TvMpegTsSession {
     async start(
         video: HTMLVideoElement,
         url: string,
-        error: () => void
+        error: () => void,
+        owns: () => boolean = () => true
     ): Promise<'started' | 'native' | 'retired' | 'failed'> {
         this.stop();
         const epoch = this.epoch;
@@ -107,10 +108,10 @@ export class TvMpegTsSession {
         let library: EngineModule;
         try {
             library = await this.loader();
-            if (epoch !== this.epoch) return 'retired';
+            if (epoch !== this.epoch || !owns()) return 'retired';
             if (!library.getFeatureList().mseLivePlayback) return 'native';
         } catch {
-            return epoch === this.epoch ? 'native' : 'retired';
+            return epoch === this.epoch && owns() ? 'native' : 'retired';
         }
         try {
             // The library may log URLs; TV diagnostics must never print them.
@@ -136,7 +137,12 @@ export class TvMpegTsSession {
             engine.on(
                 library.Events.ERROR,
                 (type: unknown, detail: unknown, info: unknown) => {
-                    if (epoch !== this.epoch || this.engine !== engine) return;
+                    if (
+                        epoch !== this.epoch ||
+                        this.engine !== engine ||
+                        !owns()
+                    )
+                        return;
                     if (!reported) {
                         reported = true;
                         this.report(mpegTsErrorDiagnostic(type, detail, info));
@@ -146,9 +152,9 @@ export class TvMpegTsSession {
             );
             engine.attachMediaElement(video);
             engine.load();
-            return epoch === this.epoch ? 'started' : 'retired';
+            return epoch === this.epoch && owns() ? 'started' : 'retired';
         } catch {
-            if (epoch !== this.epoch) return 'retired';
+            if (epoch !== this.epoch || !owns()) return 'retired';
             this.stop();
             return 'failed';
         }

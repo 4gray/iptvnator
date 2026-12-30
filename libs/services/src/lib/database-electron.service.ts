@@ -41,7 +41,7 @@ export interface XCategoryFromDb {
     playlist_id: string;
     type: 'movies' | 'live' | 'series';
     xtream_id: number;
-    /** Exact provider category ID, when recoverable without guessing. */
+    /** Exact provider ID. Missing or null may be recovered. An empty string marks a conflict requiring a full refresh. */
     rawCategoryId?: string | null;
     hidden: boolean;
     /** Parental lock index; see ParentalLockService. */
@@ -621,6 +621,20 @@ export class DatabaseService {
         );
     }
 
+    recoverXtreamCategoryIds(
+        playlistId: string,
+        categories: XtreamCategory[],
+        type: 'live' | 'movies' | 'series',
+        instanceId: string
+    ): Promise<void> {
+        return window.electron.dbRecoverXtreamCategoryIds(
+            playlistId,
+            categories,
+            type,
+            instanceId
+        );
+    }
+
     /**
      * Re-stamps the parental lock index of one playlist/type from provider
      * category ids. False when the bridge is missing or the write failed.
@@ -884,6 +898,9 @@ export class DatabaseService {
         );
     }
 
+    private readonly readCategoryMetas = () =>
+        this.playlistBackend.documentStore()?.dbGetAppPlaylistMetas?.();
+
     /**
      * Global search across all playlists
      */
@@ -898,10 +915,7 @@ export class DatabaseService {
             (runtime, guard) =>
                 runtime.globalSearchSelectedContent(
                     this.injector,
-                    () =>
-                        this.playlistBackend
-                            .documentStore()
-                            ?.dbGetAppPlaylistMetas?.(),
+                    this.readCategoryMetas,
                     searchTerm,
                     types,
                     excludeHidden,
@@ -932,10 +946,22 @@ export class DatabaseService {
         playlistType?: GlobalRecentlyAddedPlaylistType
     ): Promise<GlobalRecentlyAddedItem[]> {
         try {
-            const items = await window.electron.dbGetGlobalRecentlyAdded(
-                kind,
-                limit,
-                playlistType
+            const items = await this.readCategoryScoped(
+                (runtime, guard) =>
+                    runtime.getSelectedRecentlyAdded(
+                        this.injector,
+                        this.readCategoryMetas,
+                        kind,
+                        limit,
+                        playlistType,
+                        guard
+                    ),
+                () =>
+                    window.electron.dbGetGlobalRecentlyAdded(
+                        kind,
+                        limit,
+                        playlistType
+                    )
             );
             return items || [];
         } catch (error) {

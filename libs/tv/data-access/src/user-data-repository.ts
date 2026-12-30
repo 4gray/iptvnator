@@ -292,22 +292,25 @@ export class UserDataRepository {
         this.selection.cancel();
         if (!this.named) return;
         const owner = this.owner;
+        const library = this.defaultData.library;
         const job = this.selection.start();
+        const check = () => {
+            if (
+                signal?.aborted ||
+                !this.owns(owner) ||
+                !this.selection.owns(job) ||
+                !sameConnection(library, this.defaultData.library)
+            )
+                throw stale();
+        };
         await checkpoint();
+        check();
+        // Verification can renew Access and must await the serialized durable
+        // credential write; never hold that queue while making network requests.
+        await verify?.();
+        check();
         await this.enqueue(async () => {
-            if (
-                signal?.aborted ||
-                !this.owns(owner) ||
-                !this.selection.owns(job)
-            )
-                throw stale();
-            await verify?.();
-            if (
-                signal?.aborted ||
-                !this.owns(owner) ||
-                !this.selection.owns(job)
-            )
-                throw stale();
+            check();
             retire();
             this.transition();
         });

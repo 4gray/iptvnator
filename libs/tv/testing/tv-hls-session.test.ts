@@ -316,3 +316,50 @@ test('NativePlayer prefers native HLS, retries the same advertised HLS once, the
         Object.assign(globalThis, previous);
     }
 });
+
+test('retired playback ownership prevents delayed HLS attachment and suppresses paused engine diagnostics', async () => {
+    const f = fixture();
+    let owner = true;
+    const logs: string[] = [];
+    let release!: (value: typeof Hls) => void;
+    const pending = new Promise<typeof Hls>((resolve) => {
+        release = resolve;
+    });
+    const session = new TvHlsSession(
+        () => pending,
+        () => true,
+        (m) => logs.push(m)
+    );
+    const video = {} as HTMLVideoElement;
+    const first = session.start(
+        video,
+        hls,
+        () => assert.fail('retired callback'),
+        () => owner
+    );
+    owner = false;
+    release(f.library);
+    assert.equal(await first, 'retired');
+    assert.equal(f.engines.length, 0);
+    owner = true;
+    const second = session.start(
+        video,
+        hls,
+        () => assert.fail('paused callback'),
+        () => owner
+    );
+    await flush();
+    const engine = f.engines[0];
+    engine.emit(manifest);
+    assert.equal(await second, 'started');
+    owner = false;
+    engine.emit(fatal, {
+        fatal: true,
+        type: 'networkError',
+        details: 'fragLoadError',
+    });
+    assert.deepEqual(logs, []);
+    session.stop();
+    engine.emit(fatal, { fatal: true });
+    assert.deepEqual(logs, []);
+});

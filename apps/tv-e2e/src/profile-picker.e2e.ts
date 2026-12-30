@@ -1,31 +1,16 @@
 import { test, expect, type Page } from '@playwright/test';
-import { tvOrigins } from '../ports';
 import { readNamedState } from './profile-picker-storage';
 import { prepareLiveMedia } from './live-media';
-import { nav, start, xtream, stalker, backend, fillTvField } from './helpers';
-import {
-    identity,
-    initialData,
-    type Media,
-    type ProfilePersonalState,
-    type Progress,
-    type Source,
-} from '@iptvnator/tv/util';
-import {
-    profileScope,
-    type ServerProfile,
-} from '@iptvnator/shared/interfaces/profiles';
+import { nav, backend, fillTvField } from './helpers';
+import { type ProfilePersonalState, type Progress } from '@iptvnator/tv/util';
+import { type ServerProfile } from '@iptvnator/shared/interfaces/profiles';
 
 import {
     server,
     token,
-    household,
     a,
     b,
-    source,
     item,
-    progress,
-    state,
     key,
     seed,
     picker,
@@ -530,6 +515,7 @@ test('previously verified protected Default stays hidden during offline restart'
 test('failed final checkpoint keeps the named owner and retry controls before a successful profile switch', async ({
     page,
 }, testInfo) => {
+    await page.clock.install();
     await seed(page);
     let dialog = await picker(page);
     await dialog.getByRole('button', { name: /Robin/ }).click();
@@ -587,6 +573,8 @@ test('failed final checkpoint keeps the named owner and retry controls before a 
     await page.screenshot({
         path: testInfo.outputPath('profile-checkpoint-refused.png'),
     });
+    // The automatic warning timeout must not remove a stopped player's retry.
+    await page.clock.fastForward(10_000);
     // A second selection still cannot change the owner when the player is stopped.
     await dialog.getByRole('button', { name: /Taylor/ }).click();
     await expect(dialog.getByRole('alert')).toContainText(

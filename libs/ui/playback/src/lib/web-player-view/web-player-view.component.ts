@@ -46,7 +46,10 @@ import { EmbeddedMpvPlayerComponent } from '../embedded-mpv-player/embedded-mpv-
 import { FullscreenChannelPanelComponent } from '../fullscreen-channel-panel/fullscreen-channel-panel.component';
 import { HtmlVideoPlayerComponent } from '../html-video-player/html-video-player.component';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
-import { PlaybackHistoryConfirmation } from '../playback-history/playback-history-confirmation';
+import {
+    createPlayerHistory,
+    canMinimizePlayer,
+} from './web-player-playback-guards';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import {
     type PlayerMediaTitle,
@@ -300,15 +303,6 @@ export class WebPlayerViewComponent implements OnDestroy {
     );
     readonly playbackSourceRevisionToken = this.applicationState.sourceRevision;
     readonly playbackApplicationToken = this.applicationState.token;
-    /** Commits deferred "recently viewed" writes once this stream plays. */
-    private readonly historyConfirmation = new PlaybackHistoryConfirmation({
-        gate: this.historyGate,
-        target: () => ({
-            sessionKey: this.playbackSessionKey(),
-            streamUrls: [this.streamUrl(), this.playback()?.streamUrl],
-        }),
-        sourceRevision: () => this.playbackSourceRevisionToken(),
-    });
     readonly playbackExternallyTransferable = computed(() =>
         isPlaybackExternallyTransferable(this.resolvedPlayback())
     );
@@ -383,11 +377,14 @@ export class WebPlayerViewComponent implements OnDestroy {
         inject(PLAYBACK_ACTIVITY_EVENTS, { optional: true })
     );
 
+    private readonly companion = viewChild<SecondStreamComponent>('companion');
     private readonly playbackEvents = new WebPlayerPlaybackEvents({
         recovery: this.recovery,
         recoverySession: this.recoverySession,
         activity: this.activity,
-        history: this.historyConfirmation,
+        history: createPlayerHistory(this.historyGate, this),
+        canMoveToMiniPlayer: () =>
+            canMinimizePlayer(this, this.embeddedMpvPlayer(), this.companion()),
         owns: this.ownership.owns,
         playback: this.playback,
         resolvedPlayback: this.resolvedPlayback,

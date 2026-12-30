@@ -15,7 +15,7 @@ describe('TrailerDialogService', () => {
 
         TestBed.inject(TrailerDialogService).open({
             embedUrl: 'https://www.youtube-nocookie.com/embed/abc',
-            title: 'Black Harbor',
+            title: 'The Bellora Job',
         });
         expect(open).toHaveBeenCalledTimes(1);
         expect(state.dialogOpen()).toBe(true);

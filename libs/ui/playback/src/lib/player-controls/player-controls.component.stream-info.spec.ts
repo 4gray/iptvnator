@@ -137,7 +137,7 @@ describe('PlayerControlsComponent stream info', () => {
         expect(queryAdd()?.getAttribute('aria-haspopup')).toBe('menu');
         expect(
             queryButton()?.closest('.player-controls__corner')
-        ).not.toBeNull();
+        ).toBeInstanceOf(HTMLElement);
         queryAdd()?.click();
         fixture.detectChanges();
         expect(requested).not.toHaveBeenCalled();

@@ -271,11 +271,13 @@ describe('ExploreGraphService', () => {
         node('movie:1', 'Northern Route', 2019),
         node('person:9', 'Anna Vell'),
     ];
+    const any = () => ({ group: 0, order: 0 });
     const history = [known('a', 'Northern Route'), known('b', 'Quiet Harbour')];
 
     it('prefers the Xtream catalog and adds titles known from other sources', async () => {
         const { service } = setup({ matcher: true });
-        const availability = await service.availability(nodes, history);
+        const rows = await service.catalogRows(nodes);
+        const availability = service.availability(nodes, rows, history, any);
         expect(availability.get('movie:2')).toMatchObject({
             sourceType: 'xtream',
             playlistName: 'Lighthouse TV',
@@ -291,9 +293,43 @@ describe('ExploreGraphService', () => {
 
     it('still matches known titles where the catalog matcher is missing', async () => {
         const { service } = setup({ matcher: false });
-        const availability = await service.availability(nodes, history);
+        const rows = await service.catalogRows(nodes);
+        const availability = service.availability(nodes, rows, history, any);
         expect([...availability.keys()].sort()).toEqual(['movie:1', 'movie:2']);
         expect(availability.get('movie:2')?.knownUid).toBe('b');
+    });
+
+    it('opens a title in a source that answers', () => {
+        const { service } = setup({ matcher: true });
+        const elsewhere: CatalogTitleMatch = {
+            ...catalogRow,
+            playlistId: 'x2',
+            playlistName: 'Coast TV',
+        };
+        const groups: Record<string, number | undefined> = {
+            x1: 2,
+            x2: 1,
+            p1: 1,
+        };
+        const rankOf = ({ playlistId }: { playlistId: string }) => {
+            const group = groups[playlistId];
+            // The catalog's source is not checked yet, the others answer.
+            const order = playlistId === 'x1' ? 1 : 0;
+            return group === undefined ? null : { group, order };
+        };
+        const open = (rows: CatalogTitleMatch[]) =>
+            service.availability(nodes, rows, history, rankOf).get('movie:2');
+
+        expect(open([catalogRow, elsewhere])?.playlistId).toBe('x2');
+        // The only catalog row does not answer, the watched copy does.
+        expect(open([catalogRow])?.knownUid).toBe('b');
+        groups['x1'] = 1;
+        expect(open([catalogRow])?.knownUid).toBe('b');
+        // Both alike: the catalog row stays first.
+        expect(open([elsewhere])?.playlistId).toBe('x2');
+        // Sources that must not be opened leave the title out.
+        groups['x1'] = groups['p1'] = undefined;
+        expect(open([catalogRow])).toBeUndefined();
     });
 
     it('searches TMDB only for a real query while TMDB is on', async () => {

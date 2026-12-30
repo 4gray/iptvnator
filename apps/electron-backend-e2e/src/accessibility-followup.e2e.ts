@@ -350,11 +350,11 @@ test('@electron @a11y Stalker inline detail restores its card and shares season 
         await page.getByRole('link', { name: 'Series', exact: true }).click();
         await page.locator('.category-item[data-category-id="3001"]').click();
         await expect(page.locator('.category-title')).toHaveText(
-            'Drama Series'
+            'Urban Drama'
         );
         await grid.locator('mat-card').first().click();
         const tabs = page.locator('app-season-tabs [role="tab"]');
-        await expect(tabs).toHaveCount(2);
+        await expect(tabs).toHaveCount(3);
         await tabs.first().focus();
         await page.keyboard.press('End');
         await expect(tabs.last()).toBeFocused();

@@ -1,17 +1,23 @@
 import { expect, test } from '@playwright/test';
 import { backend, chooseTv, fillTvField, nav, start, xtream } from './helpers';
+import { readNamedState } from './profile-picker-storage';
 import { tvOrigins } from '../ports';
 
 test('populated server Home remains responsive and resolves exact saved artwork', async ({
     page,
     request,
-}) => {
+}, testInfo) => {
     // Mock broker posters must never use external image services in this proof.
-    await page.route('https://picsum.photos/**', (route) =>
-        route.fulfill({
-            contentType: 'image/svg+xml',
-            body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="120"><rect width="80" height="120" fill="#535353"/></svg>',
-        })
+    await page.route(
+        (url) => !['127.0.0.1', 'localhost'].includes(url.hostname),
+        (route) => {
+            if (route.request().resourceType() !== 'image')
+                return route.abort();
+            return route.fulfill({
+                contentType: 'image/svg+xml',
+                body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="120"><rect width="80" height="120" fill="#535353"/></svg>',
+            });
+        }
     );
     const server = tvOrigins.library;
     const headers = { Authorization: 'Bearer tv-library-test' };
@@ -352,6 +358,25 @@ test('populated server Home remains responsive and resolves exact saved artwork'
         await expect(saved.locator('img')).toHaveAttribute('src', exactPoster, {
             timeout: 2000,
         });
+        // Exercise saving separately. A new favorite can legitimately carry
+        // a different poster returned by the provider's details request.
+        await saved.click();
+        await expect(
+            page.locator('.detail-hero .detail-poster img')
+        ).toHaveAttribute('src', exactPoster);
+        // The temporary catalogue projection must not become personal data.
+        const toggle = page.locator('[data-focus="favorite"]');
+        await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+        const user = await readNamedState(page, 'user');
+        const stored = user.favorites.find(
+            (item) => item.providerId === movieId
+        );
+        expect(stored).toBeDefined();
+        expect(stored?.poster).not.toBe(exactPoster);
         await nav(page, 'History');
         const history = page
             .locator('.history-list .resume-card')
@@ -370,6 +395,9 @@ test('populated server Home remains responsive and resolves exact saved artwork'
             parentPoster,
             { timeout: 2000 }
         );
+        await page.screenshot({
+            path: testInfo.outputPath('saved-artwork.png'),
+        });
         expect(parentLookups).toBe(parentBefore);
         expect(exactLookups).toBe(beforeSaved);
         console.log(

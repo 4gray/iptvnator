@@ -34,6 +34,10 @@ function base64Url(bytes: Uint8Array) {
         .replace(/=+$/, '');
 }
 
+function requireApprovalOwner(signal: AbortSignal) {
+    if (signal.aborted) throw new Error('Pairing cancelled.');
+}
+
 async function request(
     origin: string,
     url: string,
@@ -41,6 +45,7 @@ async function request(
     body?: BodyInit,
     headers?: Record<string, string>
 ) {
+    requireApprovalOwner(signal);
     const response = await secureFetch(
         url,
         {
@@ -53,6 +58,7 @@ async function request(
         },
         origin
     );
+    requireApprovalOwner(signal);
     if (!response.ok) {
         if (
             response.status === 404 &&
@@ -63,7 +69,9 @@ async function request(
             `Pairing ${new URL(url).pathname} failed (HTTP ${response.status}).`
         );
     }
-    return response.json();
+    const result = await response.json();
+    requireApprovalOwner(signal);
+    return result;
 }
 
 function jsonRequest(
@@ -252,6 +260,7 @@ async function authorize(
     showQr: (image: string, deadline: number) => void,
     previous?: TvAccessSession
 ) {
+    requireApprovalOwner(signal);
     const { origin } = httpsUrl(address);
     const relay = origin + '/api/v1/device-pairing/tv-oauth';
     const tokenEndpoint = await verifiedTokenEndpoint(origin, signal);
@@ -275,16 +284,16 @@ async function authorize(
         typeof proof !== 'string' ||
         !key.test(proof) ||
         !Number.isFinite(expiresAt) ||
-        expiresAt <= Date.now() ||
-        expiresAt > Date.now() + 300000
+        expiresAt <= Date.now()
     )
         throw new Error('Invalid TV pairing request.');
     const phoneLink = origin + '/approve-tv#' + state;
+    // A server clock ahead of this TV can put a fresh code beyond the local
+    // five-minute window. Cap polling here. The server enforces its own expiry.
     const deadline = Math.min(expiresAt, Date.now() + 300_000);
-    showQr(
-        await QRCode.toDataURL(phoneLink, { width: 420, margin: 4 }),
-        deadline
-    );
+    const image = await QRCode.toDataURL(phoneLink, { width: 420, margin: 4 });
+    requireApprovalOwner(signal);
+    showQr(image, deadline);
     const result = await waitForApproval(
         origin,
         relay,
@@ -329,7 +338,7 @@ async function authorize(
         refreshToken: grant.refresh_token,
         expiresAt: Date.now() + grant.expires_in * 1000,
     } satisfies TvAccessSession;
-    if (previous) validateAccess(next, origin, instanceId);
+    validateAccess(next, origin, instanceId);
     // Empty invite only checks an existing device, and cannot un-revoke it.
     await confirmDevice(next, previous ? '' : result.inviteId, signal);
     return next;

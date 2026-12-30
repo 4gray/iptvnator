@@ -1,6 +1,8 @@
 import {
     generateSyntheticEpg,
     MARKETING_LIVE_CHANNELS,
+    MARKETING_MOVIES,
+    MARKETING_SERIES,
 } from '@iptvnator/shared/marketing-fixtures';
 import { generateEpg } from './data-generator';
 import { generateMarketingEpg } from './marketing-live.generator';
@@ -36,6 +38,12 @@ describe('Stalker synthetic EPG', () => {
 
     it('shares all marketing programmes and timestamps with the provider-neutral fixture', () => {
         const now = NOW.getTime() / 1000;
+        const descriptions = new Map(
+            [...MARKETING_MOVIES, ...MARKETING_SERIES].map((item) => [
+                item.name,
+                item.description,
+            ])
+        );
         for (const channel of MARKETING_LIVE_CHANNELS) {
             const expected = generateSyntheticEpg(
                 channel.name,
@@ -53,7 +61,9 @@ describe('Stalker synthetic EPG', () => {
                     stop: new Date(p.stop * 1000).toISOString(),
                     start_timestamp: p.start,
                     stop_timestamp: p.stop,
-                    descr: `${p.title} on ${channel.name}, part of the fictional IPTVnator demo schedule.`,
+                    descr:
+                        descriptions.get(p.title) ??
+                        `${p.title} on ${channel.name}, part of the fictional IPTVnator demo schedule.`,
                     category: p.category,
                 }))
             );

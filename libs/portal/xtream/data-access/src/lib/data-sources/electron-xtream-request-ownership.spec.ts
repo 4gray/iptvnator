@@ -57,6 +57,61 @@ describe('Electron Xtream request ownership', () => {
         }
     );
 
+    it.each(['categories', 'content'] as const)(
+        'rejects late %s provider response before writing any cache under a different profile',
+        async (kind) => {
+            const { dataSource, dbService, apiService } =
+                setupElectronXtreamDataSource();
+            const original = activePersonalScope();
+            const pending = deferred<unknown[]>();
+            apiService.getCategories.mockReturnValue(pending.promise);
+            apiService.getStreams.mockReturnValue(pending.promise);
+            const onTotal = jest.fn(),
+                onProgress = jest.fn();
+            try {
+                const request =
+                    kind === 'categories'
+                        ? dataSource.getCategories('p', credentials, 'vod')
+                        : dataSource.getContent(
+                              'p',
+                              credentials,
+                              'movie',
+                              onProgress,
+                              onTotal
+                          );
+                const rejected = expect(request).rejects.toThrow(
+                    'The profile has changed'
+                );
+                await waitForCondition(
+                    () =>
+                        (kind === 'categories'
+                            ? apiService.getCategories
+                            : apiService.getStreams
+                        ).mock.calls.length === 1
+                );
+                setActivePersonalScope('profile:synthetic-other');
+                pending.resolve(
+                    kind === 'categories'
+                        ? [{ category_id: '007', category_name: 'Synthetic' }]
+                        : [
+                              {
+                                  stream_id: 1,
+                                  category_id: '007',
+                                  name: 'Synthetic',
+                              },
+                          ]
+                );
+                await rejected;
+                expect(dbService.saveXtreamCategories).not.toHaveBeenCalled();
+                expect(dbService.saveXtreamContent).not.toHaveBeenCalled();
+                expect(onTotal).not.toHaveBeenCalled();
+                expect(onProgress).not.toHaveBeenCalled();
+            } finally {
+                setActivePersonalScope(original);
+            }
+        }
+    );
+
     it('does not cancel an independent category reader when its concurrent import is cancelled', async () => {
         const { dataSource, dbService } = setupElectronXtreamDataSource();
         dbService.getXtreamImportStatus.mockResolvedValue('completed');
@@ -117,7 +172,8 @@ describe('Electron Xtream request ownership', () => {
     });
 
     it('does not treat an importing marker as permission for an independent category read to clear the cache', async () => {
-        const { dataSource, dbService } = setupElectronXtreamDataSource();
+        const { dataSource, dbService, apiService } =
+            setupElectronXtreamDataSource();
         dbService.getXtreamImportStatus.mockResolvedValue('importing');
         const rows = [
             { id: 1, name: 'Synthetic', xtream_id: 1, type: 'movies' },
@@ -127,5 +183,6 @@ describe('Electron Xtream request ownership', () => {
             dataSource.getCategories('p', credentials, 'vod')
         ).resolves.toEqual(rows);
         expect(dbService.clearXtreamImportCache).not.toHaveBeenCalled();
+        expect(apiService.getCategories).toHaveBeenCalledTimes(1);
     });
 });

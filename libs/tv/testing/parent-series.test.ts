@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findParentSeries } from '@iptvnator/tv/data-access';
+import {
+    createBrowsingProvider,
+    findParentSeries,
+} from '@iptvnator/tv/data-access';
+import { fixture, library, source as linked } from './server-catalog-fixture';
 import {
     identity,
     Media,
@@ -178,3 +182,65 @@ for (const [pageSize, limit] of [
         assert.equal(requests, limit);
     });
 }
+
+test('saved Xtream episodes recover a parent outside the Default catalogue by exact ID', async (t) => {
+    const f = fixture(t);
+    f.setSelectionResponse('"default-hidden"');
+    const provider = createBrowsingProvider(
+        linked,
+        {
+            clear: () => undefined,
+            async request() {
+                throw new Error('No local catalogue');
+            },
+        },
+        { library },
+        async () => undefined
+    );
+    t.after(() => provider.dispose());
+    const saved: Media = {
+        sourceId: linked.id,
+        kind: 'episode',
+        id: identity(linked, 'episode', '900:1:10'),
+        parentId: identity(linked, 'series', '900'),
+        providerId: '10',
+        title: 'Synthetic episode',
+        seriesTitle: 'Synthetic previous title '.repeat(12),
+        raw: {},
+    };
+    const recover = () => findParentSeries(provider, linked, saved, signal());
+    const found = await recover();
+    assert.equal(found?.id, saved.parentId);
+    assert.equal(found?.title, 'Different provider title');
+    assert.equal(found?.poster, undefined);
+    const calls = f.requests.filter(({ url }) =>
+        url.pathname.endsWith('/catalog')
+    );
+    assert.equal(calls.length, 1);
+    const query = calls[0].url.searchParams;
+    assert.equal(query.get('kind'), 'series');
+    assert.equal(query.get('ids'), '["900"]');
+    assert.equal(query.get('q'), '');
+    assert.equal(query.has('scope'), false);
+    assert.deepEqual(found?.raw, { series_id: '900', name: found?.title });
+    f.setSelectionResponse(undefined);
+    const legacy = await findParentSeries(
+        provider,
+        linked,
+        {
+            ...saved,
+            parentId: identity(linked, 'series', '1'),
+            seriesTitle: 'Synthetic title 0',
+        },
+        signal()
+    );
+    assert.equal(legacy?.providerId, '1');
+    const oldPage = f.requests
+        .filter(({ url }) => url.pathname.endsWith('/catalog'))
+        .at(-1)!;
+    assert.equal(oldPage.url.searchParams.has('ids'), false);
+    assert.equal(oldPage.url.searchParams.get('q'), 'Synthetic title 0');
+    f.setSelectionResponse('"default-hidden"');
+    f.setAccount('synthetic-replacement');
+    await assert.rejects(recover(), /incomplete/);
+});

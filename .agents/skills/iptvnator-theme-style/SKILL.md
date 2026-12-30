@@ -18,7 +18,7 @@ description: Use when changing IPTVnator SCSS tokens, shared layout mixins, port
 - Scales: `libs/ui/styles/_scales.scss`, `_breakpoints.scss`
 - UI policy and migration debt: `docs/architecture/iptvnator-ui-guidelines.md`
 
-The index is a barrel; consumers `@use` partials by relative path.
+Use relative `@use` paths. Include shared SCSS in Nx hash inputs.
 
 ## Token Boundary
 
@@ -34,8 +34,7 @@ The index is a barrel; consumers `@use` partials by relative path.
   do nothing and `pnpm run styles:material-tokens:validate` rejects them.
 - Destructive buttons use `.app-destructive-button` (the `warn` color input is
   a no-op with M3); provider icons come from `SOURCE_TYPE_ICONS`.
-- Status colors use `--app-status-*`. Existing hard-coded layout,
-  selection, and EPG surface colors are migration debt, not precedent.
+- Use `--app-status-*` colors and shared spacing, radius and type scales.
 
 ## Shared Layout Rules
 
