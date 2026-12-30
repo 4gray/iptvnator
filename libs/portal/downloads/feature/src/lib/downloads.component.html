@@ -167,8 +167,10 @@
                 </div>
             </div>
         } @else if (hasNoPlaylists() && !hasScopedDownloads()) {
-            <app-state-view
-                icon="download_for_offline"
+            <app-standby-view
+                role="status"
+                mascot="downloads"
+                [plate]="'DOWNLOADS.TITLE' | translate"
                 [heading]="'DOWNLOADS.NO_PLAYLISTS_TITLE' | translate"
                 [description]="'DOWNLOADS.NO_PLAYLISTS_BODY' | translate"
                 [actionLabel]="'WORKSPACE.SOURCES.ADD_SOURCE' | translate"
@@ -178,8 +180,10 @@
                 (secondaryAction)="goToSources()"
             />
         } @else if (!hasScopedDownloads()) {
-            <app-state-view
-                icon="download_for_offline"
+            <app-standby-view
+                role="status"
+                mascot="downloads"
+                [plate]="'DOWNLOADS.TITLE' | translate"
                 [heading]="'DOWNLOADS.EMPTY' | translate"
                 [description]="'DOWNLOADS.NO_ITEMS_BODY' | translate"
                 [actionLabel]="'WORKSPACE.SHELL.GO_TO_DASHBOARD' | translate"
@@ -187,9 +191,10 @@
                 (action)="goToDashboard()"
             />
         } @else if (!hasVisibleDownloads()) {
-            <app-state-view
-                class="downloads__message"
-                variant="no-results"
+            <app-standby-view
+                role="status"
+                mascot="no-results"
+                [plate]="'DOWNLOADS.TITLE' | translate"
                 [heading]="'DOWNLOADS.NO_FILTER_MATCH' | translate"
                 [description]="'DOWNLOADS.NO_FILTER_MATCH_HINT' | translate"
             />

@@ -8,6 +8,7 @@ import {
     untracked,
 } from '@angular/core';
 import { createDevLogger, EpgProgram } from '@iptvnator/shared/interfaces';
+import { createCoverageQueue } from './epg-guide-coverage-queue';
 import {
     changedCoverage,
     createCoverageRefreshBudget,
@@ -23,13 +24,6 @@ import {
 
 /** Channels per `loadPrograms` call (the programme IPC caps at 100 keys). */
 export const EPG_GUIDE_LOAD_CHUNK = 100;
-/**
- * Channels per `loadCoverage` call. Deliberately half the IPC's 2000-key cap:
- * it leaves headroom for the host to append keys to the same request (e.g. a
- * scope change mid-flight) without immediately needing a second chunk and a
- * new round-trip contract.
- */
-const EPG_GUIDE_COVERAGE_CHUNK = 1000;
 
 export type EpgGuideRowStatus =
     'idle' | 'loading' | 'loaded' | 'none' | 'error';
@@ -75,6 +69,7 @@ export class EpgGuideProgramsService {
     >();
     private coverageRequest?: CoverageScan;
     private coverageRequested = false;
+    private readonly scanCoverage = createCoverageQueue();
     private readonly failedCoverage = new Set<string>();
     private readonly coverageRefresh = createCoverageRefreshBudget(
         this.failedCoverage
@@ -348,16 +343,11 @@ export class EpgGuideProgramsService {
         this.coverageStatus.set('loading');
         const channels = recheck ?? this.source.channels();
         const keyed = channels.filter(hasEpgKey);
-        const chunks: EpgGuideChannel[][] = [];
-        for (
-            let start = 0;
-            start < keyed.length;
-            start += EPG_GUIDE_COVERAGE_CHUNK
-        ) {
-            chunks.push(keyed.slice(start, start + EPG_GUIDE_COVERAGE_CHUNK));
-        }
-        Promise.all(
-            chunks.map((channels) =>
+        this.scanCoverage(
+            keyed,
+            request.signal,
+            !!this.source.deferredCoverage,
+            (channels) =>
                 this.source
                     .loadCoverage(
                         { channels, ...range, signal: request.signal },
@@ -378,7 +368,6 @@ export class EpgGuideProgramsService {
                                 this.reportCoverage(scan, id, null);
                         return null;
                     })
-            )
         ).then((sets) => {
             if (request.signal.aborted) return;
             this.coverageRequest = undefined;

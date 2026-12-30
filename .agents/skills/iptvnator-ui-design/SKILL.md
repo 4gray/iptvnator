@@ -34,8 +34,12 @@ not UI or util.
   `flex-shrink: 0`.
 - Assign one scroll owner per pane. Preserve sticky controls, keyboard/focus
   feedback, and loading, empty, error, disabled, hover, and selected states.
-- Providers supply controlled data to shared EPG timeline/list/panel components
-  instead of rebuilding those views.
+- Give each screen one descriptive `h1` and name navigation landmarks.
+- Avoid decorative side borders and accent strips. Group content through
+  spacing, typography and surface tokens.
+- Bind live schedules through `app-live-epg-panel` and
+  `createLiveEpgPanelState()`. Check timeline and list modes across live
+  hosts, including collections. See `iptvnator-epg` for guide behavior.
 - Shared changes require checking every affected M3U, Xtream, Stalker,
   workspace, and collection consumer in light and dark themes.
 - `<mat-icon>` names must exist in the bundled Material Icons font;

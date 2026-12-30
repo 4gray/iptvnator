@@ -1,7 +1,10 @@
 import { Store } from '@ngrx/store';
 import { PlaylistActions } from '@iptvnator/m3u-state';
-import { PlaylistMeta, StalkerPortalItem } from '@iptvnator/shared/interfaces';
-import { firstNonBlankStalkerIdText } from '../../stalker-vod.utils';
+import {
+    PlaylistMeta,
+    StalkerPortalItem,
+    stalkerProviderId,
+} from '@iptvnator/shared/interfaces';
 import {
     StalkerContentType,
     StalkerRecentlyViewedItem,
@@ -50,7 +53,7 @@ export function buildStalkerRecentlyViewedPayload(
         ),
         ...getStalkerSeriesRecentMetadata(selectedContentType),
         added_at: Date.now(),
-        id: firstNonBlankStalkerIdText(item.id, item.stream_id),
+        id: stalkerProviderId(item),
         title: item.title ?? item.name ?? item.o_name ?? '',
     };
 }

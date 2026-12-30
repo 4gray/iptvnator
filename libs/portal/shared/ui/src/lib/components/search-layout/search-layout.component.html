@@ -46,7 +46,9 @@
                 [infiniteThresholdPx]="nearEndThresholdPx()"
                 (infiniteLoadMore)="nearEnd.emit()"
             >
-                <ng-content select="[results-prefix]" />
+                <div class="results-prefix">
+                    <ng-content select="[results-prefix]" />
+                </div>
                 @if (isLoading()) {
                     <div class="loading-state">
                         <mat-spinner diameter="40" />
@@ -69,8 +71,10 @@
                     <!-- Results slot -->
                     <ng-content select="[results]" />
                 } @else if (showNoResults) {
-                    <app-state-view
-                        variant="no-results"
+                    <app-standby-view
+                        role="status"
+                        mascot="no-results"
+                        [plate]="title() | translate"
                         [heading]="
                             'PORTALS.SEARCH_VIEW.NO_RESULTS_FOR'
                                 | translate: { term: searchTerm() }
@@ -82,10 +86,12 @@
                     >
                         <!-- Ways to widen the search the host knows about. -->
                         <ng-content select="[no-results-actions]" />
-                    </app-state-view>
+                    </app-standby-view>
                 } @else if (showInitialState) {
-                    <app-state-view
-                        icon="search"
+                    <app-standby-view
+                        role="status"
+                        mascot="search"
+                        [plate]="title() | translate"
                         [heading]="
                             'PORTALS.SEARCH_VIEW.INITIAL_TITLE' | translate
                         "

@@ -211,16 +211,29 @@
     transform: rotate(90deg);
 }
 
+.category-editor p {
+    margin: var(--tv-space-2) 0;
+}
+.category-editor label {
+    margin: var(--tv-space-2) 0;
+}
+.category-editor button {
+    margin: 0 var(--tv-space-2) var(--tv-space-1) 0;
+    padding: var(--tv-space-1) var(--tv-space-3);
+}
 /* Category choices are a bounded expandable checklist, not an always-open catalogue. */
 .category-editor-choices {
-    padding-top: 12px;
+    padding-top: var(--tv-space-3);
 }
 .category-choice-row {
     display: flex;
     align-items: center;
 }
 .category-choice-row > button:first-child {
+    display: flex;
+    align-items: center;
     flex: 1;
+    min-width: 0;
     text-align: left;
 }
 .category-choice-check {
@@ -231,11 +244,19 @@
     border: 2px solid currentColor;
     border-radius: 4px;
     vertical-align: middle;
-    margin-right: 12px;
+    margin-right: var(--tv-space-3);
+    flex-shrink: 0;
 }
 .category-choice-check[data-checked='true'] {
     background-color: currentColor;
 }
 .category-choice-row > button + button {
     margin-left: 10px;
+    margin-right: 0;
+}
+.category-name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }

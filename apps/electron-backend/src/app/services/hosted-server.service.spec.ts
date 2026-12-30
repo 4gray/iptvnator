@@ -233,6 +233,19 @@ describe('desktop hosted server lifecycle', () => {
         expect(utilityProcess.fork).toHaveBeenCalledTimes(1);
     });
 
+    it('requires a reset retry when connector cleanup prevented a complete reset', async () => {
+        addPackagedAssets();
+        const token = join(directory, 'hosted-server', 'cloudflare-token.enc');
+        mkdirSync(token, { recursive: true });
+        await expect(control('reset-setup')).rejects.toThrow();
+        expect((await restoreHostedServer()).error).toBe('reset');
+        expect(utilityProcess.fork).not.toHaveBeenCalled();
+        rmSync(token, { recursive: true });
+        expect(await control('reset-setup')).toMatchObject({
+            state: 'stopped',
+        });
+    });
+
     it('fails closed on ambiguous pairing schema without deleting saved credentials or library data', async () => {
         addPackagedAssets();
         const saved = { mode: 'lan', address: lanAddress, access: 'paired' };
@@ -510,6 +523,8 @@ describe('desktop hosted server lifecycle', () => {
             cloudflareSetup,
             'registerHostedCloudflareSetup'
         );
+        // This test re-registers the IPC surface to capture the actual setup callback.
+        jest.mocked(ipcMain.handle).mockClear();
         registerHostedServerEvents(
             () => ({ webContents }) as unknown as BrowserWindow
         );
@@ -549,6 +564,17 @@ describe('desktop hosted server lifecycle', () => {
         expect(utilityProcess.fork).toHaveBeenCalledTimes(1);
         expect(worker.postMessage).not.toHaveBeenCalledWith('stop');
         expect(settings.get(HOSTED_SERVER_MODE)).toEqual(configuration);
+        await control('stop');
+        // The connection is enqueued before reset, but has not started running.
+        const queued = connect(configuration, 'synthetic_token_example');
+        const reset = control('reset-setup');
+        await expect(queued).rejects.toThrow('Hosted setup reset in progress');
+        await expect(reset).resolves.toMatchObject({
+            state: 'stopped',
+            autoStart: false,
+        });
+        expect(utilityProcess.fork).toHaveBeenCalledTimes(1);
+        expect(settings.has(HOSTED_SERVER_MODE)).toBe(false);
     });
 
     it('kills only the owned worker if graceful shutdown IPC fails', async () => {
@@ -1178,6 +1204,27 @@ describe('desktop hosted server lifecycle', () => {
             autoStart: false,
         });
         expect(utilityProcess.fork).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['quit', stopHostedServerOnQuit],
+        ['profile restart', stopHostedServerForRestart],
+    ] as const)('waits for CLI cleanup on %s', async (_reason, stop) => {
+        let finish!: () => void;
+        const cleanup = new Promise<void>((resolve) => {
+            finish = resolve;
+        });
+        const cancel = jest
+            .spyOn(cloudflareSetup, 'stopHostedCloudflareSetup')
+            .mockReturnValueOnce(cleanup);
+        const done = jest.fn();
+        const stopped = Promise.resolve(stop()).then(done);
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(cancel).toHaveBeenCalledTimes(1);
+        expect(done).not.toHaveBeenCalled();
+        finish();
+        await stopped;
+        expect(done).toHaveBeenCalledTimes(1);
     });
 
     it('rejects foreign windows, child frames and unsupported commands', () => {

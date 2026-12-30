@@ -1,3 +1,4 @@
+import { installDemoMediaRoutes } from './app/routes/demo-media.js';
 import { installTvMinistraMedia } from './app/handlers/tv-ministra-fixture.js';
 import http from 'http';
 import { join } from 'node:path';
@@ -45,9 +46,9 @@ const PORT = resolvePort(process.env['PORT'] ?? process.env['MOCK_PORT']);
 // explicitly opts in with HOST=0.0.0.0 (e.g. to point a phone or STB at it).
 const HOST = process.env['HOST'] ?? '127.0.0.1';
 const app = express();
-const MARKETING_POSTER_DIRECTORY = join(
+const MARKETING_ARTWORK_DIRECTORY = join(
     process.cwd(),
-    'apps/xtream-mock-server/public/marketing/poster'
+    'apps/xtream-mock-server/public/marketing'
 );
 
 // ---------------------------------------------------------------------------
@@ -102,15 +103,16 @@ app.use((req, res, next) => {
 // Routes
 // ---------------------------------------------------------------------------
 
-// Serve the shared screenshot-safe poster catalog directly from this process.
-app.use(
-    '/assets/marketing/poster',
-    express.static(MARKETING_POSTER_DIRECTORY, {
-        fallthrough: false,
-        immutable: true,
-        maxAge: '1y',
-    })
-);
+// The same files are available even if the Xtream mock is stopped.
+for (const kind of ['poster', 'backdrop', 'episode']) {
+    app.use(
+        `/assets/marketing/${kind}`,
+        express.static(join(MARKETING_ARTWORK_DIRECTORY, kind), {
+            fallthrough: false,
+            maxAge: '1h',
+        })
+    );
+}
 
 // Channel logos of the marketing-demo scenario, rendered on the fly with the
 // same generator the Xtream mock uses, so a live-TV frame never fetches a
@@ -223,7 +225,7 @@ app.get('/stalker', (req: Request, res: Response) => {
     // `query` and a Cookie header containing the MAC for the handler helpers.
     const syntheticReq = {
         query: identity.requestParams,
-        headers,
+        headers: { ...headers, host: req.get('host') },
         params: {},
     } as unknown as Request;
 
@@ -335,6 +337,8 @@ app.get('/stream/mag-ua/video.mp4', (req: Request, res: Response) => {
 });
 
 installTvMinistraMedia(app);
+
+installDemoMediaRoutes(app);
 
 // Health check
 app.get('/health', (_req: Request, res: Response) => {

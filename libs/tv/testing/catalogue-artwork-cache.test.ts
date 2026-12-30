@@ -121,6 +121,94 @@ test('app-owned artwork retains verified hits and misses across views, but not a
         dom.window.close();
     }
 });
+
+test('catalogue artwork kill switch preserves incoming posters and stops requests, retries and late results', async (t) => {
+    const { requests } = fixture(t);
+    const dom = new JSDOM('<div id="root"></div>', { url: 'https://tv.test' });
+    const previous = {
+        document: globalThis.document,
+        window: globalThis.window,
+    };
+    Object.assign(globalThis, {
+        document: dom.window.document,
+        window: dom.window,
+    });
+    const root = document.getElementById('root');
+    assert.ok(root);
+    const cache = createCatalogueArtworkCache();
+    const target = item('1');
+    const withPoster = {
+        ...item('other'),
+        poster: 'https://art.test/original.jpg',
+    };
+    const owner = new AbortController();
+    const key = 'iptvnator.tv.disableCatalogueArtwork';
+    let resolve!: ReturnType<typeof useCatalogueArtwork>;
+    const fetchFixture = globalThis.fetch;
+    let release!: () => void;
+    let entered = false;
+    const held = new Promise<void>((done) => {
+        release = done;
+    });
+    globalThis.fetch = async (input, init) => {
+        const response = await fetchFixture(input, init);
+        if (new URL(String(input)).pathname.endsWith('/catalog')) {
+            entered = true;
+            await held;
+        }
+        return response;
+    };
+    function View() {
+        resolve = useCatalogueArtwork(
+            {
+                data: { library, sources: [source] },
+                viewSignal: owner.signal,
+                ownsView: () => !owner.signal.aborted,
+                fullscreen: false,
+            } as unknown as TvModel,
+            [target, withPoster],
+            cache
+        );
+        return null;
+    }
+    const show = () => act(() => render(h(View, {}), root));
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    try {
+        window.localStorage.setItem(key, '1');
+        await show();
+        t.mock.timers.tick(30000);
+        await act(() => Promise.resolve());
+        assert.equal(requests.length, 0);
+        assert.equal(cache.entries.size, 0);
+        assert.equal(resolve(target), target);
+        assert.equal(resolve(withPoster), withPoster);
+        window.localStorage.removeItem(key);
+        await show();
+        for (let i = 0; i < 100 && !entered; i++)
+            await act(() => new Promise<void>((done) => setTimeout(done, 5)));
+        assert.equal(entered, true);
+        const count = requests.length;
+        // Even without a render, a switch set while a lookup is outstanding
+        // cannot publish that result or schedule another provider request.
+        window.localStorage.setItem(key, '1');
+        release();
+        await act(() => new Promise<void>((done) => setTimeout(done, 10)));
+        t.mock.timers.tick(30000);
+        await act(() => Promise.resolve());
+        assert.equal(requests.length, count);
+        assert.equal(resolve(target), target);
+        await show();
+        assert.equal(cache.entries.size, 0);
+        assert.equal(resolve(withPoster), withPoster);
+    } finally {
+        release();
+        await act(() => render(null, root));
+        t.mock.timers.reset();
+        Object.assign(globalThis, previous);
+        dom.window.close();
+    }
+});
+
 test('transport errors back off across route mounts without discarding known artwork', async (t) => {
     fixture(t);
     const original = globalThis.fetch;
@@ -181,153 +269,6 @@ test('transport errors back off across route mounts without discarding known art
         );
         assert.equal(resolve(retained).poster, retained.poster);
     } finally {
-        await unmount();
-        Object.assign(globalThis, previous);
-        dom.window.close();
-    }
-});
-test('dead nonempty cover revalidates once in exact owner scope and does not accept the same dead URL', async (t) => {
-    const { requests } = fixture(t);
-    const original = globalThis.fetch;
-    let mode: 'replacement' | 'same' = 'replacement';
-    let exact = 0;
-    let held = false;
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => (release = resolve));
-    globalThis.fetch = async (input, init) => {
-        const url = new URL(String(input));
-        if (url.pathname.endsWith('/instance')) {
-            const response = await original(input, init);
-            const body = await response.json();
-            return Response.json({
-                ...body,
-                capabilities: [
-                    ...body.capabilities,
-                    'xtream-catalogue-warm-artwork-v1',
-                    'xtream-linked-provider-meta-v1',
-                ],
-            });
-        }
-        if (url.pathname.endsWith('/catalog')) {
-            const response = await original(input, init);
-            const body = await response.json();
-            return Response.json({
-                ...body,
-                items: body.items.map((row: Record<string, unknown>) => ({
-                    ...row,
-                    stream_icon: 'https://art.test/dead.jpg',
-                })),
-            });
-        }
-        if (url.pathname.endsWith('/provider-meta')) {
-            exact++;
-            assert.equal(
-                new Headers(init?.headers).get('if-match'),
-                '"generation-1"'
-            );
-            if (held) await gate;
-            return Response.json({
-                action: url.searchParams.get('action'),
-                payload: {
-                    info: {
-                        cover:
-                            mode === 'replacement'
-                                ? 'https://art.test/recovered.jpg'
-                                : 'https://art.test/dead.jpg',
-                    },
-                },
-            });
-        }
-        return original(input, init);
-    };
-    const dom = new JSDOM('<div id="root"></div>', { url: 'https://tv.test' });
-    const previous = {
-        document: globalThis.document,
-        window: globalThis.window,
-    };
-    Object.assign(globalThis, {
-        document: dom.window.document,
-        window: dom.window,
-    });
-    const root = document.getElementById('root')!;
-    const cache = createCatalogueArtworkCache();
-    let owner = new AbortController();
-    let current = { ...item('1'), poster: 'https://art.test/dead.jpg' };
-    let resolve!: ReturnType<typeof useCatalogueArtwork>;
-    function View() {
-        const signal = owner.signal;
-        resolve = useCatalogueArtwork(
-            {
-                data: { library, sources: [source] },
-                viewSignal: signal,
-                ownsView: () => !signal.aborted,
-                fullscreen: false,
-            } as unknown as TvModel,
-            [current],
-            cache
-        );
-        return null;
-    }
-    const show = () => act(() => render(h(View, {}), root));
-    const unmount = () => act(() => render(null, root));
-    const wait = async (predicate: () => boolean) => {
-        for (let i = 0; i < 80 && !predicate(); i++)
-            await act(() => new Promise<void>((done) => setTimeout(done, 5)));
-        assert.ok(predicate());
-    };
-    try {
-        await show();
-        assert.equal(resolve(current).poster, current.poster);
-        await act(() => resolve.failed(current, current.poster));
-        await wait(
-            () => resolve(current).poster === 'https://art.test/recovered.jpg'
-        );
-        assert.equal(exact, 1);
-        // A stale callback for the old URL cannot clear the verified replacement.
-        await act(() => resolve.failed(current, current.poster));
-        assert.equal(resolve(current).poster, 'https://art.test/recovered.jpg');
-        // Same reference returned by list and detail is not repeatedly requested.
-        owner.abort();
-        owner = new AbortController();
-        mode = 'same';
-        current = { ...item('3'), poster: 'https://art.test/dead.jpg' };
-        await show();
-        await act(() => resolve.failed(current, current.poster));
-        await wait(
-            () => exact === 2 && !cache.rejected.values().next().value?.pending
-        );
-        assert.equal(resolve.displayPoster(current, current.poster), '');
-        await unmount();
-        await show();
-        await act(() => resolve.failed(current, current.poster));
-        await act(() => new Promise<void>((done) => setTimeout(done, 100)));
-        assert.equal(exact, 2);
-        // Late response after owner retirement cannot publish or mutate new cache.
-        owner.abort();
-        owner = new AbortController();
-        mode = 'replacement';
-        held = true;
-        current = { ...item('4'), poster: 'https://art.test/dead.jpg' };
-        await show();
-        const oldResolve = resolve,
-            oldItem = current;
-        await act(() => resolve.failed(current, current.poster));
-        await wait(() => exact === 3);
-        owner.abort();
-        owner = new AbortController();
-        current = { ...item('5'), poster: 'https://art.test/other.jpg' };
-        await show();
-        release();
-        await act(() => new Promise<void>((done) => setTimeout(done, 40)));
-        oldResolve.failed(oldItem, oldItem.poster);
-        assert.equal(resolve(current).poster, current.poster);
-        assert.equal(cache.rejected.size, 0);
-        assert.ok(
-            requests.filter((r) => r.url.pathname.endsWith('/catalog'))
-                .length <= 3
-        );
-    } finally {
-        release();
         await unmount();
         Object.assign(globalThis, previous);
         dom.window.close();

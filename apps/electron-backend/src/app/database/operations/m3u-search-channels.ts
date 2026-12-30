@@ -64,14 +64,6 @@ export function m3uVisibilityTests(fields: M3uHiddenFields | null | undefined) {
     };
 }
 
-function m3uChannelHiddenTest(
-    fields: M3uHiddenFields | null | undefined
-): (channel: Channel) => boolean {
-    const visibility = m3uVisibilityTests(fields);
-    return (channel) =>
-        visibility.groupHidden(channel) || visibility.channelHidden(channel);
-}
-
 export function parseM3uPlaylistPayload(
     payload: string | null
 ): ParsedM3uPlaylistPayload | null {
@@ -92,10 +84,15 @@ export function parseM3uPlaylistPayload(
 /** Historical search presentation trims group names; retain raw exact category
  * identity separately for synchronized selection, including a genuine ''. */
 export interface IndexedM3uChannel extends Channel {
+    // Older exact-group indices stored null for absent groups.
     readonly categoryGroupId: string | null;
 }
 
-function normalizeM3uChannel(value: unknown): IndexedM3uChannel | null {
+interface NormalizedM3uChannel extends IndexedM3uChannel {
+    readonly categoryGroupId: string;
+}
+
+function normalizeM3uChannel(value: unknown): NormalizedM3uChannel | null {
     if (!value || typeof value !== 'object') {
         return null;
     }
@@ -115,7 +112,7 @@ function normalizeM3uChannel(value: unknown): IndexedM3uChannel | null {
             title: normalizeSearchText(source.group?.title),
         },
         categoryGroupId:
-            typeof source.group?.title === 'string' ? source.group.title : null,
+            typeof source.group?.title === 'string' ? source.group.title : '',
         tvg: {
             id: normalizeSearchText(source.tvg?.id),
             name: normalizeSearchText(source.tvg?.name),
@@ -137,7 +134,7 @@ function normalizeM3uChannel(value: unknown): IndexedM3uChannel | null {
 
 export function getM3uPayloadChannels(
     payload: ParsedM3uPlaylistPayload
-): IndexedM3uChannel[] {
+): NormalizedM3uChannel[] {
     const items = Array.isArray(payload.playlist?.items)
         ? payload.playlist?.items
         : Array.isArray(payload.items)
@@ -146,7 +143,7 @@ export function getM3uPayloadChannels(
 
     return items
         .map((item) => normalizeM3uChannel(item))
-        .filter((item): item is IndexedM3uChannel => item !== null);
+        .filter((item): item is NormalizedM3uChannel => item !== null);
 }
 
 function scoreM3uChannel(channel: Channel, searchTerm: string): number | null {
@@ -162,7 +159,7 @@ function scoreM3uChannel(channel: Channel, searchTerm: string): number | null {
 export function toM3uGlobalSearchResult(
     row: Pick<M3uPlaylistSearchRow, 'id' | 'name'>,
     indexed: Channel | IndexedM3uChannel,
-    exactGroup = false
+    exactGroup: boolean
 ): M3uGlobalSearchResult {
     const { categoryGroupId, ...legacy } = indexed as IndexedM3uChannel;
     const channel: Channel =
@@ -215,7 +212,7 @@ export function buildScoredM3uGlobalSearchResults(
                           row.id,
                           'm3u',
                           'live',
-                          channel.categoryGroupId ?? undefined,
+                          channel.categoryGroupId,
                           visibility.groupHidden(channel)
                       )
                     : excludeHidden && visibility.groupHidden(channel))

@@ -28,6 +28,7 @@ import {
 export const DEFAULT_SETTINGS = {
     player: VideoPlayer.VideoJs,
     webPlayerSharedControls: true,
+    miniPlayerEnabled: true,
     playerAmbientMode: false,
     detailTrailerBackdrop: false,
     seriesAutoplay: true,

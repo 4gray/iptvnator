@@ -40,7 +40,10 @@ export class XtreamLiveGuideService {
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
     private readonly destroyRef = inject(DestroyRef);
-    private readonly playing = signal<Signal<boolean> | null>(null);
+    private readonly host = signal<{
+        playing: Signal<boolean>;
+        canTune: Signal<boolean>;
+    } | null>(null);
     private returnFocus: HTMLElement | null = null;
 
     readonly isOpen = signal(false);
@@ -50,8 +53,10 @@ export class XtreamLiveGuideService {
     );
     private readonly playlistId = computed(() => this.source.playlist()?.id);
     readonly available = computed(
-        () => this.enabled() && !!this.playing()?.() && !!this.playlistId()
+        () => this.enabled() && !!this.host()?.canTune() && !!this.playlistId()
     );
+    /** The guide browses without a stream; its strip then asks for a channel. */
+    readonly idle = computed(() => !this.host()?.playing());
 
     constructor() {
         effect((onCleanup) => {
@@ -92,8 +97,9 @@ export class XtreamLiveGuideService {
         this.destroyRef.onDestroy(() => this.source.close());
     }
 
-    bind(playing: Signal<boolean>): void {
-        this.playing.set(playing);
+    /** `canTune`: the selected player can switch channels from the guide. */
+    bind(playing: Signal<boolean>, canTune: Signal<boolean>): void {
+        this.host.set({ playing, canTune });
     }
 
     open(): void {

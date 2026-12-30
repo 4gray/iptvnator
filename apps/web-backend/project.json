@@ -84,6 +84,17 @@
             "command": "eslint \"apps/web-backend/**/*.ts\""
         },
         "test": {
+            "inputs": [
+                "default",
+                "^production",
+                "{workspaceRoot}/jest.preset.js",
+                "{workspaceRoot}/libs/shared/testing/src/lib/structured-clone-polyfill.ts",
+                "{workspaceRoot}/docker/nginx.conf",
+                "{workspaceRoot}/docker/tv/nginx.conf",
+                {
+                    "externalDependencies": ["jest", "@nx/jest", "ts-jest"]
+                }
+            ],
             "dependsOn": [
                 {
                     "target": "build",

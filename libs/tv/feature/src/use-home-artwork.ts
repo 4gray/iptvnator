@@ -1,4 +1,4 @@
-import { useRef } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import { useMetadata } from './use-metadata';
 import {
     createCatalogueArtworkCache,
@@ -13,32 +13,38 @@ import {
     type Media,
 } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
-import { storedMediaPoster } from '@iptvnator/tv/data-access';
+import {
+    storedMediaPoster,
+    tvLibraryReadOptimizations,
+} from '@iptvnator/tv/data-access';
 
 /** Only the bounded visible Home rails, never the full personal catalogue. */
 export function useHomeArtwork(
     tv: TvModel,
     feature: HomeFeature,
-    cache: CatalogueArtworkCache
+    cache: CatalogueArtworkCache,
+    enabled = true
 ) {
     const favorites = tv.favoriteItems();
     const parents = [...tv.home, ...favorites];
     const target = (item: Media) => seriesForEpisode(item, parents) ?? item;
     const detailItem = tv.selected ?? tv.route.item;
     const items =
-        tv.route.view === 'home' && tv.ownsView()
-            ? [
-                  ...feature.history.map((p) => p.item),
-                  ...recentChannels(tv.data),
-                  ...homeRails(tv, favorites).reduce<Media[]>(
-                      (result, [, , values]) => result.concat(values),
-                      []
-                  ),
-                  ...(feature.item ? [feature.item] : []),
-              ]
-            : tv.route.view === 'detail' && detailItem && !!tv.ready
-              ? [detailItem]
-              : [];
+        !enabled || !tv.ownsView()
+            ? []
+            : tv.route.view === 'home'
+              ? [
+                    ...feature.history.map((p) => p.item),
+                    ...recentChannels(tv.data),
+                    ...homeRails(tv, favorites).reduce<Media[]>(
+                        (result, [, , values]) => result.concat(values),
+                        []
+                    ),
+                    ...(feature.item ? [feature.item] : []),
+                ]
+              : tv.route.view === 'detail' && detailItem && !!tv.ready
+                ? [detailItem]
+                : [];
     const unique = new Map(
         items.map((item) => {
             const value = target(item);
@@ -65,8 +71,16 @@ export function useHomeArtwork(
 
 export function useArtworkPresentation(tv: TvModel, feature: HomeFeature) {
     const r = tv.route;
-    const artworkCache = useRef(createCatalogueArtworkCache()).current;
-    const homeArtwork = useHomeArtwork(tv, feature, artworkCache);
+    const [retainArtwork] = useState(tvLibraryReadOptimizations);
+    const artworkCache = useMemo(createCatalogueArtworkCache, [
+        retainArtwork ? null : r.view,
+    ]);
+    const homeArtwork = useHomeArtwork(
+        tv,
+        feature,
+        artworkCache,
+        retainArtwork
+    );
     const cinematic = r.view === 'home' || r.view === 'detail';
     const metadata = useMetadata(
         r.view === 'detail'
@@ -86,19 +100,16 @@ export function useArtworkPresentation(tv: TvModel, feature: HomeFeature) {
                           : homeArtwork(metadata.item) || metadata.item.poster,
               }
             : metadata.item;
+    // Lookup-only artwork belongs to the presentation. Actions can persist
+    // their media in local favorites, history and playback checkpoints.
     const display = {
         ...tv,
-        selected: r.view === 'detail' ? featured : tv.selected,
+        detailPoster: featured?.poster,
+        selected: r.view === 'detail' ? metadata.item : tv.selected,
         home:
             r.view === 'home' && metadata.item
                 ? tv.home.map((item) =>
-                      item.id === featured?.id
-                          ? {
-                                ...item,
-                                ...featured,
-                                poster: featured.poster || item.poster,
-                            }
-                          : item
+                      item.id === metadata.item?.id ? metadata.item : item
                   )
                 : tv.home,
     };

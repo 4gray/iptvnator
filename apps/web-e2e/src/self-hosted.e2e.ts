@@ -248,9 +248,10 @@ test('@self-hosted keeps the original library with a legacy proxy lacking discov
     ).toBeNull();
 });
 
-test('@self-hosted Xtream explains how to recover when the catalog exceeds the server limit', async ({
-    page,
-}) => {
+async function mockMovieLimit(
+    page: Page,
+    json: { status: number; code: string; message: string }
+) {
     await page.route(
         (url) =>
             url.origin === WEB_BACKEND_URL &&
@@ -260,14 +261,40 @@ test('@self-hosted Xtream explains how to recover when the catalog exceeds the s
             route.fulfill({
                 status: 200,
                 headers: { 'access-control-allow-origin': '*' },
-                json: {
-                    status: 413,
-                    code: 'PROVIDER_RESPONSE_TOO_LARGE',
-                    message:
-                        'Provider response exceeds the configured size limit',
-                },
+                json,
             })
     );
+}
+
+test('@self-hosted Xtream identifies the Android movie list limit separately from the server limit', async ({
+    page,
+}) => {
+    await mockMovieLimit(page, {
+        status: 502,
+        code: 'ERR_RESPONSE_TOO_LARGE',
+        message: 'Bad Gateway (ERR_RESPONSE_TOO_LARGE)',
+    });
+    await addXtreamPortal(page);
+    const errorView = page.locator('app-playlist-error-view');
+    await expect(
+        errorView.getByRole('heading', {
+            name: 'Movie list too large for this device',
+        })
+    ).toBeVisible();
+    await expect(errorView).toContainText('ERR_RESPONSE_TOO_LARGE');
+    await expect(errorView).not.toContainText(
+        'IPTVNATOR_MAX_PROVIDER_RESPONSE_MB'
+    );
+});
+
+test('@self-hosted Xtream explains how to recover when the catalog exceeds the server limit', async ({
+    page,
+}) => {
+    await mockMovieLimit(page, {
+        status: 413,
+        code: 'PROVIDER_RESPONSE_TOO_LARGE',
+        message: 'Provider response exceeds the configured size limit',
+    });
 
     await addXtreamPortal(page);
 

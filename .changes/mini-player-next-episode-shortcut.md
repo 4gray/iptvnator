@@ -3,4 +3,4 @@ type: feature
 area: playback
 ---
 
-Mini player (Labs): the window can play the next episode, by its new button or by itself when an episode ends. The I key minimises a playing title and brings it back. Closing a Stalker movie or series with Back now keeps it playing in the mini player, also when the list stays on the same category.
+The mini player has a Next episode button and follows your autoplay preference. Press I to minimize a playing title or bring it back. Closing a Stalker movie or series with Back keeps it playing even when you stay in the same category.

@@ -19,6 +19,7 @@ import {
     PlaybackDiagnosticSource,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
+import { FiniteStreamsService } from '@iptvnator/playback/data-access';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
     type ExternalPlayerSession,
@@ -214,6 +215,55 @@ describe('WebPlayerViewComponent engine sniff integration', () => {
             type: 'application/x-mpegURL',
         });
         expect(query('playback-diagnostic-banner')).toBeNull();
+    });
+
+    it('reopens an assumed live stream as VOD once its length is known', async () => {
+        setPlayback({
+            streamUrl: extensionless,
+            isLive: true,
+            isLiveAssumed: true,
+        });
+        await render();
+        vjs().playbackIssue.emit(unsupportedContainer());
+        answer({ head: new TextEncoder().encode('#EXTM3U\n') });
+        await render();
+        await render();
+        const tick = { currentTime: 1, duration: 734, playing: true };
+
+        vjs().timeUpdate.emit(tick);
+        await render();
+        expect(vjs().options()).toMatchObject({ isLive: true });
+
+        vjs().timeUpdate.emit({ ...tick, finiteSource: true });
+        await render();
+        // The engine learned from the bytes survives the corrected mode.
+        expect(vjs().options()).toMatchObject({
+            isLive: false,
+            sources: [{ type: 'application/x-mpegURL' }],
+        });
+
+        const player = vjs();
+        TestBed.inject(FiniteStreamsService).report(
+            'https://example.com/other-film',
+            5400
+        );
+        await render();
+        expect(vjs()).toBe(player);
+    });
+
+    it('keeps a stream live when its owner knows that it is', async () => {
+        setPlayback({ isLive: true });
+        await render();
+
+        vjs().timeUpdate.emit({
+            currentTime: 1,
+            duration: 734,
+            playing: true,
+            finiteSource: true,
+        });
+        await render();
+
+        expect(vjs().options()).toMatchObject({ isLive: true });
     });
 
     it('shows the original diagnostic when the bytes confirm the engine', async () => {

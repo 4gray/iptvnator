@@ -6,6 +6,16 @@ export class LibraryError extends Error {
         super(message);
     }
 }
+/** Only a positively classified transport failure may retain verified
+ * category preferences. Identity, authorization and invalid replies never do. */
+export class LibraryTransportError extends LibraryError {}
+export function isTransientLibraryError(error: unknown): boolean {
+    return (
+        error instanceof LibraryTransportError ||
+        (error instanceof LibraryError &&
+            [502, 503, 504].includes(error.status ?? 0))
+    );
+}
 export function libraryErrorForStatus(status: number) {
     return new LibraryError(
         status === 401
