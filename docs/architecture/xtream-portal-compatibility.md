@@ -102,8 +102,10 @@ keeps the rows and arms one marker per content type in `app_state`
 `saveXtreamCategories` and `saveXtreamContent` of that type no longer return
 early because rows exist:
 
-- Categories are matched by provider ID. A kept one keeps its row ID and its
-  content and takes the new name, order and flags; a dropped one goes with
+- Categories are matched by provider ID. A kept one retains its row ID and
+  content and takes the new name, order and flags. A change to the exact
+  provider category ID or name invalidates the association on retained
+  content until the stream refresh verifies it again. A dropped one goes with
   its content, in row-budgeted commits between which the worker serves
   queued requests. An empty category answer leaves the saved ones alone and
   the streams are merged under them, where deleting and importing again
@@ -1722,6 +1724,12 @@ it) and the PWA do not use the page. Kill switch:
 `localStorage['iptvnator.xtreamCatalogHead'] = 'off'` shows the skeleton
 until the list is read; remove after 0.28. Measurements:
 [J2 on a large library](performance-journeys.md#j2-on-a-large-library-opt-in).
+
+For linked sources, resolve category support before reading the first page.
+The worker receives the same effective selection as the full list. The
+renderer checks the connection, profile, source incarnation, inventory and
+selection revision before and after the read and while showing the page.
+If verification changes, discard the preview and wait for the full list.
 
 List as text (desktop): the whole list behind that page reaches the window
 as one JSON text instead of as row objects, which are copied row by row at

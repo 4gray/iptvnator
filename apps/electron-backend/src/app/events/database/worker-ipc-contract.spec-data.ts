@@ -431,13 +431,13 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
     },
     {
         operation: 'DB_GET_CONTENT_HEAD',
-        args: [playlistId, 'movie', 50],
-        payload: { playlistId, type: 'movie', limit: 50 },
+        args: [playlistId, 'movie', 50, categorySelection],
+        payload: { playlistId, type: 'movie', limit: 50, categorySelection },
     },
     {
         operation: 'DB_GET_CONTENT_HEAD',
-        args: [playlistId, 'movie', 50, categorySelection],
-        payload: { playlistId, type: 'movie', limit: 50, categorySelection },
+        args: [playlistId, 'movie', 50],
+        payload: { playlistId, type: 'movie', limit: 50 },
     },
     {
         operation: 'DB_GET_GLOBAL_RECENTLY_ADDED',
