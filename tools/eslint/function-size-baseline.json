@@ -951,18 +951,15 @@
     },
     "libs/tv/feature/src/app.tsx": {
         "complexity": {
-            "Function 'TvApp'": [25]
+            "Function 'TvApp'": [22]
         },
         "max-lines-per-function": {
-            "Function 'TvApp'": [223]
+            "Function 'TvApp'": [212]
         }
     },
     "libs/tv/feature/src/detail.tsx": {
         "complexity": {
-            "Function 'Detail'": [34]
-        },
-        "max-lines-per-function": {
-            "Function 'Detail'": [197]
+            "Function 'Detail'": [22]
         }
     },
     "libs/tv/feature/src/episode-rail.tsx": {
@@ -1034,12 +1031,12 @@
     },
     "libs/tv/feature/src/use-catalog.ts": {
         "max-lines-per-function": {
-            "Function 'useCatalog'": [183]
+            "Function 'useCatalog'": [181]
         }
     },
     "libs/tv/feature/src/use-favorites-sync.ts": {
         "max-lines-per-function": {
-            "Function 'useFavoritesSync'": [345]
+            "Function 'useFavoritesSync'": [301]
         }
     },
     "libs/tv/feature/src/use-grid-navigation.ts": {
@@ -1069,11 +1066,8 @@
         }
     },
     "libs/tv/feature/src/use-tv.ts": {
-        "complexity": {
-            "Async function 'play'": [25]
-        },
         "max-lines-per-function": {
-            "Function 'useTv'": [360]
+            "Function 'useTv'": [356]
         }
     },
     "libs/tv/feature/src/use-vod-sequence.ts": {
@@ -1093,7 +1087,7 @@
     },
     "libs/tv/ui/src/select.tsx": {
         "max-lines-per-function": {
-            "Function 'TvSelect'": [187]
+            "Function 'TvSelect'": [153]
         }
     },
     "libs/tv/ui/src/virtual-collection.tsx": {
@@ -1101,7 +1095,7 @@
             "Arrow function": [24, 21]
         },
         "max-lines-per-function": {
-            "Function 'VirtualCollection'": [282]
+            "Function 'VirtualCollection'": [272]
         }
     },
     "libs/tv/util/src/detail-metadata.ts": {

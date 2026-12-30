@@ -62,9 +62,11 @@ export function clearNativeSource(video: HTMLVideoElement) {
 export class LiveFormatSwitch {
     private variants: LivePlaybackVariant[] = [];
     private tried = false;
+    switching = false;
     reset(variants: LivePlaybackVariant[] = []) {
         this.variants = variants;
         this.tried = false;
+        this.switching = false;
     }
     choices(current?: string) {
         return this.variants.map(({ format, url }) => ({
@@ -73,16 +75,23 @@ export class LiveFormatSwitch {
         }));
     }
     select(format: LivePlaybackVariant['format'], current?: string) {
+        if (this.switching) return undefined;
         const variant = this.variants.find(
             (v) => v.format === format && v.url !== current
         );
-        if (variant) this.tried = true;
+        if (variant) {
+            this.tried = true;
+            this.switching = true;
+        }
         return variant;
     }
     alternative(current?: string) {
-        return !this.tried
+        return !this.tried && !this.switching
             ? this.variants.find((v) => v.url !== current)
             : undefined;
+    }
+    finish() {
+        this.switching = false;
     }
 }
 

@@ -18,27 +18,42 @@ export function useCategoryInventory(
 ) {
     const [rows, setRows] = useState<Category[]>([]);
     const [loading, setLoading] = useState(false);
+    const [loaded, setLoaded] = useState(false);
     const [error, setError] = useState('');
     const [revision, setRevision] = useState(0);
     useEffect(() => {
         setRows([]);
         setError('');
-        if (!enabled || !client?.catalogCategories) return;
+        setLoaded(false);
+        if (!enabled) return;
+        if (!client?.catalogCategories) {
+            setLoading(false);
+            setError('Source categories are unavailable.');
+            return;
+        }
         const controller = new AbortController();
         setLoading(true);
         void client
             .catalogCategories(kind, controller.signal)
             .then((categories) => {
-                if (!controller.signal.aborted)
-                    setRows(
-                        Array.from(
-                            new Map(
-                                categories
-                                    .filter((r) => m3u || !!r.id)
-                                    .map((r) => [r.id, r])
-                            ).values()
+                if (!controller.signal.aborted) {
+                    const unique = new Map<string, Category>();
+                    for (const row of categories) {
+                        if (!m3u && row.id === '') continue;
+                        if (
+                            typeof row.id !== 'string' ||
+                            typeof row.name !== 'string' ||
+                            (unique.has(row.id) &&
+                                unique.get(row.id)?.name !== row.name)
                         )
-                    );
+                            throw new Error('Ambiguous category inventory');
+                        unique.set(row.id, row);
+                    }
+                    if (!unique.size)
+                        throw new Error('Empty category inventory');
+                    setRows(Array.from(unique.values()));
+                    setLoaded(true);
+                }
             })
             .catch(() => {
                 if (!controller.signal.aborted)
@@ -49,7 +64,13 @@ export function useCategoryInventory(
             });
         return () => controller.abort();
     }, [client, kind, revision, m3u, enabled]);
-    return { rows, loading, error, reload: () => setRevision((n) => n + 1) };
+    return {
+        rows,
+        loading,
+        loaded,
+        error,
+        reload: () => setRevision((n) => n + 1),
+    };
 }
 
 export function useSelectionDraft(

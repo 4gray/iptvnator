@@ -928,6 +928,11 @@ household choices, including how to handle new categories. A named profile can
 override a choice or use Inherit to follow Default again. Choose categories
 opens a searchable checklist of up to 25 rows per page and refreshes the
 server selection. Only the expanded checklist requests a category inventory.
+Manage categories opens the same editor from the catalogue picker or the
+Live TV category list. It reloads the selection for the current section and
+requests the full source inventory, including categories hidden from browsing.
+An empty or invalid inventory leaves editing disabled until a successful
+refresh. Saving a new Live selection invalidates the remembered list of groups.
 
 The TV can apply an existing Stalker selection but cannot edit it. It verifies
 membership, item identity and counts across all provider pages of the selected
@@ -1025,6 +1030,10 @@ Stalker and M3U favorites use the shared typed references, while episodes and
 unlinked sources stay local. Favorites consent is independent from viewing
 progress and does not enable any activity or history request.
 
+The favorite button shows the pending choice immediately. Repeated presses
+for the same item in that source and profile cannot queue duplicate writes.
+If the write fails, the button returns to the saved state and offers a retry.
+
 The TV stores membership and its outbox together in its existing IndexedDB record.
 Current shared membership, including removals, projects over matching local rows;
 disabling restores the local view without deleting the archive. Imports preserve
@@ -1069,6 +1078,25 @@ trigger. Lists with more than twelve choices offer a text filter. Dialogs use
 `TvDialog` outside scrolling content so settings navigation cannot capture their
 keys. Long detail descriptions expose a full-text dialog whose scroll region
 accepts Up/Down; closing it restores the description action.
+
+Movies, Series and Search show seven covers across above 1400px, five at
+901–1400px and three at 900px or below. At the smallest width the filters
+wrap onto two rows. A blank global Search makes no catalogue request.
+Clearing it cancels pending work, hides the results and clears its category.
+Typing waits for 300 ms of inactivity. Clearing the local filter in Movies,
+Series or Live keeps the selected category.
+
+The guide waits 180 ms on the selected channel before fetching listings.
+It reuses up to 40 entries for one minute within the same connection.
+A failed refresh or a ten-second timeout removes expired listings and shows
+the unavailable state. An empty schedule and a pending request have separate
+messages. Guide availability never gates playback.
+
+One activation starts one playback request. On first opening the player,
+the video surface becomes visible before native playback starts. Next starts
+the replacement episode on the visible surface before the old episode's
+controls unmount. An unconfirmed VOD start times out after 25 seconds.
+Pressing Play again on an already playing video does not restart this timer.
 
 One `HTMLVideoElement` exists for preview and fullscreen. A native `play()` that
 rejects with `AbortError` may be interrupted by media startup: wait for
@@ -1767,14 +1795,16 @@ progress, red only for live. Styles use these tokens instead of literal sizes. W
 narrower than 1400px redefine the tokens to the earlier, denser scale.
 Virtualized channel rows keep a 9px spacing, which the list's step assumes.
 
-The main menu is a 120px icon rail (`--tv-rail`), and the page starts right
-after it. While focus is in the rail its labels and a scrim appear over the
+The page starts after the main menu's icon rail (`--tv-rail`). The rail uses
+64px at rest and 176px when open, 60px and 164px at widths up to 1400px,
+and 56px and 152px at widths up to 900px.
+While focus is in the rail its labels and a scrim appear over the
 page; with a pointer they appear only while the cursor is over the rail.
 Under remote focus the rail's box keeps its width: a label and its plate are
 drawn by the button's `::before` and never cover a control underneath. Under a
 pointer `MainRail` sets `.rail-open` and the box takes `--tv-rail-open`, so a
 whole row takes the click and the cursor can travel along a label. It opens
-when the cursor enters the 120px rail, lasts while the cursor is within the
+when the cursor enters the icon rail, lasts while the cursor is within the
 open rail, and closes when a section is chosen, which frees the page under
 the labels at once; it opens again from the icons. Nothing but opacity
 animates.

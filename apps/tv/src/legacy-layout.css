@@ -18,6 +18,23 @@
     .poster-grid > :nth-child(6n) {
         margin-right: 0;
     }
+    .catalogue-page .poster-grid {
+        grid-gap: 0;
+    }
+    .catalogue-page .poster-grid > * {
+        margin-bottom: 24px;
+    }
+    @media (min-width: 1401px) {
+        .catalogue-page .poster-grid > * {
+            width: calc((100% - 6 * var(--tv-card-gap)) / 7 - 1px);
+        }
+        .catalogue-page .poster-grid > :nth-child(6n) {
+            margin-right: var(--tv-card-gap);
+        }
+        .catalogue-page .poster-grid > :nth-child(7n) {
+            margin-right: 0;
+        }
+    }
     .station-grid > * {
         flex: 0 0 auto;
         width: calc((100% - 2 * var(--tv-space-3)) / 3 - 1px);

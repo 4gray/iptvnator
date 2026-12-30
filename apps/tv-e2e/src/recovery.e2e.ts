@@ -45,13 +45,14 @@ test('large catalog loads on scroll with bounded DOM and restores remote focus a
         '80'
     );
     expect(await page.locator('.poster-card').count()).toBeLessThanOrEqual(60);
-    const first = page.locator('.poster-card[data-virtual-index="62"]');
+    // At seven columns, indices 61 and 62 end the same row.
+    const first = page.locator('.poster-card[data-virtual-index="61"]');
     await first.focus();
     const key = await first.getAttribute('data-focus');
     await expect(first).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await expect(
-        page.locator('.poster-card[data-virtual-index="63"]')
+        page.locator('.poster-card[data-virtual-index="62"]')
     ).toBeFocused();
     const openedKey = await page
         .locator('.poster-card:focus')
@@ -108,7 +109,10 @@ test('latest search wins, missing artwork and empty catalogs remain usable', asy
     await expect(page.locator('.poster-card')).toHaveCount(0);
     await expect(page.locator('.empty')).toBeVisible();
     await fillTvField(search, '');
-    await expect(page.locator('.poster-card')).toHaveCount(40);
+    await expect(page.locator('.poster-card')).toHaveCount(0);
+    await expect(page.getByText('Enter a title to search.')).toBeVisible();
+    await fillTvField(search, 'star');
+    await expect(page.locator('.poster-card').first()).toBeVisible();
     await expect(page.locator('.poster-fallback').first()).toBeVisible();
 });
 test('confirmed VOD position survives reload and resumes on the same title', async ({
@@ -280,7 +284,7 @@ test('Back on Home cancels a pending source connection and offers a retry', asyn
         await page.getByRole('button', { name: 'Save and connect' }).click();
         await expect.poll(connection.requested).toBe(true);
         await expect(page.locator('.loading')).toContainText(
-            'Connecting to your source'
+            'Connecting to your source...'
         );
         await page.keyboard.press('Escape');
         await expect(page.getByRole('alert')).toContainText(

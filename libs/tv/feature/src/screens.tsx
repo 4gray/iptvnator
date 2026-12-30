@@ -1,4 +1,5 @@
 import { TvSearchField } from './tv-search-field';
+import { CategoryPicker } from './category-picker';
 import { RecentChannels } from './recent-channels';
 import type { HomeFeature } from './use-home-feature';
 import { storedMediaPoster } from '@iptvnator/tv/data-access';
@@ -13,7 +14,7 @@ import {
 } from '@iptvnator/tv/ui';
 import { mediaTitle, Media } from '@iptvnator/tv/util';
 import { TvModel } from './use-tv';
-import { ViewingCard } from './viewing-card';
+import { ViewingCard, type ViewingCardActions } from './viewing-card';
 import { useHomeFocus } from './use-home-focus';
 /** Home rails after Continue watching and Recent channels, in order. */
 export function homeRails(
@@ -71,11 +72,7 @@ export function Home({
 }: {
     tv: TvModel;
     feature: HomeFeature;
-    actions: {
-        open: (item: Media) => void;
-        play: (item: Media) => void;
-        leave: () => void;
-    };
+    actions: ViewingCardActions;
     detailsBusy: boolean;
     artwork: (item: Media) => string | undefined;
 }) {
@@ -248,23 +245,26 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
                         />
                     </label>
                 ) : null}
-                <label>
-                    <span class="filter-label">Category</span>
-                    <TvSelect
-                        label="Category"
-                        value={r.category}
-                        options={[
-                            { value: '', label: 'All categories' },
-                            ...tv.catalog.categories.map((c) => ({
-                                value: c.id,
-                                label: c.name,
-                            })),
-                        ]}
-                        onChange={(value) =>
-                            tv.setRoute({ ...r, category: value, page: 0 })
-                        }
-                    />
-                </label>
+                <CategoryPicker
+                    key={JSON.stringify([
+                        tv.data.activeId,
+                        tv.categorySelection.scope,
+                        r.kind,
+                    ])}
+                    selection={tv.categorySelection}
+                    client={tv.guideClient}
+                    m3u={
+                        tv.data.sources.find((s) => s.id === tv.data.activeId)
+                            ?.provider === 'm3u'
+                    }
+                    kind={r.kind}
+                    browse={{
+                        current: r.category,
+                        categories: tv.catalog.categories,
+                        choose: (value) =>
+                            tv.setRoute({ ...r, category: value, page: 0 }),
+                    }}
+                />
                 {r.kind === 'movie' || r.kind === 'series' ? (
                     <CatalogOrder tv={tv} kind={r.kind} />
                 ) : null}
@@ -273,6 +273,7 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
             <VirtualCollection
                 key={tv.catalogKey}
                 layout={r.kind === 'live' ? 'stations' : 'posters'}
+                widePosterColumns={7}
                 items={list}
                 more={tv.hasMore}
                 busy={tv.catalogBusy}
@@ -291,7 +292,9 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
             />
             {!tv.busy && !list.length ? (
                 <Empty>
-                    No titles in this category. Try another category or search.
+                    {r.view === 'search' && !r.query.trim()
+                        ? 'Enter a title to search.'
+                        : 'No titles in this category. Try another category or search.'}
                 </Empty>
             ) : null}
         </>

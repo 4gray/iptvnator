@@ -164,13 +164,14 @@ export function Favorites({
                         item={{
                             ...item,
                             poster:
+                                artwork(target(item)).poster ||
                                 storedMediaPoster(
                                     item,
                                     tv.data.sources.find(
                                         (s) => s.id === item.sourceId
                                     ),
                                     parents
-                                ) || artwork(target(item)).poster,
+                                ),
                         }}
                         open={() => actions.open(item)}
                         sourceName={

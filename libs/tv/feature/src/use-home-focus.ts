@@ -40,7 +40,13 @@ export function useHomeFocus(feature: {
             );
             if (!card) return;
             const section = card.closest<HTMLElement>('section');
-            if (section) root.scrollTop = section.offsetTop;
+            // An air-mouse hover must not move the card away from the pointer.
+            // The next click must activate the card that was actually aimed at.
+            if (
+                section &&
+                !document.documentElement.classList.contains('tv-pointer')
+            )
+                root.scrollTop = section.offsetTop;
             const id = cardId(card.dataset.focus ?? '');
             // The card already aimed at stays the title, even before the
             // hero has caught up: focus returning to it retires nothing.

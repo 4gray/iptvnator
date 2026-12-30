@@ -1,3 +1,4 @@
+import { ArtworkImage } from './artwork-image';
 import { Media } from '@iptvnator/tv/util';
 import { TvIcon } from './icon';
 /** A local vector remains visible when a channel has no logo or its URL fails. */
@@ -5,17 +6,7 @@ export function ChannelLogo({ src }: { src?: string }) {
     return (
         <span class="channel-logo" aria-hidden="true">
             <TvIcon name="live" />
-            {src ? (
-                <img
-                    key={src}
-                    src={src}
-                    alt=""
-                    loading="lazy"
-                    onError={(event) => {
-                        event.currentTarget.style.display = 'none';
-                    }}
-                />
-            ) : null}
+            {src ? <ArtworkImage key={src} src={src} /> : null}
         </span>
     );
 }

@@ -14,6 +14,7 @@ export { useFavoritesSync } from './use-favorites-sync';
 
 export { TvSearchField } from './tv-search-field';
 export { Live } from './live';
+export { useLiveBrowse } from './use-live-browse';
 export { LiveOverlay, useLiveOverlay } from './live-overlay';
 export {
     createCatalogueArtworkCache,
@@ -30,3 +31,5 @@ export {
     useCategorySelection,
     type TvCategorySelection,
 } from './use-category-selection';
+
+export { CategoryPicker } from './category-picker';
