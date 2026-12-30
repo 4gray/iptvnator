@@ -59,6 +59,8 @@ interface GridListItem {
     tv_archive_duration?: number | string | null;
     /** One line under the title, e.g. a new title's category and day. */
     caption?: string;
+    /** The whole of a shortened caption, shown on hover. */
+    captionHint?: string;
     [key: string]: unknown;
 }
 

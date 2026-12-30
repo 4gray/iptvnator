@@ -62,6 +62,37 @@ describe('MPV output errors', () => {
         );
     });
 
+    it.each(['stdout', 'stderr'] as const)(
+        'ignores status-like digits in ordinary %s output',
+        (channel) => {
+            const stream = fakeProcess()[channel];
+            stream.write('Playing: demo14032.ts\nPlaying: demo14042.ts\n');
+            stream.write('Playing: https://media.example.test/404.ts?id=403\n');
+            stream.write('Cache: 10.403s (404 KiB)\r');
+            stream.write('Playing: error-404.ts\n');
+            expect(mockSendPlayerErrorNotification).not.toHaveBeenCalled();
+            if (channel === 'stdout') {
+                expect(consoleError).not.toHaveBeenCalled();
+                expect(mockTrace).toHaveBeenCalledTimes(5);
+            }
+        }
+    );
+
+    it.each(['stdout', 'stderr'] as const)(
+        'reports HTTP responses on %s, including across pipe reads',
+        (channel) => {
+            const stream = fakeProcess()[channel];
+            stream.write('[ffmpeg] HTTP 40');
+            stream.write('3 Forbidden\r\nHTTP/1.1 404 Not Found\n');
+            stream.write('Server returned 403\n');
+            expect(mockSendPlayerErrorNotification.mock.calls).toEqual([
+                ['MPV', '[ffmpeg] HTTP 403 Forbidden'],
+                ['MPV', 'HTTP/1.1 404 Not Found'],
+                ['MPV', 'Server returned 403'],
+            ]);
+        }
+    );
+
     it('logs stderr and reports it when it names an error', () => {
         const { stderr } = fakeProcess();
 

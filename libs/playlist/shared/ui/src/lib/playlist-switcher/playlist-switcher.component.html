@@ -11,7 +11,11 @@
     [class.is-open]="isOpen()"
     (click)="toggle()"
 >
-    @if (activePlaylist(); as active) {
+    @if (libraryActive()) {
+        <span class="trigger-placeholder-tile" aria-hidden="true">
+            <mat-icon>video_library</mat-icon>
+        </span>
+    } @else if (activePlaylist(); as active) {
         <app-source-tile
             size="sm"
             [playlist]="active"
@@ -50,6 +54,7 @@
          not with the header on every launch. -->
     @defer (on immediate) {
         <app-playlist-switcher-panel
+            [libraryActive]="libraryActive()"
             [style.--playlist-switcher-max-height]="maxHeight()"
             (closeRequested)="close()"
             (playlistSelected)="playlistSelected.emit($event)"

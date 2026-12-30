@@ -56,7 +56,11 @@ Omit `pnpm nx migrate --run-migrations` when the first command reports that no
 migrations exist. Major Nx updates always use this manual workflow and the
 resulting PR runs the full CI pipeline.
 
-Nx 24.0.4 uses inferred Jest and ESLint tasks instead of the removed
+The Playwright plugin keeps `installBrowsers: false` as of Nx 24.2. CI installs
+Chromium explicitly. Inferring a root browser-install target would make Nx
+treat imports of the root manifest via `@package` as application imports.
+
+Nx 24.2.1 uses inferred Jest and ESLint tasks instead of the removed
 `@nx/jest:jest` and `@nx/eslint:lint` executors. The Jest plugin includes only
 the projects migrated from that executor; Angular ESM command targets retain
 their existing runner, environment and workspace-root configuration. Preserve
@@ -74,7 +78,7 @@ this toolchain migration.
 
 ## Angular 22 Toolchain Compatibility
 
-The workspace uses Angular 22.3.4, CLI/build 22.3.2, Nx 24.1.1 and TypeScript
+The workspace uses Angular 22.3.4, CLI/build 22.3.2, Nx 24.2.1 and TypeScript
 6.0. Framework and CLI patch numbers may differ. Keep framework packages aligned
 in both dependency sections and all official Nx packages on one exact version.
 When updating the [patched service worker](pwa-self-hosted.md#application-updates-and-offline-recovery),
@@ -105,7 +109,7 @@ Third-party packages need scoped compatibility bridges in
 
 - `nx-electron@22.0.0` still declares Nx 22 peers. Its existing package-layout
   patch also changes the removed `@nx/js/src/utils/buildable-libs-utils` import
-  to `@nx/js/internal`. Scoped peer allowances select Nx 24.0.4; revalidate them
+  to `@nx/js/internal`. Scoped peer allowances select Nx 24.2.1; revalidate them
   with the executor/package tests and real Electron builds on upgrades.
   A package extension supplies its undeclared runtime
   dependency `webpack-node-externals`. The packaging suite loads every executor

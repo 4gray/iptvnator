@@ -5,6 +5,7 @@ import {
     openSources,
     sourceRowByTitle,
 } from './sources-pwa.helpers';
+import { openAddSourceForm } from './add-source-form';
 
 test.use({ testIdAttribute: 'data-test-id' });
 const firstGuide = 'https://epg.example.test/first.xml';
@@ -88,6 +89,7 @@ for (const enabled of [true, false]) {
         });
         await page.goto('/workspace/sources');
         const dialog = await openImport(page);
+        await openAddSourceForm(dialog, 'url');
         const checkbox = dialog
             .getByTestId('m3u-import-epg')
             .getByRole('checkbox');
@@ -100,13 +102,9 @@ for (const enabled of [true, false]) {
             .getByRole('textbox', { name: 'Source title' })
             .fill('EPG URL');
         // Method switches retain the choice and do not inspect the remote playlist.
-        await dialog
-            .getByRole('radio', { name: 'Xtream credentials', exact: true })
-            .click();
+        await openAddSourceForm(dialog, 'xtream');
         await expect(checkbox).toHaveCount(0);
-        await dialog
-            .getByRole('radio', { name: 'M3U URL', exact: true })
-            .click();
+        await openAddSourceForm(dialog, 'url');
         await expect(checkbox).toBeChecked({ checked: enabled });
         expect(parseRequests).toBe(0);
         expect(providerRequests).toBe(0);
@@ -139,25 +137,26 @@ for (const enabled of [true, false]) {
         expect(parseRequests).toBe(2);
 
         const reopened = await openImport(page);
+        await openAddSourceForm(reopened, 'url');
         await expect(
             reopened.getByTestId('m3u-import-epg').getByRole('checkbox')
         ).toBeChecked();
     });
 }
 
-for (const method of ['M3U file', 'Raw m3u text']) {
-    test(`${method} retains detected EPG without enabling it when unchecked`, async ({
+for (const form of ['file', 'text'] as const) {
+    test(`M3U ${form} retains detected EPG without enabling it when unchecked`, async ({
         page,
     }) => {
         await interceptPwaProviderRequests(page);
         await page.goto('/workspace/sources');
         const dialog = await openImport(page);
-        await dialog.getByRole('radio', { name: method, exact: true }).click();
+        await openAddSourceForm(dialog, form);
         await dialog
             .getByTestId('m3u-import-epg')
             .getByRole('checkbox')
             .uncheck();
-        if (method === 'M3U file') {
+        if (form === 'file') {
             await dialog.locator('input[type=file]').setInputFiles({
                 name: 'epg-option.m3u',
                 mimeType: 'audio/x-mpegurl',
