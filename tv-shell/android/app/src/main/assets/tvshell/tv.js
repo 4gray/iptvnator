@@ -1656,7 +1656,18 @@
             native('toast', 'No stream to open');
             return false;
         }
-        native('openExternal', url, lastMediaTitle || document.title || '');
+        var title = lastMediaTitle || document.title || '';
+        // The web app publishes resume metadata for a resumable VOD/episode so a position-reporting
+        // player (VLC, MX Player, Just Player) can resume and report its final position back.
+        var resume = window.iptvnatorAndroidExternalPlayback;
+        if (resume && typeof resume.id === 'string' && resume.checkpoint
+            && typeof resume.checkpoint === 'object') {
+            var position = typeof resume.position === 'number' && resume.position > 0
+                ? Math.floor(resume.position * 1000) : 0;
+            native('openExternal', url, title, resume.id, { checkpoint: resume.checkpoint }, position);
+        } else {
+            native('openExternal', url, title);
+        }
         return true;
     };
 
