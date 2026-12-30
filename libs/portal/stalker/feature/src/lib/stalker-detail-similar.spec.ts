@@ -182,13 +182,10 @@ describe(StalkerDetailSimilar.name, () => {
             trailingYear: null,
         };
         service.openInOtherSource(other);
-        expect(navigate).toHaveBeenLastCalledWith([
-            '/workspace/xtreams',
-            'other-source',
-            'vod',
-            '7',
-            '70',
-        ]);
+        expect(navigate).toHaveBeenLastCalledWith(
+            ['/workspace/xtreams', 'other-source', 'vod', '7', '70'],
+            {}
+        );
 
         service.openInOtherSource({
             ...other,

@@ -1137,7 +1137,10 @@
                 "SPORTS_CHANNELS_HINT": "Channels are tied to the guide by their guide ID, so you can start watching from a game. Stalker channels are not matched yet.",
                 "STALKER_CATALOG_RUNTIME_HINT": "The copy is stored in the desktop app's database.",
                 "STALKER_SOURCE": "A Stalker source",
-                "STALKER_SOURCE_HINT": "Add a Stalker portal, then start the copy with the sync button in its header."
+                "STALKER_SOURCE_HINT": "Add a Stalker portal, then start the copy with the sync button in its header.",
+                "LIBRARY_RUNTIME_HINT": "The Library reads the catalogs saved by the desktop app.",
+                "LIBRARY_SOURCE": "Xtream or Stalker source",
+                "LIBRARY_SOURCE_HINT": "Add an Xtream source and let it load its movies and series. A Stalker source takes part once its catalog is saved locally (the lab for local Stalker catalogs). M3U sources are not part of the Library yet."
             },
             "SPORTS": "Sports",
             "SPORTS_DESCRIPTION": "Games found in your TV guide, grouped across channels: what is live, what is a replay and where you can watch it. Works from the guide alone, without a sports service.",
@@ -1148,7 +1151,10 @@
             "STALKER_CATALOG": "Local copy of Stalker catalogs",
             "STALKER_CATALOG_DESCRIPTION": "Adds a sync button to Stalker sources. It can save a source's movies and series on this device, slowly and one page at a time, so the portal is not overloaded. Once a copy is complete, movie and series lists and search are read from it.",
             "SHOW_DETAILS": "Show details",
-            "HIDE_DETAILS": "Hide details"
+            "HIDE_DETAILS": "Hide details",
+            "LIBRARY": "Library",
+            "LIBRARY_DESCRIPTION": "Movies and series of all your Xtream sources and of Stalker sources with a saved catalog as one catalog. One card per title, with filters by language, genre, year and quality, and the sources that hold it. Builds an index in the app database, which takes extra disk space.",
+            "OPEN_LIBRARY": "Open Library"
         },
         "EXPLORE": {
             "TITLE": "Explore",
@@ -3780,5 +3786,48 @@
         "LOAD_FAILED": "The channels could not be loaded",
         "LOAD_FAILED_HINT": "Check the connection and try again.",
         "SAVE_FAILED": "The change could not be saved"
+    },
+    "LIBRARY": {
+        "LEAD": "Movies and series of all your Xtream sources and of Stalker sources with a saved catalog, one card per title.",
+        "SUMMARY": "Titles: {{titles}} · Copies: {{copies}} · Sources: {{sources}}",
+        "UPDATING": "checking sources for changes",
+        "KIND": "Movies or series",
+        "MOVIES": "Movies",
+        "SERIES": "Series",
+        "SORT": {
+            "new": "Recently added",
+            "title": "Title A-Z",
+            "year": "Newest release",
+            "rating": "Top rated"
+        },
+        "SOURCES": "Sources: {{on}} of {{all}}",
+        "SOURCE_EXPIRED": "Account expired",
+        "REFRESH": "Check sources for changes",
+        "LANGUAGE": "Language",
+        "ALL_LANGUAGES": "All languages",
+        "MORE_LANGUAGES": "More",
+        "NOT_STATED": "Language not stated",
+        "YEAR": "Year",
+        "ANY_YEAR": "Any year",
+        "YEAR_FROM": "{{year}} and later",
+        "YEAR_UNTIL": "{{year}} and earlier",
+        "QUALITY": "Quality",
+        "ANY_QUALITY": "Any quality",
+        "CLEAR_FILTERS": "Clear filters",
+        "EMPTY": "Nothing matches",
+        "EMPTY_DESCRIPTION": "No title in the chosen sources fits these filters.",
+        "UNAVAILABLE": "The Library needs the desktop app",
+        "NO_SOURCES": "No source with a saved catalog yet",
+        "BUILDING": "Building your library",
+        "BUILDING_PROGRESS": "Sources read: {{done}} of {{all}} · Titles so far: {{items}}",
+        "BUILDING_HINT": "This happens once. Later visits only read sources that changed.",
+        "CARD_SOURCES": "{{count}} sources",
+        "COPIES_LEAD": "Several of your sources have this title. Pick the copy to open.",
+        "COPIES_CHECK_HINT": "Check whether each copy can be reached and in what quality",
+        "COPIES_CHECK_HINT_SERIES": "Check whether the first episode of each copy can be reached",
+        "COPIES_CHECKED": "Available: {{available}} of {{all}}",
+        "COPY_NOT_CHECKED": "Could not check",
+        "SUBTITLES": "Subtitles: {{language}}",
+        "SWITCHER_NOTE": "All sources together"
     }
 }

@@ -1,6 +1,6 @@
 import { InjectionToken, Signal } from '@angular/core';
 import { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
-import type { CatalogGenreFacet, CatalogGenreKey } from './catalog-genres';
+import type { CatalogGenreFacet, CatalogGenreKey } from '@iptvnator/shared/interfaces/catalog-genres';
 import type {
     PortalWatchState,
     PortalWatchStateFilter,

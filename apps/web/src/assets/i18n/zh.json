@@ -1137,7 +1137,10 @@
                 "SPORTS_CHANNELS_HINT": "频道通过节目单 ID 与节目单关联，因此可以直接从比赛开始观看。暂不匹配 Stalker 频道。",
                 "STALKER_CATALOG_RUNTIME_HINT": "副本保存在桌面应用的数据库中。",
                 "STALKER_SOURCE": "一个 Stalker 源",
-                "STALKER_SOURCE_HINT": "添加 Stalker 门户，然后用其标题栏中的同步按钮开始复制。"
+                "STALKER_SOURCE_HINT": "添加 Stalker 门户，然后用其标题栏中的同步按钮开始复制。",
+                "LIBRARY_RUNTIME_HINT": "媒体库读取桌面应用保存的目录。",
+                "LIBRARY_SOURCE": "Xtream 或 Stalker 源",
+                "LIBRARY_SOURCE_HINT": "添加一个 Xtream 源并让它加载电影和剧集。Stalker 源在其目录保存到本地后即可加入（Stalker 目录本地副本实验功能）。M3U 源暂不包含在媒体库中。"
             },
             "SPORTS": "体育",
             "SPORTS_DESCRIPTION": "从您的节目单中找到的比赛，跨频道汇总：哪些是直播，哪些是重播，以及在哪里可以观看。仅依靠节目单工作，不需要体育数据服务。",
@@ -1148,7 +1151,10 @@
             "STALKER_CATALOG": "Stalker 目录本地副本",
             "STALKER_CATALOG_DESCRIPTION": "为 Stalker 源添加同步按钮。它可以把源的电影和剧集保存到此设备，缓慢地逐页进行，以免门户过载。副本完成后，电影和剧集列表以及搜索将从副本读取。",
             "SHOW_DETAILS": "显示详情",
-            "HIDE_DETAILS": "隐藏详情"
+            "HIDE_DETAILS": "隐藏详情",
+            "LIBRARY": "媒体库",
+            "LIBRARY_DESCRIPTION": "将所有 Xtream 源和已保存目录的 Stalker 源的电影和剧集合并为一个目录。每个标题一张卡片，可按语言、类型、年份和画质筛选，并显示拥有该标题的源。会在应用数据库中建立索引，占用额外磁盘空间。",
+            "OPEN_LIBRARY": "打开媒体库"
         },
         "EXPLORE": {
             "TITLE": "探索",
@@ -3780,5 +3786,48 @@
         "LOAD_FAILED": "无法加载频道",
         "LOAD_FAILED_HINT": "请检查连接后重试。",
         "SAVE_FAILED": "无法保存更改"
+    },
+    "LIBRARY": {
+        "LEAD": "所有 Xtream 源和已保存目录的 Stalker 源的电影和剧集，每个标题一张卡片。",
+        "SUMMARY": "标题：{{titles}} · 副本：{{copies}} · 源：{{sources}}",
+        "UPDATING": "正在检查源的更改",
+        "KIND": "电影或剧集",
+        "MOVIES": "电影",
+        "SERIES": "剧集",
+        "SORT": {
+            "new": "最近添加",
+            "title": "标题 A-Z",
+            "year": "最新上映",
+            "rating": "评分最高"
+        },
+        "SOURCES": "源：{{on}} / {{all}}",
+        "SOURCE_EXPIRED": "账户已过期",
+        "REFRESH": "检查源的更改",
+        "LANGUAGE": "语言",
+        "ALL_LANGUAGES": "所有语言",
+        "MORE_LANGUAGES": "更多",
+        "NOT_STATED": "未注明语言",
+        "YEAR": "年份",
+        "ANY_YEAR": "任意年份",
+        "YEAR_FROM": "{{year}} 年及以后",
+        "YEAR_UNTIL": "{{year}} 年及以前",
+        "QUALITY": "画质",
+        "ANY_QUALITY": "任意画质",
+        "CLEAR_FILTERS": "清除筛选",
+        "EMPTY": "没有匹配项",
+        "EMPTY_DESCRIPTION": "所选源中没有符合这些筛选条件的标题。",
+        "UNAVAILABLE": "媒体库需要桌面应用",
+        "NO_SOURCES": "还没有已保存目录的源",
+        "BUILDING": "正在建立媒体库",
+        "BUILDING_PROGRESS": "已读取的源：{{done}} / {{all}} · 目前标题数：{{items}}",
+        "BUILDING_HINT": "只需进行一次。之后只读取有变化的源。",
+        "CARD_SOURCES": "{{count}} 个源",
+        "COPIES_LEAD": "多个源都有这个标题。请选择要打开的副本。",
+        "COPIES_CHECK_HINT": "检查每个版本是否可用及其画质",
+        "COPIES_CHECK_HINT_SERIES": "检查每个版本的第一集是否可用",
+        "COPIES_CHECKED": "可用：{{available}} / {{all}}",
+        "COPY_NOT_CHECKED": "无法检查",
+        "SUBTITLES": "字幕：{{language}}",
+        "SWITCHER_NOTE": "所有源合在一起"
     }
 }

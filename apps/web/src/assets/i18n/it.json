@@ -1137,7 +1137,10 @@
                 "SPORTS_CHANNELS_HINT": "I canali vengono collegati alla guida tramite il loro ID, così puoi avviare la visione da una partita. I canali Stalker non vengono ancora collegati.",
                 "STALKER_CATALOG_RUNTIME_HINT": "La copia è salvata nel database dell'app desktop.",
                 "STALKER_SOURCE": "Una sorgente Stalker",
-                "STALKER_SOURCE_HINT": "Aggiungi un portale Stalker, poi avvia la copia con il pulsante di sincronizzazione nella sua intestazione."
+                "STALKER_SOURCE_HINT": "Aggiungi un portale Stalker, poi avvia la copia con il pulsante di sincronizzazione nella sua intestazione.",
+                "LIBRARY_RUNTIME_HINT": "La Libreria legge i cataloghi salvati dall'app desktop.",
+                "LIBRARY_SOURCE": "Sorgente Xtream o Stalker",
+                "LIBRARY_SOURCE_HINT": "Aggiungi una sorgente Xtream e lascia che carichi film e serie. Una sorgente Stalker partecipa quando il suo catalogo è salvato in locale (l'esperimento dei cataloghi Stalker locali). Le sorgenti M3U non fanno ancora parte della Libreria."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Le partite trovate nella tua guida TV, raggruppate per canali: cosa è in diretta, cosa è una replica e dove puoi guardarlo. Funziona con la sola guida, senza un servizio sportivo.",
@@ -1148,7 +1151,10 @@
             "STALKER_CATALOG": "Copia locale dei cataloghi Stalker",
             "STALKER_CATALOG_DESCRIPTION": "Aggiunge un pulsante di sincronizzazione alle sorgenti Stalker. Consente di salvare film e serie di una sorgente su questo dispositivo, lentamente e una pagina alla volta, per non sovraccaricare il portale. Quando una copia è completa, gli elenchi di film e serie e la ricerca vengono letti da essa.",
             "SHOW_DETAILS": "Mostra dettagli",
-            "HIDE_DETAILS": "Nascondi dettagli"
+            "HIDE_DETAILS": "Nascondi dettagli",
+            "LIBRARY": "Libreria",
+            "LIBRARY_DESCRIPTION": "I film e le serie di tutte le tue sorgenti Xtream e delle sorgenti Stalker con catalogo salvato in un unico catalogo. Una scheda per titolo, con filtri per lingua, genere, anno e qualità, e le sorgenti che lo contengono. Crea un indice nel database dell'app, che occupa spazio su disco.",
+            "OPEN_LIBRARY": "Apri Libreria"
         },
         "EXPLORE": {
             "TITLE": "Esplora",
@@ -3780,5 +3786,48 @@
         "LOAD_FAILED": "Impossibile caricare i canali",
         "LOAD_FAILED_HINT": "Controlla la connessione e riprova.",
         "SAVE_FAILED": "Impossibile salvare la modifica"
+    },
+    "LIBRARY": {
+        "LEAD": "I film e le serie di tutte le tue sorgenti Xtream e delle sorgenti Stalker con catalogo salvato, una scheda per titolo.",
+        "SUMMARY": "Titoli: {{titles}} · Copie: {{copies}} · Sorgenti: {{sources}}",
+        "UPDATING": "controllo delle modifiche nelle sorgenti",
+        "KIND": "Film o serie",
+        "MOVIES": "Film",
+        "SERIES": "Serie TV",
+        "SORT": {
+            "new": "Aggiunti di recente",
+            "title": "Titolo A-Z",
+            "year": "Uscite più recenti",
+            "rating": "Più votati"
+        },
+        "SOURCES": "Sorgenti: {{on}} di {{all}}",
+        "SOURCE_EXPIRED": "Account scaduto",
+        "REFRESH": "Controlla le modifiche nelle sorgenti",
+        "LANGUAGE": "Lingua",
+        "ALL_LANGUAGES": "Tutte le lingue",
+        "MORE_LANGUAGES": "Altro",
+        "NOT_STATED": "Lingua non indicata",
+        "YEAR": "Anno",
+        "ANY_YEAR": "Qualsiasi anno",
+        "YEAR_FROM": "{{year}} e successivi",
+        "YEAR_UNTIL": "{{year}} e precedenti",
+        "QUALITY": "Qualità",
+        "ANY_QUALITY": "Qualsiasi qualità",
+        "CLEAR_FILTERS": "Cancella filtri",
+        "EMPTY": "Nessun risultato",
+        "EMPTY_DESCRIPTION": "Nessun titolo nelle sorgenti scelte corrisponde a questi filtri.",
+        "UNAVAILABLE": "La Libreria richiede l'app desktop",
+        "NO_SOURCES": "Ancora nessuna sorgente con catalogo salvato",
+        "BUILDING": "Creazione della tua libreria",
+        "BUILDING_PROGRESS": "Sorgenti lette: {{done}} di {{all}} · Titoli finora: {{items}}",
+        "BUILDING_HINT": "Succede una volta sola. In seguito vengono lette solo le sorgenti modificate.",
+        "CARD_SOURCES": "{{count}} sorgenti",
+        "COPIES_LEAD": "Più sorgenti hanno questo titolo. Scegli la copia da aprire.",
+        "COPIES_CHECK_HINT": "Verifica se ogni copia è raggiungibile e con quale qualità",
+        "COPIES_CHECK_HINT_SERIES": "Verifica se il primo episodio di ogni copia è raggiungibile",
+        "COPIES_CHECKED": "Disponibili: {{available}} su {{all}}",
+        "COPY_NOT_CHECKED": "Verifica non riuscita",
+        "SUBTITLES": "Sottotitoli: {{language}}",
+        "SWITCHER_NOTE": "Tutte le sorgenti insieme"
     }
 }

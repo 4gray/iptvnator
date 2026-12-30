@@ -3,12 +3,15 @@ import type {
     PortalRailSection,
 } from '@iptvnator/portal/shared/util';
 
+import { isLibraryOrigin } from '@iptvnator/shared/interfaces';
+
 export type WorkspaceShellPageKind =
     | 'dashboard'
     | 'downloads'
     | 'global-favorites'
     | 'global-recent'
     | 'global-search'
+    | 'library'
     | 'portal'
     | 'settings'
     | 'sources'
@@ -39,6 +42,8 @@ export interface WorkspaceShellRoute {
     searchMode: WorkspaceShellSearchMode;
     usesQuerySearch: boolean;
     contextPanel: WorkspaceShellContextPanel;
+    /** A movie or series opened from the Library page. */
+    isLibraryDetail?: boolean;
 }
 
 const PORTAL_PROVIDERS: readonly PortalProvider[] = [
@@ -98,6 +103,7 @@ const PAGE_KINDS: ReadonlyMap<string, WorkspaceShellPageKind> = new Map([
     ['search', 'global-search'],
     ['downloads', 'downloads'],
     ['sports', 'sports'],
+    ['library', 'library'],
 ]);
 
 function normalizePath(url: string): {
@@ -203,6 +209,7 @@ function resolveRouteSearchMode(
         kind === 'settings' ||
         kind === 'downloads' ||
         kind === 'sports' ||
+        kind === 'library' ||
         kind === 'global-favorites' ||
         kind === 'global-recent'
     ) {
@@ -273,6 +280,37 @@ function isFocusedWorkspacePage(
         : segments.length === 3;
 }
 
+function isDownloadDetailRoute(
+    provider: PortalProvider,
+    section: PortalRailSection | null,
+    segments: readonly string[]
+): boolean {
+    return (
+        (provider === 'xtreams' || provider === 'stalker') &&
+        section === 'downloads' &&
+        segments.length === 5 &&
+        Boolean(segments[4])
+    );
+}
+
+/**
+ * /workspace/xtreams/:id/(vod|series)/:categoryId/:itemId opened from the
+ * Library. A Stalker detail opens over its category list: `?item=` names it.
+ */
+function isLibraryDetailRoute(
+    provider: PortalProvider,
+    section: PortalRailSection | null,
+    segments: readonly string[],
+    queryParams: URLSearchParams
+): boolean {
+    if (section !== 'vod' && section !== 'series') return false;
+    const isDetail =
+        provider === 'xtreams'
+            ? segments.length === 6
+            : provider === 'stalker' && !!queryParams.get('item');
+    return isDetail && isLibraryOrigin(queryParams.get('from'));
+}
+
 export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
     const { segments, queryParams } = normalizePath(url);
 
@@ -297,11 +335,18 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
             playlistId: segments[2],
         };
         const section = asPortalRailSection(sectionSegment);
-        const isFocusedDownloadDetail =
-            (provider === 'xtreams' || provider === 'stalker') &&
-            section === 'downloads' &&
-            segments.length === 5 &&
-            Boolean(segments[4]);
+        const isFocusedDownloadDetail = isDownloadDetailRoute(
+            provider,
+            section,
+            segments
+        );
+        const isLibraryDetail = isLibraryDetailRoute(
+            provider,
+            section,
+            segments,
+            queryParams
+        );
+        const isFocusedDetail = isFocusedDownloadDetail || isLibraryDetail;
 
         return {
             kind: 'portal',
@@ -311,15 +356,16 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
                 section === 'favorites' &&
                 (provider === 'xtreams' || provider === 'stalker') &&
                 queryParams.get('scope') === 'all',
-            searchMode: isFocusedDownloadDetail
+            searchMode: isFocusedDetail
                 ? 'none'
                 : resolveRouteSearchMode('portal', context, section),
-            usesQuerySearch: isFocusedDownloadDetail
+            usesQuerySearch: isFocusedDetail
                 ? false
                 : usesWorkspaceRouteQuerySearch(context, section),
-            contextPanel: isFocusedDownloadDetail
+            contextPanel: isFocusedDetail
                 ? 'none'
                 : resolveContextPanel('portal', context, section),
+            ...(isLibraryDetail ? { isLibraryDetail } : {}),
         };
     }
 
