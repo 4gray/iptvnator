@@ -405,9 +405,13 @@ describe('ElectronXtreamDataSource (DB-first strategy)', () => {
                 playlistId,
                 remoteStreams,
                 'live',
-                onProgress,
+                expect.any(Function),
                 options
             );
+            const guardedProgress =
+                harness.dbService.saveXtreamContent.mock.calls[0][3];
+            guardedProgress(1);
+            expect(onProgress).toHaveBeenCalledWith(1);
             expect(result).toEqual([dbContentItem]);
         });
 

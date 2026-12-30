@@ -36,3 +36,19 @@
         margin: 0;
     }
 }
+
+/* The main page has a compact left gutter. Do not add a second 48px
+ * gutter at narrow widths or put the shelf's scroll region under the rail.
+ * Pointer scroll arrows may overlay the shelf only when scrolling is possible. */
+main .horizontal-rail {
+    margin-left: calc(-1 * var(--tv-content-left));
+    padding-left: var(--tv-content-left);
+}
+
+main .horizontal-rail .rail-arrow-left {
+    z-index: 2;
+}
+main .horizontal-rail .rail-arrow-left:disabled {
+    opacity: 0;
+    pointer-events: none;
+}

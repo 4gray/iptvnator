@@ -563,11 +563,6 @@
             "Async method 'applyRouteContext'": [27]
         }
     },
-    "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts": {
-        "complexity": {
-            "Async method 'loadContent'": [31]
-        }
-    },
     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-identity.ts": {
         "complexity": {
             "Function 'findCollectionItems'": [37]
@@ -941,7 +936,7 @@
     },
     "libs/tv/data-access/src/tmdb.ts": {
         "complexity": {
-            "Async arrow function": [33]
+            "Async arrow function": [26]
         }
     },
     "libs/tv/data-access/src/transport.ts": {
@@ -959,7 +954,7 @@
     },
     "libs/tv/feature/src/detail.tsx": {
         "complexity": {
-            "Function 'Detail'": [22]
+            "Function 'Detail'": [21]
         }
     },
     "libs/tv/feature/src/episode-rail.tsx": {
@@ -1067,7 +1062,7 @@
     },
     "libs/tv/feature/src/use-tv.ts": {
         "max-lines-per-function": {
-            "Function 'useTv'": [356]
+            "Function 'useTv'": [351]
         }
     },
     "libs/tv/feature/src/use-vod-sequence.ts": {
@@ -1082,7 +1077,7 @@
     },
     "libs/tv/ui/src/hero.tsx": {
         "complexity": {
-            "Function 'Hero'": [28]
+            "Function 'Hero'": [26]
         }
     },
     "libs/tv/ui/src/select.tsx": {

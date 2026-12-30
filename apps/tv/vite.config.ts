@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import preact from '@preact/preset-vite';
 import { resolve } from 'node:path';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tvBuildInfo } from './build-info';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -11,6 +11,15 @@ const { transformSync: babelTransform } = require('@babel/core') as {
 const unicodePropertyRegex = require('@babel/plugin-transform-unicode-property-regex');
 const workspace = process.cwd();
 const buildInfo = tvBuildInfo(workspace);
+function localMpegTsEngine() {
+    // Chromium 53 has no globalThis. self exists in a window or worker.
+    return readFileSync(require.resolve('mpegts.js'), 'utf8')
+        .replace(
+            /if\("object"==typeof globalThis\)return globalThis;/g,
+            'if("object"==typeof self)return self;'
+        )
+        .replace(/\r?\n\/\/# sourceMappingURL=[^\r\n]+/, '');
+}
 const paths = JSON.parse(readFileSync('tsconfig.base.json', 'utf8'))
     .compilerOptions.paths as Record<string, string[]>;
 export default defineConfig({
@@ -24,6 +33,38 @@ export default defineConfig({
     },
     plugins: [
         preact({ devToolsEnabled: false }),
+        {
+            name: 'tv-dev-mpegts-engine',
+            configureServer(server) {
+                server.middlewares.use(
+                    '/engines/mpegts.js',
+                    (_request, response) => {
+                        response.setHeader('Content-Type', 'text/javascript');
+                        response.end(localMpegTsEngine());
+                    }
+                );
+            },
+        },
+        {
+            name: 'tv-local-mpegts-engine',
+            apply: 'build',
+            closeBundle() {
+                const output = resolve(workspace, 'dist/apps/tv/engines');
+                mkdirSync(output, { recursive: true });
+                writeFileSync(
+                    resolve(output, 'mpegts.js'),
+                    localMpegTsEngine()
+                );
+                copyFileSync(
+                    require.resolve('mpegts.js/LICENSE'),
+                    resolve(output, 'LICENSE')
+                );
+                copyFileSync(
+                    require.resolve('mpegts.js/dist/mpegts.js.LICENSE.txt'),
+                    resolve(output, 'mpegts.js.LICENSE.txt')
+                );
+            },
+        },
         {
             name: 'tv-legacy-unicode-regex',
             apply: 'build',

@@ -53,7 +53,8 @@ type ArtworkKind = 'movie' | 'series' | 'live';
 type PublishArtwork = (
     posters: Map<string, string>,
     checked: Media[],
-    retrySoon?: boolean
+    retrySoon?: boolean,
+    description?: { item: Media; text: string }
 ) => void;
 type ArtworkRead = {
     library: ServerCatalogueLibrary;
@@ -258,7 +259,7 @@ async function exactBatch(
         if (!enabled(read.signal)) return false;
         read.budget--;
         read.attempted.add(item.id);
-        const poster = await exactPoster(
+        const exact = await exactPoster(
             read.library,
             read.source,
             item,
@@ -266,11 +267,14 @@ async function exactBatch(
             read.signal
         );
         if (!(await current(read))) return false;
+        const poster = exact?.poster;
         read.publish(
             poster && read.rejected(item) !== poster
                 ? new Map([[item.id, poster]])
                 : new Map(),
-            [item]
+            [item],
+            undefined,
+            exact?.description ? { item, text: exact.description } : undefined
         );
         return true;
     };
@@ -346,32 +350,9 @@ async function exactPoster(
             item.providerId,
             etag,
             abort.signal
-        )) as {
-            stream_id?: unknown;
-            movie_data?: { stream_id?: unknown };
-            series_id?: unknown;
-            info?: {
-                series_id?: unknown;
-                cover?: unknown;
-                movie_image?: unknown;
-            };
-        };
-        // Older providers omit the ID. Never reuse a cover for a different title.
-        const ids =
-            item.kind === 'series'
-                ? [payload?.series_id, payload?.info?.series_id]
-                : [payload?.stream_id, payload?.movie_data?.stream_id];
-        if (
-            ids.some(
-                (id) => id != null && id !== '' && text(id) !== item.providerId
-            )
-        )
-            return undefined;
+        )) as ExactPayload;
         if (!abort.signal.aborted && enabled(signal))
-            return safeCataloguePoster(
-                payload?.info?.movie_image ?? payload?.info?.cover,
-                source
-            );
+            return exactArtwork(payload, item, source);
     } catch {
         // Unknown art stays a placeholder until another authorized warm lookup.
     } finally {
@@ -379,4 +360,46 @@ async function exactPoster(
         signal.removeEventListener('abort', cancel);
     }
     return undefined;
+}
+
+type ExactPayload = {
+    stream_id?: unknown;
+    movie_data?: { stream_id?: unknown };
+    series_id?: unknown;
+    info?: {
+        series_id?: unknown;
+        cover?: unknown;
+        movie_image?: unknown;
+        plot?: unknown;
+        description?: unknown;
+    };
+};
+
+function exactArtwork(payload: ExactPayload, item: Media, source: Source) {
+    // Older providers omit the ID. Never reuse a cover for a different title.
+    const ids =
+        item.kind === 'series'
+            ? [payload?.series_id, payload?.info?.series_id]
+            : [payload?.stream_id, payload?.movie_data?.stream_id];
+    if (
+        ids.some(
+            (id) => id != null && id !== '' && text(id) !== item.providerId
+        )
+    )
+        return undefined;
+    return {
+        poster: safeCataloguePoster(
+            payload?.info?.movie_image ?? payload?.info?.cover,
+            source
+        ),
+        description:
+            item.kind === 'movie'
+                ? (
+                      text(payload?.info?.plot) ||
+                      text(payload?.info?.description)
+                  )
+                      .trim()
+                      .slice(0, 2048)
+                : undefined,
+    };
 }

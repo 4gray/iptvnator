@@ -95,13 +95,15 @@ export class LiveFormatSwitch {
     }
 }
 
-export function nativeSourcePlaying(video: HTMLVideoElement) {
+export function nativeSourceMatches(video: HTMLVideoElement) {
     const source = video.getAttribute('src')
         ? video.src
         : video.querySelector('source')?.src;
+    return !!source && video.currentSrc === source;
+}
+export function nativeSourcePlaying(video: HTMLVideoElement) {
     return (
-        !!source &&
-        video.currentSrc === source &&
+        nativeSourceMatches(video) &&
         video.readyState >= 2 &&
         !video.paused &&
         !video.ended
@@ -125,4 +127,9 @@ export function nativeSeekable(video: HTMLVideoElement, target: number) {
         Number.isFinite(video.duration) &&
         video.duration > 0
     );
+}
+export function nativeStartupFailure(reason: string, resuming: boolean) {
+    return resuming
+        ? 'Playback could not resume.'
+        : `Playback did not start (${reason}). Press Play to retry. This stream may need unsupported media headers or codecs.`;
 }

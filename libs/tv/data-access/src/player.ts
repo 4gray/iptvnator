@@ -3,10 +3,11 @@ import { Media, Playback, Progress } from '@iptvnator/tv/util';
 import { tvLog } from './tv-log';
 import { NativeLiveStallWatch } from './native-live-stall';
 import { NativePositionRestore } from './native-position-restore';
+import { NativeSourceSession } from './native-source-session';
+import { NativeVodStart } from './native-player-attempt';
+import { NativeResumeAudio } from './native-media-tracks';
 import {
     mediaType,
-    setNativeSource,
-    clearNativeSource,
     LiveFormatSwitch,
     nativeSourcePlaying,
 } from './native-player-source';
@@ -56,15 +57,15 @@ export class NativePlayer extends NativePlayerTransport {
     private readonly positionRestore: NativePositionRestore;
     protected generation = 0;
     protected formats = new LiveFormatSwitch();
+    protected sourceSession: NativeSourceSession;
     protected stall = new NativeLiveStallWatch();
-    protected vodStart?: {
-        timer: ReturnType<typeof setTimeout>;
-        release: () => void;
-    };
+    protected vodStart = new NativeVodStart();
+    private resumeAudio = new NativeResumeAudio();
+    private confirmedPlayIntent?: number;
 
     protected playIntent = 0;
     protected activePlayIntent?: number;
-    protected handlers: Record<string, () => void>;
+    private handlers: Record<string, () => void>;
     constructor(
         readonly video: HTMLVideoElement,
         private save: (progress: Progress) => Promise<void>,
@@ -91,7 +92,8 @@ export class NativePlayer extends NativePlayerTransport {
                     'Could not restore the saved position. It is preserved. Retry playback or choose a position on the timeline.'
                 );
                 this.changed();
-            }
+            },
+            () => this.resumeAudio.arm(video)
         );
         this.handlers = {
             playing: () => {
@@ -101,8 +103,11 @@ export class NativePlayer extends NativePlayerTransport {
                     !nativeSourcePlaying(this.video)
                 )
                     return;
-                this.endVodStart();
+                this.vodStart.end();
                 this.confirmed = true;
+                this.confirmedPlayIntent = this.activePlayIntent;
+                if (this.item.kind !== 'live')
+                    this.resumeAudio.remember(this.video);
                 if (this.opened) {
                     tvLog().info(
                         'player',
@@ -112,6 +117,7 @@ export class NativePlayer extends NativePlayerTransport {
                 }
                 this.onPlaying(this.item);
                 this.positionRestore.tryRestore(true);
+                this.recoverResumeAudio();
                 this.persist();
                 this.changed();
             },
@@ -121,6 +127,7 @@ export class NativePlayer extends NativePlayerTransport {
             progress: () => this.positionRestore.tryRestore(),
             seeked: () => {
                 this.positionRestore.tryRestore(true);
+                this.recoverResumeAudio();
                 this.persist();
                 this.changed();
             },
@@ -140,6 +147,11 @@ export class NativePlayer extends NativePlayerTransport {
                 if (!this.item || this.activePlayIntent === undefined) return;
                 const media = this.video.error;
                 if (
+                    (media?.code === 3 || media?.code === 4) &&
+                    this.retryTsPipeline()
+                )
+                    return;
+                if (
                     ((!media && !this.confirmed) ||
                         media?.code === 3 ||
                         media?.code === 4) &&
@@ -158,9 +170,21 @@ export class NativePlayer extends NativePlayerTransport {
             },
             timeupdate: () => {
                 this.positionRestore.tryRestore(true);
+                this.recoverResumeAudio();
                 this.changed();
             },
         };
+        this.sourceSession = new NativeSourceSession(video, {
+            nativeError: this.handlers.error,
+            retryAlternative: () => this.retryLiveFormat(),
+            failure: (message) => {
+                this.cancelPendingStart();
+                this.formats.finish();
+                this.confirmed = false;
+                this.failure(message);
+            },
+            changed: () => this.changed(),
+        });
         Object.keys(this.handlers).forEach((name) =>
             video.addEventListener(name, this.handlers[name])
         );
@@ -197,9 +221,16 @@ export class NativePlayer extends NativePlayerTransport {
         if (item.kind !== 'live' && Number.isFinite(resume) && resume > 0)
             this.positionRestore.start(resume);
         this.confirmed = false;
-        setNativeSource(this.video, playback.url, this.handlers.error);
-        this.video.load();
-        await this.requestNativePlay(generation, false);
+        const intent = this.playIntent;
+        const loaded = this.sourceSession.load(
+            playback.url,
+            item.kind === 'live'
+        );
+        if (
+            (typeof loaded === 'boolean' ? loaded : await loaded) &&
+            intent === this.playIntent
+        )
+            await this.requestNativePlay(generation, false);
         this.changed();
     }
 
@@ -233,6 +264,24 @@ export class NativePlayer extends NativePlayerTransport {
             (message, retry, p) => this.saveFailure(message, retry, p)
         );
     }
+    rememberAudioChoice() {
+        if (this.item && this.item.kind !== 'live')
+            this.resumeAudio.remember(this.video, true);
+    }
+    private recoverResumeAudio() {
+        // Checkpoint confirmation survives a pause. Audio recovery must wait
+        // for the new playing event, even if a queued timeupdate arrives first.
+        if (
+            this.activePlayIntent !== undefined &&
+            this.confirmedPlayIntent === this.activePlayIntent &&
+            this.item?.kind !== 'live' &&
+            this.resumeAudio.settle(this.video, !!this.positionRestore.pending)
+        )
+            tvLog().info(
+                'player',
+                'Restored the previously selected native audio track after resume.'
+            );
+    }
     stop() {
         this.persist();
         this.positionRestore.cancel();
@@ -242,24 +291,36 @@ export class NativePlayer extends NativePlayerTransport {
         this.confirmed = false;
         this.generation++;
         this.pause();
-        clearNativeSource(this.video);
+        this.resumeAudio.reset();
+        this.sourceSession.clear();
         this.video.load();
     }
     resume() {
         // A running video need not emit a second playing event for MediaPlay.
         if (this.hasConfirmedPlayback) return;
+        if (
+            this.sourceSession.resumePending(() => {
+                void this.requestNativePlay(this.generation, true);
+            })
+        )
+            return;
+        if (this.item && this.item.kind !== 'live')
+            this.resumeAudio.arm(this.video);
         if (this.positionRestore.pending?.failed)
             this.positionRestore.start(this.positionRestore.pending.target);
         void this.requestNativePlay(this.generation, true);
     }
     /** Retire pending native play attempts without stopping the current stream. */
     cancelPendingStart() {
+        this.resumeAudio.cancel();
         this.playIntent++;
         this.activePlayIntent = undefined;
-        this.endVodStart();
-        this.stall.cancel();
+        this.sourceSession.cancelPendingAttach();
+        this.cancelStallWatch();
     }
     pause() {
+        if (this.item && this.item.kind !== 'live')
+            this.resumeAudio.remember(this.video);
         this.cancelPendingStart();
         this.formats.finish();
         this.video.pause();

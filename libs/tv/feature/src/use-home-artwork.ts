@@ -63,6 +63,7 @@ export function useHomeArtwork(
                 )
             ),
         {
+            description: (item: Media) => resolve.description(target(item)),
             failed: (item: Media, url: string) =>
                 resolve.failed(target(item), url),
         }
@@ -88,12 +89,18 @@ export function useArtworkPresentation(tv: TvModel, feature: HomeFeature) {
             : r.view === 'home'
               ? feature.item
               : undefined,
-        tv.data.tmdb
+        tv.data.tmdb,
+        tv.viewSignal,
+        tv.ready,
+        tv.optimizeDescriptions
     );
     const featured =
         cinematic && metadata.item
             ? {
                   ...metadata.item,
+                  description:
+                      metadata.item.description ||
+                      homeArtwork.description(metadata.item),
                   poster:
                       metadata.item.metadata && metadata.item.poster
                           ? metadata.item.poster
@@ -101,11 +108,12 @@ export function useArtworkPresentation(tv: TvModel, feature: HomeFeature) {
                             metadata.item.poster),
               }
             : metadata.item;
-    // Lookup-only artwork belongs to the presentation. Actions can persist
+    // Recovered artwork and text belong to the presentation. Actions can persist
     // their media in local favorites, history and playback checkpoints.
     const display = {
         ...tv,
         detailPoster: featured?.poster,
+        featuredDescription: featured?.description,
         selected: r.view === 'detail' ? metadata.item : tv.selected,
         home:
             r.view === 'home' && metadata.item

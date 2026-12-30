@@ -5,6 +5,7 @@ import { act } from 'preact/test-utils';
 import { browser } from './dom';
 import { fixture, library, source } from './server-catalog-fixture';
 import { identity, type Media } from '@iptvnator/tv/util';
+import { Hero } from '@iptvnator/tv/ui';
 import {
     useArtworkPresentation,
     useHomeArtwork,
@@ -35,6 +36,7 @@ test('Home and detail keep a rejected poster suppressed when the catalogue repea
         tmdb: { enabled: false, language: 'en', apiKey: '' },
     };
     let view!: ReturnType<typeof useArtworkPresentation>;
+    let opened: Media | undefined;
     function View({ detail }: { detail: boolean }) {
         view = useArtworkPresentation(
             {
@@ -48,7 +50,13 @@ test('Home and detail keep a rejected poster suppressed when the catalogue repea
             } as unknown as TvModel,
             { item, history: [] } as unknown as HomeFeature
         );
-        return null;
+        const open = (value: Media) => (opened = value);
+        return h(Hero, {
+            item: view.metadata.item,
+            description: view.display.featuredDescription,
+            open,
+            play: open,
+        });
     }
     try {
         await act(() => render(h(View, { detail: false }), root));
@@ -58,8 +66,27 @@ test('Home and detail keep a rejected poster suppressed when the catalogue repea
         assert.ok(requests.some((r) => r.url.pathname.endsWith('/catalog')));
         assert.equal(view.homeArtwork(item), '');
         assert.equal(view.featured?.poster, '');
+        const text = 'Synthetic plot from the artwork lookup';
+        const key = JSON.stringify([
+            item.sourceId,
+            item.kind,
+            item.providerId,
+            item.id,
+        ]);
+        view.artworkCache.descriptions.set(key, {
+            text,
+            until: Date.now() + 60000,
+        });
+        await act(() => render(h(View, { detail: false }), root));
+        assert.equal(root.querySelector('.hero-copy p')?.textContent, text);
+        root.querySelector('button')!.click();
+        assert.equal(opened?.id, item.id);
+        assert.equal(opened?.description, undefined);
         await act(() => render(h(View, { detail: true }), root));
         assert.equal(view.display.detailPoster, '');
+        assert.equal(view.display.featuredDescription, text);
+        assert.equal(view.display.selected?.description, undefined);
+        assert.equal(item.description, undefined);
         assert.equal(item.poster, poster);
     } finally {
         await act(() => render(null, root));

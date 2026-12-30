@@ -47,7 +47,7 @@ export function Detail({
     season,
     selectSeason,
 }: {
-    tv: TvModel & { detailPoster?: string };
+    tv: TvModel & { detailPoster?: string; featuredDescription?: string };
     metadataClient: TvMetadata;
     metadataLoading: boolean;
     season?: number;
@@ -65,7 +65,8 @@ export function Detail({
         currentSeason,
         metadataClient
     );
-    const entryFocus = useRef(true);
+    // Cached credits can restore focus before the episode action arrives.
+    const entryFocus = useRef(!tv.restoreKey.startsWith('person:'));
     const primary =
         item?.kind === 'series'
             ? seriesAction(item, tv.episodes, tv.data)
@@ -81,9 +82,20 @@ export function Detail({
         };
     }, [!!primary, tv.fullscreen]);
     useEffect(() => {
-        if (!tv.busy && !metadataLoading && tv.restoreKey.startsWith('person:'))
+        if (
+            !tv.busy &&
+            !tv.movieDetailsPending &&
+            !metadataLoading &&
+            tv.restoreKey.startsWith('person:')
+        )
             tv.finishFocus();
-    }, [tv.busy, metadataLoading, tv.restoreKey, item?.metadata]);
+    }, [
+        tv.busy,
+        tv.movieDetailsPending,
+        metadataLoading,
+        tv.restoreKey,
+        item?.metadata,
+    ]);
     if (!item || item.sourceId !== tv.data.activeId) return null;
     const episodes = metadata.items.filter(
         (e) => (e.season ?? 1) === currentSeason
@@ -106,12 +118,10 @@ export function Detail({
                     <DetailActions tv={tv} item={item} action={primary} />
                     {tv.opening ? <p role="status">Opening video...</p> : null}
                     <MetadataChips item={item} />
-                    <TvDescription
-                        key={item.id}
-                        text={
-                            item.description ||
-                            'Your provider has not supplied a description for this title.'
-                        }
+                    <DetailDescription
+                        item={item}
+                        tv={tv}
+                        metadataLoading={metadataLoading}
                     />
                     {item.kind !== 'series' ? (
                         <WatchStatus progress={position} />
@@ -166,6 +176,41 @@ export function Detail({
                 </section>
             ) : null}
             <MetadataCredits item={item} open={tv.openPerson} />
+        </>
+    );
+}
+
+function DetailDescription({
+    item,
+    tv,
+    metadataLoading,
+}: {
+    item: Media;
+    tv: TvModel & { featuredDescription?: string };
+    metadataLoading: boolean;
+}) {
+    const description = item.description || tv.featuredDescription;
+    return (
+        <>
+            <TvDescription
+                key={item.id}
+                text={
+                    description ||
+                    (tv.descriptionLoading ||
+                    tv.busy ||
+                    tv.connecting ||
+                    metadataLoading
+                        ? 'Loading description…'
+                        : tv.descriptionFailed || tv.providerFailed
+                          ? 'Description is unavailable.'
+                          : 'Your provider has not supplied a description for this title.')
+                }
+            />
+            {!description && tv.descriptionFailed && !metadataLoading ? (
+                <button type="button" onClick={tv.retryDescription}>
+                    Retry description
+                </button>
+            ) : null}
         </>
     );
 }

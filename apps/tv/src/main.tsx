@@ -6,6 +6,7 @@ import { currentTvPlatform } from '@iptvnator/tv/ui';
 import { tvPlatformLabels } from '@iptvnator/tv/util';
 import '@fontsource-variable/archivo/wght.css';
 import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+import './symbol-fonts.css';
 import './tokens.css';
 import './theme.css';
 import './horizontal-rail.css';

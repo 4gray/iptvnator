@@ -6,6 +6,7 @@ import {
     playbackAllowed,
     playbackFailure,
     retryResolvedPlayback,
+    useInitialTvRoute,
 } from './tv-playback-intent';
 import {
     createSourceSaver,
@@ -32,7 +33,7 @@ import { useProfilePlayback, type ProfileSession } from './profile-session';
 import { createStartOver } from './profile-view-actions';
 import { useContent } from './use-content';
 import { useViewCategorySelection } from './use-view-category-selection';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { cancelConnectionOnBack, useProvider } from './use-provider';
 import { useSourceNavigation } from './use-source-navigation';
 import { LatestRequest, Media } from '@iptvnator/tv/util';
@@ -120,19 +121,14 @@ export function useTv(
         data.catalogSort,
         categorySelection.projections,
         categorySelection.key,
-        categorySelection.ready
+        categorySelection.ready,
+        user.viewSignal
     );
     function retryConnection() {
         recovery.resetReconnect();
         setRetry((n) => n + 1);
     }
-    useEffect(() => {
-        if (!storageReady) return;
-        if (!data.sources.length) {
-            setRoute({ ...firstRoute(), view: 'sources' });
-            restoreFocus('nav:sources');
-        } else restoreFocus('nav:home');
-    }, [storageReady]);
+    useInitialTvRoute(storageReady, data.sources.length > 0, setRoute);
     const recovery = useReconnect({
         key: connectionKey,
         enabled,

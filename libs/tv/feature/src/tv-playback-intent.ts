@@ -5,7 +5,7 @@ import {
     type FailedPlayback,
     type ResolutionRetry,
 } from './use-playback-origin';
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Media } from '@iptvnator/tv/util';
 import { restoreFocus } from '@iptvnator/tv/ui';
 
@@ -127,4 +127,18 @@ export function retryResolvedPlayback(
             undefined,
             true
         );
+}
+
+export function useInitialTvRoute(
+    storageReady: boolean,
+    hasSources: boolean,
+    setRoute: (route: ReturnType<typeof firstRoute>) => void
+) {
+    useEffect(() => {
+        if (!storageReady) return;
+        if (!hasSources) {
+            setRoute({ ...firstRoute(), view: 'sources' });
+            restoreFocus('nav:sources');
+        } else restoreFocus('nav:home');
+    }, [storageReady]);
 }
