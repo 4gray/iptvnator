@@ -61,11 +61,24 @@ async function prepare(page: Page) {
 }
 
 type NativeModel = HTMLVideoElement & { audioTracks: { enabled: boolean }[] };
-for (const muted of [false, true]) {
-    test(`native pause/resume repairs only the lost prior audio selection (muted ${muted})`, async ({
+for (const { muted, choosePaused } of [
+    { muted: false, choosePaused: false },
+    { muted: true, choosePaused: false },
+    { muted: false, choosePaused: true },
+]) {
+    const when = choosePaused ? 'while paused' : 'while playing';
+    test(`native pause/resume repairs only the lost prior audio selection chosen ${when} (muted ${muted})`, async ({
         page,
     }) => {
         const video = await prepare(page);
+        const toggle = page.locator('[data-focus="player-toggle"]');
+        const pause = async () => {
+            await toggle.click();
+            await expect
+                .poll(() => video.evaluate((v: HTMLVideoElement) => v.paused))
+                .toBe(true);
+        };
+        if (choosePaused) await pause();
         // A real explicit language choice through the app.
         await page.getByRole('button', { name: 'Audio', exact: true }).click();
         await page.getByRole('button', { name: 'fr', exact: true }).click();
@@ -77,11 +90,7 @@ for (const muted of [false, true]) {
                 )
             )
             .toEqual([false, true]);
-        const toggle = page.locator('[data-focus="player-toggle"]');
-        await toggle.click();
-        await expect
-            .poll(() => video.evaluate((v: HTMLVideoElement) => v.paused))
-            .toBe(true);
+        if (!choosePaused) await pause();
         const before = await video.evaluate((v: NativeModel, mute) => {
             v.muted = mute;
             v.audioTracks.forEach((t) => (t.enabled = false));

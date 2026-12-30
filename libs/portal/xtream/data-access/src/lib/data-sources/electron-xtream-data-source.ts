@@ -177,14 +177,14 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         if (this.parentalLock.withholdsEverything?.()) {
             return [];
         }
-        const requireOwner = this.captureCatalogOwner(options);
+        const { requireOwner, visibleRows } = this.captureCatalogOwner(options);
         const enabled = await this.isEnabled(playlistId, type);
         requireOwner();
         if (!enabled) return [];
         const dbType = mapCategoryTypeToDbType(type);
         // Import cancellation must not reject independent detail/cache readers.
         if (options?.signal || options?.sessionId) {
-            return this.loadCategories(
+            const rows = await this.loadCategories(
                 playlistId,
                 credentials,
                 type,
@@ -192,6 +192,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
                 options,
                 requireOwner
             );
+            return visibleRows(rows);
         }
         // The lock version keys the share: a read issued under an older lock
         // state (still unlocked, or locks since edited) answers with rows the
@@ -221,14 +222,20 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
     private captureCatalogOwner(options?: XtreamOperationOptions) {
         const requireScope = captureCategoryOwnerGuard(options?.signal);
         const lockVersion = this.parentalLock.version();
-        return () => {
+        const mayPublish = () =>
+            lockVersion === this.parentalLock.version() &&
+            !this.parentalLock.withholdsEverything?.();
+        const requireOwner = () => {
             requireScope();
-            if (
-                lockVersion !== this.parentalLock.version() ||
-                this.parentalLock.withholdsEverything?.()
-            )
+            // Only bootstrap owns a deferred filtered reload after a relock.
+            if (!options?.sessionId && !mayPublish())
                 throw new Error('Catalog owner changed');
         };
+        const visibleRows = <T>(rows: T[]) => {
+            requireOwner();
+            return mayPublish() ? rows : [];
+        };
+        return { requireOwner, visibleRows };
     }
 
     private catalogLoadContext(
@@ -396,12 +403,12 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         if (this.parentalLock.withholdsEverything?.()) {
             return [];
         }
-        const requireOwner = this.captureCatalogOwner(options);
+        const { requireOwner, visibleRows } = this.captureCatalogOwner(options);
         const enabled = await this.isEnabled(playlistId, type);
         requireOwner();
         if (!enabled) return [];
         if (options?.signal || options?.sessionId) {
-            return this.loadContent(
+            const rows = await this.loadContent(
                 playlistId,
                 credentials,
                 type,
@@ -410,6 +417,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
                 options,
                 requireOwner
             );
+            return visibleRows(rows);
         }
         const requestKey = `${playlistId}:${type}:${this.parentalLock.version()}:${personalScopeGeneration()}:${sourceVerificationEpoch()}`;
         const inFlightRequest = this.contentRequests.get(requestKey);

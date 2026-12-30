@@ -387,10 +387,22 @@ documents, migration). Only the web app imports it; it reaches `services`
 internals through `@iptvnator/services/server-storage-support`, and `services`
 never imports it back.
 `shared-sync` (`@iptvnator/shared/sync/activity` and `/history`, existing
-shared-runtime tags plus `domain:shared-sync`) holds activity and history sync
-clients and stores; workspace-runtime-data-access and TV import the
-framework-free activity entrypoint. It builds on
-`@iptvnator/services/sync-support`, and `services` never imports it back.
+shared-runtime tags plus `domain:shared-sync`) holds the framework-free
+activity and history clients and stores used by workspace-runtime-data-access
+and TV. Keep `shared-sync` and `services` independent. Both use the profile
+contract in `@iptvnator/shared/interfaces/profiles` and the IndexedDB record
+store in `@iptvnator/shared/sync-storage` (`scope:shared`,
+`domain:shared-runtime`, `type:data-access`). The store has no Angular,
+Electron or SQLite dependency. Only the activity and favorites adapters
+choose record validation and database names.
+
+Nx includes project dependencies from tests when computing affected projects.
+Keep the historical SQLite and backup round-trip test in
+`workspace-runtime-data-access`, which composes these dependencies.
+`tv:build` must track the IndexedDB implementation and stay independent of
+`services` and `database`. The inputs are checked in
+`tools/nx/project-inputs.test.mjs`.
+
 The TV's optional namespaced IndexedDB activity adapter binds records and
 pending operations to exact URL, instance, profile and consent, while the
 default web adapter retains its historical database name and record validation.

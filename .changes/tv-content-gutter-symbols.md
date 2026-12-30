@@ -3,4 +3,4 @@ type: fix
 area: tv
 ---
 
-TV content uses a tighter side margin, and additional symbol fonts display supported catalogue title characters without changing the stored title.
+On TV, the gap between the menu and the catalogue is smaller. More symbols in titles display correctly, and the original titles stay unchanged.

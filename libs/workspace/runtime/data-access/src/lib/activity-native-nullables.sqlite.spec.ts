@@ -15,7 +15,7 @@ import type {
     Playlist,
     StalkerPlaylistBackupEntry,
 } from '@iptvnator/shared/interfaces';
-import { ActivitySyncClient } from './activity-sync-client';
+import { ActivitySyncClient } from '@iptvnator/shared/sync/activity';
 import { createPlaylistBackupService } from '@iptvnator/services/testing';
 
 function fixture() {

@@ -7,7 +7,7 @@ import {
     type ActivityLocalStore,
     type ActivityPendingOperation,
 } from '@iptvnator/shared/interfaces/activity-sync';
-import { IndexedDbSyncRecordStore } from '@iptvnator/services/sync-support';
+import { IndexedDbSyncRecordStore } from '@iptvnator/shared/sync-storage';
 
 /** Optional client-owned isolation for a browser which binds its records to
  * a library address, personal scope and independently revocable consent. */
