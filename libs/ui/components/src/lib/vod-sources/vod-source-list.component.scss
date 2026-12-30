@@ -20,7 +20,7 @@
 
 // The rows' hover fill reaches past the text, which stays on the page's edge.
 .copies__list {
-    margin: 0 calc(var(--app-space-3) * -1);
+    margin: 0 calc(var(--app-space-1) - var(--app-space-4));
     padding: 0;
     list-style: none;
 }
