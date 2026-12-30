@@ -132,6 +132,29 @@ export const LAB_REQUIREMENT_CHECKS: Readonly<
         const matcher = inject(CatalogTitleMatchService);
         return () => (matcher.isAvailable ? 'ok' : 'unavailable');
     },
+    /** The desktop app: the Library index lives in its SQLite database. */
+    'library-runtime': () => () =>
+        typeof window !== 'undefined' &&
+        typeof window.electron?.dbLibrary === 'function'
+            ? 'ok'
+            : 'unavailable',
+    /**
+     * A source whose catalog is saved: an Xtream one, or a Stalker one while
+     * the lab that copies those is on. Whether its copy is finished shows on
+     * the Library page.
+     */
+    'library-source': () => {
+        const playlists = inject(Store).selectSignal(selectAllPlaylistsMeta);
+        const settings = inject(SettingsStore);
+        return () =>
+            (playlists() ?? []).some((playlist) =>
+                playlist.macAddress
+                    ? settings.stalkerCatalogLab()
+                    : !!playlist.serverUrl
+            )
+                ? 'ok'
+                : 'missing';
+    },
     /** The desktop app: the copy lives in its SQLite database. */
     'stalker-catalog-runtime': () => () =>
         typeof window !== 'undefined' &&

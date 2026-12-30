@@ -466,6 +466,61 @@ describe('linked category selection', () => {
         }
     });
 
+    it('keeps a completed edit but rechecks it for a new inventory before previewing', async () => {
+        const snapshot = await prime();
+        request.mockResolvedValueOnce(reply(initial));
+        const saving = client.save(snapshot, patch);
+        source.lastSync.set(1);
+        await expect(saving).resolves.toEqual(initial);
+        expect(client.catalogHeadStamp(target)).toBeNull();
+        await prime();
+        expect(client.catalogHeadStamp(target)).not.toBeNull();
+        expect(request).toHaveBeenCalledTimes(5);
+    });
+
+    it('does not authorize a first page with a selection read across an inventory refresh', async () => {
+        const original = Object.getOwnPropertyDescriptor(window, 'electron');
+        const head = jest.fn().mockResolvedValue([{ id: 39 }]);
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: { dbGetContentHead: head },
+        });
+        try {
+            request
+                .mockResolvedValueOnce(context)
+                .mockImplementationOnce(() => {
+                    // A 304 advances lastSync without emitting changes.
+                    source.lastSync.set(1);
+                    return Promise.resolve(reply(initial));
+                });
+            const rows = await getLinkedCategoryHead(
+                TestBed.inject(Injector),
+                target.sourceId,
+                'movie',
+                40,
+                () => undefined
+            );
+            expect(head).not.toHaveBeenCalled();
+            expect(rows).toEqual([]);
+            expect(client.catalogHeadStamp(target)).toBeNull();
+
+            const updated = {
+                ...initial,
+                etag: '"updated"',
+                baseline: {
+                    ...initial.baseline,
+                    revision: 2,
+                    defaultEnabled: false,
+                },
+            };
+            await expect(prime(updated)).resolves.toEqual(updated);
+            expect(client.catalogHeadStamp(target)).not.toBeNull();
+        } finally {
+            if (original) Object.defineProperty(window, 'electron', original);
+            else Reflect.deleteProperty(window, 'electron');
+        }
+    });
+
     it('waits for the initial inventory before classifying a cached source', async () => {
         source.lastSync.set(null);
         source.sourceIds.set(new Set());

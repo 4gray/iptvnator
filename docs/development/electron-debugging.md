@@ -42,6 +42,8 @@ IPTVNATOR_TRACE_STARTUP=1 pnpm nx serve electron-backend
   complete lines before tracing, logging or notifying the renderer. CR, LF and
   normal stream end finish a line. Lines longer than 16,384 UTF-16 code units
   are discarded through the next delimiter so an unredacted tail cannot escape.
+  HTTP 403 and 404 notifications require a status message or a matching
+  reason phrase. Digits in file names, URLs and cache counters are ignored.
 
 - If local Nx state gets weird before a rerun:
 

@@ -9,6 +9,7 @@ import {
     WorkspaceNavigationTarget,
 } from './workspace-portal-navigation';
 import {
+    isLibraryOriginUrl,
     StalkerPortalItem,
     stalkerVodCatalog,
 } from '@iptvnator/shared/interfaces';
@@ -114,8 +115,13 @@ export type StalkerBackNavigation =
 
 export function resolveStalkerBackNavigation(
     state: unknown,
-    selectedItem: unknown
+    selectedItem: unknown,
+    url = ''
 ): StalkerBackNavigation {
+    // Opened from the Library: its page has no categories to close onto.
+    const close: StalkerBackNavigation = isLibraryOriginUrl(url)
+        ? { kind: 'navigate', url: '/workspace/library' }
+        : { kind: 'none' };
     // A collection handoff is exactly one entry back, and the collection's
     // tab/scope/inline-detail live only on that entry — re-navigating would
     // drop them and leave the portal page one browser Back away. The keys
@@ -124,11 +130,11 @@ export function resolveStalkerBackNavigation(
     if (getStalkerReturnByHistoryState(state)) {
         return isStalkerReturnByHistoryFor(state, selectedItem)
             ? { kind: 'history-back' }
-            : { kind: 'none' };
+            : close;
     }
 
     const returnTo = getStalkerReturnToState(state);
-    return returnTo ? { kind: 'navigate', url: returnTo } : { kind: 'none' };
+    return returnTo ? { kind: 'navigate', url: returnTo } : close;
 }
 
 /**
