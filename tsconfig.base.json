@@ -208,6 +208,9 @@
             "@iptvnator/workspace/shell/util": [
                 "libs/workspace/shell/util/src/index.ts"
             ],
+            "@iptvnator/workspace/shell/util/handheld-settings": [
+                "libs/workspace/shell/util/src/lib/handheld-settings-controller.ts"
+            ],
             "@iptvnator/workspace/shell/util/settings-context": [
                 "libs/workspace/shell/util/src/lib/settings-context.service.ts"
             ],

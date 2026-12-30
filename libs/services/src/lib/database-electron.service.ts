@@ -740,22 +740,17 @@ export class DatabaseService {
         if (typeof window.electron?.dbGetContentHead !== 'function') {
             return [];
         }
-        const preview = () =>
-            window.electron.dbGetContentHead(playlistId, type, limit);
-        return this.readCategoryScoped(async (runtime, guard) => {
-            const selected = await runtime.linkedCategorySelection(
-                this.injector,
-                {
-                    sourceId: playlistId,
-                    provider: 'xtream',
-                    section: type,
-                }
-            );
-            guard();
-            // The preview IPC only understands legacy visibility. Wait for
-            // the scoped full read instead of flashing a deselected title.
-            return selected ? [] : preview();
-        }, preview);
+        return this.readCategoryScoped(
+            (runtime, guard) =>
+                runtime.getLinkedCategoryHead(
+                    this.injector,
+                    playlistId,
+                    type,
+                    limit,
+                    guard
+                ),
+            () => window.electron.dbGetContentHead(playlistId, type, limit)
+        );
     }
 
     /**

@@ -1387,7 +1387,8 @@ export interface ElectronBridgeApi {
     dbGetContentHead: (
         playlistId: string,
         type: 'movie' | 'series',
-        limit: number
+        limit: number,
+        categorySelection?: CategorySelectionSnapshot
     ) => Promise<ElectronBridgeXtreamContent[]>;
     /** The Library lab: see `library-catalog.interface.ts`. */
     dbLibrary: (request: LibraryRequest) => Promise<unknown>;

@@ -131,7 +131,8 @@ export async function getContentHead(
     db: AppDatabase,
     playlistId: string,
     type: string,
-    limit: number
+    limit: number,
+    snapshot?: CategorySelectionSnapshot
 ) {
     const rows = Math.trunc(Number(limit));
     if (
@@ -140,6 +141,17 @@ export async function getContentHead(
     ) {
         return [];
     }
+    // Resolve selection before checking the completed import, so an in-flight
+    // refresh cannot publish a first page from partly merged rows.
+    const selected =
+        snapshot === undefined
+            ? undefined
+            : (
+                  await selectedXtreamCategoryCondition(
+                      db,
+                      singleCategoryPolicy(snapshot)
+                  )
+              )?.();
     const status = db
         .select({ value: schema.appState.value })
         .from(schema.appState)
@@ -160,7 +172,7 @@ export async function getContentHead(
             and(
                 eq(schema.content.categoryId, schema.categories.id),
                 ...contentListConditions(playlistId, type),
-                sql`coalesce(${schema.categories.hidden}, 0) = 0`
+                selected ?? sql`coalesce(${schema.categories.hidden}, 0) = 0`
             )
         )
         .orderBy(

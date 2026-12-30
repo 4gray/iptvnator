@@ -8,13 +8,9 @@ import {
 import {
     CATEGORY_SELECTION_CAPABILITY,
     type CategorySelectionPatch,
-    type CategorySelectionProvider,
-    type CategorySelectionSection,
     type CategorySelectionSnapshot,
-    parseCategorySelectionSnapshot,
 } from '@iptvnator/shared/interfaces/category-selection';
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
-import type { SourceServerResponse } from '@iptvnator/shared/interfaces';
 import {
     activePersonalScope,
     capturePersonalScopeGuard,
@@ -32,14 +28,20 @@ import {
 } from '../source-sync/source-authorization';
 import { SourceSyncService } from '../source-sync/source-sync.service';
 import { categorySelectionUsesServer } from './category-selection-draft';
+import { categoryHeadOwnerStamp } from './category-head-owner';
+
+import {
+    type CategorySelectionTarget,
+    categorySelectionKey,
+    captureCategorySelectionOwner,
+    parseSelectionResponse,
+    selectionSourceIncarnation,
+    requireSelectionRevision,
+} from './category-selection-protocol';
 
 export * from './category-selection-draft';
-
-export interface CategorySelectionTarget {
-    readonly sourceId: string;
-    readonly provider: CategorySelectionProvider;
-    readonly section: CategorySelectionSection;
-}
+export { categoryHeadOwnerStamp } from './category-head-owner';
+export type { CategorySelectionTarget } from './category-selection-protocol';
 
 interface CachedSelection {
     readonly snapshot: CategorySelectionSnapshot;
@@ -113,37 +115,6 @@ export class CategorySelectionService {
         );
     }
 
-    private key(target: CategorySelectionTarget, scope: PersonalScope): string {
-        return JSON.stringify([
-            sourceConnection()?.instanceId,
-            target.sourceId,
-            target.provider,
-            target.section,
-            scope,
-        ]);
-    }
-
-    private currentOwner(
-        target: CategorySelectionTarget,
-        scope: PersonalScope
-    ): () => void {
-        const connection = sourceConnection();
-        const epoch = sourceVerificationEpoch();
-        const requireScope = capturePersonalScopeGuard();
-        return () => {
-            requireScope();
-            if (
-                !connection ||
-                connection !== sourceConnection() ||
-                epoch !== sourceVerificationEpoch() ||
-                scope !== activePersonalScope() ||
-                !this.supports(target.sourceId)
-            ) {
-                throw new Error('Category selection owner changed');
-            }
-        };
-    }
-
     private discardRefused(key: string, status: number): void {
         if (
             [401, 403, 404, 409, 412].includes(status) &&
@@ -152,37 +123,15 @@ export class CategorySelectionService {
             this.version.update((value) => value + 1);
     }
 
-    private parse(
-        response: SourceServerResponse,
-        target: CategorySelectionTarget,
-        scope: PersonalScope,
-        expectedIncarnation?: string
-    ): CategorySelectionSnapshot {
-        if (response.status !== 200)
-            throw new Error(
-                `Category selection request failed (${response.status})`
-            );
-        const result = parseCategorySelectionSnapshot(response.body);
-        const address = result.address;
-        if (
-            address.instanceId !== sourceConnection()?.instanceId ||
-            address.sourceId !== target.sourceId ||
-            address.provider !== target.provider ||
-            address.section !== target.section ||
-            address.scope !== scope ||
-            (expectedIncarnation &&
-                address.sourceIncarnation !== expectedIncarnation) ||
-            response.etag !== result.etag
-        )
-            throw new Error('Category selection identity changed');
-        return result;
-    }
-
-    private remember(key: string, snapshot: CategorySelectionSnapshot): void {
+    private remember(
+        key: string,
+        snapshot: CategorySelectionSnapshot,
+        inventoryStamp: number | null
+    ): void {
         const previous = this.cache.get(key)?.snapshot;
         this.cache.set(key, {
             snapshot,
-            inventoryStamp: this.source.lastSync(),
+            inventoryStamp,
             scopeGeneration: personalScopeGeneration(),
             verificationEpoch: sourceVerificationEpoch(),
         });
@@ -201,12 +150,41 @@ export class CategorySelectionService {
         target: CategorySelectionTarget
     ): CategorySelectionSnapshot | undefined {
         if (!this.supports(target.sourceId)) return undefined;
-        const entry = this.cache.get(this.key(target, activePersonalScope()));
+        const entry = this.cache.get(
+            categorySelectionKey(target, activePersonalScope())
+        );
         return entry &&
             entry.scopeGeneration === personalScopeGeneration() &&
             entry.verificationEpoch === sourceVerificationEpoch()
             ? entry.snapshot
             : undefined;
+    }
+
+    /** A first-page projection is valid only for the current verified inventory,
+     * scope generation and revision. Unlike peek(), stale cached choices cannot
+     * authorize a provisional fast catalogue page. */
+    catalogHeadStamp(target: CategorySelectionTarget): string | null {
+        const scope = this.observe();
+        if (
+            !this.supports(target.sourceId) ||
+            this.source.state() !== 'connected'
+        )
+            return null;
+        const entry = this.cache.get(categorySelectionKey(target, scope));
+        if (
+            !entry ||
+            entry.inventoryStamp !== this.source.lastSync() ||
+            entry.scopeGeneration !== personalScopeGeneration() ||
+            entry.verificationEpoch !== sourceVerificationEpoch()
+        )
+            return null;
+        return JSON.stringify([
+            entry.snapshot.address,
+            entry.snapshot.etag,
+            entry.scopeGeneration,
+            entry.verificationEpoch,
+            entry.inventoryStamp,
+        ]);
     }
 
     async read(
@@ -224,7 +202,7 @@ export class CategorySelectionService {
         }
         if (!this.supports(target.sourceId)) return undefined;
         const scope = activePersonalScope();
-        const key = this.key(target, scope);
+        const key = categorySelectionKey(target, scope);
         const cached = this.peek(target);
         if (
             !fresh &&
@@ -243,7 +221,11 @@ export class CategorySelectionService {
             pending.epoch === epoch
         )
             return pending.promise;
-        const assertCurrent = this.currentOwner(target, scope);
+        const assertCurrent = captureCategorySelectionOwner(
+            target,
+            scope,
+            (sourceId) => this.supports(sourceId)
+        );
         const sequence = ++this.sequence;
         this.latest.set(key, sequence);
         const promise = this.load(
@@ -275,21 +257,10 @@ export class CategorySelectionService {
         if (this.latest.get(key) !== sequence)
             throw new Error('Category selection read superseded');
         this.discardRefused(key, context.status);
-        const identity = context.body as
-            | {
-                  sourceId?: unknown;
-                  provider?: unknown;
-                  sourceIncarnation?: unknown;
-              }
-            | undefined;
-        if (
-            context.status !== 200 ||
-            identity?.sourceId !== target.sourceId ||
-            identity.provider !== target.provider ||
-            typeof identity.sourceIncarnation !== 'string' ||
-            !identity.sourceIncarnation
-        )
-            throw new Error('Category selection source is unavailable');
+        const incarnation = selectionSourceIncarnation(context, target);
+        // A 304 can advance lastSync while the request is in flight. Its
+        // response must never authorize a preview for the newer inventory.
+        const inventoryStamp = this.source.lastSync();
         const response = await requestSourceServer({
             operation: 'category-selection-read',
             id: target.sourceId,
@@ -300,22 +271,14 @@ export class CategorySelectionService {
         if (this.latest.get(key) !== sequence)
             throw new Error('Category selection read superseded');
         this.discardRefused(key, response.status);
-        const snapshot = this.parse(
+        const snapshot = parseSelectionResponse(
             response,
             target,
             scope,
-            identity.sourceIncarnation
+            incarnation
         );
-        const previous = this.peek(target);
-        if (
-            previous?.address.sourceIncarnation ===
-                snapshot.address.sourceIncarnation &&
-            (snapshot.baseline.revision < previous.baseline.revision ||
-                (snapshot.overrides?.revision ?? 0) <
-                    (previous.overrides?.revision ?? 0))
-        )
-            throw new Error('Category selection revision regressed');
-        this.remember(key, snapshot);
+        requireSelectionRevision(this.peek(target), snapshot);
+        this.remember(key, snapshot, inventoryStamp);
         return snapshot;
     }
 
@@ -328,7 +291,11 @@ export class CategorySelectionService {
         const { address } = snapshot;
         const target: CategorySelectionTarget = address;
         const scope = activePersonalScope();
-        const requireOwner = this.currentOwner(target, scope);
+        const requireOwner = captureCategorySelectionOwner(
+            target,
+            scope,
+            (sourceId) => this.supports(sourceId)
+        );
         requireOwner();
         const current = this.peek(target);
         if (
@@ -344,9 +311,10 @@ export class CategorySelectionService {
         // household Save still writes defaultEnabled to establish revision 1.
         if (!patch.changes.length && patch.defaultEnabled === undefined)
             return current;
-        const key = this.key(target, scope);
+        const key = categorySelectionKey(target, scope);
         const sequence = ++this.sequence;
         this.latest.set(key, sequence);
+        const inventoryStamp = this.source.lastSync();
         const response = await requestSourceServer({
             operation: 'category-selection-update',
             id: address.sourceId,
@@ -358,13 +326,13 @@ export class CategorySelectionService {
         if (this.latest.get(key) !== sequence)
             throw new Error('Category selection update superseded');
         this.discardRefused(key, response.status);
-        const result = this.parse(
+        const result = parseSelectionResponse(
             response,
             target,
             scope,
             address.sourceIncarnation
         );
-        this.remember(key, result);
+        this.remember(key, result, inventoryStamp);
         return result;
     }
 }
@@ -376,6 +344,49 @@ export function categorySelectionClientFor(
     return sourceConnection()
         ? injector.get(CategorySelectionService)
         : undefined;
+}
+
+/** Capture a fast-page policy only after discovery. A false supports() result
+ * before read() is not proof of an unscoped source, and the policy must remain
+ * current across the native IPC and renderer publication. */
+export async function prepareCategoryHeadSelection(
+    injector: Injector,
+    target: CategorySelectionTarget
+) {
+    const connection = sourceConnection();
+    const epoch = sourceVerificationEpoch();
+    const requireScope = capturePersonalScopeGuard();
+    const client = categorySelectionClientFor(injector);
+    const ownerStamp = categoryHeadOwnerStamp(injector);
+    const snapshot = await client?.read(target);
+    requireScope();
+    const linked = client?.supports(target.sourceId) === true;
+    const stamp = linked
+        ? (client!.catalogHeadStamp(target) ?? undefined)
+        : undefined;
+    const isCurrent = () => {
+        requireScope();
+        const current = categorySelectionClientFor(injector);
+        if (
+            connection !== sourceConnection() ||
+            epoch !== sourceVerificationEpoch() ||
+            client !== current ||
+            (current?.supports(target.sourceId) === true) !== linked
+        )
+            return false;
+        if (!linked)
+            return !snapshot && !current?.mayRequireSelection(target.sourceId);
+        const cached = current?.peek(target);
+        return !!(
+            snapshot &&
+            stamp &&
+            cached?.etag === snapshot.etag &&
+            cached.address.sourceIncarnation ===
+                snapshot.address.sourceIncarnation &&
+            current?.catalogHeadStamp(target) === stamp
+        );
+    };
+    return isCurrent() ? { snapshot, stamp, ownerStamp, isCurrent } : undefined;
 }
 
 /** Category edits do not mutate the old local sidecars. An uninitialized remote

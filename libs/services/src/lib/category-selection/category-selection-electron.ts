@@ -13,7 +13,9 @@ import type {
 import {
     categorySelectionClientFor,
     categorySelectionSearchPolicy,
+    categorySelectionUsesServer,
     linkedCategorySelection,
+    prepareCategoryHeadSelection,
     type CategorySelectionSearchTarget,
 } from './category-selection.service';
 
@@ -61,6 +63,36 @@ export async function globalCategorySearchPolicy(
             targets.push({ sourceId: meta._id, provider, section });
     }
     return categorySelectionSearchPolicy(injector, targets);
+}
+
+export async function getLinkedCategoryHead(
+    injector: Injector,
+    playlistId: string,
+    type: 'movie' | 'series',
+    limit: number,
+    requireScope: () => void
+) {
+    const target = {
+        sourceId: playlistId,
+        provider: 'xtream' as const,
+        section: type,
+    };
+    const policy = await prepareCategoryHeadSelection(injector, target);
+    requireScope();
+    if (!policy?.isCurrent()) return [];
+    const selection = policy.snapshot;
+    const rows =
+        selection && categorySelectionUsesServer(selection)
+            ? await window.electron.dbGetContentHead(
+                  playlistId,
+                  type,
+                  limit,
+                  selection
+              )
+            : await window.electron.dbGetContentHead(playlistId, type, limit);
+    requireScope();
+    if (!policy.isCurrent()) return [];
+    return rows;
 }
 
 export async function getSelectedCategories(

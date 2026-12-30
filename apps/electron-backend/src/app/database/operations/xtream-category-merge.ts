@@ -70,11 +70,13 @@ export async function mergeXtreamCategories(
             if (!first.has(value.xtreamId)) first.set(value.xtreamId, value);
         }
         // A category-only response cannot attest to retained content. Clear
-        // proof for the affected numeric groups before changing their witness.
+        // proof for affected numeric groups before any raw ID or name
+        // change. Verified later content can attest to the new exact raw ID.
         const changed = tx
             .select({
                 id: schema.categories.id,
                 xtreamId: schema.categories.xtreamId,
+                name: schema.categories.name,
                 rawCategoryId: schema.categories.rawCategoryId,
             })
             .from(schema.categories)
@@ -83,8 +85,9 @@ export async function mergeXtreamCategories(
             .filter(
                 (row) =>
                     first.has(row.xtreamId) &&
-                    row.rawCategoryId !==
-                        (first.get(row.xtreamId)?.rawCategoryId ?? null)
+                    (row.rawCategoryId !==
+                        (first.get(row.xtreamId)?.rawCategoryId ?? null) ||
+                        row.name !== first.get(row.xtreamId)?.name)
             )
             .map((row) => row.id);
         for (const ids of chunkValues(changed, 1000)) {

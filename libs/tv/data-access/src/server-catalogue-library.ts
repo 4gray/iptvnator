@@ -19,6 +19,10 @@ export class ServerCatalogueLibrary extends ServerLibrary {
         return this.optimized && this.canUseNativeTransport();
     }
 
+    supportsProviderMetadata(signal: AbortSignal) {
+        return this.supports(LINKED_PROVIDER_META_CAPABILITY, signal);
+    }
+
     async providerMetadata(
         sourceId: string,
         action: string,
@@ -59,7 +63,9 @@ export class ServerCatalogueLibrary extends ServerLibrary {
                 this.optimized &&
                 this.canUseNativeTransport() &&
                 capabilities.includes('xtream-catalogue-fenced-v1'),
-            categorySelection: capabilities.includes(CATEGORY_SELECTION_CATALOGUE_CAPABILITY),
+            categorySelection: capabilities.includes(
+                CATEGORY_SELECTION_CATALOGUE_CAPABILITY
+            ),
         };
     }
     supportsWarmArtwork(signal: AbortSignal) {
