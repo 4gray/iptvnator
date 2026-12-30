@@ -17,7 +17,6 @@ export function CategoryRows({
     return (
         <div
             class="category-editor-rows"
-            data-tv-scroll
             role="region"
             aria-label="Category choices"
         >

@@ -6,7 +6,7 @@ import {
 import {
     resolveXtreamVodPlaybackSource,
     XtreamVodPlaybackItem,
-} from '../services/xtream-vod-playback-source';
+} from '@iptvnator/portal/xtream/client/vod';
 import {
     collectionSnapshotMatchesContent,
     CollectionIdentity,

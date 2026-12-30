@@ -26,7 +26,7 @@ const alignedPackages = {
     'nx-electron@22.0.0': {},
 };
 
-async function createFixture(t, { packageJson, packages }) {
+async function createFixture(t, { packageJson, packages, allowedVersions }) {
     const rootDir = await mkdtemp(join(tmpdir(), 'nx-version-sync-'));
     t.after(() => rm(rootDir, { recursive: true, force: true }));
     await writeFile(
@@ -36,6 +36,12 @@ async function createFixture(t, { packageJson, packages }) {
     await writeFile(
         join(rootDir, 'pnpm-lock.yaml'),
         stringify({ lockfileVersion: '9.0', packages })
+    );
+    await writeFile(
+        join(rootDir, 'pnpm-workspace.yaml'),
+        stringify(
+            allowedVersions ? { peerDependencyRules: { allowedVersions } } : {}
+        )
     );
     return rootDir;
 }
@@ -60,6 +66,48 @@ test('accepts aligned official Nx packages and ignores nx-electron', async (t) =
         result.stdout,
         /Nx dependency versions are synchronized at 22\.7\.1\./
     );
+});
+
+test('allows scoped Nx peers at the workspace version and unrelated peer rules', async (t) => {
+    const rootDir = await createFixture(t, {
+        packageJson: alignedPackageJson,
+        packages: alignedPackages,
+        allowedVersions: {
+            'nx-electron@22.0.0>@nx/devkit': '22.7.1',
+            'nx-electron@22.0.0>@nx/workspace': '22.7.1',
+            '@nx/jest@22.7.1>jest': '^30.0.0',
+            'vitest@5.1.2>@types/node': '20.19.43',
+        },
+    });
+
+    const result = runValidator(rootDir);
+
+    assert.equal(result.status, 0, result.stderr);
+});
+
+test('rejects stale or non-exact Nx peer allowances with an aligned lockfile', async (t) => {
+    const allowedVersions = {
+        'nx-electron@22.0.0>@nx/devkit': '22.7.0',
+        'nx-electron@22.0.0>@nx/workspace': '^22.7.1',
+        nx: '22.7.2',
+    };
+    const rootDir = await createFixture(t, {
+        packageJson: alignedPackageJson,
+        packages: alignedPackages,
+        allowedVersions,
+    });
+
+    const result = runValidator(rootDir);
+
+    assert.equal(result.status, 1);
+    for (const [selector, version] of Object.entries(allowedVersions)) {
+        assert.ok(
+            result.stderr.includes(
+                `pnpm-workspace.yaml: peerDependencyRules.allowedVersions["${selector}"] must match nx@22.7.1, found "${version}"`
+            ),
+            result.stderr
+        );
+    }
 });
 
 test('rejects a direct official Nx package mismatch', async (t) => {

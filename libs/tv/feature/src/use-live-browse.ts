@@ -53,6 +53,16 @@ export function useLiveBrowse(tv: TvModel) {
     const [categoriesOpen, setCategoriesOpen] = useState(true);
     const source = useRef(tv.data.activeId);
     const categories = useRef(tv.catalog.categories);
+    // Keep the rail across page loads only within one verified selection.
+    const live = tv.categorySelection.projections.live;
+    const previous = useRef(live);
+    if (
+        previous.current?.scope !== live?.scope ||
+        previous.current?.fence !== live?.fence
+    ) {
+        categories.current = [];
+        previous.current = live;
+    }
     if (
         source.current === tv.data.activeId &&
         tv.route.view === 'live' &&

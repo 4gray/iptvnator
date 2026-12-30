@@ -3,7 +3,7 @@ import {
     XtreamVodStream,
 } from '@iptvnator/shared/interfaces';
 import { XtreamCredentials } from '../services/xtream-api.service';
-import { resolveXtreamVodPlaybackSource } from '../services/xtream-vod-playback-source';
+import { resolveXtreamVodPlaybackSource } from '@iptvnator/portal/xtream/client/vod';
 import {
     buildXtreamVodSelection,
     findXtreamVodCatalogItem,

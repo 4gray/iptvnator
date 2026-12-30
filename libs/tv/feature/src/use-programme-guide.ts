@@ -63,7 +63,7 @@ export function useProgrammeGuide(
         const timer = setTimeout(() => {
             deadline = setTimeout(() => {
                 publish({
-                    programs: previous?.programs ?? [],
+                    programs: EMPTY,
                     error: unavailable,
                     updated: Date.now(),
                 });
@@ -76,7 +76,7 @@ export function useProgrammeGuide(
                 )
                 .catch(() =>
                     publish({
-                        programs: previous?.programs ?? [],
+                        programs: EMPTY,
                         error: unavailable,
                         updated: Date.now(),
                     })
