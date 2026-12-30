@@ -1195,11 +1195,13 @@ describe('UnifiedLiveTabComponent', () => {
             }
         ) => {
             const item = { ...buildLiveItem('xtream'), ...archive };
+            const { playlistId, xtreamId: id } = item;
             streamResolver.resolveLiveDetail.mockResolvedValue({
                 epgMode: 'portal',
                 playback: {
                     streamUrl: 'https://example.com/xtream.m3u8',
                     title: 'Xtream Live',
+                    catalogIdentity: { playlistId, type: 'live', id },
                 },
                 epgItems: [buildEpgItem('Xtream Show')],
             });
@@ -1288,9 +1290,8 @@ describe('UnifiedLiveTabComponent', () => {
 
         it('resolves the catch-up stream with epoch seconds and switches inline playback', async () => {
             portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
-            streamResolver.resolveXtreamCatchupUrl.mockResolvedValue(
-                'https://example.com/timeshift.m3u8'
-            );
+            const url = 'https://example.com/timeshift.m3u8';
+            streamResolver.resolveXtreamCatchupUrl.mockResolvedValue(url);
             const item = await selectXtreamArchiveChannel();
             const key = component.playbackSessionKey();
 
@@ -1304,10 +1305,11 @@ describe('UnifiedLiveTabComponent', () => {
                 Math.floor(Date.parse(program.start) / 1000),
                 Math.floor(Date.parse(program.stop) / 1000)
             );
-            expect(component.inlinePlayback()?.streamUrl).toBe(
-                'https://example.com/timeshift.m3u8'
-            );
-            expect(component.inlinePlayback()?.isLive).toBe(false);
+            const archive = component.inlinePlayback();
+            expect(archive?.streamUrl).toBe(url);
+            expect(archive?.isLive).toBe(false);
+            expect(archive?.sourcePlaylistId).toBe(item.playlistId);
+            expect(archive?.catalogIdentity).toBeUndefined();
             expect(component.playbackSessionKey()).toBe(key);
             expect(component.activeTimeshiftProgram()?.title).toBe(
                 'Xtream Show'

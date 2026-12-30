@@ -45,18 +45,25 @@ export function getDiagnosticSummaryKey(
                 return prefix + 'LICENSE_SERVER_MISSING';
         }
     }
+    if (issue.code !== 'network-error') return undefined;
     const evidence = getDiagnosticEvidence(issue);
     const status = evidence?.httpStatus ?? issue.httpStatus;
-    if (
-        issue.code === 'network-error' &&
-        evidence?.stage === 'segment' &&
-        (status === 401 || status === 403)
-    ) {
+    const stage = evidence?.stage;
+    const denied = status === 401 || status === 403;
+    if (stage === 'segment' && denied) {
         return prefix + 'SEGMENT_ACCESS_DENIED';
     }
-    if (issue.code === 'network-error' && evidence?.stage === 'license') {
+    if (stage === 'license') {
         return prefix + 'LICENSE_REQUEST_FAILED';
     }
-    if (issue.code === 'network-error') return playbackHttpErrorKey(status);
-    return undefined;
+    if (
+        (denied || status === 404 || status === 410) &&
+        (stage === 'segment' ||
+            stage === 'key' ||
+            stage === 'level' ||
+            stage === 'playlist')
+    ) {
+        return prefix + 'HTTP_RESOURCE_UNAVAILABLE';
+    }
+    return playbackHttpErrorKey(status);
 }

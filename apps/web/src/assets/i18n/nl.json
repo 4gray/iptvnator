@@ -1347,6 +1347,7 @@
             "TITLE": "De browserspeler kon deze stream niet decoderen",
             "DESCRIPTION": "Het afspelen is gestart, maar de mediapijplijn is mislukt tijdens het decoderen. Een externe speler kan deze stream mogelijk beter verwerken."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "Een deel van de stream kon niet worden geladen. Kies een andere bron of probeer het later opnieuw.",
         "HTTP_NOT_FOUND": "De server kon deze stream niet vinden. Kies een andere bron of probeer het later opnieuw.",
         "HTTP_DENIED": "De server heeft de toegang tot deze stream geweigerd. Vraag je provider of je toegang hebt.",
         "HTTP_NETWORK_AUTH": "Mogelijk moet je je aanmelden bij het netwerk. Controleer je verbinding of neem contact op met je provider.",

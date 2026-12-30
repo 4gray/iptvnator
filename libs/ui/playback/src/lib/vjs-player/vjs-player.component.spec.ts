@@ -266,6 +266,34 @@ describe('VjsPlayerComponent', () => {
         expect(issues.at(-1)?.httpStatus).toBeUndefined();
     });
 
+    it('falls back safely if the playlist loader was disposed during an error', () => {
+        const issues: Array<PlaybackDiagnostic | null> = [];
+        component.playbackIssue.subscribe((issue) => issues.push(issue));
+        render({ sources: [{ src: 'https://media.example/live.m3u8' }] });
+        vi.spyOn(harness.player, 'tech').mockReturnValue({
+            el: () => harness.currentVideo,
+            vhs: {
+                get playlists(): never {
+                    throw new Error('Loader disposed');
+                },
+            },
+        });
+        harness.currentError = { code: 4 };
+        harness.emit('error');
+        expect(issues.at(-1)?.source).toBe('vhs');
+        expect(issues.at(-1)?.httpStatus).toBeUndefined();
+
+        harness.currentError = null;
+        Object.defineProperty(harness.currentVideo, 'error', {
+            value: { code: 2 },
+        });
+        harness.emit('error');
+        expect(issues.at(-1)).toMatchObject({
+            source: 'native',
+            code: 'network-error',
+        });
+    });
+
     it('preserves Video.js HTTP error context in a playback diagnostic', () => {
         const issues: Array<PlaybackDiagnostic | null> = [];
         component.playbackIssue.subscribe((issue) => issues.push(issue));

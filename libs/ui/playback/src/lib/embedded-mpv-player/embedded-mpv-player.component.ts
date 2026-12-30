@@ -307,6 +307,9 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     readonly isLiveEnded = computed(
         () => this.isLivePlayback() && this.session()?.status === 'ended'
     );
+    readonly showRecovery = computed(
+        () => this.isErrored() || this.isReconnecting() || this.isLiveEnded()
+    );
     readonly canSeek = computed(
         () =>
             !this.isLivePlayback() && (this.session()?.durationSeconds ?? 0) > 0
@@ -641,6 +644,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
 
         effect(() => {
             this.overlayVisibility.overlayActive();
+            if (!this.isFrameCopyEngine()) this.showRecovery();
             if (this.controlsOverlay()) this.controlsAreVisible();
             this.controller.triggerBoundsSync();
         });
@@ -763,7 +767,8 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         if (this.isFrameCopyEngine()) {
             return measureBounds(host);
         }
-        if (this.overlayVisibility.overlayActive()) {
+        // A native child obscures the DOM error message and Retry button.
+        if (this.overlayVisibility.overlayActive() || this.showRecovery()) {
             return HIDDEN_BOUNDS;
         }
         // Control menus render as horizontal panels inside the fixed-height

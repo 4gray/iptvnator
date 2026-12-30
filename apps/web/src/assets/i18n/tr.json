@@ -1347,6 +1347,7 @@
             "TITLE": "Tarayıcı oynatıcısı bu akışın kodunu çözemedi",
             "DESCRIPTION": "Oynatma başladı, ancak medya işlem hattı kod çözme sırasında başarısız oldu. Harici bir oynatıcı bu akışı daha iyi işleyebilir."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "Yayının bir kısmı yüklenemedi. Başka bir kaynak seçin veya daha sonra tekrar deneyin.",
         "HTTP_NOT_FOUND": "Sunucu bu yayını bulamadı. Başka bir kaynak seçin veya daha sonra tekrar deneyin.",
         "HTTP_DENIED": "Sunucu bu yayına erişimi reddetti. Erişim hakkınızı sağlayıcınızdan doğrulayın.",
         "HTTP_NETWORK_AUTH": "Ağda oturum açmanız gerekebilir. Bağlantınızı kontrol edin veya sağlayıcınızla iletişime geçin.",

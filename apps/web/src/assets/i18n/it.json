@@ -1347,6 +1347,7 @@
             "TITLE": "Il player del browser non è riuscito a decodificare questo stream",
             "DESCRIPTION": "La riproduzione è iniziata, ma la pipeline multimediale non è riuscita a decodificare. Un player esterno potrebbe gestire meglio questo stream."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "Impossibile caricare una parte dello stream. Scegli un’altra sorgente o riprova più tardi.",
         "HTTP_NOT_FOUND": "Il server non ha trovato questo stream. Scegli un’altra sorgente o riprova più tardi.",
         "HTTP_DENIED": "Il server ha negato l’accesso a questo stream. Verifica con il tuo provider se hai accesso.",
         "HTTP_NETWORK_AUTH": "La rete potrebbe richiedere l’autenticazione. Controlla la connessione o contatta il tuo provider.",

@@ -1347,6 +1347,7 @@
             "TITLE": "A böngészős lejátszó nem tudta dekódolni ezt az adatfolyamot",
             "DESCRIPTION": "A lejátszás elindult, de a dekódolási folyamat hibába ütközött. Elképzelhető, hogy egy külső lejátszó megfelelően kezeli az adatfolyamot."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "Az adatfolyam egy részét nem sikerült betölteni. Válasszon másik forrást, vagy próbálja újra később.",
         "HTTP_NOT_FOUND": "A szerver nem találta ezt az adatfolyamot. Válasszon másik forrást, vagy próbálja újra később.",
         "HTTP_DENIED": "A szerver megtagadta a hozzáférést ehhez az adatfolyamhoz. Érdeklődjön a szolgáltatójánál a hozzáférésről.",
         "HTTP_NETWORK_AUTH": "Lehet, hogy be kell jelentkezni a hálózatba. Ellenőrizze a kapcsolatot, vagy forduljon a szolgáltatójához.",

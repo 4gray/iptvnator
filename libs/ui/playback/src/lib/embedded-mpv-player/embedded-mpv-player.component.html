@@ -34,7 +34,7 @@
                 data-embedded-mpv-frame
             ></canvas>
         }
-        @if (isErrored() || isReconnecting() || isLiveEnded()) {
+        @if (showRecovery()) {
             <div
                 class="embedded-mpv-player__stalled"
                 role="alert"

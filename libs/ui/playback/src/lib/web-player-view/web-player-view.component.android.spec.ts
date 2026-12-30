@@ -22,6 +22,7 @@ import {
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
+import { SourcePlaybackStatusService } from '@iptvnator/playback/data-access';
 import {
     classifyNativePlaybackIssue,
     classifyVhsPlaybackIssue,
@@ -373,6 +374,38 @@ describe('Android TV playback handoff and recovery', () => {
         expect(document.activeElement).toBe(primary());
         expect(action('builtIn')).toBeNull();
     });
+
+    it.each(['failed', 'started'] as const)(
+        'replaces web playback status with the manual Media3 result (%s)',
+        (outcome) => {
+            const statuses = TestBed.inject(SourcePlaybackStatusService);
+            const player = fixture.componentInstance;
+            fixture.componentRef.setInput('playback', {
+                ...playback,
+                isLive: false,
+                catalogIdentity: { type: 'vod', playlistId: 'movie', id: 1 },
+            });
+            fixture.detectChanges();
+            player.handleTimeUpdate(
+                { currentTime: 1, duration: 20, playing: true },
+                player.renderedApplications()[0]
+            );
+            fixture.detectChanges();
+            expect(statuses.statusOf('movie')).toBe('started');
+            player.androidMenu.openBuiltIn();
+            fixture.detectChanges();
+            expect(statuses.statusOf('movie')).toBeUndefined();
+            const [, id] = JSON.parse(postMessage.mock.lastCall?.[0] as string);
+            const result = { [outcome]: true, positionMs: 0, durationMs: 0 };
+            window.dispatchEvent(
+                new CustomEvent('iptvnator:android-playback-result', {
+                    detail: { id, result },
+                })
+            );
+            fixture.detectChanges();
+            expect(statuses.statusOf('movie')).toBe(outcome);
+        }
+    );
 
     it('keeps web recovery after Media3 plays part of a VOD item', () => {
         fixture.componentRef.setInput('playback', {

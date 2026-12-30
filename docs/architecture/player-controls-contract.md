@@ -136,6 +136,8 @@ player chunk before initializing the player.
 
 The player explains confirmed HTTP failures with localized copy. Web
 diagnostics keep their more specific license and segment explanations.
+Missing keys, segments and variant playlists are reported as unavailable
+parts of the stream.
 If Video.js reports only media error 4, the active VHS loader can supply
 the HTTP status for the same playlist URL before the first manifest loads.
 The renderer ignores the loader's message and response body.
@@ -148,6 +150,8 @@ uses the resolved item's identity, including when playing an alternative
 source. Only the owning view contributes a result, cleared on teardown.
 Automatic format recovery and reconnect attempts do not publish terminal
 failures. This UI state is independent of the portal's health history.
+While Media3 takes over on Android, a pending handoff clears the previous
+web result and a failed handoff reports a failure for the owning source.
 
 The diagnostic panel publishes a bubbling `iptvnator:playback-issue` DOM event
 after rendering each issue, with only its bounded `code` in the detail. It contains

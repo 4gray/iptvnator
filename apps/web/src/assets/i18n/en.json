@@ -1347,6 +1347,7 @@
             "TITLE": "The browser player could not decode this stream",
             "DESCRIPTION": "Playback started but the media pipeline failed while decoding. An external player may handle this stream better."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "Part of this stream couldn’t be loaded. Try another source or try again later.",
         "HTTP_NOT_FOUND": "The server couldn’t find this stream. Try another source or try again later.",
         "HTTP_DENIED": "The server denied access to this stream. Check your access with your provider.",
         "HTTP_NETWORK_AUTH": "Network sign-in may be required. Check your connection or contact your provider.",

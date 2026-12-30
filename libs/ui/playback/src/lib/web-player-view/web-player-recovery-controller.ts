@@ -18,6 +18,7 @@ import {
     type EmbeddedMpvSession,
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
+import type { AndroidTvPlayback } from './android-tv-playback';
 import { supportsScopedStreamRequests } from './electron-stream-headers.service';
 import type { ExternalPlaybackRecoveryCoordinator } from './external-playback-recovery-coordinator';
 import type {
@@ -40,6 +41,10 @@ export interface WebPlayerRecoveryControllerDeps {
     readonly selectedPlayer: Signal<VideoPlayer>;
     readonly reloadToken: WritableSignal<number>;
     readonly playbackApplicationToken: Signal<WebPlayerApplicationToken>;
+    readonly android: Pick<
+        AndroidTvPlayback,
+        'pending' | 'failed' | 'linkFailed' | 'unavailable'
+    >;
     readonly embeddedPlayer: () =>
         | {
               session(): Pick<
@@ -147,7 +152,12 @@ export class WebPlayerRecoveryController {
             playback.contentInfo?.playlistId ??
             playback.catalogIdentity?.playlistId ??
             playback.sourcePlaylistId;
-        if (!playlistId) return null;
+        // Media3 suspends the web player without replacing its token.
+        const { android } = this.deps;
+        if (!playlistId || android.pending()) return null;
+        if (android.failed() || android.linkFailed() || android.unavailable()) {
+            return { playlistId, result: 'failed' };
+        }
         if (this.deps.selectedPlayer() === VideoPlayer.EmbeddedMpv) {
             // The queried child belongs to this application token. MPV may
             // redirect or rewrite its path independently of the source URL.

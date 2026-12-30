@@ -1347,6 +1347,7 @@
             "TITLE": "O leitor do navegador não conseguiu descodificar esta transmissão.",
             "DESCRIPTION": "A reprodução começou, mas o processamento de multimédia falhou durante a descodificação. Um leitor externo pode reproduzir melhor esta transmissão."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "Não foi possível carregar parte da transmissão. Escolhe outra fonte ou tenta novamente mais tarde.",
         "HTTP_NOT_FOUND": "O servidor não encontrou esta transmissão. Escolhe outra fonte ou tenta novamente mais tarde.",
         "HTTP_DENIED": "O servidor negou o acesso a esta transmissão. Confirma com o teu fornecedor se tens acesso.",
         "HTTP_NETWORK_AUTH": "A rede pode exigir autenticação. Verifica a ligação ou contacta o teu fornecedor.",

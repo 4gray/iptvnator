@@ -1347,6 +1347,7 @@
             "TITLE": "Der Browser-Player konnte diesen Stream nicht dekodieren",
             "DESCRIPTION": "Die Wiedergabe wurde gestartet, aber die Medien-Pipeline ist beim Dekodieren fehlgeschlagen. Ein externer Player kann diesen Stream möglicherweise besser verarbeiten."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "Ein Teil des Streams konnte nicht geladen werden. Wähle eine andere Quelle oder versuche es später erneut.",
         "HTTP_NOT_FOUND": "Der Server hat diesen Stream nicht gefunden. Wähle eine andere Quelle oder versuche es später erneut.",
         "HTTP_DENIED": "Der Server hat den Zugriff auf diesen Stream verweigert. Prüfe mit deinem Anbieter, ob du Zugriff hast.",
         "HTTP_NETWORK_AUTH": "Möglicherweise musst du dich im Netzwerk anmelden. Prüfe deine Verbindung oder wende dich an deinen Anbieter.",

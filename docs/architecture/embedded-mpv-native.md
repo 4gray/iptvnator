@@ -1324,6 +1324,9 @@ closure on the controller that returns one of two bound shapes, evaluated
 each time the active bounds-sync runs:
 
 - **Modal overlay open** (any MatDialog, including the command palette) → `HIDDEN_BOUNDS`. The MPV video host moves off-screen so the dialog has the full window.
+- **Recovery overlay visible** → `HIDDEN_BOUNDS`. This keeps the error or
+  reconnect message and Retry button above the native video surface. A
+  transition out of recovery restores the current viewport bounds.
 - **Otherwise** → full host bounds. With `controlsOverlay`, they carry
   `controlsInset`: the strip's height while the controls are shown, 0 while
   they are hidden. Showing or hiding the controls triggers a sync.

@@ -1347,6 +1347,7 @@
             "TITLE": "Le lecteur du navigateur n’a pas pu décoder ce flux",
             "DESCRIPTION": "La lecture a commencé, mais le pipeline multimédia a échoué pendant le décodage. Un lecteur externe peut mieux gérer ce flux."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "Impossible de charger une partie du flux. Choisissez une autre source ou réessayez plus tard.",
         "HTTP_NOT_FOUND": "Le serveur n’a pas trouvé ce flux. Choisissez une autre source ou réessayez plus tard.",
         "HTTP_DENIED": "Le serveur a refusé l’accès à ce flux. Vérifiez vos droits d’accès auprès de votre fournisseur.",
         "HTTP_NETWORK_AUTH": "Le réseau peut nécessiter une authentification. Vérifiez votre connexion ou contactez votre fournisseur.",

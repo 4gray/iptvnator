@@ -1347,6 +1347,7 @@
             "TITLE": "Odtwarzacz przeglądarkowy nie mógł zdekodować tego strumienia",
             "DESCRIPTION": "Odtwarzanie rozpoczęło się, ale potok multimediów zakończył się błędem podczas dekodowania. Zewnętrzny odtwarzacz może lepiej obsłużyć ten strumień."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "Nie udało się wczytać części strumienia. Wybierz inne źródło lub spróbuj ponownie później.",
         "HTTP_NOT_FOUND": "Serwer nie znalazł tego strumienia. Wybierz inne źródło lub spróbuj ponownie później.",
         "HTTP_DENIED": "Serwer odmówił dostępu do tego strumienia. Sprawdź u dostawcy, czy masz do niego dostęp.",
         "HTTP_NETWORK_AUTH": "Sieć może wymagać zalogowania. Sprawdź połączenie lub skontaktuj się z dostawcą.",

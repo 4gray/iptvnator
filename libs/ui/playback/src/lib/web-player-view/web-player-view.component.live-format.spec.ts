@@ -234,9 +234,11 @@ describe('WebPlayerViewComponent live format integration', () => {
             VideoPlayer.EmbeddedMpv
         );
         await render();
-        const player = fixture.debugElement.query(
-            By.directive(StubEmbeddedMpvPlayerComponent)
-        ).componentInstance as StubEmbeddedMpvPlayerComponent;
+        const currentPlayer = () =>
+            fixture.debugElement.query(
+                By.directive(StubEmbeddedMpvPlayerComponent)
+            ).componentInstance as StubEmbeddedMpvPlayerComponent;
+        const player = currentPlayer();
         const session: EmbeddedMpvSession = {
             id: 'synthetic-native-session',
             title: 'Synthetic Live',
@@ -278,10 +280,35 @@ describe('WebPlayerViewComponent live format integration', () => {
         expect(statuses.statusOf('active')).toBeUndefined();
         player.session.set({ ...session, status: 'loading' });
         expect(component.hasStartedPlayback()).toBe(false);
+        await render();
+        expect(statuses.statusOf('active')).toBeUndefined();
         player.session.set(session);
         player.timeUpdate.emit(report);
         expect(component.hasStartedPlayback()).toBe(true);
         expect(started).toHaveBeenCalledTimes(2);
+        player.session.set({ ...session, status: 'paused' });
+        await render();
+        expect(statuses.statusOf('active')).toBe('started');
+        player.session.set({ ...session, status: 'ended' });
+        await render();
+        expect(statuses.statusOf('active')).toBe('failed');
+
+        // The same end event is normal for a movie on another source.
+        fixture.componentRef.setInput('playback', {
+            streamUrl: 'https://example.test/movie.mp4',
+            title: 'Movie',
+            isLive: false,
+            catalogIdentity: { type: 'vod', id: 1, playlistId: 'movie' },
+        });
+        await render();
+        currentPlayer().session.set({
+            ...session,
+            id: 'movie-session',
+            status: 'ended',
+        });
+        await render();
+        expect(statuses.statusOf('active')).toBeUndefined();
+        expect(statuses.statusOf('movie')).toBeUndefined();
     });
 
     it.each([

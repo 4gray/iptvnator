@@ -1,3 +1,8 @@
+import { ErrorDetails, ErrorTypes } from 'hls.js';
+import {
+    classifyHlsPlaybackIssue,
+    createHlsPlaybackEvidence,
+} from '@iptvnator/playback/util/hls-diagnostics';
 import {
     createUnsupportedDrmDiagnostic,
     createPlaybackSourceMetadata,
@@ -41,6 +46,27 @@ describe('evidence-backed diagnostic summaries', () => {
         'ignores non-error status %s',
         (status) => {
             expect(playbackHttpErrorKey(status)).toBeUndefined();
+        }
+    );
+    it.each([
+        [ErrorDetails.FRAG_LOAD_ERROR, 404, 'RESOURCE_UNAVAILABLE'],
+        [ErrorDetails.KEY_LOAD_ERROR, 410, 'RESOURCE_UNAVAILABLE'],
+        [ErrorDetails.LEVEL_LOAD_ERROR, 403, 'RESOURCE_UNAVAILABLE'],
+        [ErrorDetails.MANIFEST_LOAD_ERROR, 404, 'NOT_FOUND'],
+    ] as const)(
+        'identifies the failed HLS request for %s',
+        (details, code, key) => {
+            const evidence = createHlsPlaybackEvidence({
+                type: ErrorTypes.NETWORK_ERROR,
+                details,
+                error: new Error('Request failed'),
+                fatal: true,
+                response: { url: 'https://media.example/item', code },
+            });
+            const issue = classifyHlsPlaybackIssue(evidence, metadata);
+            if (!issue) throw new Error('Expected terminal diagnostic');
+            expect(description(issue)).toBe(`PLAYBACK_DIAGNOSTICS.HTTP_${key}`);
+            expect(issue.httpStatus).toBe(code);
         }
     );
     it('explains an explicitly unsupported app DRM configuration', () => {
