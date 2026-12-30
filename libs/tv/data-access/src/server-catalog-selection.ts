@@ -23,6 +23,17 @@ export async function supportedSelection(
         );
     return undefined;
 }
+/** An exact saved parent has no search text, even if its old title is long. */
+export function catalogueTerms(query: string, savedSeriesId?: string) {
+    if (savedSeriesId) return { ids: [savedSeriesId], q: '' };
+    if (query.length > 200)
+        throw new ProviderUnavailableError(
+            'Search must be 200 characters or fewer.',
+            false
+        );
+    return { q: query };
+}
+
 export function selectionPageMatches(
     page: XtreamCataloguePage,
     selection?: CategoryProjection

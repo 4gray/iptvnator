@@ -1,12 +1,7 @@
-import {
-    capturePersonalScopeGuard,
-    personalScopeGeneration,
-} from '@iptvnator/services/profiles/active-scope';
+import { personalScopeGeneration } from '@iptvnator/services/profiles/active-scope';
 import { inject, Injectable, Injector } from '@angular/core';
-import {
-    sourceConnection,
-    sourceVerificationEpoch,
-} from '@iptvnator/services/source-sync/connection';
+import { sourceVerificationEpoch } from '@iptvnator/services/source-sync/connection';
+import { captureCategoryOwnerGuard } from './category-owner-guard';
 import { Store } from '@ngrx/store';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
@@ -41,6 +36,7 @@ import {
     xtreamCollectionId,
     mapCategoryTypeToDbType,
     XtreamOperationOptions,
+    awaitRemoteGate,
     XtreamCategoryFromDb,
     XtreamContentItem,
     XtreamPlaylistData,
@@ -181,7 +177,10 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         if (this.parentalLock.withholdsEverything?.()) {
             return [];
         }
-        if (!(await this.isEnabled(playlistId, type))) return [];
+        const requireOwner = this.captureCatalogOwner(options);
+        const enabled = await this.isEnabled(playlistId, type);
+        requireOwner();
+        if (!enabled) return [];
         const dbType = mapCategoryTypeToDbType(type);
         // Import cancellation must not reject independent detail/cache readers.
         if (options?.signal || options?.sessionId) {
@@ -190,13 +189,14 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
                 credentials,
                 type,
                 dbType,
-                options
+                options,
+                requireOwner
             );
         }
         // The lock version keys the share: a read issued under an older lock
         // state (still unlocked, or locks since edited) answers with rows the
         // caller under the newer state must not be handed.
-        const requestKey = `${playlistId}:${dbType}:${this.parentalLock.version()}:${personalScopeGeneration()}`;
+        const requestKey = `${playlistId}:${dbType}:${this.parentalLock.version()}:${personalScopeGeneration()}:${sourceVerificationEpoch()}`;
         const inFlightRequest = this.categoryRequests.get(requestKey);
 
         if (inFlightRequest) {
@@ -208,7 +208,8 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
             credentials,
             type,
             dbType,
-            options
+            options,
+            requireOwner
         ).finally(() => {
             this.categoryRequests.delete(requestKey);
         });
@@ -217,34 +218,57 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         return request;
     }
 
-    private catalogLoadContext() {
+    private captureCatalogOwner(options?: XtreamOperationOptions) {
+        const requireScope = captureCategoryOwnerGuard(options?.signal);
+        const lockVersion = this.parentalLock.version();
+        return () => {
+            requireScope();
+            if (
+                lockVersion !== this.parentalLock.version() ||
+                this.parentalLock.withholdsEverything?.()
+            )
+                throw new Error('Catalog owner changed');
+        };
+    }
+
+    private catalogLoadContext(
+        requireOwner: () => void,
+        options: XtreamOperationOptions | undefined
+    ) {
         return {
             dbService: this.dbService,
             apiService: this.apiService,
             pendingRestoreService: this.pendingRestoreService,
             parentalLock: this.parentalLock,
             injector: this.injector,
-            recoverRawCategoryIds: this.recoverRawCategoryIds.bind(this),
+            requireOwner,
+            recoverRawCategoryIds: (
+                playlistId: string,
+                type: DbCategoryType,
+                rows: XtreamCategoryFromDb[],
+                credentials?: XtreamCredentials
+            ) =>
+                this.recoverRawCategoryIds(
+                    playlistId,
+                    type,
+                    rows,
+                    requireOwner,
+                    credentials,
+                    false,
+                    options
+                ),
         };
     }
 
-    private async loadCatalogRuntime(options?: XtreamOperationOptions) {
-        options?.signal?.throwIfAborted();
-        const requireScope = capturePersonalScopeGuard();
-        const connection = sourceConnection(),
-            epoch = sourceVerificationEpoch(),
-            lockVersion = this.parentalLock.version();
+    private async loadCatalogRuntime(
+        options: XtreamOperationOptions | undefined,
+        requireOwner: () => void
+    ) {
+        requireOwner();
         options?.onPhaseChange?.('loading-cached');
+        requireOwner();
         const runtime = await import('./xtream-category-import');
-        options?.signal?.throwIfAborted();
-        requireScope();
-        if (
-            connection !== sourceConnection() ||
-            epoch !== sourceVerificationEpoch() ||
-            lockVersion !== this.parentalLock.version() ||
-            this.parentalLock.withholdsEverything?.()
-        )
-            throw new Error('Catalog owner changed');
+        requireOwner();
         return runtime;
     }
 
@@ -253,11 +277,12 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         credentials: XtreamCredentials,
         type: CategoryType,
         dbType: DbCategoryType,
-        options?: XtreamOperationOptions
+        options: XtreamOperationOptions | undefined,
+        requireOwner: () => void
     ): Promise<XtreamCategoryFromDb[]> {
-        const runtime = await this.loadCatalogRuntime(options);
+        const runtime = await this.loadCatalogRuntime(options, requireOwner);
         return runtime.loadCategories.call(
-            this.catalogLoadContext(),
+            this.catalogLoadContext(requireOwner, options),
             playlistId,
             credentials,
             type,
@@ -270,15 +295,17 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         playlistId: string,
         type: DbCategoryType,
         rows: XtreamCategoryFromDb[],
+        requireScope: () => void,
         credentials?: XtreamCredentials,
-        refreshRawIdentity = false
+        refreshRawIdentity = false,
+        options?: XtreamOperationOptions
     ): Promise<XtreamCategoryFromDb[]> {
+        requireScope();
         if (
             !refreshRawIdentity &&
             !rows.some((row) => row.rawCategoryId == null)
         )
             return rows;
-        const requireScope = capturePersonalScopeGuard();
         const runtime = await loadCategorySelectionRuntime();
         requireScope();
         if (!runtime) {
@@ -286,6 +313,8 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
                 throw new Error('Linked category source unavailable');
             return rows;
         }
+        await awaitRemoteGate(options);
+        requireScope();
         const { recoverRawCategoryIds } =
             await import('./electron-xtream-category-recovery');
         requireScope();
@@ -294,6 +323,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
                 injector: this.injector,
                 db: this.dbService,
                 api: this.apiService,
+                sessionId: options?.sessionId,
                 getPlaylist: (id) => this.getPlaylist(id),
             },
             runtime,
@@ -310,10 +340,12 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         type: DbCategoryType,
         refreshRawIdentity = false
     ): Promise<XtreamCategoryFromDb[]> {
+        const requireScope = captureCategoryOwnerGuard();
         return this.recoverRawCategoryIds(
             playlistId,
             type,
             await this.dbService.getAllXtreamCategories(playlistId, type),
+            requireScope,
             undefined,
             refreshRawIdentity
         );
@@ -364,7 +396,10 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         if (this.parentalLock.withholdsEverything?.()) {
             return [];
         }
-        if (!(await this.isEnabled(playlistId, type))) return [];
+        const requireOwner = this.captureCatalogOwner(options);
+        const enabled = await this.isEnabled(playlistId, type);
+        requireOwner();
+        if (!enabled) return [];
         if (options?.signal || options?.sessionId) {
             return this.loadContent(
                 playlistId,
@@ -372,10 +407,11 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
                 type,
                 onProgress,
                 onTotal,
-                options
+                options,
+                requireOwner
             );
         }
-        const requestKey = `${playlistId}:${type}:${this.parentalLock.version()}:${personalScopeGeneration()}`;
+        const requestKey = `${playlistId}:${type}:${this.parentalLock.version()}:${personalScopeGeneration()}:${sourceVerificationEpoch()}`;
         const inFlightRequest = this.contentRequests.get(requestKey);
 
         if (inFlightRequest) {
@@ -388,7 +424,8 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
             type,
             onProgress,
             onTotal,
-            options
+            options,
+            requireOwner
         ).finally(() => {
             this.contentRequests.delete(requestKey);
         });
@@ -401,13 +438,14 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         playlistId: string,
         credentials: XtreamCredentials,
         type: StreamType,
-        onProgress?: (count: number) => void,
-        onTotal?: (total: number) => void,
-        options?: XtreamOperationOptions
+        onProgress: ((count: number) => void) | undefined,
+        onTotal: ((total: number) => void) | undefined,
+        options: XtreamOperationOptions | undefined,
+        requireOwner: () => void
     ): Promise<XtreamContentItem[]> {
-        const runtime = await this.loadCatalogRuntime(options);
+        const runtime = await this.loadCatalogRuntime(options, requireOwner);
         return runtime.loadContent.call(
-            this.catalogLoadContext(),
+            this.catalogLoadContext(requireOwner, options),
             playlistId,
             credentials,
             type,

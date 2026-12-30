@@ -45,6 +45,7 @@ function createDb(droppedIds: number[]) {
     );
     const upserts: Upsert[] = [];
     const tx = {
+        select: () => ({ from: () => ({ where: () => ({ all: () => [] }) }) }),
         insert: () => ({
             values: (rows: Upsert['rows']) => ({
                 onConflictDoUpdate: ({ set }: Pick<Upsert, 'set'>) => ({

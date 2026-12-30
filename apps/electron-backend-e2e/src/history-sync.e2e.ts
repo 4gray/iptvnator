@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import type { SourceInventory } from '@iptvnator/shared/interfaces';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -25,6 +26,15 @@ test.skip(
 test.use({ actionTimeout: 20000, navigationTimeout: 30000 });
 async function settings(page: Page, enabled?: boolean) {
     await openSettings(page);
+    // Playback has already been confirmed before these settings checks. The
+    // default floating player can cover settings controls as the viewport
+    // changes; dismiss it through its normal user-visible close action.
+    const miniPlayer = page.getByTestId('mini-player');
+    if (await miniPlayer.isVisible()) {
+        await miniPlayer.hover();
+        await miniPlayer.getByTestId('mini-player-close').click();
+        await expect(miniPlayer).toHaveCount(0);
+    }
     await openSettingsSection(page, 'server');
     if (enabled !== undefined)
         await page
@@ -32,9 +42,10 @@ async function settings(page: Page, enabled?: boolean) {
             .getByRole('checkbox')
             .setChecked(enabled);
     if (enabled)
-        await expect(
-            page.getByTestId('history-sync-state')
-        ).toContainText(/synchronized|synchronis/i, { timeout: 30000 });
+        await expect(page.getByTestId('history-sync-state')).toContainText(
+            /synchronized|synchronis/i,
+            { timeout: 30000 }
+        );
 }
 test('shares confirmed synthetic M3U history and preserves import, ordering, clear and opt-out across runtimes @history @web @electron @persistence', async ({
     browser,
@@ -53,9 +64,7 @@ test('shares confirmed synthetic M3U history and preserves import, ordering, cle
         );
         await routePlayableStreams(page);
         await page.goto(`${frontend}/workspace/sources`);
-        await page
-            .locator('[data-test-id="header-add-source"]')
-            .click();
+        await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.locator('mat-dialog-container');
         await dialog.getByRole('radio', { name: /file/i }).click();
         await dialog.locator('input[type="file"]').setInputFiles({
@@ -70,10 +79,27 @@ test('shares confirmed synthetic M3U history and preserves import, ordering, cle
         const { instanceId } = await (
             await fetch(`${server.apiUrl}/v1/instance`)
         ).json();
-        const inventory = await (
-            await fetch(`${server.apiUrl}/v1/sources`)
-        ).json();
-        const sourceId = inventory.entries[0].source.id;
+        // Closing the local import dialog does not imply the NAS upload is
+        // committed. Wait for this exact source, not an arbitrary first entry.
+        let sourceId = '';
+        await expect
+            .poll(
+                async () => {
+                    const response = await fetch(`${server.apiUrl}/v1/sources`);
+                    expect(response.ok).toBe(true);
+                    const inventory =
+                        (await response.json()) as SourceInventory;
+                    sourceId =
+                        inventory.entries.find(
+                            ({ source }) =>
+                                source.kind === 'm3u-text' &&
+                                source.title === 'Synthetic history'
+                        )?.source.id ?? '';
+                    return sourceId;
+                },
+                { timeout: 25000 }
+            )
+            .not.toBe('');
         const read = async () =>
             await (
                 await fetch(`${server.apiUrl}/v1/history/sources/${sourceId}`, {
@@ -228,9 +254,9 @@ test('shares confirmed synthetic M3U history and preserves import, ordering, cle
             page.getByText('Synthetic second', { exact: true }).first()
         ).toBeVisible();
         await settings(page);
-        await expect(
-            page.getByTestId('history-sync-state')
-        ).toContainText('server unavailable');
+        await expect(page.getByTestId('history-sync-state')).toContainText(
+            'server unavailable'
+        );
         blocked = false;
         await page
             .getByTestId('history-sync-settings')

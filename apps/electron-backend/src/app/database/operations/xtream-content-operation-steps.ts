@@ -17,8 +17,8 @@ import {
 
 /**
  * Rows per multi-row INSERT. Drizzle binds one parameter per column an
- * `XtreamContentValue` supplies (up to thirteen), so a statement carries
- * at most 1,300 parameters, well under SQLite's 32,766 limit.
+ * `XtreamContentValue` supplies (up to fourteen), so a statement carries
+ * at most 1,400 parameters, well under SQLite's 32,766 limit.
  * A single statement for a whole 5,000-row commit would exceed it.
  */
 const INSERT_ROWS_PER_STATEMENT = 100;
@@ -29,6 +29,7 @@ const INSERT_STATEMENTS_PER_TRANSACTION = Math.max(
 
 export type XtreamContentValue = {
     categoryId: number;
+    rawCategoryId?: string | null;
     title: string;
     rating: string;
     added: string;
@@ -57,9 +58,20 @@ export function normalizeXtreamContentValues(
         categories.map((category) => [category.xtreamId, category.id])
     );
 
-    return streams
+    const values = streams
         .map((stream) => normalizeValue(stream, type, categoryMap))
         .filter((value): value is XtreamContentValue => value !== null);
+    const first = new Map<string, XtreamContentValue>();
+    for (const value of values) {
+        const key = JSON.stringify([value.categoryId, value.xtreamId]);
+        const previous = first.get(key);
+        if (!previous) first.set(key, value);
+        else if (previous.rawCategoryId !== value.rawCategoryId) {
+            previous.rawCategoryId = null;
+            value.rawCategoryId = null;
+        }
+    }
+    return values;
 }
 
 export async function writeXtreamContentValues(

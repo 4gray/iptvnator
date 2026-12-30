@@ -50,6 +50,14 @@
 }
 @end
 
+// Crops the video view without resizing it: the renderer uncovers a strip at
+// the bottom for its controls while the picture keeps its place and size.
+@interface EmbeddedMpvClipView : EmbeddedMpvContainerView
+@end
+
+@implementation EmbeddedMpvClipView
+@end
+
 @interface EmbeddedMpvOpenGLView : NSOpenGLView
 @end
 
@@ -182,7 +190,12 @@ struct Session {
     mpv_render_context* renderContext = nullptr;
     NSView* __strong parentView = nil;
     NSView* __strong hostView = nil;
+    NSView* __strong clipView = nil;
     NSView* __strong containerView = nil;
+    // How far subtitles rise, in percent of the picture: above the controls
+    // while those cover its bottom, plus the user's own setting.
+    double controlsInsetPercent = 0.0;
+    double subtitleRaisePercent = 0.0;
     NSOpenGLPixelFormat* __strong openGLPixelFormat = nil;
     NSOpenGLContext* __strong openGLContext = nil;
     CVDisplayLinkRef displayLink = nullptr;
@@ -278,6 +291,7 @@ std::shared_ptr<Session> getSessionOrThrow(
 
 void scheduleRender(const std::shared_ptr<Session>& session);
 void requestRender(const std::shared_ptr<Session>& session);
+uint64_t nextAsyncRequestId();
 void updateSessionError(
     const std::shared_ptr<Session>& session,
     const std::string& error,
@@ -447,28 +461,55 @@ void updateRenderSurfaceMetrics(const std::shared_ptr<Session>& session)
     });
 }
 
-void setSessionFrame(const std::shared_ptr<Session>& session, double x, double y, double width, double height)
+// `sub-pos` is a percentage of the picture height; 100 is mpv's default
+// bottom position and smaller values move text up. Subtitles rise above the
+// controls while those cover the bottom of the picture.
+int applySubtitlePosition(const std::shared_ptr<Session>& session)
 {
+    double position = std::clamp(
+        100.0 - session->subtitleRaisePercent - session->controlsInsetPercent,
+        0.0,
+        100.0
+    );
+    return mpv_set_property_async(
+        session->handle,
+        nextAsyncRequestId(),
+        "sub-pos",
+        MPV_FORMAT_DOUBLE,
+        &position
+    );
+}
+
+void setSessionFrame(const std::shared_ptr<Session>& session, double x, double y, double width, double height, double controlsInset)
+{
+    const double inset = std::clamp(controlsInset, 0.0, std::max(height, 0.0));
     runOnMainSync(^{
-      if (!session->parentView || !session->hostView || !session->containerView) {
+      if (!session->parentView || !session->hostView || !session->clipView || !session->containerView) {
           return;
       }
 
       NSRect parentBounds = [session->parentView bounds];
       const CGFloat frameWidth = static_cast<CGFloat>(std::max(width, 0.0));
       const CGFloat frameHeight = static_cast<CGFloat>(std::max(height, 0.0));
+      const CGFloat clipHeight = frameHeight - static_cast<CGFloat>(inset);
       const CGFloat originX = static_cast<CGFloat>(x);
       const CGFloat originY = [session->parentView isFlipped]
           ? static_cast<CGFloat>(y)
-          : NSMaxY(parentBounds) - static_cast<CGFloat>(y) - frameHeight;
-      NSRect frameRect = NSMakeRect(originX, originY, frameWidth, frameHeight);
+          : NSMaxY(parentBounds) - static_cast<CGFloat>(y) - clipHeight;
+      NSRect frameRect = NSMakeRect(originX, originY, frameWidth, clipHeight);
 
       if (session->hostView != session->parentView) {
           frameRect = [session->hostView convertRect:frameRect
                                             fromView:session->parentView];
       }
 
-      [session->containerView setFrame:frameRect];
+      [session->clipView setFrame:frameRect];
+      // The clip view is flipped: the picture stays pinned to its top edge.
+      const NSRect videoRect = NSMakeRect(0, 0, frameWidth, frameHeight);
+      if (NSEqualRects(session->containerView.frame, videoRect)) {
+          return;
+      }
+      [session->containerView setFrame:videoRect];
       if (session->openGLContext) {
           [session->openGLContext update];
       } else {
@@ -478,6 +519,12 @@ void setSessionFrame(const std::shared_ptr<Session>& session, double x, double y
 
     updateRenderSurfaceMetrics(session);
     requestRender(session);
+
+    const double insetPercent = height > 0.0 ? inset / height * 100.0 : 0.0;
+    if (session->handle && insetPercent != session->controlsInsetPercent) {
+        session->controlsInsetPercent = insetPercent;
+        applySubtitlePosition(session);
+    }
 }
 
 void destroySession(const std::shared_ptr<Session>& session)
@@ -586,6 +633,8 @@ void destroySession(const std::shared_ptr<Session>& session)
       if (session->containerView) {
           [session->containerView removeFromSuperview];
           session->containerView = nil;
+          [session->clipView removeFromSuperview];
+          session->clipView = nil;
       }
       session->openGLContext = nil;
       session->openGLPixelFormat = nil;
@@ -1704,6 +1753,19 @@ void runEventLoop(const std::shared_ptr<Session>& session)
     }
 }
 
+// Main thread only.
+void attachVideoView(const std::shared_ptr<Session>& session)
+{
+    session->clipView =
+        [[EmbeddedMpvClipView alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];
+    session->clipView.wantsLayer = YES;
+    session->clipView.layer.masksToBounds = YES;
+    [session->clipView addSubview:session->containerView];
+    [session->hostView addSubview:session->clipView
+                positioned:NSWindowAbove
+                relativeTo:nil];
+}
+
 bool createSoftwareView(const std::shared_ptr<Session>& session)
 {
     __block bool created = false;
@@ -1715,9 +1777,7 @@ bool createSoftwareView(const std::shared_ptr<Session>& session)
       session->containerView.layer.backgroundColor =
           NSColor.blackColor.CGColor;
       session->containerView.layer.contentsGravity = kCAGravityResize;
-      [session->hostView addSubview:session->containerView
-                  positioned:NSWindowAbove
-                  relativeTo:nil];
+      attachVideoView(session);
       created = true;
     });
     return created;
@@ -1765,9 +1825,7 @@ bool createOpenGLView(const std::shared_ptr<Session>& session)
                            forParameter:NSOpenGLContextParameterSwapInterval];
       [session->openGLContext setView:openGLView];
       session->containerView = openGLView;
-      [session->hostView addSubview:session->containerView
-                  positioned:NSWindowAbove
-                  relativeTo:nil];
+      attachVideoView(session);
       created = true;
     });
     return created;
@@ -1779,6 +1837,8 @@ void removeRenderView(const std::shared_ptr<Session>& session)
       if (session->containerView) {
           [session->containerView removeFromSuperview];
           session->containerView = nil;
+          [session->clipView removeFromSuperview];
+          session->clipView = nil;
       }
       session->openGLContext = nil;
       session->openGLPixelFormat = nil;
@@ -2215,7 +2275,8 @@ Napi::Value CreateSession(const Napi::CallbackInfo& info)
         readOptionalNumber(bounds, "x", 0),
         readOptionalNumber(bounds, "y", 0),
         readOptionalNumber(bounds, "width", 0),
-        readOptionalNumber(bounds, "height", 0)
+        readOptionalNumber(bounds, "height", 0),
+        0
     );
 
     {
@@ -2404,7 +2465,8 @@ Napi::Value SetBounds(const Napi::CallbackInfo& info)
         readOptionalNumber(bounds, "x", 0),
         readOptionalNumber(bounds, "y", 0),
         readOptionalNumber(bounds, "width", 0),
-        readOptionalNumber(bounds, "height", 0)
+        readOptionalNumber(bounds, "height", 0),
+        readOptionalNumber(bounds, "controlsInset", 0)
     );
 
     return env.Undefined();
@@ -2783,11 +2845,9 @@ Napi::Value SetSubtitleStyle(const Napi::CallbackInfo& info)
         session->handle, nextAsyncRequestId(), "sub-scale",
         MPV_FORMAT_DOUBLE, &scale));
 
-    // 100 is mpv's default bottom position; smaller values move text up.
-    double position = 100.0 - std::clamp(numberOr("raisePercent", 0.0), 0.0, 90.0);
-    check(mpv_set_property_async(
-        session->handle, nextAsyncRequestId(), "sub-pos",
-        MPV_FORMAT_DOUBLE, &position));
+    session->subtitleRaisePercent =
+        std::clamp(numberOr("raisePercent", 0.0), 0.0, 90.0);
+    check(applySubtitlePosition(session));
 
     const Napi::Value rawColor = style.Get("color");
     const std::string color = rawColor.IsString()
@@ -3334,6 +3394,8 @@ Napi::Object Init(Napi::Env env, Napi::Object exports)
     exports.Set("createSession", Napi::Function::New(env, CreateSession));
     exports.Set("loadPlayback", Napi::Function::New(env, LoadPlayback));
     exports.Set("setBounds", Napi::Function::New(env, SetBounds));
+    // `setBounds` honours `controlsInset`; older addons reserve the strip.
+    exports.Set("controlsOverlay", Napi::Boolean::New(env, true));
     exports.Set("setPaused", Napi::Function::New(env, SetPaused));
     exports.Set(
         "setRenderVisible",

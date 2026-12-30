@@ -32,7 +32,7 @@ describe('ControlsMenuState', () => {
         expect(menus.anyOpen()).toBe(false);
     });
 
-    it.each(['volume', 'settings', 'stats'] as const)(
+    it.each(['volume', 'settings', 'stats', 'scenes'] as const)(
         'closes an open %s menu when it becomes unavailable',
         (menu) => {
             const menus = new ControlsMenuState();
@@ -42,6 +42,7 @@ describe('ControlsMenuState', () => {
                 volume: menu !== 'volume',
                 settings: menu !== 'settings',
                 stats: menu !== 'stats',
+                scenes: menu !== 'scenes',
             });
 
             expect(changed).toBe(true);
@@ -54,7 +55,12 @@ describe('ControlsMenuState', () => {
         menus.open('settings');
 
         expect(
-            menus.reconcile({ volume: true, settings: true, stats: true })
+            menus.reconcile({
+                volume: true,
+                settings: true,
+                stats: true,
+                scenes: true,
+            })
         ).toBe(false);
         expect(menus.settingsOpen()).toBe(true);
     });
@@ -65,7 +71,12 @@ describe('ControlsMenuState', () => {
         menus.settingsOpen.set(true);
 
         expect(
-            menus.reconcile({ volume: false, settings: false, stats: false })
+            menus.reconcile({
+                volume: false,
+                settings: false,
+                stats: false,
+                scenes: false,
+            })
         ).toBe(true);
         expect(menus.anyOpen()).toBe(false);
     });

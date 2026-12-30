@@ -4,11 +4,23 @@ import {
     type XtreamCataloguePage,
 } from '@iptvnator/shared/interfaces';
 import { ServerCatalogueLibrary } from './server-catalogue-library';
-import {
-    validPage,
-    verifyAccount,
-    verifyCatalogueSource,
-} from './server-catalog-provider';
+import { validPage, verifyCatalogueSource } from './server-catalog-provider';
+
+const CATALOGUE_ARTWORK_KILL_SWITCH = 'iptvnator.tv.disableCatalogueArtwork';
+
+export function catalogueArtworkEnabled(): boolean {
+    try {
+        return (
+            typeof window === 'undefined' ||
+            window.localStorage.getItem(CATALOGUE_ARTWORK_KILL_SWITCH) !== '1'
+        );
+    } catch {
+        return true;
+    }
+}
+function enabled(signal: AbortSignal) {
+    return !signal.aborted && catalogueArtworkEnabled();
+}
 
 export function safeCataloguePoster(value: unknown, source: Source) {
     const poster = artwork(value);
@@ -69,13 +81,16 @@ export async function catalogueArtwork(
     rejected: (item: Media) => string | undefined = () => undefined
 ) {
     if (
+        !enabled(signal) ||
         source.provider !== 'xtream' ||
         source.searchBrowsing !== 'server' ||
         !source.libraryId
     )
         return;
     const etag = await verifyCatalogueSource(library, source, signal);
+    if (!enabled(signal)) return;
     const warmOnly = await library.supportsWarmArtwork(signal);
+    if (!enabled(signal)) return;
     const read: ArtworkRead = {
         library,
         source,
@@ -97,7 +112,7 @@ export async function catalogueArtwork(
         );
         for (
             let i = 0;
-            i < targets.length && !signal.aborted;
+            i < targets.length && enabled(signal);
             i += XTREAM_CATALOGUE_PAGE_SIZE
         )
             if (
@@ -123,10 +138,13 @@ function artworkTarget(item: Media, source: Source, kind: ArtworkKind) {
 
 async function current(read: ArtworkRead) {
     return (
-        !read.signal.aborted &&
-        (await verifyAccount(read.library, read.source, read.signal)) ===
-            read.etag &&
-        !read.signal.aborted
+        enabled(read.signal) &&
+        (await verifyCatalogueSource(
+            read.library,
+            read.source,
+            read.signal
+        )) === read.etag &&
+        enabled(read.signal)
     );
 }
 
@@ -136,6 +154,7 @@ async function fetchBatch(
     batch: Media[]
 ) {
     const { library, source, signal, etag, warmOnly, publish } = read;
+    if (!enabled(signal)) return false;
     const ids = [...new Set(batch.map((item) => item.providerId))];
     const result = await library.catalogue(
         source.libraryId!,
@@ -153,6 +172,7 @@ async function fetchBatch(
         etag,
         signal
     );
+    if (!enabled(signal)) return false;
     if (warmOnly && isUncached(result, etag))
         return coldBatch(read, kind, batch);
     if (
@@ -168,7 +188,7 @@ async function fetchBatch(
         const poster = found.get(item.id);
         if (poster && read.rejected(item) === poster) found.delete(item.id);
     }
-    if (!signal.aborted) publish(found, batch);
+    if (enabled(signal)) publish(found, batch);
     // Some warm provider lists contain the exact title but no usable cover.
     // A bounded exact detail lookup can recover it without another full list.
     const missing = batch.filter(
@@ -190,62 +210,79 @@ function exactCandidate(read: ArtworkRead, item: Media) {
 async function recoverMissing(
     read: ArtworkRead,
     kind: ArtworkKind,
-    items: Media[]
+    items: Media[],
+    sequential = false
 ) {
+    if (!enabled(read.signal)) return false;
     const available =
         kind !== 'live' &&
         read.allowExact &&
         items.some((item) => exactCandidate(read, item)) &&
         (await read.library.supportsProviderMetadata(read.signal));
-    if (available && read.budget && !(await exactBatch(read, items)))
+    // Capability discovery can await a remote response. Do not initiate
+    // another request under a disabled or changed catalogue owner.
+    if (!(await current(read))) return false;
+    if (
+        available &&
+        read.budget &&
+        !(await exactBatch(read, items, sequential))
+    )
         return false;
-    // Cold/unknown remains retryable; do not infer permanent absence.
-    if (!read.signal.aborted)
-        read.publish(
-            new Map(),
-            items,
-            available && items.some((item) => exactCandidate(read, item))
-        );
+    if (!enabled(read.signal)) return false;
+    read.publish(
+        new Map(),
+        items,
+        available && items.some((item) => exactCandidate(read, item))
+    );
     return true;
 }
 
 async function coldBatch(read: ArtworkRead, kind: ArtworkKind, batch: Media[]) {
-    return (await current(read)) && recoverMissing(read, kind, batch);
+    return (await current(read)) && recoverMissing(read, kind, batch, true);
 }
 
-async function exactBatch(read: ArtworkRead, batch: Media[]) {
+async function exactBatch(
+    read: ArtworkRead,
+    batch: Media[],
+    sequential: boolean
+) {
     const selected = batch
         .filter((item) => exactCandidate(read, item))
         .slice(0, read.budget);
-    read.budget -= selected.length;
-    selected.forEach((item) => read.attempted.add(item.id));
-    // At most the existing four-request total budget. A slow or missing
-    // first poster must not hold up its siblings.
-    const verified = await Promise.all(
-        selected.map(async (item) => {
-            const exact = await exactPoster(
-                read.library,
-                read.source,
-                item,
-                read.etag,
-                read.signal
-            );
-            if (!(await current(read))) return false;
-            const poster = exact?.poster;
-            read.publish(
-                poster && read.rejected(item) !== poster
-                    ? new Map([[item.id, poster]])
-                    : new Map(),
-                [item],
-                undefined,
-                exact?.description
-                    ? { item, text: exact.description }
-                    : undefined
-            );
-            return true;
-        })
-    );
-    return verified.every(Boolean);
+    const readOne = async (item: Media) => {
+        if (!enabled(read.signal)) return false;
+        read.budget--;
+        read.attempted.add(item.id);
+        const exact = await exactPoster(
+            read.library,
+            read.source,
+            item,
+            read.etag,
+            read.signal
+        );
+        if (!(await current(read))) return false;
+        const poster = exact?.poster;
+        read.publish(
+            poster && read.rejected(item) !== poster
+                ? new Map([[item.id, poster]])
+                : new Map(),
+            [item],
+            undefined,
+            exact?.description ? { item, text: exact.description } : undefined
+        );
+        return true;
+    };
+    // A cold inventory can change with each lookup. Stop immediately
+    // after an exact owner/revision refusal; warm missing siblings may
+    // run within the existing total four-request budget.
+    if (sequential) {
+        for (const item of selected) {
+            if (!(await current(read)) || !(await readOne(item))) return false;
+        }
+        return true;
+    }
+    if (!(await current(read))) return false;
+    return (await Promise.all(selected.map(readOne))).every(Boolean);
 }
 
 function collectPosters(
@@ -300,37 +337,16 @@ async function exactPoster(
     signal.addEventListener('abort', cancel);
     const timer = setTimeout(cancel, 5000);
     try {
-        if (signal.aborted) return undefined;
+        if (!enabled(signal)) return undefined;
         const payload = (await library.providerMetadata(
             source.libraryId!,
             item.kind === 'series' ? 'get_series_info' : 'get_vod_info',
             item.providerId,
             etag,
             abort.signal
-        )) as {
-            info?: {
-                cover?: unknown;
-                movie_image?: unknown;
-                plot?: unknown;
-                description?: unknown;
-            };
-        };
-        if (!abort.signal.aborted)
-            return {
-                poster: safeCataloguePoster(
-                    payload?.info?.movie_image ?? payload?.info?.cover,
-                    source
-                ),
-                description:
-                    item.kind === 'movie'
-                        ? (
-                              text(payload?.info?.plot) ||
-                              text(payload?.info?.description)
-                          )
-                              .trim()
-                              .slice(0, 2048)
-                        : undefined,
-            };
+        )) as ExactPayload;
+        if (!abort.signal.aborted && enabled(signal))
+            return exactArtwork(payload, item, source);
     } catch {
         // Unknown art stays a placeholder until another authorized warm lookup.
     } finally {
@@ -338,4 +354,46 @@ async function exactPoster(
         signal.removeEventListener('abort', cancel);
     }
     return undefined;
+}
+
+type ExactPayload = {
+    stream_id?: unknown;
+    movie_data?: { stream_id?: unknown };
+    series_id?: unknown;
+    info?: {
+        series_id?: unknown;
+        cover?: unknown;
+        movie_image?: unknown;
+        plot?: unknown;
+        description?: unknown;
+    };
+};
+
+function exactArtwork(payload: ExactPayload, item: Media, source: Source) {
+    // Older providers omit the ID. Never reuse a cover for a different title.
+    const ids =
+        item.kind === 'series'
+            ? [payload?.series_id, payload?.info?.series_id]
+            : [payload?.stream_id, payload?.movie_data?.stream_id];
+    if (
+        ids.some(
+            (id) => id != null && id !== '' && text(id) !== item.providerId
+        )
+    )
+        return undefined;
+    return {
+        poster: safeCataloguePoster(
+            payload?.info?.movie_image ?? payload?.info?.cover,
+            source
+        ),
+        description:
+            item.kind === 'movie'
+                ? (
+                      text(payload?.info?.plot) ||
+                      text(payload?.info?.description)
+                  )
+                      .trim()
+                      .slice(0, 2048)
+                : undefined,
+    };
 }

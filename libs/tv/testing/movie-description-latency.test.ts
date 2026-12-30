@@ -92,9 +92,19 @@ test('movie detail starts independently, retained description is immediate, and 
         stale.resolve({ ...two, description: 'retired owner' });
         await flush();
         assert.notEqual(display?.description, 'retired owner');
-        calls[3].resolve({ ...two, description: 'new owner' });
+        calls[3].resolve({
+            ...two,
+            providerId: 'foreign-provider',
+            description: 'foreign description',
+        });
         await flush();
-        assert.equal(display?.description, 'new owner');
+        assert.notEqual(display?.description, 'foreign description');
+        assert.equal(result.descriptionFailed, true);
+        await act(() => result.retryDescription());
+        assert.equal(calls.length, 5);
+        calls[4].resolve({ ...two, description: 'x'.repeat(9000) });
+        await flush();
+        assert.equal(display?.description, 'x'.repeat(8192));
     } finally {
         await act(() => render(null, root));
     }

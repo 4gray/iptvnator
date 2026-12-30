@@ -57,6 +57,13 @@ export interface UnifiedCollectionItem {
     /** Full M3U channel metadata used by shared live collection row actions */
     m3uChannel?: Channel;
 
+    /**
+     * `updateDate` of the stored playlist `m3uChannel` was read from, `null`
+     * when it was never refreshed. Absent: the row does not know, and the
+     * channel must be read again before playback.
+     */
+    m3uUpdateDate?: number | null;
+
     /** Xtream numeric stream ID */
     xtreamId?: number;
 

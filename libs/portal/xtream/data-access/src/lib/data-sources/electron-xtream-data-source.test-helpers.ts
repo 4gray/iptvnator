@@ -42,6 +42,7 @@ function createDbServiceMock() {
         hasXtreamCategories: jest.fn().mockResolvedValue(false),
         getXtreamCategories: jest.fn().mockResolvedValue([]),
         saveXtreamCategories: jest.fn().mockResolvedValue(undefined),
+        recoverXtreamCategoryIds: jest.fn().mockResolvedValue(undefined),
         getAllXtreamCategories: jest.fn().mockResolvedValue([]),
         updateCategoryVisibility: jest.fn().mockResolvedValue(true),
         hasXtreamContent: jest.fn().mockResolvedValue(false),

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { backFromPlayback, addSource, nav, start } from './helpers';
 import { prepareLiveMedia } from './live-media';
 import { enableMarketingTmdb } from './marketing-tmdb';
+import { expectMarketingHome, seedMarketingActivity } from './marketing-home';
 
 /**
  * Captures the TV design review screens (24 plus two menus) at 1920×1080 with the
@@ -76,7 +77,7 @@ test.describe('TV design review capture', () => {
         await expect(page.locator('.hero h1')).not.toHaveText(
             'Make yourself at home.'
         );
-        await page.locator('.hero button').first().focus();
+        await expectMarketingHome(page);
         await shot(page, '05-home-hero');
         const firstRailCard = page.locator('.rail .poster-card').first();
         await firstRailCard.focus();
@@ -110,6 +111,7 @@ test.describe('TV design review capture', () => {
         await shot(page, '39-series-episode-options');
         await page.keyboard.press('Escape');
 
+        await seedMarketingActivity(page);
         await nav(page, 'Home');
         const live = await prepareLiveMedia(page);
         await shot(page, '13-live-channel-list');
@@ -207,7 +209,7 @@ test.describe('TV design review capture', () => {
         await page.locator('.poster-card').first().focus();
         await shot(page, '36-search-results');
         await nav(page, 'Home');
-        await page.locator('.hero button').first().focus();
+        await expectMarketingHome(page, true);
         await shot(page, '37-home-with-resume');
     });
 });

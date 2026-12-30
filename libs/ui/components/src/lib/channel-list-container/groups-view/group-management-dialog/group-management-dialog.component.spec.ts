@@ -5,6 +5,8 @@ import { TranslateModule } from '@ngx-translate/core';
 import { ParentalLockService } from '@iptvnator/services';
 import { CategorySelectionService } from '@iptvnator/services/category-selection';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import { NotificationService } from '@iptvnator/services/notifications';
+import { linkedGroups, linkedServer } from '../../linked-groups.fixture';
 import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 
 vi.mock(
@@ -23,6 +25,7 @@ describe('GroupManagementDialogComponent', () => {
     const dialogRef = { close: vi.fn() };
     const parentalLock = { active: signal(false) };
     const saveSelection = vi.fn();
+    const error = vi.fn();
 
     async function create(
         data: GroupManagementDialogData
@@ -33,6 +36,7 @@ describe('GroupManagementDialogComponent', () => {
                 TranslateModule.forRoot(),
             ],
             providers: [
+                { provide: NotificationService, useValue: { error } },
                 { provide: MatDialogRef, useValue: dialogRef },
                 { provide: MAT_DIALOG_DATA, useValue: data },
                 { provide: ParentalLockService, useValue: parentalLock },
@@ -54,33 +58,19 @@ describe('GroupManagementDialogComponent', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        vi.mocked(sourceConnection).mockReturnValue(null);
+        vi.mocked(sourceConnection).mockReturnValue(linkedServer);
         parentalLock.active.set(false);
     });
 
     it('saves exact M3U keys through the scoped remote editor without a legacy local result', async () => {
         const snapshot: CategorySelectionSnapshot = {
-            version: 1,
-            address: {
-                instanceId: 'nas',
-                sourceId: 'source',
-                sourceIncarnation: 'inc',
-                provider: 'm3u',
-                section: 'live',
-                scope: 'shared',
-            },
+            ...linkedGroups('source'),
             baseline: {
                 revision: 1,
                 defaultEnabled: true,
                 choices: [{ categoryId: 'News', enabled: false }],
             },
-            overrides: null,
-            etag: '"one"',
         };
-        vi.mocked(sourceConnection).mockReturnValue({
-            instanceId: 'nas',
-            apiUrl: 'https://example.test',
-        });
         saveSelection.mockResolvedValue(snapshot);
         const fixture = await create({
             groups: [
@@ -88,6 +78,8 @@ describe('GroupManagementDialogComponent', () => {
                 { key: 'news', count: 1 },
                 { key: '', count: 1 },
                 { key: ' ', count: 1 },
+                { key: ' News ', count: 1 },
+                { key: 'Demo  group', count: 1 },
             ],
             hiddenGroupTitles: ['Adult'],
             snapshot,
@@ -101,13 +93,17 @@ describe('GroupManagementDialogComponent', () => {
             ['news', true],
             ['', true],
             [' ', true],
+            [' News ', true],
+            ['Demo  group', true],
         ]);
         expect(dialog.categories().map((row) => row.name)).toEqual([
             'News',
             'Adult',
             'news',
             'CHANNELS.UNGROUPED',
-            JSON.stringify(' '),
+            '␠',
+            '␠News␠',
+            'Demo␠␠group',
         ]);
         dialog.categories.update((rows) =>
             rows.map((row) =>
@@ -123,6 +119,81 @@ describe('GroupManagementDialogComponent', () => {
             remoteSelectionSaved: true,
             hiddenGroupTitles: ['News', ''],
         });
+    });
+
+    it('inherits all groups in a fresh named profile without uploading device choices', async () => {
+        const shared = linkedGroups('source');
+        const snapshot: CategorySelectionSnapshot = {
+            ...shared,
+            address: {
+                ...shared.address,
+                scope: 'profile:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+            },
+            baseline: { revision: 0, defaultEnabled: true, choices: [] },
+            overrides: { revision: 0, choices: [] },
+        };
+        const fixture = await create({
+            groups: [{ key: 'Demo group', count: 1 }],
+            snapshot,
+            hiddenGroupTitles: ['Demo group'],
+        });
+        expect(fixture.componentInstance.categories()[0].selected).toBe(true);
+        expect(saveSelection).not.toHaveBeenCalled();
+        await fixture.componentInstance.save();
+        expect(saveSelection).toHaveBeenCalledWith(snapshot, {
+            sourceIncarnation: 'inc',
+            changes: [{ categoryId: 'Demo group', enabled: null }],
+        });
+    });
+
+    it('keeps the profile draft editable after disconnection instead of persisting household choices', async () => {
+        const shared = linkedGroups('source');
+        const fixture = await create({
+            groups,
+            hiddenGroupTitles: [],
+            snapshot: {
+                ...shared,
+                address: {
+                    ...shared.address,
+                    scope: 'profile:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                },
+                overrides: { revision: 1, choices: [] },
+            },
+        });
+        const dialog = fixture.componentInstance;
+        expect(dialog.subtitle).toBe(
+            'XTREAM.CATEGORY_MANAGEMENT.PROFILE_SELECTION'
+        );
+        vi.mocked(sourceConnection).mockReturnValue(null);
+        await dialog.save();
+        expect(error).toHaveBeenCalledWith(
+            'XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED'
+        );
+        expect(saveSelection).not.toHaveBeenCalled();
+        expect(dialogRef.close).not.toHaveBeenCalled();
+        expect(dialog.isSaving()).toBe(false);
+    });
+
+    it('rejects duplicate saves and drops the result on a relock', async () => {
+        const fixture = await create({
+            groups,
+            hiddenGroupTitles: [],
+            snapshot: linkedGroups('source'),
+        });
+        const dialog = fixture.componentInstance;
+        parentalLock.active.set(true);
+        await dialog.save();
+        expect(saveSelection).not.toHaveBeenCalled();
+        parentalLock.active.set(false);
+        const first = dialog.save();
+        const duplicate = dialog.save();
+        parentalLock.active.set(true);
+        await Promise.all([first, duplicate]);
+        expect(saveSelection).toHaveBeenCalledTimes(1);
+        expect(dialog.isSaving()).toBe(false);
+        expect(dialogRef.close).not.toHaveBeenCalledWith(
+            expect.objectContaining({ remoteSelectionSaved: true })
+        );
     });
 
     it('names each visibility checkbox, including the ungrouped fallback', async () => {

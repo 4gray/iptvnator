@@ -7,7 +7,10 @@ import {
     Media,
     ProviderClient,
 } from '@iptvnator/tv/util';
-import { exceedsSizeLimit } from '@iptvnator/tv/data-access';
+import {
+    exceedsSizeLimit,
+    tvLibraryReadOptimizations,
+} from '@iptvnator/tv/data-access';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import type { Route } from './navigation';
 import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
@@ -48,7 +51,13 @@ async function enrichHomeHero(
     if (!hero) return;
     try {
         const detail = await client.details(hero, signal);
-        if (owns())
+        if (
+            owns() &&
+            detail.id === hero.id &&
+            detail.sourceId === hero.sourceId &&
+            detail.providerId === hero.providerId &&
+            detail.kind === hero.kind
+        )
             setHome(
                 items.map((item) =>
                     item.id === detail.id
@@ -64,6 +73,103 @@ async function enrichHomeHero(
     } catch {
         /* Optional home enhancement. */
     }
+}
+
+// Retain Home across detail/back only while the original library read
+// optimization is enabled; both paths require the current profile/category key.
+function useHomeSnapshot(
+    sourceId: string,
+    ready: number,
+    view: Route['view'],
+    selectionKey: string,
+    selectionReady: boolean,
+    owner?: AbortSignal
+) {
+    const [retainHome] = useState(tvLibraryReadOptimizations);
+    const key = JSON.stringify([
+        sourceId,
+        ready,
+        retainHome ? null : view,
+        selectionKey,
+        selectionReady,
+    ]);
+    const [state, setState] = useState<{
+        key: string;
+        value: Media[];
+        owner?: AbortSignal;
+    }>({ key: '', value: [] });
+    return {
+        key,
+        home:
+            state.key === key &&
+            state.owner === owner &&
+            !owner?.aborted &&
+            selectionReady
+                ? state.value
+                : EMPTY_HOME,
+        setHome: (value: Media[]) => setState({ key, value, owner }),
+    };
+}
+
+async function loadBrowse(
+    route: Route,
+    client: ProviderClient,
+    signal: AbortSignal,
+    selections: CategoryProjections,
+    owns: () => boolean,
+    setHome: (items: Media[]) => void,
+    setSelected: (item: Media) => void,
+    setEpisodes: (items: Media[]) => void
+) {
+    if (route.view === 'home') {
+        const items = await homeTitles(client, signal, selections);
+        if (owns()) {
+            setHome(items);
+            void enrichHomeHero(client, items, signal, owns, setHome);
+        }
+    } else if (route.view === 'detail' && route.item) {
+        const detail = await client.details(route.item, signal);
+        if (!owns()) return;
+        if (
+            detail.id !== route.item.id ||
+            detail.sourceId !== route.item.sourceId ||
+            detail.providerId !== route.item.providerId ||
+            detail.kind !== route.item.kind
+        )
+            throw Error('Mismatched series detail');
+        setSelected(detail);
+        if (detail.kind === 'series' && owns()) {
+            const items = await client.episodes(detail, signal);
+            if (owns()) setEpisodes(items);
+        }
+    }
+}
+
+function restoreBrowseFocus(
+    route: Route,
+    pendingFocus: { current: string },
+    pendingScroll: { current?: number }
+) {
+    if (!pendingFocus.current) return;
+    restoreFocus(
+        pendingFocus.current,
+        route.view === 'favorites'
+            ? `favorites:${route.kind}`
+            : 'first-content',
+        pendingScroll.current
+    );
+    pendingFocus.current = '';
+    pendingScroll.current = undefined;
+}
+function reportBrowseError(
+    error: unknown,
+    setError: (message: string, retryable?: boolean) => void
+) {
+    if (exceedsSizeLimit(error)) setError(SIZE_LIMIT_ADVICE, false);
+    else
+        setError(
+            'The request failed. Check your source and backend, then retry.'
+        );
 }
 
 export function useContent(
@@ -83,43 +189,38 @@ export function useContent(
     selectionReady = true,
     owner?: AbortSignal
 ) {
-    // Home is a bounded snapshot of this provider/category generation, not
-    // the current route. Keep it across detail/back and while refreshing.
-    const key = JSON.stringify([sourceId, ready, selectionKey, selectionReady]);
-    const [homeState, setHomeState] = useState<{ key: string; value: Media[] }>(
-        { key: '', value: [] }
+    const { home, setHome, key } = useHomeSnapshot(
+        sourceId,
+        ready,
+        route.view,
+        selectionKey,
+        selectionReady,
+        owner
     );
-    const home = homeState.key === key ? homeState.value : EMPTY_HOME;
-    const setHome = (value: Media[]) => setHomeState({ key, value });
+    const latest = useRef({ key, owner, client: provider.current });
+    latest.current = { key, owner, client: provider.current };
     const [episodes, setEpisodes] = useState<Media[]>([]);
     const [busy, setBusy] = useState(false);
     const browse = useRef(new LatestRequest());
-    const finishFocus = () => {
-        if (!pendingFocus.current) return;
-        restoreFocus(
-            pendingFocus.current,
-            route.view === 'favorites'
-                ? `favorites:${route.kind}`
-                : 'first-content',
-            pendingScroll.current
-        );
-        pendingFocus.current = '';
-        pendingScroll.current = undefined;
-    };
-    // Reconnecting cannot make lists fit under a size limit.
-    const report = (error: unknown) =>
-        exceedsSizeLimit(error)
-            ? setError(SIZE_LIMIT_ADVICE, false)
-            : setError(
-                  'The request failed. Check your source and backend, then retry.'
-              );
+    const finishFocus = () =>
+        restoreBrowseFocus(route, pendingFocus, pendingScroll);
+    const report = (error: unknown) => reportBrowseError(error, setError);
     useLayoutEffect(() => {
         const client = provider.current;
         const lane = browse.current;
         const job = lane.start();
+        const owns = () =>
+            lane.owns(job) &&
+            !owner?.aborted &&
+            provider.current === client &&
+            latest.current.key === key &&
+            latest.current.owner === owner &&
+            latest.current.client === client;
+        const cancel = () => lane.cancel();
         setEpisodes([]);
         if (
             !ready ||
+            owner?.aborted ||
             !client ||
             !['home', 'detail'].includes(route.view) ||
             (route.view === 'home' && !selectionReady) ||
@@ -137,39 +238,28 @@ export function useContent(
             return;
         }
         setBusy(true);
-        const load = async () => {
-            if (route.view === 'home') {
-                const items = await homeTitles(client, job.signal, selections);
-                if (lane.owns(job)) {
-                    setHome(items);
-                    void enrichHomeHero(
-                        client,
-                        items,
-                        job.signal,
-                        () => lane.owns(job),
-                        setHome
-                    );
-                }
-            } else if (route.view === 'detail' && route.item) {
-                const detail = await client.details(route.item, job.signal);
-                if (lane.owns(job)) setSelected(detail);
-                if (detail.kind === 'series') {
-                    const items = await client.episodes(detail, job.signal);
-                    if (lane.owns(job)) setEpisodes(items);
-                }
-            }
-        };
+        owner?.addEventListener('abort', cancel);
         const timer = setTimeout(
             () => {
-                void load()
+                if (!owns()) return;
+                void loadBrowse(
+                    route,
+                    client,
+                    job.signal,
+                    selections,
+                    owns,
+                    setHome,
+                    setSelected,
+                    setEpisodes
+                )
                     .then(() => {
-                        if (lane.owns(job)) setError('');
+                        if (owns()) setError('');
                     })
                     .catch((error: unknown) => {
-                        if (lane.owns(job)) report(error);
+                        if (owns()) report(error);
                     })
                     .finally(() => {
-                        if (lane.owns(job)) {
+                        if (owns()) {
                             setBusy(false);
                             // Person controls are supplied by optional metadata after provider details.
                             if (
@@ -184,7 +274,8 @@ export function useContent(
         );
         return () => {
             clearTimeout(timer);
-            lane.cancel();
+            owner?.removeEventListener('abort', cancel);
+            cancel();
         };
     }, [
         route.view,
@@ -197,6 +288,7 @@ export function useContent(
         sourceId,
         selectionKey,
         selectionReady,
+        owner,
     ]);
     const movie = useMovieDescription(
         route,

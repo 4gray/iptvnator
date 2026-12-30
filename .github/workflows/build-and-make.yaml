@@ -551,6 +551,10 @@ jobs:
                   done
 
                   apt_options=(-o Acquire::Retries=1 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30)
+                  extra_packages=()
+                  if [[ "${STABLE_APPIMAGE_UPDATES}" == true ]]; then
+                      extra_packages+=(zsync)
+                  fi
                   # Per-request limits alone do not bound a stalled APT acquire process.
                   sudo timeout --kill-after=10s 5m apt-get "${apt_options[@]}" --error-on=any update
                   sudo timeout --kill-after=10s 10m apt-get "${apt_options[@]}" install --no-install-recommends -y \
@@ -571,7 +575,8 @@ jobs:
                       snapd \
                       squashfs-tools \
                       xauth \
-                      xvfb
+                      xvfb \
+                      "${extra_packages[@]}"
 
             - name: Configure Flatpak build runtime
               if: matrix.os == 'linux' && matrix.linux_profile == 'flatpak'
@@ -854,10 +859,6 @@ jobs:
                       ;;
                   esac
 
-            - name: Validate AppStream metadata
-              if: matrix.os == 'linux'
-              run: appstreamcli validate --pedantic --no-net apps/electron-backend/linux/com.fourgray.iptvnator.metainfo.xml
-
             - name: Build website for AppStream
               if: matrix.os == 'linux'
               env: *offline-website
@@ -1090,6 +1091,17 @@ jobs:
 
                   validate_stapled_ticket
 
+            - name: Prepare stable AppImage updates
+              if: env.STABLE_APPIMAGE_UPDATES == 'true'
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  tools="${RUNNER_TEMP}/appimage-tools"
+                  node tools/packaging/appimage-updates.mjs prepare "${tools}"
+                  echo "APPIMAGE_TOOLS_PATH=${tools}" >> "${GITHUB_ENV}"
+                  # Snap's core22 builder otherwise looks for legacy AppImage tools in that directory.
+                  echo "MKSQUASHFS_PATH=/usr/bin/mksquashfs" >> "${GITHUB_ENV}"
+
             - name: Make Electron app
               if: matrix.os != 'macos' || github.event_name == 'pull_request'
               env:
@@ -1101,6 +1113,10 @@ jobs:
                   # testing the macOS PR artifact with Embedded MPV included.
                   IPTVNATOR_REQUIRE_EMBEDDED_MPV: ${{ (matrix.os == 'linux' || matrix.os == 'windows' || (matrix.os == 'macos' && github.event_name == 'pull_request')) && '1' || '0' }}
               run: pnpm run make:app -- --publishPolicy=never
+
+            - name: Validate AppStream metadata
+              if: matrix.os == 'linux'
+              run: appstreamcli validate --pedantic --no-net dist/packaging/com.fourgray.iptvnator.metainfo.xml
 
             - name: Verify packaged worker layout
               shell: bash
@@ -1276,6 +1292,10 @@ jobs:
                               --artifact "${artifact}" --profile portable
                   done
                   test "${found}" = true
+
+            - name: Generate AppImage zsync files
+              if: env.STABLE_APPIMAGE_UPDATES == 'true'
+              run: node tools/packaging/appimage-updates.mjs generate dist/executables
 
             - name: Verify Snap payloads and strict-confinement runtime
               if: matrix.os == 'linux' && matrix.linux_profile == 'portable'
@@ -1573,6 +1593,7 @@ jobs:
                   name: linux-portable-artifacts
                   path: |
                       dist/executables/*.AppImage
+                      dist/executables/*.AppImage.zsync
                       dist/executables/*.snap
                       dist/executables/**/latest-linux*.yml
                       dist/executables/**/nightly-linux*.yml
@@ -1604,6 +1625,8 @@ jobs:
 
     build-linux:
         name: Build on ${{ matrix.os }} ${{ matrix.arch }} (${{ matrix.linux_profile }})
+        env:
+            STABLE_APPIMAGE_UPDATES: ${{ matrix.linux_profile == 'portable' && github.repository == '4gray/iptvnator' && startsWith(github.ref, 'refs/tags/v') }}
         needs:
             - linux-embedded-mpv-runtime
             - nightly-version
@@ -2029,6 +2052,7 @@ jobs:
                       artifacts/linux-system-artifacts/*.pacman
                       artifacts/linux-system-artifacts/*.pkg.tar.*
                       artifacts/linux-portable-artifacts/*.AppImage
+                      artifacts/linux-portable-artifacts/*.AppImage.zsync
                       artifacts/linux-portable-artifacts/*.snap
                       artifacts/linux-portable-artifacts/latest-linux*.yml
                       artifacts/linux-portable-artifacts/*.blockmap

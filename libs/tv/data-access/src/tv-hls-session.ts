@@ -145,18 +145,22 @@ export class TvHlsSession {
     async start(
         video: HTMLVideoElement,
         url: string,
-        error: () => void
+        error: () => void,
+        ownsPlayback: () => boolean = () => true
     ): Promise<StartResult> {
+        if (!ownsPlayback()) return 'retired';
         this.stop();
         const epoch = this.epoch;
         if (mediaType(url) !== 'm3u8' || !this.available()) return 'native';
         let library: EngineModule;
         try {
             library = await this.loader();
-            if (epoch !== this.epoch) return 'retired';
+            if (epoch !== this.epoch || !ownsPlayback()) return 'retired';
             if (!library.isSupported()) return 'native';
         } catch {
-            return epoch === this.epoch ? 'native' : 'retired';
+            return epoch === this.epoch && ownsPlayback()
+                ? 'native'
+                : 'retired';
         }
         return new Promise((resolve) => {
             let timer: ReturnType<typeof setTimeout> | undefined;
@@ -171,10 +175,21 @@ export class TvHlsSession {
                 const engine = new library(config());
                 this.engine = engine;
                 const owns = () =>
-                    epoch === this.epoch && this.engine === engine;
+                    epoch === this.epoch &&
+                    this.engine === engine &&
+                    ownsPlayback();
                 let failed = false;
                 const fail = (message: string) => {
-                    if (!owns() || failed) return;
+                    if (
+                        epoch !== this.epoch ||
+                        this.engine !== engine ||
+                        failed
+                    )
+                        return;
+                    if (!owns()) {
+                        if (!this.ready) this.stop();
+                        return;
+                    }
                     failed = true;
                     this.report(message);
                     if (this.ready) error();
@@ -187,7 +202,15 @@ export class TvHlsSession {
                     if (data.fatal) fail(hlsErrorDiagnostic(data));
                 });
                 engine.on(library.Events.MANIFEST_PARSED, () => {
-                    if (!owns() || failed) return;
+                    if (!owns() || failed) {
+                        if (
+                            epoch === this.epoch &&
+                            this.engine === engine &&
+                            !ownsPlayback()
+                        )
+                            this.stop();
+                        return;
+                    }
                     this.ready = true;
                     finish('started');
                 });

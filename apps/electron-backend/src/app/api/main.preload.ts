@@ -828,6 +828,8 @@ const electronApi: ElectronBridgeApi = {
     ) => ipcRenderer.invoke('STREAM_PROBE_URL', { url, method, ...headers }),
     sniffStreamUrl: (url: string, headers?: StreamProbeHeaders) =>
         ipcRenderer.invoke('STREAM_SNIFF_URL', { url, ...headers }),
+    textPlaylistRefreshEnabled:
+        process.env['IPTVNATOR_DISABLE_PLAYLIST_TEXT_REFRESH'] !== '1',
     refreshPlaylist: (payload: PlaylistRefreshPayload) =>
         ipcRenderer.invoke('PLAYLIST:REFRESH', payload),
     cancelPlaylistRefresh: (operationId: string) =>

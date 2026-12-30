@@ -1,6 +1,11 @@
 import { computed, signal, type DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, type Router } from '@angular/router';
+import {
+    NavigationEnd,
+    NavigationSkipped,
+    NavigationSkippedCode,
+    type Router,
+} from '@angular/router';
 import { filter } from 'rxjs';
 import { getAndroidShellControls } from '@iptvnator/services/android-shell-controls';
 import {
@@ -49,7 +54,7 @@ export function createHandheldSettingsController(
     const index = signal(false);
     const handheldSettings = computed(() => compact() && route());
     const settingsIndexOpen = computed(() => handheldSettings() && index());
-    function update(url: string | undefined) {
+    function update(url: string | undefined, navigationCompleted = false) {
         if (!url) return;
         const path = url.split('?')[0];
         const settings = /^\/workspace\/settings(?:\/|$)/.test(path);
@@ -58,6 +63,12 @@ export function createHandheldSettingsController(
                 path === '/workspace/settings/general' ||
                     path === '/workspace/settings'
             );
+        else if (
+            settings &&
+            navigationCompleted &&
+            path !== '/workspace/settings'
+        )
+            index.set(false);
         if (!settings || /[?&]q=[^&]/.test(url)) index.set(false);
         route.set(settings);
     }
@@ -75,12 +86,24 @@ export function createHandheldSettingsController(
     router.events
         .pipe(
             filter(
-                (event): event is NavigationEnd =>
-                    event instanceof NavigationEnd
+                (event): event is NavigationEnd | NavigationSkipped =>
+                    event instanceof NavigationEnd ||
+                    (event instanceof NavigationSkipped &&
+                        settingsIndexOpen() &&
+                        event.code ===
+                            NavigationSkippedCode.IgnoredSameUrlNavigation)
             ),
             takeUntilDestroyed(destroyRef)
         )
-        .subscribe((event) => update(event.urlAfterRedirects));
+        .subscribe((event) => {
+            close();
+            update(
+                event instanceof NavigationEnd
+                    ? event.urlAfterRedirects
+                    : event.url,
+                true
+            );
+        });
     return {
         handheldSettings,
         settingsIndexOpen,

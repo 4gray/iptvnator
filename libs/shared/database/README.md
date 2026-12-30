@@ -135,7 +135,20 @@ the next import recreates it. The programme reader uses a separate read-only
 connection with the catalogue attached for bindings and access checks. The
 writable catalogue connection never attaches the guide.
 
+The shared Node import writer and clear functions live in
+`@iptvnator/shared/epg-store`. They use a caller-supplied SQLite connection
+and the schema and timestamp helpers here. Desktop cache selection, migration
+and connection lifetime stay in Electron. See the [publication contract](../../../docs/architecture/m3u-playlist-module.md#xmltv-import-and-publication).
+
 ## Upgrade Compatibility And Migrations
+
+Xtream category selection uses nullable `categories.raw_category_id` and
+`content.raw_category_id` text columns. Upgrades leave both NULL because
+numeric IDs cannot recover leading zeros. On refresh the catalog records the
+exact provider ID for unambiguous rows. A change to a category's raw ID clears
+the retained content's evidence until a matching content refresh. Linked
+selection requires an exact match between the two IDs. Standalone reads keep
+the existing numeric IDs and saved visibility settings.
 
 Xtream Date added sorting uses a nullable `content.catalog_added` timestamp
 in milliseconds. Existing rows keep `content.added` for date ordering until the

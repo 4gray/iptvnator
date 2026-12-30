@@ -21,6 +21,9 @@ describe('lazy category selection runtime', () => {
         jest.mocked(sourceConnection).mockReturnValue(connection);
         const runtime = await loadCategorySelectionRuntime();
         expect(runtime?.linkedCategorySelection).toEqual(expect.any(Function));
+        expect(runtime?.compileCategorySelection).toEqual(expect.any(Function));
+        expect(runtime?.requestSourceServer).toEqual(expect.any(Function));
+        expect(runtime?.getSelectedContent).toEqual(expect.any(Function));
     });
 
     it('does not fall back to standalone if the source changes while loading', async () => {
