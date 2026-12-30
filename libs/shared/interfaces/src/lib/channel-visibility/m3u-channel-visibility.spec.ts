@@ -136,6 +136,48 @@ describe('refreshM3uChannelVisibility', () => {
         expect(isHidden(next, renamed)).toBe(true);
     });
 
+    it('keeps the saved guide id when a rotated address matches by group and name', () => {
+        const original = channel('Demo A', 'a', 'guide-b');
+        const rows = [
+            channel('Demo A', 'b', 'guide-c'),
+            channel('Demo A', 'b', 'guide-a'),
+            channel('Demo A', 'b', 'guide-b'),
+        ];
+        const first = refreshM3uChannelVisibility(
+            hide(original),
+            [original],
+            rows,
+            1
+        );
+        const renamed = channel('Demo B', 'c', 'guide-b');
+        const other = channel('Demo C', 'c', 'guide-c');
+        const next = refreshM3uChannelVisibility(
+            first,
+            rows,
+            [renamed, other],
+            2
+        );
+        expect(isHidden(next, renamed)).toBe(true);
+        expect(isHidden(next, other)).toBe(false);
+    });
+
+    it('keeps the saved group when a renamed duplicate matches by guide id', () => {
+        const original = channel('Demo A', 'a', 'guide-a', 'Group B');
+        const rows = [
+            channel('Demo B', 'b', 'guide-a', 'Group A'),
+            channel('Demo B', 'b', 'guide-a', 'Group B'),
+        ];
+        const first = refreshM3uChannelVisibility(
+            hide(original),
+            [original],
+            rows,
+            1
+        );
+        const rotated = channel('Demo B', 'c', '', 'Group B');
+        const next = refreshM3uChannelVisibility(first, rows, [rotated], 2);
+        expect(isHidden(next, rotated)).toBe(true);
+    });
+
     it('updates hints even if only the group and guide id change', () => {
         const moved = {
             ...one,

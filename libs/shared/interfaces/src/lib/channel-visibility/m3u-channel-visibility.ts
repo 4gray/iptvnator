@@ -37,47 +37,46 @@ export function m3uChannelIdentity(channel: M3uChannel): ChannelIdentity {
 const nameInCategory = (channel: { name?: string; category?: string }) =>
     `${channel.category ?? ''}\n${channel.name ?? ''}`;
 
-/** Two distinct channel keys sharing a hint make that hint ambiguous. */
+interface ChannelMatch extends ChannelIdentity {
+    duplicates?: ChannelIdentity[];
+}
+
+/** A hint may identify several rows of one key, never two distinct keys. */
 function uniqueChannels(
     channels: readonly ChannelIdentity[],
     hint: (channel: ChannelIdentity) => string | undefined
 ) {
-    const index = new Map<string, ChannelIdentity | null>();
+    const index = new Map<string, ChannelMatch | null>();
     for (const channel of channels) {
         const value = hint(channel);
         if (!value) continue;
         const known = index.get(value);
         if (known === undefined) index.set(value, channel);
         else if (known?.key !== channel.key) index.set(value, null);
+        else if (known.duplicates) known.duplicates.push(channel);
+        else index.set(value, { ...known, duplicates: [known, channel] });
     }
     return index;
 }
 
-/** One address and name can occur in multiple groups. Prefer the saved row. */
-function channelsByKey(
-    rows: readonly ChannelIdentity[],
-    entries: ChannelVisibilityState['entries'] | undefined
-) {
-    const index = new Map<string, ChannelIdentity>();
-    for (const row of rows) {
-        const current = index.get(row.key);
-        const saved = entries?.[row.key];
-        if (current && saved) {
-            const currentGroup = current.category === saved.category;
-            const rowGroup = row.category === saved.category;
-            if (currentGroup && !rowGroup) continue;
-            if (currentGroup === rowGroup && current.tvgId === saved.tvgId)
-                continue;
-        }
-        index.set(row.key, row);
-    }
-    return index;
+/** Choose only among rows that matched the same key, name/group or guide id. */
+function preferredRow(match: ChannelMatch, entry: ChannelVisibilityEntry) {
+    const rows = match.duplicates;
+    if (!rows) return match;
+    const sameGroup = (row: ChannelIdentity) => row.category === entry.category;
+    const sameGuide = (row: ChannelIdentity) => row.tvgId === entry.tvgId;
+    return (
+        rows.find((row) => sameGroup(row) && sameGuide(row)) ??
+        rows.find(sameGroup) ??
+        rows.find(sameGuide) ??
+        match
+    );
 }
 
 interface RefreshedChannels {
     rows: readonly ChannelIdentity[];
-    byKey: ReadonlyMap<string, ChannelIdentity>;
-    byName: ReadonlyMap<string, ChannelIdentity | null>;
+    byKey: ReadonlyMap<string, ChannelMatch | null>;
+    byName: ReadonlyMap<string, ChannelMatch | null>;
 }
 
 function expired(entry: ChannelVisibilityEntry, now: number): boolean {
@@ -106,7 +105,7 @@ function carryEntries(
         const direct = entries[match.key];
         if (match.key !== key && direct && !expired(direct, now)) continue;
         // The next refresh must follow the latest name, group and guide id.
-        const { name, category, tvgId } = match;
+        const { name, category, tvgId } = preferredRow(match, entry);
         next[match.key] = {
             hidden: entry.hidden,
             at: entry.at,
@@ -160,7 +159,7 @@ export function refreshM3uChannelVisibility(
     const rows = after.map(m3uChannelIdentity);
     const next: RefreshedChannels = {
         rows,
-        byKey: channelsByKey(rows, state?.entries),
+        byKey: uniqueChannels(rows, (channel) => channel.key),
         byName: uniqueChannels(rows, nameInCategory),
     };
     const added = collectAdded(
