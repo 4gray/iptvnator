@@ -3,4 +3,4 @@ type: fix
 area: tv
 ---
 
-Keep current same-scope TV catalogue results visible during search debounce and replacement loading without retaining results across source, profile, category or view changes.
+TV keeps the current results visible while you edit a search. Switching source, profile, category or view clears the previous results.

@@ -1748,16 +1748,21 @@ label.tv-search-field {
     pointer-events: none;
 }
 /* Search progress is paint-only: never shift the retained rows or the field. */
+.tv-search-field input[aria-busy='true'] {
+    padding-right: 112px;
+}
 .tv-search-pending {
     position: absolute;
     right: 12px;
-    bottom: -22px;
+    top: 50%;
+    transform: translateY(-50%);
     color: var(--tv-muted);
     font-size: 14px;
     line-height: 20px;
     pointer-events: none;
 }
-.tv-search-field input:focus + .tv-search-icon {
+.tv-search-field input:focus + .tv-search-icon,
+.tv-search-field input:focus ~ .tv-search-pending {
     color: var(--tv-on-focus);
 }
 .catalogue-page .catalog-filters label.catalog-search {
