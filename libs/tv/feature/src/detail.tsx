@@ -65,7 +65,8 @@ export function Detail({
         currentSeason,
         metadataClient
     );
-    const entryFocus = useRef(true);
+    // Cached credits can restore focus before the episode action arrives.
+    const entryFocus = useRef(!tv.restoreKey.startsWith('person:'));
     const primary =
         item?.kind === 'series'
             ? seriesAction(item, tv.episodes, tv.data)
@@ -81,9 +82,20 @@ export function Detail({
         };
     }, [!!primary, tv.fullscreen]);
     useEffect(() => {
-        if (!tv.busy && !metadataLoading && tv.restoreKey.startsWith('person:'))
+        if (
+            !tv.busy &&
+            !tv.movieDetailsPending &&
+            !metadataLoading &&
+            tv.restoreKey.startsWith('person:')
+        )
             tv.finishFocus();
-    }, [tv.busy, metadataLoading, tv.restoreKey, item?.metadata]);
+    }, [
+        tv.busy,
+        tv.movieDetailsPending,
+        metadataLoading,
+        tv.restoreKey,
+        item?.metadata,
+    ]);
     if (!item || item.sourceId !== tv.data.activeId) return null;
     const episodes = metadata.items.filter(
         (e) => (e.season ?? 1) === currentSeason
@@ -183,7 +195,10 @@ function DetailDescription({
                 key={item.id}
                 text={
                     item.description ||
-                    (tv.descriptionLoading || tv.connecting || metadataLoading
+                    (tv.descriptionLoading ||
+                    tv.busy ||
+                    tv.connecting ||
+                    metadataLoading
                         ? 'Loading description…'
                         : tv.descriptionFailed || tv.providerFailed
                           ? 'Description is unavailable.'

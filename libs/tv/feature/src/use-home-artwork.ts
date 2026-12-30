@@ -91,7 +91,8 @@ export function useArtworkPresentation(tv: TvModel, feature: HomeFeature) {
               : undefined,
         tv.data.tmdb,
         tv.viewSignal,
-        tv.ready
+        tv.ready,
+        tv.optimizeDescriptions
     );
     const featured =
         cinematic && metadata.item

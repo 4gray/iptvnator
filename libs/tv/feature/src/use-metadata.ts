@@ -7,7 +7,8 @@ export function useMetadata(
     item: Media | undefined,
     settings: UserData['tmdb'],
     owner?: AbortSignal,
-    connectionGeneration?: number
+    connectionGeneration?: number,
+    reuseTitleQuery = true
 ) {
     const client = useMemo(
         () => new TvMetadata(settings),
@@ -20,19 +21,21 @@ export function useMetadata(
         ]
     );
     const [attempt, setAttempt] = useState(0);
-    const key = item
-        ? JSON.stringify([
-              item.sourceId,
-              item.kind,
-              item.id,
-              item.providerId,
-              tmdbTitleQuery(item),
-          ])
-        : '';
+    const key = !reuseTitleQuery
+        ? item
+        : item
+          ? JSON.stringify([
+                item.sourceId,
+                item.kind,
+                item.id,
+                item.providerId,
+                tmdbTitleQuery(item),
+            ])
+          : '';
     const latest = useRef({ item, key, client, owner });
     latest.current = { item, key, client, owner };
     const [result, setResult] = useState<{
-        key: string;
+        key: typeof key;
         original: Media;
         client: TvMetadata;
         item: Media;

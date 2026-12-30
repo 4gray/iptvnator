@@ -1,8 +1,9 @@
 # IPTVnator TV prototype
 
 The TV client is a separate Preact 10 application (`apps/tv`), with feature,
-UI, data-access and pure contracts under `libs/tv`. It does not load the Angular
-renderer, Electron bridge, Node runtime or another player engine.
+UI, data-access and pure contracts under `libs/tv`. It runs independently of the
+Angular renderer, Electron bridge and Node runtime. A single native video
+element also handles the optional local MPEG-TS transport described below.
 The approved target is LG OLED55BX9LB, firmware 04.64.00, webOS 5.x / Chromium 68.
 Samsung Tizen TV uses the same client/build, with a minimum of Tizen 5.5
 (2020, Chromium 69). Tizen 5.0 (2019, Chromium 63) is below the build's Chromium
@@ -12,7 +13,7 @@ records verified scenarios on a Samsung Q60C with Tizen 9.0 and remaining checks
 
 ## Older Chromium compatibility
 
-The standard TV package keeps a single classic script, lowered to ES2016 so
+The standard TV package starts with a single classic script, lowered to ES2016 so
 older Chromium 53 engines can parse it before checking runtime capabilities.
 Missing browser APIs (including string padding) and focus-within behavior are
 installed conditionally. Legacy focus classes expand the navigation rail only
@@ -1143,6 +1144,16 @@ where the decoder permits. The list scrolls inside the dialog.
 Xtream Live offers HLS and MPEG-TS switching only when the account
 advertises both. Automatic recovery tries one alternative on a supported
 failure. A user pause or a replacement playback request cancels recovery.
+If paused while the local transport is loading, the next Play attaches the
+same requested live stream. Repeated Play during loading waits for that
+attachment. A channel change discards the old request.
+
+On demand playback can restore a native audio track after a resume or seek.
+Keep an explicit track choice made while paused. Wait for the current play
+intent to reach `playing` and for position restoration to finish. Restore only
+the exact same track object on the same source, once, if no track is enabled.
+Respect mute and volume, and leave the decoder's current choice untouched.
+
 The stall monitor checks for a stopped media clock after 25 seconds or a
 stopped positive frame count after 12 seconds with at least four seconds of
 media progress. A missing or permanently zero frame counter cannot establish
@@ -1643,6 +1654,18 @@ survive relaunch in the same atomic IndexedDB snapshot; older snapshots default
 to disabled. The TV requires a user-entered key, even in builds with an injected
 desktop default. Requests go directly to TMDB, independently of the provider backend.
 
+Movie descriptions load separately from catalogue and episode browsing.
+Playback remains available during that request. A return visit can show the
+last verified text while refreshing the exact provider ID. The in-memory
+description caches keep up to 48 entries for ten minutes per owner. The
+detail cache also checks source, client and connection generation. An
+unchanged TMDB query can reuse its result without replacing provider playback
+fields. Returning from a person page waits for credits before restoring focus.
+For rollback, set `iptvnator.tv.disableMovieDescriptionCache` to `1` in
+local storage and reload. This uses the shared browse request for movie
+details and disables description and query reuse. Remove the setting and
+reload to restore the optimized path. Remove the switch by 0.28.0.
+
 `@iptvnator/shared/tmdb` owns the framework-free API client, title/year confidence
 matching, dead provider-ID recovery, language fallback and metadata orchestration.
 The TV adapter enriches the Home feature and selected movie/series details for
@@ -1783,7 +1806,10 @@ their own key handling. Up/Down leaves the row.
 Focus scrolls the item into view without opening or playing it. Pointer-only
 side arrows advance a visible group and focus the newly revealed item. They
 appear only when content overflows and disable at the corresponding edge.
-Arrows stay outside remote and Tab focus and do not overlap cards.
+Arrows stay outside remote and Tab focus. The right arrow sits in the safe
+area. In the compact main layout, the left arrow uses the edge of a scrolled
+row. At the start of the row it is hidden and ignores pointer input so the
+first card remains unobstructed.
 Focus restoration retains the saved main scroll offset for virtualized items
 while their windows are measured. Other targets still scroll into view, including
 horizontal rails and History covers reordered by playback.
@@ -1802,13 +1828,16 @@ spacing scale, the 64×48 safe area, 72px controls with a 14px radius and 96px
 list rows. No text is below 22px. Text is set in Atkinson Hyperlegible Next and
 content and channel titles in Archivo; both are bundled variable fonts
 (`@fontsource-variable/*`, Latin subsets), so webOS and Tizen render the same
-faces and other scripts fall back to the system sans. Colours follow the main
+faces. Local [symbol font subsets](../../apps/tv/public/licenses/TV-symbol-fonts.md)
+load on demand for supported characters. Other scripts fall back to the system
+sans. Colours follow the main
 app: graphite surfaces with its selection blue (`--tv-accent`) for brand and
 progress, red only for live. Styles use these tokens instead of literal sizes. Windows
 narrower than 1400px redefine the tokens to the earlier, denser scale.
 Virtualized channel rows keep a 9px spacing, which the list's step assumes.
 
-The page starts after the main menu's icon rail (`--tv-rail`). The rail uses
+Main content starts 16px after the main menu's icon rail (`--tv-rail`).
+The right and vertical safe areas retain their responsive sizes. The rail uses
 64px at rest and 156px when open, 60px and 140px at widths up to 1400px,
 and 56px and 136px at widths up to 900px.
 While focus is in the rail its labels and a scrim appear over the
@@ -1867,7 +1896,13 @@ HLS URLs whose pathname ends in `.m3u8` use a native `<source>` with explicit
 `application/vnd.apple.mpegurl` before `load()`, following LG's native transport
 selection contract. This alone does not solve every signed-link rejection;
 provider session and media access still require separate checks. Query parameters remain unchanged;
-other URLs retain native format detection. Stop/switch removes both `src` and
+other URLs retain native format detection except for raw live MPEG-TS.
+For an exact live `.ts` URL on a Media Source Extensions device, the player
+can load the local `engines/mpegts.js` script when native transport is unavailable
+or rejected. The development server and TV packages serve the same script.
+It uses the original URL under browser media access and CORS restrictions.
+An unsupported engine leaves the original native path available if untried.
+Stop/switch removes both `src` and
 child sources, and source-level errors reach the playback retry UI. This does
 not add headers, rewrite manifests or proxy media.
 

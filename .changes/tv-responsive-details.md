@@ -3,4 +3,4 @@ type: perf
 area: tv
 ---
 
-Detail descriptions stay responsive and reuse verified metadata when you revisit a title.
+On TV, you can start a movie while its description loads. Reopening the movie shows the last available description while it refreshes. Returning from a person's page restores focus to their name in the credits.

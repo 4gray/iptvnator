@@ -279,7 +279,13 @@ async function saveRemoteContent(
             type,
             onProgress
                 ? (count) => {
-                      this.requireOwner();
+                      // IPC events run outside the save promise. Its own guard
+                      // below still rejects the request after a lost owner.
+                      try {
+                          this.requireOwner();
+                      } catch {
+                          return;
+                      }
                       onProgress(count);
                   }
                 : undefined,
