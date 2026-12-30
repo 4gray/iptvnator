@@ -3,6 +3,10 @@ import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
+import {
+    catalogueArtwork,
+    ServerCatalogueLibrary,
+} from '@iptvnator/tv/data-access';
 import { identity, type Media } from '@iptvnator/tv/util';
 import {
     createCatalogueArtworkCache,
@@ -18,6 +22,48 @@ const item = (id: string): Media => ({
     providerId: id,
     title: 'Synthetic title',
     raw: {},
+});
+
+test('a failed poster deferred by another source stays eligible for the next exact lookup', async (t) => {
+    fixture(t);
+    const client = new ServerCatalogueLibrary(
+        library.url,
+        library.token,
+        library.instanceId
+    );
+    t.mock.method(client, 'supportsWarmArtwork', async () => true);
+    t.mock.method(client, 'supportsProviderMetadata', async () => true);
+    const replacement = 'https://art.test/replacement.jpg';
+    const exact = t.mock.method(client, 'providerMetadata', async () => ({
+        info: { cover: replacement },
+    }));
+    const target = item('1');
+    const attempted = new Set([
+        identity({ ...source, id: 'other' }, 'movie', '1'),
+    ]);
+    let retrySoon = false;
+    let poster: string | undefined;
+    const read = (allowExact: boolean) =>
+        catalogueArtwork(
+            client,
+            source,
+            [target],
+            new AbortController().signal,
+            (posters, _checked, retry) => {
+                poster = posters.get(target.id) ?? poster;
+                retrySoon = !!retry;
+            },
+            allowExact,
+            attempted,
+            () => 'https://art.test/1.jpg'
+        );
+    await read(false);
+    assert.equal(exact.mock.callCount(), 0);
+    assert.equal(poster, undefined);
+    assert.equal(retrySoon, true);
+    await read(true);
+    assert.equal(exact.mock.callCount(), 1);
+    assert.equal(poster, replacement);
 });
 
 test('dead nonempty cover revalidates once in exact owner scope and does not accept the same dead URL', async (t) => {

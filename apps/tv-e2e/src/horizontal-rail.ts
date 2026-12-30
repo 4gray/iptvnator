@@ -1,6 +1,10 @@
 import { expect, Locator, Page } from '@playwright/test';
 
-export async function checkHorizontalRail(page: Page, row: Locator) {
+export async function checkHorizontalRail(
+    page: Page,
+    row: Locator,
+    leftEdge: 'home' | 'stay' = 'home'
+) {
     await expect(row).toHaveAttribute('data-tv-horizontal', 'true');
     expect(
         await row.evaluate(
@@ -25,6 +29,10 @@ export async function checkHorizontalRail(page: Page, row: Locator) {
     await expect(left).toBeDisabled();
     await expect(right).toBeEnabled();
     await page.keyboard.press('ArrowLeft');
+    if (leftEdge === 'home') {
+        await expect(page.locator('[data-focus="nav:home"]')).toBeFocused();
+        await items.first().focus();
+    }
     await expect(items.first()).toBeFocused();
     for (let index = 1; index < (await items.count()); index++) {
         await page.keyboard.press('ArrowRight');

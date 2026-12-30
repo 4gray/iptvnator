@@ -222,26 +222,37 @@ function buildContentTitleSearchConditions(searchTerm: string) {
         .filter((condition) => condition !== undefined);
 }
 
-function buildRawContentTitleSearchSql(
-    searchTerm: string,
-    skipFirst = false
-): SQL[] {
-    return getSqlSearchTokenGroups(searchTerm).flatMap((tokens, index) => {
-        if (index === 0 && skipFirst) return [];
-        if (index === 0 && isShortSearchTokenGroup(tokens)) {
-            return [
-                sql`(${sql.join(
-                    tokens.flatMap((token) =>
-                        buildGlobPrefixPatterns(token).map(
-                            (pattern) => sql`c.title GLOB ${pattern}`
-                        )
-                    ),
-                    sql` OR `
-                )})`,
-            ];
-        }
+function titlePrefixPlan(term: string) {
+    const [first, ...residual] = getSqlSearchTokenGroups(term);
+    return { first, residual, folded: buildFoldedLatinPrefixPatterns(first) };
+}
 
-        return [
+function titlePrefixSource({
+    first,
+    folded,
+}: ReturnType<typeof titlePrefixPlan>) {
+    if (!folded) {
+        const matches = first.flatMap((token) =>
+            buildGlobPrefixPatterns(token).map(
+                (pattern) => sql`c.title GLOB ${pattern}`
+            )
+        );
+        return sql`(SELECT c.* FROM content AS c INDEXED BY idx_content_title
+                    WHERE ${sql.join(matches, sql` OR `)}) AS c`;
+    }
+    // Only the disjoint index seeks vary. Bind the other words and access
+    // rules once, before ordering and limiting the combined matches.
+    const seeks = folded.map(
+        (pattern) =>
+            sql`SELECT c.* FROM content AS c INDEXED BY idx_content_title
+            WHERE c.title GLOB ${pattern}`
+    );
+    return sql`(${sql.join(seeks, sql` UNION ALL `)}) AS c`;
+}
+
+function residualTitleConditions(groups: string[][]) {
+    return groups.map(
+        (tokens) =>
             sql`(${sql.join(
                 tokens.flatMap((token) =>
                     buildLikePatterns(token).map(
@@ -249,9 +260,8 @@ function buildRawContentTitleSearchSql(
                     )
                 ),
                 sql` OR `
-            )})`,
-        ];
-    });
+            )})`
+    );
 }
 
 /**
@@ -320,21 +330,15 @@ function visibleContentConditions(db: AppDatabase): SQL[] {
 
 async function selectXtreamGlobalSearchCandidatesWithTitleIndex(
     db: AppDatabase,
-    searchTerm: string,
+    prefix: ReturnType<typeof titlePrefixPlan>,
     types: string[],
     excludeHidden: boolean,
     candidateLimit: number,
     selected?: SQL,
     playlistId?: string
 ): Promise<XtreamGlobalSearchCandidate[]> {
-    const [first] = getSqlSearchTokenGroups(searchTerm);
-    const folded = buildFoldedLatinPrefixPatterns(first ?? []);
-    const titleConditions = buildRawContentTitleSearchSql(searchTerm, !!folded);
-    if ((!folded && titleConditions.length === 0) || types.length === 0) {
-        return [];
-    }
-
-    const arm = (pattern?: string) => sql`
+    const titleConditions = residualTitleConditions(prefix.residual);
+    return (await db.all(sql`
         SELECT
             c.id AS id,
             c.category_id AS category_id,
@@ -350,7 +354,7 @@ async function selectXtreamGlobalSearchCandidatesWithTitleIndex(
             c.type AS type,
             cat.playlist_id AS playlist_id,
             p.name AS playlist_name
-        FROM content AS c INDEXED BY idx_content_title
+        FROM ${titlePrefixSource(prefix)}
         INNER JOIN categories AS cat ON c.category_id = cat.id
         INNER JOIN playlists AS p ON cat.playlist_id = p.id
         WHERE c.type IN (${sql.join(
@@ -359,17 +363,12 @@ async function selectXtreamGlobalSearchCandidatesWithTitleIndex(
         )})
         AND ${enabledXtreamCatalogCondition(sql`cat.playlist_id`, sql`c.type`)}
         ${playlistId === undefined ? sql`` : sql`AND cat.playlist_id = ${playlistId}`}
-        ${pattern === undefined ? sql`` : sql`AND c.title GLOB ${pattern}`}
         ${titleConditions.length > 0 ? sql`AND ${sql.join(titleConditions, sql` AND `)}` : sql``}
         ${selected ? selectedContentSql(db, selected, excludeHidden) : excludeHidden ? visibleContentSql(db) : sql``}
         ${unlockedCategorySql()}
-    `;
-    // Disjoint literal-prefix arms keep the title index usable, and all
-    // owner, channel-visibility, and category predicates precede the limit.
-    const query = folded ? sql.join(folded.map(arm), sql` UNION ALL `) : arm();
-    return (await db.all(
-        sql`${query} ORDER BY title, id LIMIT ${candidateLimit}`
-    )) as XtreamGlobalSearchCandidate[];
+        ORDER BY c.title, c.id
+        LIMIT ${candidateLimit}
+    `)) as XtreamGlobalSearchCandidate[];
 }
 
 async function selectXtreamGlobalSearchCandidatesWithFts(
@@ -1052,15 +1051,15 @@ export async function searchContent(
     };
 
     const runQuery = async () => {
-        const [first] = getSqlSearchTokenGroups(searchTerm);
+        const prefix = titlePrefixPlan(searchTerm);
         if (
             typeof db.all === 'function' &&
-            buildFoldedLatinPrefixPatterns(first ?? []) &&
+            prefix.folded &&
             getCompoundSearchWords(searchTerm.normalize('NFC')).length === 0
         ) {
             const rows = await selectXtreamGlobalSearchCandidatesWithTitleIndex(
                 db,
-                searchTerm,
+                prefix,
                 types,
                 excludeHidden,
                 200,
@@ -1141,7 +1140,7 @@ export async function globalSearch(
         if (shouldUseContentTitlePrefixIndex(searchTerm)) {
             candidates = await selectXtreamGlobalSearchCandidatesWithTitleIndex(
                 db,
-                searchTerm,
+                titlePrefixPlan(searchTerm),
                 types,
                 excludeHidden,
                 candidateLimit,

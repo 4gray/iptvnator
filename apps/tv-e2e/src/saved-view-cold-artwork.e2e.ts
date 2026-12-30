@@ -7,11 +7,16 @@ test('saved rows render before cold art then retain decoded artwork during perio
     request,
 }) => {
     // Mock broker posters must never use external image services in this proof.
-    await page.route('https://picsum.photos/**', (route) =>
-        route.fulfill({
-            contentType: 'image/svg+xml',
-            body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="120"><rect width="80" height="120" fill="#535353"/></svg>',
-        })
+    await page.route(
+        (url) => !['127.0.0.1', 'localhost'].includes(url.hostname),
+        (route) => {
+            if (route.request().resourceType() !== 'image')
+                return route.abort();
+            return route.fulfill({
+                contentType: 'image/svg+xml',
+                body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="120"><rect width="80" height="120" fill="#535353"/></svg>',
+            });
+        }
     );
     const server = tvOrigins.library;
     const headers = { Authorization: 'Bearer tv-library-test' };

@@ -1006,6 +1006,12 @@ the next ten-second tick while the TV is visible. A live channel waits for
 a warm catalogue. The saved views render their rows before the artwork
 arrives. Read-only history can display the first linked source while others
 are loading. A refresh keeps the previous snapshot until completion.
+The four-cover limit is shared across sources. A deferred source stays
+eligible for the next visible tick. When a saved poster fails, the TV can
+request a replacement by exact ID once. A repeated failed URL stays hidden
+on Home and on the detail page. The display copy of a title can replace
+unsupported decorations after a language tag. Playback, storage and search
+keep the original title and IDs.
 
 Set `iptvnator.tv.disableCatalogueArtwork` to `1` in local storage and
 reload to stop catalogue artwork reads and retries. Existing images stored
@@ -1084,7 +1090,11 @@ Movies, Series and Search show seven covers across above 1400px, five at
 wrap onto two rows. A blank global Search makes no catalogue request.
 Clearing it cancels pending work, hides the results and clears its category.
 Typing waits for 300 ms of inactivity. Clearing the local filter in Movies,
-Series or Live keeps the selected category.
+Series or Live keeps the selected category. While a new query is pending,
+keep the last committed page visible with progress inside the search field.
+Do not carry it across views, sources, profiles, category selections, sorts
+or connections. If replacing results removes the focused card and the viewer
+has not moved elsewhere, return focus to search.
 
 The guide waits 180 ms on the selected channel before fetching listings.
 It reuses up to 40 entries for one minute within the same connection.
@@ -1766,7 +1776,9 @@ even on older TVs that ignore the `preventScroll` focus option.
 
 Home rails, combined credits, provider-version choices and programme dates use
 `HorizontalRail` with a `data-tv-horizontal` scroller. Left/Right moves focus
-between enabled row items and stops at either end; Up/Down leaves the row.
+between enabled row items. At the left edge of main content, Left enters
+the navigation rail at Home. Editing, dialogs and fullscreen playback keep
+their own key handling. Up/Down leaves the row.
 Focus scrolls the item into view without opening or playing it. Pointer-only
 side arrows advance a visible group and focus the newly revealed item. They
 appear only when content overflows and disable at the corresponding edge.
@@ -1796,8 +1808,8 @@ narrower than 1400px redefine the tokens to the earlier, denser scale.
 Virtualized channel rows keep a 9px spacing, which the list's step assumes.
 
 The page starts after the main menu's icon rail (`--tv-rail`). The rail uses
-64px at rest and 176px when open, 60px and 164px at widths up to 1400px,
-and 56px and 152px at widths up to 900px.
+64px at rest and 156px when open, 60px and 140px at widths up to 1400px,
+and 56px and 136px at widths up to 900px.
 While focus is in the rail its labels and a scrim appear over the
 page; with a pointer they appear only while the cursor is over the rail.
 Under remote focus the rail's box keeps its width: a label and its plate are

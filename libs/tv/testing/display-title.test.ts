@@ -12,22 +12,22 @@ import type { TvModel } from '@iptvnator/tv/feature';
 test('only known decorative tokens after a language prefix are replaced for TV display', () => {
     for (const [raw, expected] of [
         ['EN \uD83C\uDDFA\uD83C\uDDF8 Home fixture', 'EN Home fixture'],
-        ['FR \uE123 Cinéma à Montréal', 'FR Cinéma à Montréal'],
+        ['FR \uE123 Démo à Montréal 072', 'FR Démo à Montréal 072'],
         ['EN \u25A1 Home fixture', 'EN Home fixture'],
-        ['EN \u22C6 Home Alone', 'EN * Home Alone'],
-        ['FR \u22C6 Cinéma à Montréal', 'FR * Cinéma à Montréal'],
-        ['[FR] \u22C6 Été', '[FR] * Été'],
-        ['EN * Home Alone', 'EN * Home Alone'],
-        ['EN Home \u22C6 Alone', 'EN Home \u22C6 Alone'],
-        ['Home \u22C6 Alone', 'Home \u22C6 Alone'],
+        ['EN \u22C6 Fixture 053', 'EN * Fixture 053'],
+        ['FR \u22C6 Démo à Montréal 072', 'FR * Démo à Montréal 072'],
+        ['[FR] \u22C6 Été 071', '[FR] * Été 071'],
+        ['EN * Fixture 053', 'EN * Fixture 053'],
+        ['EN Fixture \u22C6 053', 'EN Fixture \u22C6 053'],
+        ['Fixture \u22C6 053', 'Fixture \u22C6 053'],
         ['EN \u22C6', 'EN \u22C6'],
         ['EN \u2759 Home fixture', 'EN Home fixture'],
         ['EN \uFFFD Home fixture', 'EN Home fixture'],
-        ['[FR] \uD83C\uDFF3\uFE0F\u200D\uD83C\uDF08 Été', '[FR] Été'],
+        ['[FR] \uD83C\uDFF3\uFE0F\u200D\uD83C\uDF08 Été 071', '[FR] Été 071'],
         ['AR \u25A0 مرحبا بالعالم', 'AR مرحبا بالعالم'],
         ['JA \uD83C\uDDEF\uD83C\uDDF5 日本語の映画', 'JA 日本語の映画'],
         ['EN - Home fixture', 'EN - Home fixture'],
-        ['Cinéma à Montréal', 'Cinéma à Montréal'],
+        ['Démo à Montréal 072', 'Démo à Montréal 072'],
         ['Український фільм', 'Український фільм'],
         ['中文电影', '中文电影'],
         ['EN Film \uD83D\uDE00 sequel', 'EN Film \uD83D\uDE00 sequel'],
@@ -184,7 +184,7 @@ test('channel and episode display sanitize only provider media titles and retain
 test('actual language-tagged star operator is ASCII on the resume card without changing the stored title', async (t) => {
     browser(t);
     const root = document.createElement('div');
-    const rawTitle = 'EN \u22C6 Home Alone';
+    const rawTitle = 'EN \u22C6 Fixture 053';
     const item: Media = Object.freeze({
         id: 'movie:fixture',
         sourceId: 'source',
@@ -204,15 +204,15 @@ test('actual language-tagged star operator is ASCII on the resume card without c
         );
         assert.equal(
             root.querySelector('strong')?.textContent,
-            'EN * Home Alone'
+            'EN * Fixture 053'
         );
         assert.equal(
             root.querySelector('article')?.getAttribute('aria-label'),
-            'EN * Home Alone'
+            'EN * Fixture 053'
         );
         assert.equal(
             root.querySelector('progress')?.getAttribute('aria-label'),
-            'EN * Home Alone: viewing progress'
+            'EN * Fixture 053: viewing progress'
         );
         assert.equal(
             root.querySelector('button')?.dataset.focus,

@@ -231,7 +231,10 @@ async function recoverMissing(
     read.publish(
         new Map(),
         items,
-        available && items.some((item) => exactCandidate(read, item))
+        // A previous source can consume this pass before we probe this one.
+        kind !== 'live' &&
+            (!read.allowExact || available) &&
+            items.some((item) => exactCandidate(read, item))
     );
     return true;
 }

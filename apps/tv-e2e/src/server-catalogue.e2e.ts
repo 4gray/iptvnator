@@ -312,6 +312,49 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
     expect(catalogue.length).toBe(beforeDetach);
 });
 
+test('a replaced retained card returns focus to search and progress clears the wrapped sort control', async ({
+    page,
+    request,
+}) => {
+    await connectServerCatalogue(page, request);
+    await page.setViewportSize({ width: 800, height: 720 });
+    await nav(page, 'Movies');
+    const first = page.locator('.poster-card').first();
+    await expect(first).toBeVisible();
+    const query = 'synthetic-no-match-retained-focus';
+    const search = page.getByLabel('Search this source');
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    await page.route('**/catalog?**', async (route) => {
+        if (new URL(route.request().url()).searchParams.get('q') === query)
+            await held;
+        await route.continue();
+    });
+    try {
+        const requested = page.waitForRequest(
+            (req) => new URL(req.url()).searchParams.get('q') === query
+        );
+        await fillTvField(search, query);
+        await requested;
+        const status = page.getByText('Searching...', { exact: true });
+        await expect(status).toBeVisible();
+        const message = await status.boundingBox();
+        const sort = await page
+            .getByRole('combobox', { name: 'Sort by' })
+            .boundingBox();
+        if (!message || !sort) throw new Error('Missing filter geometry');
+        expect.soft(message.y + message.height).toBeLessThanOrEqual(sort.y);
+        await first.focus();
+        await expect(first).toBeFocused();
+    } finally {
+        release();
+    }
+    await expect(page.locator('.poster-card')).toHaveCount(0);
+    await expect(search).toBeFocused();
+});
+
 test('linked TV categories keep remote focus, persist selection and filter the server before browsing', async ({
     page,
     request,
