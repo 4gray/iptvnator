@@ -17,11 +17,17 @@ describe('LibraryCatalogService', () => {
         TestBed.resetTestingModule();
         return TestBed.inject(LibraryCatalogService);
     };
-    const step = (done: boolean, ready: boolean, cursor = 0) => ({
+    const step = (
+        done: boolean,
+        ready: boolean,
+        cursor = 0,
+        visibility = 'a'
+    ) => ({
         done,
         ready,
         cursor,
         stalkerPlaylistIds: [],
+        visibility: done ? visibility : '',
     });
 
     beforeEach(() => {
@@ -77,6 +83,19 @@ describe('LibraryCatalogService', () => {
         await service.sync();
 
         expect(service.generation()).toBe(0);
+    });
+
+    it('reports a category hidden since the last visit', async () => {
+        const service = create();
+        bridge.dbLibrary.mockResolvedValue(step(true, true));
+        await service.sync();
+
+        bridge.dbLibrary.mockResolvedValue(step(true, true, 0, 'b'));
+        await service.sync();
+        expect(service.generation()).toBe(1);
+
+        await service.sync();
+        expect(service.generation()).toBe(1);
     });
 
     it('joins a second call to the running check', async () => {

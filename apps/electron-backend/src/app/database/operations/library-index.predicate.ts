@@ -120,7 +120,8 @@ export function libraryVisibilityState(sqlite: BetterSqlite3.Database): string {
  * them. Words of three letters and more are looked up in the title index of
  * `content`; it holds no shorter ones, so those are read from the titles it
  * found ("signal 4k"), or from the start of every title when alone.
- * Stalker copies are not in that index: their names are read one by one.
+ * Stalker copies are not in that index: their names are read one by one, the
+ * original one from its start too when only short words are asked for.
  */
 function searchSql(text: string): { sql: string; params: string[] } | null {
     const words = getSqlSearchTokenGroups(text);
@@ -140,11 +141,20 @@ function searchSql(text: string): { sql: string; params: string[] } | null {
             : `${column} LIKE ? ESCAPE '\\'`;
         return ` AND (${patterns.map(() => test).join(' OR ')})`;
     });
-    const stalker = words.map((tokens) => {
-        const patterns = tokens.flatMap((token) => buildLikePatterns(token));
-        if (match) params.push(...patterns);
-        return ` AND (${patterns.map(() => `t.names LIKE ? ESCAPE '\\'`).join(' OR ')})`;
+    const stalker = words.map((tokens, index) => {
+        // `names` holds the original name on a line of its own.
+        const start = !match && index === 0;
+        const patterns = tokens.flatMap((token) =>
+            start
+                ? buildGlobPrefixPatterns(token).map((glob) => `*\n${glob}`)
+                : buildLikePatterns(token)
+        );
+        params.push(...patterns);
+        const test = start ? 't.names GLOB ?' : `t.names LIKE ? ESCAPE '\\'`;
+        return ` AND (${patterns.map(() => test).join(' OR ')})`;
     });
+    const stalkerSql = `SELECT t.key FROM library_items t INDEXED BY ix_library_content
+               WHERE t.content_id = 0${stalker.join('')}`;
     return {
         sql: match
             ? `SELECT t.key FROM content_title_fts f
@@ -153,10 +163,11 @@ function searchSql(text: string): { sql: string; params: string[] } | null {
                JOIN content c ON c.id = f.rowid
                WHERE f.content_title_fts MATCH ?${tests.join('')}
                UNION ALL
-               SELECT t.key FROM library_items t INDEXED BY ix_library_content
-               WHERE t.content_id = 0${stalker.join('')}`
+               ${stalkerSql}`
             : `SELECT t.key FROM library_items t INDEXED BY ix_library_title
-               WHERE t.kind IN (0, 1)${tests.join('')}`,
+               WHERE t.kind IN (0, 1)${tests.join('')}
+               UNION ALL
+               ${stalkerSql}`,
         params,
     };
 }

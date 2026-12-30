@@ -54,6 +54,8 @@ export class LibraryCatalogService {
 
     private running: Promise<void> | null = null;
     private visit: LibraryVisit | null = null;
+    /** The hidden categories as of the last finished check. */
+    private visibility: string | null = null;
 
     constructor() {
         // Another profile must not be shown this one's list.
@@ -136,6 +138,7 @@ export class LibraryCatalogService {
         try {
             let cursor = 0;
             let steps = 0;
+            let visibility: string;
             let wasReady = this.status()?.ready ?? false;
             for (;;) {
                 const status = await this.ask<LibrarySyncStatus>({
@@ -149,11 +152,18 @@ export class LibraryCatalogService {
                     this.generation.update((value) => value + 1);
                 }
                 wasReady = status.ready;
-                if (status.done) break;
+                if (status.done) {
+                    visibility = status.visibility;
+                    break;
+                }
                 cursor = status.cursor;
             }
-            // One step means nothing had changed since the last visit.
-            if (steps > 1) this.generation.update((value) => value + 1);
+            const hiddenChanged =
+                this.visibility !== null && this.visibility !== visibility;
+            this.visibility = visibility;
+            // One step means no catalog had changed since the last visit.
+            if (steps > 1 || hiddenChanged)
+                this.generation.update((value) => value + 1);
         } catch {
             this.failed.set(true);
         } finally {

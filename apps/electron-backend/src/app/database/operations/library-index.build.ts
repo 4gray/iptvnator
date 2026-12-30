@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type BetterSqlite3 from 'better-sqlite3';
 import { normalizeTitleKeys } from '@iptvnator/shared/interfaces';
 import type { LibrarySyncStatus } from '@iptvnator/shared/interfaces';
@@ -6,6 +7,7 @@ import {
     createCatalogLabelReader,
     type CatalogLabelReader,
 } from '@iptvnator/shared/interfaces/catalog-labels';
+import { libraryVisibilityState } from './library-index.predicate';
 import {
     beginLibraryBulkBuild,
     ensureLibraryIndex,
@@ -140,6 +142,11 @@ export class LibraryIndexBuilder {
                     )
                     .all() as { id: string }[]
             ).map((playlist) => playlist.id),
+            visibility: done
+                ? createHash('sha1')
+                      .update(libraryVisibilityState(sqlite))
+                      .digest('hex')
+                : '',
             // Counting every row on every step would cost more than the step.
             items: count(
                 done

@@ -355,7 +355,9 @@ describe('Library index (node:sqlite)', () => {
         setParentalLockActive(false);
         expect(titles(movies)).toContain('Synthetic Harbour 2021');
 
+        const before = sync().visibility;
         sqlite.exec('UPDATE categories SET hidden = 1 WHERE id = 3');
+        expect(sync().visibility).not.toBe(before);
         expect(titles({ kind: 'movie', languages: ['de'] })).toEqual([
             'Synthetic Signal 2025',
         ]);
@@ -463,6 +465,14 @@ describe('Library index (node:sqlite)', () => {
         expect(
             page({ kind: 'movie', text: 'synthetic dune a' }).items[0].languages
         ).toEqual(['ru']);
+
+        // Too short for the title index: read from the start of either name.
+        expect(titles({ kind: 'movie', text: 'ko' })).toEqual([
+            'Synthetic Compass 2023',
+        ]);
+        expect(titles({ kind: 'movie', text: 'ko sy' })).toEqual([
+            'Synthetic Compass 2023',
+        ]);
 
         const locked: LibraryFilter = {
             kind: 'movie',

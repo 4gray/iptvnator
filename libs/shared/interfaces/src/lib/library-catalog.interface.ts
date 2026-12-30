@@ -105,6 +105,8 @@ export interface LibrarySyncStatus {
     readonly checkedSources: number;
     /** Stalker sources with a finished local copy. */
     readonly stalkerPlaylistIds: readonly string[];
+    /** Changes with the hidden and locked categories; empty until done. */
+    readonly visibility: string;
     readonly items: number;
 }
 
