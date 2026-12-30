@@ -1008,7 +1008,8 @@ arrives. Read-only history can display the first linked source while others
 are loading. A refresh keeps the previous snapshot until completion.
 The four-cover limit is shared across sources. A deferred source stays
 eligible for the next visible tick. When a saved poster fails, the TV can
-request a replacement by exact ID once. A repeated failed URL stays hidden
+request a replacement by exact ID once. A failed capability check backs off
+for one minute without consuming that attempt. A repeated failed URL stays hidden
 on Home and on the detail page. The display copy of a title can replace
 unsupported decorations after a language tag. Playback, storage and search
 keep the original title and IDs.

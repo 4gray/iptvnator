@@ -14,6 +14,7 @@ import {
 } from '@iptvnator/tv/feature';
 import type { TvModel } from '@iptvnator/tv/feature';
 import { fixture, library, source } from './server-catalog-fixture';
+import { browser } from './dom';
 
 const item = (id: string): Media => ({
     id: identity(source, 'movie', id),
@@ -64,6 +65,61 @@ test('a failed poster deferred by another source stays eligible for the next exa
     await read(true);
     assert.equal(exact.mock.callCount(), 1);
     assert.equal(poster, replacement);
+});
+
+test('a repeated failed URL remains recoverable if capability discovery goes offline', async (t) => {
+    fixture(t);
+    browser(t).reconfigure({ url: 'https://tv.test/' });
+    t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.now() });
+    const client = ServerCatalogueLibrary.prototype;
+    t.mock.method(client, 'supportsWarmArtwork', async () => true);
+    let offline = true;
+    t.mock.method(client, 'supportsProviderMetadata', async () => {
+        if (offline) throw new Error('Offline');
+        return true;
+    });
+    const replacement = 'https://art.test/replacement.jpg';
+    const exact = t.mock.method(client, 'providerMetadata', async () => ({
+        info: { cover: replacement },
+    }));
+    const root = document.createElement('div');
+    const cache = createCatalogueArtworkCache();
+    const owner = new AbortController();
+    const target = { ...item('1'), poster: 'https://art.test/1.jpg' };
+    const tv = {
+        data: { library, sources: [source] },
+        viewSignal: owner.signal,
+        ownsView: () => !owner.signal.aborted,
+        fullscreen: false,
+    } as unknown as TvModel;
+    let resolve!: ReturnType<typeof useCatalogueArtwork>;
+    function View() {
+        resolve = useCatalogueArtwork(tv, [target], cache);
+        return null;
+    }
+    const settle = () =>
+        act(() => new Promise<void>((done) => setImmediate(done)));
+    try {
+        await act(() => render(h(View, {}), root));
+        await act(() => resolve.failed(target, target.poster));
+        await settle();
+        assert.ok(cache.failedUntil.has(source.id));
+        assert.equal(exact.mock.callCount(), 0);
+        assert.equal(cache.rejected.values().next().value?.pending, true);
+        offline = false;
+        t.mock.timers.tick(50_000);
+        await settle();
+        assert.equal(exact.mock.callCount(), 0);
+        t.mock.timers.tick(10_000);
+        await settle();
+        assert.equal(exact.mock.callCount(), 1);
+        assert.equal(resolve(target).poster, replacement);
+        t.mock.timers.tick(60_000);
+        await settle();
+        assert.equal(exact.mock.callCount(), 1);
+    } finally {
+        await act(() => render(null, root));
+    }
 });
 
 test('dead nonempty cover revalidates once in exact owner scope and does not accept the same dead URL', async (t) => {
