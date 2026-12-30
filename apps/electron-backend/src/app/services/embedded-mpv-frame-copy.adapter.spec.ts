@@ -47,6 +47,101 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
 
     const createSession = () => createFrameCopySession(adapter);
 
+    describe('HLS timestamp resets', () => {
+        const platform = process.platform;
+        const option = 'gapless-audio';
+
+        afterEach(() => {
+            Object.defineProperty(process, 'platform', { value: platform });
+        });
+
+        it('scopes continuous audio output to each Linux live HLS load', () => {
+            Object.defineProperty(process, 'platform', { value: 'linux' });
+            const id = createSession();
+            const live = {
+                streamUrl: 'https://example.test/stream.m3u8',
+                title: 'Synthetic channel',
+                isLive: true,
+            };
+            const load = (input: typeof live) => {
+                adapter.loadPlayback(id, input);
+                return child.stdin.written.at(-1);
+            };
+            expect(child.stdin.written[0]).not.toContain(option);
+            const command = load(live);
+            expect(command).toContain(`opt.${option}=yes`);
+            expect(command).toContain('opt.audio-buffer=0.5');
+            expect(command).not.toContain('linearize-timestamps');
+            expect(load({ ...live, isLive: false })).not.toContain(option);
+            expect(
+                load({ ...live, streamUrl: 'https://example.test/live.ts' })
+            ).not.toContain(option);
+            expect(
+                load({ ...live, streamUrl: 'https://example.test/live' })
+            ).not.toContain(option);
+            expect(
+                load({ ...live, streamUrl: 'https://example.test/live.m3u' })
+            ).toContain(`opt.${option}=yes`);
+            expect(
+                load({
+                    ...live,
+                    streamUrl: 'https://example.test/live?extension=m3u8',
+                })
+            ).toContain(`opt.${option}=yes`);
+        });
+
+        it.each([
+            ['linux', 'gapless-audio=no'],
+            ['linux', 'gapless-audio=weak'],
+            ['linux', 'gapless-audio=yes'],
+            ['linux', 'audio-spdif=ac3'],
+            ['darwin', ''],
+            ['win32', ''],
+        ])('leaves %s with "%s" untouched', (os, value) => {
+            Object.defineProperty(process, 'platform', { value: os });
+            const command = loadWithOptions(value ? [value] : []);
+            expect(command).not.toContain('opt.gapless-audio=');
+            expect(command).not.toContain('opt.audio-buffer=');
+        });
+
+        it('rejects a late HLS load after the session was disposed', () => {
+            const id = createSession();
+            adapter.disposeSession(id);
+
+            expect(() =>
+                adapter.loadPlayback(id, {
+                    streamUrl: 'https://example.test/live.m3u8',
+                    title: 'Synthetic channel',
+                    isLive: true,
+                })
+            ).toThrow('was not found');
+            expect(child.stdin.written.at(-1)).toBe('quit\n');
+        });
+
+        it('keeps a custom buffer when enabling gapless audio', () => {
+            Object.defineProperty(process, 'platform', { value: 'linux' });
+            const command = loadWithOptions(['audio-buffer=0.25']);
+            expect(command).toContain('opt.gapless-audio=yes');
+            expect(command).not.toContain('opt.audio-buffer=');
+        });
+
+        function loadWithOptions(options: string[]) {
+            const id = adapter.createSession(
+                Buffer.alloc(0),
+                { x: 0, y: 0, width: 640, height: 360 },
+                'Synthetic channel',
+                0.8,
+                options
+            );
+            adapter.loadPlayback(id, {
+                streamUrl: 'https://example.test/live.m3u8',
+                title: 'Synthetic channel',
+                isLive: true,
+            });
+            return child.stdin.written.at(-1);
+        }
+    });
+
     it.each(['original', 'crop', 'stretch'])(
         'forwards %s fit to its helper session',
         (mode) => {
