@@ -246,6 +246,8 @@ export class NativePlayer extends NativePlayerTransport {
         this.video.load();
     }
     resume() {
+        // A running video need not emit a second playing event for MediaPlay.
+        if (this.hasConfirmedPlayback) return;
         if (this.positionRestore.pending?.failed)
             this.positionRestore.start(this.positionRestore.pending.target);
         void this.requestNativePlay(this.generation, true);

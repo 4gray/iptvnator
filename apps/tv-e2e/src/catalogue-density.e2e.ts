@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { workspaceRoot } from '@nx/devkit';
-import { addSource, nav, start } from './helpers';
+import { addSource, fillTvField, nav, start } from './helpers';
 
 async function catalog(
     page: Page,
@@ -47,6 +47,11 @@ async function catalog(
     await page.locator('.poster-card').first().focus();
     // Move focus outside the cards before measuring the unscaled layout.
     await page.getByRole('combobox', { name: 'Category' }).focus();
+    // Wait for the first card's 150ms focus-out transform before measuring.
+    await expect(page.locator('.poster-card').first()).toHaveCSS(
+        'transform',
+        'none'
+    );
 }
 
 async function geometry(page: Page) {
@@ -118,7 +123,11 @@ for (const viewport of [
                 const cards = page.locator('.poster-card');
                 const first = cards.first();
                 await expect(first.locator('.muted')).toHaveCSS('width', '1px');
-                await expect(first).toHaveAccessibleName(/Black Harbor/);
+                const title = await first.locator('strong').innerText();
+                expect(title.trim()).not.toBe('');
+                await expect(first).toHaveAccessibleName(
+                    new RegExp(title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+                );
                 // The focus lift cannot clip at either catalogue edge.
                 await first.focus();
                 const left = await first.boundingBox();
@@ -142,6 +151,7 @@ for (const viewport of [
                 });
 
                 await nav(page, 'Search');
+                await fillTvField(page.getByLabel('Search this source'), 'the');
                 await expect(
                     page.locator('.poster-card .poster-art small').first()
                 ).toBeVisible();

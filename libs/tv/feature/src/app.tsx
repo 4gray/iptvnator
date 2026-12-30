@@ -298,7 +298,7 @@ function SourceLoading({
         <div class="loading" role="status">
             {detail
                 ? 'Loading title information.'
-                : 'Connecting to your source�'}
+                : 'Connecting to your source...'}
         </div>
     ) : null;
 }
