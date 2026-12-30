@@ -17,6 +17,7 @@ import type {
     GlobalSearchResultSource,
     XtreamContentTextReadOptions,
 } from '@iptvnator/shared/interfaces';
+import type { LibraryRequest } from '@iptvnator/shared/interfaces';
 import { createLogger } from '@iptvnator/shared/logging';
 import { handleBridgeInvoke } from '../bridge-invoke-handler';
 
@@ -64,6 +65,8 @@ handleBridgeWorkerRequest(
         limit,
     })
 );
+
+handleBridgeWorkerRequest('DB_LIBRARY', (request: LibraryRequest) => request);
 
 handleBridgeWorkerRequest(
     'DB_GET_GLOBAL_RECENTLY_ADDED',

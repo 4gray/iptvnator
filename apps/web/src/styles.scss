@@ -321,6 +321,10 @@ body.dark-theme {
     @include controls.menu-panel;
 }
 
+.cdk-overlay-pane:has(> .app-menu--anchored) {
+    @include controls.menu-pointer;
+}
+
 // UI-kit toast for every snack-bar: the floating panel's surface, hairline
 // and shadow on a 10px panel, 13px text, the action in the accent colour
 // without a ripple. Toasts open only through `NotificationService`
