@@ -562,6 +562,10 @@ export class DashboardDataService {
     /** Nothing of the previous profile stays on screen, or counts as loaded, while the reloads run. */
     private resetForProfileSwitch(): void {
         this.profileEpoch.update((epoch) => epoch + 1);
+        const pending = !this.playlistsLoaded() || this.hasXtreamPlaylists();
+        this.xtreamRecentlyAddedItemsState.set([]);
+        this.xtreamRecentlyAddedLoadingState.set(pending);
+        this.xtreamRecentlyAddedLoadedState.set(!pending);
         this.xtreamGlobalRecentItems.set([]);
         this.xtreamGlobalFavorites.set([]);
         this.m3uPlaylistFavoritesMap.set(new Map());
@@ -685,23 +689,17 @@ export class DashboardDataService {
             this.xtreamRecentlyAddedLoadingState.set(true);
         }
 
-        if (!this.hasPortalActivityStorage) {
-            this.xtreamRecentlyAddedItemsState.set([]);
-            this.xtreamRecentlyAddedLoadingState.set(false);
-            this.xtreamRecentlyAddedLoadedState.set(true);
-            return;
-        }
-
+        const epoch = this.profileEpoch();
+        let items: DashboardRecentlyAddedItem[] = [];
         try {
-            const items = await this.getXtreamRecentlyAddedItems(limit);
-            this.xtreamRecentlyAddedItemsState.set(items);
+            items = await this.getXtreamRecentlyAddedItems(limit);
         } catch (err) {
             logger.warn('Failed to reload Xtream recently added items', err);
-            this.xtreamRecentlyAddedItemsState.set([]);
-        } finally {
-            this.xtreamRecentlyAddedLoadingState.set(false);
-            this.xtreamRecentlyAddedLoadedState.set(true);
         }
+        if (epoch !== this.profileEpoch()) return;
+        this.xtreamRecentlyAddedItemsState.set(items);
+        this.xtreamRecentlyAddedLoadingState.set(false);
+        this.xtreamRecentlyAddedLoadedState.set(true);
     }
 
     private async reloadXtreamGlobalFavorites(): Promise<void> {

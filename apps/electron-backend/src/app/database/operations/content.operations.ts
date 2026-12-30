@@ -1,3 +1,4 @@
+import { rawCategoryEvidence } from './xtream-raw-category-evidence';
 import {
     selectedXtreamCategoryCondition,
     compileSearchCategoryPolicy,
@@ -285,9 +286,15 @@ function visibleContentSql(db: AppDatabase): SQL {
         : sql`AND cat.hidden = 0`;
 }
 
-function selectedContentSql(db: AppDatabase, selected: SQL, excludeHidden: boolean): SQL {
+function selectedContentSql(
+    db: AppDatabase,
+    selected: SQL,
+    excludeHidden: boolean
+): SQL {
     const channels = excludeHidden ? visibleChannelSql(db) : undefined;
-    return channels ? sql`AND ${selected} AND ${channels}` : sql`AND ${selected}`;
+    return channels
+        ? sql`AND ${selected} AND ${channels}`
+        : sql`AND ${selected}`;
 }
 
 function visibleContentConditions(db: AppDatabase): SQL[] {
@@ -417,7 +424,10 @@ async function selectXtreamGlobalSearchCandidatesWithContentScan(
     if (selected) {
         conditions.push(selected);
         if (excludeHidden) {
-            const channelVisibility = visibleChannelSql(db, {content: sql`${schema.content}`, categories: sql`${schema.categories}`});
+            const channelVisibility = visibleChannelSql(db, {
+                content: sql`${schema.content}`,
+                categories: sql`${schema.categories}`,
+            });
             if (channelVisibility) conditions.push(channelVisibility);
         }
     } else if (excludeHidden) {
@@ -520,42 +530,41 @@ export async function getGlobalRecentlyAdded(
     db: AppDatabase,
     kind: GlobalRecentlyAddedKind = 'all',
     limit = 200,
-    playlistType?: RecentlyAddedPlaylistType
+    playlistType?: RecentlyAddedPlaylistType,
+    categoryPolicy?: CategorySearchPolicy
 ) {
     const normalizedLimit = Number.isFinite(limit)
         ? Math.min(Math.max(Math.trunc(limit), 1), 200)
         : 200;
-
-    const contentTypes = getRecentlyAddedContentTypes(kind);
-
-    if (contentTypes.length > 1) {
-        const rows = await Promise.all(
-            contentTypes.map((type) =>
-                getGlobalRecentlyAddedByType(
-                    db,
-                    type,
-                    normalizedLimit,
-                    playlistType
-                )
+    const selected = (
+        await selectedXtreamCategoryCondition(db, categoryPolicy)
+    )?.();
+    const local = eq(schema.categories.hidden, false);
+    // Only Xtream participates in linked selection here. The combined feed
+    // must keep its other providers and their existing visibility rules.
+    const visible = selected
+        ? sql`CASE WHEN ${schema.playlists.type} = 'xtream' THEN ${selected} ELSE ${local} END`
+        : local;
+    const rows = await Promise.all(
+        getRecentlyAddedContentTypes(kind).map((type) =>
+            getGlobalRecentlyAddedByType(
+                db,
+                type,
+                normalizedLimit,
+                visible,
+                playlistType
             )
-        );
-
-        return rows
-            .flat()
-            .sort(
-                (left, right) =>
-                    getRecentlyAddedSortValue(right) -
-                    getRecentlyAddedSortValue(left)
-            )
-            .slice(0, normalizedLimit);
-    }
-
-    return getGlobalRecentlyAddedByType(
-        db,
-        contentTypes[0],
-        normalizedLimit,
-        playlistType
+        )
     );
+    if (rows.length === 1) return rows[0];
+    return rows
+        .flat()
+        .sort(
+            (left, right) =>
+                getRecentlyAddedSortValue(right) -
+                getRecentlyAddedSortValue(left)
+        )
+        .slice(0, normalizedLimit);
 }
 
 function getRecentlyAddedSortValue(item: {
@@ -571,12 +580,13 @@ function getGlobalRecentlyAddedByType(
     db: AppDatabase,
     type: 'movie' | 'series',
     limit: number,
+    visible: SQL,
     playlistType?: RecentlyAddedPlaylistType
 ) {
     const whereConditions = [
         enabledXtreamCatalogCondition(),
         eq(schema.content.type, type),
-        eq(schema.categories.hidden, false),
+        visible,
         unlockedCategoryCondition(),
         sql`${schema.content.added} <> ''`,
         sql`${schema.content.added} <= ${getXtreamRecentlyAddedMaxEpochSeconds()}`,
@@ -674,6 +684,7 @@ function toXtreamContentValue(
 
     return {
         categoryId,
+        rawCategoryId: rawCategoryEvidence(source.category_id),
         title,
         rating: String(source.rating || source.rating_imdb || ''),
         added: toXtreamRecentlyAddedEpochSeconds(
@@ -995,10 +1006,13 @@ export async function searchContent(
 
         if (selected) {
             conditions.push(selected);
-        if (excludeHidden) {
-            const channelVisibility = visibleChannelSql(db, {content: sql`${schema.content}`, categories: sql`${schema.categories}`});
-            if (channelVisibility) conditions.push(channelVisibility);
-        }
+            if (excludeHidden) {
+                const channelVisibility = visibleChannelSql(db, {
+                    content: sql`${schema.content}`,
+                    categories: sql`${schema.categories}`,
+                });
+                if (channelVisibility) conditions.push(channelVisibility);
+            }
         } else if (excludeHidden) {
             conditions.push(...visibleContentConditions(db));
         }

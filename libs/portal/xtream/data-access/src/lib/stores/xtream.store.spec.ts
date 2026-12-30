@@ -120,6 +120,24 @@ function configureStore(
     return store;
 }
 
+describe('XtreamStore source status', () => {
+    it('keeps catalog limits and cancellation separate from source failures', () => {
+        const store = configureStore({
+            getVodInfo: jest.fn(),
+            getVodStream: jest.fn(),
+        });
+        expect(store.isSourceSignalBlocked()).toBe(false);
+        store.setContentInitBlockReason('error');
+        expect(store.isSourceSignalBlocked()).toBe(true);
+        store.setContentInitBlockReason('movie-list-too-large');
+        expect(store.isSourceSignalBlocked()).toBe(false);
+        store.setContentInitBlockReason('response-too-large');
+        expect(store.isSourceSignalBlocked()).toBe(false);
+        store.setContentInitBlockReason('cancelled');
+        expect(store.isSourceSignalBlocked()).toBe(false);
+    });
+});
+
 describe('XtreamStore VOD details recovery', () => {
     it('clears mounted progress and rejects old reads as soon as the profile moves', async () => {
         const row: PlaybackPositionData = {

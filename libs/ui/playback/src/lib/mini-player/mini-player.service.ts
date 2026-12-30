@@ -25,7 +25,6 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { ParentalLockService, SettingsStore } from '@iptvnator/services';
 import {
-    isLabEnabled,
     VideoPlayer,
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
@@ -34,15 +33,26 @@ import {
     pagePath,
     type MiniPlayerReturnTarget,
 } from './mini-player-return';
+import {
+    type MiniPlayerOffer,
+    type MiniPlayerSession,
+    type MiniPlayerNextEpisode,
+    canFloatPlayer,
+    prepareMiniPlayerSession,
+} from './mini-player-session';
+export {
+    MINI_PLAYER_ACTION,
+    type MiniPlayerAction,
+} from './mini-player-action';
+export type {
+    MiniPlayerOffer,
+    MiniPlayerSession,
+    MiniPlayerNextEpisode,
+} from './mini-player-session';
 
-/** What a page player hands over when its page is left while it plays. */
-export interface MiniPlayerOffer {
-    readonly playback: ResolvedPortalPlayback;
-    readonly isLive: boolean;
-    /** Seconds reached on the page; where the mini player resumes a title. */
-    readonly position: number;
-    /** Engine the page played it with (HTML5 for a DASH channel, say). */
-    readonly player?: VideoPlayer | null;
+/** A Stalker search detail has no route or saved item to reopen. */
+export function canReturnToMiniPlayerPage(url: string): boolean {
+    return !/^\/workspace\/stalker\/[^/]+\/search(?:[/?#]|$)/.test(url);
 }
 
 /** The page being left, between NavigationStart and its outcome. */
@@ -53,37 +63,8 @@ interface Leaving {
     readonly inPlace?: boolean;
 }
 
-/** The stream playing in the mini player, and the page it came from. */
-export interface MiniPlayerSession extends MiniPlayerOffer {
-    /** Distinguishes two hand-overs of the same stream. */
-    readonly key: string;
-    readonly returnUrl: string;
-    readonly returnState: unknown;
-    /**
-     * A channel started in the window itself, from a list that stays on
-     * screen (`MiniPlayerPreviewService`). It needs no lab: with the lab
-     * off it lives as long as the page of that list.
-     */
-    readonly preview?: {
-        readonly channel: string;
-        /** The channel's own page, where a click on the window leads. */
-        readonly target: MiniPlayerReturnTarget;
-    };
-}
-
 /**
- * Finds what follows the episode the mini player plays. The window has no
- * page behind it, so the app provides this from the source's own data.
- */
-export interface MiniPlayerNextEpisode {
-    next(
-        session: MiniPlayerSession,
-        signal: AbortSignal
-    ): Promise<ResolvedPortalPlayback | null>;
-}
-
-/**
- * Owner of the mini player (Settings → Labs → Mini player).
+ * Owner of the mini player (Settings → Playback → Mini player).
  *
  * A page player lives and dies with its page. When the page is left while
  * its stream plays, the player offers the stream here on its way out, and
@@ -107,9 +88,8 @@ export class MiniPlayerService {
 
     /**
      * The lookup of a next episode reads a series through the Xtream and
-     * Stalker data layers, which must not load with the shell for a lab that
-     * is off by default: it is imported on the first request. A field so
-     * specs can substitute it.
+     * Stalker data layers. Load them on the first request to avoid
+     * importing both with the shell.
      */
     loadNextEpisode: () => Promise<MiniPlayerNextEpisode> = async () =>
         this.injector.get(
@@ -117,8 +97,8 @@ export class MiniPlayerService {
                 .MiniPlayerNextEpisodeService
         );
 
-    readonly enabled = computed(() =>
-        isLabEnabled(this.settings.labs?.(), 'miniPlayer')
+    readonly enabled = computed(
+        () => this.settings.miniPlayerEnabled?.() !== false
     );
     private readonly current = signal<MiniPlayerSession | null>(null);
     /** The stream the shell shows in the floating window, if any. */
@@ -129,7 +109,9 @@ export class MiniPlayerService {
 
     private leaving: Leaving | null = null;
     private offered: MiniPlayerOffer | null = null;
-    private pageStreams = 0;
+    private readonly pages = signal<readonly ((() => boolean) | undefined)[]>(
+        []
+    );
     private sequence = 0;
     /** Page the user returned to and whose title should start again. */
     private readonly resumeAt = signal<string | null>(null);
@@ -149,7 +131,7 @@ export class MiniPlayerService {
                 profileSwitched
             )
         );
-        // Turning the lab off ends the session; it is not kept for later.
+        // Disabling the mini player ends the session; it is not kept for later.
         effect(() => {
             if (!this.enabled()) untracked(() => this.retire());
         });
@@ -179,10 +161,13 @@ export class MiniPlayerService {
                             : currentHistoryState()
                     ),
                 };
-                if (!closing) this.offered = null;
+                if (!closing) {
+                    this.offered = null;
+                    if (!this.canHandOverPage()) this.leaving = null;
+                }
                 // Unanswered, it is not for the next page.
                 this.reopening.set(null);
-                this.handover.expectTakeover(this.enabled());
+                this.handover.expectTakeover(this.enabled() && !!this.leaving);
                 // Kept across the page's own query changes (a list search):
                 // losing it would rebuild the playback without its start.
                 if (
@@ -261,13 +246,13 @@ export class MiniPlayerService {
 
     /** Puts a looked-up stream into the window; false for a void ticket. */
     show(ticket: number, session: Omit<MiniPlayerSession, 'key'>): boolean {
-        if (ticket !== this.sequence || this.pageStreams > 0) return false;
+        if (ticket !== this.sequence || this.pages().length > 0) return false;
         this.advancing?.abort.abort();
         this.current.set({ ...session, key: `mini-player-${ticket}` });
         return true;
     }
 
-    /** Without the lab nothing plays on after its page was left. */
+    /** When disabled, a preview lives only as long as its list. */
     private endPreviewLeftBehind(url: string): void {
         const session = this.current();
         if (!session?.preview || this.enabled() || this.expanding) return;
@@ -275,8 +260,13 @@ export class MiniPlayerService {
     }
 
     /** A page player got a stream: it replaces the mini player's. */
-    pageStreamOpened(streamUrl?: string, player?: VideoPlayer | null): void {
-        this.pageStreams++;
+    pageStreamOpened(
+        streamUrl?: string,
+        player?: VideoPlayer | null,
+        ready?: () => boolean
+    ): void {
+        this.sequence++;
+        this.pages.update((pages) => [...pages, ready]);
         // The page opens what the window plays, with the engine that can
         // take a running session: it moves over instead of starting again.
         const moves =
@@ -292,11 +282,24 @@ export class MiniPlayerService {
      * A page player lost its stream or is going away. `offer` is the stream
      * while it was playing; it is taken only when the page is being left.
      */
-    pageStreamClosed(offer: MiniPlayerOffer | null): void {
-        this.pageStreams = Math.max(0, this.pageStreams - 1);
+    pageStreamClosed(
+        offer: MiniPlayerOffer | null,
+        ready?: () => boolean
+    ): void {
+        this.pages.update((pages) => {
+            const index = pages.indexOf(ready);
+            return index < 0 ? pages : pages.filter((_, i) => i !== index);
+        });
         if (offer && this.enabled() && this.leaving) this.offered = offer;
         // No navigation will settle a title that was closed in place.
         if (this.leaving?.inPlace) void this.settle(this.router.url);
+    }
+
+    private canHandOverPage(): boolean {
+        return (
+            canReturnToMiniPlayerPage(this.router.url) &&
+            this.pages()[0]?.() !== false
+        );
     }
 
     /**
@@ -307,7 +310,8 @@ export class MiniPlayerService {
      * dropped, so `offerReturnState` can still name it.
      */
     closingInPlace(): void {
-        if (!this.enabled() || this.pageStreams === 0) return;
+        if (!this.enabled() || !this.pages().length || !this.canHandOverPage())
+            return;
         const state = this.withPageReturnState(currentHistoryState());
         // Only a page that can open the title again hands it over: without
         // the item in the return state (Stalker search), going back from
@@ -322,9 +326,10 @@ export class MiniPlayerService {
         this.handover.expectTakeover(true);
     }
 
-    /** A page player has a stream: the page can be left for the window. */
+    /** Only a single page player with fresh, transferable playback can minimize. */
     get pagePlaying(): boolean {
-        return this.pageStreams > 0;
+        const pages = this.pages();
+        return pages.length === 1 && pages[0]?.() === true;
     }
 
     private readonly returnAsked = signal(0);
@@ -355,10 +360,12 @@ export class MiniPlayerService {
      * A second request for the same episode (the button during the lookup
      * its end started) joins the first one.
      */
-    advance(): Promise<boolean> {
+    advance(automatic = false): Promise<boolean> {
         const session = this.session();
         if (!session || !this.canAdvance()) return Promise.resolve(false);
         if (this.advancing?.session === session) return this.advancing.done;
+        if (automatic && this.settings.seriesAutoplay?.() === false)
+            return Promise.resolve(false);
         this.advancing?.abort.abort();
         const abort = new AbortController();
         const done = this.loadNextEpisode()
@@ -394,6 +401,7 @@ export class MiniPlayerService {
         this.current.set(null);
         // A page still loading must not start what was just dismissed.
         this.resumeAt.set(null);
+        this.reopening.set(null);
     }
 
     private readonly reopening = signal<{
@@ -482,51 +490,36 @@ export class MiniPlayerService {
         this.handover.expectTakeover(false);
         // Already settled when the title was closed in place.
         if (!leaving) return;
-        const session = await this.sessionFor(url, leaving, offer);
+        const stays =
+            !leaving.inPlace && pagePath(url) === pagePath(leaving.url);
+        if (!offer || stays) return this.handover.endParked();
+        const sequence = ++this.sequence;
+        const session = await this.sessionFor(sequence, leaving, offer);
+        // A new owner may have taken over during an asynchronous link renewal.
+        if (this.sequence !== sequence) return;
         // Without a window, a stream the page left running has no taker.
-        if (session) this.current.set(session);
+        if (session && !this.pages().length) this.current.set(session);
         else this.handover.endParked();
     }
 
     private async sessionFor(
-        url: string,
-        leaving: Leaving | null,
-        offer: MiniPlayerOffer | null
+        sequence: number,
+        leaving: Leaving,
+        offer: MiniPlayerOffer
     ): Promise<MiniPlayerSession | null> {
-        const stays =
-            !leaving?.inPlace && pagePath(url) === pagePath(leaving?.url ?? '');
-        if (!leaving || !offer || stays) return null;
-        const sequence = ++this.sequence;
-        if (!(await this.canFloat(offer.player))) return null;
-        // A page player that mounted meanwhile owns playback now.
-        if (sequence !== this.sequence || this.pageStreams > 0) return null;
-        return {
-            ...offer,
-            // Embedded MPV takes its start from the descriptor itself.
-            playback: offer.isLive
-                ? offer.playback
-                : { ...offer.playback, startTime: offer.position },
-            key: `mini-player-${sequence}`,
-            returnUrl: leaving.url,
-            returnState: leaving.state,
-        };
+        if (offer.player === VideoPlayer.EmbeddedMpv) {
+            // In-place closes can settle during teardown. Let the controller
+            // park first, then use the real session without another IPC probe.
+            await Promise.resolve();
+            if (!this.handover.hasPlayingSession(offer.playback.streamUrl))
+                return null;
+        } else if (!(await this.canFloat(offer.player))) return null;
+        if (sequence !== this.sequence || this.pages().length) return null;
+        return prepareMiniPlayerSession(offer, leaving, sequence);
     }
 
-    /**
-     * The native-view Embedded MPV engine draws in a platform window under
-     * the page, which cannot follow a floating element yet.
-     */
-    async canFloat(engine?: VideoPlayer | null): Promise<boolean> {
-        const player = engine ?? this.settings.player?.();
-        if (player === VideoPlayer.MPV || player === VideoPlayer.VLC)
-            return false;
-        if (player !== VideoPlayer.EmbeddedMpv) return true;
-        try {
-            const support = await window.electron?.getEmbeddedMpvSupport?.();
-            return !support?.supported || support.engine === 'frame-copy';
-        } catch {
-            return true;
-        }
+    canFloat(engine?: VideoPlayer | null): Promise<boolean> {
+        return canFloatPlayer(engine ?? this.settings.player?.());
     }
 }
 

@@ -95,6 +95,8 @@ export interface PlayerTimelineSegment {
     endSeconds: number;
     /** Shown in the hover label as `Title · 12:40`; null for a plain gap. */
     title: string | null;
+    /** A chapter of the file (a scene), as opposed to a programme. */
+    chapter?: true;
 }
 
 /**
@@ -192,6 +194,7 @@ export interface PlayerControlsCommands {
     setVolume(value: number): void; // 0..1
     setAudioTrack(id: number): void;
     setSubtitleTrack(id: number): void; // -1 = off
+    discoverSubtitleTracks?(): void;
     /** Opens the engine's subtitle file picker; loads + selects the file. */
     addExternalSubtitleFile(): void;
     setSubtitleDelay(seconds: number): void;

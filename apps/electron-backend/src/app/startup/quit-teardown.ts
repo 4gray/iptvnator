@@ -9,15 +9,17 @@
  * work destroyed. 'will-quit' only fires once every window close was allowed
  * through, including the windows `quitAndInstall()` closes for an update.
  *
- * The first `will-quit` is held while the teardown drains the database
- * worker (writes sent just before quitting, and the renderer's `pagehide`
- * flush), then the quit is resumed. The windows are already closed, so the
- * resumed quit goes straight through. `QUIT_TEARDOWN_TIMEOUT_MS` caps the
- * wait even if a teardown never settles.
+ * The first `will-quit` is held while hosted setup releases its temporary
+ * authorization and the database worker drains outstanding writes (including
+ * the renderer's `pagehide` flush). The windows are already closed, so the
+ * resumed quit goes straight through. Both tasks run with independent
+ * deadlines so a slow database drain cannot consume the CLI cleanup budget.
  */
 
-/** Outer cap; the worker client's own budgets normally end sooner. */
+/** The database worker's own budgets normally end sooner. */
 const QUIT_TEARDOWN_TIMEOUT_MS = 4000;
+/** Allow browser launch (10 s), profile deletion (15 s) and file retries. */
+const HOSTED_SETUP_TIMEOUT_MS = 30_000;
 
 type QuitEvent = { preventDefault(): void };
 
@@ -27,8 +29,8 @@ export interface QuitTeardownApp {
 }
 
 export interface QuitTeardownHooks {
-    /** Synchronous work that must run on every quit. */
-    readonly stopNow: () => void;
+    /** Stop immediately and return any pending hosted setup cleanup. */
+    readonly stopNow: () => void | Promise<void>;
     /** Async teardown; `null` when there is nothing to wait for. */
     readonly drain: () => Promise<void> | null;
     readonly timeoutMs?: number;
@@ -49,19 +51,20 @@ export function registerQuitTeardown(
             return;
         }
 
-        hooks.stopNow();
+        const hosted = hooks.stopNow();
         const drain = hooks.drain();
-        if (!drain) {
+        if (!hosted && !drain) {
             state = 'done';
             return;
         }
 
         state = 'draining';
         event.preventDefault();
-        void settleWithin(
-            drain,
-            hooks.timeoutMs ?? QUIT_TEARDOWN_TIMEOUT_MS
-        ).then(() => {
+        const drainTimeout = hooks.timeoutMs ?? QUIT_TEARDOWN_TIMEOUT_MS;
+        void Promise.allSettled([
+            hosted && settleWithin(hosted, HOSTED_SETUP_TIMEOUT_MS),
+            drain && settleWithin(drain, drainTimeout),
+        ]).then(() => {
             state = 'done';
             app.quit();
         });
@@ -77,7 +80,7 @@ async function settleWithin(
         timer = setTimeout(resolve, timeoutMs);
     });
     try {
-        await Promise.race([work.catch(() => undefined), timeout]);
+        await Promise.race([work, timeout]);
     } finally {
         clearTimeout(timer);
     }

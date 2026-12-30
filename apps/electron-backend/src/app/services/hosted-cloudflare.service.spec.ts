@@ -229,6 +229,14 @@ describe('hosted Cloudflare connector', () => {
                 expect(await invoke('status')).toMatchObject({ ready: null });
                 expect(requests).toBe(0);
                 const message = `Starting metrics server on 127.0.0.1:${port}/metrics`;
+                // Neither a broken JSON record nor the plausible tail of an
+                // oversized record split across chunks may activate a probe.
+                stderr.emit('data', '{"message": ' + message + '\n');
+                stderr.emit('data', 'x'.repeat(4097));
+                stderr.emit('data', ' ');
+                stderr.emit('data', message + '\n');
+                expect(await invoke('status')).toMatchObject({ ready: null });
+                expect(requests).toBe(0);
                 const line =
                     format === 'json'
                         ? JSON.stringify({ level: 'info', message })

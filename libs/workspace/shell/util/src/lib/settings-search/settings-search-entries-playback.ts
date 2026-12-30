@@ -22,6 +22,19 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             ],
         },
         {
+            id: 'mini-player',
+            section: 'playback',
+            labelKey: 'MINI_PLAYER.LABEL',
+            descriptionKey: 'MINI_PLAYER.SETTINGS_DESCRIPTION',
+            keywords: [
+                'mini player',
+                'miniplayer',
+                'floating',
+                'picture in picture',
+                'pip',
+            ],
+        },
+        {
             id: 'web-player-shared-controls',
             section: 'playback',
             labelKey: 'SETTINGS.WEB_PLAYER_SHARED_CONTROLS',

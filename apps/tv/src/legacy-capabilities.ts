@@ -159,6 +159,9 @@ function installLegacyFetch(host: Window & typeof globalThis) {
             }
         );
     };
+    // Pairing must use the native lane when the packaged webOS engine needs
+    // this legacy transport. Publish actual startup state, not a test guess.
+    Object.assign(host, { __IPTVNATOR_LEGACY_FETCH__: true });
 }
 
 /** The modern rail uses :focus-within. Only older engines track focus ancestors. */

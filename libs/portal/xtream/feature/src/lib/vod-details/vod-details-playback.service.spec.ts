@@ -237,12 +237,17 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
             currentPlaylist.set({
                 id: ROUTE_PLAYLIST,
                 userAgent: 'SyntheticPlayer/1.0',
+                referrer: 'https://portal.example/player',
+                origin: 'https://portal.example',
             });
-            expect(service.buildVodPlayback(movie, false)?.userAgent).toBe(
-                'SyntheticPlayer/1.0'
-            );
+            expect(service.buildVodPlayback(movie, false)).toMatchObject({
+                userAgent: 'SyntheticPlayer/1.0',
+                referer: 'https://portal.example/player',
+                origin: 'https://portal.example',
+            });
             currentPlaylist.set({ id: 'synthetic-other' });
             const playback = service.buildVodPlayback(movie, false);
+            expect(playback?.contentInfo?.playlistId).toBe('synthetic-other');
             expect(playback?.userAgent).toBeUndefined();
             expect(playback?.referer).toBeUndefined();
             expect(playback?.origin).toBeUndefined();

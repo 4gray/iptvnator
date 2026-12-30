@@ -1,10 +1,9 @@
 import { guideDatabase } from '../database/epg-reader';
 import { epgLogger } from '../util/epg-logger';
 import { epgSourceGeneration, requestEpgSource } from './epg-source-generation';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { isEpgSourceFresh } from '@iptvnator/shared/epg-store/queries';
 import { ElectronBridgeTrustOptions } from '@iptvnator/shared/interfaces';
 import { getDatabase } from '../database/connection';
-import * as schema from '../database/schema';
 import { epgSearchWorkerClient } from '../services/database-worker-client';
 import { epgWorkerService } from './epg-worker.service';
 
@@ -33,7 +32,9 @@ async function readOldestProgrammeStarts(
     const empty = Object.fromEntries(urls.map((url) => [url, null]));
     if (urls.length === 0) return empty;
     try {
-        return await epgSearchWorkerClient.request<Record<string, string | null>>(
+        return await epgSearchWorkerClient.request<
+            Record<string, string | null>
+        >(
             'DB_GET_OLDEST_EPG_PROGRAM_STARTS',
             { sourceUrls: urls },
             { epgDatabasePath: databasePath }
@@ -83,22 +84,11 @@ export async function checkEpgFreshness(
             const generation = epgSourceGeneration(url);
             if (!url?.trim()) continue;
 
-            const result = await guideDatabase(db)
-                .select({ updatedAt: schema.epgChannelSources.updatedAt })
-                .from(schema.epgChannelSources)
-                .where(
-                    and(
-                        eq(schema.epgChannelSources.sourceUrl, url),
-                        isNotNull(schema.epgChannelSources.updatedAt)
-                    )
-                )
-                .limit(1);
-
-            const isFresh =
-                result.length > 0 &&
-                result[0].updatedAt &&
-                result[0].updatedAt >= cutoffTime;
-
+            const isFresh = await isEpgSourceFresh(
+                guideDatabase(db),
+                url,
+                cutoffTime
+            );
             if (generation !== epgSourceGeneration(url)) continue;
             if (isFresh) {
                 freshUrls.push(url);

@@ -59,30 +59,13 @@
     height: 128px;
     border-radius: 16px;
     font-size: 48px;
-    color: white;
+    color: var(--tv-text);
     margin-bottom: 14px;
 }
 .profile-picker .profile-opening strong {
+    max-width: 90%;
+    overflow-wrap: break-word;
     color: var(--tv-text);
-}
-.profile-picker .profile-opening-spinner {
-    width: 36px;
-    height: 36px;
-    margin: 26px 0 12px;
-    border: 3px solid var(--tv-muted);
-    border-top-color: var(--tv-text);
-    border-radius: 50%;
-    animation: profile-opening-spin 900ms linear infinite;
-}
-@keyframes profile-opening-spin {
-    to {
-        transform: rotate(360deg);
-    }
-}
-@media (prefers-reduced-motion: reduce) {
-    .profile-picker .profile-opening-spinner {
-        animation: none;
-    }
 }
 .profile-picker .profile-cards {
     display: flex;
@@ -112,10 +95,13 @@
     background: transparent;
     color: var(--tv-muted);
 }
-.profile-picker .profile-card:hover,
-.profile-picker .profile-card:focus {
-    background: transparent;
+.profile-picker .profile-card:hover {
+    background: var(--tv-control-hover);
     color: var(--tv-text);
+}
+.profile-picker .profile-card:focus {
+    background: var(--tv-focus-bg);
+    color: var(--tv-on-focus);
 }
 .profile-picker .profile-avatar {
     display: flex;
@@ -125,25 +111,24 @@
     width: 174px;
     height: 174px;
     margin-bottom: 14px;
-    border: 3px solid transparent;
     border-radius: 18px;
-    color: white;
+    color: var(--tv-text);
     font-size: 64px;
     font-weight: 600;
 }
-.profile-picker .profile-card:focus .profile-avatar {
-    border-color: var(--tv-focus-bg);
+.profile-picker .profile-hint {
+    margin-top: var(--tv-space-1);
+    font-size: var(--tv-type-eyebrow);
+    font-weight: 400;
 }
 .profile-picker .profile-name {
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: break-word;
     font-size: var(--tv-type-body);
 }
 .profile-picker .profile-card:disabled {
-    opacity: 0.42;
-    filter: grayscale(1);
+    opacity: 0.6;
 }
 .profile-picker .profile-pin-form {
     width: 380px;
@@ -151,9 +136,8 @@
     text-align: center;
 }
 .profile-picker .profile-pin-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: break-word;
     margin: 0 0 20px;
     font-size: var(--tv-type-heading);
 }

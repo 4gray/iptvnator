@@ -1,7 +1,10 @@
+import * as environment from './cloudflare-setup-environment';
 import {
     mkdtempSync,
     mkdirSync,
     readdirSync,
+    readFileSync,
+    realpathSync,
     writeFileSync,
     rmSync,
 } from 'node:fs';
@@ -12,12 +15,22 @@ import {
     resolveCloudflareCliBundle,
 } from './cloudflare-setup-cli';
 
+jest.mock('node:fs', () => {
+    const actual = jest.requireActual<typeof import('node:fs')>('node:fs');
+    return {
+        ...actual,
+        realpathSync: jest.fn(actual.realpathSync),
+    };
+});
 describe('Cloudflare CLI failure boundaries', () => {
     let root: string;
     beforeEach(() => {
         root = mkdtempSync(join(tmpdir(), 'iptvnator-cli-fences-'));
     });
-    afterEach(() => rmSync(root, { recursive: true, force: true }));
+    afterEach(() => {
+        jest.restoreAllMocks();
+        rmSync(root, { recursive: true, force: true });
+    });
 
     it('resolves only the expected bundled CLI and exact dependency versions', () => {
         expect(resolveCloudflareCliBundle(root)).toBeUndefined();
@@ -50,6 +63,11 @@ describe('Cloudflare CLI failure boundaries', () => {
             expect(resolveCloudflareCliBundle(root)).toBeUndefined();
             writeFileSync(manifest, JSON.stringify({ version: '1.3.0' }));
         }
+        const helper = jest
+            .spyOn(environment, 'hasCloudflareKeyringHelper')
+            .mockReturnValue(false);
+        expect(resolveCloudflareCliBundle(root)).toBeUndefined();
+        helper.mockReturnValue(true);
         expect(resolveCloudflareCliBundle(root)).toEqual({
             node,
             entry,
@@ -108,6 +126,76 @@ describe('Cloudflare CLI failure boundaries', () => {
         expect(readdirSync(root)).toEqual(['synthetic.cjs']);
     });
 
+    it('copies only the bundled native keyring into the disposable profile and preserves the bundle', async () => {
+        const keyring = join(root, 'native-keyring');
+        mkdirSync(join(keyring, 'keyring'), { recursive: true });
+        const fixture = join(keyring, 'keyring', 'package.json');
+        writeFileSync(fixture, '{"version":"1.3.0"}');
+        const cli = createCloudflareSetupCli(
+            {
+                node: 'unused-node',
+                entry: 'unused-entry',
+                nativeKeyring: keyring,
+            },
+            root,
+            jest.fn()
+        );
+        const profile = readdirSync(root).find((name) =>
+            name.startsWith('cloudflare-setup-')
+        );
+        expect(profile).toBeDefined();
+        expect(
+            readFileSync(
+                join(
+                    root,
+                    profile!,
+                    'config',
+                    'cloudflare',
+                    'native',
+                    'keyring',
+                    'node_modules',
+                    '@napi-rs',
+                    'keyring',
+                    'package.json'
+                ),
+                'utf8'
+            )
+        ).toBe('{"version":"1.3.0"}');
+        await cli.dispose();
+        expect(readdirSync(root)).toEqual(['native-keyring']);
+        expect(readFileSync(fixture, 'utf8')).toBe('{"version":"1.3.0"}');
+    });
+
+    it('rejects a changed canonical profile path before deleting unrelated files and can retry safely', async () => {
+        const cli = createCloudflareSetupCli(
+            { node: 'unused-node', entry: 'unused-entry' },
+            root,
+            jest.fn()
+        );
+        const profile = readdirSync(root).find((name) =>
+            name.startsWith('cloudflare-setup-')
+        );
+        expect(profile).toBeDefined();
+        const unrelated = join(root, 'unrelated');
+        mkdirSync(unrelated);
+        const sentinel = join(unrelated, 'keep.txt');
+        writeFileSync(sentinel, 'must not delete');
+        const canonicalRoot = realpathSync(root);
+        const canonicalUnrelated = realpathSync(unrelated);
+        // Emulate the canonical resolution of a swapped directory link
+        // without requiring junction/symlink privileges on Windows CI.
+        jest.mocked(realpathSync)
+            .mockReturnValueOnce(canonicalRoot)
+            .mockReturnValueOnce(canonicalUnrelated);
+        await expect(cli.dispose()).rejects.toMatchObject({
+            reason: 'local-files',
+        });
+        expect(readdirSync(root)).toContain(profile);
+        expect(readFileSync(sentinel, 'utf8')).toBe('must not delete');
+        await cli.dispose();
+        expect(readdirSync(root)).toEqual(['unrelated']);
+        expect(readFileSync(sentinel, 'utf8')).toBe('must not delete');
+    });
     it('reports missing executable without leaking a path', async () => {
         const cli = createCloudflareSetupCli(
             {

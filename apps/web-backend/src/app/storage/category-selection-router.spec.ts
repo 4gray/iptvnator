@@ -103,6 +103,18 @@ describe('authenticated source category selection HTTP resource', () => {
                         .capabilities
                 ).not.toContain(CATEGORY_SELECTION_CAPABILITY);
                 expect((await fetch(url + path())).status).toBe(404);
+                expect(
+                    storage.database.sqlite
+                        .prepare(
+                            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'category_selection_preferences'"
+                        )
+                        .get()
+                ).toBeUndefined();
+                const profile = storage.profiles.create({
+                    name: 'Synthetic viewer',
+                    pinHash: null,
+                });
+                expect(storage.profiles.delete(profile.id)).toBe(true);
             });
             await withServer(app(storage), async (url) => {
                 expect(
@@ -152,6 +164,16 @@ describe('authenticated source category selection HTTP resource', () => {
                         )
                     ).status
                 ).toBe(404);
+                for (const invalidPath of [
+                    path('shared', 'unknown'),
+                    path() + '&section=series',
+                    path() + '&extra=value',
+                ]) {
+                    const result = await fetch(url + invalidPath, {
+                        headers: auth(instance),
+                    });
+                    expect(result.status).toBe(400);
+                }
                 const initial = await read(url, instance);
                 expect(initial).toMatchObject({
                     version: 1,
@@ -394,6 +416,37 @@ describe('authenticated source category selection HTTP resource', () => {
             });
         }));
 
+    it('keeps the previous revision when two valid edits exceed the stored byte limit together', () =>
+        withTempStorage(async (storage) => {
+            storage.playlists.upsert(source, { keepPayload: false });
+            const instance = storage.database.instanceId;
+            // Each batch fits in one request. Their combined JSON exceeds 1 MiB.
+            const batch = (prefix: string) =>
+                Array.from({ length: 1100 }, (_, i) => ({
+                    categoryId: prefix.repeat(500) + i,
+                    enabled: false,
+                }));
+            await withServer(app(storage), async (url) => {
+                const initial = await read(url, instance);
+                const saved = await save(url, initial, batch('a'));
+                const overflow = await edit(
+                    url,
+                    saved,
+                    {
+                        sourceIncarnation: saved.address.sourceIncarnation,
+                        changes: batch('b'),
+                    },
+                    saved.etag
+                );
+                expect(overflow.status).toBe(400);
+                const retained = await read(url, instance);
+                expect(retained.etag).toBe(saved.etag);
+                expect(retained.baseline.choices).toEqual(
+                    saved.baseline.choices
+                );
+            });
+        }));
+
     it('fences disabled and deleted scopes, source reincarnation, and persists choices across server reopen', () =>
         withTempStorage(async (storage) => {
             storage.playlists.upsert(source, { keepPayload: false });
@@ -440,6 +493,13 @@ describe('authenticated source category selection HTTP resource', () => {
                     ).status
                 ).toBe(412);
                 expect(storage.profiles.delete(profile.id)).toBe(true);
+                expect(
+                    storage.database.sqlite
+                        .prepare(
+                            'SELECT scope FROM category_selection_preferences'
+                        )
+                        .all()
+                ).toEqual([{ scope: 'shared' }]);
                 expect(
                     (
                         await fetch(url + path(profile.scope), {
@@ -495,6 +555,33 @@ describe('authenticated source category selection HTTP resource', () => {
                         previous.address.sourceIncarnation
                     );
                     expect(restored.baseline.revision).toBe(0);
+                    await save(url, restored, [], false);
+                    reopened.playlists.upsert(m3uDocument('keep'), {
+                        keepPayload: false,
+                    });
+                    const other = await save(
+                        url,
+                        await read(url, instance, 'shared', 'live', 'keep'),
+                        [],
+                        false
+                    );
+                    reopened.playlists.delete(source._id);
+                    expect(
+                        reopened.database.sqlite
+                            .prepare(
+                                'SELECT source_id FROM category_selection_preferences'
+                            )
+                            .all()
+                    ).toEqual([{ source_id: 'keep' }]);
+                    expect(
+                        await read(url, instance, 'shared', 'live', 'keep')
+                    ).toEqual(other);
+                    reopened.playlists.upsert(source, { keepPayload: false });
+                    const recreated = await read(url, instance);
+                    expect(recreated.address.sourceIncarnation).not.toBe(
+                        restored.address.sourceIncarnation
+                    );
+                    expect(recreated.baseline.revision).toBe(0);
                 });
             } finally {
                 reopened.database.close();

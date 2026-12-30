@@ -27,7 +27,7 @@ describe('synthetic EPG', () => {
     it('covers the whole requested window with consecutive whole programmes', () => {
         const programmes = generateSyntheticEpg('fixture-channel', FROM, TO);
         expect(programmes[0].start).toBeLessThanOrEqual(FROM);
-        expect(programmes.at(-1)!.stop).toBeGreaterThanOrEqual(TO);
+        expect(programmes.at(-1)?.stop).toBeGreaterThanOrEqual(TO);
         expect(new Set(programmes.map((p) => p.id)).size).toBe(
             programmes.length
         );
@@ -72,6 +72,17 @@ describe('synthetic EPG', () => {
                 channel.epgProgrammes
             );
             expect(
+                new Set(programmes.map((p) => p.title)).size
+            ).toBeGreaterThanOrEqual(10);
+            expect(
+                programmes.every(
+                    (p, index) =>
+                        !index ||
+                        (p.title !== programmes[index - 1].title &&
+                            p.start === programmes[index - 1].stop)
+                )
+            ).toBe(true);
+            expect(
                 new Set(programmes.map((p) => p.stop - p.start)).size
             ).toBeGreaterThan(2);
             expect(
@@ -89,6 +100,29 @@ describe('synthetic EPG', () => {
         }
         expect(new Set(starts).size).toBeGreaterThan(4);
         expect(starts.some((start) => start % 1800 !== 0)).toBe(true);
+    });
+
+    it('starts each broadcast block with a matching feature and keeps early-morning requests stable', () => {
+        const hour = 3600;
+        const { name, epgProgrammes } = MARKETING_LIVE_CHANNELS[0];
+        const schedule = generateSyntheticEpg(name, FROM, TO, epgProgrammes);
+        const slots = new Map(epgProgrammes.map((p) => [p.title, p.daypart]));
+        // The first demo station starts its broadcast day at 05:15 UTC.
+        for (const [time, slot] of [
+            [5, 'morning'],
+            [11, 'daytime'],
+            [17, 'evening'],
+            [22, 'overnight'],
+        ] as const) {
+            const start = FROM + time * hour + 15 * 60;
+            const feature = schedule.find((p) => p.start >= start);
+            expect(feature && slots.get(feature.title)).toBe(slot);
+        }
+        const from = FROM + 5 * hour;
+        const to = FROM + 6 * hour;
+        expect(generateSyntheticEpg(name, from, to, epgProgrammes)).toEqual(
+            schedule.filter((p) => p.stop > from && p.start < to)
+        );
     });
 
     it('returns no programmes for empty windows and rejects invalid durations', () => {

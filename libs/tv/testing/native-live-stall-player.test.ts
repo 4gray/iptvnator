@@ -4,6 +4,24 @@ import { JSDOM } from 'jsdom';
 import { NativePlayer } from '@iptvnator/tv/data-access';
 import type { Media } from '@iptvnator/tv/util';
 
+const hls = 'https://fixture.invalid/live.m3u8',
+    ts = 'https://fixture.invalid/live.ts';
+const item: Media = {
+    id: 'a',
+    sourceId: 's',
+    providerId: '1',
+    kind: 'live',
+    title: 'Synthetic',
+    raw: {},
+};
+const playback = {
+    url: hls,
+    liveVariants: [
+        { format: 'm3u8' as const, url: hls },
+        { format: 'ts' as const, url: ts },
+    ],
+};
+
 test('confirmed audio clock with frozen first picture retries the advertised alternate once; late decoder failure does not loop', async (t) => {
     const dom = new JSDOM('<video></video>', { pretendToBeVisual: true });
     const before = { window: globalThis.window, document: globalThis.document };
@@ -19,8 +37,6 @@ test('confirmed audio clock with frozen first picture retries the advertised alt
         error: { code: number } | null = null;
     const actual = () =>
         v.getAttribute('src') || v.querySelector('source')?.src || '';
-    const hls = 'https://fixture.invalid/live.m3u8',
-        ts = 'https://fixture.invalid/live.ts';
     const failures: string[] = [],
         loads: string[] = [];
     Object.defineProperties(v, {
@@ -57,26 +73,8 @@ test('confirmed audio clock with frozen first picture retries the advertised alt
         (m) => failures.push(m),
         () => undefined
     );
-    const item: Media = {
-        id: 'a',
-        sourceId: 's',
-        providerId: '1',
-        kind: 'live',
-        title: 'Synthetic',
-        raw: {},
-    };
     try {
-        await p.play(
-            item,
-            {
-                url: hls,
-                liveVariants: [
-                    { format: 'm3u8', url: hls },
-                    { format: 'ts', url: ts },
-                ],
-            },
-            0
-        );
+        await p.play(item, playback, 0);
         v.dispatchEvent(new dom.window.Event('playing'));
         assert.equal(p.hasConfirmedPlayback, true);
         assert.equal(p.canAutoHideControls, false);
@@ -102,13 +100,6 @@ test('confirmed audio clock with frozen first picture retries the advertised alt
         p.stop();
         t.mock.timers.tick(30000);
         assert.equal(failures.length, 1);
-        const playback = {
-            url: hls,
-            liveVariants: [
-                { format: 'm3u8' as const, url: hls },
-                { format: 'ts' as const, url: ts },
-            ],
-        };
         await p.play(item, playback, 0);
         v.dispatchEvent(new dom.window.Event('playing'));
         error = { code: 3 };
@@ -134,6 +125,21 @@ test('confirmed audio clock with frozen first picture retries the advertised alt
             'explicit pause cancels impending format retry'
         );
         assert.equal(failures.length, 1);
+        error = { code: 3 };
+        v.dispatchEvent(new dom.window.Event('error'));
+        assert.equal(
+            actual(),
+            hls,
+            'a late decode error cannot resume a paused channel'
+        );
+        assert.equal(paused, true);
+        p.stop();
+
+        await p.play(item, playback, 0);
+        p.cancelPendingStart();
+        v.querySelector('source')!.dispatchEvent(new dom.window.Event('error'));
+        assert.equal(actual(), hls, 'a retired attempt cannot switch formats');
+        assert.equal(failures.length, 1);
         p.stop();
 
         await p.play(item, { url: hls }, 0);
@@ -144,6 +150,10 @@ test('confirmed audio clock with frozen first picture retries the advertised alt
         }
         assert.equal(actual(), hls, 'never invent an alternate URL');
         assert.equal(failures.length, 2);
+        assert.equal(
+            failures[1],
+            'Live playback stalled. Select Retry playback or another available format.'
+        );
         p.stop();
     } finally {
         p.dispose();

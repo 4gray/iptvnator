@@ -399,7 +399,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
             return;
         }
         const scope = client.observe();
-        if (!client.supports(sourceId)) {
+        if (!client.mayRequireSelection(sourceId)) {
             this.syncedGroups.set(undefined);
             return;
         }
@@ -659,10 +659,16 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     );
 
     ngOnInit(): void {
+        // `epgAvailable$` repeats `true` after every schedule read, so it is
+        // no sign of new data; the kill switch restores listening to it.
         const epgInvalidations$ = [
-            this.epgService.epgAvailable$.pipe(
-                filter((available) => available)
-            ),
+            ...(isM3uChannelListFastPathEnabled()
+                ? []
+                : [
+                      this.epgService.epgAvailable$.pipe(
+                          filter((available) => available)
+                      ),
+                  ]),
             ...(this.epgService.epgDataRefreshed$
                 ? [this.epgService.epgDataRefreshed$]
                 : []),

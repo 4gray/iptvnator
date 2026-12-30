@@ -13,7 +13,7 @@ import {
 
 const fixturePath = join(
     workspaceRoot,
-    'apps/electron-backend/src/app/workers/testing/fixtures/guide.xml.xz'
+    'libs/shared/epg-store/src/testing/fixtures/guide.xml.xz'
 );
 
 test('@epg @electron picks and imports a local XZ guide', async ({

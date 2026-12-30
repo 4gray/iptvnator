@@ -63,6 +63,7 @@ export class NativePlayer extends NativePlayerTransport {
     };
 
     protected playIntent = 0;
+    protected activePlayIntent?: number;
     protected handlers: Record<string, () => void>;
     constructor(
         readonly video: HTMLVideoElement,
@@ -94,7 +95,12 @@ export class NativePlayer extends NativePlayerTransport {
         );
         this.handlers = {
             playing: () => {
-                if (!this.item || !nativeSourcePlaying(this.video)) return;
+                if (
+                    !this.item ||
+                    this.activePlayIntent === undefined ||
+                    !nativeSourcePlaying(this.video)
+                )
+                    return;
                 this.endVodStart();
                 this.confirmed = true;
                 if (this.opened) {
@@ -131,7 +137,7 @@ export class NativePlayer extends NativePlayerTransport {
                 this.changed();
             },
             error: () => {
-                if (!this.item) return;
+                if (!this.item || this.activePlayIntent === undefined) return;
                 const media = this.video.error;
                 if (
                     ((!media && !this.confirmed) ||
@@ -140,9 +146,8 @@ export class NativePlayer extends NativePlayerTransport {
                     this.retryLiveFormat()
                 )
                     return;
-                if (this.formats.switching && !media) return;
-                this.endVodStart();
-                this.stall.cancel();
+                this.cancelPendingStart();
+                this.formats.finish();
                 tvLog().error(
                     'player',
                     `Playback error${media ? ` ${media.code}` : ''}`
@@ -248,11 +253,13 @@ export class NativePlayer extends NativePlayerTransport {
     /** Retire pending native play attempts without stopping the current stream. */
     cancelPendingStart() {
         this.playIntent++;
+        this.activePlayIntent = undefined;
         this.endVodStart();
         this.stall.cancel();
     }
     pause() {
         this.cancelPendingStart();
+        this.formats.finish();
         this.video.pause();
     }
     toggle() {

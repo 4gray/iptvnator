@@ -63,11 +63,27 @@ async function detail(page: Page, provider: 'xtream' | 'stalker') {
     else if (provider === 'stalker') await waitForStalkerCatalog(page);
     await page.getByRole('link', { name: 'Movies', exact: true }).click();
     await page.locator('.category-item').first().click();
+    // Both modern poster cards and legacy Stalker grids expose a title.
+    // A visible activation surface can precede the title or use a hidden
+    // posters-only caption, so wait for the actual non-empty title text.
+    const titleSelector = '.card-title, .cover-title-overlay__text, .title, h3';
     const card = page
         .locator('.content-card__activation, app-grid-list mat-card')
+        .filter({
+            has: page.locator(titleSelector).filter({ hasText: /\S/ }),
+        })
         .first();
     await expect(card).toBeVisible();
-    const title = (await card.locator('.title, h3').innerText()).trim();
+    const titleNode = card
+        .locator(titleSelector)
+        .filter({ hasText: /\S/ })
+        .first();
+    await expect(titleNode).toHaveText(/\S/);
+    const title = (await titleNode.textContent())?.trim() ?? '';
+    expect(
+        title,
+        'the selected synthetic movie must have an exact title'
+    ).not.toBe('');
     await card.click();
     await expect(
         page
@@ -105,7 +121,10 @@ async function verifyReceiverCategoryLock(page: Page, title: string) {
     await page.getByTestId('header-parental-lock').click();
     await openGlobalFavorites(page);
     await expect(
-        page.getByRole('heading', { name: EMPTY_FAVORITES_HEADING })
+        page.getByRole('heading', {
+            name: 'No favorites in this source',
+            exact: true,
+        })
     ).toBeVisible();
     await expect(
         page.locator('.content-toggle').getByText('Movies', { exact: true })

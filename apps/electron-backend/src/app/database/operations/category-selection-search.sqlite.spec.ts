@@ -10,8 +10,8 @@ import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/cat
 import type { AppDatabase } from '../database.types';
 import { setParentalLockActive } from '../parental-lock-state';
 import {
-    getCategories,
     getAllCategories,
+    getCategories,
     saveCategories,
 } from './category.operations';
 import {
@@ -19,8 +19,11 @@ import {
     getContentHead,
     globalSearch,
     searchContent,
+    saveContent,
 } from './content.operations';
 import { mergeXtreamCategories } from './xtream-category-merge';
+import { recoverRawCategoryIds } from './xtream-raw-category-evidence';
+import { armXtreamCatalogMerge } from './xtream-catalog-merge-state';
 
 const snapshot = (
     sourceId = 'a',
@@ -114,6 +117,9 @@ describe('category selection before local search candidate limits', () => {
             insert.run(3, 100002, 'TV Aurora Locked', 'live');
             insert.run(4, 100003, 'TV Aurora Other Source', 'live');
         })();
+        sqlite.exec(
+            'UPDATE content SET raw_category_id = (SELECT raw_category_id FROM categories WHERE categories.id = content.category_id)'
+        );
         sqlite.exec(contentTitleFtsStatement(false));
         sqlite.exec(
             "INSERT INTO content_title_fts(content_title_fts) VALUES ('rebuild')"
@@ -253,6 +259,7 @@ describe('category selection before local search candidate limits', () => {
                 {
                     id: 10001,
                     categoryId: 10,
+                    rawCategoryId: '007',
                     xtreamId: 1,
                     title: 'Selected',
                     type: 'movie',
@@ -261,6 +268,7 @@ describe('category selection before local search candidate limits', () => {
                 {
                     id: 10002,
                     categoryId: 11,
+                    rawCategoryId: '8',
                     xtreamId: 2,
                     title: 'Unselected',
                     type: 'movie',
@@ -269,6 +277,7 @@ describe('category selection before local search candidate limits', () => {
                 {
                     id: 10003,
                     categoryId: 12,
+                    rawCategoryId: '',
                     xtreamId: 3,
                     title: 'Ambiguous',
                     type: 'movie',
@@ -277,6 +286,7 @@ describe('category selection before local search candidate limits', () => {
                 {
                     id: 10004,
                     categoryId: 13,
+                    rawCategoryId: '10',
                     xtreamId: 4,
                     title: 'Locked',
                     type: 'movie',
@@ -285,10 +295,20 @@ describe('category selection before local search candidate limits', () => {
                 {
                     id: 10005,
                     categoryId: 14,
+                    rawCategoryId: '007',
                     xtreamId: 5,
                     title: 'Other',
                     type: 'movie',
                     added: '50',
+                },
+                {
+                    id: 10006,
+                    categoryId: 10,
+                    rawCategoryId: '7',
+                    xtreamId: 6,
+                    title: 'Stale raw proof',
+                    type: 'movie',
+                    added: '60',
                 },
             ])
             .run();
@@ -388,7 +408,7 @@ describe('category selection before local search candidate limits', () => {
         const rows = await getAllCategories(db, 'a', 'live');
         expect(rows.find((r) => r.xtream_id === 10)).toMatchObject({
             id: 1,
-            rawCategoryId: '',
+            rawCategoryId: '010',
         });
         expect(rows.find((r) => r.xtream_id === 20)).toMatchObject({
             id: 2,
@@ -400,7 +420,33 @@ describe('category selection before local search candidate limits', () => {
             rawCategoryId: '',
             locked: true,
         });
-        expect(rows.find((r) => r.xtream_id === 40)?.rawCategoryId).toBe('040');
+        expect(rows.find((r) => r.xtream_id === 40)).toMatchObject({
+            rawCategoryId: '040',
+        });
+        const retained = sqlite
+            .prepare(
+                'SELECT raw_category_id FROM content WHERE category_id IN (1, 3) ORDER BY id'
+            )
+            .all();
+        expect(retained).not.toHaveLength(0);
+        expect(
+            retained.every(
+                (row) =>
+                    (row as { raw_category_id: unknown }).raw_category_id ===
+                    null
+            )
+        ).toBe(true);
+        const newRaw = {
+            ...snapshot(),
+            baseline: {
+                revision: 2,
+                defaultEnabled: false,
+                choices: [{ categoryId: '010', enabled: true }],
+            },
+        };
+        expect(await getContent(db, 'a', 'live', undefined, newRaw)).toEqual(
+            []
+        );
         expect(
             sqlite
                 .prepare(
@@ -409,6 +455,131 @@ describe('category selection before local search candidate limits', () => {
                 .all()
         ).toEqual(rowsBefore);
     });
+    it('applies local hidden-channel rules independently of selected groups on FTS, prefix and fallback reads', async () => {
+        sqlite.prepare('UPDATE playlists SET payload = ? WHERE id = ?').run(
+            JSON.stringify({
+                channelVisibility: {
+                    version: 1,
+                    entries: {},
+                    rules: [{ id: 'hide-one', pattern: 'Z 1' }],
+                    onlySelected: [],
+                },
+            }),
+            'a'
+        );
+        const policy = { categorySelections: [snapshot()] };
+        const titles = (rows: { title: string }[]) =>
+            rows.map((row) => row.title);
+        const verify = async (term: string, excludeHidden: boolean) => {
+            const expected = excludeHidden
+                ? ['TV Aurora Z 2']
+                : ['TV Aurora Z 1', 'TV Aurora Z 2'];
+            expect(
+                titles(
+                    await globalSearch(
+                        db,
+                        term,
+                        ['live'],
+                        excludeHidden,
+                        ['xtream'],
+                        policy
+                    )
+                )
+            ).toEqual(expected);
+            expect(
+                titles(
+                    await searchContent(
+                        db,
+                        'a',
+                        term,
+                        ['live'],
+                        excludeHidden,
+                        undefined,
+                        policy
+                    )
+                )
+            ).toEqual(expected);
+        };
+        await verify('tv', true);
+        await verify('aurora', true);
+        await verify('aurora', false);
+        sqlite.exec('DROP TABLE content_title_fts');
+        await verify('aurora', true);
+        await verify('aurora', false);
+    });
+
+    it('keeps movie and series IDs separate across category reads and search', async () => {
+        for (const kind of ['movie', 'series'] as const) {
+            const type = kind === 'movie' ? 'movies' : 'series';
+            await saveCategories(
+                db,
+                'a',
+                [{ category_id: '0020', category_name: 'Synthetic group' }],
+                type
+            );
+            await saveContent(
+                db,
+                'a',
+                [
+                    {
+                        category_id: '0020',
+                        stream_id: 1,
+                        series_id: 1,
+                        name: 'Synthetic ' + kind,
+                    },
+                ],
+                kind
+            );
+        }
+        sqlite.exec(
+            "INSERT INTO content_title_fts(content_title_fts) VALUES ('rebuild')"
+        );
+        const movie: CategorySelectionSnapshot = {
+            ...snapshot(),
+            address: { ...snapshot().address, section: 'movie' },
+            baseline: {
+                revision: 1,
+                defaultEnabled: false,
+                choices: [{ categoryId: '0020', enabled: true }],
+            },
+        };
+        expect(
+            await getCategories(db, 'a', 'movies', undefined, movie)
+        ).toEqual([expect.objectContaining({ xtream_id: 20 })]);
+        expect(await getContent(db, 'a', 'series', undefined, movie)).toEqual(
+            []
+        );
+        expect(
+            await globalSearch(
+                db,
+                'synthetic',
+                ['movie', 'series'],
+                true,
+                ['xtream'],
+                {
+                    categorySelections: [movie],
+                }
+            )
+        ).toEqual([
+            expect.objectContaining({
+                type: 'movie',
+                title: 'Synthetic movie',
+            }),
+        ]);
+    });
+
+    it.each([
+        { sourceId: '', provider: 'xtream', section: 'movie' },
+        { sourceId: 'a', provider: 'm3u', section: 'movie' },
+    ] as const)('rejects invalid legacy scopes %o', async (legacy) => {
+        await expect(
+            globalSearch(db, 'aurora', ['live'], true, ['xtream'], {
+                categorySelections: [snapshot()],
+                categorySelectionLegacySources: [legacy],
+            })
+        ).rejects.toThrow('Invalid legacy category search scope');
+    });
+
     it('refuses duplicate and mixed-incarnation policy fragments', async () => {
         const second = snapshot();
         expect(
@@ -467,7 +638,423 @@ describe('category selection before local search candidate limits', () => {
             ).map((x) => x.title)
         ).toEqual(['TV Aurora Z 1', 'TV Aurora Z 2', 'TV Aurora Other Source']);
     });
+
+    const rawSelection = (
+        defaultEnabled: boolean,
+        categoryId: string,
+        enabled: boolean
+    ): CategorySelectionSnapshot => ({
+        ...snapshot('raw'),
+        baseline: {
+            revision: 1,
+            defaultEnabled,
+            choices: [{ categoryId, enabled }],
+        },
+    });
+
+    async function seedRaw(ids: string[]) {
+        db.insert(schema.playlists)
+            .values({ id: 'raw', name: 'Raw fixture', type: 'xtream' })
+            .run();
+        await saveCategories(
+            db,
+            'raw',
+            ids.map((category_id) => ({
+                category_id,
+                category_name: 'Same Name',
+            })),
+            'live'
+        );
+        await saveContent(
+            db,
+            'raw',
+            ids.map((category_id, index) => ({
+                category_id,
+                stream_id: 400000 + index,
+                name: 'Synthetic ' + category_id,
+            })),
+            'live'
+        );
+    }
+    const linkedTitles = async (policy: CategorySelectionSnapshot) =>
+        (await getContent(db, 'raw', 'live', undefined, policy)).map(
+            (x) => x.title
+        );
+
+    it('projects only proven raw IDs for the editor and keeps local hidden choices separate from linked reads', async () => {
+        await seedRaw(['007', '8', '08', 'legacy']);
+        expect(await getAllCategories(db, 'raw', 'live')).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ xtream_id: 7, rawCategoryId: '007' }),
+                expect.objectContaining({ xtream_id: 8 }),
+            ])
+        );
+        const ambiguous = (await getAllCategories(db, 'raw', 'live')).find(
+            (row) => row.xtream_id === 8
+        );
+        expect(ambiguous).toHaveProperty('rawCategoryId', '');
+        sqlite.exec(
+            "INSERT INTO content_title_fts(content_title_fts) VALUES ('rebuild')"
+        );
+        const linked = rawSelection(true, '8', true);
+        expect(
+            (await getCategories(db, 'raw', 'live', undefined, linked)).map(
+                (row) => row.rawCategoryId
+            )
+        ).toEqual(['007']);
+        expect(
+            (
+                await searchContent(
+                    db,
+                    'raw',
+                    'synthetic',
+                    ['live'],
+                    true,
+                    undefined,
+                    { categorySelections: [linked] }
+                )
+            ).map((row) => row.title)
+        ).toEqual(['Synthetic 007']);
+        expect(
+            await getCategories(db, 'a', 'live', undefined, snapshot())
+        ).toEqual([expect.objectContaining({ xtream_id: 20, hidden: false })]);
+        expect(await getAllCategories(db, 'a', 'live')).toContainEqual(
+            expect.objectContaining({ xtream_id: 20, hidden: true })
+        );
+    });
+
+    it.each(['007', '7'])(
+        'keeps exact raw provider ID %s across selection defaults',
+        async (raw) => {
+            await seedRaw([raw]);
+            const other = raw === '7' ? '007' : '7';
+            expect(await linkedTitles(rawSelection(false, raw, true))).toEqual([
+                'Synthetic ' + raw,
+            ]);
+            expect(
+                await linkedTitles(rawSelection(false, other, true))
+            ).toEqual([]);
+            expect(await linkedTitles(rawSelection(true, raw, false))).toEqual(
+                []
+            );
+            expect(
+                await linkedTitles(rawSelection(true, other, false))
+            ).toEqual(['Synthetic ' + raw]);
+        }
+    );
+    it('quarantines collapsed raw aliases only in linked mode', async () => {
+        await seedRaw(['007', '7']);
+        expect(await linkedTitles(rawSelection(true, '007', false))).toEqual(
+            []
+        );
+        expect(await linkedTitles(rawSelection(false, '7', true))).toEqual([]);
+        expect(
+            (await getContent(db, 'raw', 'live')).map((x) => x.title)
+        ).toEqual(['Synthetic 007', 'Synthetic 7']);
+    });
+    it('does not revive numeric cache on category-only refresh and safely refreshes retained row', async () => {
+        await seedRaw(['007']);
+        const old = sqlite
+            .prepare(
+                "SELECT content.id, content.category_id FROM content JOIN categories ON content.category_id=categories.id WHERE playlist_id='raw'"
+            )
+            .get();
+        sqlite.exec(
+            "UPDATE content SET raw_category_id=NULL WHERE category_id IN (SELECT id FROM categories WHERE playlist_id='raw')"
+        );
+        sqlite.exec(
+            "UPDATE categories SET raw_category_id=NULL WHERE playlist_id='raw'"
+        );
+        expect(await linkedTitles(rawSelection(true, '9', false))).toEqual([]);
+        const editorRows = await getAllCategories(db, 'raw', 'live');
+        expect(editorRows).toHaveLength(1);
+        expect(editorRows[0]).not.toHaveProperty('rawCategoryId');
+        armXtreamCatalogMerge(db, 'raw', ['live']);
+        await saveCategories(
+            db,
+            'raw',
+            [{ category_id: '7', category_name: 'Same Name' }],
+            'live'
+        );
+        expect(await linkedTitles(rawSelection(false, '7', true))).toEqual([]);
+        await saveContent(
+            db,
+            'raw',
+            [{ category_id: '7', stream_id: 400000, name: 'Synthetic 007' }],
+            'live'
+        );
+        expect(await linkedTitles(rawSelection(false, '7', true))).toEqual([
+            'Synthetic 007',
+        ]);
+        expect(await linkedTitles(rawSelection(false, '007', true))).toEqual(
+            []
+        );
+        expect(
+            sqlite
+                .prepare(
+                    "SELECT content.id, content.category_id FROM content JOIN categories ON content.category_id=categories.id WHERE playlist_id='raw'"
+                )
+                .get()
+        ).toEqual(old);
+    });
+
+    it('does not transfer a retained linked media witness across a category-only rename', async () => {
+        await seedRaw(['007']);
+        const old = sqlite
+            .prepare(
+                "SELECT content.id, content.category_id FROM content JOIN categories ON content.category_id=categories.id WHERE playlist_id='raw'"
+            )
+            .get();
+        const policy = rawSelection(false, '007', true);
+        expect(await linkedTitles(policy)).toEqual(['Synthetic 007']);
+        armXtreamCatalogMerge(db, 'raw', ['live']);
+        await saveCategories(
+            db,
+            'raw',
+            [{ category_id: '007', category_name: 'Renamed' }],
+            'live'
+        );
+        expect(await linkedTitles(policy)).toEqual([]);
+        await saveContent(
+            db,
+            'raw',
+            [{ category_id: '007', stream_id: 400000, name: 'Synthetic 007' }],
+            'live'
+        );
+        expect(await linkedTitles(policy)).toEqual(['Synthetic 007']);
+        expect(
+            sqlite
+                .prepare(
+                    "SELECT content.id, content.category_id FROM content JOIN categories ON content.category_id=categories.id WHERE playlist_id='raw'"
+                )
+                .get()
+        ).toEqual(old);
+    });
+
+    it('does not grant retained content when collision resolves until authorized content refresh', async () => {
+        await seedRaw(['007', '7']);
+        armXtreamCatalogMerge(db, 'raw', ['live']);
+        await saveCategories(
+            db,
+            'raw',
+            [{ category_id: '7', category_name: 'Same Name' }],
+            'live'
+        );
+        const policy = rawSelection(false, '7', true);
+        const scans = async () => {
+            expect(await linkedTitles(policy)).toEqual([]);
+            expect(
+                await searchContent(
+                    db,
+                    'raw',
+                    'synthetic',
+                    ['live'],
+                    true,
+                    undefined,
+                    { categorySelections: [policy] }
+                )
+            ).toEqual([]);
+            expect(
+                await globalSearch(db, 'sy', ['live'], true, ['xtream'], {
+                    categorySelections: [policy],
+                    limit: 1,
+                })
+            ).toEqual([]);
+        };
+        await scans();
+        await expect(
+            saveContent(
+                db,
+                'raw',
+                [{ category_id: '7', stream_id: 400001, name: 'Synthetic 7' }],
+                'live',
+                {
+                    checkpoint: async () => {
+                        throw new Error('Cancelled synthetic refresh');
+                    },
+                }
+            )
+        ).rejects.toThrow('Cancelled synthetic refresh');
+        await scans();
+        await saveContent(
+            db,
+            'raw',
+            [{ category_id: '7', stream_id: 400001, name: 'Synthetic 7' }],
+            'live'
+        );
+        expect(await linkedTitles(policy)).toEqual(['Synthetic 7']);
+        expect(
+            (
+                await globalSearch(
+                    db,
+                    'synthetic',
+                    ['live'],
+                    true,
+                    ['xtream'],
+                    { categorySelections: [policy], limit: 1 }
+                )
+            ).map((x) => x.title)
+        ).toEqual(['Synthetic 7']);
+        expect(
+            await globalSearch(db, 'synthetic', ['live'], true, ['xtream'], {
+                categorySelections: [policy],
+                limit: 1,
+                offset: 1,
+            })
+        ).toEqual([]);
+    });
+
+    it('keeps proof for repeated exact rows and refuses malformed numeric prefixes and unsafe integers', async () => {
+        await seedRaw(['007', '007', '8suffix', '9007199254740992']);
+        const active = rawSelection(true, '7', false);
+        expect(await linkedTitles(active)).toEqual([
+            'Synthetic 007',
+            'Synthetic 007',
+        ]);
+        const categories = await getAllCategories(db, 'raw', 'live');
+        expect(categories).toHaveLength(3);
+        expect(
+            categories
+                .map((row) =>
+                    'rawCategoryId' in row ? row.rawCategoryId : undefined
+                )
+                .sort()
+        ).toEqual(['', '', '007']);
+    });
+
+    it('does not infer content proof across ambiguous duplicate stream identity', async () => {
+        db.insert(schema.playlists)
+            .values({ id: 'raw', name: 'Raw fixture', type: 'xtream' })
+            .run();
+        await saveCategories(
+            db,
+            'raw',
+            [{ category_id: '7', category_name: 'Same Name' }],
+            'live'
+        );
+        await saveContent(
+            db,
+            'raw',
+            [
+                { category_id: '7', stream_id: 400001, name: 'Synthetic 7' },
+                {
+                    category_id: '7',
+                    stream_id: 400001,
+                    name: 'Synthetic duplicate',
+                },
+                {
+                    category_id: '007',
+                    stream_id: 400001,
+                    name: 'Synthetic 007',
+                },
+            ],
+            'live'
+        );
+        expect(await linkedTitles(rawSelection(false, '7', true))).toEqual([]);
+        expect(
+            (await getContent(db, 'raw', 'live')).map((x) => x.title)
+        ).toEqual(['Synthetic 7']);
+    });
+    it('adds nullable proof columns to an old cache without rewriting row IDs or inferring raw values', async () => {
+        await seedRaw(['007']);
+        const rows = sqlite
+            .prepare(
+                "SELECT content.id,content.category_id,content.title FROM content JOIN categories ON categories.id=content.category_id WHERE playlist_id='raw'"
+            )
+            .all();
+        sqlite.exec('ALTER TABLE content DROP COLUMN raw_category_id');
+        sqlite.exec('ALTER TABLE categories DROP COLUMN raw_category_id');
+        for (const statement of hooks.columnMigrationStatements.filter((s) =>
+            s.includes('ADD COLUMN raw_category_id')
+        ))
+            sqlite.exec(statement);
+        expect(await linkedTitles(rawSelection(true, '9', false))).toEqual([]);
+        const editorRows = await getAllCategories(db, 'raw', 'live');
+        expect(editorRows).toHaveLength(1);
+        expect(editorRows[0]).not.toHaveProperty('rawCategoryId');
+        expect(
+            (await getContent(db, 'raw', 'live')).map((x) => x.title)
+        ).toEqual(['Synthetic 007']);
+        expect(
+            sqlite
+                .prepare(
+                    "SELECT content.id,content.category_id,content.title FROM content JOIN categories ON categories.id=content.category_id WHERE playlist_id='raw'"
+                )
+                .all()
+        ).toEqual(rows);
+        expect(
+            sqlite
+                .prepare(
+                    "SELECT categories.raw_category_id AS category,content.raw_category_id AS content FROM content JOIN categories ON categories.id=content.category_id WHERE playlist_id='raw'"
+                )
+                .all()
+        ).toEqual([{ category: null, content: null }]);
+        const results = await globalSearch(
+            db,
+            'aurora',
+            ['live'],
+            true,
+            ['xtream'],
+            {
+                categorySelections: [snapshot()],
+                categorySelectionLegacySources: [
+                    { sourceId: 'b', provider: 'xtream', section: 'live' },
+                ],
+            }
+        );
+        expect(results.map((row) => row.playlist_id)).toEqual(['b']);
+    });
+
+    it('never applies an identity-only response as a pending catalogue refresh', async () => {
+        armXtreamCatalogMerge(db, 'a', ['live']);
+        recoverRawCategoryIds(
+            db,
+            'a',
+            [{ category_id: '20', category_name: 'Selected' }],
+            'live'
+        );
+        expect(await getAllCategories(db, 'a', 'live')).toHaveLength(3);
+        expect(
+            sqlite.prepare('SELECT COUNT(*) AS count FROM content').get()
+        ).toEqual({ count: 5104 });
+    });
+
+    it('keeps already verified IDs and media when another category needs recovery and a provider name changed', async () => {
+        sqlite.exec('UPDATE categories SET raw_category_id=NULL WHERE id=1');
+        recoverRawCategoryIds(
+            db,
+            'a',
+            [
+                { category_id: '10', category_name: 'Suppressed' },
+                { category_id: '20', category_name: 'Synthetic renamed' },
+            ],
+            'live'
+        );
+        expect(
+            await getContent(db, 'a', 'live', undefined, snapshot())
+        ).toHaveLength(2);
+    });
+
+    it('does not reassign an ambiguous first import when only one alias survives', async () => {
+        await seedRaw(['007', '7']);
+        recoverRawCategoryIds(
+            db,
+            'raw',
+            [{ category_id: '7', category_name: 'Same Name' }],
+            'live'
+        );
+        expect((await getAllCategories(db, 'raw', 'live'))[0]).toHaveProperty(
+            'rawCategoryId',
+            ''
+        );
+    });
+
     it('enriches migrated numeric-only rows without rewriting media; preserves leading zeros and refuses collisions', async () => {
+        // Simulate a retained media witness from a previously collapsed alias.
+        // Category-only evidence must not revive it, even if the raw ID matches.
+        sqlite.exec(
+            "UPDATE content SET raw_category_id='020' WHERE category_id=2"
+        );
         sqlite.exec('ALTER TABLE categories DROP COLUMN raw_category_id');
         hooks.runMigrations(sqlite);
         expect(
@@ -495,7 +1082,7 @@ describe('category selection before local search candidate limits', () => {
             },
         };
         expect(await getContent(db, 'a', 'live', undefined, raw)).toEqual([]);
-        await saveCategories(
+        recoverRawCategoryIds(
             db,
             'a',
             [
@@ -507,14 +1094,103 @@ describe('category selection before local search candidate limits', () => {
             'live'
         );
         const rows = await getAllCategories(db, 'a', 'live');
-        expect(rows.find((r) => r.xtream_id === 20)?.rawCategoryId).toBe('020');
-        expect(rows.find((r) => r.xtream_id === 10)?.rawCategoryId).toBe('');
+        expect(rows.find((r) => r.xtream_id === 20)).toMatchObject({
+            rawCategoryId: '020',
+        });
+        expect(rows.find((r) => r.xtream_id === 10)).toHaveProperty(
+            'rawCategoryId',
+            ''
+        );
+        expect(
+            sqlite
+                .prepare(
+                    'SELECT raw_category_id FROM categories WHERE playlist_id=? AND xtream_id=?'
+                )
+                .get('a', 10)
+        ).toEqual({ raw_category_id: '' });
         expect(rows.find((r) => r.xtream_id === 30)?.locked).toBe(true);
         expect(
             (await getCategories(db, 'a', 'live', undefined, raw)).map(
                 (r) => r.name
             )
         ).toEqual(['Selected']);
+        expect(await getContent(db, 'a', 'live', undefined, raw)).toEqual([]);
+        expect(
+            sqlite
+                .prepare(
+                    'SELECT raw_category_id FROM content WHERE category_id=2 ORDER BY id'
+                )
+                .all()
+        ).toEqual([{ raw_category_id: null }, { raw_category_id: null }]);
+        expect(
+            (
+                await searchContent(
+                    db,
+                    'a',
+                    'aurora',
+                    ['live'],
+                    true,
+                    undefined,
+                    { categorySelections: [raw] }
+                )
+            ).map((r) => r.title)
+        ).toEqual([]);
+        recoverRawCategoryIds(
+            db,
+            'a',
+            [
+                { category_id: '10', category_name: 'Suppressed' },
+                { category_id: '020', category_name: 'Selected' },
+                { category_id: '30', category_name: 'Locked' },
+            ],
+            'live'
+        );
+        expect(
+            (await getAllCategories(db, 'a', 'live')).find(
+                (r) => r.xtream_id === 10
+            )
+        ).toHaveProperty('rawCategoryId', '');
+        expect(
+            sqlite
+                .prepare(
+                    'SELECT raw_category_id FROM categories WHERE playlist_id=? AND xtream_id=?'
+                )
+                .get('a', 10)
+        ).toEqual({ raw_category_id: '' });
+        expect(
+            sqlite
+                .prepare(
+                    'SELECT id,category_id,xtream_id,title FROM content ORDER BY id'
+                )
+                .all()
+        ).toEqual(before);
+        armXtreamCatalogMerge(db, 'a', ['live']);
+        await saveCategories(
+            db,
+            'a',
+            [
+                { category_id: '020', category_name: 'Selected' },
+                { category_id: '30', category_name: 'Locked' },
+            ],
+            'live'
+        );
+        await saveContent(
+            db,
+            'a',
+            [
+                {
+                    category_id: '020',
+                    stream_id: 100000,
+                    name: 'TV Aurora Z 1',
+                },
+                {
+                    category_id: '020',
+                    stream_id: 100001,
+                    name: 'TV Aurora Z 2',
+                },
+            ],
+            'live'
+        );
         expect(
             (await getContent(db, 'a', 'live', undefined, raw)).map(
                 (r) => r.title
@@ -533,27 +1209,5 @@ describe('category selection before local search candidate limits', () => {
                 )
             ).map((r) => r.title)
         ).toEqual(['TV Aurora Z 1', 'TV Aurora Z 2']);
-        await saveCategories(
-            db,
-            'a',
-            [
-                { category_id: '10', category_name: 'Suppressed' },
-                { category_id: '020', category_name: 'Selected' },
-                { category_id: '30', category_name: 'Locked' },
-            ],
-            'live'
-        );
-        expect(
-            (await getAllCategories(db, 'a', 'live')).find(
-                (r) => r.xtream_id === 10
-            )?.rawCategoryId
-        ).toBe('');
-        expect(
-            sqlite
-                .prepare(
-                    'SELECT id,category_id,xtream_id,title FROM content ORDER BY id'
-                )
-                .all()
-        ).toEqual(before);
     });
 });

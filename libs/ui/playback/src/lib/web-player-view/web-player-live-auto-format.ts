@@ -11,6 +11,7 @@ import {
     type PlaybackDiagnostic,
     resolvePlaybackUrlSourceKind,
 } from '@iptvnator/playback/util';
+import { FiniteStreamsService } from '@iptvnator/playback/data-access';
 import {
     type ResolvedPortalPlayback,
     VideoPlayer,
@@ -32,10 +33,27 @@ export const ARCHIVE_HLS_START_TIMEOUT_MS = 12_000;
 export class WebPlayerLiveAutoFormat {
     private callback?: AfterRenderRef;
     private destroyed = false;
+    private readonly provenFinite = computed(
+        () =>
+            this.deps.injector
+                .get(FiniteStreamsService)
+                .durationOf(this.deps.playback()?.streamUrl) !== null
+    );
+    /**
+     * The host's playback, reopened as VOD once a player found a fixed length
+     * behind an assumed "live". Every engine then gets the right mode from
+     * the start, including Embedded MPV's reconnect rules in the main process.
+     */
+    private readonly source = computed(() => {
+        const playback = this.deps.playback();
+        return playback?.isLive && playback.isLiveAssumed && this.provenFinite()
+            ? { ...playback, isLive: false }
+            : playback;
+    });
     // Metadata refreshes reuse the transport revision. The returned ownership
     // value is opaque; URLs/headers remain solely in the canonical source input.
     private readonly origin = linkedSignal({
-        source: () => this.deps.playback(),
+        source: () => this.source(),
         computation: (
             source,
             previous?: { source: ResolvedPortalPlayback | null; value: symbol }
@@ -76,7 +94,7 @@ export class WebPlayerLiveAutoFormat {
     readonly pending = computed(() => this.state().pending);
     private readonly useTs = computed(() => this.state().useTs);
     readonly playback = computed(() => {
-        const playback = this.deps.playback();
+        const playback = this.source();
         const tsUrl = playback?.liveAutoTsUrl ?? playback?.archiveTsUrl;
         return this.useTs() && playback && tsUrl
             ? {
@@ -104,7 +122,7 @@ export class WebPlayerLiveAutoFormat {
                 if (
                     state.attempted ||
                     state.started ||
-                    !this.archiveEligible(this.deps.playback())
+                    !this.archiveEligible(this.source())
                 )
                     return;
                 const timer = setTimeout(
@@ -122,7 +140,7 @@ export class WebPlayerLiveAutoFormat {
     }
 
     tryFallback(issue: PlaybackDiagnostic): boolean {
-        const source = this.deps.playback();
+        const source = this.source();
         if (this.archiveEligible(source))
             return !isKeyRequestIssue(issue) && this.switchToTs();
         const state = this.state();
@@ -221,7 +239,8 @@ export function sameLiveTransport(
         a.streamUrl === b.streamUrl &&
         a.liveAutoTsUrl === b.liveAutoTsUrl &&
         a.archiveTsUrl === b.archiveTsUrl &&
-        a.isLive === b.isLive &&
+        // A corrected guess is the same stream: keep what was learned about it.
+        (a.isLiveAssumed || a.isLive) === (b.isLiveAssumed || b.isLive) &&
         a.drm === b.drm &&
         a.contentInfo === b.contentInfo &&
         a.userAgent === b.userAgent &&
