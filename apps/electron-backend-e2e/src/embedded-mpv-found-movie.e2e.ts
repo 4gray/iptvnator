@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { openAddSourceForm } from './add-source-form';
 import {
     closeElectronApp,
     expect,
@@ -92,7 +93,7 @@ for (const engine of ['native', 'frame-copy'] as const)
 
             await openAddPlaylistDialog(page);
             const dialog = page.getByRole('dialog');
-            await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
+            await openAddSourceForm(dialog, 'text');
             await dialog
                 .locator('textarea')
                 .fill(

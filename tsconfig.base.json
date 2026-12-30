@@ -401,6 +401,9 @@
             "@iptvnator/shared/interfaces/provider-import": [
                 "libs/shared/interfaces/src/lib/provider-import-detection.util.ts"
             ],
+            "@iptvnator/shared/interfaces/provider-import-list": [
+                "libs/shared/interfaces/src/lib/provider-import-list.util.ts"
+            ],
             "@iptvnator/shared/interfaces/xtream-restore-state": [
                 "libs/shared/interfaces/src/lib/xtream-restore-state.util.ts"
             ],

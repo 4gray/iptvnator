@@ -4,6 +4,7 @@ import {
     launchElectronApp,
     test,
 } from './electron-test-fixtures';
+import { openAddSourceForm } from './add-source-form';
 
 test('TLS recovery stays in the import focus scope and retries only after approval', async ({
     dataDir,
@@ -47,6 +48,7 @@ test('TLS recovery stays in the import focus scope and retries only after approv
             );
         });
         await page.locator('[data-test-id="header-add-source"]').click();
+        await openAddSourceForm(page.getByRole('dialog'), 'url');
         const dialog = page.getByRole('dialog').filter({
             has: page.getByRole('textbox', { name: /Playlist URL/ }),
         });
