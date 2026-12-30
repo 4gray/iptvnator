@@ -2,7 +2,6 @@ import { TvSearchField } from './tv-search-field';
 import { CategoryPicker } from './category-picker';
 import { RecentChannels } from './recent-channels';
 import type { HomeFeature } from './use-home-feature';
-import { storedMediaPoster } from '@iptvnator/tv/data-access';
 import { CatalogOrder, CatalogSortNotice } from './catalog-order';
 import {
     Empty,
@@ -74,7 +73,9 @@ export function Home({
     feature: HomeFeature;
     actions: ViewingCardActions;
     detailsBusy: boolean;
-    artwork: (item: Media) => string | undefined;
+    artwork: ((item: Media) => string | undefined) & {
+        failed: (item: Media, url: string) => void;
+    };
 }) {
     const sourceName = (item: Media) =>
         tv.data.sources.find((s) => s.id === item.sourceId)?.name ??
@@ -87,7 +88,6 @@ export function Home({
     });
     const favorites = tv.favoriteItems();
     const rails = homeRails(tv, favorites);
-    const parents = [...tv.home, ...favorites];
     return (
         <>
             <Hero
@@ -110,15 +110,9 @@ export function Home({
                                         key={p.item.id}
                                         tv={tv}
                                         progress={p}
-                                        poster={
-                                            storedMediaPoster(
-                                                p.item,
-                                                tv.data.sources.find(
-                                                    (s) =>
-                                                        s.id === p.item.sourceId
-                                                ),
-                                                parents
-                                            ) || artwork(p.item)
+                                        poster={artwork(p.item)}
+                                        onArtworkFailure={(url) =>
+                                            artwork.failed(p.item, url)
                                         }
                                         actions={actions}
                                     />
@@ -150,17 +144,11 @@ export function Home({
                                             item={{
                                                 ...item,
                                                 title: mediaTitle(item),
-                                                poster:
-                                                    storedMediaPoster(
-                                                        item,
-                                                        tv.data.sources.find(
-                                                            (s) =>
-                                                                s.id ===
-                                                                item.sourceId
-                                                        ),
-                                                        parents
-                                                    ) || artwork(item),
+                                                poster: artwork(item),
                                             }}
+                                            onArtworkFailure={(url) =>
+                                                artwork.failed(item, url)
+                                            }
                                             open={() => actions.open(item)}
                                             sourceName={sourceName(item)}
                                         />

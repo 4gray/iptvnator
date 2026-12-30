@@ -125,12 +125,86 @@ function firstFocus(elements: HTMLElement[]) {
         : elements[0];
 }
 
+/** On the main page, Home is always the rail entry, never the profile.
+ * Modal and fullscreen scopes deliberately have no rail exit. */
+function pageRailEntry(
+    from: HTMLElement,
+    root: Document | Element | null | undefined
+) {
+    if (root !== document || !from?.closest('main')) return undefined;
+    const home = document.querySelector<HTMLElement>(
+        'aside [data-focus="nav:home"]'
+    );
+    return home &&
+        home.offsetWidth &&
+        home.offsetHeight &&
+        !home.closest('[hidden]')
+        ? home
+        : undefined;
+}
+
+/** A leftward step stays in the same horizontal band. Comparing centre
+ * points alone can jump into the previous row, or a wider enclosing pane. */
+function contentLeft(from: HTMLElement, candidates: HTMLElement[]) {
+    const rect = from.getBoundingClientRect();
+    return candidates.filter((item) => {
+        if (!item.closest('main') || item.contains(from) || from.contains(item))
+            return false;
+        const other = item.getBoundingClientRect();
+        const overlap =
+            Math.min(rect.bottom, other.bottom) - Math.max(rect.top, other.top);
+        return (
+            other.right <= rect.left + 4 &&
+            overlap >= Math.min(rect.height, other.height) / 2
+        );
+    });
+}
+
+function focusTarget(target?: HTMLElement) {
+    target?.focus();
+    target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+/** Rows own their order, but the first item must never trap the Left key. */
+function moveHorizontalRow(
+    from: HTMLElement,
+    direction: string,
+    rail?: HTMLElement
+) {
+    const row = from.closest('[data-tv-horizontal]');
+    if (!row) return false;
+    const items = Array.from(
+        row.querySelectorAll<HTMLElement>(selectors)
+    ).filter(
+        (item) =>
+            !!item.offsetWidth &&
+            !!item.offsetHeight &&
+            !item.closest('[hidden]')
+    );
+    const index = items.indexOf(from);
+    const target = items[index + (direction === 'ArrowRight' ? 1 : -1)];
+    focusTarget(
+        target ?? (direction === 'ArrowLeft' && index === 0 ? rail : undefined)
+    );
+    return true;
+}
+
 function directionalTarget(
     from: HTMLElement,
     candidates: HTMLElement[],
     direction: string,
-    horizontal: boolean
+    horizontal: boolean,
+    rail?: HTMLElement
 ) {
+    if (direction === 'ArrowLeft' && rail)
+        return (
+            nearestTarget(
+                from,
+                contentLeft(from, candidates),
+                direction,
+                horizontal
+            ) ?? rail
+        );
     const home = candidates.find((item) => item.dataset.focus === 'nav:home');
     const profile = candidates.find(
         (item) => item.dataset.focus === 'nav:profile'
@@ -245,22 +319,14 @@ export function installRemote(
         event.preventDefault();
         if (event.repeat && Date.now() - lastMove < 75) return;
         lastMove = Date.now();
-        const row = horizontal && from?.closest('[data-tv-horizontal]');
-        if (row) {
-            const items = Array.from(
-                row.querySelectorAll<HTMLElement>(selectors)
-            );
-            const index = items.indexOf(from);
-            const target = items[index + (direction === 'ArrowRight' ? 1 : -1)];
-            target?.focus();
-            target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-            return;
-        }
         const root =
             topmostTvModal() ??
             (fullscreen()
                 ? document.querySelector('.native-player.fullscreen')
                 : document);
+        const rail = pageRailEntry(from, root);
+        if (horizontal && from && moveHorizontalRow(from, direction, rail))
+            return;
         const candidates = Array.from(
             root?.querySelectorAll<HTMLElement>(selectors) ?? []
         ).filter(
@@ -278,10 +344,10 @@ export function installRemote(
             from,
             candidates,
             direction,
-            horizontal
+            horizontal,
+            rail
         );
-        target?.focus();
-        target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        focusTarget(target);
     };
     // Match the handled keydown even if focus or fullscreen changed meanwhile.
     const keyup = (event: KeyboardEvent) => {

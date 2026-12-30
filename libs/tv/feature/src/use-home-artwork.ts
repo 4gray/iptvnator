@@ -19,31 +19,32 @@ import {
 } from '@iptvnator/tv/data-access';
 
 /** Only the bounded visible Home rails, never the full personal catalogue. */
-function useHomeArtwork(
+export function useHomeArtwork(
     tv: TvModel,
     feature: HomeFeature,
     cache: CatalogueArtworkCache,
-    enabled: boolean
+    enabled = true
 ) {
     const favorites = tv.favoriteItems();
     const parents = [...tv.home, ...favorites];
     const target = (item: Media) => seriesForEpisode(item, parents) ?? item;
     const detailItem = tv.selected ?? tv.route.item;
-    const items = !enabled
-        ? []
-        : tv.route.view === 'home' && !!tv.ready && !tv.busy
-          ? [
-                ...feature.history.map((p) => p.item),
-                ...recentChannels(tv.data),
-                ...homeRails(tv, favorites).reduce<Media[]>(
-                    (result, [, , values]) => result.concat(values),
-                    []
-                ),
-                ...(feature.item ? [feature.item] : []),
-            ]
-          : tv.route.view === 'detail' && detailItem && !!tv.ready && !tv.busy
-            ? [detailItem]
-            : [];
+    const items =
+        !enabled || !tv.ownsView()
+            ? []
+            : tv.route.view === 'home'
+              ? [
+                    ...feature.history.map((p) => p.item),
+                    ...recentChannels(tv.data),
+                    ...homeRails(tv, favorites).reduce<Media[]>(
+                        (result, [, , values]) => result.concat(values),
+                        []
+                    ),
+                    ...(feature.item ? [feature.item] : []),
+                ]
+              : tv.route.view === 'detail' && detailItem && !!tv.ready
+                ? [detailItem]
+                : [];
     const unique = new Map(
         items.map((item) => {
             const value = target(item);
@@ -51,13 +52,21 @@ function useHomeArtwork(
         })
     );
     const resolve = useCatalogueArtwork(tv, [...unique.values()], cache);
-    return (item: Media) =>
-        resolve(target(item)).poster ||
-        storedMediaPoster(
-            item,
-            tv.data.sources.find((s) => s.id === item.sourceId),
-            parents
-        );
+    return Object.assign(
+        (item: Media) =>
+            resolve.displayPoster(
+                target(item),
+                storedMediaPoster(
+                    item,
+                    tv.data.sources.find((s) => s.id === item.sourceId),
+                    parents
+                )
+            ),
+        {
+            failed: (item: Media, url: string) =>
+                resolve.failed(target(item), url),
+        }
+    );
 }
 
 export function useArtworkPresentation(tv: TvModel, feature: HomeFeature) {
@@ -88,7 +97,8 @@ export function useArtworkPresentation(tv: TvModel, feature: HomeFeature) {
                   poster:
                       metadata.item.metadata && metadata.item.poster
                           ? metadata.item.poster
-                          : homeArtwork(metadata.item) || metadata.item.poster,
+                          : (homeArtwork(metadata.item) ??
+                            metadata.item.poster),
               }
             : metadata.item;
     // Lookup-only artwork belongs to the presentation. Actions can persist

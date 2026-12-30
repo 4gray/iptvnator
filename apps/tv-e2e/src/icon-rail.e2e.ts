@@ -78,9 +78,9 @@ test('a pointer can click anywhere on an open rail row', async ({ page }) => {
     await page.mouse.move(58, y - 4);
     await page.mouse.move(60, y);
     await expect(page.locator(label('series'))).toHaveCSS('opacity', '1');
-    expect((await aside.boundingBox())?.width).toBe(176);
+    expect((await aside.boundingBox())?.width).toBe(156);
     const row = await series.boundingBox();
-    expect(row?.width).toBe(160);
+    expect(row?.width).toBe(140);
 
     // The cursor travels along the label and the far end of the row: the
     // rail stays open and the row keeps focus.
@@ -113,7 +113,7 @@ test('a pointer can click anywhere on an open rail row', async ({ page }) => {
     // belongs to the open rail too.
     await page.mouse.move(60, y);
     await expect(page.locator(label('series'))).toHaveCSS('opacity', '1');
-    expect((await aside.boundingBox())?.width).toBe(176);
+    expect((await aside.boundingBox())?.width).toBe(156);
     await page.mouse.move(text.x + 10, row.y + row.height + 4);
     await expect(page.locator(label('series'))).toHaveCSS('opacity', '1');
     await page.mouse.move(900, 900);

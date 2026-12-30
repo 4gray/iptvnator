@@ -245,8 +245,33 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
     });
     try {
         const search = page.getByLabel('Search this source');
+        const first = page.locator('.poster-card').first();
+        const previousTitle = await first.locator('strong').innerText();
+        const original = await first.elementHandle();
+        const initialBox = await first.boundingBox();
+        const beforeQuery = catalogue.length;
         await fillTvField(search, 'synthetic-held-query');
+        await expect(first.locator('strong')).toHaveText(previousTitle);
+        await expect(search).toHaveAttribute('aria-busy', 'true');
+        await expect(
+            page.getByText('Searching...', { exact: true })
+        ).toBeVisible();
+        expect(
+            await original!.evaluate(
+                (node) => node === document.querySelector('.poster-card')
+            )
+        ).toBe(true);
+        expect(await first.boundingBox()).toEqual(initialBox);
         await began;
+        await expect(first.locator('strong')).toHaveText(previousTitle);
+        await expect(search).toBeFocused();
+        expect(
+            catalogue
+                .slice(beforeQuery)
+                .filter(
+                    (u) => u.searchParams.get('q') === 'synthetic-held-query'
+                )
+        ).toHaveLength(1);
         await fillTvField(search, 'none-of-these-titles-exist');
         await expect(page.locator('.poster-card')).toHaveCount(0);
         await expect(
@@ -285,6 +310,49 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
     await nav(page, 'Movies');
     await expect(page.locator('.poster-card').first()).toBeVisible();
     expect(catalogue.length).toBe(beforeDetach);
+});
+
+test('a replaced retained card returns focus to search and progress clears the wrapped sort control', async ({
+    page,
+    request,
+}) => {
+    await connectServerCatalogue(page, request);
+    await page.setViewportSize({ width: 800, height: 720 });
+    await nav(page, 'Movies');
+    const first = page.locator('.poster-card').first();
+    await expect(first).toBeVisible();
+    const query = 'synthetic-no-match-retained-focus';
+    const search = page.getByLabel('Search this source');
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    await page.route('**/catalog?**', async (route) => {
+        if (new URL(route.request().url()).searchParams.get('q') === query)
+            await held;
+        await route.continue();
+    });
+    try {
+        const requested = page.waitForRequest(
+            (req) => new URL(req.url()).searchParams.get('q') === query
+        );
+        await fillTvField(search, query);
+        await requested;
+        const status = page.getByText('Searching...', { exact: true });
+        await expect(status).toBeVisible();
+        const message = await status.boundingBox();
+        const sort = await page
+            .getByRole('combobox', { name: 'Sort by' })
+            .boundingBox();
+        if (!message || !sort) throw new Error('Missing filter geometry');
+        expect.soft(message.y + message.height).toBeLessThanOrEqual(sort.y);
+        await first.focus();
+        await expect(first).toBeFocused();
+    } finally {
+        release();
+    }
+    await expect(page.locator('.poster-card')).toHaveCount(0);
+    await expect(search).toBeFocused();
 });
 
 test('linked TV categories keep remote focus, persist selection and filter the server before browsing', async ({

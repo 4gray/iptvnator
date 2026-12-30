@@ -18,6 +18,9 @@ export function catalogueArtworkEnabled(): boolean {
         return true;
     }
 }
+function enabled(signal: AbortSignal) {
+    return !signal.aborted && catalogueArtworkEnabled();
+}
 
 export function safeCataloguePoster(value: unknown, source: Source) {
     const poster = artwork(value);
@@ -62,6 +65,7 @@ type ArtworkRead = {
     budget: number;
     attempted: Set<string>;
     publish: PublishArtwork;
+    rejected: (item: Media) => string | undefined;
 };
 
 /** Read only matching IDs from the verified stored account. No title queries or whole TV lists. */
@@ -72,20 +76,20 @@ export async function catalogueArtwork(
     signal: AbortSignal,
     publish: PublishArtwork,
     allowExact = true,
-    attempted = new Set<string>()
+    attempted = new Set<string>(),
+    rejected: (item: Media) => string | undefined = () => undefined
 ) {
     if (
-        !catalogueArtworkEnabled() ||
-        signal.aborted ||
+        !enabled(signal) ||
         source.provider !== 'xtream' ||
         source.searchBrowsing !== 'server' ||
         !source.libraryId
     )
         return;
     const etag = await verifyCatalogueSource(library, source, signal);
-    if (!catalogueArtworkEnabled() || signal.aborted) return;
+    if (!enabled(signal)) return;
     const warmOnly = await library.supportsWarmArtwork(signal);
-    if (!catalogueArtworkEnabled() || signal.aborted) return;
+    if (!enabled(signal)) return;
     const read: ArtworkRead = {
         library,
         source,
@@ -96,14 +100,18 @@ export async function catalogueArtwork(
         budget: allowExact ? 4 : 0,
         attempted,
         publish,
+        rejected,
     };
-    for (const kind of ['movie', 'series', 'live'] as const) {
+    const kinds = [...new Set(items.map((item) => item.kind))].filter(
+        (kind): kind is ArtworkKind => kind !== 'episode'
+    );
+    for (const kind of kinds) {
         const targets = items.filter((item) =>
             artworkTarget(item, source, kind)
         );
         for (
             let i = 0;
-            i < targets.length && !signal.aborted && catalogueArtworkEnabled();
+            i < targets.length && enabled(signal);
             i += XTREAM_CATALOGUE_PAGE_SIZE
         )
             if (
@@ -129,15 +137,13 @@ function artworkTarget(item: Media, source: Source, kind: ArtworkKind) {
 
 async function current(read: ArtworkRead) {
     return (
-        catalogueArtworkEnabled() &&
-        !read.signal.aborted &&
+        enabled(read.signal) &&
         (await verifyCatalogueSource(
             read.library,
             read.source,
             read.signal
         )) === read.etag &&
-        !read.signal.aborted &&
-        catalogueArtworkEnabled()
+        enabled(read.signal)
     );
 }
 
@@ -147,7 +153,7 @@ async function fetchBatch(
     batch: Media[]
 ) {
     const { library, source, signal, etag, warmOnly, publish } = read;
-    if (!catalogueArtworkEnabled() || signal.aborted) return false;
+    if (!enabled(signal)) return false;
     const ids = [...new Set(batch.map((item) => item.providerId))];
     const result = await library.catalogue(
         source.libraryId!,
@@ -165,7 +171,7 @@ async function fetchBatch(
         etag,
         signal
     );
-    if (!catalogueArtworkEnabled() || signal.aborted) return false;
+    if (!enabled(signal)) return false;
     if (warmOnly && isUncached(result, etag))
         return coldBatch(read, kind, batch);
     if (
@@ -177,7 +183,21 @@ async function fetchBatch(
     )
         return false;
     const found = collectPosters(result.items, batch, kind, source);
-    if (!signal.aborted && catalogueArtworkEnabled()) publish(found, batch);
+    for (const item of batch) {
+        const poster = found.get(item.id);
+        if (poster && read.rejected(item) === poster) found.delete(item.id);
+    }
+    // Some warm provider lists contain the exact title but no usable cover.
+    // A bounded exact detail lookup can recover it without another full list.
+    const missing = batch.filter(
+        (item) => !found.has(item.id) && (warmOnly || !!read.rejected(item))
+    );
+    // Only settle a miss after recovery. Capability discovery can go offline
+    // before an exact lookup has even been attempted.
+    const settled = batch.filter((item) => !missing.includes(item));
+    if (settled.length && enabled(signal)) publish(found, settled);
+    if (missing.length && !(await recoverMissing(read, kind, missing)))
+        return false;
     return true;
 }
 
@@ -189,37 +209,82 @@ function exactCandidate(read: ArtworkRead, item: Media) {
     );
 }
 
-async function coldBatch(read: ArtworkRead, kind: ArtworkKind, batch: Media[]) {
-    if (!(await current(read))) return false;
-    const exactAvailable =
+async function recoverMissing(
+    read: ArtworkRead,
+    kind: ArtworkKind,
+    items: Media[],
+    sequential = false
+) {
+    if (!enabled(read.signal)) return false;
+    const available =
         kind !== 'live' &&
         read.allowExact &&
-        batch.some((item) => exactCandidate(read, item)) &&
-        (await read.library.catalogueAuthority(read.signal)).metadata;
-    if (read.budget && exactAvailable && !(await exactBatch(read, batch)))
+        items.some((item) => exactCandidate(read, item)) &&
+        (await read.library.supportsProviderMetadata(read.signal));
+    // Capability discovery can await a remote response. Do not initiate
+    // another request under a disabled or changed catalogue owner.
+    if (!(await current(read))) return false;
+    if (
+        available &&
+        read.budget &&
+        !(await exactBatch(read, items, sequential))
+    )
         return false;
-    // Cold/unknown remains retryable; no item absence is inferred.
-    if (!read.signal.aborted && catalogueArtworkEnabled())
-        read.publish(
-            new Map(),
-            batch,
-            exactAvailable && batch.some((item) => exactCandidate(read, item))
-        );
+    if (!enabled(read.signal)) return false;
+    read.publish(
+        new Map(),
+        items,
+        // A previous source can consume this pass before we probe this one.
+        kind !== 'live' &&
+            (!read.allowExact || available) &&
+            items.some((item) => exactCandidate(read, item))
+    );
     return true;
 }
 
-async function exactBatch(read: ArtworkRead, batch: Media[]) {
-    for (const item of batch) {
-        if (!read.budget || read.signal.aborted || !catalogueArtworkEnabled())
-            break;
-        if (!exactCandidate(read, item)) continue;
+async function coldBatch(read: ArtworkRead, kind: ArtworkKind, batch: Media[]) {
+    return (await current(read)) && recoverMissing(read, kind, batch, true);
+}
+
+async function exactBatch(
+    read: ArtworkRead,
+    batch: Media[],
+    sequential: boolean
+) {
+    const selected = batch
+        .filter((item) => exactCandidate(read, item))
+        .slice(0, read.budget);
+    const readOne = async (item: Media) => {
+        if (!enabled(read.signal)) return false;
         read.budget--;
         read.attempted.add(item.id);
-        const poster = await exactPoster(read, item);
+        const poster = await exactPoster(
+            read.library,
+            read.source,
+            item,
+            read.etag,
+            read.signal
+        );
         if (!(await current(read))) return false;
-        read.publish(poster ? new Map([[item.id, poster]]) : new Map(), [item]);
+        read.publish(
+            poster && read.rejected(item) !== poster
+                ? new Map([[item.id, poster]])
+                : new Map(),
+            [item]
+        );
+        return true;
+    };
+    // A cold inventory can change with each lookup. Stop immediately
+    // after an exact owner/revision refusal; warm missing siblings may
+    // run within the existing total four-request budget.
+    if (sequential) {
+        for (const item of selected) {
+            if (!(await current(read)) || !(await readOne(item))) return false;
+        }
+        return true;
     }
-    return true;
+    if (!(await current(read))) return false;
+    return (await Promise.all(selected.map(readOne))).every(Boolean);
 }
 
 function collectPosters(
@@ -262,14 +327,19 @@ function isUncached(value: unknown, etag: string): boolean {
     );
 }
 
-async function exactPoster(read: ArtworkRead, item: Media) {
-    const { library, source, etag, signal } = read;
+async function exactPoster(
+    library: ServerCatalogueLibrary,
+    source: Source,
+    item: Media,
+    etag: string,
+    signal: AbortSignal
+) {
     const abort = new AbortController();
     const cancel = () => abort.abort();
     signal.addEventListener('abort', cancel);
     const timer = setTimeout(cancel, 5000);
     try {
-        if (signal.aborted) return undefined;
+        if (!enabled(signal)) return undefined;
         const payload = (await library.providerMetadata(
             source.libraryId!,
             item.kind === 'series' ? 'get_series_info' : 'get_vod_info',
@@ -297,7 +367,7 @@ async function exactPoster(read: ArtworkRead, item: Media) {
             )
         )
             return undefined;
-        if (!abort.signal.aborted)
+        if (!abort.signal.aborted && enabled(signal))
             return safeCataloguePoster(
                 payload?.info?.movie_image ?? payload?.info?.cover,
                 source

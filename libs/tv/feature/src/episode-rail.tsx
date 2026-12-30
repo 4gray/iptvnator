@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { HorizontalRail } from '@iptvnator/tv/ui';
+import { HorizontalRail, tvDisplayTitle } from '@iptvnator/tv/ui';
 import { episodeCode, type Media } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 import { EpisodeCard } from './episode-card';
@@ -179,7 +179,7 @@ export function EpisodeRail({
             <div class="episode-focus">
                 <p>
                     <strong>
-                        {episodeCode(current)} · {current.title}
+                        {episodeCode(current)} · {tvDisplayTitle(current.title)}
                     </strong>
                     {current.description ? ' ' : null}
                     {current.description ? (
@@ -189,9 +189,9 @@ export function EpisodeRail({
                     ) : null}
                 </p>
                 <MoreActions
-                    title={`${episodeCode(current)} · ${current.title}`}
+                    title={`${episodeCode(current)} · ${tvDisplayTitle(current.title)}`}
                     focusKey="episode-options"
-                    label={`Episode options · ${episodeCode(current)} · ${current.title}`}
+                    label={`Episode options · ${episodeCode(current)} · ${tvDisplayTitle(current.title)}`}
                     text="⋯ Episode options"
                     className="episode-options"
                     onKeyDown={(event) => {

@@ -163,16 +163,20 @@ export function Favorites({
                     <Poster
                         item={{
                             ...item,
-                            poster:
-                                artwork(target(item)).poster ||
+                            poster: artwork.displayPoster(
+                                target(item),
                                 storedMediaPoster(
                                     item,
                                     tv.data.sources.find(
                                         (s) => s.id === item.sourceId
                                     ),
                                     parents
-                                ),
+                                )
+                            ),
                         }}
+                        onArtworkFailure={(url) =>
+                            artwork.failed(target(item), url)
+                        }
                         open={() => actions.open(item)}
                         sourceName={
                             tv.data.sources.find(

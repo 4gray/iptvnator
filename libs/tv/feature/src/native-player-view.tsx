@@ -1,7 +1,7 @@
 import { useLayoutEffect } from 'preact/hooks';
 import { PlayerTracks } from './player-tracks';
 import { PlayerLiveFormat } from './player-live-format';
-import { restoreFocus } from '@iptvnator/tv/ui';
+import { restoreFocus, tvDisplayTitle } from '@iptvnator/tv/ui';
 import type { RefObject } from 'preact';
 import type { VodSequence } from './use-vod-sequence';
 import { episodeCode, type Media, mediaTitle } from '@iptvnator/tv/util';
@@ -160,12 +160,10 @@ export function NativePlayerView({
                         previousChannel={previousChannel}
                     />
                     <div class="player-bottom">
-                        <PlayerEyebrow item={current} />
-                        <h1>{current && mediaTitle(current)}</h1>
-                        <p class="player-source-name">{sourceName}</p>
-                        {current?.kind === 'episode' ? (
-                            <p>{current.title}</p>
-                        ) : null}
+                        <PlayerTitle
+                            current={current}
+                            sourceName={sourceName}
+                        />
                         {element?.ended && current?.kind === 'episode' ? (
                             <p role="status">
                                 Episode finished.{' '}
@@ -306,6 +304,25 @@ export function NativePlayerView({
     );
 }
 
+function PlayerTitle({
+    current,
+    sourceName,
+}: {
+    current?: Media;
+    sourceName: string;
+}) {
+    return (
+        <>
+            <PlayerEyebrow item={current} />
+            <h1>{current && tvDisplayTitle(mediaTitle(current))}</h1>
+            <p class="player-source-name">{sourceName}</p>
+            {current?.kind === 'episode' ? (
+                <p>{tvDisplayTitle(current.title)}</p>
+            ) : null}
+        </>
+    );
+}
+
 function PlayerTop({
     tv,
     current,
@@ -332,7 +349,8 @@ function PlayerTop({
                             disabled={previousChannel.pending}
                             onClick={previousChannel.play}
                         >
-                            Previous channel · {tv.previousChannel.title}
+                            Previous channel ·{' '}
+                            {tvDisplayTitle(tv.previousChannel.title)}
                         </button>
                     ) : null}
                     <button

@@ -1,6 +1,11 @@
 import { useRef, useState } from 'preact/hooks';
 import { storedMediaPoster } from '@iptvnator/tv/data-access';
-import { ResumeCard, TvDialog, restoreFocus } from '@iptvnator/tv/ui';
+import {
+    ResumeCard,
+    TvDialog,
+    restoreFocus,
+    tvDisplayTitle,
+} from '@iptvnator/tv/ui';
 import {
     mediaTitle,
     watchLabel,
@@ -26,6 +31,7 @@ export function ViewingCard({
     actions,
     date,
     poster,
+    onArtworkFailure,
     historyOnly = false,
     serverHistory = false,
     focusKey = progress.item.id,
@@ -35,6 +41,7 @@ export function ViewingCard({
     actions: ViewingCardActions;
     date?: number;
     poster?: string;
+    onArtworkFailure?: (src: string) => void;
     historyOnly?: boolean;
     serverHistory?: boolean;
     focusKey?: string;
@@ -61,6 +68,7 @@ export function ViewingCard({
                 }
                 focusKey={focusKey}
                 sourceName={source?.name ?? 'Source unavailable'}
+                onArtworkFailure={onArtworkFailure}
                 poster={
                     poster ??
                     storedMediaPoster(item, source, [
@@ -77,7 +85,7 @@ export function ViewingCard({
             />
             {menu ? (
                 <TvDialog
-                    title={mediaTitle(item)}
+                    title={tvDisplayTitle(mediaTitle(item))}
                     close={close}
                     className="tv-card-menu"
                 >
@@ -195,8 +203,9 @@ function RemoveServerHistory({
     return (
         <TvDialog title="Remove from server history?" close={cancel}>
             <p>
-                Remove {mediaTitle(item)} from this profile's server history?
-                This TV's local history and viewing progress remain.
+                Remove {tvDisplayTitle(mediaTitle(item))} from this profile's
+                server history? This TV's local history and viewing progress
+                remain.
             </p>
             <div class="tv-card-options">
                 <button data-dialog-initial onClick={cancel}>

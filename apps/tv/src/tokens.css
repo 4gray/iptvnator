@@ -59,7 +59,8 @@
 
     /* Icon rail: at rest, and open over the page */
     --tv-rail: 64px;
-    --tv-rail-open: 176px;
+    --tv-rail-open: 156px;
+    --tv-rail-open-plate-inset: 6px;
     --tv-rail-inset: 8px;
     --tv-nav-inset: 8px;
     --tv-nav-icon: 32px;
@@ -90,7 +91,7 @@
         --tv-safe-x: 35px;
         --tv-safe-y: 28px;
         --tv-rail: 60px;
-        --tv-rail-open: 164px;
+        --tv-rail-open: 140px;
         --tv-rail-inset: 6px;
         --tv-nav-inset: 10px;
         --tv-nav-icon: 28px;
@@ -105,7 +106,7 @@
 @media (max-width: 900px) {
     :root {
         --tv-rail: 56px;
-        --tv-rail-open: 152px;
+        --tv-rail-open: 136px;
         --tv-rail-inset: 4px;
         --tv-nav-inset: 10px;
     }

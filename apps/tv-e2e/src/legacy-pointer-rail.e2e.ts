@@ -49,12 +49,12 @@ test('legacy pointer selection closes the focused rail and remote focus still op
     const row = await series.boundingBox();
     if (!row) throw new Error('No open Series row');
     await expect.poll(plateWidth).toBeCloseTo(row.width, 0);
-    await expect(aside).toHaveCSS('width', '176px');
+    await expect(aside).toHaveCSS('width', '156px');
     await expect
         .poll(() =>
             aside.evaluate((el) => getComputedStyle(el, '::before').width)
         )
-        .toBe('188px');
+        .toBe('164px');
     for (const item of await aside
         .locator('nav button:not([data-focus="nav:profile"]) .nav-label')
         .all()) {
@@ -103,5 +103,5 @@ test('legacy pointer selection closes the focused rail and remote focus still op
         .poll(() =>
             aside.evaluate((el) => getComputedStyle(el, '::before').width)
         )
-        .toBe('188px');
+        .toBe('164px');
 });

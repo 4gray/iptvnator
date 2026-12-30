@@ -1,6 +1,11 @@
 import { TvSearchField } from './tv-search-field';
 import { CategoryPicker } from './category-picker';
-import { ChannelLogo, Empty, VirtualCollection } from '@iptvnator/tv/ui';
+import {
+    ChannelLogo,
+    Empty,
+    VirtualCollection,
+    tvDisplayTitle,
+} from '@iptvnator/tv/ui';
 import type { Media } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 import { categoryKey, useLiveBrowse } from './use-live-browse';
@@ -113,7 +118,7 @@ function Channels({
                         </span>
                         <ChannelLogo src={item.poster} />
                         <span>
-                            <strong>{item.title}</strong>
+                            <strong>{tvDisplayTitle(item.title)}</strong>
                             <ChannelStatus
                                 tv={tv}
                                 item={item}

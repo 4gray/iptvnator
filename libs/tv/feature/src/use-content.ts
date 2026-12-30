@@ -17,6 +17,25 @@ import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
 import { useProgrammeGuide } from './use-programme-guide';
 const EMPTY_HOME: Media[] = [];
 
+// The viewer may have moved down to an old result while a search was pending.
+function restoreReplacedResultFocus() {
+    const focused = document.activeElement;
+    if (!focused?.closest('.virtual-collection, .channels')) return;
+    const input = document.querySelector<HTMLInputElement>(
+        '.tv-search-field input[aria-busy="true"]'
+    );
+    if (!input) return;
+    requestAnimationFrame(() => {
+        if (
+            !focused.isConnected &&
+            document.activeElement === document.body &&
+            input.isConnected &&
+            !input.closest('[hidden]')
+        )
+            input.focus({ preventScroll: true });
+    });
+}
+
 async function homeTitles(
     client: ProviderClient,
     signal: AbortSignal,
@@ -226,7 +245,10 @@ export function useContent(
         provider,
         selectionReady ? ready : 0,
         sourceId,
-        finishFocus,
+        () => {
+            if (!pendingFocus.current) restoreReplacedResultFocus();
+            finishFocus();
+        },
         route.kind === 'movie' || route.kind === 'series'
             ? sorts[route.kind]
             : 'provider',
