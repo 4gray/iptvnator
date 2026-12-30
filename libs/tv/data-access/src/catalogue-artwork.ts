@@ -188,12 +188,15 @@ async function fetchBatch(
         const poster = found.get(item.id);
         if (poster && read.rejected(item) === poster) found.delete(item.id);
     }
-    if (enabled(signal)) publish(found, batch);
     // Some warm provider lists contain the exact title but no usable cover.
     // A bounded exact detail lookup can recover it without another full list.
     const missing = batch.filter(
         (item) => !found.has(item.id) && (warmOnly || !!read.rejected(item))
     );
+    // Only settle a miss after recovery. Capability discovery can go offline
+    // before an exact lookup has even been attempted.
+    const settled = batch.filter((item) => !missing.includes(item));
+    if (settled.length && enabled(signal)) publish(found, settled);
     if (missing.length && !(await recoverMissing(read, kind, missing)))
         return false;
     return true;
@@ -232,7 +235,10 @@ async function recoverMissing(
     read.publish(
         new Map(),
         items,
-        available && items.some((item) => exactCandidate(read, item))
+        // A previous source can consume this pass before we probe this one.
+        kind !== 'live' &&
+            (!read.allowExact || available) &&
+            items.some((item) => exactCandidate(read, item))
     );
     return true;
 }
