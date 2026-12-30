@@ -1,4 +1,4 @@
-import type { VodSeriesSeasonVm } from './stalker-series.adapters';
+import type { VodSeriesSeasonVm } from '@iptvnator/portal/stalker/client';
 import {
     getVodSeasonLoadStates,
     isVodSeasonHydrationPending,

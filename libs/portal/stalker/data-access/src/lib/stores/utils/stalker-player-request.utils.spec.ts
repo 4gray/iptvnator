@@ -1,6 +1,6 @@
 import { PlaylistMeta, StalkerPortalActions } from '@iptvnator/shared/interfaces';
 import { StalkerSessionService } from '../../stalker-session.service';
-import { shouldResolveMovieFileId } from './stalker-playback-command.utils';
+import { shouldResolveMovieFileId } from '@iptvnator/portal/stalker/client';
 import {
     fetchStalkerExpireDate,
     fetchStalkerMovieFileId,

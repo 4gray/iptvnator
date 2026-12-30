@@ -1,5 +1,7 @@
-import type { VodSeriesSeasonVm } from './stalker-series.adapters';
-import { getVodSeriesSeasonKey } from './stalker-series.adapters';
+import {
+    type VodSeriesSeasonVm,
+    getVodSeriesSeasonKey,
+} from '@iptvnator/portal/stalker/client';
 
 /**
  * True for a lazy VOD season the portal has never answered for. A season
