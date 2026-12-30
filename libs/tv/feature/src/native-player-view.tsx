@@ -253,7 +253,7 @@ export function NativePlayerView({
                                 />
                             ) : null}
                             <PlayerTracks
-                                video={element}
+                                player={tv.player.current}
                                 itemId={current?.id}
                                 reveal={controls.reveal}
                             />

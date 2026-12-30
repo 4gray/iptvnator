@@ -11,6 +11,15 @@ const { transformSync: babelTransform } = require('@babel/core') as {
 const unicodePropertyRegex = require('@babel/plugin-transform-unicode-property-regex');
 const workspace = process.cwd();
 const buildInfo = tvBuildInfo(workspace);
+function localMpegTsEngine() {
+    // Chromium 53 has no globalThis. self exists in a window or worker.
+    return readFileSync(require.resolve('mpegts.js'), 'utf8')
+        .replace(
+            /if\("object"==typeof globalThis\)return globalThis;/g,
+            'if("object"==typeof self)return self;'
+        )
+        .replace(/\r?\n\/\/# sourceMappingURL=[^\r\n]+/, '');
+}
 const paths = JSON.parse(readFileSync('tsconfig.base.json', 'utf8'))
     .compilerOptions.paths as Record<string, string[]>;
 export default defineConfig({
@@ -25,24 +34,26 @@ export default defineConfig({
     plugins: [
         preact({ devToolsEnabled: false }),
         {
+            name: 'tv-dev-mpegts-engine',
+            configureServer(server) {
+                server.middlewares.use(
+                    '/engines/mpegts.js',
+                    (_request, response) => {
+                        response.setHeader('Content-Type', 'text/javascript');
+                        response.end(localMpegTsEngine());
+                    }
+                );
+            },
+        },
+        {
             name: 'tv-local-mpegts-engine',
             apply: 'build',
             closeBundle() {
                 const output = resolve(workspace, 'dist/apps/tv/engines');
                 mkdirSync(output, { recursive: true });
-                const source = readFileSync(
-                    require.resolve('mpegts.js'),
-                    'utf8'
-                );
-                // Replace only the pinned webpack browser global lookup.
-                // Chromium 53 has no globalThis; self exists in a window/worker.
-                const engine = source.replace(
-                    /if\("object"==typeof globalThis\)return globalThis;/g,
-                    'if("object"==typeof self)return self;'
-                );
                 writeFileSync(
                     resolve(output, 'mpegts.js'),
-                    engine.replace(/\r?\n\/\/# sourceMappingURL=[^\r\n]+/, '')
+                    localMpegTsEngine()
                 );
                 copyFileSync(
                     require.resolve('mpegts.js/LICENSE'),

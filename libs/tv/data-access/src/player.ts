@@ -61,6 +61,7 @@ export class NativePlayer extends NativePlayerTransport {
     protected stall = new NativeLiveStallWatch();
     protected vodStart = new NativeVodStart();
     private resumeAudio = new NativeResumeAudio();
+    private confirmedPlayIntent?: number;
 
     protected playIntent = 0;
     protected activePlayIntent?: number;
@@ -104,6 +105,7 @@ export class NativePlayer extends NativePlayerTransport {
                     return;
                 this.vodStart.end();
                 this.confirmed = true;
+                this.confirmedPlayIntent = this.activePlayIntent;
                 if (this.item.kind !== 'live')
                     this.resumeAudio.remember(this.video);
                 if (this.opened) {
@@ -260,10 +262,17 @@ export class NativePlayer extends NativePlayerTransport {
             (message, retry, p) => this.saveFailure(message, retry, p)
         );
     }
+    rememberAudioChoice() {
+        if (this.item && this.item.kind !== 'live')
+            this.resumeAudio.remember(this.video, true);
+    }
     private recoverResumeAudio() {
+        // Checkpoint confirmation survives a pause. Audio recovery must wait
+        // for the new playing event, even if a queued timeupdate arrives first.
         if (
-            this.confirmed &&
             this.ownsPlayback() &&
+            this.activePlayIntent !== undefined &&
+            this.confirmedPlayIntent === this.activePlayIntent &&
             this.item?.kind !== 'live' &&
             this.resumeAudio.settle(this.video, !!this.positionRestore.pending)
         )
@@ -288,6 +297,17 @@ export class NativePlayer extends NativePlayerTransport {
     resume() {
         // A running video need not emit a second playing event for MediaPlay.
         if (this.hasConfirmedPlayback) return;
+        if (
+            this.sourceSession.resumePending(
+                () => {
+                    void this.requestNativePlay(this.generation, true);
+                },
+                () => {
+                    this.activePlayIntent = this.playIntent;
+                }
+            )
+        )
+            return;
         if (this.item && this.item.kind !== 'live')
             this.resumeAudio.arm(this.video);
         if (this.positionRestore.pending?.failed)

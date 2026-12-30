@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
     CatalogSortPreferences,
     type CategoryProjections,
@@ -15,7 +15,10 @@ import { restoreFocus } from '@iptvnator/tv/ui';
 import type { Route } from './navigation';
 import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
 import { useProgrammeGuide } from './use-programme-guide';
-import { useMovieDescription } from './use-movie-description';
+import {
+    movieDescriptionOptimizationEnabled,
+    useMovieDescription,
+} from './use-movie-description';
 const EMPTY_HOME: Media[] = [];
 
 // The viewer may have moved down to an old result while a search was pending.
@@ -160,7 +163,7 @@ async function loadBrowse(
             detail.providerId !== route.item.providerId ||
             detail.kind !== route.item.kind
         )
-            throw Error('Mismatched series detail');
+            throw Error('Mismatched provider detail');
         setSelected(detail);
         if (detail.kind === 'series' && owns()) {
             const items = await client.episodes(detail, signal);
@@ -185,6 +188,21 @@ function restoreBrowseFocus(
     pendingFocus.current = '';
     pendingScroll.current = undefined;
 }
+// Detail owns credit focus until optional metadata has supplied its buttons.
+function waitForCredits(route: Route, target: string) {
+    return route.view === 'detail' && target.startsWith('person:');
+}
+
+function finishWithoutBrowse(route: Route, target: string) {
+    return (
+        route.view === 'favorites' ||
+        route.view === 'history' ||
+        (route.view === 'detail' &&
+            route.item?.kind === 'movie' &&
+            !waitForCredits(route, target))
+    );
+}
+
 function reportBrowseError(
     error: unknown,
     setError: (message: string, retryable?: boolean) => void
@@ -225,6 +243,9 @@ export function useContent(
     latest.current = { key, owner, client: provider.current };
     const [episodes, setEpisodes] = useState<Media[]>([]);
     const [busy, setBusy] = useState(false);
+    const [optimizeDescriptions] = useState(
+        movieDescriptionOptimizationEnabled
+    );
     const browse = useRef(new LatestRequest());
     const finishFocus = () =>
         restoreBrowseFocus(route, pendingFocus, pendingScroll);
@@ -250,15 +271,10 @@ export function useContent(
             (route.view === 'home' && !selectionReady) ||
             (route.view === 'detail' &&
                 (route.item?.sourceId !== sourceId ||
-                    route.item.kind === 'movie'))
+                    (optimizeDescriptions && route.item.kind === 'movie')))
         ) {
             setBusy(false);
-            if (
-                route.view === 'favorites' ||
-                route.view === 'history' ||
-                (route.view === 'detail' && route.item?.kind === 'movie')
-            )
-                finishFocus();
+            if (finishWithoutBrowse(route, pendingFocus.current)) finishFocus();
             return;
         }
         setBusy(true);
@@ -285,11 +301,7 @@ export function useContent(
                     .finally(() => {
                         if (owns()) {
                             setBusy(false);
-                            // Person controls are supplied by optional metadata after provider details.
-                            if (
-                                route.view !== 'detail' ||
-                                !pendingFocus.current.startsWith('person:')
-                            )
+                            if (!waitForCredits(route, pendingFocus.current))
                                 finishFocus();
                         }
                     });
@@ -317,7 +329,7 @@ export function useContent(
     const movie = useMovieDescription(
         route,
         provider,
-        ready,
+        optimizeDescriptions ? ready : 0,
         sourceId,
         setSelected,
         owner
@@ -343,6 +355,7 @@ export function useContent(
         episodes,
         ...guide,
         ...movie,
+        optimizeDescriptions,
         busy: busy || catalog.catalogBusy,
     };
 }

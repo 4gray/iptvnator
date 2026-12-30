@@ -182,6 +182,14 @@ state fields and renderer performance phase; cancellation and progress callbacks
 remain scoped to their owning session. Empty-catalog reuse and refill semantics
 are unchanged.
 
+Electron loads the category and content import module on the first full
+catalogue read. Capture the active profile, connection, verification epoch
+and cancellation signal before waiting for that module. Recheck ownership
+after asynchronous reads. Drop late IPC progress events when ownership ends.
+An independent read cannot publish after a parental lock change. Initial
+hydration may finish the import, but withholds earlier rows until the
+[deferred filtered reload](parental-lock.md#in-memory-catalogs).
+
 On a playlist bootstrap the route session starts that initialization ahead of
 the account check (`initializeContent(firstType, accountActive)`), so a saved
 catalog shows without waiting for the portal. The promise becomes the

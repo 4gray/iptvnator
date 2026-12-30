@@ -189,7 +189,10 @@ export function useCatalogueArtwork(
                                         posters.get(item.id),
                                         retrySoon
                                     );
-                                if (description)
+                                if (
+                                    description &&
+                                    tv.optimizeDescriptions !== false
+                                )
                                     rememberDescription(
                                         cache,
                                         description.item,

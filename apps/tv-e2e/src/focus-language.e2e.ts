@@ -83,7 +83,34 @@ test('rail arrows, disabled ones included, show only in pointer mode', async ({
     expect(new Set(await opacities())).toEqual(new Set(['0']));
     await page.mouse.move(600, 400);
     await page.mouse.move(640, 420);
-    expect(await opacities()).not.toContain('0');
+    // At the compact left edge, a disabled arrow would cover the first card.
+    const rail = page
+        .locator('main .horizontal-rail')
+        .filter({
+            has: page.locator('.rail-arrow-right'),
+        })
+        .first();
+    const left = rail.locator('.rail-arrow-left');
+    const right = rail.locator('.rail-arrow-right');
+    await expect(left).toBeDisabled();
+    await expect(left).toHaveCSS('opacity', '0');
+    await expect(left).toHaveCSS('pointer-events', 'none');
+    await expect(right).toHaveCSS('opacity', '1');
+    await rail.locator('[data-tv-horizontal]').evaluate((row) => {
+        row.scrollLeft = row.scrollWidth;
+    });
+    await expect(left).toBeEnabled();
+    await expect(left).toHaveCSS('opacity', '1');
+    await expect(right).toBeDisabled();
+    await expect(right).toHaveCSS('opacity', '0.4');
+    expect(await opacities()).toEqual(
+        await arrows.evaluateAll((items) =>
+            items.map((item) => {
+                if (item.matches('main .rail-arrow-left:disabled')) return '0';
+                return item.matches(':disabled') ? '0.4' : '1';
+            })
+        )
+    );
     await page.keyboard.press('ArrowDown');
     expect(new Set(await opacities())).toEqual(new Set(['0']));
 });
