@@ -231,20 +231,18 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
         reopenStalkerItemFromMiniPlayer(this.selectedItem);
         resumeStalkerVodFromMiniPlayer({
             item: this.vodDetailsItem,
-            positionLoaded: this.positionLoaded,
-            positionSeconds: this.selectedVodPlaybackPosition,
             play: (item, position) => this.onVodPlay(item, position),
         });
 
-        effect(() => {
-            const ownerKey = this.playbackOwnerKey();
-            if (ownerKey === this.currentPlaybackOwnerKey) return;
-            // A start the left movie still resolves no longer applies; a
-            // return to it must not find Play held by a hung request.
-            this.pendingStart.retire(this.currentPlaybackOwnerKey);
-            this.currentPlaybackOwnerKey = ownerKey;
-            this.closeInlinePlayer();
-        });
+        effect(() => this.syncPlaybackOwner());
+    }
+
+    private syncPlaybackOwner(): void {
+        const ownerKey = this.playbackOwnerKey();
+        if (ownerKey === this.currentPlaybackOwnerKey) return;
+        this.pendingStart.retire(this.currentPlaybackOwnerKey);
+        this.currentPlaybackOwnerKey = ownerKey;
+        this.closeInlinePlayer();
     }
 
     @HostListener('window:iptvnator-profile-switched')
@@ -255,6 +253,8 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
 
     onVodPlay(item: VodDetailsItem, positionSeconds?: number): void {
         if (item.type === 'stalker') {
+            // Returning from the mini player can precede the owner effect.
+            this.syncPlaybackOwner();
             void this.startStalkerVodPlayback(
                 item.cmd,
                 item.data.info?.name,

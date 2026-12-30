@@ -27,10 +27,13 @@ test.describe('@stalker mini player', () => {
         test.setTimeout(120_000);
         // One portal per worker slot: a reset must not reach a parallel test.
         const slot = testInfo.parallelIndex.toString(16).padStart(2, '0');
-        const MINI_PLAYER_MAC = `00:1A:79:AF:11:${slot.toUpperCase()}`;
-        await request.post(
-            `${MOCK_SERVER}/reset?macAddress=${encodeURIComponent(MINI_PLAYER_MAC)}`
-        );
+        const mac = `00:1A:79:AF:11:${slot.toUpperCase()}`;
+        const ministra = testInfo.tags.includes('@ministra');
+        if (!ministra) {
+            await request.post(
+                `${MOCK_SERVER}/reset?macAddress=${encodeURIComponent(mac)}`
+            );
+        }
         await configureMockProviderBackend(page);
         await interceptStalkerRequests(page);
         const mediaUrl = `${MOCK_SERVER}/stream/tv-video.webm`;
@@ -44,12 +47,39 @@ test.describe('@stalker mini player', () => {
                 },
             });
         });
+        // The stateless paged Ministra fixture supplies seasons, episodes
+        // and files. Only the catalog rows need non-numeric portal IDs.
+        if (ministra) {
+            await page.route('**/stalker?**', (route) => {
+                const params = new URL(route.request().url()).searchParams;
+                if (
+                    params.get('action') !== 'get_ordered_list' ||
+                    params.get('type') !== 'vod' ||
+                    params.has('movie_id')
+                )
+                    return route.fallback();
+                const data = [
+                    { id: '30:1', name: 'Coastal Signals', is_series: 1 },
+                    { id: 'show-a', name: 'Northern Lights', is_series: 1 },
+                    { id: 'film-a', name: 'Quiet Waters' },
+                ].map((row) => ({
+                    ...row,
+                    category_id: '2001',
+                    cmd: '/media/30.mpg',
+                }));
+                return route.fulfill({
+                    json: {
+                        payload: { js: { data, total_items: data.length } },
+                    },
+                });
+            });
+        }
         await selectWebPlayer(page, 'HTML5 video player');
         await expectMiniPlayerEnabled(page, true);
         await page.goto('/');
         await addStalkerPortal(page, {
             name: 'Mini player portal',
-            mac: MINI_PLAYER_MAC,
+            mac: ministra ? '00:1A:79:18:44:02' : mac,
         });
     });
 
@@ -73,8 +103,8 @@ test.describe('@stalker mini player', () => {
             expect(fresh).not.toBe(original);
         }
 
-        // A plain click on the picture leads back to the page.
-        await mini.click({ position: { x: 160, y: 90 } });
+        await mini.hover();
+        await mini.locator('[data-test-id="mini-player-expand"]').click();
         await page.waitForURL(detailUrl);
         await expect(page.locator(inlineVideo)).toBeVisible();
         // The page plays now, so the window is gone.
@@ -129,14 +159,7 @@ test.describe('@stalker mini player', () => {
         await leaveAndReturn(page);
     });
 
-    test('plays the episode again in Favorites, where the detail opens in place', async ({
-        page,
-    }) => {
-        await page.goto(page.url().replace(/\/vod.*$/, '/series'));
-        const categories = page.locator('.category-item');
-        await expect(categories.first()).toBeVisible({ timeout: 10_000 });
-        await categories.nth(1).click();
-        await page.locator('app-grid-list mat-card').first().click();
+    async function openInFavorites(page: Page) {
         // The category heading may still be present while the detail loads.
         const detail = page.locator('app-stalker-series-view');
         const detailTitle = detail.getByRole('heading', { level: 1 });
@@ -151,12 +174,74 @@ test.describe('@stalker mini player', () => {
             page.getByRole('button', { name: 'Remove from favorites' })
         ).toBeVisible({ timeout: 10_000 });
 
-        await page.goto(page.url().replace(/\/series.*$/, '/favorites'));
+        await page.goto(page.url().replace(/\/(series|vod).*$/, '/favorites'));
         await page
             .getByRole('main')
             .getByRole('button', { name: title, exact: true })
             .click();
         await expect(detailTitle).toHaveText(title);
+    }
+
+    test('@ministra returns to the selected season of a series with a composite ID', async ({
+        page,
+    }) => {
+        await page
+            .getByRole('button', { name: /^Coastal Signals( |$)/ })
+            .click();
+        await page.locator('.season-tabs__dropdown').click();
+        await page
+            .locator('.season-tabs__menu-item')
+            .filter({ hasText: 'Season 20' })
+            .click();
+        const episode = page.locator('.episode-item').nth(1);
+        await episode.locator('.episode-item__target').click();
+        await playFrom12(page);
+
+        await leaveAndReturn(page);
+
+        await expect(episode).toContainClass('episode-item--playing');
+        await expect(page.locator('.season-tabs__dropdown')).toContainText(
+            'Season 20'
+        );
+    });
+
+    test('@ministra returns to an episode from Favorites with a text series ID', async ({
+        page,
+    }) => {
+        await page
+            .getByRole('button', { name: /^Northern Lights( |$)/ })
+            .click();
+        await openInFavorites(page);
+        const episode = page.locator('.episode-item').nth(1);
+        await episode.locator('.episode-item__target').click();
+        await playFrom12(page);
+
+        await leaveAndReturn(page);
+
+        await expect(episode).toContainClass('episode-item--playing');
+    });
+
+    test('@ministra returns to a movie with a text ID', async ({ page }) => {
+        await page.getByRole('button', { name: /^Quiet Waters( |$)/ }).click();
+        await page.getByRole('button', { name: 'Play', exact: true }).click();
+        await playFrom12(page);
+
+        await leaveAndReturn(page);
+        await expect(page.locator(inlineVideo)).toHaveJSProperty(
+            'paused',
+            false
+        );
+    });
+
+    test('plays the episode again in Favorites, where the detail opens in place', async ({
+        page,
+    }) => {
+        await page.goto(page.url().replace(/\/vod.*$/, '/series'));
+        const categories = page.locator('.category-item');
+        await expect(categories.first()).toBeVisible({ timeout: 10_000 });
+        await categories.nth(1).click();
+        await page.locator('app-grid-list mat-card').first().click();
+        await openInFavorites(page);
         const episodes = page.locator('.episode-item');
         await episodes.nth(1).locator('.episode-item__target').click();
         await playFrom12(page);

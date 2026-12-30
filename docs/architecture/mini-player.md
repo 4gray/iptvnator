@@ -180,15 +180,14 @@ The window keeps playing until the page's player has a stream, so a page
 that cannot start the title leaves the user with the mini player rather than
 with nothing.
 
-A detail page starts its title through `resumeFromMiniPlayer(ready, start)`:
-when the user arrives from the window and `ready()` is true (title and
-stored position loaded), `start(playing)` runs once with the stream the
-window plays. The page uses its own play action, and the window flushes its
-position before navigating, so the page resumes from the second the window
-reached. Wired today: Xtream movie (`VodDetailsPlaybackService`, its primary
-Play / Continue) and Xtream series (`resumeEpisodeFromMiniPlayer`: the very
-episode the window plays, the series' Continue only as a fallback). Stalker
-is wired too, see below.
+A detail page calls `resumeFromMiniPlayer(ready, start)`. While a return is
+pending, `ready(playing)` checks that the page can play the window's title.
+Once the route matches, `start(playing, positionSeconds)` runs once for that
+return with the position captured on expand. The window also flushes its
+position before navigation. Xtream movies use the primary Play / Continue
+action in `VodDetailsPlaybackService`. Xtream series use
+`resumeEpisodeFromMiniPlayer` to start the playing episode, with the series'
+Continue action as a fallback.
 
 A Stalker detail has no URL of its own: the item lives in the store and the
 catalog drops it when its page is left. `StalkerCatalogDetailComponent`
@@ -197,11 +196,15 @@ therefore offers the item as extra return state
 `openStalkerItem`, the key every other hand-over into the catalog uses, so
 `createStalkerCatalogHandoff` opens the item again on arrival. Favorites and
 Recently viewed keep their open detail in their own history state already.
-The movie then starts through `resumeStalkerVodFromMiniPlayer` (catalog and
-collection detail), an episode through the series view's one-shot resume
-target (`injectStalkerSeriesResumeTarget`): the episode the window plays
-takes the path of the dashboard's "Resume episode", including the lazy
-season it may live in.
+Stalker and Ministra titles can have text or composite IDs. A return from
+the window uses its current position even when the title has no numeric
+progress row. For a movie, `resumeStalkerVodFromMiniPlayer` matches the
+playlist and full catalog ID, falling back to the numeric ID if the session
+has no catalog identity. For a series, `injectStalkerSeriesResumeTarget`
+carries the playlist and the episode's `activityIdentity`. The view matches
+the full series ID, loads the season by its provider key if needed, and
+selects the playing episode's season. A second click can retry a failed
+return. Dashboard resume still waits for the series' stored positions.
 
 ### A title closed in place
 
@@ -296,8 +299,10 @@ eagerly. The window and its player come from
   next episode by button and at the end; the `I` key; close; paused player;
   setting off, web engine selection, top-left resize, radio and format recovery.
 - `apps/web-e2e/src/mini-player-stalker.e2e.ts`: Stalker episode and movie
-  from the catalog, and an episode from Favorites, through hand-over and
-  back; Back that closes a series over its list; next episode.
+  from the catalog and an episode from Favorites through hand-over and back,
+  closing a series over its list and advancing to the next episode. Ministra
+  cases cover a lazy season with a composite series ID, a text series ID in
+  Favorites and a movie with a text ID.
 - `embedded-mpv-session-handover.spec.ts`,
   `embedded-mpv-session-controller.handover.spec.ts`: park, claim, hold.
 - `apps/electron-backend-e2e/src/mini-player-mpv.e2e.ts`: one frame-copy

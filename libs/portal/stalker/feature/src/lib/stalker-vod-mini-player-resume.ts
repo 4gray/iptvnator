@@ -3,30 +3,39 @@ import {
     resumeFromMiniPlayer,
     returnStateForMiniPlayer,
 } from '@iptvnator/ui/playback/mini-player';
+import { normalizeStalkerEntityId } from '@iptvnator/portal/stalker/data-access';
 import type { VodDetailsItem } from '@iptvnator/shared/interfaces';
 
 interface StalkerVodMiniPlayerResume {
     /** The movie the page shows; null for a series or while loading. */
     readonly item: () => VodDetailsItem | null;
-    /** The stored position of this movie is in hand. */
-    readonly positionLoaded: () => boolean;
-    readonly positionSeconds: () => number | null;
-    readonly play: (item: VodDetailsItem, positionSeconds?: number) => void;
+    readonly play: (item: VodDetailsItem, positionSeconds: number) => void;
 }
 
-/**
- * Back from the mini player on a Stalker movie: the page starts the movie
- * again from its saved second, like its own Continue does. A series detail
- * is handled by its series view. Call in an injection context.
- */
+/** An opaque movie id has no numeric position row to wait for. */
 export function resumeStalkerVodFromMiniPlayer(
     host: StalkerVodMiniPlayerResume
 ): void {
     resumeFromMiniPlayer(
-        () => host.item() !== null && host.positionLoaded(),
-        () => {
+        ({ contentInfo, catalogIdentity }) => {
             const item = host.item();
-            if (item) host.play(item, host.positionSeconds() ?? undefined);
+            if (
+                item?.type !== 'stalker' ||
+                contentInfo?.contentType !== 'vod' ||
+                item.playlistId !== contentInfo.playlistId
+            )
+                return false;
+            const id = normalizeStalkerEntityId(item.data.id);
+            if (!id) return false;
+            return catalogIdentity
+                ? catalogIdentity.type === 'vod' &&
+                      catalogIdentity.playlistId === item.playlistId &&
+                      normalizeStalkerEntityId(catalogIdentity.id) === id
+                : Number(id) === contentInfo.contentXtreamId;
+        },
+        (_, positionSeconds) => {
+            const item = host.item();
+            if (item) host.play(item, positionSeconds);
         }
     );
 }
@@ -34,15 +43,11 @@ export function resumeStalkerVodFromMiniPlayer(
 /** The same for the detail of Favorites and Recently viewed. */
 export function resumeStalkerCollectionVodFromMiniPlayer(host: {
     readonly vodDetailsItem: () => VodDetailsItem | null;
-    readonly selectedVodPlaybackPosition: () => number | null;
-    readonly playback: { readonly positionLoaded: () => boolean };
     onVodPlay(item: VodDetailsItem): void;
     onVodResume(event: { item: VodDetailsItem; positionSeconds: number }): void;
 }): void {
     resumeStalkerVodFromMiniPlayer({
         item: host.vodDetailsItem,
-        positionLoaded: host.playback.positionLoaded,
-        positionSeconds: host.selectedVodPlaybackPosition,
         play: (item, positionSeconds) =>
             positionSeconds
                 ? host.onVodResume({ item, positionSeconds })

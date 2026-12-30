@@ -332,7 +332,7 @@ describe('MiniPlayerService', () => {
         const ready = signal(false);
         TestBed.runInInjectionContext(() => resumeFromMiniPlayer(ready, start));
 
-        await service.expand();
+        await service.expand(95);
         expect(router.navigateByUrl).toHaveBeenCalledWith(moviePage, {
             state: undefined,
         });
@@ -347,7 +347,8 @@ describe('MiniPlayerService', () => {
         expect(start).toHaveBeenCalledTimes(1);
         // The page gets the stream the window plays, to pick that episode.
         expect(start).toHaveBeenCalledWith(
-            expect.objectContaining({ title: 'Film', startTime: 73 })
+            expect.objectContaining({ title: 'Film', startTime: 73 }),
+            95
         );
         expect(service.resumePending()).toBe(false);
 

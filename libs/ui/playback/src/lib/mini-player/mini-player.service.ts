@@ -528,23 +528,23 @@ function currentHistoryState(): unknown {
 }
 
 /**
- * For the page of a movie or a series, in its injection context: when the
- * user comes back from the mini player, `start` runs once `ready` says the
- * page can play (its title and saved position are loaded). `start` gets the
- * stream the window is playing, so a series page can pick that very episode;
- * it then uses the page's own play action, which resumes from the saved
- * second.
+ * A movie or series page can wait for the matching title before taking the
+ * return. Pass the second reached in the window separately from the original
+ * startTime, since a saved position may lag behind or have no numeric key.
  */
 export function resumeFromMiniPlayer(
-    ready: () => boolean,
-    start: (playing: ResolvedPortalPlayback | null) => void
+    ready: (playing: ResolvedPortalPlayback) => boolean,
+    start: (playing: ResolvedPortalPlayback, positionSeconds: number) => void
 ): void {
     const service = inject(MiniPlayerService);
     effect(() => {
-        if (!service.resumePending() || !ready()) return;
+        if (!service.resumePending()) return;
+        const session = service.session();
+        if (!session || !ready(session.playback)) return;
+        const { playback, position } = session;
+        const reached = service.returnPosition(playback.streamUrl);
         untracked(() => {
-            if (service.consumeResume())
-                start(service.session()?.playback ?? null);
+            if (service.consumeResume()) start(playback, reached ?? position);
         });
     });
 }

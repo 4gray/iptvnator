@@ -558,7 +558,7 @@
             "Async method 'startPlayback'": [26]
         },
         "max-lines-per-function": {
-            "Constructor": [223]
+            "Constructor": [219]
         }
     },
     "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.test-harness.ts": {
