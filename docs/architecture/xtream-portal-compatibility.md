@@ -46,8 +46,12 @@ Ownership follows the workspace boundaries:
 
 - routed screens and screen-session orchestration:
   `libs/portal/xtream/feature`
-- Xtream API, cache, Signal Store, and data sources:
-  `libs/portal/xtream/data-access`
+- `libs/portal/xtream/client` owns the framework-free TV wire client, EPG
+  normalization and VOD playback source resolution. The Angular API uses
+  `@iptvnator/portal/xtream/client/epg` to load the EPG normalizer on demand
+  and `@iptvnator/portal/xtream/client/vod` for playback helpers.
+- `libs/portal/xtream/data-access` owns the Angular API, cache, Signal Store
+  and data sources.
 - provider-neutral collection services and reusable multi-source
   discovery/resolution: `libs/portal/shared/data-access`
 - reusable presentation: `libs/portal/shared/ui`

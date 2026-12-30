@@ -196,8 +196,34 @@ function CategoryChoices({
     paging: ReturnType<typeof useCategoryPaging>;
 }) {
     const { page, setPage, list, changePage } = paging;
+    const choices = useRef<HTMLDivElement>(null);
+    const focused = useRef('');
+    // Reconnecting can replace the rows. Restore the exact key after the
+    // inventory and selection settle, unless focus has already moved.
+    useLayoutEffect(() => {
+        if (
+            disabled ||
+            !focused.current ||
+            document.activeElement !== document.body
+        )
+            return;
+        const buttons = choices.current!.querySelectorAll<HTMLButtonElement>(
+            'button:not(:disabled)'
+        );
+        Array.from(buttons)
+            .find((button) => button.dataset.focus === focused.current)
+            ?.focus({ preventScroll: true });
+    }, [disabled]);
     return (
-        <div id="category-editor-choices" class="category-editor-choices">
+        <div
+            ref={choices}
+            id="category-editor-choices"
+            class="category-editor-choices"
+            onFocusCapture={(event) => {
+                focused.current =
+                    (event.target as HTMLElement).dataset.focus ?? '';
+            }}
+        >
             {browseKind !== undefined && inventory.loaded && (
                 <p role="status">
                     {selectedCount}/{inventory.rows.length} categories selected

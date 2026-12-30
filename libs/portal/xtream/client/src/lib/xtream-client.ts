@@ -3,8 +3,8 @@ import {
     resolveXtreamPortalStatus,
     resolveXtreamServerTimezone,
 } from '@iptvnator/shared/interfaces';
-import { XtreamEpgNormalizer } from './lib/xtream-epg-normalizer';
-export { resolveXtreamVodPlaybackSource } from './lib/services/xtream-vod-playback-source';
+import { XtreamEpgNormalizer } from './xtream-epg-normalizer';
+
 export interface XtreamConnection {
     url: string;
     username?: string;
@@ -132,5 +132,3 @@ export class XtreamClient extends XtreamEpgNormalizer {
         );
     }
 }
-
-export { xtreamCatalogTimestamp } from '@iptvnator/shared/interfaces/xtream-catalog-timestamp';

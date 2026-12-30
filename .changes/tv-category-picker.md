@@ -3,4 +3,4 @@ type: feature
 area: tv
 ---
 
-Open the shared or active-profile category editor directly from the catalogue picker and Live TV categories; refresh exact selection before explicit changes and keep unavailable inventories read-only.
+Choose which categories to show for the household or the active profile directly from the catalogue or Live TV. Changes take effect when you select Save.
