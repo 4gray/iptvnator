@@ -334,7 +334,8 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly visiblePlaybackDiagnostic =
         this.recovery.visiblePlaybackDiagnostic;
     readonly androidExternal = new AndroidTvExternalPlayback(
-        this.resolvedPlayback
+        this.resolvedPlayback,
+        this
     );
     readonly recommendations = this.recovery.recommendations;
     readonly effectiveStartTime = computed(() =>
@@ -378,7 +379,7 @@ export class WebPlayerViewComponent implements OnDestroy {
     );
 
     private readonly companion = viewChild<SecondStreamComponent>('companion');
-    private readonly playbackEvents = new WebPlayerPlaybackEvents({
+    readonly playbackEvents = new WebPlayerPlaybackEvents({
         recovery: this.recovery,
         recoverySession: this.recoverySession,
         activity: this.activity,

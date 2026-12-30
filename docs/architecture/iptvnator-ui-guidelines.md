@@ -58,6 +58,9 @@ the subsystem's document.
 - A kit component that Material lacks is built on CDK primitives (overlay,
   a11y key managers), as the playlist switcher popover is.
 - A plain action button may become a native `<button>` with the kit mixins.
+- An action is a button in one of the kit roles, also when it only opens
+  another form. Text in the accent colour that underlines on hover is a link
+  and leads to a page or a website. The snack-bar action is the exception.
 - No wholesale replacement of Material. Re-evaluate Angular's headless
   `@angular/aria` (developer preview as of v21; not installed) for menu,
   listbox and combobox once it is stable.
@@ -386,6 +389,17 @@ hint is a trailing `kbd.app-menu-item__kbd`. The panel renders in the overlay
 container, outside every component view, so a component neither copies the
 mixin nor styles its own panel; a section caption inside a menu uses the
 kit's 11px uppercase label, as the catalog refine menu does.
+
+A menu that belongs to one filter or sort button may name itself and point at
+that button: `class="app-menu--anchored"` on the `mat-menu` adds the pointer,
+and an `app-menu__title` inside a labelled `role="group"` is its caption. In
+such a menu `menuitemcheckbox` rows keep a plain background; the checkbox
+carries the state. Its rows sit in an `app-menu__list`, the only part that
+scrolls; an `app-menu__header` around the caption may hold one
+`app-menu__action` for the whole list, such as Select all. The Library page is
+the reference. A menu of a rail button adds `app-menu--beside` with
+`overlapTrigger` and `yPosition="above"`: it opens to the side of the button
+and the pointer sits on that side (the profile switcher).
 
 A `mat-menu` that picks one value, such as a sort order, a rating threshold,
 a season or a guide scope, uses `appMenuItemRadio` and
@@ -1893,13 +1907,50 @@ keys (horizontal order follows RTL), and supports Home/End. External changes,
 including settings Discard, update that tab stop. Keep labels on the group
 and let the directives own radio roles, checked state and tab indices.
 
-The Add playlist method picker uses compact icon-and-label radio buttons:
-three columns on desktop and two below 600px, with at least 44px targets.
-Below 360px, omit the decorative icons to give translated names more room.
-Only the selected method's explanation appears below the group and describes
-that radio option. Keep every method visible without an expand/collapse step;
-the input form owns the dialog's space. Per-method drafts survive switching
-within the open dialog; closing it clears them, including credentials and files.
+The add-source dialog opens on one paste field (`app-auto-import`), not on a
+choice of method. Whatever the user pastes (a playlist link, a provider's
+whole message, playlist text) is recognized locally and shown as a card with
+the source type, the values found (a password only as dots) and a name that
+can be edited in place. Nothing is sent while the user types or pastes.
+
+- **Add source** runs the check the source's own form would run (the Xtream
+  connection test, Stalker portal discovery, the playlist download) and
+  closes the dialog when it passes. A refusal stays on the card as a
+  `role="alert"` line, with "Edit details" (the form, prefilled) and, for an
+  Xtream account only, "Add anyway". The quick path never falls back from
+  HTTPS to HTTP on its own; that choice lives in the Xtream form.
+- **One source in several forms** is a radio group of cards
+  (`appRadioGroup`); the picked card is filled, the others are dimmed, and
+  only the picked one is added. An Xtream playlist link is one source the
+  detector offers twice (the account and the plain playlist), so its note
+  reads "This link can be added in two ways" and carries no confidence badge.
+- **A list of sources** (`app-source-list`) is a checklist below the field.
+  A row holds a checkbox, the source type, the name it will be stored under
+  and the account or address; a password never shows. The main button is
+  "Check N sources", the secondary one "Add without checking". The verdict
+  stands at the end of the row in the status colour and always in words, and
+  under the name in a narrow dialog. Rows that did not pass lose their tick,
+  "Add N sources" takes the rest, and the dialog stays open on the result:
+  what was added, what was not and why, "Copy these lines", "Add more",
+  "Done". Sources the user already has are dimmed rows without a checkbox.
+  No source is opened. The footer (`app-source-list-actions`) hands the focus
+  to the button that replaces the pressed one. Rules of the check itself are in
+  the [M3U module](m3u-playlist-module.md#adding-a-list-of-sources).
+- **Other ways in** sit under the field as small secondary buttons with
+  icons (`.apd-way`), the ones the welcome screen offers the three types
+  with: "Choose or drop a playlist file" and "Fill in by hand". A file
+  dropped anywhere on the paste view goes to the file form; a `.txt` file is
+  read into the field like a paste.
+- **The manual view** has a back link to the paste field ("Paste a link or
+  message instead", the paste is kept) and the three source types as one
+  segmented row of radios (`.apd-kinds`): M3U playlist, Xtream account,
+  Stalker portal. The M3U form offers its other two ways (link, file, text)
+  as ghost buttons (`.apd-action`), never a second row of tiles. Per-form drafts survive switching
+  within the open dialog; closing it clears them, including credentials and
+  files. No form has a Clear button: emptying a field is enough.
+- Entry points that already know the type (the welcome cards, a file opened
+  by the OS) open the matching form directly. `add-source-forms.e2e.ts` and
+  `source-form-polish.e2e.ts` in `web-e2e` cover both views.
 
 The add-source forms (M3U URL, Xtream, Stalker) and the edit dialog share one
 vocabulary, so a field reads the same wherever it appears:
@@ -2161,11 +2212,11 @@ the heading, one description and the host's content.
   type; the page has no other heading, so the screen's is the `<h1>`.
 - The paste field (`app-welcome-paste`) takes a playlist link or the whole
   message a provider sent. It names the source it recognizes as the user
-  types (the add-source dialog's auto-detect, run locally), and its accent
-  action reads "Continue": the add-source dialog opens on that source's
-  form, prefilled, for the user to check and add. Several sources, or
-  none, open auto-detect with the paste in place. Empty, the action is the
-  old "Add source" and opens the dialog on its first method.
+  types (the add-source dialog's detection, run locally), and its accent
+  action reads "Continue": the add-source dialog opens on its paste view
+  with the text in place and the recognized source as a card, for the user
+  to check and add. Empty, the action is the old "Add source" and opens the
+  dialog on its empty paste field.
 - A projected card marked `data-standby-wire` gets a dotted signal wire to
   the plug of the drawing; the wire of the hovered or focused card lights
   up. Wires are measured from the layout and redrawn on resize, and are not

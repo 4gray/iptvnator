@@ -72,6 +72,7 @@ class MockWorkspaceShellHeaderComponent {
     readonly isDownloadsView = input(false);
     readonly activeDownloadsCount = input(0);
     readonly isSettingsRoute = input(false);
+    readonly isLibraryRoute = input(false);
     readonly showContextDrawerToggle = input(false);
     readonly isContextDrawerOpen = input(false);
     readonly isFavoriteFolderDrawer = input(false);
@@ -172,6 +173,7 @@ class MockWorkspaceShellFacade {
     readonly currentSection = signal<string | null>(null);
     readonly railProviderClass = signal('rail-context-region');
     readonly isSettingsRoute = signal(false);
+    readonly isLibraryRoute = signal(false);
     readonly playlistTitle = signal('Playlist A');
     readonly playlistSubtitle = signal('Subtitle');
     readonly canOpenPlaylistInfo = signal(true);

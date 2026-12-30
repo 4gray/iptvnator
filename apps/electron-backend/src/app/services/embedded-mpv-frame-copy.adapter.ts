@@ -17,6 +17,7 @@ import {
     buildLoadPlaybackCommand,
     createInitialSnapshot,
     encodeProtocolValue,
+    liveHlsAudioOptions,
 } from './embedded-mpv-frame-copy-protocol';
 import { resolveFrameCopyHelperSpawn } from './embedded-mpv-frame-copy-spawn';
 import { EmbeddedMpvSessionGoneError } from './embedded-mpv-session-errors';
@@ -59,6 +60,7 @@ export interface EmbeddedMpvFrameCopyAdapterOptions {
 
 interface FrameCopyRuntimeSession {
     id: string;
+    readonly liveHlsOptions: readonly string[];
     acknowledgements: EmbeddedMpvCommandAck;
     child: ChildProcessWithoutNullStreams;
     snapshot: NativeEmbeddedMpvSessionSnapshot;
@@ -128,6 +130,7 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
         );
         const session: FrameCopyRuntimeSession = {
             id: sessionId,
+            liveHlsOptions: liveHlsAudioOptions(process.platform, extraOptions),
             acknowledgements: new EmbeddedMpvCommandAck(),
             child,
             snapshot: createInitialSnapshot(),
@@ -208,7 +211,10 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
             delete snapshot.errorOrigin;
             session.snapshot = snapshot;
         }
-        this.send(sessionId, buildLoadPlaybackCommand(playback));
+        this.send(
+            sessionId,
+            buildLoadPlaybackCommand(playback, session?.liveHlsOptions)
+        );
     }
 
     setBounds(sessionId: string, bounds: EmbeddedMpvBounds): void {

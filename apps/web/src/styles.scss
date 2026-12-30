@@ -321,6 +321,17 @@ body.dark-theme {
     @include controls.menu-panel;
 }
 
+.cdk-overlay-pane:has(> .app-menu--anchored) {
+    @include controls.menu-pointer;
+}
+
+// On phones the rail is a top bar, and its menus drop below it instead.
+@include bp.width-above(phone) {
+    .cdk-overlay-pane:has(> .app-menu--anchored.app-menu--beside) {
+        @include controls.menu-pointer-beside;
+    }
+}
+
 // UI-kit toast for every snack-bar: the floating panel's surface, hairline
 // and shadow on a 10px panel, 13px text, the action in the accent colour
 // without a ripple. Toasts open only through `NotificationService`

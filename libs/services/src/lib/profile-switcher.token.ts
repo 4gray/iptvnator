@@ -9,6 +9,8 @@ export interface ProfileSwitcherEntry {
     readonly colour: string;
     /** Black or white, readable on `colour`. */
     readonly textColour: string;
+    /** The server's kids flag; the menu names it on the active profile. */
+    readonly kids: boolean;
 }
 
 /**

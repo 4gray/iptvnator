@@ -56,7 +56,7 @@ async function editGroups(page: Page, testInfo: TestInfo) {
     await openSources(page);
     await page.locator('[data-test-id="header-add-source"]').click();
     const upload = page.locator('mat-dialog-container');
-    await upload.getByRole('radio', { name: /file/i }).click();
+    await upload.locator('[data-test-id="add-source-file"]').click();
     const groups = ['Group A', 'Group B', 'Group C'];
     const entries = groups.map(
         (group, i) =>
