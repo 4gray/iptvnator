@@ -27,6 +27,7 @@ function entryOf(
         glyph: profile.emoji || appearance.profileInitial(profile.name),
         colour: profile.colour,
         textColour: appearance.readableTextColour(profile.colour),
+        kids: profile.kids,
     };
 }
 

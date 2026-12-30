@@ -225,8 +225,12 @@ ownership. Every project with a `test` target must be classified in a tier;
 project is missing from the policy, a listed project no longer exists, or a
 Tier A entry has no test target. CI runs Tier A with coverage (uploaded to
 Codecov) and each Tier B/C project's `validationCommand` (falling back to
-`nx test`) without coverage; projects with an `e2e` target are skipped there
-because the E2E workflow already runs them on every PR that touches app code.
+`nx test`) without coverage. Playwright projects run separately. The PR
+workflow covers web and Electron. Run `pnpm nx e2e tv-e2e` locally for
+affected TV changes. Tier B runs `tv:verify-build` and `pnpm nx test tv`,
+which includes the shared TV library tests through its dependency.
+The task graph checks also verify that `packaging:test` lists every local
+packaging suite.
 Consecutive plain `pnpm nx test <project>` commands in Tier B/C share one
 `nx run-many` invocation with two slots. Custom commands run in policy order
 and separate the batches. An explicit missing target still fails on its own.
@@ -515,6 +519,21 @@ After an E2E run, generate the semantic summary with:
 ```bash
 pnpm run coverage:e2e:summary
 ```
+
+The default summary combines Web and Electron. Each missing default report
+triggers a scan of that project's spec titles. The summary lists both sources
+when only one project has results. Use `--project=tv-e2e` for the TV suite.
+An explicit `--input` requires `--project` so one report cannot count toward
+multiple projects.
+
+A critical journey is `missing` if no test matches and `detected` when only
+source tags match. The source scan labels individual tests `not-run` in JSON.
+A journey with report matches but only skips, interruptions or unknown results
+is also `not-run`. At least one pass makes it `covered`, including a successful
+retry, which remains `flaky` in the status counts and JSON. An unrecovered
+failure or timeout in any matching spec or browser takes precedence and makes
+the journey `failing`. This includes an unexpected pass of a test marked with
+`test.fail`. An expected failure alone is reported as `expected-failure`.
 
 The `electron-backend-e2e:e2e` target owns its `electron-backend:build-e2e`
 dependency, including renderer and remote-control assets. In CI, a single
