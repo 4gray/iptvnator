@@ -12,6 +12,7 @@ import {
 } from './database.worker-connection';
 import type {
     CategorySearchPolicy,
+    XtreamCategory,
     GlobalSearchPaginationOptions,
     ContentMetadataPatch,
 } from '@iptvnator/shared/interfaces';
@@ -19,6 +20,7 @@ import {
     DB_OPERATION_NAMES,
     DB_OPERATION_PHASES,
 } from './database-worker.types';
+import { recoverRawCategoryIds } from '../database/operations/xtream-raw-category-evidence';
 import {
     getAllCategories,
     getCategories,
@@ -136,6 +138,19 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
             type: 'live' | 'movies' | 'series';
         };
         return getAllCategories(db, payload.playlistId, payload.type);
+    },
+    DB_RECOVER_XTREAM_CATEGORY_IDS: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            type: 'live' | 'movies' | 'series';
+            categories: XtreamCategory[];
+        };
+        return recoverRawCategoryIds(
+            db,
+            payload.playlistId,
+            payload.categories,
+            payload.type
+        );
     },
     DB_UPDATE_CATEGORY_VISIBILITY: ({ db, message }) => {
         const payload = message.payload as {

@@ -18,6 +18,8 @@ import type {
     LibrarySettings,
 } from '@iptvnator/tv/util';
 
+import { useSelectionRefresh } from './use-category-selection-refresh';
+
 type Section = CategorySelectionSnapshot['address']['section'];
 type Snapshots = Partial<Record<Section, CategorySelectionSnapshot>>;
 type State = {
@@ -72,7 +74,8 @@ export function useCategorySelection(
     scope: PersonalScope,
     connectionKey: string,
     owns: () => boolean,
-    playing: boolean
+    playing: boolean,
+    browseView = ''
 ) {
     const linked = !!source?.libraryId && !!library;
     const key = useSelectionKey(source, library, scope, connectionKey);
@@ -125,7 +128,8 @@ export function useCategorySelection(
         key,
         linked,
         () => !current.current.playing && !saveRequest.current,
-        reload
+        reload,
+        browseView
     );
     useEffect(() => {
         setSaving(false);
@@ -261,17 +265,31 @@ async function readSelections(
         ? undefined
         : await server.verifySource(source, signal);
     const snapshots: Snapshots = {};
-    try {
-        for (const section of sections(source))
-            snapshots[section] = await server.selection(
-                source,
-                section,
-                scope,
-                signal
-            );
-    } catch (error) {
-        // A partial refresh that has already observed a new revision may not
-        // reuse the previous snapshot after a later transport interruption.
+    // At most three independent section requests. Check all settled witnesses
+    // even if a transient failure races a changed or refused sibling.
+    const results = await Promise.all(
+        sections(source).map(async (section) => {
+            try {
+                return {
+                    section,
+                    snapshot: await server.selection(
+                        source,
+                        section,
+                        scope,
+                        signal
+                    ),
+                } as const;
+            } catch (error) {
+                return { error } as const;
+            }
+        })
+    );
+    const failures: unknown[] = [];
+    for (const result of results) {
+        if ('error' in result) failures.push(result.error);
+        else snapshots[result.section] = result.snapshot;
+    }
+    if (failures.length) {
         if (
             known &&
             Object.entries(snapshots).some(
@@ -281,10 +299,11 @@ async function readSelections(
                         categorySelectionFenceKey(next)
             )
         )
-            throw new Error('Category selections changed during refresh.', {
-                cause: error,
-            });
-        throw error;
+            throw new Error('Category selections changed during refresh.');
+        // Any non-transient failure blocks rather than falling back to stale.
+        for (const error of failures)
+            if (!isTransientLibraryError(error)) throw error;
+        throw failures[0];
     }
     const incarnations = new Set(
         Object.values(snapshots).map((s) => s.address.sourceIncarnation)
@@ -328,32 +347,6 @@ function blockedState(old: State, source: Source, error: unknown): State {
         status: 'blocked',
         error: 'Could not refresh category selections. Retry in Settings.',
     };
-}
-
-function useSelectionRefresh(
-    key: string,
-    linked: boolean,
-    allowed: () => boolean,
-    reload: () => void
-) {
-    const callbacks = useRef({ allowed, reload });
-    callbacks.current = { allowed, reload };
-    useEffect(() => {
-        if (!linked) return;
-        const refresh = () => {
-            if (
-                callbacks.current.allowed() &&
-                document.visibilityState !== 'hidden'
-            )
-                callbacks.current.reload();
-        };
-        const timer = setInterval(refresh, 60_000);
-        document.addEventListener('visibilitychange', refresh);
-        return () => {
-            clearInterval(timer);
-            document.removeEventListener('visibilitychange', refresh);
-        };
-    }, [key, linked]);
 }
 
 function stateForKey(state: State, key: string): State {

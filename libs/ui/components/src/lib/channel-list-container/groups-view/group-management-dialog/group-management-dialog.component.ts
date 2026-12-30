@@ -12,7 +12,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { ParentalLockService } from '@iptvnator/services';
 import {
     categorySelectionChanges,
-    categorySelectionInitialized,
+    categorySelectionUsesServer,
     categorySelectionClientFor,
 } from '@iptvnator/services/category-selection';
 import {
@@ -87,7 +87,7 @@ export class GroupManagementDialogComponent {
             : 'XTREAM.CATEGORY_MANAGEMENT.PROFILE_SELECTION'
         : 'DIALOGS.GROUPS';
     private readonly effective =
-        this.data.snapshot && categorySelectionInitialized(this.data.snapshot)
+        this.data.snapshot && categorySelectionUsesServer(this.data.snapshot)
             ? compileCategorySelection(this.data.snapshot)
             : undefined;
     private readonly ungrouped =

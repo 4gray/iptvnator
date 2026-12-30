@@ -211,6 +211,12 @@ test('starts locally, reconnects through the hosted library, and stops on reques
         const qr = page.getByTestId('hosted-device-pair-qr');
         await expect(qr).toHaveCount(0);
 
+        await expect(page.getByTestId('hosted-library-separate')).toBeVisible();
+        await page.locator('[data-setting-id="source-server"]').screenshot({
+            animations: 'disabled',
+            path: test.info().outputPath('hosted-libraries.png'),
+        });
+
         const readInstance = async () => {
             const response = await fetch(origin + '/api/v1/instance');
             if (!response.ok) throw new Error('Hosted instance unavailable');
@@ -250,6 +256,9 @@ test('starts locally, reconnects through the hosted library, and stops on reques
         );
         await expect(page.getByTestId('source-server-state')).toContainText(
             'Connected'
+        );
+        await expect(page.getByTestId('hosted-library-separate')).toHaveCount(
+            0
         );
         expect((await readInstance())['instanceId']).toBe(
             identity.instanceId

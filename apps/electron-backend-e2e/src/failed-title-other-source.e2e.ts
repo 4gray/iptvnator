@@ -83,7 +83,9 @@ test('@xtream @electron a title whose source is down opens in another one', asyn
 
         // From Favorites, where the source's catalog is not in memory.
         await openGlobalFavorites(page);
-        await page.getByRole('button', { name: 'All sources' }).last().click();
+        await expect(
+            page.getByRole('radio', { name: 'All sources', exact: true })
+        ).toBeChecked();
         await page.locator('app-content-card').first().click();
         const failure = page.getByRole('heading', {
             name: "Old Portal isn't answering",

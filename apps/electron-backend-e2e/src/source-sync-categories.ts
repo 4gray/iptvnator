@@ -122,19 +122,20 @@ export async function verifyCategorySync(
     token: string,
     testInfo: TestInfo
 ) {
-    const patches: string[] = [];
+    const patches: URL[] = [];
     page.on('request', (request) => {
         if (
             request.method() === 'PATCH' &&
             request.url().includes('/category-selection?')
         )
-            patches.push(
-                new URL(request.url()).searchParams.get('section') ?? ''
-            );
+            patches.push(new URL(request.url()));
     });
     const hidden = await editMovies(page, testInfo);
     await editGroups(page, testInfo);
-    expect(patches).toEqual(['movie', 'live']);
+    expect(patches.map((url) => url.searchParams.get('section'))).toEqual([
+        'movie',
+        'live',
+    ]);
     const { instanceId } = await (await fetch(apiUrl + '/v1/instance')).json();
     const directory = mkdtempSync(
         join(tmpdir(), 'iptvnator-linked-categories-')
@@ -160,6 +161,7 @@ export async function verifyCategorySync(
         await remote.getByText(xtreamName, { exact: true }).first().click();
         await waitForXtreamWorkspaceReady(remote);
         await openWorkspaceSection(remote, 'Movies');
+        await reviewImport(remote, patches[0], token, instanceId, testInfo);
         const dialog = await openChoices(remote, 'Manage categories');
         const row = dialog
             .locator('.category-item')
@@ -184,4 +186,44 @@ export async function verifyCategorySync(
         if (desktop) await closeElectronApp(desktop);
         rmSync(directory, { recursive: true, force: true });
     }
+}
+
+async function reviewImport(
+    remote: Page,
+    movieSelection: URL,
+    token: string,
+    instanceId: string,
+    testInfo: TestInfo
+) {
+    const readRevisions = () =>
+        Promise.all(
+            ['movie', 'live', 'series'].map(async (section) => {
+                const url = new URL(movieSelection);
+                url.searchParams.set('section', section);
+                const response = await fetch(url, {
+                    headers: {
+                        authorization: 'Bearer ' + token,
+                        'x-iptvnator-instance-id': instanceId,
+                    },
+                });
+                expect(response.ok).toBe(true);
+                return (await response.json()).baseline.revision;
+            })
+        );
+    const dialog = await openChoices(remote, 'Manage categories');
+    const action = dialog.getByTestId('import-existing-category-defaults');
+    await action.click();
+    const review = dialog.getByTestId('category-import-review');
+    await expect(review).toContainText('Linked sources · 1');
+    await expect(review).toContainText('Sections to update · 2');
+    await expect(dialog.getByText(categoryHeading)).toHaveCount(0);
+    await expect(review).not.toContainText('{{');
+    expect(await readRevisions()).toEqual([1, 0, 0]);
+    await dialog.screenshot({
+        animations: 'disabled',
+        path: testInfo.outputPath('import-review.png'),
+    });
+    await action.click();
+    await expect(dialog).toBeHidden();
+    expect(await readRevisions()).toEqual([1, 1, 1]);
 }

@@ -157,6 +157,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             this.controlsBridge = new HtmlVideoPlayerControlsBridge({
                 video: this.videoPlayer.nativeElement,
                 adapter: this.controlsAdapter,
+                discoverMatroskaSubtitles: true,
                 isLive: () => this.isLive(),
                 showCaptions: () => this.showCaptions(),
                 timeline: () => this.archive.active(),

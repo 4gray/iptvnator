@@ -427,6 +427,18 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId, 'live'],
     },
     {
+        method: 'dbRecoverXtreamCategoryIds',
+        args: [playlistId, categories, 'live', 'instance'],
+        channel: 'DB_RECOVER_XTREAM_CATEGORY_IDS',
+        forwardedArgs: [playlistId, categories, 'live', 'instance'],
+    },
+    {
+        method: 'dbReadStandaloneCategorySelection',
+        args: [playlistId, 'live', 'instance'],
+        channel: 'DB_READ_STANDALONE_CATEGORY_SELECTION',
+        forwardedArgs: [playlistId, 'live', 'instance'],
+    },
+    {
         method: 'dbUpdateCategoryVisibility',
         args: [categoryIds, true],
         channel: 'DB_UPDATE_CATEGORY_VISIBILITY',

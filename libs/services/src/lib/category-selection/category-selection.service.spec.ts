@@ -23,6 +23,7 @@ import {
     linkedCategorySelection,
     categorySelectionChanges,
     categorySelectionInitialized,
+    categorySelectionUsesServer,
 } from './category-selection.service';
 
 jest.mock('../source-sync/source-api', () => ({
@@ -469,6 +470,28 @@ describe('linked category selection', () => {
             scope: 'shared',
             revision: fresh.etag,
         });
+    });
+
+    it('keeps revision-zero profile browsing and search on the inherited server baseline', async () => {
+        const injector = TestBed.inject(Injector);
+        expect(categorySelectionUsesServer(fresh)).toBe(false);
+        setActivePersonalScope(scope);
+        const snapshot = await prime({
+            ...fresh,
+            address: { ...fresh.address, scope },
+            overrides: { revision: 0, choices: [] },
+        });
+        expect(categorySelectionUsesServer(snapshot)).toBe(true);
+        expect(await linkedCategorySelection(injector, target)).toEqual(
+            snapshot
+        );
+        expect(await categorySelectionSearchPolicy(injector, [target])).toEqual(
+            {
+                categorySelections: [snapshot],
+                categorySelectionLegacySources: [],
+            }
+        );
+        expect(request).toHaveBeenCalledTimes(2);
     });
 
     it('rejects a category response from a replaced source', async () => {

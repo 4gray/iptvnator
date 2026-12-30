@@ -1818,6 +1818,13 @@
         },
         "CATEGORY_MANAGEMENT": {
             "RAW_ID_UNAVAILABLE": "Actualisez la source pour vérifier les identifiants de catégorie d’origine. La synchronisation nécessite un identifiant unique par catégorie.",
+            "IMPORT_REVIEW_SCOPE": "L’import concerne {{sources}} sources liées et {{sections}} sections, dont {{linkedSections}} issues du cache de la bibliothèque connectée. Les choix existants du serveur et les préférences des profils sont conservés.",
+            "IMPORT_REVIEW_COUNTS": "Vérification : {{verified}} catégories existantes vérifiées ({{enabled}} activées), {{unavailable}} anciennes catégories indisponibles ou modifiées, {{unverifiedCurrent}} catégories actuelles non vérifiées.",
+            "IMPORT_REVIEW_DETAIL": "Seules les catégories locales activées et vérifiées seront importées. Dans ces sections, les catégories non vérifiées et nouvelles resteront masquées jusqu’à votre sélection.",
+            "IMPORT_CONFIRM_VERIFIED": "Importer les choix vérifiés",
+            "IMPORT_EXISTING": "Utiliser mes sélections de catégories existantes",
+            "IMPORT_RESULT": "{{imported}} sections synchronisées, {{skipped}} ignorées.",
+            "IMPORT_FAILED": "Importation incomplète. {{imported}} sections synchronisées. Les sélections enregistrées sont conservées; rouvrir et vérifier avant de réessayer.",
             "SHARED_SELECTION": "Enregistrer la sélection par défaut de cette source pour les profils qui en héritent. Les choix affichés seront synchronisés.",
             "PROFILE_SELECTION": "Enregistrer les choix affichés pour ce profil uniquement. Les autres profils restent inchangés.",
             "TITLE": "Gérer les catégories",
@@ -2988,6 +2995,7 @@
         }
     },
     "HOSTED_SERVER": {
+        "LOCAL_LIBRARY_SEPARATE": "Connectez-vous au serveur de cet ordinateur pour gérer les sources et les profils utilisés par les appareils associés. La bibliothèque locale est distincte et ses modifications ne sont pas synchronisées automatiquement.",
         "MODE": "Mode du serveur",
         "TUNNEL": "Tunnel Cloudflare",
         "PC_ONLY": "Cet ordinateur seulement",
