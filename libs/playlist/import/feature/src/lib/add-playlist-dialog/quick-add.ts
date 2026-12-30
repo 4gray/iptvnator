@@ -84,6 +84,7 @@ export function createQuickAdd(deps: {
                     state: 'failed',
                     messages: [{ key }],
                     code: urlImport.errorCode(),
+                    recovery: urlImport.recovery(),
                 };
             }
             default:

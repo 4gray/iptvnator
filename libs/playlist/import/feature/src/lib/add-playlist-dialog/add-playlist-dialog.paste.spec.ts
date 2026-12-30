@@ -30,6 +30,7 @@ describe('AddPlaylistDialogComponent with pasted text', () => {
     const data = {
         sendIpcEvent: jest.fn(),
         fetchPlaylistDefinition: jest.fn(),
+        playlistImportRecovery: jest.fn(),
     };
 
     const settle = async () => {
@@ -300,6 +301,29 @@ describe('AddPlaylistDialogComponent with pasted text', () => {
         await pressAdd();
 
         expect(data.fetchPlaylistDefinition.mock.calls[0][0]).toBe(link);
+    });
+
+    it('offers the certificate approval beside the failed playlist check', async () => {
+        await open('https://lists.example.test/channels.m3u');
+        data.fetchPlaylistDefinition.mockRejectedValueOnce(new Error('tls'));
+        data.playlistImportRecovery.mockImplementationOnce((_error, retry) => ({
+            messageKey: 'TLS_MESSAGE',
+            actionKey: 'TLS_ACTION',
+            run: retry,
+        }));
+        await pressAdd();
+        const approve = root().querySelector<HTMLButtonElement>(
+            '[data-test-id="auto-detect-recovery"]'
+        );
+        expect(approve?.textContent).toContain('TLS_ACTION');
+        expect(dialogRef.close).not.toHaveBeenCalled();
+
+        data.fetchPlaylistDefinition.mockResolvedValue({ _id: 'playlist-3' });
+        approve?.click();
+        await settle();
+
+        expect(data.fetchPlaylistDefinition).toHaveBeenCalledTimes(2);
+        expect(dialogRef.close).toHaveBeenCalled();
     });
 
     it('shows several sources as a checklist and leaves it on another text', async () => {

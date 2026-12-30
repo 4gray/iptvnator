@@ -69,6 +69,40 @@ http://old.example.org/tv.m3u8`);
         ]);
     });
 
+    it('writes a portal account out with everything it needs to be read back', () => {
+        const hex = (digit: string) => digit.repeat(64);
+        const list = detectProviderImportList(
+            [
+                'Portal: http://portal.example.org/c/',
+                `MAC: ${MAC('01')}`,
+                '',
+                `MAC: ${MAC('02')}`,
+                'SN: AB12CD34EF567',
+                `Device ID 1: ${hex('A')}`,
+                `Device ID 2: ${hex('B')}`,
+                `Signature 1: ${hex('C')}`,
+                `Signature 2: ${hex('D')}`,
+                'Username: anna',
+                'Password: k3p1ane',
+            ].join('\n')
+        );
+        const copied = list?.entries.map((entry) => entry.source).join('\n');
+        const again = detectProviderImportList(copied ?? '');
+
+        expect(list?.entries[1].candidate).toEqual(
+            expect.objectContaining({
+                portalUrl: 'http://portal.example.org/c/',
+                serialNumber: 'AB12CD34EF567',
+                deviceId2: hex('B'),
+                username: 'anna',
+                password: 'k3p1ane',
+            })
+        );
+        expect(again?.entries.map((entry) => entry.candidate)).toEqual(
+            list?.entries.map((entry) => entry.candidate)
+        );
+    });
+
     it('names portals of one server by the end of the MAC only', () => {
         const list = detectProviderImportList(
             [

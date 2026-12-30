@@ -55,6 +55,8 @@ export interface AutoImportStatus {
     code?: string | null;
     /** The source can be stored although its check failed. */
     canAddAnyway?: boolean;
+    /** What the user can approve to try again, such as a certificate. */
+    recovery?: { actionKey: string; run: () => void } | null;
 }
 
 /** Far more than the longest list; a larger file is not one. */

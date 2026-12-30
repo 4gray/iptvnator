@@ -205,6 +205,17 @@
                 >
                     {{ 'HOME.AUTO_DETECT.EDIT_DETAILS' | translate }}
                 </button>
+                @if (status()?.recovery; as recovery) {
+                    <button
+                        mat-button
+                        type="button"
+                        class="apd-action"
+                        data-test-id="auto-detect-recovery"
+                        (click)="recovery.run()"
+                    >
+                        {{ recovery.actionKey | translate }}
+                    </button>
+                }
                 @if (status()?.canAddAnyway) {
                     <button
                         mat-button

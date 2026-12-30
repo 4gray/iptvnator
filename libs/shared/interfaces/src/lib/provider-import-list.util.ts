@@ -399,11 +399,30 @@ function fileNameOf(url: string): string {
     }
 }
 
+/** Labels the detector reads back. */
+const STALKER_DETAILS = [
+    { field: 'serialNumber', label: 'SN' },
+    { field: 'deviceId1', label: 'Device ID 1' },
+    { field: 'deviceId2', label: 'Device ID 2' },
+    { field: 'signature1', label: 'Signature 1' },
+    { field: 'signature2', label: 'Signature 2' },
+    { field: 'username', label: 'Username' },
+    { field: 'password', label: 'Password' },
+] as const;
+
 /** A source written out on its own, for a block that named several. */
 function lineFor(candidate: ProviderImportCandidate): string {
     switch (candidate.kind) {
         case 'stalker':
-            return `${candidate.portalUrl} ${candidate.macAddress}`;
+            // All of it: a portal may accept the MAC only with its device
+            // identity or login. One line, so a list of them stays a list.
+            return [
+                candidate.portalUrl,
+                candidate.macAddress,
+                ...STALKER_DETAILS.filter(({ field }) => candidate[field]).map(
+                    ({ field, label }) => `${label}: ${candidate[field]}`
+                ),
+            ].join(' ');
         case 'xtream': {
             const query = new URLSearchParams({
                 username: candidate.username ?? '',
