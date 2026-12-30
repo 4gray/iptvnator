@@ -189,7 +189,8 @@ from the configured `--www` directory, with symbolic links confined to that dire
   painted on their visible component even when the input itself is transparent.
   Up/Down can leave a native radio group; Left/Right retain native radio selection.
   In a dialog, Down visits the controls scrolled past the bottom of its body
-  before the footer buttons.
+  before the footer buttons. A collapsed section keeps its summary reachable
+  and skips the fields inside until the section opens.
   In the source switcher, Up/Down highlight sources. Left/Right move the search
   caret. At the end of the field, Right opens the highlighted source's actions
   on Android TV. Menu opens the same actions through the app's keyboard handler,

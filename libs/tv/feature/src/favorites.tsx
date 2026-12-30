@@ -76,7 +76,7 @@ export function FavoriteSources({
                 { value: 'all', label: 'All playlists' },
                 {
                     value: 'current',
-                    label: `Current Ã‚Â· ${source?.name ?? 'No playlist selected'}`,
+                    label: `Current · ${source?.name ?? 'No playlist selected'}`,
                 },
             ]}
             onChange={(value) =>
@@ -185,7 +185,7 @@ export function Favorites({
             />
             {!items.length && tv.favoritesSync.busy ? (
                 <Empty>
-                    <p role="status">Loading favoritesÃ¢â‚¬Â¦</p>
+                    <p role="status">Loading favorites…</p>
                 </Empty>
             ) : !items.length ? (
                 <Empty>

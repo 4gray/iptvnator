@@ -5,7 +5,7 @@ import { StalkerEpisodeResolver } from './stalker-episode-resolver.service';
 import {
     mapVodSeriesEpisodes,
     StalkerMappedEpisode,
-} from './stalker-series.adapters';
+} from '@iptvnator/portal/stalker/client';
 import { StalkerSessionService } from './stalker-session.service';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
 

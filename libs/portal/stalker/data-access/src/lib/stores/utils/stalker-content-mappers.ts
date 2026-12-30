@@ -10,7 +10,7 @@ import {
     StalkerVodSource,
 } from '../../models';
 
-import { makeAbsoluteUrl } from '../../stalker-artwork.utils';
+import { makeAbsoluteUrl } from '@iptvnator/portal/stalker/client';
 /**
  * Post-process stalker items to convert relative URLs to absolute
  */

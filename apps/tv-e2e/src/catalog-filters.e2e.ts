@@ -60,6 +60,8 @@ test('catalog filters sit in one row of filled controls and posters drop redunda
     await expect(seriesSearch).toBeFocused();
 
     await nav(page, 'Search');
+    await expect(page.getByText('Enter a title to search.')).toBeVisible();
+    await expect(page.locator('.poster-card')).toHaveCount(0);
     await fillTvField(page.getByLabel('Search this source'), 'star');
     // Search mixes kinds, so its cards keep the badge.
     await expect(page.locator('.poster-card').first()).toBeVisible();

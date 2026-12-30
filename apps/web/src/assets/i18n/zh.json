@@ -3016,7 +3016,8 @@
         "LOCKED_CATEGORIES_ROW": "已锁定 {{count}} 个",
         "UNLOCK_TO_SHOW": "输入 PIN 码以显示",
         "HEADER_LOCK": "立即锁定（家长控制）",
-        "HEADER_UNLOCK": "输入家长 PIN 码"
+        "HEADER_UNLOCK": "输入家长 PIN 码",
+        "HEADER_UNLOCKED": "已解锁"
     },
     "EXTERNAL_PLAYER": {
         "OPENING_IN": "正在 {{player}} 中打开…",

@@ -1,4 +1,4 @@
-import { XtreamAccountError, XtreamClient } from './client';
+import { XtreamAccountError, XtreamClient } from './xtream-client';
 
 const connection = {
     url: 'https://provider.invalid',

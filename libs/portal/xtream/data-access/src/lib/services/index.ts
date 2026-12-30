@@ -4,5 +4,5 @@ export * from './favorites.service';
 export * from './xtream-api.service';
 export * from './xtream-full-epg.service';
 export * from './xtream-url.service';
-export * from './xtream-vod-playback-source';
+export * from '@iptvnator/portal/xtream/client/vod';
 export * from './xtream-xmltv-fallback.service';

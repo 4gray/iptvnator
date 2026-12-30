@@ -26,13 +26,18 @@ export function TvSearchField({
                 data-focus={focusKey}
                 value={tv.route.query}
                 maxLength={200}
-                onInput={(event) =>
+                onInput={(event) => {
+                    const query = event.currentTarget.value;
                     tv.setRoute({
                         ...tv.route,
-                        query: event.currentTarget.value,
+                        query,
+                        category:
+                            tv.route.view === 'search' && !query.trim()
+                                ? ''
+                                : tv.route.category,
                         page: 0,
-                    })
-                }
+                    });
+                }}
             />
             <svg
                 class="tv-search-icon"
