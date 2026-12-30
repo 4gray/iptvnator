@@ -11,7 +11,8 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { VodSourceFactsComponent } from './vod-source-facts.component';
 import type { VodSourceListRow, VodSourceState } from './vod-source-list.util';
-import { isVodSourceUnchecked, vodSourceClaimTags } from './vod-source-tags';
+import { canCheckVodSource } from './vod-source-facts.util';
+import { vodSourceClaimTags } from './vod-source-tags';
 import { VodSourceTagListComponent } from './vod-source-tag-list.component';
 
 const STATE_LABELS: Record<VodSourceState, string> = {
@@ -51,7 +52,7 @@ export class VodSourceListRowComponent {
 
     readonly source = computed(() => this.row().source);
     readonly tags = computed(() => vodSourceClaimTags(this.source()));
-    readonly canCheck = computed(() => isVodSourceUnchecked(this.source()));
+    readonly canCheck = computed(() => canCheckVodSource(this.source()));
     readonly stateLabelKey = computed(() => STATE_LABELS[this.row().state]);
     readonly pinLabelKey = computed(() =>
         this.source().isPinned

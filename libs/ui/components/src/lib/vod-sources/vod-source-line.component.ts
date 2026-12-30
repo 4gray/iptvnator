@@ -11,7 +11,8 @@ import {
     type VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
 import { VodSourceFactsComponent } from './vod-source-facts.component';
-import { isVodSourceUnchecked, vodSourceClaimTags } from './vod-source-tags';
+import { canCheckVodSource } from './vod-source-facts.util';
+import { vodSourceClaimTags } from './vod-source-tags';
 import { VodSourceTagListComponent } from './vod-source-tag-list.component';
 
 /**
@@ -46,7 +47,7 @@ export class VodSourceLineComponent {
         )
     );
     readonly isOnlyCopy = computed(() => this.sources().length < 2);
-    readonly canCheck = computed(() => isVodSourceUnchecked(this.source()));
+    readonly canCheck = computed(() => canCheckVodSource(this.source()));
     readonly tags = computed(() => vodSourceClaimTags(this.source()));
     /** Playlists, not copies: the line speaks of other sources. */
     readonly otherPlaylists = computed(

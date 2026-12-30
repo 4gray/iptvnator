@@ -61,6 +61,10 @@
         backdrop-filter: blur(14px);
     }
 
+    ::ng-deep .details__fallback-source {
+        flex: 1 0 100%;
+    }
+
     ::ng-deep .details__meta-item--fallback {
         min-width: min(220px, 100%);
 

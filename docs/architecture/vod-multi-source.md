@@ -146,7 +146,9 @@ of sight.
 - The raw stream title appears only on copies of one playlist that would
   otherwise read the same.
 - Five copies are listed in full. A longer list shows four and "Show N more".
-- "Check all" appears from three copies on and covers the folded rows too.
+- "Check" is offered while a copy has no verdict or nothing stated by the provider
+  (a reopened page keeps a recent verdict, not the facts that came with it).
+  "Check all" appears from three copies on and covers the folded rows too.
 
 **One copy is not a list.** The credits carry a "Source" line
 (`app-vod-source-line`) instead, with the same facts and the check. With several

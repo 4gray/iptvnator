@@ -182,14 +182,7 @@
         [directors]="hero.directorNames()"
         (moreRequested)="scrollToCast()"
     >
-        @if (currentSource(); as source) {
-            <app-vod-source-line
-                [source]="source"
-                [sources]="multiSource.sources()"
-                (checkRequested)="checkSource($event)"
-                (listRequested)="revealSourceList()"
-            />
-        }
+        <ng-container [ngTemplateOutlet]="sourceLine" />
     </app-detail-credits>
     @if (selectedVodInfo()?.rating_kinopoisk; as kinopoisk) {
         <div class="details__meta-item">
@@ -198,6 +191,17 @@
             }}</span>
             <span class="value">{{ kinopoisk }}</span>
         </div>
+    }
+</ng-template>
+
+<ng-template #sourceLine>
+    @if (currentSource(); as source) {
+        <app-vod-source-line
+            [source]="source"
+            [sources]="multiSource.sources()"
+            (checkRequested)="checkSource($event)"
+            (listRequested)="revealSourceList()"
+        />
     }
 </ng-template>
 
@@ -411,6 +415,9 @@
                     </span>
                 </div>
             }
+            <div class="details__fallback-source">
+                <ng-container [ngTemplateOutlet]="sourceLine" />
+            </div>
         </ng-template>
 
         <ng-template appDetailActions>

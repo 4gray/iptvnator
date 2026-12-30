@@ -12,9 +12,9 @@ import { TranslatePipe } from '@ngx-translate/core';
 import type { VodSourceDescriptor } from '@iptvnator/shared/interfaces';
 import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 import { DetailSectionHeaderComponent } from '../detail-ui/detail-section-header.component';
+import { canCheckVodSource } from './vod-source-facts.util';
 import { VodSourceListRowComponent } from './vod-source-list-row.component';
 import { buildVodSourceListRows } from './vod-source-list.util';
-import { isVodSourceUnchecked } from './vod-source-tags';
 
 const LIST_ID = 'detail-vod-sources';
 /** Up to this many copies are listed in full; hiding one saves nothing. */
@@ -86,16 +86,16 @@ export class VodSourceListComponent {
         () => this.rows().available.length - this.visibleRows().length
     );
 
-    private readonly unchecked = computed(() =>
-        this.sources().filter(isVodSourceUnchecked)
+    private readonly checkable = computed(() =>
+        this.sources().filter(canCheckVodSource)
     );
     /** Two copies are as quickly checked one by one. */
     readonly canCheckAll = computed(
-        () => this.sources().length > 2 && this.unchecked().length > 0
+        () => this.sources().length > 2 && this.checkable().length > 0
     );
 
     checkAll(): void {
-        for (const source of this.unchecked()) {
+        for (const source of this.checkable()) {
             this.checkRequested.emit(source.id);
         }
     }

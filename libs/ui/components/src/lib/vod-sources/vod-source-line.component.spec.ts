@@ -70,9 +70,16 @@ describe('VodSourceLineComponent', () => {
         link()?.click();
         expect(checked).toHaveBeenCalledWith(only.id);
 
-        expect(
-            render([{ ...only, probe: { status: 'ok', latencyMs: 300 } }])
-        ).toContain('Available');
+        const answered = {
+            ...only,
+            probe: { status: 'ok' as const, latencyMs: 300 },
+        };
+        // A verdict kept from an earlier visit comes without the facts.
+        expect(render([answered])).toContain('Available');
+        expect(link()).not.toBeNull();
+
+        const container = { value: 'mkv', provenance: 'api' as const };
+        expect(render([{ ...answered, container }])).toContain('Available');
         expect(link()).toBeNull();
     });
 

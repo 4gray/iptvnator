@@ -203,7 +203,7 @@ describe('VodSourceListComponent', () => {
         expect(button(silent as HTMLElement, 'Watch')).toBeDefined();
     });
 
-    it('checks every copy without a verdict, folded ones included', () => {
+    it('checks every copy that lacks a verdict or facts, folded ones included', () => {
         const checked: string[] = [];
         fixture.componentInstance.checkRequested.subscribe((id) =>
             checked.push(id)
@@ -212,6 +212,9 @@ describe('VodSourceListComponent', () => {
             copy(name)
         );
         sources[1].probe = { status: 'ok' };
+        sources[1].container = { value: 'mkv', provenance: 'api' };
+        // Its verdict is known from an earlier visit, its facts are not.
+        sources[2].probe = { status: 'ok' };
         render(sources);
 
         button(host, 'Check all')?.click();

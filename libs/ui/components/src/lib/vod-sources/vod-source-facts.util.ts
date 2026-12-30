@@ -3,7 +3,11 @@ import {
     vodSourceLanguage,
     type VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
-import { METADATA_SLOTS, vodSourceFieldText } from './vod-source-tags';
+import {
+    isVodSourceUnchecked,
+    METADATA_SLOTS,
+    vodSourceFieldText,
+} from './vod-source-tags';
 
 /** One half of what is known about a copy. */
 interface VodSourceValues {
@@ -74,5 +78,18 @@ export function hasVodSourceValues(half: VodSourceValues): boolean {
         half.quality !== null ||
         half.values.length > 0 ||
         half.languages.length > 0
+    );
+}
+
+/**
+ * Whether a check has something to add: a verdict, or what the provider says
+ * about the copy. A reopened page keeps the verdict of a recent check but not
+ * the facts that came with it.
+ */
+export function canCheckVodSource(source: VodSourceDescriptor): boolean {
+    return (
+        isVodSourceUnchecked(source) ||
+        (source.probe.status !== 'probing' &&
+            !hasVodSourceValues(vodSourceFacts(source).stated))
     );
 }
