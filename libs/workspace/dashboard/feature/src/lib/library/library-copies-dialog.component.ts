@@ -3,6 +3,7 @@ import {
     Component,
     computed,
     DestroyRef,
+    effect,
     inject,
     signal,
 } from '@angular/core';
@@ -11,6 +12,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
+import { ParentalLockService } from '@iptvnator/services';
 import {
     buildVodSourceTags,
     DialogFooterDirective,
@@ -93,6 +95,13 @@ export class LibraryCopiesDialogComponent {
 
     constructor() {
         inject(DestroyRef).onDestroy(() => this.closed.abort());
+        // The copies were read for one lock state: a relock must not leave
+        // withheld titles on screen.
+        const { version } = inject(ParentalLockService);
+        const opened = version();
+        effect(() => {
+            if (version() !== opened) this.ref.close();
+        });
     }
 
     async checkAll(): Promise<void> {

@@ -1,7 +1,9 @@
+import { signal as state } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
+import { ParentalLockService } from '@iptvnator/services';
 import type { LibraryCopy } from '@iptvnator/shared/interfaces';
 import { LibraryCopiesDialogComponent } from './library-copies-dialog.component';
 import {
@@ -26,6 +28,7 @@ describe('LibraryCopiesDialogComponent', () => {
     let signal: AbortSignal;
     const known = jest.fn();
     const ref = { close: jest.fn() };
+    const lockVersion = state(0);
 
     const create = () => {
         TestBed.configureTestingModule({
@@ -41,6 +44,10 @@ describe('LibraryCopiesDialogComponent', () => {
                     },
                 },
                 { provide: MatDialogRef, useValue: ref },
+                {
+                    provide: ParentalLockService,
+                    useValue: { version: lockVersion },
+                },
                 {
                     provide: SourceChoiceService,
                     useValue: { knownStatus: () => undefined },
@@ -123,5 +130,14 @@ describe('LibraryCopiesDialogComponent', () => {
         void fixture.componentInstance.checkAll();
         fixture.destroy();
         expect(signal.aborted).toBe(true);
+    });
+
+    it('closes when the parental lock comes back', () => {
+        const { fixture } = create();
+        expect(ref.close).not.toHaveBeenCalled();
+
+        lockVersion.update((version) => version + 1);
+        fixture.detectChanges();
+        expect(ref.close).toHaveBeenCalledWith();
     });
 });

@@ -15,6 +15,7 @@ import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
     isLibraryOrigin,
     LIBRARY_ORIGIN_PARAMS,
+    libraryStalkerParams,
     type TmdbEnrichedCastMember,
 } from '@iptvnator/shared/interfaces';
 import type { SimilarCatalogItem } from './tmdb-similar.util';
@@ -146,9 +147,12 @@ export function injectXtreamDetailNavigation(
         },
         openSimilarInPortals(item) {
             const target = titleMatchNavigation(item.match, router.url);
+            const row = item.match.stalker?.item;
             void router.navigate(target.link, {
                 state: target.state,
-                ...originParams(),
+                ...(row && fromLibrary()
+                    ? { queryParams: libraryStalkerParams(row) }
+                    : originParams()),
             });
         },
     };

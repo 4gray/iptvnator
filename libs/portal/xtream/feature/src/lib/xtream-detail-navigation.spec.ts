@@ -247,6 +247,22 @@ describe('injectXtreamDetailNavigation', () => {
             ['/workspace', 'stalker', 'stalker-1', 'series', '7'],
             { state: { openStalkerItem: row, stalkerReturnTo: '/' } }
         );
+
+        // From a Library title the shell needs `item` to stay in the Library.
+        route.snapshot.queryParams = { from: 'library' };
+        navigation.openSimilarInPortals({
+            match: {
+                ...match,
+                playlistId: 'stalker-1',
+                stalker: { section: 'series', categoryId: '7', item: row },
+            },
+        } as never);
+        expect(navigate).toHaveBeenLastCalledWith(
+            ['/workspace', 'stalker', 'stalker-1', 'series', '7'],
+            expect.objectContaining({
+                queryParams: { from: 'library', item: '42' },
+            })
+        );
     });
 
     it.each(['movie', 'tv'] as const)(
