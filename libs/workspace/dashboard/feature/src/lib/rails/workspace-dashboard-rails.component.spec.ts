@@ -1021,6 +1021,7 @@ describe('Recently watched live TV removal', () => {
             notifications: { error: jest.Mock };
             router: { navigate: jest.Mock };
             translate: { instant: (key: string) => string };
+            channelFrame: () => null;
             toRecentCard: (item: GlobalRecentItem) => DashboardRailCard;
             onRecentLiveActionSelected: (selection: {
                 card: DashboardRailCard;
