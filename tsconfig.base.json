@@ -470,11 +470,20 @@
             "@iptvnator/tv/data-access": ["libs/tv/data-access/src/index.ts"],
             "@iptvnator/tv/ui": ["libs/tv/ui/src/index.ts"],
             "@iptvnator/tv/feature": ["libs/tv/feature/src/index.ts"],
+            "@iptvnator/portal/stalker/client/catalog": [
+                "libs/portal/stalker/client/src/catalog.ts"
+            ],
+            "@iptvnator/portal/xtream/client/epg": [
+                "libs/portal/xtream/client/src/epg.ts"
+            ],
+            "@iptvnator/portal/xtream/client/vod": [
+                "libs/portal/xtream/client/src/lib/xtream-vod-playback-source.ts"
+            ],
             "@iptvnator/portal/xtream/client": [
-                "libs/portal/xtream/data-access/src/client.ts"
+                "libs/portal/xtream/client/src/index.ts"
             ],
             "@iptvnator/portal/stalker/client": [
-                "libs/portal/stalker/data-access/src/client.ts"
+                "libs/portal/stalker/client/src/index.ts"
             ],
             "@iptvnator/services/age-rating": [
                 "libs/services/src/lib/age-rating/age-rating-presentation.service.ts"

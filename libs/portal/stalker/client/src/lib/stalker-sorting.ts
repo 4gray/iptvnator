@@ -2,7 +2,7 @@ import {
     StalkerSeason,
     StalkerVodSeriesEpisode,
     StalkerVodSeriesSeason,
-} from '../../models';
+} from './models';
 
 function extractNumericValue(str: string): number {
     const matches = str.match(/\d+/);

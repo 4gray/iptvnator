@@ -38,9 +38,10 @@ a separate home-server setup.
 - `tv-util`: provider, source, catalog and playback contracts. A media key is a
   JSON tuple containing source identity, provider, content type and provider ID.
   Episode keys additionally preserve parent and season/episode coordinates.
-- Framework-free clients live in their provider domains and are exposed via
-  `@iptvnator/portal/xtream/client` and `@iptvnator/portal/stalker/client`.
-  Angular imports must continue to use the existing data-access wrappers.
+- `portal-xtream-client` and `portal-stalker-client` are independent Nx
+  libraries exposed via `@iptvnator/portal/xtream/client` and
+  `@iptvnator/portal/stalker/client`. TV and the Angular data-access wrappers
+  depend on the clients. The Angular stores stay outside the TV build graph.
 - `tv-webos-service` (`apps/tv-webos-service`): the webOS JS service packaged
   with the LG app. It serves the provider routes on loopback; see
   [Provider gateways](#provider-gateways).
@@ -51,9 +52,8 @@ Angular, NgRx, RxJS and Electron. TV client lint rejects Node/framework imports
 and existing domain/type constraints remain additive.
 
 Vite consumes the scoped paths from `tsconfig.base.json` in descending alias
-length, so configured sub-entrypoints resolve before a parent barrel. The
-Stalker client uses the shared `stalker-session` sub-entrypoint; `tv:verify-build`
-must continue to build this real graph and enforce the browser-only contract.
+length, so configured sub-entrypoints resolve before a parent barrel.
+`tv:verify-build` builds this graph and enforces the browser-only contract.
 
 ## Samsung Tizen package
 
