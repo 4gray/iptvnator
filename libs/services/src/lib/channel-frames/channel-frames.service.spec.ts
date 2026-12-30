@@ -54,6 +54,37 @@ describe('ChannelFramesService', () => {
         expect(stored.size).toBe(1);
     });
 
+    it('finds the newest frame of a name in any source', async () => {
+        const frames = service();
+        const now = Date.now();
+        await frames.save({
+            playlistId: 'pl-1',
+            title: 'Sport 1',
+            blob: blob(10),
+            score: 1,
+            capturedAt: now - 3_000,
+        });
+        await frames.save({
+            playlistId: 'pl-2',
+            title: 'Sport 1',
+            blob: blob(10),
+            score: 1,
+            capturedAt: now - 2_000,
+        });
+        await frames.save({
+            playlistId: 'pl-2',
+            title: 'Sport 10',
+            blob: blob(10),
+            score: 1,
+            capturedAt: now - 1_000,
+        });
+        expect(frames.latestFrameForName(' sport 1 ')?.playlistId).toBe('pl-2');
+        expect(frames.latestFrameForName('Sport 10')?.capturedAt).toBe(
+            now - 1_000
+        );
+        expect(frames.latestFrameForName('News')).toBeNull();
+    });
+
     it('replaces the previous frame of a channel and revokes its URL', async () => {
         const frames = service();
         const first = await frames.save({

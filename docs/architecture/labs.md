@@ -135,7 +135,11 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
   instead of the logo, the channel details dialog shows it as a banner, and
   every player shows it dimmed under a spinner while a live channel starts
   (`ChannelFramePosterComponent`, gone at the first playing picture or after
-  30 s). `injectChannelFrame` is the one lookup; it returns nothing while
+  30 s). Rows of the fullscreen channel panel and the multiview stream
+  picker show a card with the frame on hover or focus
+  (`ChannelFramePeekComponent` inside `app-channel-list-item`, on only
+  under `CHANNEL_FRAME_PEEK`; looked up by name in any source, since those
+  lists do not carry their source). `injectChannelFrame` is the one lookup; it returns nothing while
   the lab is off or a closed lock withholds everything, and the Dashboard
   also hides frames of Xtream and Stalker channels in locked categories
   (recents are not lock-filtered yet; M3U recents carry no group). Nothing

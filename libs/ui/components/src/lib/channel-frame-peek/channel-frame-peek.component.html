@@ -1,0 +1,20 @@
+@if (position(); as at) {
+    @if (frame(); as shot) {
+        <div
+            class="channel-frame-peek"
+            aria-hidden="true"
+            data-test-id="channel-frame-peek"
+            [style.left.px]="at.left"
+            [style.top.px]="at.top"
+        >
+            <img [src]="shot.url" alt="" decoding="async" />
+            <div class="channel-frame-peek__meta">
+                <span class="channel-frame-peek__name">{{ name() }}</span>
+                <span class="channel-frame-peek__when">{{
+                    'WORKSPACE.DASHBOARD.FRAME_CAPTURED'
+                        | translate: { when: shot.when }
+                }}</span>
+            </div>
+        </div>
+    }
+}

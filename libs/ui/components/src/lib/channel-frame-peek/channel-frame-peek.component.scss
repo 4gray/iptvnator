@@ -1,0 +1,57 @@
+:host {
+    display: contents;
+}
+
+// Above the row and its list, below dialogs opened from it.
+.channel-frame-peek {
+    position: fixed;
+    z-index: 30;
+    width: 280px;
+    overflow: hidden;
+    border-radius: var(--app-radius-lg, 14px);
+    background: var(--app-widget-bg);
+    border: 1px solid var(--app-widget-header-border, rgba(255, 255, 255, 0.08));
+    box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
+    pointer-events: none;
+    animation: channel-frame-peek-in 0.16s ease-out;
+
+    img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+    }
+}
+
+.channel-frame-peek__meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--app-space-2) var(--app-space-3) var(--app-space-2-5);
+}
+
+.channel-frame-peek__name {
+    font-weight: 600;
+    color: var(--app-heading-color);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.channel-frame-peek__when {
+    font-size: var(--app-text-xs);
+    color: var(--app-muted-color);
+}
+
+@keyframes channel-frame-peek-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .channel-frame-peek {
+        animation: none;
+    }
+}

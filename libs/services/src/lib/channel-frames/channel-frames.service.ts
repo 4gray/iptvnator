@@ -70,6 +70,26 @@ export class ChannelFramesService {
         return key ? (this.framesState().get(key) ?? null) : null;
     }
 
+    /**
+     * The newest frame of a channel by its display name alone, in any
+     * source: for lists that do not know their source (the fullscreen
+     * channel panel, the multiview picker).
+     */
+    latestFrameForName(title: string | null | undefined): ChannelFrame | null {
+        void this.load();
+        const suffix = channelFrameKey('-', title)?.slice(1);
+        if (!suffix) return null;
+        let latest: ChannelFrame | null = null;
+        for (const frame of this.framesState().values()) {
+            if (
+                frame.key.endsWith(suffix) &&
+                (!latest || frame.capturedAt > latest.capturedAt)
+            )
+                latest = frame;
+        }
+        return latest;
+    }
+
     /** Whether this channel's frame is missing or due for a refresh. */
     async isDue(key: string, now = Date.now()): Promise<boolean> {
         await this.load();

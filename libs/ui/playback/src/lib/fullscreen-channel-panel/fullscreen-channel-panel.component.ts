@@ -4,6 +4,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     ElementRef,
+    Injector,
     OnDestroy,
     ViewEncapsulation,
     computed,
@@ -18,6 +19,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
+import { channelFramePeekInjector } from '@iptvnator/ui/components';
 import { ControlsFullscreen } from '../player-controls/controls-fullscreen';
 import { FullscreenChannelPanelState } from './fullscreen-channel-panel-state';
 import {
@@ -171,6 +173,9 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
             this.isFullscreen() &&
             this.listTemplate() !== null
     );
+    /** Rows in the panel show a channel's kept frame on hover. */
+    readonly peekInjector = channelFramePeekInjector(inject(Injector));
+
     readonly context: FullscreenChannelPanelContext = {
         searchTerm: this.searchTerm.asReadonly(),
         open: this.state.open.asReadonly(),
