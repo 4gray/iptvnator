@@ -53,6 +53,7 @@ export class StalkerProvider implements ProviderClient {
         this.bulk = new StalkerEpgBulk(this.session);
         this.selectedPages = new StalkerSelectedCatalogue(
             (params, signal) => this.session.request(params, signal),
+            (kind, signal) => this.categoryRows(kind, signal, true),
             (row, kind, name) => this.media(row, kind, name),
             tvCatalogPageSize()
         );
@@ -115,29 +116,31 @@ export class StalkerProvider implements ProviderClient {
     ) {
         const type =
             kind === 'movie' ? 'vod' : kind === 'live' ? 'itv' : 'series';
-        const result = unwrap(
-            await this.session.request(
-                {
-                    type,
-                    action: kind === 'live' ? 'get_genres' : 'get_categories',
-                },
-                signal
-            )
+        const response = await this.session.request(
+            {
+                type,
+                action: kind === 'live' ? 'get_genres' : 'get_categories',
+            },
+            signal
         );
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        const result = unwrap(response);
+        const total = (response as { js?: { total_items?: unknown } })?.js
+            ?.total_items;
         if (
             strict &&
             (!Array.isArray(result) ||
-                !result.every(
-                    (row) =>
-                        row &&
-                        typeof row === 'object' &&
-                        !Array.isArray(row) &&
-                        ['string', 'number'].includes(
-                            typeof (row.category_id ?? row.id)
-                        ) &&
-                        !!String(row.category_id ?? row.id).trim()
-                ))
+                (total !== undefined &&
+                    total !== result.length &&
+                    total !== String(result.length)) ||
+                !result.every((row) => {
+                    if (!row || typeof row !== 'object' || Array.isArray(row))
+                        return false;
+                    const id = row.category_id ?? row.id;
+                    return typeof id === 'string'
+                        ? !!id.trim()
+                        : Number.isSafeInteger(id);
+                }))
         )
             throw new ProviderUnavailableError(
                 'This Stalker portal did not return a reliable category inventory.',
@@ -162,17 +165,13 @@ export class StalkerProvider implements ProviderClient {
     ): Promise<Catalog> {
         const type =
             kind === 'movie' ? 'vod' : kind === 'live' ? 'itv' : 'series';
-        const categories = await this.categoryRows(
-            kind,
-            signal,
-            !!selection?.restricted
-        );
         if (selection?.restricted)
             return this.selectedPages.page(
-                { kind, category, query, sort, selection, categories },
+                { kind, category, query, sort, selection },
                 page,
                 signal
             );
+        const categories = await this.categoryRows(kind, signal);
         const response = await this.pages.load(
             {
                 type,

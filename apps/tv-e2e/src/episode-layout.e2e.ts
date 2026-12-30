@@ -102,8 +102,11 @@ for (const index of [30, 120])
         }
         const chosen = rail.locator(`[data-episode-index="${index}"]`);
         await expect(chosen).toBeFocused();
-        // Only a window around the selected episode is in the DOM.
-        expect(await rail.locator('.episode').count()).toBeLessThanOrEqual(24);
+        // The last focus move scrolls the rail. Its scroll handler merges
+        // the visible range with the selected range on the next render.
+        await expect
+            .poll(() => rail.locator('.episode').count())
+            .toBeLessThanOrEqual(24);
         await expect(page.locator('.episode-focus')).toContainText(
             `Anchored episode ${index + 1}`
         );

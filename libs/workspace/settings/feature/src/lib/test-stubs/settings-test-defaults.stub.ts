@@ -23,6 +23,7 @@ export const DEFAULT_DASHBOARD_RAILS = {
 export const DEFAULT_SETTINGS = {
     player: VideoPlayer.VideoJs,
     webPlayerSharedControls: true,
+    miniPlayerEnabled: true,
     playerAmbientMode: false,
     detailTrailerBackdrop: false,
     playerUpNextRail: true,

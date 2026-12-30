@@ -664,6 +664,25 @@ void runMpvEventLoop() {
                     s.status = g_state.paused ? "paused" : "playing";
                     markDirtyLocked();
                     break;
+                case MPV_EVENT_PLAYBACK_RESTART: {
+                    /* START_FILE clears both dimensions, but libmpv can
+                     * coalesce property changes across same-size files.
+                     * Once decoded, recover any missing pair (also when
+                     * paused). Keep the observers for mid-stream changes. */
+                    if (s.videoWidth > 0 && s.videoHeight > 0) break;
+                    int64_t width = 0, height = 0;
+                    if (mpv_get_property(g_state.mpv, "dwidth", MPV_FORMAT_INT64,
+                                         &width) >= 0 &&
+                        mpv_get_property(g_state.mpv, "dheight", MPV_FORMAT_INT64,
+                                         &height) >= 0 &&
+                        width > 0 && height > 0) {
+                        s.videoWidth = width;
+                        s.videoHeight = height;
+                        applyRenderSizeLocked();
+                        markDirtyLocked();
+                    }
+                    break;
+                }
                 case MPV_EVENT_END_FILE: {
                     const auto* endFile =
                         static_cast<mpv_event_end_file*>(event->data);

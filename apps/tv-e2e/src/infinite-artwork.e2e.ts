@@ -1,10 +1,20 @@
 import { expect, test } from '@playwright/test';
-import { fillTvField, addSource, backend, nav, start } from './helpers';
+import { fillTvField, addSource, backend, nav, start, xtream } from './helpers';
+import { enableMarketingTmdb } from './marketing-tmdb';
 
 test('Stalker relative screenshots render as 2:3 posters and scrolling appends provider pages', async ({
     page,
 }) => {
     await start(page);
+    const failedPosters: number[] = [];
+    page.on('response', (response) => {
+        if (
+            response.url().includes('/assets/marketing/poster/') &&
+            !response.ok() &&
+            response.status() !== 304
+        )
+            failedPosters.push(response.status());
+    });
     await page.route(`${backend}/stalker?**`, async (route) => {
         const response = await route.fetch();
         const data = await response.json();
@@ -41,15 +51,76 @@ test('Stalker relative screenshots render as 2:3 posters and scrolling appends p
             .evaluate((e) => e.clientHeight / e.clientWidth);
         expect(ratio).toBeCloseTo(1.5, 1);
     }
+    // The full marketing catalog spans four provider pages.
+    await expect
+        .poll(async () => {
+            await page.locator('main').evaluate((e) => {
+                e.scrollTop = e.scrollHeight;
+            });
+            return page
+                .locator('.virtual-collection')
+                .getAttribute('data-loaded');
+        })
+        .toBe('53');
     await page.locator('main').evaluate((e) => {
         e.scrollTop = e.scrollHeight;
     });
+    const last = page.locator('[data-virtual-index="52"] img');
+    await expect(last).toBeInViewport();
+    await expect
+        .poll(() => last.evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBeGreaterThan(0);
+    expect(failedPosters).toEqual([]);
+    await expect(page.locator('.pager')).toHaveCount(0);
+});
+
+test('marketing Stalker series resolve by title against local metadata', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'stalker', { mac: '00:1A:79:00:00:07' });
+    await enableMarketingTmdb(page);
+    await nav(page, 'Series');
+    await expect(page.locator('.poster-card img')).toHaveCount(12);
+    await page.locator('.poster-card').first().click();
+    await expect(page.locator('.detail-hero h1')).toHaveText(
+        'Skyline Sentinels'
+    );
+    await expect(
+        page.getByRole('region', { name: 'TMDB credits' }).getByRole('button')
+    ).toHaveCount(5);
+    await expect(page.locator('.episode')).toHaveCount(6);
+    await expect(page.locator('.episode strong').first()).toHaveText(
+        'The Dawn Shift'
+    );
+    await expect(page.locator('.episode-still').first()).toBeVisible();
+});
+
+test('marketing M3U fills the live rail and the full channel list', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'm3u', { url: `${xtream}/demo/channels.m3u8` });
+    await nav(page, 'Home');
+    const logos = page.locator('.home-rows .channel-card img');
+    await expect(logos).toHaveCount(12);
     await expect
         .poll(() =>
-            page.locator('.virtual-collection').getAttribute('data-loaded')
+            logos.first().evaluate((img: HTMLImageElement) => img.naturalWidth)
         )
-        .toBe('35');
-    await expect(page.locator('.pager')).toHaveCount(0);
+        .toBeGreaterThan(0);
+    await nav(page, 'TV');
+    await expect(page.locator('.channels .virtual-collection')).toHaveAttribute(
+        'data-loaded',
+        '40'
+    );
+    await page.locator('.channels').evaluate((node) => {
+        node.scrollTop = node.scrollHeight;
+    });
+    await expect(page.locator('.channels .virtual-collection')).toHaveAttribute(
+        'data-loaded',
+        '72'
+    );
 });
 
 test('M3U live scroll loads beyond forty channels without starting playback', async ({

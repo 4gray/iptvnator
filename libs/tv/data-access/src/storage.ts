@@ -237,6 +237,9 @@ export class UserDataStorage {
             return await save();
         } catch (error) {
             if (error instanceof ProfileStateError) throw error;
+            // A private state store has its own byte limit. Evicting IndexedDB
+            // catalogs cannot make room in it.
+            if (this.openState) throw saveFailed(error);
             // Sources, settings and progress come before lists, which the
             // TV can download again. Browsers report a full TV only when the
             // save aborts, never as an exception of put().

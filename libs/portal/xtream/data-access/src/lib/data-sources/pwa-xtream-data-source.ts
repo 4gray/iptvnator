@@ -342,7 +342,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         type: CategoryType,
         options?: XtreamOperationOptions
     ): Promise<XtreamCategory[]> {
-        options?.signal?.throwIfAborted();
+        const requireScope = this.captureCatalogScope(options?.signal);
+        requireScope();
         const cacheKey = `${playlistId}-${type}-categories`;
 
         // Check in-memory cache first
@@ -353,19 +354,19 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 type,
                 cachedCategories,
                 true,
-                options?.signal
+                requireScope
             );
         }
 
         // Fetch from API
         options?.onPhaseChange?.('loading-categories');
+        requireScope();
         const categories = await this.apiService.getCategories(
             credentials,
             type,
             ...(options?.signal ? ([{ signal: options.signal }] as const) : [])
         );
-        options?.signal?.throwIfAborted();
-
+        requireScope();
         // Cache in memory
         this.categoryCache.set(cacheKey, categories);
 
@@ -374,7 +375,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             type,
             categories,
             true,
-            options?.signal
+            requireScope
         );
     }
 
@@ -431,7 +432,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             hiddenCategoryIds: this.hiddenCategoryIds.bind(this),
         };
     }
-    private async loadPwaCatalogRuntime(signal?: AbortSignal) {
+    private captureCatalogScope(signal?: AbortSignal) {
         const personal = capturePersonalScopeGuard(),
             connection = sourceConnection(),
             epoch = sourceVerificationEpoch(),
@@ -446,6 +447,11 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             )
                 throw new Error('Catalog owner changed');
         };
+        return requireScope;
+    }
+    private async loadPwaCatalogRuntime(
+        requireScope = this.captureCatalogScope()
+    ) {
         requireScope();
         const { visibleCatalogRows, getAllCategories, searchContent } =
             await import('./pwa-catalog-query');
@@ -464,11 +470,11 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         type: CategoryType | StreamType,
         items: T[],
         excludeHidden = true,
-        signal?: AbortSignal
+        requireScope = this.captureCatalogScope()
     ): Promise<T[]> {
-        const { visibleCatalogRows, requireScope } =
-            await this.loadPwaCatalogRuntime(signal);
-        return visibleCatalogRows(
+        const { visibleCatalogRows } =
+            await this.loadPwaCatalogRuntime(requireScope);
+        const rows = await visibleCatalogRows(
             this.pwaCatalogContext(),
             requireScope,
             playlistId,
@@ -476,6 +482,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             items,
             excludeHidden
         );
+        requireScope();
+        return rows;
     }
     async getAllCategories(
         playlistId: string,
@@ -525,6 +533,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         | XtreamSerieItem[]
         | XtreamContentItem[]
     > {
+        const requireScope = this.captureCatalogScope(options?.signal);
+        requireScope();
         const cacheKey = `${playlistId}-${type}-content`;
 
         // Check in-memory cache first
@@ -535,7 +545,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 type,
                 cachedContent,
                 !options?.includeHidden,
-                options?.signal
+                requireScope
             )) as XtreamLiveStream[] | XtreamVodStream[] | XtreamSerieItem[];
         }
 
@@ -547,27 +557,25 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                   ? 'loading-movies'
                   : 'loading-series'
         );
-        options?.signal?.throwIfAborted();
-        const content = await this.normalizeContentItems(
-            await this.apiService.getStreams(
-                credentials,
-                type,
-                ...(options?.signal
-                    ? ([{ signal: options.signal }] as const)
-                    : [])
-            ),
-            type
+        requireScope();
+        const streams = await this.apiService.getStreams(
+            credentials,
+            type,
+            ...(options?.signal ? ([{ signal: options.signal }] as const) : [])
         );
-        options?.signal?.throwIfAborted();
-
+        requireScope();
+        const content = await this.normalizeContentItems(streams, type);
+        requireScope();
         // Report total and progress (PWA doesn't have incremental save, so report all at once)
         if (onTotal) {
             onTotal(content.length);
         }
+        requireScope();
         if (onProgress) {
             onProgress(content.length);
         }
 
+        requireScope();
         // Cache in memory
         this.contentCache.set(cacheKey, content);
 
@@ -576,7 +584,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             type,
             content,
             !options?.includeHidden,
-            options?.signal
+            requireScope
         );
     }
 

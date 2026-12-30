@@ -219,6 +219,7 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
             resumeAt: (seconds, seekElement) =>
                 sourceSession.resumeAt(seconds, seekElement),
             persistSharedVolume: this.sharedControls,
+            isFiniteSource: () => sourceSession.isFiniteSource(),
             emitPlaybackIssue: (issue) => this.playbackIssue.emit(issue),
             emitTimeUpdate: (value) => this.timeUpdate.emit(value),
             emitPlaybackEnded: () => this.playbackEnded.emit(),

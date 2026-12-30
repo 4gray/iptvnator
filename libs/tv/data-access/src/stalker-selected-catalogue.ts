@@ -1,3 +1,4 @@
+import { normalizeStalkerDate } from '@iptvnator/shared/interfaces';
 import {
     sortCatalog,
     type CatalogSort,
@@ -24,18 +25,19 @@ const aborted = (signal: AbortSignal) => {
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
 };
 function key(value: unknown): string {
-    return typeof value === 'string'
-        ? value
-        : typeof value === 'number' && Number.isSafeInteger(value)
-          ? String(value)
-          : '';
+    if (value == null) return '';
+    if (typeof value === 'string' || Number.isSafeInteger(value))
+        return String(value);
+    throw unavailable();
 }
 function idOf(row: Row) {
-    return (
-        [row.id, row.stream_id, row.movie_id]
-            .map(key)
-            .find((value) => value.trim()) ?? ''
-    );
+    // Match media() exactly. An invalid primary ID cannot be skipped here
+    // because playback and the grid would use that same invalid value.
+    for (const value of [row.id, row.stream_id, row.movie_id]) {
+        const id = key(value);
+        if (id.trim()) return id;
+    }
+    throw unavailable();
 }
 function categoryOf(row: Row, kind: Kind) {
     const primary =
@@ -94,12 +96,24 @@ function providerParams(
 }
 function dateOf(row: Row) {
     const value = row.added ?? row.created_at ?? row.last_modified;
-    if (value == null || value === '') return undefined;
-    const number = Number(value);
-    if (Number.isFinite(number) && number > 0)
-        return number < 1e12 ? number * 1000 : number;
-    const date = Date.parse(String(value));
-    return Number.isFinite(date) ? date : undefined;
+    if (typeof value !== 'string' && typeof value !== 'number') return;
+    const text = String(value).trim();
+    if (/^\d+$/.test(text)) {
+        const epoch = Number(text);
+        if (!Number.isSafeInteger(epoch) || epoch <= 0) return;
+        if (!Number.isFinite(new Date(epoch).getTime())) return;
+        return Date.parse(normalizeStalkerDate(epoch));
+    }
+    // Date.parse treats "0" as a year and silently rolls over e.g. February 31.
+    const day = /^\d{4}-\d{2}-\d{2}(?=$|[T ])/.exec(text)?.[0];
+    if (
+        !day ||
+        !Number.isFinite(Date.parse(text)) ||
+        !Number.isFinite(Date.parse(day)) ||
+        new Date(day).toISOString().slice(0, 10) !== day
+    )
+        return;
+    return Date.parse(normalizeStalkerDate(text));
 }
 type Result = {
     key: string;
@@ -113,7 +127,6 @@ type Job = {
     query: string;
     sort: CatalogSort;
     selection: CategoryProjection;
-    categories: Category[];
 };
 export class StalkerSelectedCatalogue {
     private cache = new Map<Kind, Result>();
@@ -121,6 +134,10 @@ export class StalkerSelectedCatalogue {
     private runs = new Map<Kind, number>();
     constructor(
         private send: Send,
+        private inventory: (
+            kind: Kind,
+            signal: AbortSignal
+        ) => Promise<Category[]>,
         private media: (row: Row, kind: Kind, categoryName?: string) => Media,
         private pageSize: number
     ) {}
@@ -134,42 +151,27 @@ export class StalkerSelectedCatalogue {
     }
     async page(job: Job, page: number, signal: AbortSignal) {
         aborted(signal);
-        const categories = Array.from(
-            new Map(
-                job.categories
-                    .filter(
-                        (c) =>
-                            c.id && c.id !== '*' && job.selection.allows(c.id)
-                    )
-                    .map((c) => [c.id, c])
-            ).values()
-        );
-        const wanted = job.category
-            ? categories.filter((c) => c.id === job.category)
-            : categories;
-        if (wanted.length > MAX_GROUPS) throw unavailable();
-        const cacheKey = JSON.stringify([
+        const key = JSON.stringify([
             job.kind,
             job.category,
             job.query,
             job.sort,
             job.selection.fence,
-            categories.map((c) => [c.id, c.name]),
         ]);
-        let result = this.cache.get(job.kind);
-        if (
-            result?.key !== cacheKey ||
-            (!page && Date.now() - result.created > 60000)
-        ) {
-            const generation = (this.runs.get(job.kind) ?? 0) + 1;
-            this.runs.set(job.kind, generation);
-            const items = await boundedCollect(signal, (owned) =>
-                this.collect(job, wanted, owned)
-            );
-            aborted(signal);
-            if (this.runs.get(job.kind) !== generation)
-                throw new DOMException('Aborted', 'AbortError');
-            result = { key: cacheKey, items, categories, created: Date.now() };
+        const generation = (this.runs.get(job.kind) ?? 0) + 1;
+        this.runs.set(job.kind, generation);
+        const cached = this.cache.get(job.kind);
+        // An append owns the whole snapshot, including its category inventory.
+        const result =
+            page && cached?.key === key
+                ? cached
+                : await boundedCollect(signal, (owned) =>
+                      this.snapshot(job, key, cached, owned)
+                  );
+        aborted(signal);
+        if (this.runs.get(job.kind) !== generation)
+            throw new DOMException('Aborted', 'AbortError');
+        if (result !== cached) {
             this.cache.set(job.kind, result);
             this.revisions.set(job.kind, this.revision(job.kind) + 1);
             this.trim(job.kind);
@@ -184,6 +186,35 @@ export class StalkerSelectedCatalogue {
             pageSize: this.pageSize,
             categories: result.categories,
         };
+    }
+    private async snapshot(
+        job: Job,
+        key: string,
+        cached: Result | undefined,
+        signal: AbortSignal
+    ) {
+        const categories = Array.from(
+            new Map(
+                (await this.inventory(job.kind, signal))
+                    .filter(
+                        (c) =>
+                            c.id && c.id !== '*' && job.selection.allows(c.id)
+                    )
+                    .map((c) => [c.id, c])
+            ).values()
+        );
+        const wanted = job.category
+            ? categories.filter((c) => c.id === job.category)
+            : categories;
+        if (wanted.length > MAX_GROUPS) throw unavailable();
+        if (
+            cached?.key === key &&
+            Date.now() - cached.created <= 60_000 &&
+            JSON.stringify(cached.categories) === JSON.stringify(categories)
+        )
+            return cached;
+        const items = await this.collect(job, wanted, signal);
+        return { key, items, categories, created: Date.now() };
     }
     private trim(keep: Kind) {
         let count = Array.from(this.cache.values()).reduce(
@@ -267,11 +298,7 @@ export class StalkerSelectedCatalogue {
                 const id = idOf(row);
                 // No category inference from the requested ID: prove membership
                 // in the raw response and detect a repeated/misreported page.
-                if (
-                    !id ||
-                    categoryOf(row, job.kind) !== category ||
-                    seen.has(id)
-                )
+                if (categoryOf(row, job.kind) !== category || seen.has(id))
                     throw unavailable();
                 seen.add(id);
                 items.push(row);

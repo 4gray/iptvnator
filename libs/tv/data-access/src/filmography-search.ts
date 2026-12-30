@@ -5,7 +5,12 @@ import {
     extractSeasonFromTitle,
 } from '@iptvnator/shared/interfaces';
 import { ActorFilmographyCredit } from '@iptvnator/shared/tmdb';
-import { Kind, Media, ProviderClient } from '@iptvnator/tv/util';
+import type {
+    CategoryProjections,
+    Kind,
+    Media,
+    ProviderClient,
+} from '@iptvnator/tv/util';
 import { catalogLookupPageLimit } from './catalog-lookup-limit';
 
 export type FilmographyMatch =
@@ -83,7 +88,8 @@ export async function findFilmographyTitle(
     provider: ProviderClient,
     sourceId: string,
     credit: ActorFilmographyCredit,
-    signal: AbortSignal
+    signal: AbortSignal,
+    projections?: CategoryProjections
 ): Promise<FilmographyMatch> {
     const kind = credit.mediaType === 'movie' ? 'movie' : 'series';
     const catalogs: Kind[] =
@@ -115,7 +121,8 @@ export async function findFilmographyTitle(
                         page,
                         query,
                         signal,
-                        'provider'
+                        'provider',
+                        projections?.[catalogKind]
                     );
                     if (page === 0)
                         limit = catalogLookupPageLimit(catalog.pageSize);

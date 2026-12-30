@@ -37,6 +37,7 @@ export const activeChannel$ = new BehaviorSubject<Channel | null>(null);
 export const currentEpgProgram$ = new BehaviorSubject<EpgProgram | null>(null);
 export const epgPrograms$ = new BehaviorSubject<EpgProgram[]>([]);
 export const epgServiceMock = {
+    epgDataRefreshed$: EMPTY,
     currentEpgPrograms$: epgPrograms$.asObservable(),
     getChannelMetadataForChannels: () => of(new Map()),
 };

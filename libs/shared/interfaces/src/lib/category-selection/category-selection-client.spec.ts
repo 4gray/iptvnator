@@ -69,6 +69,34 @@ function fixture() {
 }
 
 describe('explicit category selection client', () => {
+    it('requires activation and keeps the accepted household revision across server and transport failures', async () => {
+        const { client, calls } = fixture();
+        client.invalidate();
+        await expect(client.read()).rejects.toBeInstanceOf(
+            CategorySelectionSupersededError
+        );
+        expect(calls).toHaveLength(0);
+
+        client.activate(household);
+        const first = client.read();
+        calls[0].resolve(response(state(household)));
+        const accepted = await first;
+        const unavailable = client.read();
+        calls[1].resolve({ status: 503 });
+        await expect(unavailable).rejects.toThrow('unavailable');
+        const offline = client.read();
+        const failure = new Error('Offline');
+        calls[2].reject(failure);
+        await expect(offline).rejects.toBe(failure);
+        expect(client.snapshot).toEqual(accepted);
+
+        const saved = client.patch(accepted, edit);
+        const next = state(household, 2, 0, '"next"');
+        calls[3].resolve(response(next));
+        await expect(saved).resolves.toEqual(next);
+        expect(client.snapshot?.overrides).toBeNull();
+    });
+
     it('reads without upload and writes exactly one explicit patch with the user-observed opaque ETag', async () => {
         const { client, calls } = fixture();
         const pending = client.read();

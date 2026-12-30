@@ -168,7 +168,8 @@ export class RecentPlaylistsComponent {
     /**
      * Applies a drag in custom order to the whole library: the shown rows
      * trade places among the slots they occupy, and sources a filter hides
-     * keep theirs, so every position stays unique.
+     * keep theirs, so every position stays unique. Only sources whose
+     * position changes are sent, as each one is a storage write.
      */
     drop(event: CdkDragDrop<PlaylistMeta[]>): void {
         const visible = [...this.visiblePlaylists()];
@@ -185,10 +186,13 @@ export class RecentPlaylistsComponent {
         );
         this.store.dispatch(
             PlaylistActions.updatePlaylistPositions({
-                positionUpdates: merged.map((item, index) => ({
-                    id: item._id,
-                    changes: { position: index },
-                })),
+                positionUpdates: merged
+                    .map((item, position) => ({ item, position }))
+                    .filter(({ item, position }) => item.position !== position)
+                    .map(({ item, position }) => ({
+                        id: item._id,
+                        changes: { position },
+                    })),
             })
         );
     }

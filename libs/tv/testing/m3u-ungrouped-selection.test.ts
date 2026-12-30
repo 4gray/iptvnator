@@ -14,6 +14,11 @@ test('M3U ungrouped exact key can override source default independently of nonem
             url: 'https://media.invalid/movie/2.mp4',
             group: { title: 'FR' },
         },
+        ...[' ', '  ', 'FR ', ' FR', 'A  B', 'A B'].map((title, index) => ({
+            name: 'Synthetic group ' + index,
+            url: 'https://media.invalid/movie/group-' + index + '.mp4',
+            group: { title },
+        })),
     ];
     class Transport extends ProviderTransport {
         async request() {
@@ -69,10 +74,16 @@ test('M3U ungrouped exact key can override source default independently of nonem
         assert.equal(result.total, 1);
         assert.equal(result.items[0].title, 'Ungrouped title');
         const inventory = await client.catalogCategories!('live', signal);
-        assert.deepEqual(
-            inventory.find((c) => c.id === ''),
-            { id: '', name: 'Ungrouped' }
-        );
+        assert.deepEqual(inventory, [
+            { id: '', name: 'Ungrouped' },
+            { id: 'FR', name: 'FR' },
+            { id: ' ', name: '␠' },
+            { id: '  ', name: '␠␠' },
+            { id: 'FR ', name: 'FR␠' },
+            { id: ' FR', name: '␠FR' },
+            { id: 'A  B', name: 'A␠␠B' },
+            { id: 'A B', name: 'A B' },
+        ]);
     } finally {
         client.dispose();
     }

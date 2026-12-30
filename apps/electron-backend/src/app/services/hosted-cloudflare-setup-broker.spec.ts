@@ -1,10 +1,10 @@
+import { isolatedCloudflareEnvironment } from './cloudflare-setup-environment';
 import { resolve } from 'node:path';
 import type { CloudflareSetupDiagnostic } from '@iptvnator/shared/interfaces';
 import { HostedCloudflareSetupBroker } from './hosted-cloudflare-setup-broker';
 import {
     CloudflareCliFailure,
     CloudflareCleanupFailure,
-    isolatedCloudflareEnvironment,
     type CloudflareSetupCli,
 } from './cloudflare-setup-cli';
 
@@ -20,7 +20,7 @@ function fixture(
 ) {
     const req = jest.fn(async (args: readonly string[]): Promise<unknown> => {
         const cmd = args.join(' ');
-        if (cmd === 'accounts list')
+        if (cmd === 'accounts list --page 1 --per-page 20')
             return [{ id: account, name: 'Synthetic account' }];
         if (cmd.startsWith('tunnels list'))
             return [
@@ -46,7 +46,9 @@ function fixture(
                     ],
                 },
             };
-        if (cmd === 'zero-trust access applications list')
+        if (
+            cmd === 'zero-trust access applications list --page 1 --per-page 20'
+        )
             return [
                 {
                     type: 'self_hosted',
@@ -130,7 +132,7 @@ describe('browser Cloudflare setup broker', () => {
         const otherAccount = 'b'.repeat(32);
         const otherTunnel = '33333333-3333-4333-8333-333333333333';
         f.req.mockImplementation(async (args) => {
-            if (args.join(' ') === 'accounts list')
+            if (args.join(' ') === 'accounts list --page 1 --per-page 20')
                 return [
                     { id: account, name: 'A' },
                     { id: otherAccount, name: 'B' },
@@ -367,6 +369,269 @@ describe('browser Cloudflare setup broker', () => {
             issue: 'host-connector',
         });
     });
+
+    it('reflects idle, unavailable, blocked and busy states without starting an unconfirmed host', async () => {
+        const f = fixture();
+        const unavailable = new HostedCloudflareSetupBroker(
+            () => false,
+            () => f.cli,
+            f.connect
+        );
+        expect(await unavailable.command({ action: 'status' })).toEqual({
+            stage: 'unavailable',
+        });
+        expect(await unavailable.command({ action: 'begin' })).toEqual({
+            stage: 'unavailable',
+        });
+        expect(await f.broker.command({ action: 'status' })).toEqual({
+            stage: 'idle',
+        });
+        expect(f.broker.blockedHost()).toEqual({
+            stage: 'error',
+            issue: 'host-start',
+        });
+        expect(f.broker.hasActiveSetup).toBe(false);
+        expect(f.connect).not.toHaveBeenCalled();
+        expect(
+            await f.broker.command({ action: 'tunnel', id: tunnel })
+        ).toEqual({ stage: 'error' });
+        expect(await f.broker.command({ action: 'connect', origin })).toEqual({
+            stage: 'error',
+        });
+    });
+
+    it('does not fetch credentials or connect after a route-recheck request fails', async () => {
+        const f = fixture(undefined, () => {
+            throw new Error('diagnostic storage unavailable');
+        });
+        await select(f);
+        f.req.mockRejectedValueOnce(
+            new Error('synthetic route response failure')
+        );
+        expect(
+            await f.broker.command({ action: 'connect', origin })
+        ).toMatchObject({ stage: 'routes', issue: 'route-check' });
+        expect(f.req.mock.calls.some(([args]) => args.includes('token'))).toBe(
+            false
+        );
+        expect(f.connect).not.toHaveBeenCalled();
+        await f.broker.cancel();
+    });
+
+    it.each([
+        ['timeout', 'token-timeout'],
+        ['invalid-response', 'token-response'],
+        ['command-failed', 'token-command'],
+    ] as const)(
+        'redacts credential failure %s and keeps the route retryable',
+        async (reason, issue) => {
+            const f = fixture();
+            await select(f);
+            const previous = f.req.getMockImplementation();
+            if (!previous) throw new Error('Missing fixture implementation');
+            f.req.mockImplementation(async (args) => {
+                if (args.includes('token'))
+                    throw new CloudflareCliFailure(reason);
+                return previous(args);
+            });
+            expect(
+                await f.broker.command({ action: 'connect', origin })
+            ).toEqual({
+                stage: 'routes',
+                routes: [{ origin, team: 'team', audience }],
+                issue,
+            });
+            expect(f.connect).not.toHaveBeenCalled();
+            await f.broker.cancel();
+        }
+    );
+
+    it.each([
+        ['tls', 'host-tls'],
+        ['port', 'host-port'],
+        ['unknown', 'host-start'],
+    ] as const)(
+        'reports local hosting failure %s separately from discovery',
+        async (error, issue) => {
+            const f = fixture();
+            await select(f);
+            f.connect.mockResolvedValueOnce({ state: 'error', error } as never);
+            expect(
+                await f.broker.command({ action: 'connect', origin })
+            ).toEqual({ stage: 'error', issue });
+        }
+    );
+
+    it('reports a rejected local start without claiming a connected host', async () => {
+        const f = fixture();
+        await select(f);
+        f.connect.mockRejectedValueOnce(
+            new Error('synthetic local startup failure')
+        );
+        expect(await f.broker.command({ action: 'connect', origin })).toEqual({
+            stage: 'error',
+            issue: 'host-start',
+        });
+    });
+
+    it('does not abandon confirmed local start on cancel or a competing command', async () => {
+        const f = fixture();
+        await select(f);
+        let entered!: () => void;
+        const starting = new Promise<void>((r) => {
+            entered = r;
+        });
+        let finish!: (status: { state: 'running' }) => void;
+        f.connect.mockImplementation(async () => {
+            entered();
+            return new Promise((r) => {
+                finish = r;
+            });
+        });
+        const connect = f.broker.command({ action: 'connect', origin });
+        await starting;
+        expect(await f.broker.command({ action: 'begin' })).toEqual({
+            stage: 'busy',
+        });
+        expect(f.broker.blockedHost()).toMatchObject({
+            stage: 'busy',
+            diagnostic: { phase: 'local-start' },
+        });
+        const cancel = f.broker.command({ action: 'cancel' });
+        finish({ state: 'running' });
+        expect(await cancel).toMatchObject({ stage: 'connected' });
+        expect(await connect).toMatchObject({ stage: 'connected' });
+        expect(await f.broker.command({ action: 'status' })).toEqual({
+            stage: 'idle',
+        });
+    });
+
+    it('shares cleanup across concurrent cancellations and blocks a new sign-in', async () => {
+        const f = fixture();
+        await select(f);
+        let release!: () => void;
+        const pending = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        f.cli.dispose = jest.fn(() => pending);
+        const first = f.broker.cancel();
+        const second = f.broker.command({ action: 'cancel' });
+        await Promise.resolve();
+        const status = await f.broker.command({ action: 'status' });
+        const restart = f.broker.command({ action: 'begin' });
+        release();
+        expect(await first).toEqual({ stage: 'cancelled' });
+        expect(await second).toEqual({ stage: 'cancelled' });
+        expect(await restart).toEqual({ stage: 'busy' });
+        expect(status.stage).toBe('busy');
+        expect(f.cli.dispose).toHaveBeenCalledTimes(1);
+        expect(f.broker.hasActiveSetup).toBe(false);
+    });
+
+    it.each([
+        ['profile-delete', 'error', 'error', 1],
+        ['local-files', 'cancelled', 'idle', 2],
+    ] as const)(
+        'handles %s failure when cancel arrives during connection cleanup',
+        async (reason, cancelStage, statusStage, attempts) => {
+            const f = fixture();
+            await select(f);
+            let entered!: () => void;
+            const disposing = new Promise<void>((resolve) => {
+                entered = resolve;
+            });
+            let fail!: (error: Error) => void;
+            f.cli.dispose = jest
+                .fn()
+                .mockImplementationOnce(
+                    () =>
+                        new Promise<void>((_, reject) => {
+                            fail = reject;
+                            entered();
+                        })
+                )
+                .mockResolvedValue(undefined);
+            const connect = f.broker.command({ action: 'connect', origin });
+            await disposing;
+            const cancel = f.broker.command({ action: 'cancel' });
+            fail(new CloudflareCleanupFailure(reason));
+
+            const issue = `session-${reason}`;
+            expect(await connect).toEqual({ stage: 'error', issue });
+            const details = reason === 'profile-delete' ? { issue } : {};
+            expect(await cancel).toEqual({ stage: cancelStage, ...details });
+            expect(await f.broker.command({ action: 'status' })).toMatchObject({
+                stage: statusStage,
+                ...details,
+            });
+            expect(f.cli.dispose).toHaveBeenCalledTimes(attempts);
+            expect(f.broker.hasActiveSetup).toBe(false);
+            expect(f.connect).not.toHaveBeenCalled();
+        }
+    );
+
+    it('classifies failed session cleanup during cancellation and clears profile ownership', async () => {
+        const f = fixture();
+        await select(f);
+        f.cli.dispose = jest
+            .fn()
+            .mockRejectedValueOnce(
+                new CloudflareCleanupFailure('profile-delete')
+            );
+        expect(await f.broker.cancel()).toEqual({
+            stage: 'error',
+            issue: 'session-profile-delete',
+        });
+        expect(f.broker.hasActiveSetup).toBe(false);
+        expect(f.connect).not.toHaveBeenCalled();
+    });
+    it('expires temporary account authorization without changing a local host', async () => {
+        jest.useFakeTimers();
+        const f = fixture();
+        try {
+            await select(f);
+            await jest.advanceTimersByTimeAsync(600_000);
+            expect(f.cli.dispose).toHaveBeenCalledTimes(1);
+            expect(f.broker.hasActiveSetup).toBe(false);
+            expect(await f.broker.command({ action: 'status' })).toMatchObject({
+                stage: 'error',
+                issue: 'interrupted',
+            });
+            expect(f.connect).not.toHaveBeenCalled();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('cleans up a selected route if a forged renderer request tries a different origin', async () => {
+        const f = fixture();
+        await select(f);
+        expect(
+            await f.broker.command({
+                action: 'connect',
+                origin: 'https://outside.example.test',
+            })
+        ).toEqual({ stage: 'error' });
+        expect(f.cli.dispose).toHaveBeenCalledTimes(1);
+        expect(f.connect).not.toHaveBeenCalled();
+        expect(f.req.mock.calls.some(([args]) => args.includes('token'))).toBe(
+            false
+        );
+    });
+
+    it('does not grant an unselected tunnel after discovering the legitimate one', async () => {
+        const f = fixture();
+        await select(f);
+        expect(
+            await f.broker.command({
+                action: 'tunnel',
+                id: '33333333-3333-4333-8333-333333333333',
+            })
+        ).toEqual({ stage: 'error' });
+        expect(f.connect).not.toHaveBeenCalled();
+        expect(f.cli.dispose).toHaveBeenCalledTimes(1);
+    });
+
     it('uses explicitly isolated env, not inherited API credentials or custom endpoint', () => {
         process.env.CLOUDFLARE_API_TOKEN = 'synthetic-inherited';
         process.env.CLOUDFLARE_API_BASE_URL = 'http://evil.example';
@@ -538,5 +803,87 @@ describe('existing strict HTTPS tunnel compatibility', () => {
             stage: 'routes',
             routes: [{ origin, team: 'team', audience }],
         });
+    });
+    it('discards a delayed tunnel credential even if its transport ignores cancellation', async () => {
+        const f = fixture();
+        await select(f);
+        const previous = f.req.getMockImplementation();
+        if (!previous) throw new Error('Missing request fixture');
+        let release!: (value: unknown) => void;
+        let tokenRequested!: () => void;
+        const reachedToken = new Promise<void>((resolve) => {
+            tokenRequested = resolve;
+        });
+        f.req.mockImplementation(async (args) => {
+            if (args.includes('token')) {
+                tokenRequested();
+                return new Promise((resolve) => {
+                    release = resolve;
+                });
+            }
+            return previous(args);
+        });
+        const pending = f.broker.command({ action: 'connect', origin });
+        await reachedToken;
+        const cancelled = f.broker.cancel();
+        release(secret);
+        await pending;
+        await expect(cancelled).resolves.toMatchObject({ stage: 'cancelled' });
+        expect(f.connect).not.toHaveBeenCalled();
+        expect(f.cli.dispose).toHaveBeenCalledTimes(1);
+    });
+    it('classifies authorization cleanup failure without exposing account details', async () => {
+        const f = fixture();
+        (f.cli.authorize as jest.Mock).mockRejectedValueOnce(
+            new CloudflareCleanupFailure('profile-delete')
+        );
+        await expect(select(f)).resolves.toEqual({
+            stage: 'error',
+            issue: 'session-profile-delete',
+        });
+        expect(f.cli.dispose).toHaveBeenCalledTimes(1);
+        expect(f.req).not.toHaveBeenCalled();
+        expect(f.connect).not.toHaveBeenCalled();
+        expect(f.broker.hasActiveSetup).toBe(false);
+    });
+    it('prioritizes cleanup failure when initial discovery also fails', async () => {
+        const f = fixture();
+        f.req.mockRejectedValueOnce(new Error('synthetic discovery failure'));
+        (f.cli.dispose as jest.Mock).mockRejectedValueOnce(
+            new CloudflareCleanupFailure('local-files')
+        );
+        await expect(select(f)).resolves.toEqual({
+            stage: 'error',
+            issue: 'session-local-files',
+        });
+        expect(f.connect).not.toHaveBeenCalled();
+        expect(f.broker.hasActiveSetup).toBe(true);
+        await expect(f.broker.cancel()).resolves.toEqual({
+            stage: 'cancelled',
+        });
+        expect(f.broker.hasActiveSetup).toBe(false);
+    });
+    it('cancels while removing the temporary authorization before local start', async () => {
+        const f = fixture();
+        await select(f);
+        let releaseCleanup!: () => void;
+        let cleanupStarted!: () => void;
+        const started = new Promise<void>((resolve) => {
+            cleanupStarted = resolve;
+        });
+        (f.cli.dispose as jest.Mock).mockImplementationOnce(() => {
+            cleanupStarted();
+            return new Promise<void>((resolve) => {
+                releaseCleanup = resolve;
+            });
+        });
+        const connecting = f.broker.command({ action: 'connect', origin });
+        await started;
+        const cancelling = f.broker.cancel();
+        releaseCleanup();
+        await expect(connecting).resolves.toEqual({ stage: 'cancelled' });
+        await expect(cancelling).resolves.toEqual({ stage: 'cancelled' });
+        expect(f.connect).not.toHaveBeenCalled();
+        expect(f.broker.hasActiveSetup).toBe(false);
     });
 });

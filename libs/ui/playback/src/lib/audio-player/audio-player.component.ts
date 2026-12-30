@@ -24,6 +24,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ChannelActions } from '@iptvnator/m3u-state';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import { PlaybackHistoryConfirmation } from '../playback-history/playback-history-confirmation';
+import { MiniPlayerService } from '../mini-player/mini-player.service';
 import { LegacyMuteMemory } from '../player-controls/legacy-player-shortcuts';
 import { createLogger } from '@iptvnator/shared/logging';
 
@@ -216,6 +217,7 @@ export class AudioPlayerComponent {
     readonly audioRef =
         viewChild.required<ElementRef<HTMLAudioElement>>('audio');
 
+    private readonly miniPlayer = inject(MiniPlayerService);
     private store = inject(Store);
     private destroyRef = inject(DestroyRef);
     private hostEl = inject(ElementRef);
@@ -244,10 +246,14 @@ export class AudioPlayerComponent {
             this.setVolume(volume, { emitChange: false });
         });
 
-        effect(() => {
+        effect((onCleanup) => {
             const url = this.url();
             const audio = this.audioRef()?.nativeElement;
             if (!audio || !url) return;
+            // Radio owns playback just like a page video, but never offers
+            // its stream to the floating window when it goes away.
+            untracked(() => this.miniPlayer.pageStreamOpened());
+            onCleanup(() => this.miniPlayer.pageStreamClosed(null));
             audio.src = url;
             this.applyVolume(
                 audio,

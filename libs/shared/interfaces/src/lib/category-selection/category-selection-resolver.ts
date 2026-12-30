@@ -70,3 +70,13 @@ export function categorySelectionFenceKey(
         snapshot.overrides?.revision ?? null,
     ]);
 }
+
+/** HTML collapses runs of spaces. Keep the opaque key separate from its label. */
+export function displayM3uGroupName(id: string, ungrouped: string): string {
+    if (!id) return ungrouped;
+    return id.replace(/ +/g, (spaces: string, index: number) =>
+        index === 0 || index + spaces.length === id.length || spaces.length > 1
+            ? '␠'.repeat(spaces.length)
+            : spaces
+    );
+}

@@ -92,13 +92,11 @@ test('@playback @electron @embedded-mpv the mini player takes the running frame-
         await openSettingsSection(page, 'playback');
         await page.getByTestId('select-video-player').click();
         await page.getByTestId('embedded-mpv').click();
-        await saveSettings(page);
-        await openSettingsSection(page, 'labs');
-        const lab = page
-            .getByTestId('labs-miniPlayer-toggle')
+        const toggle = page
+            .getByTestId('mini-player-toggle')
             .getByRole('switch');
-        await lab.click();
-        await expect(lab).toHaveAttribute('aria-checked', 'true');
+        await expect(toggle).toHaveAttribute('aria-checked', 'true');
+        await saveSettings(page);
         await goToDashboard(page);
 
         const playlist = join(dataDir, 'synthetic-mini-player.m3u');
@@ -138,8 +136,9 @@ test('@playback @electron @embedded-mpv the mini player takes the running frame-
             .toBeGreaterThan(2);
         expect(countsHelpers ? helperCount() : 1).toBe(1);
 
-        // Leaving the page: the window shows the same session, still running.
-        await goToDashboard(page);
+        // Minimize from the controls. The same session must keep running.
+        await page.locator('app-video-player app-embedded-mpv-player').hover();
+        await page.getByTestId('player-minimize').click();
         const miniCanvas = page.locator(
             '[data-test-id="mini-player"] canvas[data-embedded-mpv-frame]'
         );

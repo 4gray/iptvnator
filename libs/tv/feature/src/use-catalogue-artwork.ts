@@ -2,6 +2,7 @@ import { libraryCredentialKey } from '@iptvnator/tv/data-access';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
     catalogueArtwork,
+    catalogueArtworkEnabled,
     safeCataloguePoster,
     ServerCatalogueLibrary,
 } from '@iptvnator/tv/data-access';
@@ -91,8 +92,10 @@ export function useCatalogueArtwork(
     cache: CatalogueArtworkCache
 ) {
     const { data } = tv;
+    const enabled = catalogueArtworkEnabled();
     const sources = data.sources.filter(
         (s) =>
+            enabled &&
             s.provider === 'xtream' &&
             s.searchBrowsing === 'server' &&
             s.libraryId
@@ -100,20 +103,13 @@ export function useCatalogueArtwork(
     const supported = new Map(sources.map((s) => [s.id, s]));
     const scope = artworkScope(tv, sources);
     const owner = tv.viewSignal;
-    if (cache.scope !== scope || cache.owner !== owner) {
-        cache.scope = scope;
-        cache.owner = owner;
-        cache.entries.clear();
-        cache.failedUntil.clear();
-        cache.rejected.clear();
-        cache.descriptions.clear();
-    }
+    ensureArtworkScope(cache, scope, owner);
     const { targets, key } = artworkTargets(
         items,
         supported,
         cache,
         scope,
-        tv.ownsView()
+        enabled && tv.ownsView()
     );
     const mounted = useRef(true);
     useLayoutEffect(() => {
@@ -126,7 +122,14 @@ export function useCatalogueArtwork(
     latest.current = key;
     const [, repaint] = useState(0);
     useEffect(() => {
-        if (!data.library || !targets.length || tv.fullscreen || !tv.ownsView())
+        if (
+            !enabled ||
+            !catalogueArtworkEnabled() ||
+            !data.library ||
+            !targets.length ||
+            tv.fullscreen ||
+            !tv.ownsView()
+        )
             return;
         const abort = new AbortController();
         const { url, token, instanceId, access } = data.library;
@@ -137,6 +140,7 @@ export function useCatalogueArtwork(
             access
         );
         const owns = () =>
+            catalogueArtworkEnabled() &&
             !abort.signal.aborted &&
             !owner.aborted &&
             tv.ownsView() &&
@@ -221,8 +225,9 @@ export function useCatalogueArtwork(
             clearInterval(timer);
             abort.abort();
         };
-    }, [key, tv.fullscreen, owner]);
+    }, [enabled, key, tv.fullscreen, owner]);
     const owns = () =>
+        catalogueArtworkEnabled() &&
         mounted.current &&
         cache.scope === scope &&
         cache.owner === owner &&
@@ -230,6 +235,21 @@ export function useCatalogueArtwork(
         tv.ownsView() &&
         latest.current === key;
     return artworkResolver(cache, supported, owns, () => repaint((n) => n + 1));
+}
+
+function ensureArtworkScope(
+    cache: CatalogueArtworkCache,
+    scope: string,
+    owner: AbortSignal
+) {
+    if (cache.scope !== scope || cache.owner !== owner) {
+        cache.scope = scope;
+        cache.owner = owner;
+        cache.entries.clear();
+        cache.failedUntil.clear();
+        cache.rejected.clear();
+        cache.descriptions.clear();
+    }
 }
 
 function rememberDescription(

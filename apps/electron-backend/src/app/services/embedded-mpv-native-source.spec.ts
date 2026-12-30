@@ -443,23 +443,42 @@ describe('Embedded MPV native source recording invariants', () => {
         expect(commandReplyCase).not.toContain('SessionStatus::Error');
     });
 
-    it('populates the Linux audio track menu from scalar track-list sub-properties', () => {
+    it('populates Linux audio and subtitle menus in one scalar track-list walk', () => {
         expect(widCommonSource).toContain(
             'queryLinuxMpvInteger(socketPath, "track-list/count")'
         );
         expect(widCommonSource).toContain(
             '"track-list/" + std::to_string(index) + "/"'
         );
-        expect(widCommonSource).toContain('queryLinuxMpvAudioTracks');
+        expect(widCommonSource).toContain('queryLinuxMpvTracks');
         expect(widCommonSource).toContain(
             'queryLinuxMpvInteger(socketPath, "aid")'
         );
-        // Full track walks only happen when the track count changes; the
-        // per-tick cost stays at two extra scalar queries.
         expect(widCommonSource).toContain(
-            'if (trackCount && *trackCount != cachedTrackCount) {'
+            'queryLinuxMpvInteger(socketPath, "sid")'
+        );
+        // Full track walks only happen when the track count changes.
+        expect(widCommonSource).toContain(
+            'trackCount && *trackCount != cachedTrackCount;'
         );
         expect(widCommonSource).toContain('session->mpvTrackListCount = -1;');
+    });
+
+    it('retries a Linux track walk when a required property was unavailable', () => {
+        const walk = sourceFunctionBody(
+            widCommonSource,
+            'queryLinuxMpvTracks(',
+            'queryLinuxMpvTracks'
+        );
+        expect(walk).toMatch(/if \(!type\) \{\s*return std::nullopt;/);
+        expect(walk).toMatch(/if \(!id\) \{\s*return std::nullopt;/);
+        expect(widCommonSource).toMatch(
+            /if \(trackCount && refreshedTracks\) \{\s*session->mpvTrackListCount = \*trackCount;/
+        );
+        // A 2 → 3 → 2 transition must retry even when the last count matches.
+        expect(widCommonSource).toMatch(
+            /else if \(needsTrackRefresh\) \{\s*session->mpvTrackListCount = -1;/
+        );
     });
 
     it('clears transient Windows/Linux MPV operation errors after healthy playback states', () => {
@@ -1019,6 +1038,7 @@ describe('Embedded MPV native source recording invariants', () => {
     it('keeps Electron Builder defaults and exact Snap runtime plugs', () => {
         expect(electronBuilderConfig.snap?.plugs).toEqual([
             'default',
+            'screen-inhibit-control',
             {
                 'graphics-core22': {
                     interface: 'content',

@@ -1,5 +1,6 @@
 import { observeSyncRefresh } from './observe-sync-refresh';
 import { syncChangeFlag } from './sync-change-flag';
+import { readPolledSources } from './sync-source-list';
 import {
     projectHistoryBackup,
     createHistoryBackupRestorer,
@@ -273,10 +274,13 @@ export class HistorySyncRuntime {
             // rejecting; only a refresh that reached the server is a sync.
             const reached = this.sources.state() === 'connected';
             const client = this.ensure();
-            for (const source of await this.rows()) {
+            for (const { id } of await readPolledSources(
+                this.sources,
+                this.playlists
+            )) {
                 if (!historyEnabled()) return;
-                await client.refresh(source._id);
-                await client.flush(source._id);
+                await client.refresh(id);
+                await client.flush(id);
             }
             await this.summary();
             if (!client.options.active()) return;

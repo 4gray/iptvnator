@@ -13,6 +13,7 @@ describe('default-on settings coercion', () => {
         ).toEqual({
             epgEnabled: true,
             webPlayerSharedControls: false,
+            miniPlayerEnabled: true,
             portalConnectivityGuard: true,
             embeddedMpvAutoReconnect: true,
             seriesAutoplay: true,
