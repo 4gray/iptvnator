@@ -3016,7 +3016,8 @@
         "LOCKED_CATEGORIES_ROW": "مقفلة: {{count}}",
         "UNLOCK_TO_SHOW": "أدخل رمز PIN للإظهار",
         "HEADER_LOCK": "القفل الآن (الرقابة الأبوية)",
-        "HEADER_UNLOCK": "أدخل رمز PIN للرقابة الأبوية"
+        "HEADER_UNLOCK": "أدخل رمز PIN للرقابة الأبوية",
+        "HEADER_UNLOCKED": "غير مقفل"
     },
     "EXTERNAL_PLAYER": {
         "OPENING_IN": "جارٍ الفتح في {{player}}…",

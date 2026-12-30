@@ -1,13 +1,10 @@
 import type { StalkerRequestOptions } from './stalker-request-options';
-export interface StalkerAuthTransport { sendIpcEvent<T = unknown>(type: string, payload?: unknown): T | Promise<T> }
 import {
     STALKER_REQUEST,
     STALKER_STB_PROFILE_PARAMS,
-} from '@iptvnator/shared/interfaces';
-import {
     normalizeStalkerPortalIdentity,
     type StalkerPortalIdentity,
-} from './stalker-identity.utils';
+} from '@iptvnator/shared/interfaces';
 import {
     combineStalkerPortalMessages,
     isStalkerDeviceConflictMessage,
@@ -26,7 +23,6 @@ import type {
 export type {
     StalkerProfileResponse,
     StalkerPortalCredentials,
-    StalkerAuthenticateOptions,
     StalkerAuthenticationResult,
 } from './stalker-auth.types';
 import {
@@ -36,6 +32,10 @@ import {
     assertNotAborted,
     assertNotAuthFailure,
 } from './stalker-auth.utils';
+
+export interface StalkerAuthTransport {
+    sendIpcEvent<T = unknown>(type: string, payload?: unknown): T | Promise<T>;
+}
 
 /**
  * Raw Stalker authentication requests plus the documented login flow.
@@ -405,6 +405,13 @@ export class StalkerAuthApi {
             }
         }
 
+        this.assertProfileAccepted(js);
+        return settled;
+    }
+
+    private assertProfileAccepted(
+        js: StalkerProfileResponse['js'] | undefined
+    ): void {
         const portalText = combineStalkerPortalMessages(js?.msg, js?.block_msg);
 
         if (toFiniteNumber(js?.status) === 1 || portalText) {
@@ -419,7 +426,5 @@ export class StalkerAuthApi {
                 portalText
             );
         }
-
-        return settled;
     }
 }

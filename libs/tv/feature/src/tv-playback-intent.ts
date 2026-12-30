@@ -45,7 +45,8 @@ export function usePendingPlayback() {
     };
 }
 
-/** Reveal the native element before starting it, then recheck the active request. */
+/** First reveal only: an already visible native element starts the next item synchronously.
+ * Publishing a new episode ID retires the previous sequence activation on render. */
 export async function committedPlayback(owns: () => boolean) {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     return owns();

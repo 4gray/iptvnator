@@ -160,6 +160,9 @@
     /** The ancestor walk and the computed style: asked only of the few elements that matter. */
     function isShown(el) {
         if (el.closest('[hidden],[inert],[aria-hidden="true"],.cdk-visually-hidden,.cdk-overlay-backdrop')) return false;
+        // Chromium can report a box for a field inside collapsed details even
+        // though it cannot receive focus. Keep the summary and its children.
+        if (el.closest('details:not([open]) > :not(summary)')) return false;
         var cs = getComputedStyle(el);
         if (cs.visibility === 'hidden' || cs.display === 'none' || cs.pointerEvents === 'none') return false;
         if (cs.opacity !== '0') return true;

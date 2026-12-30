@@ -41,8 +41,8 @@ test('compact profile rail screenshot', async ({ page }, testInfo) => {
 });
 
 for (const viewport of [
-    { width: 1920, height: 1080, rail: 88, expanded: 200 },
-    { width: 800, height: 720, rail: 64, expanded: 176 },
+    { width: 1920, height: 1080, rail: 64, expanded: 176 },
+    { width: 800, height: 720, rail: 56, expanded: 152 },
 ]) {
     test(
         'compact profile rail remote and pointer at ' + viewport.width,

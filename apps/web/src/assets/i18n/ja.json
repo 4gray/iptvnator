@@ -3016,7 +3016,8 @@
         "LOCKED_CATEGORIES_ROW": "{{count}}件ロック中",
         "UNLOCK_TO_SHOW": "PIN を入力して表示",
         "HEADER_LOCK": "今すぐロック（ペアレンタルロック）",
-        "HEADER_UNLOCK": "ペアレンタル PIN を入力"
+        "HEADER_UNLOCK": "ペアレンタル PIN を入力",
+        "HEADER_UNLOCKED": "ロック解除中"
     },
     "EXTERNAL_PLAYER": {
         "OPENING_IN": "{{player}} で開いています…",
