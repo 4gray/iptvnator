@@ -43,7 +43,12 @@ export interface WebPlayerRecoveryControllerDeps {
     readonly playbackApplicationToken: Signal<WebPlayerApplicationToken>;
     readonly android: Pick<
         AndroidTvPlayback,
-        'pending' | 'failed' | 'linkFailed' | 'unavailable'
+        | 'suspended'
+        | 'pending'
+        | 'started'
+        | 'failed'
+        | 'linkFailed'
+        | 'unavailable'
     >;
     readonly embeddedPlayer: () =>
         | {
@@ -157,6 +162,10 @@ export class WebPlayerRecoveryController {
         if (!playlistId || android.pending()) return null;
         if (android.failed() || android.linkFailed() || android.unavailable()) {
             return { playlistId, result: 'failed' };
+        }
+        // A successful Media3 recovery keeps the web diagnostic for Back.
+        if (android.suspended()) {
+            return android.started() ? { playlistId, result: 'started' } : null;
         }
         if (this.deps.selectedPlayer() === VideoPlayer.EmbeddedMpv) {
             return this.embeddedPlaybackStatus(playlistId);

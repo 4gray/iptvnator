@@ -375,16 +375,18 @@ describe('Android TV playback handoff and recovery', () => {
         expect(action('builtIn')).toBeNull();
     });
 
+    const movie = {
+        ...playback,
+        isLive: false,
+        catalogIdentity: { type: 'vod', playlistId: 'movie', id: 1 },
+    };
+
     it.each(['failed', 'started'] as const)(
         'replaces web playback status with the manual Media3 result (%s)',
         (outcome) => {
             const statuses = TestBed.inject(SourcePlaybackStatusService);
             const player = fixture.componentInstance;
-            fixture.componentRef.setInput('playback', {
-                ...playback,
-                isLive: false,
-                catalogIdentity: { type: 'vod', playlistId: 'movie', id: 1 },
-            });
+            fixture.componentRef.setInput('playback', movie);
             fixture.detectChanges();
             player.handleTimeUpdate(
                 { currentTime: 1, duration: 20, playing: true },
@@ -408,13 +410,12 @@ describe('Android TV playback handoff and recovery', () => {
     );
 
     it('keeps web recovery after Media3 plays part of a VOD item', () => {
-        fixture.componentRef.setInput('playback', {
-            ...playback,
-            isLive: false,
-        });
+        const statuses = TestBed.inject(SourcePlaybackStatusService);
+        fixture.componentRef.setInput('playback', movie);
         fixture.detectChanges();
         report(PlaybackDiagnosticCode.UnsupportedCodec);
         replyToExternalCheck(true);
+        expect(statuses.statusOf('movie')).toBe('failed');
         action('builtIn')?.click();
         fixture.detectChanges();
         const [, id] = JSON.parse(postMessage.mock.lastCall?.[0] as string);
@@ -434,6 +435,7 @@ describe('Android TV playback handoff and recovery', () => {
         );
         fixture.detectChanges();
 
+        expect(statuses.statusOf('movie')).toBe('started');
         expect(action('external')).toBeTruthy();
         expect(action('return')).toBeTruthy();
         expect(fixture.componentInstance.effectiveStartTime()).toBe(6);

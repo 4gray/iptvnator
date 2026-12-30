@@ -175,7 +175,8 @@ On Android TV the panel centers within the video area and uses the app theme
 for actions and focus. The primary action spans the panel. Secondary actions
 stack in narrow players, and the video area scrolls if the panel is taller.
 The active Media3 handoff keeps the web failure visible after Back and can
-promote the external action if both engines fail.
+promote the external action if both engines fail. The source switcher uses
+the current Media3 result even when that web recovery panel stays visible.
 Android native launch and recovery availability requests use `createRandomId()`
 so they also work on plain HTTP home-network hosts.
 The external launch policy also applies to recovery actions in hosted libraries.

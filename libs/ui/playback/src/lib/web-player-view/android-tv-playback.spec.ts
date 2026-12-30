@@ -162,6 +162,18 @@ it('keeps a Media3 failure scoped to the application that opened it', () => {
     }
 });
 
+it('attributes played time only to the current Media3 attempt', () => {
+    const { clear, playback, open, reply, token } = setup();
+    try {
+        reply(open(), false, 2000);
+        expect(playback.started()).toBe(true);
+        token.set(Symbol());
+        expect(playback.started()).toBe(false);
+    } finally {
+        clear();
+    }
+});
+
 it('cancels the posted native launch when retrying the web player', () => {
     const { clear, events, open, playback, postMessage, reply } = setup();
     try {
