@@ -1,3 +1,4 @@
+import { parseCategorySelectionPatch } from './category-selection/category-selection.parse';
 import { parsePersonalScope } from './profiles/profile-scope';
 import type { SourceServerRequest } from './source-sync.interface';
 
@@ -35,7 +36,74 @@ const scopedList =
         method: 'GET',
     });
 
+function validCategoryRevision(value?: string): boolean {
+    if (
+        typeof value !== 'string' ||
+        value.length < 3 ||
+        value.length > 242 ||
+        value[0] !== '"' ||
+        value[value.length - 1] !== '"'
+    )
+        return false;
+    for (let index = 1; index < value.length - 1; index++) {
+        const code = value.charCodeAt(index);
+        if (code <= 0x20 || code === 0x22 || code === 0x7f) return false;
+    }
+    return true;
+}
+
+/** The non-profile request body follows the same operation-specific contract
+ * in hosted and Electron callers. Profile bodies are validated separately. */
+export function sourceRequestPayload(request: SourceServerRequest) {
+    if (request.operation === 'tmdb-transfer')
+        return request.tmdbTransfer?.request;
+    if (request.operation === 'category-selection-update')
+        return request.categorySelection?.patch;
+    return (
+        request.history ??
+        request.favorite ??
+        request.activity ??
+        request.source
+    );
+}
+
+/** Category selection uses the same fixed-path, verified source transport as
+ * the rest of the library. A caller cannot supply a path or arbitrary headers. */
+function categorySelectionRoute(
+    id: string,
+    request: SourceServerRequest
+): Route {
+    const data = request.categorySelection;
+    const update = request.operation === 'category-selection-update';
+    if (
+        !id ||
+        !data ||
+        !['live', 'movie', 'series', 'radio'].includes(data.section) ||
+        request.scope === undefined ||
+        request.cursor !== undefined ||
+        request.source !== undefined ||
+        request.favorite !== undefined ||
+        request.activity !== undefined ||
+        request.history !== undefined ||
+        request.profile !== undefined ||
+        request.tmdbTransfer !== undefined ||
+        (update
+            ? !data.patch || !validCategoryRevision(request.revision)
+            : data.patch !== undefined || request.revision !== undefined)
+    ) {
+        throw new Error('Invalid category selection request');
+    }
+    const owner = parsePersonalScope(request.scope);
+    if (update) parseCategorySelectionPatch(data.patch, owner);
+    const scope = encodeURIComponent(owner);
+    return {
+        path: `/v1/playlists/${id}/category-selection?section=${data.section}&scope=${scope}`,
+        method: update ? 'PATCH' : 'GET',
+    };
+}
 const ROUTES: Record<Operation, RouteOf> = {
+    'category-selection-read': categorySelectionRoute,
+    'category-selection-update': categorySelectionRoute,
     'tmdb-transfer': fixed('/v1/tmdb-transfer', 'POST'),
     instance: fixed('/v1/instance', 'GET'),
     list: fixed('/v1/sources', 'GET'),

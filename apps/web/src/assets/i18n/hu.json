@@ -137,6 +137,10 @@
             "XTREME_IMPORT": "Xtream Codes hozzáadása"
         },
         "PLAYLISTS": {
+            "CONNECT_LIBRARY": "Csatlakozás a könyvtárhoz",
+            "HANDHELD_WELCOME_DESCRIPTION": "Szerezd be a forrásaidat és profiljaidat az otthoni szerveredről.",
+            "LOCAL_SOURCE_ALTERNATIVE": "Kizárólag ehhez az eszközhöz is hozzáadhatsz forrást.",
+            "NO_SOURCES_YET": "Még nincsenek források",
             "SELECT_PLAYLIST": "Forrás kiválasztása",
             "UNTITLED_PLAYLIST": "Névtelen forrás",
             "PLAYLIST_ACTIONS": "Forrás műveletei",
@@ -447,6 +451,7 @@
         }
     },
     "SETTINGS": {
+        "ANDROID_SCAN_TV_QR": "TV QR-kódjának beolvasása",
         "PORTAL_CONNECTIONS": "Kapcsolódás a forrásokhoz",
         "PORTAL_CONNECTIVITY_GUARD": "Kérések átmeneti szüneteltetése elérhetetlen források esetén",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Ismétlődő kapcsolódási hibák esetén az alkalmazás 30 másodpercre szünetelteti az új Xtream- és Stalker-kéréseket. Ha egy forrás csak időnként válik elérhetetlenné, próbálja kikapcsolni ezt a beállítást. A módosítás mentés után, újraindítás nélkül lép érvénybe.",
@@ -1853,6 +1858,16 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
+            "RAW_ID_UNAVAILABLE": "Frissítsd a forrást az eredeti kategóriaazonosítók ellenőrzéséhez. A szinkronizáláshoz minden kategóriának egyedi azonosítóra van szüksége.",
+            "IMPORT_REVIEW_SCOPE": "Az importálás {{sources}} csatolt forrás {{sections}} szakaszát érinti, ebből {{linkedSections}} a csatolt könyvtár gyorsítótárából származik. A szerver meglévő kijelölései és a profilhoz tartozó felülbírálások megmaradnak.",
+            "IMPORT_REVIEW_COUNTS": "Ellenőrzés: {{verified}} meglévő kategória ellenőrizve ({{enabled}} engedélyezve), {{unavailable}} korábbi kategória nem érhető el vagy megváltozott, {{unverifiedCurrent}} jelenlegi kategória nincs ellenőrizve.",
+            "IMPORT_REVIEW_DETAIL": "Csak az ellenőrzött és engedélyezett önálló kategóriák kerülnek importálásra. Ezekben a szakaszokban az ellenőrizetlen és új kategóriák a kijelölésükig rejtve maradnak.",
+            "IMPORT_CONFIRM_VERIFIED": "Ellenőrzött kijelölések importálása",
+            "IMPORT_EXISTING": "Meglévő kategóriakijelöléseim használata",
+            "IMPORT_RESULT": "{{imported}} szakasz szinkronizálva, {{skipped}} kihagyva.",
+            "IMPORT_FAILED": "Nem sikerült befejezni a kategóriák importálását. {{imported}} szakasz szinkronizálva. A korábban mentett kijelölések megmaradnak; az újbóli próbálkozás előtt nyisd meg és ellenőrizd őket.",
+            "SHARED_SELECTION": "Az alapértelmezett kijelölés mentése ehhez a forráshoz az azt öröklő profilok számára. A megjelenített kijelölések szinkronizálódnak.",
+            "PROFILE_SELECTION": "A megjelenített kijelölések mentése csak ehhez a profilhoz. A többi profil változatlan marad.",
             "TITLE": "Kategóriák kezelése",
             "LOADING": "Kategóriák betöltése…",
             "SELECTED": "Összesen kijelölve",
@@ -3021,6 +3036,7 @@
         }
     },
     "HOSTED_SERVER": {
+        "LOCAL_LIBRARY_SEPARATE": "Csatlakozz ezen a számítógépen a szerverhez, hogy kezeld a párosított eszközök által használt megosztott forrásokat és profilokat. A helyi könyvtár különálló, módosításai nem szinkronizálódnak automatikusan.",
         "USE_OWN_CONNECTOR": "Saját Cloudflare-csatlakozó használata",
         "GUIDED_TITLE": "Cloudflare távoli hozzáférés beállítása",
         "BROWSER_SETUP_TITLE": "Cloudflare-fiók csatlakoztatása",
@@ -3078,6 +3094,14 @@
         "REMOTE_TESTING": "Védett távoli útvonal tesztelése…",
         "REMOTE_PROTECTED": "A Cloudflare Access az elvárt módon válaszolt. A védett végpont elérhető; ez a teszt nem igazolja a bejelentkezett eszközök hozzáférését.",
         "REMOTE_UNVERIFIED": "Nem sikerült ellenőrizni a védett távoli útvonalat. Ellenőrizd az alagút és az Access beállításait.",
+        "REVOKE_ALL": "Összes párosított eszköz hozzáférésének visszavonása",
+        "REVOKE_ALL_CONFIRM": "Visszavonod az összes párosított eszköz hozzáférését minden kapcsolati módban, és törlöd a függőben lévő meghívókat? Minden eszközt újra kell párosítani. A könyvtárad és a jelenlegi szerverbeállítások változatlanok maradnak.",
+        "ALL_DEVICES_REVOKED": "Az összes párosított eszköz hozzáférése és a függőben lévő meghívók visszavonva.",
+        "RESET_SETUP": "Kapcsolat beállításainak visszaállítása",
+        "RESET_SETUP_DESCRIPTION": "Állítsd le a szervert, vond vissza az összes eszköz hozzáférését, és töröld a mentett kapcsolatbeállításokat a könyvtár törlése nélkül.",
+        "RESET_SETUP_CONFIRM": "Leállítod a kiszolgálást, visszavonod az összes párosított eszköz hozzáférését és meghívót, valamint törlöd a mentett hálózati beállításokat, a helyi hozzáférési kódot, a böngészős párosítás jóváhagyási jelszavát és a csatlakozó tokent? Minden eszközt újra kell párosítani. A források, profilok és PIN-kódjaik, kategóriabeállítások, kedvencek, megtekintési előzmények, lejátszási állapot, szerverazonosság és a Cloudflare-fiók megmaradnak.",
+        "SETUP_RESET": "Kapcsolat beállításai visszaállítva. A könyvtárad változatlan.",
+        "SETUP_RESET_FAILED": "A kapcsolat visszaállítása nem sikerült. Ellenőrizd a szerver állapotát, majd próbáld újra.",
         "MODE": "A kiszolgáló üzemmódja",
         "TUNNEL": "Cloudflare Tunnel",
         "PC_ONLY": "Csak ez a számítógép",

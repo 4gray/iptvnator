@@ -1,3 +1,4 @@
+import type { CategorySelectionSnapshot } from './category-selection/category-selection.contract';
 import type {
     CloudflareSetupCommand,
     CloudflareSetupResult,
@@ -59,6 +60,7 @@ import {
     ExternalPlayerSession,
 } from './external-player-session.interface';
 import {
+    CategorySearchPolicy,
     GlobalSearchPaginationOptions,
     GlobalSearchResult,
     GlobalSearchResultSource,
@@ -132,18 +134,10 @@ type ElectronBridgePortalContentType = 'live' | 'movie' | 'series';
 type ElectronBridgePlaybackContentType = 'vod' | 'episode';
 
 type ElectronBridgePlaylistType =
-    | 'm3u-file'
-    | 'm3u-text'
-    | 'm3u-url'
-    | 'stalker'
-    | 'xtream';
+    'm3u-file' | 'm3u-text' | 'm3u-url' | 'stalker' | 'xtream';
 
 type ElectronBridgeEpgProgressStatus =
-    | 'cancelled'
-    | 'complete'
-    | 'error'
-    | 'loading'
-    | 'queued';
+    'cancelled' | 'complete' | 'error' | 'loading' | 'queued';
 
 export type ElectronBridgeEpgProgressPhase = 'parsing' | 'saving';
 
@@ -156,11 +150,7 @@ export type ElectronBridgeSecurityErrorCode =
     (typeof ELECTRON_BRIDGE_SECURITY_ERROR_CODES)[keyof typeof ELECTRON_BRIDGE_SECURITY_ERROR_CODES];
 
 type ElectronBridgeDbOperationStatus =
-    | 'cancelled'
-    | 'completed'
-    | 'error'
-    | 'progress'
-    | 'started';
+    'cancelled' | 'completed' | 'error' | 'progress' | 'started';
 
 type ElectronBridgeRemoteControlCommandType =
     | 'channel-select-number'
@@ -171,12 +161,7 @@ type ElectronBridgeRemoteControlCommandType =
 type ElectronBridgeRemotePortal = 'm3u' | 'stalker' | 'unknown' | 'xtream';
 
 export type ElectronBridgeDownloadStatus =
-    | 'canceled'
-    | 'completed'
-    | 'downloading'
-    | 'failed'
-    | 'paused'
-    | 'queued';
+    'canceled' | 'completed' | 'downloading' | 'failed' | 'paused' | 'queued';
 
 export const ELECTRON_BRIDGE_DOWNLOAD_START_REASONS = {
     AlreadyDownloaded: 'already-downloaded',
@@ -574,12 +559,21 @@ interface ElectronBridgePlaylistRow {
 
 type ElectronBridgePlaylistUpsertInput = Playlist | ElectronBridgePlaylistInput;
 
+export interface ExistingCategorySelectionRow {
+    xtreamId: number;
+    name: string;
+    hidden: boolean;
+    rawCategoryId: string | null;
+}
+
 interface ElectronBridgeCategoryRow {
     id: number;
     name: string;
     playlist_id: string;
     type: 'movies' | 'live' | 'series';
     xtream_id: number;
+    /** Exact provider ID. Missing or null may be recovered. An empty string marks a conflict requiring a full refresh. */
+    rawCategoryId?: string | null;
     hidden: boolean;
     /** Parental lock index, stamped from the renderer's lock store. */
     locked: boolean;
@@ -837,8 +831,7 @@ export interface ElectronBridgeApi {
     sourceSyncRequest?: (
         request: import('./source-sync.interface').SourceServerRequest
     ) => Promise<import('./source-sync.interface').SourceServerResponse>;
-    sourceSyncLibraries?: () =>
-        import('./source-sync.interface').SavedSourceServerConnection[];
+    sourceSyncLibraries?: () => import('./source-sync.interface').SavedSourceServerConnection[];
     sourceSyncLibrary?: (
         change: import('./source-sync.interface').SourceLibraryChange
     ) => Promise<number | null>;
@@ -1329,7 +1322,8 @@ export interface ElectronBridgeApi {
     dbHasCategories: (playlistId: string, type: string) => Promise<boolean>;
     dbGetCategories: (
         playlistId: string,
-        type: string
+        type: string,
+        categorySelection?: CategorySelectionSnapshot
     ) => Promise<ElectronBridgeCategoryRow[]>;
     dbSaveCategories: (
         playlistId: string,
@@ -1343,6 +1337,17 @@ export interface ElectronBridgeApi {
         playlistId: string,
         type: string
     ) => Promise<ElectronBridgeCategoryRow[]>;
+    dbRecoverXtreamCategoryIds: (
+        playlistId: string,
+        categories: XtreamCategory[],
+        type: 'live' | 'movies' | 'series',
+        instanceId: string
+    ) => Promise<void>;
+    dbReadStandaloneCategorySelection: (
+        playlistId: string,
+        type: 'live' | 'movies' | 'series',
+        instanceId: string
+    ) => Promise<ExistingCategorySelectionRow[] | null>;
     dbUpdateCategoryVisibility: (
         categoryIds: number[],
         hidden: boolean,
@@ -1368,7 +1373,12 @@ export interface ElectronBridgeApi {
      * themselves.
      */
     xtreamContentTextReadEnabled?: boolean;
-    dbGetContent: XtreamContentRead<ElectronBridgeXtreamContent>;
+    dbGetContent: XtreamContentRead<ElectronBridgeXtreamContent> &
+        ((
+            playlistId: string,
+            type: string,
+            categorySelection?: CategorySelectionSnapshot
+        ) => Promise<ElectronBridgeXtreamContent[]>);
     /**
      * The first rows of a saved movie or series list in the catalog view's
      * default order; empty while the type's import has not completed.
@@ -1392,7 +1402,8 @@ export interface ElectronBridgeApi {
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden?: boolean
+        excludeHidden?: boolean,
+        categoryPolicy?: CategorySearchPolicy
     ) => Promise<ElectronBridgeXtreamContent[]>;
     dbGlobalSearch: (
         searchTerm: string,
@@ -1404,7 +1415,8 @@ export interface ElectronBridgeApi {
     dbGetGlobalRecentlyAdded: (
         kind: ElectronBridgeGlobalRecentlyAddedKind,
         limit?: number,
-        playlistType?: ElectronBridgePlaylistType
+        playlistType?: ElectronBridgePlaylistType,
+        categoryPolicy?: CategorySearchPolicy
     ) => Promise<ElectronBridgeGlobalRecentlyAddedItem[]>;
     dbGetRecentlyViewed: () => Promise<ElectronBridgeGlobalRecentItem[]>;
     dbClearRecentlyViewed: () => Promise<ElectronBridgeResult>;

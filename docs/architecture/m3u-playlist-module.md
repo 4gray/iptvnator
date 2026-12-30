@@ -884,6 +884,10 @@ Global search used to parse the document of every M3U playlist whose text
 contained the term, on every search and every further page. It now reads a
 channel index next to the documents, which stay the source of truth.
 
+Selection uses the raw group key before ranking or limiting results. Indexes
+created before the raw group field was added use the document fallback until
+the index is rebuilt. The normalized title remains a search field only.
+
 - `m3u_search_fts` (FTS5, trigram) holds one row per channel: name,
   `tvg.name` and group title folded by `normalizeSearchMatchText`, and the
   channel as search returns it (no `raw`). A playlist's rows are one
@@ -1353,9 +1357,16 @@ channel-list-container/
 - The groups rail header also owns an inline search toggle that filters the
   currently visible groups without mutating the workspace-level route search
   term used by the broader channel views.
-- The dialog operates on the full grouped dataset, while the left rail and
-  channel pane render only groups whose titles are not listed in
-  `hiddenGroupTitles`.
+- The dialog lists the full grouped dataset. For linked sources with an
+  initialized [category selection](category-selection.md), All and Groups
+  apply the active profile's effective choices before searching. Saving a
+  linked edit leaves local `hiddenGroupTitles` intact. A pending or failed
+  linked read cannot reveal groups from a previous profile.
+
+Local visibility for standalone playlists and uninitialized sections follows
+the existing playlist metadata.
+
+- The left rail and channel pane in Groups omit locally hidden titles.
 - `ChannelListContainerComponent` reads `hiddenGroupTitles` from the active M3U
   playlist metadata and passes it into the groups view. Saving dialog changes
   dispatches `PlaylistActions.updatePlaylistMeta`.
@@ -2105,15 +2116,21 @@ stream to `runEpgImport` from `@iptvnator/shared/epg-store`. The store uses
 one `StreamingEpgParser` from `@iptvnator/shared/epg-parser` per source,
 feeds it UTF-8 chunks with `write` and calls `finish` at EOF. Channel and
 programme callbacks stage batches before the complete guide is available.
+Fast store imports buffer at most 500 valid programmes per callback so XML
+slices can be released after two 250-row SQLite inserts. Progress still
+counts every 1,000 records, including invalid ones, and the final partial
+batch. Direct parser callers keep their configured batch size by default.
 The worker owns authorization, proxy and trust settings, the cancellation
 signal, progress IPC and the writer permit.
 
 The parser keeps a bounded timestamp cache and reads adjacent simple records
 directly after a confirmed SAX programme boundary. A title, description,
 category, episode number or rating value may consist of one complete CDATA
-section. Its contents stay literal, including XML entities. Mixed text,
-adjacent sections, a closing bracket or carriage return in CDATA, surrogate
-pairs and records split across chunks stay with SAX.
+section. Its contents stay literal, including XML entities. In ordinary
+text the same fields decode the five predefined XML entities once. Numeric
+references, unknown entities, mixed text, adjacent sections, a closing
+bracket or carriage return in CDATA, surrogate pairs and records split
+across chunks stay with SAX.
 `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` disables the fast path. The database
 imports the timestamp helpers from `@iptvnator/shared/epg-parser/time` so
 legacy timestamps and XMLTV use the same normalization without loading the

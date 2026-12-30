@@ -149,6 +149,7 @@
     flex-direction: column;
     min-height: 0;
     overflow-y: auto;
+    overscroll-behavior-y: var(--app-overscroll-y, auto);
     padding: var(--standby-padding);
 }
 
@@ -164,6 +165,10 @@
 
 :host(.app-standby-view--center) .standby__copy {
     margin-block: auto;
+}
+
+:host(.app-standby-view--start) .standby__copy {
+    margin-block: 0;
 }
 
 .standby__plate {

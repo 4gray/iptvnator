@@ -1041,6 +1041,79 @@ test('excludes only Snap template library roots from Electron isolation checks',
     }
 });
 
+test('accepts AppImage toolset SONAME links but still checks their libraries', () => {
+    const fixture = createSystemPayload({ architecture: 'arm64' });
+    const libraryDir = path.join(fixture.appDir, 'usr', 'lib');
+    const library = path.join(libraryDir, 'libXss.so.1.0.0');
+    const link = path.join(libraryDir, 'libXss.so.1');
+    const outside = path.join(fixture.appDir, 'libelectron-extra.so');
+    fs.mkdirSync(libraryDir, { recursive: true });
+    fs.writeFileSync(library, 'toolset library');
+    fs.writeFileSync(path.join(libraryDir, 'notes.txt'), 'not a library');
+    fs.writeFileSync(outside, 'electron library');
+
+    const verify = (needed = []) => {
+        const inspected = [];
+        const errors = verifyExtractedLinuxFrameCopyRuntime({
+            resourceDir: fixture.resourceDir,
+            artifactFormat: 'appimage',
+            profileName: 'portable',
+            packageDependencies: [],
+            elfInspector(binaryPath) {
+                inspected.push(binaryPath);
+                return binaryPath === library
+                    ? { soname: null, needed, rpath: [], runpath: [] }
+                    : validElfInspector(binaryPath);
+            },
+            probeRunner() {
+                assert.fail('foreign-architecture AppImage must not probe');
+            },
+        });
+        return { errors: errors.join('\n'), inspected };
+    };
+    const relink = (target, linkPath = link) => {
+        fs.rmSync(linkPath, { force: true });
+        fs.symlinkSync(target, linkPath);
+    };
+
+    try {
+        relink('libXss.so.1.0.0');
+        const accepted = verify();
+        assert.equal(accepted.errors, '');
+        assert.ok(accepted.inspected.includes(library));
+        assert.equal(accepted.inspected.includes(link), false);
+
+        assert.match(
+            verify(['libmpv.so.2']).errors,
+            /Electron library must not link libmpv.*libXss\.so\.1\.0\.0/
+        );
+
+        for (const target of [
+            'missing.so.1',
+            'notes.txt',
+            '../../libelectron-extra.so',
+            outside,
+            'libXss.so.1',
+        ]) {
+            relink(target);
+            assert.match(
+                verify().errors,
+                /Electron library must be a regular file: .*libXss\.so\.1/,
+                target
+            );
+        }
+
+        fs.rmSync(link);
+        relink('libelectron-extra.so', path.join(fixture.appDir, 'libEGL.so'));
+        assert.match(
+            verify().errors,
+            /Electron library must be a regular file: .*libEGL\.so/
+        );
+    } finally {
+        fs.rmSync(fixture.root, { recursive: true, force: true });
+    }
+});
+
 test('rejects helper probes terminated by a signal or exhausted hard timeouts', () => {
     for (const { probeResult, expectedAttempts } of [
         {

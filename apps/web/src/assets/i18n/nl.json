@@ -137,6 +137,10 @@
             "XTREME_IMPORT": "Xtream Codes toevoegen"
         },
         "PLAYLISTS": {
+            "CONNECT_LIBRARY": "Verbinden met bibliotheek",
+            "HANDHELD_WELCOME_DESCRIPTION": "Haal je bronnen en profielen op van je thuisserver.",
+            "LOCAL_SOURCE_ALTERNATIVE": "Je kunt ook een bron toevoegen die alleen op dit apparaat beschikbaar is.",
+            "NO_SOURCES_YET": "Nog geen bronnen",
             "SELECT_PLAYLIST": "Bron selecteren",
             "UNTITLED_PLAYLIST": "Naamloze bron",
             "PLAYLIST_ACTIONS": "Bronacties",
@@ -447,6 +451,7 @@
         }
     },
     "SETTINGS": {
+        "ANDROID_SCAN_TV_QR": "QR-code van tv scannen",
         "PORTAL_CONNECTIONS": "Bronverbindingen",
         "PORTAL_CONNECTIVITY_GUARD": "Verzoeken aan onbereikbare bronnen pauzeren",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Pauzeer nieuwe Xtream- en Stalker-verzoeken 30 seconden na herhaalde verbindingsfouten. Probeer dit uit te schakelen als een bron af en toe onbereikbaar is. Geldt na opslaan, zonder herstart.",
@@ -1853,6 +1858,16 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
+            "RAW_ID_UNAVAILABLE": "Vernieuw de bron om de oorspronkelijke categorie-ID’s te controleren. Voor synchronisatie moet elke categorie een unieke ID hebben.",
+            "IMPORT_REVIEW_SCOPE": "De import omvat {{sources}} gekoppelde bronnen en {{sections}} secties, waarvan {{linkedSections}} uit de cache van de gekoppelde bibliotheek. Bestaande serverselecties en profielafwijkingen blijven behouden.",
+            "IMPORT_REVIEW_COUNTS": "Controle: {{verified}} bestaande categorieën geverifieerd ({{enabled}} ingeschakeld), {{unavailable}} eerdere categorieën onbeschikbaar of gewijzigd, {{unverifiedCurrent}} huidige categorieën niet geverifieerd.",
+            "IMPORT_REVIEW_DETAIL": "Alleen geverifieerde, ingeschakelde zelfstandige categorieën worden geïmporteerd. In die secties blijven niet-geverifieerde en nieuwe categorieën verborgen totdat je ze selecteert.",
+            "IMPORT_CONFIRM_VERIFIED": "Geverifieerde keuzes importeren",
+            "IMPORT_EXISTING": "Mijn bestaande categorieselecties gebruiken",
+            "IMPORT_RESULT": "{{imported}} secties gesynchroniseerd en {{skipped}} overgeslagen.",
+            "IMPORT_FAILED": "Importeren van categorieën kon niet worden voltooid. {{imported}} secties gesynchroniseerd. Eerder opgeslagen selecties zijn behouden; open en controleer ze opnieuw voordat je het nogmaals probeert.",
+            "SHARED_SELECTION": "Sla de standaardselectie voor deze bron op voor profielen die deze overnemen. De weergegeven keuzes worden gesynchroniseerd.",
+            "PROFILE_SELECTION": "Sla de weergegeven keuzes alleen voor dit profiel op. Andere profielen blijven ongewijzigd.",
             "TITLE": "Categorieën beheren",
             "LOADING": "Categorieën laden...",
             "SELECTED": "Totaal geselecteerd",
@@ -3021,6 +3036,7 @@
         }
     },
     "HOSTED_SERVER": {
+        "LOCAL_LIBRARY_SEPARATE": "Maak verbinding met de server op deze computer om de gedeelde bronnen en profielen van gekoppelde apparaten te beheren. De lokale bibliotheek staat los daarvan en wijzigingen worden niet automatisch gesynchroniseerd.",
         "USE_OWN_CONNECTOR": "Mijn eigen Cloudflare-connector gebruiken",
         "GUIDED_TITLE": "Externe toegang via Cloudflare instellen",
         "BROWSER_SETUP_TITLE": "Een Cloudflare-account verbinden",
@@ -3078,6 +3094,14 @@
         "REMOTE_TESTING": "Beveiligde externe route testen…",
         "REMOTE_PROTECTED": "Cloudflare Access heeft zoals verwacht gereageerd. Het beveiligde eindpunt is bereikbaar; deze test controleert niet de toegang van aangemelde apparaten.",
         "REMOTE_UNVERIFIED": "De beveiligde externe route kon niet worden geverifieerd. Controleer de tunnel- en Access-configuratie.",
+        "REVOKE_ALL": "Alle gekoppelde apparaten intrekken",
+        "REVOKE_ALL_CONFIRM": "Alle gekoppelde apparaten in alle verbindingsmodi intrekken en alle openstaande uitnodigingen annuleren? Elk apparaat moet opnieuw worden gekoppeld. Je bibliotheek en huidige serverconfiguratie blijven intact.",
+        "ALL_DEVICES_REVOKED": "Alle gekoppelde apparaten en openstaande uitnodigingen zijn ingetrokken.",
+        "RESET_SETUP": "Verbindingsinstellingen resetten",
+        "RESET_SETUP_DESCRIPTION": "Stop de server, trek alle apparaten in en verwijder opgeslagen verbindingsinstellingen zonder je bibliotheek te wissen.",
+        "RESET_SETUP_CONFIRM": "Hosting stoppen, alle gekoppelde apparaten en uitnodigingen intrekken en opgeslagen netwerkinstellingen, lokale toegangscode, wachtwoord voor goedkeuring van browserkoppeling en connectortoken wissen? Elk apparaat moet opnieuw worden gekoppeld. Bronnen, profielen en hun pincodes, categorievoorkeuren, favorieten, kijkgeschiedenis, afspeelvoortgang, serveridentiteit en het Cloudflare-account blijven behouden.",
+        "SETUP_RESET": "Verbindingsinstellingen gereset. Je bibliotheek is ongewijzigd.",
+        "SETUP_RESET_FAILED": "De verbinding kon niet worden gereset. Controleer de serverstatus en probeer het opnieuw.",
         "MODE": "Servermodus",
         "TUNNEL": "Cloudflare Tunnel",
         "PC_ONLY": "Alleen deze computer",

@@ -14,6 +14,7 @@
                 "production",
                 "^production",
                 { "env": "TV_NIGHTLY_VERSION" },
+                { "env": "TV_SERVER_CLIENT_VERSION" },
                 "{workspaceRoot}/package.json",
                 { "runtime": "node apps/tv/build-info.ts --cache-key" }
             ],

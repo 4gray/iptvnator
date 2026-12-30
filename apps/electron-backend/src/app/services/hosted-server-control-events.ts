@@ -13,7 +13,16 @@ import {
     validateHostedMode,
     validateHostedTunnelToken,
 } from './hosted-mode-config';
-import { HOSTED_SERVER_ENABLED, store } from './store.service';
+import { resetHostedConnectionFiles } from './hosted-server-files';
+import { forgetHostedCloudflareCredential } from './hosted-cloudflare.service';
+import { getHostedServerAccessCode } from './hosted-server-session';
+import {
+    HOSTED_SERVER_ENABLED,
+    HOSTED_SERVER_MODE,
+    HOSTED_SERVER_CONFIGURATIONS,
+    HOSTED_SERVER_LAN_ADDRESS,
+    store,
+} from './store.service';
 
 interface HostedLifecycle {
     state(): HostedServerStatus;
@@ -30,6 +39,10 @@ interface HostedLifecycle {
         token?: string
     ): Promise<void>;
     run(operation: () => Promise<void>): Promise<HostedServerStatus>;
+    resetSetup(
+        operation: () => Promise<HostedServerStatus>
+    ): Promise<HostedServerStatus>;
+    isResetting(): boolean;
 }
 
 export function registerHostedServerControl(
@@ -56,6 +69,23 @@ export function registerHostedServerControl(
                     lifecycle.status
                 );
             }
+            if (command === 'reset-setup')
+                return lifecycle.resetSetup(() =>
+                    lifecycle.run(async () => {
+                        store.set(HOSTED_SERVER_ENABLED, false);
+                        await lifecycle.stop();
+                        if (lifecycle.worker())
+                            throw new Error('Hosted worker still running');
+                        resetHostedConnectionFiles(() => {
+                            forgetHostedCloudflareCredential();
+                            store.delete(HOSTED_SERVER_MODE);
+                            store.delete(HOSTED_SERVER_CONFIGURATIONS);
+                            store.delete(HOSTED_SERVER_LAN_ADDRESS);
+                        });
+                    })
+                );
+            if (lifecycle.isResetting())
+                throw new Error('Hosted setup reset in progress');
             if (command === 'stop')
                 return lifecycle.run(async () => {
                     store.set(HOSTED_SERVER_ENABLED, false);
@@ -97,4 +127,10 @@ export function registerHostedServerControl(
             throw new Error('Invalid hosted server command');
         }
     );
+    handleBridgeInvoke(ipcMain, 'hostedServerAccessCode', (event) => {
+        checkSender(event);
+        if (lifecycle.state().state !== 'running' || lifecycle.state().mode)
+            throw new Error('Server access code is unavailable');
+        return getHostedServerAccessCode();
+    });
 }

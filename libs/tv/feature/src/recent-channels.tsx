@@ -4,9 +4,11 @@ import { recentChannels, type Media, type UserData } from '@iptvnator/tv/util';
 export function RecentChannels({
     data,
     play,
+    artwork,
 }: {
     data: UserData;
     play: (item: Media) => void;
+    artwork: (item: Media) => string | undefined;
 }) {
     const channels = recentChannels(data);
     if (!channels.length) return null;
@@ -18,8 +20,8 @@ export function RecentChannels({
                     {channels.map((item) => (
                         <ChannelCard
                             key={item.id}
-                            item={item}
-                            open={play}
+                            item={{ ...item, poster: artwork(item) }}
+                            open={() => play(item)}
                             focusKey={JSON.stringify([
                                 'home',
                                 'recent-channels',

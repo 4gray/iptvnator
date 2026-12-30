@@ -5,13 +5,18 @@ import {
 import express, { type RequestHandler } from 'express';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { DevicePairingStore } from './device-pairing-store';
-import { matchesAccessToken, readBearerToken } from './access-guard';
+import { mountTvOAuthHandoff } from './tv-oauth-handoff';
+import { createDeviceAdminGuard } from './device-pairing-admin-guard';
+import { mountDevicePairingLimits } from './device-pairing-limits';
+import { readBearerToken } from './access-guard';
 import type { CloudflareAccessCheck } from '../cloudflare-access';
-import { inviteFromCloudflareDevice, registerCloudflareDevice } from './cloudflare-device-access';
+import {
+    inviteFromCloudflareDevice,
+    registerCloudflareDevice,
+} from './cloudflare-device-access';
 import {
     hostedIngressOrigin,
     hostedLanOrigin,
-    isHostedWorkerRequest,
     type HostedIngressState,
 } from '../hosted-ingress';
 
@@ -25,55 +30,8 @@ export function createDevicePairingRouter(
     cloudflareAccess?: CloudflareAccessCheck
 ) {
     const router = express.Router();
-    const pairingPaths = ['/device-pairing', '/devices'];
-    router.use(pairingPaths, (_req, res, next) => {
-        res.set('Cache-Control', 'no-store');
-        next();
-    });
-    const json = express.json({ limit: '4kb' });
-    const pairingLimit = rateLimit({
-        windowMs: 60_000,
-        limit: 120,
-        standardHeaders: 'draft-8',
-        legacyHeaders: false,
-        keyGenerator: (req, res) =>
-            res.locals.claimPollKey ??
-            ipKeyGenerator(req.socket.remoteAddress ?? 'unknown'),
-    });
-    // Devices behind one tunnel share a peer address. Only a live claim's owner gets its polling budget.
-    router.post('/device-pairing/complete', (req, res, next) => {
-        json(req, res, (error) => {
-            if (error) {
-                void pairingLimit(req, res, (limitError) =>
-                    next(limitError ?? error)
-                );
-                return;
-            }
-            if (store.ownsClaim(req.body?.claimId, req.body?.claimSecret))
-                res.locals.claimPollKey = 'claim:' + req.body.claimId;
-            next();
-        });
-    });
-    router.use(pairingPaths, pairingLimit, json);
-    const admin: RequestHandler = (req, res, next) => {
-        if (isHostedWorkerRequest(req)) {
-            next();
-            return;
-        }
-        const local =
-            !workerOnly && !hostedIngressOrigin(req) &&
-            req.socket.remoteAddress === '127.0.0.1' &&
-            req.socket.localAddress === '127.0.0.1' &&
-            req.get('host') === `127.0.0.1:${req.socket.localPort}`;
-        if (
-            !local ||
-            !matchesAccessToken(req.get('authorization'), sharedToken)
-        ) {
-            res.sendStatus(403);
-            return;
-        }
-        next();
-    };
+    mountDevicePairingLimits(router, store, !!cloudflareAccess);
+    const admin = createDeviceAdminGuard(sharedToken, workerOnly);
     router.get('/device-pairing/browser-settings', admin, (_req, res) => {
         res.json({ passwordConfigured: store.passwordConfigured() });
     });
@@ -259,7 +217,10 @@ export function createDevicePairingRouter(
     );
     router.post('/device-pairing/invite', admin, (req, res) => {
         const origin = workerOnly ? req.body?.origin : undefined;
-        if (workerOnly && (typeof origin !== 'string' || origin.length > 2048)) {
+        if (
+            workerOnly &&
+            (typeof origin !== 'string' || origin.length > 2048)
+        ) {
             res.sendStatus(400);
             return;
         }
@@ -275,8 +236,15 @@ export function createDevicePairingRouter(
         res.status(201).json(invite);
     });
     if (cloudflareAccess) {
-        router.post('/device-pairing/cloudflare', registerCloudflareDevice(store, instanceId, cloudflareAccess));
-        router.post('/device-pairing/cloudflare-invite', inviteFromCloudflareDevice(store, instanceId, cloudflareAccess));
+        mountTvOAuthHandoff(router, store, instanceId, cloudflareAccess);
+        router.post(
+            '/device-pairing/cloudflare',
+            registerCloudflareDevice(store, instanceId, cloudflareAccess)
+        );
+        router.post(
+            '/device-pairing/cloudflare-invite',
+            inviteFromCloudflareDevice(store, instanceId, cloudflareAccess)
+        );
     }
     router.post('/device-pairing/claim', (req, res) => {
         const { inviteId, name } = req.body ?? {};
@@ -323,12 +291,14 @@ export function createDevicePairingRouter(
     });
     router.get('/devices', admin, (req, res) => {
         const invite = req.query.invite;
-        res.json(store.list(
-            !!cloudflareAccess,
-            typeof invite === 'string' && /^[A-Za-z0-9_-]{43}$/.test(invite)
-                ? invite
-                : undefined
-        ));
+        res.json(
+            store.list(
+                !!cloudflareAccess,
+                typeof invite === 'string' && /^[A-Za-z0-9_-]{43}$/.test(invite)
+                    ? invite
+                    : undefined
+            )
+        );
     });
     router.post('/device-pairing/approve', admin, (req, res) => {
         if (
@@ -349,18 +319,37 @@ export function createDevicePairingRouter(
             res.sendStatus(400);
             return;
         }
-        if (!store.setApproval(String(req.params.id), req.body.canApprove, !!cloudflareAccess)) {
+        if (
+            !store.setApproval(
+                String(req.params.id),
+                req.body.canApprove,
+                !!cloudflareAccess
+            )
+        ) {
             res.sendStatus(404);
             return;
         }
+        res.sendStatus(204);
+    });
+    mountDeviceRevocationRoutes(router, store, admin, !!cloudflareAccess);
+    return router;
+}
+
+function mountDeviceRevocationRoutes(
+    router: ReturnType<typeof express.Router>,
+    store: DevicePairingStore,
+    admin: RequestHandler,
+    cloudflare: boolean
+): void {
+    router.delete('/devices', admin, (_req, res) => {
+        store.revokeAll();
         res.sendStatus(204);
     });
     router.delete('/devices/:id', admin, (req, res) => {
-        if (!store.revoke(String(req.params.id), !!cloudflareAccess)) {
+        if (!store.revoke(String(req.params.id), cloudflare)) {
             res.sendStatus(404);
             return;
         }
         res.sendStatus(204);
     });
-    return router;
 }

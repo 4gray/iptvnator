@@ -269,3 +269,7 @@ app-workspace-shell-context-sidebar {
         grid-row: 4;
     }
 }
+
+.workspace-content-frame.handheld-settings-content-hidden {
+    display: none;
+}

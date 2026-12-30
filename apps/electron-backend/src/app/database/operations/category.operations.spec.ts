@@ -25,6 +25,7 @@ const categoryWireShape = {
     name: schema.categories.name,
     type: schema.categories.type,
     xtream_id: schema.categories.xtreamId,
+    rawCategoryId: schema.categories.rawCategoryId,
     hidden: schema.categories.hidden,
     locked: schema.categories.locked,
 };
@@ -33,6 +34,7 @@ function createDbMock(existingCount = 0) {
     const where = jest.fn().mockImplementation(() =>
         Object.assign(Promise.resolve([{ count: existingCount }]), {
             get: jest.fn().mockReturnValue(undefined),
+            all: jest.fn().mockReturnValue([]),
         })
     );
     const from = jest.fn().mockReturnValue({ where });
@@ -60,7 +62,8 @@ function createDbMock(existingCount = 0) {
 
 describe('category.operations', () => {
     it('orders visible categories by provider position with an insertion order fallback', async () => {
-        const orderBy = jest.fn<Promise<unknown[]>, [SQL, typeof schema.categories.id]>()
+        const orderBy = jest
+            .fn<Promise<unknown[]>, [SQL, typeof schema.categories.id]>()
             .mockResolvedValue([]);
         const where = jest.fn().mockReturnValue({ orderBy });
         const from = jest.fn().mockReturnValue({ where });
@@ -79,7 +82,7 @@ describe('category.operations', () => {
         expect(select).toHaveBeenCalledWith(categoryWireShape);
     });
 
-    it('projects all categories to the snake_case wire shape', async () => {
+    it('preserves the category wire fields and reads the editor’s raw provider ID', async () => {
         const orderBy = jest.fn().mockResolvedValue([]);
         const where = jest.fn().mockReturnValue({ orderBy });
         const from = jest.fn().mockReturnValue({ where });
@@ -90,7 +93,10 @@ describe('category.operations', () => {
 
         await getAllCategories(db, 'playlist-1', 'movies');
 
-        expect(select).toHaveBeenCalledWith(categoryWireShape);
+        expect(select).toHaveBeenCalledWith({
+            ...categoryWireShape,
+            rawCategoryId: schema.categories.rawCategoryId,
+        });
     });
 
     it('restores hidden categories when Xtream API category IDs are strings', async () => {
@@ -114,6 +120,7 @@ describe('category.operations', () => {
                 name: 'News',
                 type: 'live',
                 xtreamId: 101,
+                rawCategoryId: '101',
                 hidden: false,
                 locked: false,
             },
@@ -122,6 +129,7 @@ describe('category.operations', () => {
                 name: 'Sports',
                 type: 'live',
                 xtreamId: 102,
+                rawCategoryId: '102',
                 hidden: true,
                 locked: false,
             },
@@ -148,6 +156,7 @@ describe('category.operations', () => {
                 name: 'Valid',
                 type: 'movies',
                 xtreamId: 201,
+                rawCategoryId: '201',
                 hidden: true,
                 locked: false,
             },
@@ -239,6 +248,7 @@ describe('category.operations parental lock', () => {
                 name: 'News',
                 type: 'movies',
                 xtreamId: 101,
+                rawCategoryId: '101',
                 hidden: false,
                 locked: false,
             },
@@ -249,6 +259,7 @@ describe('category.operations parental lock', () => {
                 name: 'Sports',
                 type: 'movies',
                 xtreamId: 102,
+                rawCategoryId: '102',
                 hidden: true,
                 locked: false,
             },

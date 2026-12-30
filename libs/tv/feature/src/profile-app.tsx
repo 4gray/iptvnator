@@ -7,7 +7,9 @@ import { ProfilePicker } from './profile-picker';
 
 /** The active TV view is keyed by scope; the persisted repository never remounts. */
 export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
-    const session = useProfileSession();
+    const session = useProfileSession(
+        buildInfo.serverClient ? buildInfo.appId : undefined
+    );
     useEffect(() => {
         if (session.renderView) return;
         const removeIme = installImeGuard();

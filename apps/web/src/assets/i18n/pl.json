@@ -137,6 +137,10 @@
             "XTREME_IMPORT": "Dodaj Xtream Codes"
         },
         "PLAYLISTS": {
+            "CONNECT_LIBRARY": "Połącz z biblioteką",
+            "HANDHELD_WELCOME_DESCRIPTION": "Pobierz źródła i profile z serwera domowego.",
+            "LOCAL_SOURCE_ALTERNATIVE": "Możesz też dodać źródło tylko na tym urządzeniu.",
+            "NO_SOURCES_YET": "Brak źródeł",
             "SELECT_PLAYLIST": "Wybierz źródło",
             "UNTITLED_PLAYLIST": "Źródło bez tytułu",
             "PLAYLIST_ACTIONS": "Akcje źródła",
@@ -447,6 +451,7 @@
         }
     },
     "SETTINGS": {
+        "ANDROID_SCAN_TV_QR": "Zeskanuj kod QR telewizora",
         "PORTAL_CONNECTIONS": "Połączenia ze źródłami",
         "PORTAL_CONNECTIVITY_GUARD": "Wstrzymuj żądania do niedostępnych źródeł",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Po powtarzających się błędach połączenia wstrzymuj nowe żądania Xtream i Stalker na 30 sekund. Spróbuj wyłączyć, jeśli źródło bywa niedostępne. Zmiana działa po zapisaniu, bez ponownego uruchomienia.",
@@ -1853,6 +1858,16 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
+            "RAW_ID_UNAVAILABLE": "Odśwież źródło, aby zweryfikować oryginalne identyfikatory kategorii. Synchronizacja wymaga unikalnego identyfikatora dla każdej kategorii.",
+            "IMPORT_REVIEW_SCOPE": "Import obejmuje {{sources}} powiązanych źródeł i {{sections}} sekcji, w tym {{linkedSections}} z pamięci podręcznej połączonej biblioteki. Dotychczasowe wybory serwera i indywidualne ustawienia profili zostaną zachowane.",
+            "IMPORT_REVIEW_COUNTS": "Podsumowanie: zweryfikowano {{verified}} istniejących kategorii ({{enabled}} włączonych), {{unavailable}} poprzednich kategorii jest niedostępnych lub zmienionych, {{unverifiedCurrent}} bieżących kategorii nie zweryfikowano.",
+            "IMPORT_REVIEW_DETAIL": "Zostaną zaimportowane tylko zweryfikowane, włączone kategorie samodzielne. W tych sekcjach kategorie niezweryfikowane i nowe pozostają ukryte do czasu wybrania.",
+            "IMPORT_CONFIRM_VERIFIED": "Importuj zweryfikowane wybory",
+            "IMPORT_EXISTING": "Użyj moich dotychczasowych wyborów kategorii",
+            "IMPORT_RESULT": "Zsynchronizowano {{imported}} sekcji, pominięto {{skipped}}.",
+            "IMPORT_FAILED": "Nie udało się zakończyć importowania kategorii. Zsynchronizowano {{imported}} sekcji. Wcześniej zapisane wybory są zachowane; otwórz je ponownie i sprawdź przed kolejną próbą.",
+            "SHARED_SELECTION": "Zapisz domyślne wybory dla tego źródła dla profili, które je dziedziczą. Wyświetlane wybory zostaną zsynchronizowane.",
+            "PROFILE_SELECTION": "Zapisz wyświetlane wybory tylko dla tego profilu. Inne profile pozostaną bez zmian.",
             "TITLE": "Zarządzaj kategoriami",
             "LOADING": "Ładowanie kategorii...",
             "SELECTED": "Łącznie zaznaczone",
@@ -3021,6 +3036,7 @@
         }
     },
     "HOSTED_SERVER": {
+        "LOCAL_LIBRARY_SEPARATE": "Połącz się z serwerem na tym komputerze, aby zarządzać współdzielonymi źródłami i profilami używanymi przez sparowane urządzenia. Biblioteka lokalna jest odrębna, a jej zmiany nie są automatycznie synchronizowane.",
         "USE_OWN_CONNECTOR": "Użyj mojego łącznika Cloudflare",
         "GUIDED_TITLE": "Skonfiguruj zdalny dostęp Cloudflare",
         "BROWSER_SETUP_TITLE": "Połącz konto Cloudflare",
@@ -3078,6 +3094,14 @@
         "REMOTE_TESTING": "Testowanie chronionej trasy zdalnej…",
         "REMOTE_PROTECTED": "Cloudflare Access odpowiedział zgodnie z oczekiwaniami. Chroniony punkt końcowy jest osiągalny; ten test nie weryfikuje dostępu zalogowanych urządzeń.",
         "REMOTE_UNVERIFIED": "Nie udało się zweryfikować chronionej trasy zdalnej. Sprawdź konfigurację tunelu i Access.",
+        "REVOKE_ALL": "Cofnij dostęp wszystkich sparowanych urządzeń",
+        "REVOKE_ALL_CONFIRM": "Cofnąć dostęp wszystkich sparowanych urządzeń we wszystkich trybach połączenia i anulować wszystkie oczekujące zaproszenia? Każde urządzenie trzeba sparować ponownie. Biblioteka i bieżąca konfiguracja serwera pozostaną nienaruszone.",
+        "ALL_DEVICES_REVOKED": "Cofnięto dostęp wszystkich sparowanych urządzeń i anulowano oczekujące zaproszenia.",
+        "RESET_SETUP": "Zresetuj konfigurację połączenia",
+        "RESET_SETUP_DESCRIPTION": "Zatrzymaj serwer, cofnij dostęp wszystkich urządzeń i usuń zapisane ustawienia połączenia bez usuwania biblioteki.",
+        "RESET_SETUP_CONFIRM": "Zatrzymać hostowanie, cofnąć dostęp wszystkich sparowanych urządzeń i zaproszenia oraz wyczyścić zapisane ustawienia sieci, lokalny kod dostępu, hasło zatwierdzania parowania przez przeglądarkę i token łącznika? Każde urządzenie trzeba sparować ponownie. Źródła, profile i ich kody PIN, preferencje kategorii, ulubione, historia oglądania, postęp odtwarzania, tożsamość serwera i konto Cloudflare zostaną zachowane.",
+        "SETUP_RESET": "Zresetowano konfigurację połączenia. Biblioteka pozostaje bez zmian.",
+        "SETUP_RESET_FAILED": "Nie udało się zresetować połączenia. Sprawdź stan serwera i spróbuj ponownie.",
         "MODE": "Tryb serwera",
         "TUNNEL": "Cloudflare Tunnel",
         "PC_ONLY": "Tylko ten komputer",

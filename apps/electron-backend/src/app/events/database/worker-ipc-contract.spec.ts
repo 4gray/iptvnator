@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
     DB_WORKER_OPERATIONS,
     DbOperationEvent,
@@ -193,6 +194,18 @@ describe('database worker IPC contract', () => {
         }
     );
 
+    const previousProfile = process.env['IPTVNATOR_SOURCE_PROFILE'];
+    beforeAll(() => {
+        process.env['IPTVNATOR_SOURCE_PROFILE'] = createHash('sha256')
+            .update('activity-test-instance')
+            .digest('hex');
+    });
+    afterAll(() => {
+        if (previousProfile === undefined)
+            delete process.env['IPTVNATOR_SOURCE_PROFILE'];
+        else process.env['IPTVNATOR_SOURCE_PROFILE'] = previousProfile;
+    });
+
     beforeEach(async () => {
         jest.resetModules();
         mockRegisteredHandlers.clear();
@@ -217,10 +230,25 @@ describe('database worker IPC contract', () => {
             .sort();
 
         expect(registeredDbChannels).toEqual([...rendererOperations].sort());
+        expect(
+            mockRegisteredHandlers.has('DB_READ_STANDALONE_CATEGORY_SELECTION')
+        ).toBe(true);
         expect(mockRegisteredHandlers.has('DB_CANCEL_OPERATION')).toBe(true);
         expect(mockRegisteredHandlers.has('DB_RECOVER_LEGACY_PLAYLISTS')).toBe(
             true
         );
+    });
+
+    it('rejects a standalone category import for another instance before dispatch', async () => {
+        await expect(
+            getHandler('DB_READ_STANDALONE_CATEGORY_SELECTION')(
+                createIpcEvent(),
+                playlistId,
+                'live',
+                'other-instance'
+            )
+        ).rejects.toThrow('No verified connected category import owner');
+        expect(mockWorkerRequest).not.toHaveBeenCalled();
     });
 
     it.each(workerIpcContractCases)(

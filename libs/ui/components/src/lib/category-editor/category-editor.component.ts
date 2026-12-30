@@ -24,6 +24,16 @@ import {
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { checkboxRange } from './checkbox-range';
 
+export interface CategoryImportReview {
+    sources: number;
+    sections: number;
+    linkedSections: number;
+    verified: number;
+    enabled: number;
+    unavailable: number;
+    unverifiedCurrent: number;
+}
+
 export interface CategoryEditorRow {
     readonly id: number | string;
     readonly providerId: number | string;
@@ -61,6 +71,9 @@ export class CategoryEditorComponent<T extends CategoryEditorRow> {
     readonly showBulkLocks = input(false);
     readonly isLoading = input(false);
     readonly isSaving = input(false);
+    readonly importExistingDefaults = input(false);
+    readonly importReview = input<CategoryImportReview | null>(null);
+    readonly importRequested = output<void>();
     /** The source whose channels the footer offers to edit one by one. */
     readonly editChannelsOf = input<string | null>(null);
     readonly saveRequested = output<void>();

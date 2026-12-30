@@ -1,3 +1,6 @@
+import { restoreFocus } from '@iptvnator/tv/ui';
+import type { firstRoute, View } from './navigation';
+import type { useNotice } from './use-notice';
 import type { Source, UserData } from '@iptvnator/tv/util';
 
 export function createSourceSwitcher(options: {
@@ -74,4 +77,36 @@ export function createSourceSaver(options: {
                 );
         }
     };
+}
+
+export function onSourceSelected(
+    route: ReturnType<typeof firstRoute>,
+    navigate: (view: View) => void
+) {
+    if (route.view === 'sources') navigate('home');
+    else if (route.view === 'detail' || route.view === 'person') {
+        navigate(
+            (route.item?.kind ?? route.kind) === 'movie' ? 'movies' : 'series'
+        );
+        restoreFocus('source-picker');
+    }
+}
+export function onSourceSaved(
+    retry: () => void,
+    clearError: ReturnType<typeof useNotice>['clearError'],
+    navigate: (view: View) => void
+) {
+    retry();
+    clearError('Retry saving source');
+    navigate('home');
+}
+
+export function resetSourceNavigation(
+    stack: { current: unknown[] },
+    focus: { current: string },
+    scroll: { current?: number }
+) {
+    stack.current = [];
+    focus.current = '';
+    scroll.current = undefined;
 }

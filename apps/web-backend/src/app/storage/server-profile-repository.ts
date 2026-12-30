@@ -279,6 +279,7 @@ export class ServerProfileRepository {
  * appends it to its scope key, fifth, only for profiles other than Default.
  */
 const STATE_TABLES: readonly (readonly [string, string])[] = [
+    ['category_selection_preferences', 'scope'],
     ['activity_server_states', "json_extract(address, '$.scope')"],
     ['activity_server_receipts', "json_extract(receipt_key, '$[1]')"],
     ['favorite_server_states', "json_extract(address, '$.scope')"],

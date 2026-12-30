@@ -3,7 +3,24 @@
     [class.welcome-dashboard]="type() === 'welcome-dashboard'"
     [class.welcome-sources]="type() === 'welcome-sources'"
     [mascot]="type() === 'welcome-dashboard' ? 'welcome' : 'sources'"
-    [align]="type() === 'welcome-dashboard' ? 'end' : 'center'"
+    [class.welcome-handheld]="handheld"
+    [align]="
+        handheld ? 'start' : type() === 'welcome-dashboard' ? 'end' : 'center'
+    "
+    [actionLabel]="
+        connectLibraryAvailable
+            ? ('HOME.PLAYLISTS.CONNECT_LIBRARY' | translate)
+            : null
+    "
+    [actionIcon]="connectLibraryAvailable ? 'link' : null"
+    [secondaryLabel]="
+        connectLibraryAvailable
+            ? ('WORKSPACE.SOURCES.ADD_SOURCE' | translate)
+            : null
+    "
+    [secondaryIcon]="connectLibraryAvailable ? 'add' : null"
+    (action)="onConnectLibrary()"
+    (secondaryAction)="onAddPlaylist()"
     [plate]="
         (type() === 'welcome-dashboard'
             ? 'HOME.PLAYLISTS.WELCOME_PLATE'
@@ -17,15 +34,21 @@
         ) | translate
     "
     [description]="
-        type() === 'welcome-dashboard'
-            ? ('HOME.PLAYLISTS.DASHBOARD_WELCOME_TAGLINE' | translate) +
-              ' ' +
-              ('HOME.PLAYLISTS.DASHBOARD_WELCOME_DESCRIPTION' | translate)
-            : ('HOME.PLAYLISTS.SOURCES_WELCOME_BODY' | translate)
+        connectLibraryAvailable
+            ? ('HOME.PLAYLISTS.HANDHELD_WELCOME_DESCRIPTION' | translate)
+            : type() === 'welcome-dashboard'
+              ? ('HOME.PLAYLISTS.DASHBOARD_WELCOME_TAGLINE' | translate) +
+                ' ' +
+                ('HOME.PLAYLISTS.DASHBOARD_WELCOME_DESCRIPTION' | translate)
+              : ('HOME.PLAYLISTS.SOURCES_WELCOME_BODY' | translate)
     "
     [headingLevel]="type() === 'welcome-dashboard' ? 2 : 1"
 >
-    @if (type() === 'welcome-dashboard') {
+    @if (connectLibraryAvailable) {
+        <p class="welcome__local-hint">
+            {{ 'HOME.PLAYLISTS.LOCAL_SOURCE_ALTERNATIVE' | translate }}
+        </p>
+    } @else if (type() === 'welcome-dashboard') {
         <app-welcome-paste
             (pasteSubmitted)="onPaste($event)"
             (addClicked)="onAddPlaylist()"

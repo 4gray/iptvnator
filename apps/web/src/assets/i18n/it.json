@@ -137,6 +137,10 @@
             "XTREME_IMPORT": "Aggiungi Xtream Codes"
         },
         "PLAYLISTS": {
+            "CONNECT_LIBRARY": "Connetti alla libreria",
+            "HANDHELD_WELCOME_DESCRIPTION": "Recupera le sorgenti e i profili dal tuo server domestico.",
+            "LOCAL_SOURCE_ALTERNATIVE": "Puoi anche aggiungere una sorgente solo su questo dispositivo.",
+            "NO_SOURCES_YET": "Nessuna sorgente presente",
             "SELECT_PLAYLIST": "Seleziona sorgente",
             "UNTITLED_PLAYLIST": "Sorgente senza titolo",
             "PLAYLIST_ACTIONS": "Azioni sorgente",
@@ -447,6 +451,7 @@
         }
     },
     "SETTINGS": {
+        "ANDROID_SCAN_TV_QR": "Scansiona il QR del televisore",
         "PORTAL_CONNECTIONS": "Connessioni alle sorgenti",
         "PORTAL_CONNECTIVITY_GUARD": "Sospendi le richieste alle sorgenti non disponibili",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Dopo ripetuti errori di connessione, sospendi le nuove richieste Xtream e Stalker per 30 secondi. Prova a disattivare se una sorgente diventa intermittentemente non disponibile. Si applica al salvataggio, senza riavvio.",
@@ -1853,6 +1858,16 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
+            "RAW_ID_UNAVAILABLE": "Aggiorna la sorgente per verificare gli ID originali delle categorie. La sincronizzazione richiede un ID univoco per ogni categoria.",
+            "IMPORT_REVIEW_SCOPE": "L’importazione riguarda {{sources}} sorgenti collegate e {{sections}} sezioni, di cui {{linkedSections}} dalla cache della raccolta collegata. Le selezioni del server e le impostazioni specifiche dei profili vengono mantenute.",
+            "IMPORT_REVIEW_COUNTS": "Controllo: {{verified}} categorie esistenti verificate ({{enabled}} abilitate), {{unavailable}} categorie precedenti non disponibili o modificate, {{unverifiedCurrent}} categorie attuali non verificate.",
+            "IMPORT_REVIEW_DETAIL": "Verranno importate solo le categorie autonome verificate e abilitate. In tali sezioni, le categorie non verificate e nuove rimarranno nascoste finché non saranno selezionate.",
+            "IMPORT_CONFIRM_VERIFIED": "Importa le selezioni verificate",
+            "IMPORT_EXISTING": "Usa le mie selezioni di categorie esistenti",
+            "IMPORT_RESULT": "{{imported}} sezioni sincronizzate, {{skipped}} ignorate.",
+            "IMPORT_FAILED": "Impossibile completare l'importazione delle categorie. {{imported}} sezioni sincronizzate. Le selezioni salvate in precedenza vengono mantenute; riapri e controlla prima di riprovare.",
+            "SHARED_SELECTION": "Salva la selezione predefinita per questa sorgente per i profili che la ereditano. Le selezioni visualizzate verranno sincronizzate.",
+            "PROFILE_SELECTION": "Salva le selezioni visualizzate solo per questo profilo. Gli altri profili rimangono invariati.",
             "TITLE": "Gestisci categorie",
             "LOADING": "Caricamento categorie...",
             "SELECTED": "Totale selezionate",
@@ -3021,6 +3036,7 @@
         }
     },
     "HOSTED_SERVER": {
+        "LOCAL_LIBRARY_SEPARATE": "Connettiti al server su questo computer per gestire le sorgenti e i profili condivisi usati dai dispositivi associati. La libreria locale è separata e le sue modifiche non vengono sincronizzate automaticamente.",
         "USE_OWN_CONNECTOR": "Usa il mio connettore Cloudflare",
         "GUIDED_TITLE": "Configura l'accesso remoto con Cloudflare",
         "BROWSER_SETUP_TITLE": "Connetti un account Cloudflare",
@@ -3078,6 +3094,14 @@
         "REMOTE_TESTING": "Verifica del percorso remoto protetto in corso…",
         "REMOTE_PROTECTED": "Cloudflare Access ha risposto come previsto. L'endpoint protetto è raggiungibile; questo test non verifica l'accesso dei dispositivi autenticati.",
         "REMOTE_UNVERIFIED": "Impossibile verificare il percorso remoto protetto. Controlla la configurazione del tunnel e di Access.",
+        "REVOKE_ALL": "Revoca tutti i dispositivi associati",
+        "REVOKE_ALL_CONFIRM": "Revocare tutti i dispositivi associati in ogni modalità di connessione e annullare tutti gli inviti in sospeso? Tutti i dispositivi dovranno essere associati nuovamente. La libreria e l'attuale configurazione del server resteranno intatte.",
+        "ALL_DEVICES_REVOKED": "Tutti i dispositivi associati e gli inviti in sospeso sono stati revocati.",
+        "RESET_SETUP": "Ripristina la configurazione della connessione",
+        "RESET_SETUP_DESCRIPTION": "Arresta il server, revoca tutti i dispositivi e rimuovi le impostazioni di connessione salvate senza eliminare la libreria.",
+        "RESET_SETUP_CONFIRM": "Arrestare l'hosting, revocare tutti i dispositivi associati e gli inviti e cancellare le impostazioni di rete salvate, il codice di accesso locale, la password di approvazione dell'associazione tramite browser e il token del connettore? Tutti i dispositivi dovranno essere associati nuovamente. Verranno mantenuti sorgenti, profili e relativi PIN, preferenze delle categorie, preferiti, cronologia, avanzamento della riproduzione, identità del server e account Cloudflare.",
+        "SETUP_RESET": "Configurazione della connessione ripristinata. La libreria non è cambiata.",
+        "SETUP_RESET_FAILED": "Impossibile ripristinare la connessione. Controlla lo stato del server e riprova.",
         "MODE": "Modalità server",
         "TUNNEL": "Cloudflare Tunnel",
         "PC_ONLY": "Solo questo computer",

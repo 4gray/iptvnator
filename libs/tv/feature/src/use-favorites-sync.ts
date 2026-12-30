@@ -3,6 +3,7 @@ import { useFavoriteProjection } from './use-favorite-projection';
 import { sharedFavoriteSetting } from './shared-favorite-setting';
 import {
     importLocalFavorites,
+    libraryCredentialKey,
     resolveFavoriteConflict,
     FavoritesError,
     ServerFavorites,
@@ -33,7 +34,8 @@ function client(start: UserData) {
         start.library!.url,
         start.library!.token,
         start.library!.instanceId,
-        favoritePersonalScope(start)
+        favoritePersonalScope(start),
+        start.library!.access
     );
 }
 
@@ -363,7 +365,7 @@ export function useFavoritesSync(
         data.favoritesConsent,
         data.library?.instanceId,
         data.library?.url,
-        data.library?.token,
+        libraryCredentialKey(data.library),
         links,
         playing,
     ]);
