@@ -232,6 +232,7 @@ describe('Android TV playback handoff and recovery', () => {
     });
 
     it('publishes external resume metadata for a VOD and clears it for live', () => {
+        fixture.componentRef.setInput('startTime', 42);
         fixture.componentRef.setInput('playback', {
             ...playback,
             isLive: false,

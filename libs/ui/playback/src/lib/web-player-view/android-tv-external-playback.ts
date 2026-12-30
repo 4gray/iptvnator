@@ -13,24 +13,41 @@ import {
 import { ParentalLockService } from '@iptvnator/services';
 import { sourceProfileName } from '@iptvnator/services/source-sync/connection';
 import { activePersonalScope } from '@iptvnator/services/profiles/active-scope';
+import type { WebPlayerPlaybackEvents } from './web-player-playback-events';
+import {
+    androidPositionUpdate,
+    hasValidAndroidPosition,
+} from './android-native-playback-result';
 
 // Match the Android bridge and intent limits.
 const MAX_BRIDGE_MESSAGE_LENGTH = 64 * 1024;
 const MAX_EXTERNAL_TITLE_LENGTH = 256;
+/** The shell sends it with the result of an external player, repeatedly until saved. */
+const CHECKPOINT_EVENT = 'iptvnator:android-playback-checkpoint';
 
 /** Resume metadata the shell reads before handing a VOD/episode to a position-reporting player. */
 type AndroidExternalResume = {
     id: string;
-    position: number;
+    /** Seconds; read when the player opens, so it is where playback is by then. */
+    readonly position: number;
     checkpoint: Record<string, unknown>;
 };
 
+/** The web player an external player takes over from and hands back to. */
+export interface AndroidExternalPlaybackHost {
+    /** Where playback stands now, in seconds. */
+    readonly effectiveStartTime: Signal<number>;
+    readonly playbackEvents: Pick<WebPlayerPlaybackEvents, 'androidPosition'>;
+    readonly fullscreenSurface: HTMLElement;
+}
+
 export class AndroidTvExternalPlayback {
     private readonly window = inject(DOCUMENT).defaultView as
-        (Window & {
-            TvShell?: { postMessage(message: string): void };
-            iptvnatorAndroidExternalPlayback?: AndroidExternalResume;
-        }) | null;
+        | (Window & {
+              TvShell?: { postMessage(message: string): void };
+              iptvnatorAndroidExternalPlayback?: AndroidExternalResume;
+          })
+        | null;
     private readonly bridge = this.window?.TvShell;
     private readonly parentalLock = this.bridge
         ? inject(ParentalLockService)
@@ -59,7 +76,10 @@ export class AndroidTvExternalPlayback {
     readonly allowed = computed(() => this.url() !== null);
     readonly checking = computed(() => this.allowed() && !this.checked());
 
-    constructor(private readonly playback: Signal<ResolvedPortalPlayback>) {
+    constructor(
+        private readonly playback: Signal<ResolvedPortalPlayback>,
+        private readonly host: AndroidExternalPlaybackHost
+    ) {
         const window = this.window;
         const bridge = this.bridge;
         if (typeof bridge?.postMessage !== 'function' || !window) return;
@@ -116,13 +136,15 @@ export class AndroidTvExternalPlayback {
                 return;
             }
             const scope = activePersonalScope();
+            const id = createRandomId();
+            const position = () => this.host.effectiveStartTime();
+            const returned = this.returnedListener(id);
+            window.addEventListener(CHECKPOINT_EVENT, returned);
             window.iptvnatorAndroidExternalPlayback = {
-                id: createRandomId(),
-                position:
-                    typeof playback.startTime === 'number' &&
-                    playback.startTime > 0
-                        ? playback.startTime
-                        : 0,
+                id,
+                get position() {
+                    return position();
+                },
                 checkpoint: {
                     profile: sourceProfileName(),
                     ...(scope === 'shared' ? {} : { personalScope: scope }),
@@ -138,9 +160,42 @@ export class AndroidTvExternalPlayback {
                 },
             };
             onCleanup(() => {
+                window.removeEventListener(CHECKPOINT_EVENT, returned);
                 delete window.iptvnatorAndroidExternalPlayback;
             });
         });
+    }
+
+    /**
+     * The paused web player still stands where the external player took over.
+     * Without moving it, Play would continue there and overwrite the newer
+     * progress.
+     */
+    private returnedListener(id: string): (event: Event) => void {
+        let handledAt = 0;
+        return (event) => {
+            if (!(event instanceof CustomEvent) || event.detail?.id !== id)
+                return;
+            const { positionMs, durationMs, savedAt } = event.detail;
+            const result = { positionMs, durationMs, savedAt, playedMs: 0 };
+            if (
+                !(savedAt > handledAt) ||
+                !hasValidAndroidPosition(result) ||
+                (positionMs === 0 && durationMs === 0)
+            )
+                return;
+            handledAt = savedAt;
+            const update = androidPositionUpdate(result);
+            // A finished item replays from the start. Moving the picture to
+            // either end would report that as progress, so it stays.
+            const ended = durationMs > 0 && positionMs >= durationMs;
+            this.host.playbackEvents.androidPosition(
+                update,
+                ended ? 0 : update.currentTime
+            );
+            const media = this.host.fullscreenSurface.querySelector('video');
+            if (media && !ended) media.currentTime = update.currentTime;
+        };
     }
 
     private send(message: string): void {
