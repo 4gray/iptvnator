@@ -129,6 +129,62 @@ describe('PwaXtreamDataSource category visibility', () => {
         expect(results).toMatchObject([{ stream_id: 1 }]);
     });
 
+    it.each([
+        ['categories', false],
+        ['content', false],
+        ['categories', true],
+        ['content', true],
+    ] as const)(
+        'defers %s publication on a bootstrap relock while independent reads reject (cached: %s)',
+        async (kind, cached) => {
+            const lock = TestBed.inject(ParentalLockService);
+            let version = 0;
+            Object.defineProperty(lock, 'version', {
+                configurable: true,
+                value: () => version,
+            });
+            jest.spyOn(lock, 'active').mockImplementation(() => version > 0);
+            jest.spyOn(lock, 'lockedXtreamIds').mockReturnValue([2]);
+            apiService.getCategories.mockResolvedValue([
+                { category_id: '1', category_name: 'Synthetic available' },
+                { category_id: '002', category_name: 'Synthetic locked' },
+            ]);
+            apiService.getStreams.mockResolvedValue([
+                { stream_id: 1, name: 'Synthetic available', category_id: '1' },
+                { stream_id: 2, name: 'Synthetic locked', category_id: '002' },
+            ]);
+            const load = (sessionId?: string) =>
+                kind === 'categories'
+                    ? dataSource.getCategories('source', credentials, 'vod', {
+                          sessionId,
+                      })
+                    : dataSource.getContent(
+                          'source',
+                          credentials,
+                          'movie',
+                          undefined,
+                          undefined,
+                          { sessionId }
+                      );
+            if (cached) await expect(load()).resolves.toHaveLength(2);
+            const bootstrap = load('synthetic-import');
+            const independent = load();
+            version++;
+            await Promise.all([
+                expect(bootstrap).resolves.toEqual([]),
+                expect(independent).rejects.toThrow('Catalog owner changed'),
+            ]);
+
+            // The deferred reload sees only allowed rows, without a refetch.
+            await expect(load()).resolves.toMatchObject([{ category_id: '1' }]);
+            expect(
+                kind === 'categories'
+                    ? apiService.getCategories
+                    : apiService.getStreams
+            ).toHaveBeenCalledTimes(cached ? 1 : 2);
+        }
+    );
+
     it.each(['categories', 'content'] as const)(
         'rejects retired %s producers before cache, progress, or result publication',
         async (kind) => {

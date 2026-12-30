@@ -1141,8 +1141,10 @@ The audio and subtitle chooser follows the current video element's native
 track lists. It offers audio alternatives and captions or subtitles with
 an Off option. Unsupported changes leave the prior selection in place
 where the decoder permits. The list scrolls inside the dialog.
-Xtream Live offers HLS and MPEG-TS switching only when the account
-advertises both. Automatic recovery tries one alternative on a supported
+Xtream Live trims and lowercases the advertised formats. It prefers HLS
+(`m3u8`), accepts MPEG-TS (`ts`) and offers switching only when the account
+advertises both. Unknown suffixes are never used to construct stream URLs.
+Automatic recovery tries one alternative on a supported
 failure. A user pause or a replacement playback request cancels recovery.
 If paused while the local transport is loading, the next Play attaches the
 same requested live stream. Repeated Play during loading waits for that
@@ -1153,6 +1155,13 @@ Keep an explicit track choice made while paused. Wait for the current play
 intent to reach `playing` and for position restoration to finish. Restore only
 the exact same track object on the same source, once, if no track is enabled.
 Respect mute and volume, and leave the decoder's current choice untouched.
+
+If native playback of an exact live `.ts` URL shows no progress or picture
+after ten seconds, the player checks whether the local engine supports live
+playback. Keep the native source during this check. A late picture, pause,
+stop or channel change cancels the handoff. Retry the same URL with the
+engine at most once per source. Only fixed error categories and a valid
+HTTP status for an HTTP error may appear in engine diagnostics.
 
 The stall monitor checks for a stopped media clock after 25 seconds or a
 stopped positive frame count after 12 seconds with at least four seconds of
@@ -1805,10 +1814,14 @@ Home rails, combined credits, provider-version choices and programme dates use
 `HorizontalRail` with a `data-tv-horizontal` scroller. Left/Right moves focus
 between enabled row items. At the left edge of main content, Left enters
 the navigation rail at Home. Editing, dialogs and fullscreen playback keep
-their own key handling. Up/Down leaves the row.
+their own key handling. Up/Down leaves the row. Home follows rail order
+even behind the fixed hero. Vertical movement in Live stays in the current
+column or moves to the shared header. Up from the first channel reaches
+its search field. Scroll only as far as needed to reveal the focused item.
 Focus scrolls the item into view without opening or playing it. Pointer-only
 side arrows advance a visible group and focus the newly revealed item. They
-appear only when content overflows and disable at the corresponding edge.
+appear only when content overflows and disable when the first or last item
+is fully visible, even if the outer padding or card gap is still offscreen.
 Arrows stay outside remote and Tab focus. The right arrow sits in the safe
 area. In the compact main layout, the left arrow uses the edge of a scrolled
 row. At the start of the row it is hidden and ignores pointer input so the
@@ -1859,7 +1872,7 @@ them is a line: no focus ring and no side or bottom bar.
 
 - Focus is one light plate (`--tv-focus-bg` with `--tv-on-focus` text) on
   buttons, fields, list rows and guide cells. Artwork cards scale to 1.08 and
-  the other cards of the same rail or grid dim to 50%. A checkbox lights its
+  neighbouring cards keep their brightness. A checkbox lights its
   whole row; scrollable text lifts one tone and lights its scrollbar thumb; the
   seek bar grows.
 - Selected (current nav item, settings category, tab, category, day) is the

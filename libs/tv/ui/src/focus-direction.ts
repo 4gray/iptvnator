@@ -22,7 +22,14 @@ function pageVerticalTarget(
     direction: string,
     region: Element
 ) {
-    const local = candidates.filter((item) => region.contains(item));
+    // Live columns have independent row offsets. Keep the shared header
+    // reachable without letting a neighbouring column intercept Up or Down.
+    const pane = from.closest('.live-layout section');
+    const local = candidates.filter(
+        (item) =>
+            region.contains(item) &&
+            (!pane || pane.contains(item) || !item.closest('.live-layout'))
+    );
     if (region.matches('aside'))
         return nearestTarget(from, local, direction, false);
     const adjacent = adjacentHomeRail(from, local, direction);

@@ -1,9 +1,5 @@
-import {
-    sourceConnection,
-    sourceVerificationEpoch,
-} from '@iptvnator/services/source-sync/connection';
+import { captureCategoryOwnerGuard } from './category-owner-guard';
 import { dbCategoryType, canonicalCategoryId } from './pwa-category-identity';
-import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
 import { inject, Injectable, Injector } from '@angular/core';
 import {
     ALL_CATEGORIES_WITHHELD,
@@ -342,7 +338,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         type: CategoryType,
         options?: XtreamOperationOptions
     ): Promise<XtreamCategory[]> {
-        const requireScope = this.captureCatalogScope(options?.signal);
+        const requireScope = this.captureCatalogScope(options);
         requireScope();
         const cacheKey = `${playlistId}-${type}-categories`;
 
@@ -432,22 +428,17 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             hiddenCategoryIds: this.hiddenCategoryIds.bind(this),
         };
     }
-    private captureCatalogScope(signal?: AbortSignal) {
-        const personal = capturePersonalScopeGuard(),
-            connection = sourceConnection(),
-            epoch = sourceVerificationEpoch(),
-            version = this.parentalLock.version?.();
-        const requireScope = () => {
-            signal?.throwIfAborted();
-            personal();
-            if (
-                connection !== sourceConnection() ||
-                epoch !== sourceVerificationEpoch() ||
-                version !== this.parentalLock.version?.()
-            )
+    private captureCatalogScope(options?: XtreamOperationOptions) {
+        const requireOwner = captureCategoryOwnerGuard(options?.signal);
+        const version = this.parentalLock.version?.();
+        return () => {
+            requireOwner();
+            const current = version === this.parentalLock.version?.();
+            // Only initial hydration owns a deferred filtered reload after a relock.
+            if (!current && !options?.sessionId)
                 throw new Error('Catalog owner changed');
+            return current;
         };
-        return requireScope;
     }
     private async loadPwaCatalogRuntime(
         requireScope = this.captureCatalogScope()
@@ -482,8 +473,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             items,
             excludeHidden
         );
-        requireScope();
-        return rows;
+        return requireScope() ? rows : [];
     }
     async getAllCategories(
         playlistId: string,
@@ -533,7 +523,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         | XtreamSerieItem[]
         | XtreamContentItem[]
     > {
-        const requireScope = this.captureCatalogScope(options?.signal);
+        const requireScope = this.captureCatalogScope(options);
         requireScope();
         const cacheKey = `${playlistId}-${type}-content`;
 

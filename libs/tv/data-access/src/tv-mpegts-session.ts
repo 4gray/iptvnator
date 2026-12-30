@@ -96,6 +96,19 @@ export class TvMpegTsSession {
         private readonly report = (message: string) =>
             tvLog().warn('player', message)
     ) {}
+    private async liveEngine(owns: () => boolean) {
+        if (!this.available()) return;
+        try {
+            const library = await this.loader();
+            if (owns() && library.getFeatureList().mseLivePlayback)
+                return library;
+        } catch {
+            // Script loading and live stream capability checks may both fail.
+        }
+    }
+    async canStart(owns: () => boolean) {
+        return !!(await this.liveEngine(owns));
+    }
     async start(
         video: HTMLVideoElement,
         url: string,
@@ -104,15 +117,11 @@ export class TvMpegTsSession {
     ): Promise<'started' | 'native' | 'retired' | 'failed'> {
         this.stop();
         const epoch = this.epoch;
-        if (mediaType(url) !== 'ts' || !this.available()) return 'native';
-        let library: EngineModule;
-        try {
-            library = await this.loader();
-            if (epoch !== this.epoch || !owns()) return 'retired';
-            if (!library.getFeatureList().mseLivePlayback) return 'native';
-        } catch {
-            return epoch === this.epoch && owns() ? 'native' : 'retired';
-        }
+        if (mediaType(url) !== 'ts') return 'native';
+        const current = () => epoch === this.epoch && owns();
+        const library = await this.liveEngine(current);
+        if (!current()) return 'retired';
+        if (!library) return 'native';
         try {
             // The library may log URLs; TV diagnostics must never print them.
             library.LoggingControl.enableAll = false;

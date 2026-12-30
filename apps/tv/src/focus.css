@@ -4,7 +4,8 @@
  *
  * - Focus: one light plate on the screen. Buttons, list rows and dense grid
  *   cells take the plate fill with dark text; artwork cards scale (transform
- *   only) while their neighbours dim. No shadows: Chromium 68 paints them slowly.
+ *   only) while neighbouring cards keep their brightness.
+ *   Chromium 68 paints shadows slowly, so avoid them here.
  * - Selected (active nav item, tab, season, category, day): a quiet tonal fill.
  * - On (Saved, favourite): a filled icon.
  * - Empty, unavailable choices: 40% and not focusable (disabled).
