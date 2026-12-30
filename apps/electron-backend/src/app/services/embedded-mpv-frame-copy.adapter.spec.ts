@@ -104,6 +104,20 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
             expect(command).not.toContain('opt.audio-buffer=');
         });
 
+        it('rejects a late HLS load after the session was disposed', () => {
+            const id = createSession();
+            adapter.disposeSession(id);
+
+            expect(() =>
+                adapter.loadPlayback(id, {
+                    streamUrl: 'https://example.test/live.m3u8',
+                    title: 'Synthetic channel',
+                    isLive: true,
+                })
+            ).toThrow('was not found');
+            expect(child.stdin.written.at(-1)).toBe('quit\n');
+        });
+
         it('keeps a custom buffer when enabling gapless audio', () => {
             Object.defineProperty(process, 'platform', { value: 'linux' });
             const command = loadWithOptions(['audio-buffer=0.25']);
