@@ -123,7 +123,7 @@ export interface Program {
 export type LivePlaybackVariant = { format: 'm3u8' | 'ts'; url: string };
 export interface Playback {
     url: string;
-    /** Only alternatives explicitly advertised by the exact provider account. */
+    /** Explicitly advertised formats, including HLS with no alternate. */
     liveVariants?: LivePlaybackVariant[];
     /** Same media identity, with exact provider metadata recovered during resolution. */
     media?: Media;

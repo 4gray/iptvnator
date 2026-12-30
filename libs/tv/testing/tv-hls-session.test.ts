@@ -10,8 +10,8 @@ import {
 import { NativePlayer } from '@iptvnator/tv/data-access';
 import type { Media } from '@iptvnator/tv/util';
 
-const hls = 'https://fixture.invalid/live/exact.m3u8?token=synthetic';
-const ts = 'https://fixture.invalid/live/exact.ts?token=synthetic';
+const hls = 'https://fixture.example.test/live/exact.m3u8?token=synthetic';
+const ts = 'https://fixture.example.test/live/exact.ts?token=synthetic';
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 const manifest = 'manifest';
 const fatal = 'error';
@@ -118,6 +118,32 @@ test('exact HLS only, waits for manifest, capped light config and no credential 
         'detach',
         'destroy',
     ]);
+});
+
+test('HLS readiness checks support and current ownership without attaching a decoder', async () => {
+    const f = fixture();
+    const ready = new TvHlsSession(
+        async () => f.library,
+        () => true
+    );
+    assert.equal(await ready.canStart(() => true), true);
+    assert.equal(f.engines.length, 0);
+    let owner = true;
+    const late = ready.canStart(() => owner);
+    owner = false;
+    assert.equal(await late, false);
+    const unsupported = new TvHlsSession(
+        async () => fixture(false).library,
+        () => true
+    );
+    assert.equal(await unsupported.canStart(() => true), false);
+    const missing = new TvHlsSession(
+        async () => {
+            throw new Error('No local script');
+        },
+        () => true
+    );
+    assert.equal(await missing.canStart(() => true), false);
 });
 
 test('unsupported MSE, pending library cancel and pending manifest cancel retire cleanly', async () => {
@@ -310,6 +336,16 @@ test('NativePlayer prefers native HLS, retries the same advertised HLS once, the
         assert.equal(plays.length, beforePause);
         assert.equal(failures.length, 0);
         assert.ok(f.engines[1].calls.includes('destroy'));
+        player.resume();
+        player.resume();
+        await flush();
+        assert.equal(plays.length, beforePause, 'wait for reattachment');
+        assert.equal(f.engines.length, 3);
+        assert.equal(f.engines[2].url, hls);
+        f.engines[2].emit(manifest);
+        await flush();
+        assert.equal(plays.length, beforePause + 1);
+        assert.deepEqual(failures, []);
     } finally {
         player.dispose();
         dom.window.close();

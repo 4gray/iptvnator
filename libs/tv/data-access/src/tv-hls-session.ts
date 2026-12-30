@@ -122,7 +122,7 @@ const config = (): Partial<HlsConfig> => ({
 });
 
 /** Local HLS.js light: same exact advertised playlist, native browser CORS,
- * no credentials or relay. Only the native-unsupported fallback is eligible.
+ * no credentials or relay. Only a native playback failure or stall is eligible.
  * The light decoder omits alternate audio/subtitles, HEVC/AC3 TS and DRM. */
 export class TvHlsSession {
     private engine?: Hls;
@@ -142,6 +142,20 @@ export class TvHlsSession {
             tvLog().warn('player', message)
     ) {}
 
+    private async supportedEngine(owns: () => boolean) {
+        if (!this.available()) return;
+        try {
+            const library = await this.loader();
+            if (owns() && library.isSupported()) return library;
+        } catch {
+            // Either script loading or the device capability check can fail.
+        }
+    }
+
+    async canStart(owns: () => boolean) {
+        return !!(await this.supportedEngine(owns));
+    }
+
     async start(
         video: HTMLVideoElement,
         url: string,
@@ -151,17 +165,11 @@ export class TvHlsSession {
         if (!ownsPlayback()) return 'retired';
         this.stop();
         const epoch = this.epoch;
-        if (mediaType(url) !== 'm3u8' || !this.available()) return 'native';
-        let library: EngineModule;
-        try {
-            library = await this.loader();
-            if (epoch !== this.epoch || !ownsPlayback()) return 'retired';
-            if (!library.isSupported()) return 'native';
-        } catch {
-            return epoch === this.epoch && ownsPlayback()
-                ? 'native'
-                : 'retired';
-        }
+        if (mediaType(url) !== 'm3u8') return 'native';
+        const current = () => epoch === this.epoch && ownsPlayback();
+        const library = await this.supportedEngine(current);
+        if (!current()) return 'retired';
+        if (!library) return 'native';
         return new Promise((resolve) => {
             let timer: ReturnType<typeof setTimeout> | undefined;
             const finish = (result: StartResult) => {

@@ -271,10 +271,11 @@ test('restored episode resolution rejects after an abort even when the provider 
     await rejected;
 });
 
-for (const { formats, preferred, alternatives } of [
+for (const { formats, preferred, alternatives, hlsOnly } of [
     { formats: ['m3u8', 'ts'], preferred: 'm3u8', alternatives: true },
     { formats: ['ts', 'm3u8'], preferred: 'm3u8', alternatives: true },
     { formats: [' TS ', ' M3U8 '], preferred: 'm3u8', alternatives: true },
+    { formats: [' M3U8 '], preferred: 'm3u8', hlsOnly: true },
     { formats: ['rtmp', ' TS '], preferred: 'ts', alternatives: false },
     { formats: ['ts'], preferred: 'ts', alternatives: false },
     { formats: ['TS', 'ts'], preferred: 'ts', alternatives: false },
@@ -330,6 +331,10 @@ for (const { formats, preferred, alternatives } of [
                     format: 'ts',
                     url: 'https://provider.invalid/live/user/password/42.ts',
                 },
+            ]);
+        else if (hlsOnly)
+            assert.deepEqual(resolved.liveVariants, [
+                { format: 'm3u8', url: resolved.url },
             ]);
         else assert.equal(resolved.liveVariants, undefined);
         provider.dispose();

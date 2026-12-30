@@ -225,7 +225,7 @@ export class UserDataRepository {
                 library: { ...library, access: next },
             };
             this.defaultData = (await this.storage.write(updated)) ?? updated;
-            if (reauthorizing) retireAccessRenewal(previous);
+            if (reauthorizing) retireAccessRenewal(previous, next);
             this.publish();
         });
     }

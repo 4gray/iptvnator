@@ -28,10 +28,13 @@ async function discoverProfiles(library: LibrarySettings, signal: AbortSignal) {
         return await Promise.race([
             client.listProfiles(abort.signal),
             new Promise<never>((_resolve, reject) => {
-                timer = setTimeout(() => {
-                    cancel();
-                    reject(new Error('Profile discovery unavailable.'));
-                }, library.access ? 35000 : 3000);
+                timer = setTimeout(
+                    () => {
+                        cancel();
+                        reject(new Error('Profile discovery unavailable.'));
+                    },
+                    library.access ? 35000 : 3000
+                );
             }),
         ]);
     } finally {
@@ -153,6 +156,12 @@ export function useProfileDiscovery(options: ProfileDiscoveryOptions) {
                 if (error instanceof CloudflareRenewalError) {
                     setListError(error.message);
                     setReauthorizationRequired(error.reauthorizationRequired);
+                    // A refused grant cannot establish the household policy.
+                    // Offer recovery even when the TV has no saved PIN hint.
+                    if (first && error.reauthorizationRequired) {
+                        setStartupLocked(true);
+                        setPickerOpen(true);
+                    }
                 }
                 return finish(undefined, true);
             }

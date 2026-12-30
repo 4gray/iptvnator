@@ -303,7 +303,11 @@ export class XtreamProvider implements ProviderClient {
             }));
             return {
                 url: this.client.stream('live', item.providerId, preferred),
-                ...(variants.length > 1 ? { liveVariants: variants } : {}),
+                // A single advertised HLS URL still permits same-source recovery.
+                // A guessed default never does.
+                ...(supported.includes('m3u8')
+                    ? { liveVariants: variants }
+                    : {}),
             };
         }
         if (item.kind === 'episode') {

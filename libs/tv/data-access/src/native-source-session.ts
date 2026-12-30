@@ -7,6 +7,8 @@ import { TvMpegTsSession } from './tv-mpegts-session';
 import { TvHlsSession } from './tv-hls-session';
 import { tvLog } from './tv-log';
 
+type Attachment = { url: string; engine: 'hls' | 'ts'; allowNative: boolean };
+
 interface SourceEvents {
     nativeError: () => void;
     ownsPlayback: () => boolean;
@@ -31,7 +33,7 @@ export class NativeSourceSession {
     get activeHls() {
         return this.hls.active;
     }
-    private pending?: { url: string; allowNative: boolean };
+    private pending?: Attachment;
 
     constructor(
         private readonly video: HTMLVideoElement,
@@ -73,7 +75,10 @@ export class NativeSourceSession {
         const revision = ++this.revision;
         this.pending = undefined;
         if (this.canUseTs(url, live) && !this.video.canPlayType('video/mp2t')) {
-            return this.startTs(url, revision, true);
+            return this.startTs(
+                { url, engine: 'ts', allowNative: true },
+                revision
+            );
         }
         return this.loadNative(url);
     }
@@ -85,20 +90,34 @@ export class NativeSourceSession {
         this.video.load();
         return true;
     }
-    retryTs(url: string | undefined, live: boolean, prepare: () => () => void) {
-        if (!url || !this.canRetryTs(url, live)) return false;
+    retryMedia(
+        url: string | undefined,
+        live: boolean,
+        advertisedHls: boolean,
+        prepare: () => () => void
+    ) {
+        if (!url || !live) return false;
+        const hls = this.canRetryHls(url, advertisedHls);
+        if (!hls && !this.canRetryTs(url, live)) return false;
         tvLog().info(
             'player',
-            'Retrying the exact raw MPEG-TS source using local MSE'
+            hls
+                ? 'Retrying the exact advertised HLS source using local MSE'
+                : 'Retrying the exact raw MPEG-TS source using local MSE'
         );
         const revision = ++this.revision;
         const play = prepare();
         this.activate();
-        this.attachingTs = true;
+        this.attachingHls = hls;
+        this.attachingTs = !hls;
         clearNativeSource(this.video);
         // Retire the native media download before opening the same URL via MSE.
         this.video.load();
-        this.attachAndPlay(url, revision, false, play);
+        this.attachAndPlay(
+            { url, engine: hls ? 'hls' : 'ts', allowNative: false },
+            revision,
+            play
+        );
         return true;
     }
 
@@ -107,21 +126,23 @@ export class NativeSourceSession {
     resumePending(play: () => void, prepareOwnership: () => void) {
         if (!this.pending) return false;
         if (!this.active) {
-            const { url, allowNative } = this.pending;
             prepareOwnership();
             this.activate();
-            this.attachAndPlay(url, ++this.revision, allowNative, play);
+            this.attachAndPlay(this.pending, ++this.revision, play);
         }
         return true;
     }
 
     private attachAndPlay(
-        url: string,
+        request: Attachment,
         revision: number,
-        allowNative: boolean,
         play: () => void
     ) {
-        void this.startTs(url, revision, allowNative).then((ready) => {
+        const loading =
+            request.engine === 'hls'
+                ? this.startHls(request, revision)
+                : this.startTs(request, revision);
+        void loading.then((ready) => {
             if (!this.owns(revision)) return;
             if (ready) play();
             this.events.changed();
@@ -138,58 +159,43 @@ export class NativeSourceSession {
         );
     }
 
-    retryHls(
-        url: string | undefined,
-        advertised: boolean,
-        prepare: () => { play: () => void; owns: () => boolean }
-    ) {
-        if (!url || !this.canRetryHls(url, advertised)) return false;
+    private async startHls(request: Attachment, revision: number) {
+        this.pending = request;
         this.triedHls = true;
-        tvLog().info(
-            'player',
-            'Retrying the exact advertised HLS source using local MSE'
-        );
-        const revision = ++this.revision;
-        const intent = prepare();
         this.attachingHls = true;
-        clearNativeSource(this.video);
-        this.video.load();
+        const owns = () => this.owns(revision);
         const failed = () => {
-            if (revision !== this.revision) return;
+            if (!owns()) return;
             this.attachingHls = true;
             this.hls.stop();
             this.attachingHls = false;
-            if (!intent.owns()) return;
             if (!this.events.retryAlternative())
                 this.events.failure(
                     'HLS fallback failed: codec or media access is unsupported.'
                 );
             this.events.changed();
         };
-        void this.hls
-            .start(
-                this.video,
-                url,
-                failed,
-                () => revision === this.revision && intent.owns()
-            )
-            .then((result) => {
-                if (revision !== this.revision) return;
-                this.attachingHls = false;
-                if (result === 'retired' || !intent.owns()) return;
-                if (result === 'started') intent.play();
-                else failed();
-                this.events.changed();
-            });
-        return true;
+        const result = await this.hls.start(
+            this.video,
+            request.url,
+            failed,
+            owns
+        );
+        if (revision === this.revision) this.attachingHls = false;
+        if (!owns() || result === 'retired') return false;
+        this.pending = undefined;
+        if (result !== 'started') failed();
+        return result === 'started';
     }
+
     canRetryTs(url: string | undefined, live: boolean) {
         return !!url && !this.triedTs && this.canUseTs(url, live);
     }
 
-    supportsEarlyRetry() {
+    supportsEarlyRetry(hls: boolean) {
         const revision = this.revision;
-        return this.ts.canStart(() => this.owns(revision));
+        const engine = hls ? this.hls : this.ts;
+        return engine.canStart(() => this.owns(revision));
     }
 
     private owns(revision: number) {
@@ -208,8 +214,9 @@ export class NativeSourceSession {
         );
     }
 
-    private async startTs(url: string, revision: number, allowNative: boolean) {
-        this.pending = { url, allowNative };
+    private async startTs(request: Attachment, revision: number) {
+        const { url, allowNative } = request;
+        this.pending = request;
         this.triedTs = true;
         this.attachingTs = true;
         const owns = () => this.owns(revision);

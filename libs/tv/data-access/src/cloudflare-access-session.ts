@@ -146,12 +146,24 @@ const binding = (s: TvAccessSession) =>
         s.clientId,
     ]);
 const renewalEpoch = (key: string) => epochs.get(key) ?? 0;
+/** Existing catalogue clients retain their original approved issuer and client.
+ * Follow the committed grant across reauthorization and later rotations. */
+function rememberGrant(previous: TvAccessSession, next: TvAccessSession) {
+    const key = binding(previous);
+    for (const [client, saved] of renewed)
+        if (binding(saved) === key) renewed.set(client, next);
+    renewed.set(key, next);
+    renewed.set(binding(next), next);
+}
 /** A durably reauthorized, same-device session retires older in-flight grants. */
-export function retireAccessRenewal(previous: TvAccessSession) {
+export function retireAccessRenewal(
+    previous: TvAccessSession,
+    next: TvAccessSession
+) {
     const key = binding(previous);
     epochs.set(key, renewalEpoch(key) + 1);
     pending.delete(key);
-    renewed.delete(key);
+    rememberGrant(previous, next);
     refused.delete(key);
     unsaved.delete(key);
 }
@@ -219,7 +231,7 @@ async function persistGrant(
     if (writer !== save || renewalEpoch(key) !== epoch)
         throw new Error('TV connection changed while renewing.');
     unsaved.delete(key);
-    renewed.set(key, next);
+    rememberGrant(previous, next);
     refused.delete(key);
     tvLog().info(
         'authorization',
@@ -301,10 +313,9 @@ export async function accessFor(
 ) {
     validateAccess(access, backend, instanceId);
     if (signal.aborted) throw new DOMException('Cancelled.', 'AbortError');
-    const key = binding(access),
-        saved = renewed.get(key);
-    const current =
-        saved && saved.expiresAt > access.expiresAt ? saved : access;
+    // A newer grant can have a shorter lifetime than a retired one.
+    const current = renewed.get(binding(access)) ?? access;
+    const key = binding(current);
     if (current.expiresAt > Date.now() + 5000) return current;
     const refusal = refused.get(key);
     if (refusal) {

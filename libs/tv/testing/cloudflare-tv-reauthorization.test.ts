@@ -5,7 +5,7 @@ import { reauthorizeCloudflareTv } from '@iptvnator/tv/data-access';
 import type { TvAccessSession } from '@iptvnator/tv/util';
 
 const origin = 'https://synthetic.example.test',
-    endpoint = 'https://test.cloudflareaccess.com/oauth/token',
+    endpoint = origin + '/oauth/token',
     instanceId = 'synthetic',
     state = 'a'.repeat(43),
     proof = 'b'.repeat(43),
@@ -45,9 +45,8 @@ for (const outcome of [
                 assert.equal(init.credentials, 'omit');
                 if (address.endsWith('/.well-known/oauth-authorization-server'))
                     return Response.json({
-                        issuer: 'https://test.cloudflareaccess.com',
-                        authorization_endpoint:
-                            'https://test.cloudflareaccess.com/oauth/authorize',
+                        issuer: origin,
+                        authorization_endpoint: origin + '/oauth/authorize',
                         token_endpoint: endpoint,
                     });
                 if (address.endsWith('/start')) {

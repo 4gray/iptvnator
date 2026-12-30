@@ -8,8 +8,7 @@ import { start, xtream } from './helpers';
 
 const origin = 'https://synthetic.example.test';
 const backend = origin + '/api';
-const issuer = 'https://synthetic.cloudflareaccess.com';
-const endpoint = issuer + '/oauth/token';
+const endpoint = origin + '/oauth/token';
 const instanceId = 'synthetic-existing-server';
 const device = 'd'.repeat(43);
 const database = 'iptvnator-tv-user-data';
@@ -55,6 +54,16 @@ async function store(page: Page, data?: UserData) {
 test('protected startup explicitly restores expired same-device sign-in and unlock policy stays enforced', async ({
     page,
 }) => {
+    await restoreSignIn(page, true);
+});
+
+test('expired sign-in offers recovery before mounting a profile even without a saved PIN hint', async ({
+    page,
+}) => {
+    await restoreSignIn(page, false);
+});
+
+async function restoreSignIn(page: Page, rememberedPin: boolean) {
     await start(page);
     const access = initialAccess();
     const source = {
@@ -89,18 +98,19 @@ test('protected startup explicitly restores expired same-device sign-in and unlo
         history: [{ item, seconds: 3, duration: 10, updated: 123 }],
     };
     await store(page, saved);
-    await page.evaluate(
-        ({ backend, instanceId }) =>
-            localStorage.setItem(
-                JSON.stringify([
-                    'tv-default-pin-required',
-                    backend,
-                    instanceId,
-                ]),
-                '1'
-            ),
-        { backend, instanceId }
-    );
+    if (rememberedPin)
+        await page.evaluate(
+            ({ backend, instanceId }) =>
+                localStorage.setItem(
+                    JSON.stringify([
+                        'tv-default-pin-required',
+                        backend,
+                        instanceId,
+                    ]),
+                    '1'
+                ),
+            { backend, instanceId }
+        );
     let starts = 0,
         refusals = 0,
         checks = 0,
@@ -116,7 +126,7 @@ test('protected startup explicitly restores expired same-device sign-in and unlo
         },
     });
     await page.route(
-        (url) => url.origin === origin || url.origin === issuer,
+        (url) => url.origin === origin,
         async (route) => {
             const req = route.request(),
                 url = new URL(req.url()),
@@ -156,8 +166,8 @@ test('protected startup explicitly restores expired same-device sign-in and unlo
             if (path === '/.well-known/oauth-authorization-server')
                 return route.fulfill(
                     json({
-                        issuer,
-                        authorization_endpoint: issuer + '/oauth/authorize',
+                        issuer: origin,
+                        authorization_endpoint: origin + '/oauth/authorize',
                         token_endpoint: endpoint,
                     })
                 );
@@ -247,6 +257,7 @@ test('protected startup explicitly restores expired same-device sign-in and unlo
     await expect(
         picker.getByRole('button', { name: 'Sign in again' })
     ).toBeVisible();
+    await expect(page.locator('main')).toHaveCount(0);
     await expect(picker.getByRole('alert')).toContainText(
         'Cloudflare session expired'
     );
@@ -289,4 +300,4 @@ test('protected startup explicitly restores expired same-device sign-in and unlo
     await picker.getByRole('button', { name: 'Household' }).click();
     await expect(picker.getByLabel('Profile PIN')).toBeVisible();
     await expect(page.locator('main')).toHaveCount(0);
-});
+}

@@ -3,7 +3,7 @@
 The TV client is a separate Preact 10 application (`apps/tv`), with feature,
 UI, data-access and pure contracts under `libs/tv`. It runs independently of the
 Angular renderer, Electron bridge and Node runtime. A single native video
-element also handles the optional local MPEG-TS transport described below.
+element also handles the optional local MPEG-TS and HLS transports described below.
 The approved target is LG OLED55BX9LB, firmware 04.64.00, webOS 5.x / Chromium 68.
 Samsung Tizen TV uses the same client/build, with a minimum of Tizen 5.5
 (2020, Chromium 69). Tizen 5.0 (2019, Chromium 63) is below the build's Chromium
@@ -677,6 +677,13 @@ keeps the same device and profile identity. Newly linked Xtream sources use
 server browsing when the library advertises the catalogue capability. Existing
 choices remain in effect.
 
+On an expired grant, **Sign in again** repeats phone approval for the
+verified library and device. An empty invitation checks the existing device
+without enrolling a new one or restoring a revoked device. Keep the same
+server origin, instance, device key, sources and personal data. Only after a
+successful save may existing clients use the new grant. Retire pending
+refreshes of the old grant. A cancelled approval leaves the pairing intact.
+
 The Library & sync panel also supports the existing approved-device pairing API.
 The QR contains only the public claim ID; the claim secret stays on the TV. The
 approval link must match the selected server origin and exact approval route.
@@ -798,7 +805,9 @@ A keyed TV profile session now owns the existing view hooks while the durable
 repository and library stay mounted. After saved data loads, the TV makes a
 bounded profile discovery request only when a library is connected. A server
 that explicitly supports and enables profiles opens the adult profile picker
-before any personal view is mounted. Older, disabled or unreachable servers
+before any personal view is mounted. An explicit request to sign in again
+also opens the picker, even without a saved PIN hint. Rediscover profiles
+after sign-in and enforce any required PIN. Older, disabled or unreachable servers
 continue with the ordinary Default view. A token-free policy hint, keyed to the
 exact library URL and instance, remembers only whether a verified enabled Default
 requires a PIN. If that known protected library is offline at startup, keep the
@@ -1156,7 +1165,7 @@ intent to reach `playing` and for position restoration to finish. Restore only
 the exact same track object on the same source, once, if no track is enabled.
 Respect mute and volume, and leave the decoder's current choice untouched.
 
-If native playback of an exact live `.ts` URL shows no progress or picture
+If native playback of an exact live `.ts` or advertised live `.m3u8` URL shows no progress or picture
 after ten seconds, the player checks whether the local engine supports live
 playback. Keep the native source during this check. A late picture, pause,
 stop or channel change cancels the handoff. Retry the same URL with the
@@ -1810,6 +1819,10 @@ even on older TVs that ignore the `preventScroll` focus option.
 
 ## Horizontal navigation
 
+Ordinary source and catalogue loads expose the busy state on the main view
+without adding a connection message to every page. Navigation remains usable.
+Keep the title details loading message and actionable connection errors.
+
 Home rails, combined credits, provider-version choices and programme dates use
 `HorizontalRail` with a `data-tv-horizontal` scroller. Left/Right moves focus
 between enabled row items. At the left edge of main content, Left enters
@@ -1910,7 +1923,12 @@ No relay or transcoder is included in this prototype.
 
 HLS URLs whose pathname ends in `.m3u8` use a native `<source>` with explicit
 `application/vnd.apple.mpegurl` before `load()`, following LG's native transport
-selection contract. This alone does not solve every signed-link rejection;
+selection contract. If a live account explicitly advertises HLS, even as the
+only format, a native failure can load the local `engines/hls.js` light build
+and try the same playlist once before any advertised alternate format.
+An inferred extension alone does not opt a source in. The light build needs
+MSE and CORS access to the playlist and segments. It does not provide DRM
+or alternate audio and subtitle tracks. This does not solve every signed-link rejection;
 provider session and media access still require separate checks. Query parameters remain unchanged;
 other URLs retain native format detection except for raw live MPEG-TS.
 For an exact live `.ts` URL on a Media Source Extensions device, the player

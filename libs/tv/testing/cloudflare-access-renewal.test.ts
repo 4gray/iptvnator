@@ -234,6 +234,7 @@ test('expired saved access runs the native refresh path and preserves session on
 
 test('explicit same-device reauthorization preserves every non-grant field and rejects stale or foreign writes', async (t) => {
     resetRenewalCache();
+    t.after(resetRenewalCache);
 
     const old = session(Date.now() - 1000);
     const initial = {
@@ -268,7 +269,7 @@ test('explicit same-device reauthorization preserves every non-grant field and r
     const next = {
         ...old,
         clientId: 'new-synthetic-client',
-        provider: 'https://new.cloudflareaccess.com/oauth/token',
+        provider: origin + '/oauth/replacement',
         accessToken: 'new-approved-access',
         refreshToken: 'new-approved-refresh',
         expiresAt: Date.now() + 900000,
@@ -302,6 +303,45 @@ test('explicit same-device reauthorization preserves every non-grant field and r
     });
     await assert.rejects(repo.reauthorizeCloudflare(old, next, signal()));
     assert.equal(writes, 1);
+    // Linked sources keep the original device binding when an issuer changes.
+    t.after(
+        subscribeAccessRenewal((previous, renewed) =>
+            repo.renewCloudflare(previous, renewed)
+        )
+    );
+    const fetch = t.mock.method(
+        globalThis,
+        'fetch',
+        async (url: string, init: RequestInit) => {
+            assert.equal(url, next.provider);
+            assert.equal(
+                new URLSearchParams(String(init.body)).get('refresh_token'),
+                next.refreshToken
+            );
+            return Response.json({
+                access_token: 'approved-rotation',
+                expires_in: 900,
+            });
+        }
+    );
+    const read = (access: TvAccessSession) =>
+        accessFor(access, origin + '/api', instanceId, signal());
+    assert.deepEqual(await read(old), next);
+    const older = { ...old, expiresAt: next.expiresAt + 60000 };
+    assert.deepEqual(await read(older), next);
+    for (const unrelated of [
+        { ...older, deviceKey: 'q'.repeat(43) },
+        { ...older, clientId: 'other-synthetic-client' },
+        { ...older, provider: origin + '/oauth/another' },
+    ])
+        assert.deepEqual(await read(unrelated), unrelated);
+    assert.equal(fetch.mock.callCount(), 0);
+    t.mock.method(Date, 'now', () => next.expiresAt + 1);
+    const rotated = await read(old);
+    assert.equal(rotated.accessToken, 'approved-rotation');
+    assert.deepEqual(await read(next), rotated);
+    assert.equal(fetch.mock.callCount(), 1);
+    assert.equal(writes, 2);
 });
 
 test('same-device reauthorization fences an older delayed refresh grant before storage', async (t) => {
@@ -360,6 +400,10 @@ test('same-device reauthorization fences an older delayed refresh grant before s
     await assert.rejects(refreshing, /changed while renewing/);
     assert.equal(writes, 1);
     assert.deepEqual(stored.library.access, next);
+    assert.deepEqual(
+        await accessFor(old, origin + '/api', instanceId, signal()),
+        next
+    );
     assert.deepEqual(
         await accessFor(next, origin + '/api', instanceId, signal()),
         next

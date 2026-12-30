@@ -20,6 +20,19 @@ function localMpegTsEngine() {
         )
         .replace(/\r?\n\/\/# sourceMappingURL=[^\r\n]+/, '');
 }
+function localHlsEngine() {
+    // The pinned light UMD is ES2016. Legacy webOS needs its classic global.
+    const source = readFileSync(
+        require.resolve('hls.js/dist/hls.light.min.js'),
+        'utf8'
+    );
+    const globalLookup = '"undefined"!=typeof globalThis?globalThis:r||self';
+    if (!source.includes(globalLookup))
+        throw new Error('Unexpected pinned HLS engine wrapper');
+    return source
+        .replace(globalLookup, 'r||self')
+        .replace(/\r?\n\/\/# sourceMappingURL=[^\r\n]+/, '');
+}
 const paths = JSON.parse(readFileSync('tsconfig.base.json', 'utf8'))
     .compilerOptions.paths as Record<string, string[]>;
 export default defineConfig({
@@ -34,15 +47,23 @@ export default defineConfig({
     plugins: [
         preact({ devToolsEnabled: false }),
         {
-            name: 'tv-dev-mpegts-engine',
+            name: 'tv-dev-media-engines',
             configureServer(server) {
-                server.middlewares.use(
-                    '/engines/mpegts.js',
-                    (_request, response) => {
-                        response.setHeader('Content-Type', 'text/javascript');
-                        response.end(localMpegTsEngine());
-                    }
-                );
+                for (const [file, engine] of [
+                    ['mpegts.js', localMpegTsEngine],
+                    ['hls.js', localHlsEngine],
+                ] as const) {
+                    server.middlewares.use(
+                        '/engines/' + file,
+                        (_request, response) => {
+                            response.setHeader(
+                                'Content-Type',
+                                'text/javascript'
+                            );
+                            response.end(engine());
+                        }
+                    );
+                }
             },
         },
         {
@@ -71,21 +92,7 @@ export default defineConfig({
             closeBundle() {
                 const output = resolve(workspace, 'dist/apps/tv/engines');
                 mkdirSync(output, { recursive: true });
-                // HLS.js 1.7.5 light UMD explicitly targets Chrome 47+
-                // ES2016; do not use its ESM or larger ES2017 full variant.
-                const source = readFileSync(
-                    require.resolve('hls.js/dist/hls.light.min.js'),
-                    'utf8'
-                );
-                const globalLookup =
-                    '"undefined"!=typeof globalThis?globalThis:r||self';
-                if (!source.includes(globalLookup))
-                    throw new Error('Unexpected pinned HLS engine wrapper');
-                const engine = source.replace(globalLookup, 'r||self');
-                writeFileSync(
-                    resolve(output, 'hls.js'),
-                    engine.replace(/\r?\n\/\/# sourceMappingURL=[^\r\n]+/, '')
-                );
+                writeFileSync(resolve(output, 'hls.js'), localHlsEngine());
                 copyFileSync(
                     resolve(
                         require.resolve('hls.js/package.json'),

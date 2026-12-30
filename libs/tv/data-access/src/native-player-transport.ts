@@ -110,40 +110,13 @@ export abstract class NativePlayerTransport {
     }
 
     protected retryMediaPipeline() {
-        if (
-            this.sourceSession.retryHls(
-                this.lastPlayback?.url,
-                this.advertisedHls(),
-                () => {
-                    this.confirmed = false;
-                    this.pause();
-                    const generation = this.generation;
-                    const intent = this.playIntent;
-                    this.activePlayIntent = intent;
-                    let started = false;
-                    const owns = () =>
-                        generation === this.generation &&
-                        this.activePlayIntent === this.playIntent &&
-                        (started || intent === this.playIntent);
-                    return {
-                        owns,
-                        play: () => {
-                            if (!owns()) return;
-                            started = true;
-                            void this.requestNativePlay(generation, false);
-                        },
-                    };
-                }
-            )
-        )
-            return true;
-        return this.sourceSession.retryTs(
+        return this.sourceSession.retryMedia(
             this.lastPlayback?.url,
             this.item?.kind === 'live',
+            this.advertisedHls(),
             () => {
                 this.confirmed = false;
-                this.cancelPendingStart();
-                this.video.pause();
+                this.pause();
                 this.activePlayIntent = this.playIntent;
                 const generation = this.generation,
                     intent = this.playIntent;
@@ -224,8 +197,9 @@ export abstract class NativePlayerTransport {
             generation === this.generation &&
             intent === this.playIntent &&
             intent === this.activePlayIntent;
+        const url = this.lastPlayback?.url;
         const earlyHls = this.sourceSession.canRetryHls(
-            this.lastPlayback?.url,
+            url,
             this.advertisedHls()
         );
         this.stall.watch(this.video, this.item?.kind === 'live', {
@@ -233,13 +207,13 @@ export abstract class NativePlayerTransport {
             confirmed: () => this.confirmed,
             changed: () => this.changed(),
             startupRetry:
-                earlyHls ||
-                this.sourceSession.canRetryTs(this.lastPlayback?.url, true)
+                earlyHls || this.sourceSession.canRetryTs(url, true)
                     ? async (stillEmpty) => {
-                          // Keep native TS startup alive during decoder discovery.
+                          // Keep the native startup alive during decoder discovery.
                           if (
-                              (earlyHls ||
-                                  (await this.sourceSession.supportsEarlyRetry())) &&
+                              (await this.sourceSession.supportsEarlyRetry(
+                                  earlyHls
+                              )) &&
                               owns() &&
                               !document.hidden &&
                               !this.confirmed &&
