@@ -8,9 +8,26 @@ import type { Route } from './navigation';
 
 const MAX_DESCRIPTIONS = 48;
 const TTL = 10 * 60_000;
+const DESCRIPTION_SWITCH = 'iptvnator.tv.disableMovieDescriptionCache';
+
+export function movieDescriptionOptimizationEnabled() {
+    try {
+        return window.localStorage.getItem(DESCRIPTION_SWITCH) !== '1';
+    } catch {
+        return true;
+    }
+}
 type Entry = { description: string; until: number };
 const itemKey = (item: Media) =>
     JSON.stringify([item.sourceId, item.kind, item.providerId, item.id]);
+
+function selectedMovie(route: Route, sourceId: string) {
+    return route.view === 'detail' &&
+        route.item?.kind === 'movie' &&
+        route.item.sourceId === sourceId
+        ? route.item
+        : undefined;
+}
 
 /** Movie text is independent of catalogue/episode/artwork requests and playback. */
 export function useMovieDescription(
@@ -35,12 +52,7 @@ export function useMovieDescription(
         loading: false,
         failed: false,
     });
-    const selected =
-        route.view === 'detail' &&
-        route.item?.kind === 'movie' &&
-        route.item.sourceId === sourceId
-            ? route.item
-            : undefined;
+    const selected = selectedMovie(route, sourceId);
     const key = selected ? itemKey(selected) : '';
     const latest = useRef({ key, ready, sourceId, owner });
     latest.current = { key, ready, sourceId, owner };
@@ -59,7 +71,10 @@ export function useMovieDescription(
     useLayoutEffect(() => {
         const job = lane.current.start();
         const client = provider.current;
-        if (!selected || !ready || !client || owner?.aborted) return;
+        if (!selected || !ready || !client || owner?.aborted) {
+            setState({ key: '', loading: false, failed: false });
+            return;
+        }
         const owns = () =>
             lane.current.owns(job) &&
             !owner?.aborted &&
@@ -72,9 +87,8 @@ export function useMovieDescription(
             cache.current.entries === entries;
         if (description && !selected.description)
             setSelected({ ...selected, description });
-        if (description || selected.description)
-            setState({ key, loading: false, failed: false });
-        else setState({ key, loading: true, failed: false });
+        // Even a cached plot can be followed by a new provider TMDB identity.
+        setState({ key, loading: true, failed: false });
         // Explicitly isolated exact title lookup; no route-query debounce.
         void client
             .details(selected, job.signal)
@@ -117,13 +131,16 @@ export function useMovieDescription(
         };
     }, [key, ready, sourceId, owner, attempt]);
     const scoped = state.key === key && !owner?.aborted;
+    const movieDetailsPending =
+        !!selected &&
+        !!ready &&
+        !!provider.current &&
+        !owner?.aborted &&
+        (!scoped || state.loading);
     return {
+        movieDetailsPending,
         descriptionLoading:
-            !!selected &&
-            !selected.description &&
-            !description &&
-            !!ready &&
-            (!scoped || state.loading),
+            movieDetailsPending && !selected?.description && !description,
         descriptionFailed: !!selected && scoped && state.failed,
         retryDescription: () => retry((n) => n + 1),
     };

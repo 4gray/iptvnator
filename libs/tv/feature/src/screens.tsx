@@ -69,7 +69,7 @@ export function Home({
     detailsBusy,
     artwork,
 }: {
-    tv: TvModel;
+    tv: TvModel & { featuredDescription?: string };
     feature: HomeFeature;
     actions: ViewingCardActions;
     detailsBusy: boolean;
@@ -92,6 +92,7 @@ export function Home({
         <>
             <Hero
                 item={feature.item}
+                description={tv.featuredDescription}
                 progress={feature.progress}
                 play={actions.play}
                 open={actions.open}

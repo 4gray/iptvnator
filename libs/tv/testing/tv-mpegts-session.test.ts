@@ -6,6 +6,8 @@ import {
 } from '@iptvnator/tv/data-access/tv-mpegts-session';
 import type mpegts from 'mpegts.js';
 import { NativeSourceSession } from '@iptvnator/tv/data-access/native-source-session';
+import { NativePlayer } from '@iptvnator/tv/data-access';
+import { browser } from './dom';
 
 function fixture(supported = true) {
     const calls: string[] = [];
@@ -114,6 +116,91 @@ test('pause or source replacement retires delayed library load', async () => {
     assert.equal(await result, 'retired');
     assert.deepEqual(f.calls, []);
 });
+
+for (const paused of [true, false]) {
+    test(`Play ${paused ? 'after pausing' : 'during'} a delayed live TS attach waits for a source`, async (t) => {
+        browser(t);
+        const previous = Object.getOwnPropertyDescriptor(
+            globalThis,
+            'MediaSource'
+        );
+        Object.defineProperty(globalThis, 'MediaSource', {
+            value: class {},
+            configurable: true,
+        });
+        t.after(() => {
+            if (previous)
+                Object.defineProperty(globalThis, 'MediaSource', previous);
+            else Reflect.deleteProperty(globalThis, 'MediaSource');
+        });
+        const model = document.createElement('video');
+        const fake = fixture();
+        model.canPlayType = () => '';
+        model.load = model.pause = () => undefined;
+        model.play = async () => {
+            fake.calls.push('play');
+        };
+        let release!: (library: typeof mpegts) => void;
+        const pending = new Promise<typeof mpegts>(
+            (resolve) => (release = resolve)
+        );
+        const session = new TvMpegTsSession(
+            () => pending,
+            () => true
+        );
+        class DelayedPlayer extends NativePlayer {
+            protected override sourceSession = new NativeSourceSession(
+                this.video,
+                {
+                    nativeError: () => assert.fail('Unexpected native error'),
+                    ownsPlayback: () => this.activePlayIntent === this.playIntent,
+                    retryAlternative: () => false,
+                    failure: (message) => assert.fail(message),
+                    changed: () => undefined,
+                },
+                session
+            );
+        }
+        const player = new DelayedPlayer(
+            model,
+            async () => undefined,
+            (message) => assert.fail(message),
+            () => undefined
+        );
+        try {
+            const opening = player.play(
+                {
+                    id: 'live:1',
+                    sourceId: 'fixture',
+                    providerId: '1',
+                    kind: 'live',
+                    title: 'Synthetic live fixture',
+                    raw: {},
+                },
+                { url: ts },
+                0
+            );
+            if (paused) player.pause();
+            else player.resume();
+            assert.deepEqual(fake.calls, [], 'an empty element cannot play');
+            release(fake.library);
+            await opening;
+            if (paused) {
+                assert.deepEqual(
+                    fake.calls,
+                    [],
+                    'pause retired the original attach'
+                );
+                player.resume();
+            }
+            await new Promise<void>((done) => setImmediate(done));
+            assert.deepEqual(fake.calls, ['create', 'attach', 'load', 'play']);
+        } finally {
+            release(fake.library);
+            player.dispose();
+        }
+    });
+}
 
 test('a paused attached TS error cannot start a new format until an explicit resume', async () => {
     const fake = fixture();

@@ -125,6 +125,13 @@
                 "e2eTags": ["@persistence", "@self-hosted"]
             },
             {
+                "name": "shared-sync-storage",
+                "root": "libs/shared/sync-storage",
+                "sourceRoot": "libs/shared/sync-storage/src",
+                "validationCommand": "pnpm nx test shared-sync-storage",
+                "e2eTags": ["@persistence", "@self-hosted"]
+            },
+            {
                 "name": "shared-tmdb-runtime",
                 "root": "libs/shared/tmdb-runtime",
                 "sourceRoot": "libs/shared/tmdb-runtime/src",

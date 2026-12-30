@@ -1077,7 +1077,7 @@
     },
     "libs/tv/ui/src/hero.tsx": {
         "complexity": {
-            "Function 'Hero'": [28]
+            "Function 'Hero'": [26]
         }
     },
     "libs/tv/ui/src/select.tsx": {
