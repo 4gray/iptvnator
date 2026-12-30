@@ -123,11 +123,15 @@ export class CategorySelectionService {
             this.version.update((value) => value + 1);
     }
 
-    private remember(key: string, snapshot: CategorySelectionSnapshot): void {
+    private remember(
+        key: string,
+        snapshot: CategorySelectionSnapshot,
+        inventoryStamp: number | null
+    ): void {
         const previous = this.cache.get(key)?.snapshot;
         this.cache.set(key, {
             snapshot,
-            inventoryStamp: this.source.lastSync(),
+            inventoryStamp,
             scopeGeneration: personalScopeGeneration(),
             verificationEpoch: sourceVerificationEpoch(),
         });
@@ -254,6 +258,9 @@ export class CategorySelectionService {
             throw new Error('Category selection read superseded');
         this.discardRefused(key, context.status);
         const incarnation = selectionSourceIncarnation(context, target);
+        // A 304 can advance lastSync while the request is in flight. Its
+        // response must never authorize a preview for the newer inventory.
+        const inventoryStamp = this.source.lastSync();
         const response = await requestSourceServer({
             operation: 'category-selection-read',
             id: target.sourceId,
@@ -271,7 +278,7 @@ export class CategorySelectionService {
             incarnation
         );
         requireSelectionRevision(this.peek(target), snapshot);
-        this.remember(key, snapshot);
+        this.remember(key, snapshot, inventoryStamp);
         return snapshot;
     }
 
@@ -307,6 +314,7 @@ export class CategorySelectionService {
         const key = categorySelectionKey(target, scope);
         const sequence = ++this.sequence;
         this.latest.set(key, sequence);
+        const inventoryStamp = this.source.lastSync();
         const response = await requestSourceServer({
             operation: 'category-selection-update',
             id: address.sourceId,
@@ -324,7 +332,7 @@ export class CategorySelectionService {
             scope,
             address.sourceIncarnation
         );
-        this.remember(key, result);
+        this.remember(key, result, inventoryStamp);
         return result;
     }
 }

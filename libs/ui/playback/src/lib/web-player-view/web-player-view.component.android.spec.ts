@@ -125,6 +125,7 @@ describe('Android TV playback handoff and recovery', () => {
         fixture?.destroy();
         Reflect.deleteProperty(window, 'TvShell');
         Reflect.deleteProperty(window, 'iptvnatorAndroidPlaybackEnabled');
+        Reflect.deleteProperty(window, 'iptvnatorAndroidExternalPlayback');
     });
 
     it('updates the native player action when the app language changes', async () => {
@@ -228,6 +229,40 @@ describe('Android TV playback handoff and recovery', () => {
                 Object.defineProperty(crypto, 'randomUUID', descriptor);
             else Reflect.deleteProperty(crypto, 'randomUUID');
         }
+    });
+
+    it('publishes external resume metadata for a VOD and clears it for live', () => {
+        fixture.componentRef.setInput('startTime', 42);
+        fixture.componentRef.setInput('playback', {
+            ...playback,
+            isLive: false,
+            startTime: 42,
+            contentInfo: {
+                playlistId: 'synthetic-source',
+                contentType: 'vod',
+                contentXtreamId: 17,
+            },
+        });
+        fixture.detectChanges();
+        const resume = (
+            window as unknown as {
+                iptvnatorAndroidExternalPlayback?: { id: string; position: number; checkpoint: Record<string, unknown> };
+            }
+        ).iptvnatorAndroidExternalPlayback;
+        expect(resume?.id).toMatch(/^[a-f0-9-]{36}$/);
+        expect(resume?.position).toBe(42);
+        expect(resume?.checkpoint).toMatchObject({
+            playlistId: 'synthetic-source',
+            contentXtreamId: 17,
+            contentType: 'vod',
+        });
+
+        fixture.componentRef.setInput('playback', { ...playback, isLive: true });
+        fixture.detectChanges();
+        expect(
+            (window as unknown as { iptvnatorAndroidExternalPlayback?: unknown })
+                .iptvnatorAndroidExternalPlayback
+        ).toBeUndefined();
     });
 
     it('offers the Android chooser during playback without a diagnostic', () => {

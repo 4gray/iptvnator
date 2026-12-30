@@ -767,6 +767,23 @@ session instead of disposing it, and the next controller that starts the same
 [mini-player.md](mini-player.md#embedded-mpv-the-running-session-moves).
 Native-view sessions are never parked.
 
+## Live HLS discontinuities
+
+When an ad break resets timestamps and changes the audio sample rate,
+mpv can wait indefinitely for the previous audio output to drain (#1468).
+On Linux the frame-copy adapter passes `gapless-audio=yes` to `loadfile`
+so mpv keeps the output format and resamples the incoming audio. A default
+`audio-buffer=0.5` lets mpv detect the reset before it decodes the next
+keyframe. Playback can pause briefly while the previous audio drains.
+Linearizing timestamps independently for audio and video caused increasing
+drift across repeated breaks in a local test.
+
+These defaults apply only to `isLive: true` with an `m3u8` or `m3u`
+extension from the shared URL helper, including explicit query metadata.
+An explicit `audio-buffer` value wins. Setting `gapless-audio` (including
+mpv's default `weak`) or configuring `audio-spdif` disables both defaults.
+The options are scoped to the current file when the session is reused.
+
 ## HLS Redirects
 
 The bundled libmpv/FFmpeg resolves relative URIs in an HLS playlist against the URL it was asked to open, not the URL an HTTP redirect landed on (#1688). A redirect service or panel URL that answers `302` with a master playlist containing relative variants therefore makes MPV request the variants from the wrong host and fail with 404.

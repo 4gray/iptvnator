@@ -64,6 +64,7 @@
         <app-playlist-switcher
             class="playlist-switcher"
             [currentTitle]="playlistTitle()"
+            [libraryActive]="isLibraryRoute()"
             [subtitle]="playlistSubtitle()"
             (accountInfoForPlaylistRequested)="
                 onAccountInfoForPlaylistRequested($event)

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { openAddSourceForm } from './add-source-form';
 import { expect, test } from './fixtures';
 import {
     addStalkerPortal,
@@ -70,7 +71,7 @@ async function importPlaylist(page: Page, text: string) {
     await page.goto('/');
     await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
+    await openAddSourceForm(dialog, 'text');
 
     await dialog.locator('textarea').fill(text);
     await dialog

@@ -79,13 +79,7 @@ function xtreamServerUrlValidator(
     styles: [
         `
             :host {
-                display: flex;
-                margin: 10px;
-                justify-content: center;
-            }
-
-            form {
-                width: 100%;
+                display: block;
             }
         `,
     ],
