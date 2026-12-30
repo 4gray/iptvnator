@@ -298,6 +298,15 @@
     right: 216px;
 }
 
+// That button lies over the title's cell: a long title ends before it. 360px is
+// the button's widest label (android-player-menu.component.scss).
+::ng-deep
+    .player-shell__screen:has(.web-player-android-actions)
+    > .player-shell__header--overlay
+    .player-shell__heading {
+    padding-right: min(50%, 372px);
+}
+
 // The settings panel opens over the right edge: the header ends where the
 // panel starts, and Stream info keeps its slot inside it.
 ::ng-deep
@@ -336,6 +345,14 @@
         )
         .web-player-android-actions {
         right: 200px;
+    }
+
+    // Its label is hidden here: a 44px icon and a gap.
+    ::ng-deep
+        .player-shell__screen:has(.web-player-android-actions)
+        > .player-shell__header--overlay
+        .player-shell__heading {
+        padding-right: 56px;
     }
 }
 

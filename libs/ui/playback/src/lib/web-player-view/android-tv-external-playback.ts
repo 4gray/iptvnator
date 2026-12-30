@@ -173,6 +173,7 @@ export class AndroidTvExternalPlayback {
      */
     private returnedListener(id: string): (event: Event) => void {
         let handledAt = 0;
+        let replay: AbortController | undefined;
         return (event) => {
             if (!(event instanceof CustomEvent) || event.detail?.id !== id)
                 return;
@@ -186,15 +187,26 @@ export class AndroidTvExternalPlayback {
                 return;
             handledAt = savedAt;
             const update = androidPositionUpdate(result);
-            // A finished item replays from the start. Moving the picture to
-            // either end would report that as progress, so it stays.
+            // A finished item replays from the start, but only once Play is
+            // pressed: moving the picture now would report that as progress
+            // and take the watched mark away.
             const ended = durationMs > 0 && positionMs >= durationMs;
             this.host.playbackEvents.androidPosition(
                 update,
                 ended ? 0 : update.currentTime
             );
             const media = this.host.fullscreenSurface.querySelector('video');
-            if (media && !ended) media.currentTime = update.currentTime;
+            replay?.abort();
+            if (!media) return;
+            if (!ended) {
+                media.currentTime = update.currentTime;
+                return;
+            }
+            replay = new AbortController();
+            media.addEventListener('play', () => (media.currentTime = 0), {
+                once: true,
+                signal: replay.signal,
+            });
         };
     }
 
