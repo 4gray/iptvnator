@@ -144,6 +144,35 @@ describe('PlaylistEffects addPlaylist$', () => {
         expect(navigated).toEqual(['solo']);
     });
 
+    it('stores one of several in the background and reports how it went', () => {
+        const stored = startWrite('stored');
+        actions$.next(
+            PlaylistActions.addPlaylist({
+                playlist: playlist('stored'),
+                inBackground: true,
+            })
+        );
+        stored.next(playlist('stored'));
+        stored.complete();
+        const refused = startWrite('refused');
+        actions$.next(
+            PlaylistActions.addPlaylist({
+                playlist: playlist('refused'),
+                inBackground: true,
+            })
+        );
+        refused.error(new Error('SOURCE_SYNC.LOCKED'));
+
+        expect(navigated).toEqual([]);
+        for (const [playlistId, saved] of [
+            ['stored', true],
+            ['refused', false],
+        ] as const)
+            expect(dispatch).toHaveBeenCalledWith(
+                PlaylistActions.addPlaylistSettled({ playlistId, saved })
+            );
+    });
+
     it('reloads accepted source metadata after an ordinary creation with the same ID', () => {
         const write = startWrite('solo');
         actions$.next(

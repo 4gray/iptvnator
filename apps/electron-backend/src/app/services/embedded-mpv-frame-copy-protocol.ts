@@ -82,19 +82,35 @@ const LIVE_MPEG_TS_LOAD_OPTIONS = [
     'demuxer-max-back-bytes=0',
 ];
 
-function isLiveMpegTsPlayback(playback: ResolvedPortalPlayback): boolean {
-    // The shared helper reads the path and the query the way the players do:
-    // an explicit `extension=m3u8` wins over a `.ts` path, and a Stalker
-    // `/play/live.php?...&extension=ts` link counts as MPEG-TS.
-    return (
-        playback.isLive === true &&
-        getPlaybackMediaExtensionFromUrl(playback.streamUrl) === 'ts'
-    );
+/**
+ * When HLS resets PTS and changes sample rate together, reopening the audio
+ * output can leave mpv waiting for it to drain forever (#1468). Reuse it and
+ * buffer enough audio to notice the reset before decoding the next keyframe.
+ * Leave explicit gapless settings and encoded audio passthrough alone.
+ */
+export function liveHlsAudioOptions(
+    platform: NodeJS.Platform,
+    extraOptions: readonly string[] = []
+): readonly string[] {
+    if (
+        platform !== 'linux' ||
+        extraOptions.some((option) =>
+            /^(gapless-audio|audio-spdif)=/.test(option)
+        )
+    ) {
+        return [];
+    }
+    const options = ['gapless-audio=yes'];
+    if (!extraOptions.some((option) => option.startsWith('audio-buffer='))) {
+        options.push('audio-buffer=0.5');
+    }
+    return options;
 }
 
 /** Build the `load` command line for a resolved playback target. */
 export function buildLoadPlaybackCommand(
-    playback: ResolvedPortalPlayback
+    playback: ResolvedPortalPlayback,
+    liveHlsOptions: readonly string[] = []
 ): string {
     const fields: string[] = [`url=${encodeProtocolValue(playback.streamUrl)}`];
     if (playback.title) {
@@ -130,10 +146,17 @@ export function buildLoadPlaybackCommand(
             `opt.http-header-fields=${encodeProtocolValue(headerFields)}`
         );
     }
-    if (isLiveMpegTsPlayback(playback)) {
+    // Explicit query metadata such as extension=m3u8 wins over a .ts path.
+    const extension =
+        playback.isLive === true
+            ? getPlaybackMediaExtensionFromUrl(playback.streamUrl)
+            : '';
+    if (extension === 'ts') {
         fields.push(
             ...LIVE_MPEG_TS_LOAD_OPTIONS.map((option) => `opt.${option}`)
         );
+    } else if (extension === 'm3u8' || extension === 'm3u') {
+        fields.push(...liveHlsOptions.map((option) => `opt.${option}`));
     }
     return `load\t${fields.join('\t')}`;
 }

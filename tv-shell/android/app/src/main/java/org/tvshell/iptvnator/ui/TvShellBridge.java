@@ -6,6 +6,7 @@ import org.tvshell.iptvnator.ShellApp;
 import org.tvshell.iptvnator.backend.Json;
 
 import java.util.List;
+import java.util.Map;
 
 /** Dispatches messages from the trusted main frame on the UI thread. */
 final class TvShellBridge {
@@ -62,7 +63,17 @@ final class TvShellBridge {
             case "chooseExternalPlayback":
                 String stream = stringAt(args, 1);
                 String label = stringAt(args, 2);
-                if (stream != null && label != null) activity.chooseExternalPlayback(stream, label);
+                if (stream != null && label != null) {
+                    // ['chooseExternalPlayback', url, title, id, {checkpoint}, resumeMs] resumes a
+                    // tracked configured player instead of opening the chooser.
+                    if (args.size() == 6 && stringAt(args, 3) != null
+                        && args.get(4) instanceof Map<?, ?> && args.get(5) instanceof Number) {
+                        activity.chooseExternalPlayback(stream, label, stringAt(args, 3), args.get(4),
+                            ((Number) args.get(5)).longValue());
+                    } else {
+                        activity.chooseExternalPlayback(stream, label);
+                    }
+                }
                 break;
             case "openExternal":
             case "onUrlCopied":
@@ -70,8 +81,18 @@ final class TvShellBridge {
                 String url = stringAt(args, 1);
                 String title = stringAt(args, 2);
                 if (url == null || title == null) return;
-                if (command.equals("openExternal")) activity.openExternal(url, title);
-                else activity.offerExternal(url, title, command.equals("onPlaybackError"));
+                if (command.equals("openExternal")) {
+                    // ['openExternal', url, title, id, {checkpoint}, resumeMs] resumes a tracked player.
+                    if (args.size() == 6 && stringAt(args, 3) != null
+                        && args.get(4) instanceof Map<?, ?> && args.get(5) instanceof Number) {
+                        activity.openExternal(url, title, stringAt(args, 3), args.get(4),
+                            ((Number) args.get(5)).longValue());
+                    } else {
+                        activity.openExternal(url, title);
+                    }
+                } else {
+                    activity.offerExternal(url, title, command.equals("onPlaybackError"));
+                }
                 break;
             case "setKeepScreenOn":
                 if (args.size() > 1 && args.get(1) instanceof Boolean) {

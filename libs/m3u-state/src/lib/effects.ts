@@ -497,13 +497,25 @@ export class PlaylistEffects {
                     if ('isTemporary' in action && action.isTemporary) {
                         return EMPTY;
                     }
+                    const inBackground =
+                        'inBackground' in action && action.inBackground;
+                    const settle = (saved: boolean) => {
+                        if (!inBackground) return;
+                        this.#store.dispatch(
+                            PlaylistActions.addPlaylistSettled({
+                                playlistId: action.playlist._id,
+                                saved,
+                            })
+                        );
+                    };
                     return this.#playlistsService
                         .addPlaylist(action.playlist)
                         .pipe(
                             tap((saved) => {
                                 const playlist = saved as Playlist;
                                 this.fetchPlaylistScopedEpg(playlist);
-                                this.navigateToPlaylist(playlist);
+                                if (!inBackground)
+                                    this.navigateToPlaylist(playlist);
                                 if (playlist._id !== action.playlist._id) {
                                     this.#store.dispatch(
                                         PlaylistActions.playlistRemovalCommitted(
@@ -519,6 +531,7 @@ export class PlaylistEffects {
                                         PlaylistActions.loadSharedPlaylists()
                                     );
                                 }
+                                settle(true);
                             }),
                             catchError(() => {
                                 this.#store.dispatch(
@@ -529,6 +542,7 @@ export class PlaylistEffects {
                                 this.#store.dispatch(
                                     PlaylistActions.loadPlaylists()
                                 );
+                                settle(false);
                                 return EMPTY;
                             })
                         );

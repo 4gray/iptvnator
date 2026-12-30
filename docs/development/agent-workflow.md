@@ -522,9 +522,11 @@ and [the release pipeline](../architecture/release-pipeline.md) for packaging.
 Use `foldSearchText` from `libs/shared/interfaces/src/lib/search-text-fold.util.ts`
 on both sides of every in-memory search comparison. Channel lists, catalog and
 category filters, command palette, sources and downloads must share this fold;
-row filtering and count/queue sources must not diverge. It lowercases without a
-locale, normalizes to NFC, then strips remaining combining marks. Composing first
-keeps canonical spellings equivalent while preserving accents; the leftover dot
-in Turkish dotted İ is stripped so it matches plain i. Do not substitute
-`toLocaleLowerCase`. Electron content search uses the same fold and adds explicit
-Turkish-locale İ variants to LIKE/GLOB queries because SQLite LIKE folds only ASCII.
+row filtering and count/queue sources must not diverge. Lowercase without a
+locale, decompose to NFD, remove marks in U+0300–U+036F, then recompose to NFC
+so substring matching respects composed syllables. This matches `é` with `e`
+and Turkish `İ` with `i` while keeping dotless `ı` distinct. Preserve punctuation
+and spacing. Keep saved channel visibility patterns on `foldChannelRuleText`
+so existing rules retain their accent-sensitive semantics. Electron content
+search also needs explicit Turkish İ variants in LIKE/GLOB queries because
+SQLite LIKE folds only ASCII.

@@ -4,8 +4,6 @@
             #railTooltip="matTooltip"
             class="portal-rail-link nav-item"
             [routerLink]="link.path"
-            [routerLinkActive]="activeClass()"
-            [routerLinkActiveOptions]="{ exact: link.exact ?? false }"
             [matTooltip]="link.tooltip"
             [matTooltipPosition]="'right'"
             (click)="railTooltip.hide(0)"
