@@ -14,12 +14,27 @@ import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 import { DetailSectionHeaderComponent } from '../detail-ui/detail-section-header.component';
 import { canCheckVodSource } from './vod-source-facts.util';
 import { VodSourceListRowComponent } from './vod-source-list-row.component';
-import { buildVodSourceListRows } from './vod-source-list.util';
+import {
+    buildVodSourceListRows,
+    type VodSourceListRow,
+} from './vod-source-list.util';
 
 const LIST_ID = 'detail-vod-sources';
 /** Up to this many copies are listed in full; hiding one saves nothing. */
 const FULL_LIST_LIMIT = 5;
 const SHORT_LIST_LENGTH = 4;
+
+const GROUP_KEYS = ['available', 'unreachable'] as const;
+type GroupKey = (typeof GROUP_KEYS)[number];
+
+interface ListGroup {
+    key: GroupKey;
+    /** The rows on screen; a folded group keeps the rest back. */
+    rows: VodSourceListRow[];
+    collapsible: boolean;
+    expanded: boolean;
+    hiddenCount: number;
+}
 
 /**
  * Brings the list into view, marks it for a moment and moves the keyboard to
@@ -68,22 +83,30 @@ export class VodSourceListComponent {
     readonly checkRequested = output<string>();
 
     protected readonly listId = LIST_ID;
-    readonly expanded = signal(false);
+    /** The groups the viewer has unfolded. */
+    private readonly expanded = signal<ReadonlySet<GroupKey>>(new Set());
 
-    readonly rows = computed(() =>
+    private readonly rows = computed(() =>
         buildVodSourceListRows(this.sources(), this.currentId())
     );
-    readonly collapsible = computed(
-        () => this.rows().available.length > FULL_LIST_LIMIT
-    );
-    readonly visibleRows = computed(() => {
-        const rows = this.rows().available;
-        return this.collapsible() && !this.expanded()
-            ? rows.slice(0, SHORT_LIST_LENGTH)
-            : rows;
-    });
-    readonly hiddenCount = computed(
-        () => this.rows().available.length - this.visibleRows().length
+    /** Folded one by one: a film can have dozens of copies in either. */
+    readonly groups = computed<ListGroup[]>(() =>
+        GROUP_KEYS.map((key) => {
+            const rows = this.rows()[key];
+            const collapsible = rows.length > FULL_LIST_LIMIT;
+            const expanded = this.expanded().has(key);
+            const visible =
+                collapsible && !expanded
+                    ? rows.slice(0, SHORT_LIST_LENGTH)
+                    : rows;
+            return {
+                key,
+                rows: visible,
+                collapsible,
+                expanded,
+                hiddenCount: rows.length - visible.length,
+            };
+        }).filter((group) => group.rows.length > 0)
     );
 
     private readonly checkable = computed(() =>
@@ -98,5 +121,13 @@ export class VodSourceListComponent {
         for (const source of this.checkable()) {
             this.checkRequested.emit(source.id);
         }
+    }
+
+    toggle(key: GroupKey): void {
+        const expanded = new Set(this.expanded());
+        if (!expanded.delete(key)) {
+            expanded.add(key);
+        }
+        this.expanded.set(expanded);
     }
 }

@@ -175,6 +175,24 @@ describe('VodSourceListComponent', () => {
         expect(rows()).toHaveLength(4);
     });
 
+    it('folds the copies that do not answer on their own', () => {
+        const playlistStatus = {
+            reachability: 'bad',
+            reason: 'network',
+        } as VodSourceDescriptor['playlistStatus'];
+        render([
+            copy('Harbor'),
+            ...['A', 'B', 'C', 'D', 'E', 'F'].map((name) =>
+                copy(name, { playlistStatus })
+            ),
+        ]);
+        expect(rows()).toHaveLength(1 + 4);
+
+        button(host, 'Show 2 more')?.click();
+        fixture.detectChanges();
+        expect(rows()).toHaveLength(1 + 6);
+    });
+
     it('sets playlists that do not answer apart, but never the copy in use', () => {
         const playlistStatus = {
             reachability: 'bad',

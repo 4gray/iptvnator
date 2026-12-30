@@ -146,6 +146,7 @@ of sight.
 - The raw stream title appears only on copies of one playlist that would
   otherwise read the same.
 - Five copies are listed in full. A longer list shows four and "Show N more".
+  Copies that do not answer fold the same way, on their own.
 - "Check" is offered while a copy has no verdict or nothing stated by the provider
   (a reopened page keeps a recent verdict, not the facts that came with it).
   "Check all" appears from three copies on and covers the folded rows too.

@@ -23,51 +23,18 @@
         }
     </app-detail-section-header>
 
-    <ul class="copies__list">
-        @for (row of visibleRows(); track row.source.id) {
-            <li>
-                <app-vod-source-list-row
-                    [row]="row"
-                    [playbackLive]="playbackLive()"
-                    (playRequested)="playRequested.emit($event)"
-                    (pinRequested)="pinRequested.emit($event)"
-                    (checkRequested)="checkRequested.emit($event)"
-                />
-            </li>
+    @for (group of groups(); track group.key) {
+        @if (group.key === 'unreachable') {
+            <h3 class="copies__heading" data-test-id="sources-unreachable">
+                {{ 'WORKSPACE.SOURCES.STATUS_BAD' | translate }}
+            </h3>
         }
-    </ul>
-    @if (collapsible()) {
-        <button
-            mat-button
-            type="button"
-            class="copies__button"
-            data-test-id="vod-sources-more"
-            [attr.aria-expanded]="expanded()"
-            (click)="expanded.set(!expanded())"
-        >
-            <mat-icon>{{
-                expanded() ? 'expand_less' : 'expand_more'
-            }}</mat-icon>
-            @if (expanded()) {
-                {{ 'PORTALS.MULTI_SOURCE.SHOW_LESS' | translate }}
-            } @else {
-                {{
-                    'PORTALS.MULTI_SOURCE.SHOW_MORE'
-                        | translate: { count: hiddenCount() }
-                }}
-            }
-        </button>
-    }
-
-    @if (rows().unreachable.length) {
-        <h3 class="copies__heading" data-test-id="sources-unreachable">
-            {{ 'WORKSPACE.SOURCES.STATUS_BAD' | translate }}
-        </h3>
         <ul class="copies__list">
-            @for (row of rows().unreachable; track row.source.id) {
+            @for (row of group.rows; track row.source.id) {
                 <li>
                     <app-vod-source-list-row
                         [row]="row"
+                        [playbackLive]="playbackLive()"
                         (playRequested)="playRequested.emit($event)"
                         (pinRequested)="pinRequested.emit($event)"
                         (checkRequested)="checkRequested.emit($event)"
@@ -75,5 +42,26 @@
                 </li>
             }
         </ul>
+        @if (group.collapsible) {
+            <button
+                mat-button
+                type="button"
+                class="copies__button"
+                [attr.aria-expanded]="group.expanded"
+                (click)="toggle(group.key)"
+            >
+                <mat-icon>{{
+                    group.expanded ? 'expand_less' : 'expand_more'
+                }}</mat-icon>
+                @if (group.expanded) {
+                    {{ 'PORTALS.MULTI_SOURCE.SHOW_LESS' | translate }}
+                } @else {
+                    {{
+                        'PORTALS.MULTI_SOURCE.SHOW_MORE'
+                            | translate: { count: group.hiddenCount }
+                    }}
+                }
+            </button>
+        }
     }
 </section>
