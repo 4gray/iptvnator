@@ -1660,7 +1660,10 @@ last verified text while refreshing the exact provider ID. The in-memory
 description caches keep up to 48 entries for ten minutes per owner. The
 detail cache also checks source, client and connection generation. An
 unchanged TMDB query can reuse its result without replacing provider playback
-fields. Returning from a person page waits for credits before restoring focus.
+fields. Home and Detail use a description recovered during an exact artwork
+lookup only when the title has no description. This fallback stays out of
+favorites, history and playback checkpoints. Returning from a person page
+waits for credits before restoring focus.
 For rollback, set `iptvnator.tv.disableMovieDescriptionCache` to `1` in
 local storage and reload. This uses the shared browse request for movie
 details and disables description and query reuse. Remove the setting and

@@ -47,7 +47,7 @@ export function Detail({
     season,
     selectSeason,
 }: {
-    tv: TvModel & { detailPoster?: string };
+    tv: TvModel & { detailPoster?: string; featuredDescription?: string };
     metadataClient: TvMetadata;
     metadataLoading: boolean;
     season?: number;
@@ -186,15 +186,16 @@ function DetailDescription({
     metadataLoading,
 }: {
     item: Media;
-    tv: TvModel;
+    tv: TvModel & { featuredDescription?: string };
     metadataLoading: boolean;
 }) {
+    const description = item.description || tv.featuredDescription;
     return (
         <>
             <TvDescription
                 key={item.id}
                 text={
-                    item.description ||
+                    description ||
                     (tv.descriptionLoading ||
                     tv.busy ||
                     tv.connecting ||
@@ -205,7 +206,7 @@ function DetailDescription({
                           : 'Your provider has not supplied a description for this title.')
                 }
             />
-            {!item.description && tv.descriptionFailed && !metadataLoading ? (
+            {!description && tv.descriptionFailed && !metadataLoading ? (
                 <button type="button" onClick={tv.retryDescription}>
                     Retry description
                 </button>
