@@ -45,7 +45,13 @@ export function getDiagnosticSummaryKey(
                 return prefix + 'LICENSE_SERVER_MISSING';
         }
     }
-    if (issue.code !== 'network-error') return undefined;
+    return issue.code === 'network-error'
+        ? networkSummaryKey(issue)
+        : undefined;
+}
+
+function networkSummaryKey(issue: PlaybackDiagnostic): string | undefined {
+    const prefix = 'PLAYBACK_DIAGNOSTICS.';
     const evidence = getDiagnosticEvidence(issue);
     const status = evidence?.httpStatus ?? issue.httpStatus;
     const stage = evidence?.stage;

@@ -159,30 +159,36 @@ export class WebPlayerRecoveryController {
             return { playlistId, result: 'failed' };
         }
         if (this.deps.selectedPlayer() === VideoPlayer.EmbeddedMpv) {
-            // The queried child belongs to this application token. MPV may
-            // redirect or rewrite its path independently of the source URL.
-            const session = this.deps.embeddedPlayer()?.session();
-            if (!session || session.reconnect) return null;
-            if (
-                session.status === 'error' ||
-                (session.status === 'ended' && this.deps.resolvedIsLive())
-            ) {
-                return { playlistId, result: 'failed' };
-            }
-            if (session.status !== 'playing' && session.status !== 'paused')
-                return null;
-        } else {
-            if (this.visiblePlaybackDiagnostic())
-                return { playlistId, result: 'failed' };
-            const state = this.playbackState();
-            if (
-                state?.token !== this.deps.playbackApplicationToken() ||
-                state.ended ||
-                state.embeddedId
-            )
-                return null;
+            return this.embeddedPlaybackStatus(playlistId);
         }
+        if (this.visiblePlaybackDiagnostic())
+            return { playlistId, result: 'failed' };
+        const state = this.playbackState();
+        if (
+            state?.token !== this.deps.playbackApplicationToken() ||
+            state.ended ||
+            state.embeddedId
+        )
+            return null;
         return { playlistId, result: 'started' };
+    }
+
+    private embeddedPlaybackStatus(
+        playlistId: string
+    ): SourcePlaybackStatus | null {
+        // The queried child belongs to this application token. MPV may
+        // redirect or rewrite its path independently of the source URL.
+        const session = this.deps.embeddedPlayer()?.session();
+        if (!session || session.reconnect) return null;
+        if (
+            session.status === 'error' ||
+            (session.status === 'ended' && this.deps.resolvedIsLive())
+        ) {
+            return { playlistId, result: 'failed' };
+        }
+        return session.status === 'playing' || session.status === 'paused'
+            ? { playlistId, result: 'started' }
+            : null;
     }
 
     recordTimeUpdate(
