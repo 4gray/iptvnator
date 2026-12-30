@@ -18,6 +18,30 @@ import { useProgrammeGuide } from './use-programme-guide';
 import { useMovieDescription } from './use-movie-description';
 const EMPTY_HOME: Media[] = [];
 
+// The viewer may have moved down to an old result while a search was pending.
+function restoreReplacedResultFocus() {
+    const focused = document.activeElement;
+    if (!focused?.closest('.virtual-collection, .channels')) return;
+    const input = document.querySelector<HTMLInputElement>(
+        '.tv-search-field input[aria-busy="true"]'
+    );
+    if (!input) return;
+    requestAnimationFrame(() => {
+        if (
+            !focused.isConnected &&
+            document.activeElement === document.body &&
+            input.isConnected &&
+            !input.closest('[hidden]')
+        )
+            input.focus({ preventScroll: true });
+    });
+}
+
+function finishCatalogueFocus(pending: string, finish: () => void) {
+    if (!pending) restoreReplacedResultFocus();
+    finish();
+}
+
 async function homeTitles(
     client: ProviderClient,
     signal: AbortSignal,
@@ -304,7 +328,7 @@ export function useContent(
         provider,
         selectionReady ? ready : 0,
         sourceId,
-        finishFocus,
+        () => finishCatalogueFocus(pendingFocus.current, finishFocus),
         route.kind === 'movie' || route.kind === 'series'
             ? sorts[route.kind]
             : 'provider',

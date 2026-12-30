@@ -39,12 +39,8 @@ const snapshot = (
 describe('accent-insensitive short prefixes before local search candidate limits', () => {
     let sqlite: Database.Database;
     let db: AppDatabase;
-    let traced: string[];
     beforeEach(() => {
-        traced = [];
-        sqlite = new Database(':memory:', {
-            verbose: (statement) => traced.push(String(statement)),
-        });
+        sqlite = new Database(':memory:');
         hooks.createTables(sqlite);
         db = drizzle(sqlite, { schema });
         db.insert(schema.playlists)
@@ -99,13 +95,13 @@ describe('accent-insensitive short prefixes before local search candidate limits
                 insert.run(
                     1,
                     i,
-                    'TV Aurora A ' + String(i).padStart(5, '0'),
+                    'TV Fixture A ' + String(i).padStart(5, '0'),
                     'live'
                 );
-            insert.run(2, 100000, 'TV Aurora Z 1', 'live');
-            insert.run(2, 100001, 'TV Aurora Z 2', 'live');
-            insert.run(3, 100002, 'TV Aurora Locked', 'live');
-            insert.run(4, 100003, 'TV Aurora Other Source', 'live');
+            insert.run(2, 100000, 'TV Fixture Z 1', 'live');
+            insert.run(2, 100001, 'TV Fixture Z 2', 'live');
+            insert.run(3, 100002, 'TV Fixture Locked', 'live');
+            insert.run(4, 100003, 'TV Fixture Other Source', 'live');
         })();
         sqlite.exec(
             'UPDATE content SET raw_category_id = (SELECT raw_category_id FROM categories WHERE categories.id = content.category_id)'
@@ -122,6 +118,93 @@ describe('accent-insensitive short prefixes before local search candidate limits
     afterEach(() => {
         setParentalLockActive(false);
         sqlite.close();
+    });
+    it('preserves a non-Latin prefix and the other search words', async () => {
+        const insert = sqlite.prepare(
+            'INSERT INTO content(category_id, xtream_id, title, type, raw_category_id) VALUES (?, ?, ?, ?, ?)'
+        );
+        const title = '\u041c\u0410 Fixture 002';
+        insert.run(2, 500001, title, 'live', '20');
+        insert.run(2, 500002, 'MA Fixture 002', 'live', '20');
+        insert.run(2, 500003, '\u041c\u0410 Sample 002', 'live', '20');
+        const rows = await globalSearch(
+            db,
+            '\u043c\u0430 fixture',
+            ['live'],
+            true,
+            ['xtream'],
+            { categorySelections: [snapshot()] }
+        );
+        expect(rows.map((row) => row.title)).toEqual([title]);
+    });
+    it('reads channel visibility once per search across all accent variants', async () => {
+        const prepare = jest.spyOn(sqlite, 'prepare');
+        const visibilityReads = () =>
+            prepare.mock.calls.filter(([text]) =>
+                text.includes('$.channelVisibility')
+            ).length;
+        try {
+            const policy = { categorySelections: [snapshot()] };
+            await globalSearch(db, 'ec', ['live'], true, ['xtream'], policy);
+            expect(visibilityReads()).toBe(1);
+            prepare.mockClear();
+            await searchContent(db, 'a', 'ec', ['live'], true);
+            expect(visibilityReads()).toBe(1);
+        } finally {
+            prepare.mockRestore();
+        }
+    });
+    it('keeps residual words within the SQLite variable limit across prefix variants', async () => {
+        const title = 'UU Fixture 001';
+        sqlite
+            .prepare(
+                'INSERT INTO content(category_id, xtream_id, title, type, raw_category_id) VALUES (?, ?, ?, ?, ?)'
+            )
+            .run(2, 500001, title, 'live', '20');
+        // The 42 prefix variants must share the residual conditions. Repeating
+        // their eight parameters per word in each arm would exceed 32,766.
+        const term = 'uu' + ' \u00ed'.repeat(98);
+        const rows = await globalSearch(db, term, ['live'], true, ['xtream'], {
+            categorySelections: [snapshot()],
+        }).catch(() => {
+            // SQLite errors can include the entire generated SQL statement.
+            throw new Error('SQLite could not execute the bound prefix search');
+        });
+        expect(rows.map((row) => row.title)).toEqual([title]);
+    });
+    it('seeks the title index for every bound prefix', async () => {
+        let arms = 0;
+        let plan: { detail: string }[] = [];
+        const inspected = drizzle(sqlite, {
+            schema,
+            logger: {
+                logQuery(query, params) {
+                    if (!query.includes('idx_content_title')) return;
+                    arms = query.split('UNION ALL').length;
+                    plan = sqlite
+                        .prepare<unknown[], { detail: string }>(
+                            'EXPLAIN QUERY PLAN ' + query
+                        )
+                        .all(...params);
+                },
+            },
+        });
+        await globalSearch(inspected, 'ec', ['live'], true, ['xtream'], {
+            categorySelections: [snapshot()],
+        });
+        expect(arms).toBeGreaterThan(1);
+        expect(
+            plan.filter(({ detail }) =>
+                /SEARCH c USING INDEX idx_content_title.*title>\?.*title<\?/.test(
+                    detail
+                )
+            ).length
+        ).toBe(arms);
+        expect(
+            plan.some(({ detail }) =>
+                /SCAN c USING INDEX idx_content_title/.test(detail)
+            )
+        ).toBe(false);
     });
     it('finds identical one/two-character accent prefixes before source, selection and lock limits', async () => {
         const insert = sqlite.prepare(
@@ -209,27 +292,5 @@ describe('accent-insensitive short prefixes before local search candidate limits
         expect(new Set(pages.flat().map((row) => row.title)).size).toBe(
             visible.length
         );
-        const query = traced.find(
-            (statement) =>
-                statement.includes('UNION ALL') &&
-                statement.includes('idx_content_title') &&
-                statement.includes('GLOB')
-        );
-        expect(query).toBeDefined();
-        const plan = sqlite.prepare(`EXPLAIN QUERY PLAN ${query}`).all() as {
-            detail: string;
-        }[];
-        expect(
-            plan.filter(({ detail }) =>
-                /SEARCH c USING INDEX idx_content_title.*title>\?.*title<\?/.test(
-                    detail
-                )
-            ).length
-        ).toBe(query!.split('UNION ALL').length);
-        expect(
-            plan.some(({ detail }) =>
-                /SCAN c USING INDEX idx_content_title/.test(detail)
-            )
-        ).toBe(false);
     });
 });

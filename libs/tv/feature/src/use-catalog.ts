@@ -332,7 +332,8 @@ function visibleGrid(
     // Keep only the last committed page(s) in the same view/source/category/
     // profile selection/sort/connection generation. A query edit is not a new scope.
     const shown = active && committed?.scope === scope ? committed : undefined;
-    const retaining = !!shown && shown.key !== key;
+    // Clearing an edit can restore the old key before its new page arrives.
+    const retaining = !!shown && (!exact || shown.catalog !== state.catalog);
     return {
         catalog: shown?.catalog ?? (exact ? state.catalog : EMPTY_VISIBLE),
         catalogBusy: active && (!exact || state.busy),

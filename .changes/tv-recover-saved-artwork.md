@@ -3,4 +3,4 @@ type: fix
 area: tv
 ---
 
-Load saved artwork independently of unrelated catalogue readiness and recover a missing or failed verified exact-ID poster once, retaining valid cached references. Render unsupported decorative language-prefix title separators safely without changing media identity, searches or source records.
+On TV, saved titles can recover missing covers while the catalogue is still loading. Titles with a language tag are easier to read on TVs that cannot display decorative symbols.
