@@ -87,7 +87,7 @@ export class NativeLiveStallWatch extends NativeLiveStall {
             owns: () => boolean;
             confirmed: () => boolean;
             changed: () => void;
-            startupRetry?: () => boolean;
+            startupRetry?: (stillEmpty: () => boolean) => Promise<void>;
             stalled: (
                 reason: NonNullable<ReturnType<NativeLiveStall['sample']>>
             ) => void;
@@ -128,7 +128,7 @@ export class NativeLiveStallWatch extends NativeLiveStall {
 class NativeLiveStartupRetry {
     private started = Date.now();
     private retired = false;
-    constructor(private retry?: () => boolean) {}
+    constructor(private retry?: (stillEmpty: () => boolean) => Promise<void>) {}
     reset() {
         this.started = Date.now();
     }
@@ -138,16 +138,16 @@ class NativeLiveStartupRetry {
             this.retired = true;
             return false;
         }
-        if (
-            video.seeking ||
-            Date.now() - this.started < 10000 ||
-            video.currentTime !== 0 ||
-            video.readyState >= 2 ||
-            video.videoWidth ||
-            video.videoHeight
-        )
-            return false;
+        if (Date.now() - this.started < 10000) return false;
+        const stillEmpty = () =>
+            !video.seeking &&
+            video.currentTime === 0 &&
+            video.readyState < 2 &&
+            !video.videoWidth &&
+            !video.videoHeight;
+        if (!stillEmpty()) return false;
         this.retired = true;
-        return this.retry();
+        void this.retry(stillEmpty);
+        return true;
     }
 }

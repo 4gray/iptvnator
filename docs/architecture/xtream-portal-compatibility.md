@@ -190,6 +190,14 @@ An independent read cannot publish after a parental lock change. Initial
 hydration may finish the import, but withholds earlier rows until the
 [deferred filtered reload](parental-lock.md#in-memory-catalogs).
 
+The PWA loads its catalogue query helpers on demand. Check the same profile,
+connection, verification epoch and cancellation signal across the import,
+provider calls and visibility reads. Keep raw rows in the session cache and
+apply category selection, visibility and parental filters on each browse or
+search. A parental lock change during initial hydration withholds the rows
+until the deferred reload. An independent read under an obsolete lock version
+rejects. The category editor still receives hidden and locked categories.
+
 On a playlist bootstrap the route session starts that initialization ahead of
 the account check (`initializeContent(firstType, accountActive)`), so a saved
 catalog shows without waiting for the portal. The promise becomes the

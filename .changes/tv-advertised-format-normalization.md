@@ -3,4 +3,4 @@ type: fix
 area: tv
 ---
 
-The TV recognizes supported advertised live formats consistently, including case and whitespace variations.
+TV recognizes the live formats advertised by an Xtream source even when their names contain extra spaces or capital letters.

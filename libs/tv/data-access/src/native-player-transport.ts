@@ -161,18 +161,29 @@ export abstract class NativePlayerTransport {
 
     protected watchLiveStall(generation: number, intent: number) {
         this.cancelStallWatch();
+        const owns = () =>
+            generation === this.generation &&
+            intent === this.playIntent &&
+            intent === this.activePlayIntent;
         this.stall.watch(this.video, this.item?.kind === 'live', {
-            owns: () =>
-                generation === this.generation &&
-                intent === this.playIntent &&
-                intent === this.activePlayIntent,
+            owns,
             confirmed: () => this.confirmed,
             changed: () => this.changed(),
             startupRetry: this.sourceSession.canRetryTs(
                 this.lastPlayback?.url,
                 true
             )
-                ? () => this.retryTsPipeline()
+                ? async (stillEmpty) => {
+                      // Keep the native startup alive during decoder discovery.
+                      if (
+                          (await this.sourceSession.supportsEarlyRetry()) &&
+                          owns() &&
+                          !document.hidden &&
+                          !this.confirmed &&
+                          stillEmpty()
+                      )
+                          this.retryTsPipeline();
+                  }
                 : undefined,
             stalled: (stalled) => {
                 this.cancelStallWatch();

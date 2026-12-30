@@ -116,9 +116,16 @@ export class NativeSourceSession {
         return !!url && !this.triedTs && this.canUseTs(url, live);
     }
 
+    supportsEarlyRetry() {
+        const revision = this.revision;
+        return this.ts.canStart(() => this.owns(revision));
+    }
+
     private owns(revision: number) {
         return (
-            this.active && revision === this.revision && this.events.ownsPlayback()
+            this.active &&
+            revision === this.revision &&
+            this.events.ownsPlayback()
         );
     }
 
