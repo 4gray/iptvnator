@@ -4,14 +4,16 @@ import {
     inject,
     input,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import {
     IsActiveMatchOptions,
+    NavigationEnd,
     Router,
     RouterLink,
-    RouterLinkActive,
 } from '@angular/router';
+import { filter } from 'rxjs';
 import {
     PortalRailLink,
     PortalRailSection,
@@ -19,13 +21,19 @@ import {
 
 @Component({
     selector: 'app-workspace-shell-rail-links',
-    imports: [MatIcon, MatTooltip, RouterLink, RouterLinkActive],
+    imports: [MatIcon, MatTooltip, RouterLink],
     templateUrl: './workspace-shell-rail-links.component.html',
     styleUrl: './workspace-shell-rail-links.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WorkspaceShellRailLinksComponent {
     private readonly router = inject(Router);
+    /** Rechecks the current link after every navigation. */
+    private readonly navigated = toSignal(
+        this.router.events.pipe(
+            filter((event) => event instanceof NavigationEnd)
+        )
+    );
 
     readonly links = input<PortalRailLink[]>([]);
     /** Translated name; the rail shows several link groups side by side. */
@@ -47,6 +55,8 @@ export class WorkspaceShellRailLinksComponent {
     }
 
     isActive(link: PortalRailLink): boolean {
+        this.navigated();
+        if (link.active) return true;
         const selectedSection = this.selectedSection();
         if (selectedSection && link.section) {
             return selectedSection === link.section;

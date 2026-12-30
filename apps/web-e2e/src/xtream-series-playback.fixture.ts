@@ -7,6 +7,7 @@ import {
     getRegisteredProviderUrl,
     interceptProviderTargetRegistration,
 } from './provider-target-route';
+import { openAddSourceForm } from './add-source-form';
 
 /**
  * Shared Xtream helpers for `xtream.e2e.ts` and `xtream-series-playback.e2e.ts`:
@@ -68,7 +69,7 @@ export async function addXtreamPortal(
     const dialog = page.locator('mat-dialog-container');
     await expect(dialog).toBeVisible();
     // v0.22 redesign: tabs were replaced with a flat 5-card radio picker.
-    await dialog.getByRole('radio', { name: /Xtream credentials/i }).click();
+    await openAddSourceForm(dialog, 'xtream');
 
     await setInputValue(dialog.locator('#title'), name);
     await setInputValue(dialog.locator('#serverUrl'), MOCK_SERVER);

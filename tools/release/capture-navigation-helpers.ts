@@ -56,7 +56,8 @@ export async function clickDialogOption(
     label: RegExp
 ): Promise<void> {
     // The add-playlist dialog has changed shape across releases: source
-    // methods were tabs, then plain buttons, now a radio group.
+    // methods were tabs, then plain buttons, then a radio group, and are
+    // now the "Fill in by hand" links under the paste field.
     for (const role of ['radio', 'tab', 'button'] as const) {
         const option = dialog.getByRole(role, { name: label }).first();
 

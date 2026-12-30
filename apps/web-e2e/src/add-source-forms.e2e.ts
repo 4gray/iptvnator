@@ -2,10 +2,14 @@ import type { Locator, Page } from '@playwright/test';
 import { setInputValue } from './e2e-helpers';
 import { expect, test } from './pwa-mock.fixture';
 import {
+    STALKER_PORTAL_URL,
     XTREAM_MOCK_SERVER,
     addStalkerPortal,
     interceptPwaProviderRequests,
+    openSources,
+    sourceRowByTitle,
 } from './sources-pwa.helpers';
+import { type AddSourceForm, openAddSourceForm } from './add-source-form';
 
 /**
  * The three add-source forms share one vocabulary: the same name label, a
@@ -17,11 +21,11 @@ test.beforeEach(async ({ page }) => {
     await page.goto('/');
 });
 
-async function openMethod(page: Page, method: RegExp): Promise<Locator> {
+async function openMethod(page: Page, form: AddSourceForm): Promise<Locator> {
     await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.locator('mat-dialog-container');
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('radio', { name: method }).click();
+    await openAddSourceForm(dialog, form);
     return dialog;
 }
 
@@ -43,7 +47,7 @@ test('@sources @pwa adds an Xtream source through the dialog', async ({
     page,
     pwaMocks,
 }) => {
-    const dialog = await openMethod(page, /Xtream credentials/i);
+    const dialog = await openMethod(page, 'xtream');
     const serverUrl = dialog.locator('#serverUrl');
 
     await expect(
@@ -79,7 +83,7 @@ test('@sources @pwa adds an Xtream source through the dialog', async ({
 });
 
 test('@sources @pwa explains an invalid M3U playlist URL', async ({ page }) => {
-    const dialog = await openMethod(page, /M3U URL/i);
+    const dialog = await openMethod(page, 'url');
     const url = dialog.getByRole('textbox', {
         name: 'Playlist URL (m3u, m3u8)',
     });
@@ -114,7 +118,7 @@ for (const code of ['ETIMEDOUT', 'ENETUNREACH', 'E' + 'X'.repeat(47)]) {
                 },
             })
         );
-        const dialog = await openMethod(page, /M3U URL/i);
+        const dialog = await openMethod(page, 'url');
         const url = dialog.getByRole('textbox', { name: /Playlist URL/ });
         await url.fill('https://fixture.example/list.m3u');
         await dialog
@@ -141,7 +145,7 @@ for (const code of ['ETIMEDOUT', 'ENETUNREACH', 'E' + 'X'.repeat(47)]) {
 test('@sources @pwa gives the Stalker form the shared labels and a masked password', async ({
     page,
 }) => {
-    const dialog = await openMethod(page, /Stalker portal/i);
+    const dialog = await openMethod(page, 'stalker');
 
     await expect(
         dialog.getByRole('textbox', { name: 'Source title' })
@@ -184,7 +188,7 @@ test('@sources @pwa preserves a failed M3U draft and discards cancelled response
             },
         });
     });
-    const dialog = await openMethod(page, /M3U URL/i);
+    const dialog = await openMethod(page, 'url');
     const url = dialog.getByRole('textbox', { name: /Playlist URL/ });
     await url.fill('http://');
     await url.blur();
@@ -250,7 +254,7 @@ test('@sources @pwa Stalker cancel ignores late discovery', async ({
             json: { payload: { js: [{ id: '1', title: 'Audit' }] } },
         });
     });
-    const dialog = await openMethod(page, /Stalker portal/i);
+    const dialog = await openMethod(page, 'stalker');
     await dialog.locator('#title').fill('Cancelled Stalker');
     await dialog
         .locator('#portalUrl')
@@ -303,4 +307,143 @@ test('@sources @pwa retries a failed Stalker category in place', async ({
     await expect(error).toBeHidden();
     await expect(page.locator('app-grid-list mat-card').first()).toBeVisible();
     await expect(page).toHaveURL(categoryUrl);
+});
+
+async function pasteXtreamLink(
+    page: Page,
+    username: string,
+    password: string
+): Promise<Locator> {
+    await page.locator('[data-test-id="header-add-source"]').click();
+    const dialog = page.locator('mat-dialog-container');
+    const paste = dialog.locator('[data-test-id="auto-detect-textarea"]');
+    await expect(paste).toBeFocused();
+    await paste.fill(
+        `${XTREAM_MOCK_SERVER}/get.php?username=${username}&password=${password}&type=m3u_plus`
+    );
+    // One link, offered as the account behind it and as a plain playlist.
+    const cards = dialog.locator('[data-test-id="auto-detect-candidate"]');
+    await expect(cards).toHaveCount(2);
+    await expect(
+        dialog.getByText('This link can be added in two ways. Pick one.')
+    ).toBeVisible();
+    await expect(
+        cards.first().getByRole('radio', { name: /Xtream credentials/ })
+    ).toBeChecked();
+    // The password is on the card as dots only.
+    await expect(cards.first().locator('.auto-import__row').last()).toHaveText(
+        /^\s*Password\W+$/
+    );
+    return dialog;
+}
+
+test('@sources @pwa adds a pasted Xtream link after checking it', async ({
+    page,
+    pwaMocks,
+}) => {
+    const dialog = await pasteXtreamLink(
+        page,
+        pwaMocks.username,
+        pwaMocks.password
+    );
+    // Recognising the paste is local; the panel is asked on Add source only.
+    await expect(
+        dialog.locator('[data-test-id="auto-detect-status"]')
+    ).toHaveCount(0);
+    await dialog.locator('[data-test-id="auto-detect-name"]').fill('Den');
+
+    await dialog.locator('[data-test-id="add-source-recognized"]').click();
+    await expect(dialog).toBeHidden();
+    await page.waitForURL(/xtreams.*vod/);
+    await openSources(page);
+    await expect(sourceRowByTitle(page, 'Den')).toBeVisible();
+});
+
+test('@sources @pwa keeps a pasted source that fails its check', async ({
+    page,
+}) => {
+    const dialog = await pasteXtreamLink(page, 'expired', 'expired');
+    await dialog.locator('[data-test-id="add-source-recognized"]').click();
+
+    // The reason stays on the card, with both ways on from it.
+    const status = dialog.locator('[data-test-id="auto-detect-status"]');
+    await expect(status).toHaveAttribute('role', 'alert');
+    await expect(status).not.toBeEmpty();
+    await expect(dialog).toBeVisible();
+    await expect(
+        dialog.locator('[data-test-id="auto-detect-add-anyway"]')
+    ).toBeVisible();
+
+    await dialog.locator('[data-test-id="auto-detect-use"]').click();
+    await expect(
+        dialog.getByRole('radio', { name: 'Xtream account', exact: true })
+    ).toBeChecked();
+    await expect(dialog.locator('#serverUrl')).toHaveValue(XTREAM_MOCK_SERVER);
+    await expect(dialog.locator('#username')).toHaveValue('expired');
+    await expect(dialog.locator('#password')).toHaveValue('expired');
+});
+
+test('@sources @pwa checks a pasted list and adds what works', async ({
+    page,
+    pwaMocks,
+}) => {
+    const account = (username: string, password: string) =>
+        `${XTREAM_MOCK_SERVER}/get.php?username=${username}&password=${password}`;
+    await page.locator('[data-test-id="header-add-source"]').click();
+    const dialog = page.locator('mat-dialog-container');
+    await dialog
+        .locator('[data-test-id="auto-detect-textarea"]')
+        .fill(
+            [
+                account(pwaMocks.username, pwaMocks.password),
+                account('expired', 'expired'),
+                'notes from the spring list',
+                `${STALKER_PORTAL_URL} ${pwaMocks.macAddress}`,
+                'https://lists.example.com/family.m3u',
+            ].join('\n')
+        );
+
+    const rows = dialog.locator('[data-test-id="source-list-row"]');
+    await expect(rows).toHaveCount(4);
+    await expect(
+        dialog.locator('[data-test-id="source-list-skipped"]')
+    ).toHaveText(/: 1/);
+
+    await dialog.locator('[data-test-id="source-list-check"]').click();
+    await expect(
+        dialog.locator('[data-test-id="source-list-summary"]')
+    ).toHaveText('3 of 4 work');
+    await expect(rows.nth(1)).toContainText('Expired');
+    await expect(rows.nth(1).getByRole('checkbox')).not.toBeChecked();
+
+    await dialog.getByRole('button', { name: 'Add 3 sources' }).click();
+    await expect(
+        dialog.locator('[data-test-id="source-list-added"]')
+    ).toHaveText('3 sources added');
+    await expect(
+        dialog.locator('[data-test-id="source-list-not-added"] li')
+    ).toHaveCount(1);
+    // Adding several opens none of them.
+    await expect(page).not.toHaveURL(/xtreams|stalker|playlists/);
+
+    // The same list again: what is stored cannot be added twice.
+    await dialog.locator('[data-test-id="source-list-more"]').click();
+    const paste = dialog.locator('[data-test-id="auto-detect-textarea"]');
+    await expect(paste).toBeFocused();
+    await paste.fill(
+        [
+            account(pwaMocks.username, pwaMocks.password),
+            account('expired', 'expired'),
+            `${STALKER_PORTAL_URL} ${pwaMocks.macAddress}`,
+        ].join('\n')
+    );
+    await expect(rows.filter({ hasText: 'Already added' })).toHaveCount(2);
+    await expect(rows.getByRole('checkbox')).toHaveCount(1);
+
+    await dialog.getByRole('button', { name: 'Close dialog' }).click();
+    await openSources(page);
+    await expect(
+        sourceRowByTitle(page, `localhost · ${pwaMocks.username}`)
+    ).toBeVisible();
+    await expect(sourceRowByTitle(page, 'lists.example.com')).toBeVisible();
 });

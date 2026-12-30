@@ -81,6 +81,30 @@
         </mat-button-toggle-group>
     }
 
+    @if (libraryOn() && !query()) {
+        <button
+            type="button"
+            class="switcher__library"
+            [class.is-current]="libraryActive()"
+            [attr.aria-current]="libraryActive() || null"
+            data-test-id="playlist-switcher-library"
+            (click)="openLibrary()"
+        >
+            <mat-icon aria-hidden="true">video_library</mat-icon>
+            <span class="switcher__library-name">{{
+                'SETTINGS.LABS.LIBRARY' | translate
+            }}</span>
+            <span class="switcher__library-note">{{
+                'LIBRARY.SWITCHER_NOTE' | translate
+            }}</span>
+            @if (libraryActive()) {
+                <mat-icon class="switcher__library-check" aria-hidden="true"
+                    >check</mat-icon
+                >
+            }
+        </button>
+    }
+
     <div
         #list
         class="switcher__list"

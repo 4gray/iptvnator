@@ -386,6 +386,12 @@
             "@iptvnator/shared/interfaces": [
                 "libs/shared/interfaces/src/index.ts"
             ],
+            "@iptvnator/shared/interfaces/catalog-genres": [
+                "libs/shared/interfaces/src/lib/catalog-genres/catalog-genres.ts"
+            ],
+            "@iptvnator/shared/interfaces/catalog-labels": [
+                "libs/shared/interfaces/src/lib/catalog-labels/index.ts"
+            ],
             "@iptvnator/shared/interfaces/stalker-session": [
                 "libs/shared/interfaces/src/lib/stalker-session-fingerprint.util.ts"
             ],
@@ -397,6 +403,9 @@
             ],
             "@iptvnator/shared/interfaces/provider-import": [
                 "libs/shared/interfaces/src/lib/provider-import-detection.util.ts"
+            ],
+            "@iptvnator/shared/interfaces/provider-import-list": [
+                "libs/shared/interfaces/src/lib/provider-import-list.util.ts"
             ],
             "@iptvnator/shared/interfaces/xtream-restore-state": [
                 "libs/shared/interfaces/src/lib/xtream-restore-state.util.ts"

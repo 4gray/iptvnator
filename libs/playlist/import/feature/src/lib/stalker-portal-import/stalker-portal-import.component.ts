@@ -28,11 +28,9 @@ import {
     legacyTransformStalkerPortalUrl,
     normalizeStalkerPortalInputUrl,
     parseStalkerDate,
-    STALKER_WATCHDOG_DEFAULT_PERIOD_SECONDS,
     StalkerPortalDiscoveryService,
     StalkerSessionService,
     normalizeStalkerPortalIdentity,
-    stalkerSessionFingerprint,
 } from '@iptvnator/portal/stalker/data-access';
 import {
     createRandomId,
@@ -48,8 +46,12 @@ import { PasswordVisibilityToggleDirective } from '@iptvnator/ui/components/pass
 import {
     type StalkerImportFeedback,
     toStalkerImportFeedback,
-    toStalkerPlaylistIdentityFields,
 } from './stalker-import-identity';
+import {
+    resolvedStalkerConnection,
+    type StalkerImportConnection,
+    stalkerImportFields,
+} from './stalker-import-playlist';
 import { StalkerSerialPrefill } from './stalker-serial-prefill';
 import { RevealDetailsDirective } from '@iptvnator/ui/components/reveal-details';
 import {
@@ -452,42 +454,15 @@ export class StalkerPortalImportComponent {
             );
             if (controller.signal.aborted || this.destroyRef.destroyed) return;
 
-            let portalUrl: string;
-            let isFullStalkerPortal: boolean;
-            let stalkerToken: string | undefined;
-            let stalkerAccountInfo: Playlist['stalkerAccountInfo'] | undefined;
-            // The import profile is the only get_profile some portals ever
-            // see: later starts reuse the token and skip it, so the cadence
-            // it advertises has to be persisted here or the watchdog would
-            // stay on the 120 s default forever. Effective values, so stored
-            // absence keeps meaning "never profiled".
-            let stalkerWatchdogTimeout: number | undefined;
-            let stalkerTimeslot: number | undefined;
+            let connection: StalkerImportConnection;
 
             if (discovery.status === 'resolved') {
-                portalUrl = discovery.portalUrl;
-                isFullStalkerPortal = discovery.isFullStalkerPortal;
-                stalkerToken = discovery.token;
-                if (stalkerToken) {
-                    stalkerWatchdogTimeout =
-                        discovery.watchdogTimeoutSeconds ??
-                        STALKER_WATCHDOG_DEFAULT_PERIOD_SECONDS;
-                    stalkerTimeslot = discovery.timeslotSeconds ?? 0;
-                }
-
-                if (discovery.accountInfo) {
-                    stalkerAccountInfo = {
-                        login: discovery.accountInfo.login,
-                        expireDate: discovery.accountInfo.expire_date,
-                        tariffPlanName: discovery.accountInfo.tariff_plan_name,
-                        status: discovery.accountInfo.status,
-                    };
-                }
+                connection = resolvedStalkerConnection(discovery);
 
                 // The raw value may be a date string or an "unlimited"
                 // sentinel (-1, "0"), so read it like every other consumer.
                 const expiresAt = parseStalkerDate(
-                    stalkerAccountInfo?.expireDate
+                    connection.stalkerAccountInfo?.expireDate
                 );
                 if (expiresAt) {
                     const expireDate = new Date(expiresAt * 1000);
@@ -528,10 +503,13 @@ export class StalkerPortalImportComponent {
                 // portal repair re-probes on the first real failure.
                 // Normalized first: the legacy suffix rewrites run on the
                 // path, so a query/fragment must not hide a trailing `/c`.
-                portalUrl = legacyTransformStalkerPortalUrl(
-                    normalizeStalkerPortalInputUrl(originalUrl) ?? originalUrl
-                );
-                isFullStalkerPortal = false;
+                connection = {
+                    portalUrl: legacyTransformStalkerPortalUrl(
+                        normalizeStalkerPortalInputUrl(originalUrl) ??
+                            originalUrl
+                    ),
+                    isFullStalkerPortal: false,
+                };
                 this.notifications.info(
                     'HOME.STALKER_PORTAL.ADDED_WITHOUT_VALIDATION'
                 );
@@ -546,37 +524,15 @@ export class StalkerPortalImportComponent {
                 ...playlistFormValue
             } = formValue;
 
-            const playlist: Playlist = {
+            const playlist = {
                 ...playlistFormValue,
-                // Canonical form, so the stored MAC is the one that was
-                // validated against the portal a moment ago.
-                macAddress,
-                portalUrl,
-                isFullStalkerPortal,
-                stalkerToken,
-                // What this token was negotiated for: endpoint, identity AND
-                // credentials. Reuse is refused when any of them no longer
-                // matches — and the credentials must be included here, or the
-                // first runtime `ensureToken()` would compute a fingerprint
-                // WITH them, mismatch this one, and throw away the session
-                // the import just established.
-                ...(stalkerToken
-                    ? {
-                          stalkerSessionIdentity: stalkerSessionFingerprint({
-                              portalUrl,
-                              macAddress,
-                              username: formValue.username ?? '',
-                              password: formValue.password ?? '',
-                              ...toStalkerPlaylistIdentityFields(
-                                  stalkerIdentity
-                              ),
-                          } as Playlist),
-                      }
-                    : {}),
-                stalkerWatchdogTimeout,
-                stalkerTimeslot,
-                stalkerAccountInfo,
-                ...toStalkerPlaylistIdentityFields(stalkerIdentity),
+                ...stalkerImportFields(connection, stalkerIdentity, {
+                    // Canonical form, so the stored MAC is the one that was
+                    // validated against the portal a moment ago.
+                    macAddress,
+                    username: formValue.username ?? '',
+                    password: formValue.password ?? '',
+                }),
             } as Playlist;
 
             // Publish before the row can be used: otherwise a duplicate's

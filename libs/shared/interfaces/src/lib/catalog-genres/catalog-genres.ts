@@ -15,7 +15,7 @@ import {
 } from './catalog-genre-names';
 
 /** Display order for ties; the bar itself orders by count. */
-const CATALOG_GENRE_KEYS = [
+export const CATALOG_GENRE_KEYS = [
     'action',
     'adventure',
     'animation',
@@ -167,7 +167,8 @@ function splitGenreText(text: string): string[] {
 }
 
 /** The genres one provider entry names, as a bit set; 0 for none. */
-function genreMask(text: string): number {
+/** One bit per genre the text names, in `CATALOG_GENRE_KEYS` order. */
+export function catalogGenreMask(text: string): number {
     const cached = textMasks.get(text);
     if (cached !== undefined) return cached;
     let mask = 0;
@@ -185,7 +186,7 @@ function catalogItemGenreText(item: unknown): string | null {
 
 function catalogItemGenreMask(item: unknown): number {
     const text = catalogItemGenreText(item);
-    return text === null ? 0 : genreMask(text);
+    return text === null ? 0 : catalogGenreMask(text);
 }
 
 /**
@@ -194,7 +195,7 @@ function catalogItemGenreMask(item: unknown): number {
  */
 export function catalogGenreKeys(text: unknown): readonly CatalogGenreKey[] {
     if (typeof text !== 'string' || text === '') return [];
-    const mask = genreMask(text);
+    const mask = catalogGenreMask(text);
     return mask === 0
         ? []
         : CATALOG_GENRE_KEYS.filter((_, bit) => (mask & (1 << bit)) !== 0);
@@ -222,7 +223,7 @@ export function buildGenreTextFacets(
 ): CatalogGenreFacet[] {
     const counts = emptyGenreCounts();
     for (const [text, items] of texts) {
-        addToCounts(counts, genreMask(text), items);
+        addToCounts(counts, catalogGenreMask(text), items);
     }
     return facetsOf(counts);
 }
@@ -234,7 +235,7 @@ export function genreTextsNaming(
 ): string[] {
     const bit = 1 << CATALOG_GENRE_KEYS.indexOf(genre);
     return texts
-        .filter(([text]) => (genreMask(text) & bit) !== 0)
+        .filter(([text]) => (catalogGenreMask(text) & bit) !== 0)
         .map(([text]) => text);
 }
 
@@ -281,7 +282,7 @@ export function summarizeCatalogGenres(
         const text = catalogItemGenreText(item);
         if (!text) continue;
         withGenreText += 1;
-        if (genreMask(text) !== 0) withGenre += 1;
+        if (catalogGenreMask(text) !== 0) withGenre += 1;
         for (const part of splitGenreText(text)) {
             if (cachedNameMask(part) !== 0) continue;
             const name = normalizeGenreName(part);
