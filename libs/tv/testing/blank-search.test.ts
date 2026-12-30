@@ -211,6 +211,7 @@ test('rapid catalogue edits debounce, clearing cancels, and stale results never 
         const oldFocus = focus;
         await show('');
         assert.ok(calls[1].signal.aborted);
+        assert.equal(grid.catalogRetaining, true);
         await show('déjà');
         assert.equal(
             calls.length,

@@ -6,7 +6,6 @@
  * its decomposed cluster) must be followed immediately by a second letter.
  * A decomposed final character is already covered by its plain prefix.
  */
-const MAX_PREFIX_ARMS = 64;
 const shortLatin = /^[a-z0-9]{1,2}$/;
 const fold = (value: string) =>
     value
@@ -52,12 +51,13 @@ export function buildFoldedLatinPrefixPatterns(
         )
     )
         return null;
-    const first = [...(groups.get(text[0]) ?? [])];
+    // The table includes every ASCII letter and digit, so each validated
+    // key has at least its literal form. The tests bound every group.
+    const first = [...groups.get(text[0])!];
     const singleLetters = (items: string[]) =>
         items.filter((item) => item.length === 1);
-    if (first.length > MAX_PREFIX_ARMS) return null;
     if (text.length === 1)
         return singleLetters(first).map((item) => `${item}*`);
-    const second = singleLetters([...(groups.get(text[1]) ?? [])]).join('');
-    return second ? first.map((item) => `${item}[${second}]*`) : null;
+    const second = singleLetters([...groups.get(text[1])!]).join('');
+    return first.map((item) => `${item}[${second}]*`);
 }

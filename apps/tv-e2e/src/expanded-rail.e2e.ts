@@ -29,7 +29,11 @@ for (const viewport of [
                     };
                 });
             await start(page);
-            await addSource(page, 'xtream');
+            await addSource(page, 'xtream', {
+                name: 'Demo Xtream',
+                username: 'marketing',
+                password: 'marketing',
+            });
             await nav(page, 'Movies');
             const rail = page.locator('aside');
             const main = page.locator('main');

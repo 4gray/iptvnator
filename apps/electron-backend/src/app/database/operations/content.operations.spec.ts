@@ -657,18 +657,17 @@ describe('content.operations', () => {
         const arms = union![0];
         expect(arms.length).toBeGreaterThan(1);
         for (const arm of arms) {
-            expect(arm).toEqual(expect.objectContaining({
-                strings: expect.arrayContaining([
-                    expect.stringContaining('FROM content AS c INDEXED BY idx_content_title'),
-                ]),
-                values: expect.arrayContaining([
-                    expect.objectContaining({
-                        strings: expect.arrayContaining([
-                            expect.stringContaining('c.title GLOB'),
-                        ]),
-                    }),
-                ]),
-            }));
+            expect(arm).toEqual(
+                expect.objectContaining({
+                    strings: expect.arrayContaining([
+                        expect.stringContaining(
+                            'FROM content AS c INDEXED BY idx_content_title'
+                        ),
+                        expect.stringContaining('c.title GLOB'),
+                    ]),
+                    values: [expect.stringMatching(/^[^*]+\*$/)],
+                })
+            );
         }
         expect(results).toEqual([
             expect.objectContaining({
