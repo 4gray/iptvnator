@@ -40,6 +40,7 @@ export * from './lib/season-container/season-watch-toggle.util';
 export * from './lib/vod-sources/vod-source-copy-row.component';
 export * from './lib/vod-sources/vod-source-filtering.util';
 export * from './lib/vod-sources/vod-source-row.component';
+export * from './lib/vod-sources/vod-source-tag-list.component';
 export * from './lib/vod-sources/vod-source-tags';
 export * from './lib/vod-sources/vod-sources-chip.component';
 export * from './lib/vod-sources/vod-sources-menu.component';

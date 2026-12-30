@@ -9,6 +9,7 @@ import {
     openSourceEditor,
     sourceRowByTitle,
 } from './sources-pwa.helpers';
+import { openAddSourceForm } from './add-source-form';
 
 async function storedPreference(page: Page, instanceId: string) {
     return page.evaluate(
@@ -80,9 +81,7 @@ export async function verifyCanonicalM3uEpgOptOut(
         );
         await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.getByRole('dialog');
-        await dialog
-            .getByRole('radio', { name: 'Raw m3u text', exact: true })
-            .click();
+        await openAddSourceForm(dialog, 'text');
         await dialog
             .locator('[data-test-id="m3u-import-epg"]')
             .getByRole('checkbox')

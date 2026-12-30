@@ -34,6 +34,8 @@ export interface LabsSettings {
     sports: boolean;
     /** For you: what to watch next, built from the watch history. */
     forYou: boolean;
+    /** Library: movies and series of every Xtream source as one catalog. */
+    library: boolean;
     /** Stalker catalog copy: movies and series of a portal kept on disk. */
     stalkerCatalog: boolean;
     /** Xtream catch-up in the browser and self-hosted web version. */
@@ -248,6 +250,47 @@ const FOR_YOU_LAB: LabDefinition = {
 };
 
 /**
+ * Library: the movies and series of every saved Xtream source, and of
+ * Stalker sources with a local catalog copy, as one catalog, one card per title, with language, genre, year and quality
+ * filters. Turning it on builds a derived index in the desktop database
+ * (docs/architecture/labs.md, "The Library lab").
+ */
+const LIBRARY_LAB: LabDefinition = {
+    id: 'library',
+    icon: 'video_library',
+    titleKey: 'SETTINGS.LABS.LIBRARY',
+    descriptionKey: 'SETTINGS.LABS.LIBRARY_DESCRIPTION',
+    route: '/workspace/library',
+    openLabelKey: 'SETTINGS.LABS.OPEN_LIBRARY',
+    railLabelKey: 'SETTINGS.LABS.LIBRARY',
+    requirements: [
+        {
+            check: 'library-runtime',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.SPORTS_RUNTIME`,
+            hintKey: `${REQUIREMENTS}.LIBRARY_RUNTIME_HINT`,
+        },
+        {
+            check: 'library-source',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.LIBRARY_SOURCE`,
+            hintKey: `${REQUIREMENTS}.LIBRARY_SOURCE_HINT`,
+            link: '/workspace/sources',
+        },
+    ],
+    searchKeywords: [
+        'library',
+        'all sources',
+        'all playlists',
+        'catalog',
+        'language',
+        'duplicates',
+        'movies',
+        'series',
+    ],
+};
+
+/**
  * Local copy of Stalker catalogs: a sync button on Stalker sources saves a
  * portal's movies and series in the desktop database, and search, similar
  * titles and the stream picker read it
@@ -305,6 +348,7 @@ export const LAB_DEFINITIONS: readonly LabDefinition[] = [
     EXPLORE_LAB,
     SPORTS_LAB,
     FOR_YOU_LAB,
+    LIBRARY_LAB,
     STALKER_CATALOG_LAB,
     WEB_CATCHUP_LAB,
 ];

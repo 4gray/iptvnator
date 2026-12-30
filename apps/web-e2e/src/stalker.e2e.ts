@@ -39,6 +39,7 @@ import {
     recordPortalRequests,
 } from './stalker-portal.fixture';
 import { expect, test } from './fixtures';
+import { openAddSourceForm } from './add-source-form';
 
 /**
  * Stalker Portal E2E Tests
@@ -1213,7 +1214,7 @@ test.describe('@stalker full portal authentication', () => {
         await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.locator('mat-dialog-container');
         await expect(dialog).toBeVisible();
-        await dialog.getByRole('radio', { name: /Stalker portal/i }).click();
+        await openAddSourceForm(dialog, 'stalker');
 
         await setInputValue(dialog.locator('input#title'), 'Login Portal');
         await setInputValue(dialog.locator('input#portalUrl'), FULL_PORTAL_URL);
@@ -1344,7 +1345,7 @@ test.describe('@stalker full portal authentication', () => {
         await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.locator('mat-dialog-container');
         await expect(dialog).toBeVisible();
-        await dialog.getByRole('radio', { name: /Stalker portal/i }).click();
+        await openAddSourceForm(dialog, 'stalker');
 
         await setInputValue(dialog.locator('input#title'), 'Rejected Portal');
         await setInputValue(dialog.locator('input#portalUrl'), FULL_PORTAL_URL);
@@ -1406,7 +1407,7 @@ test.describe('@stalker full portal authentication', () => {
         await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.locator('mat-dialog-container');
         await expect(dialog).toBeVisible();
-        await dialog.getByRole('radio', { name: /Stalker portal/i }).click();
+        await openAddSourceForm(dialog, 'stalker');
 
         await setInputValue(dialog.locator('input#title'), 'Conflict Portal');
         await setInputValue(dialog.locator('input#portalUrl'), FULL_PORTAL_URL);

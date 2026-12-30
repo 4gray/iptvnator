@@ -47,10 +47,16 @@ never has to rewrite them. The first match wins:
 | Xtream | stream id | the provider's category id, never the SQLite row id |
 | Stalker | channel id | genre id |
 
-A provider that rotates tokens changes M3U URLs. `refreshM3uChannelVisibility`
-carries a decision over when exactly one channel has the same name and
-category, or else the same `tvg-id`, drops decisions 90 days after their channel went
-away, and does not report a replaced list as "new".
+`refreshM3uChannelVisibility` matches the exact M3U key first, then a unique
+name and category, then a unique `tvg-id`. At each step, when several matching
+rows share one key, the saved group takes precedence and the saved `tvg-id`
+breaks ties. Rows that did not match that step cannot supply the next hints.
+A match updates the hints for the next refresh. A decision expires after
+90 days of absence, even if the next refresh already contains the channel again.
+
+When only the stream address changes, a name and category unique in both
+lists carry the original seven-day "new" date forward. A replaced list
+does not count as a batch of new channels.
 
 ## Writing
 
