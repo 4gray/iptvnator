@@ -100,7 +100,8 @@ export class SourceHealthProbesService {
                     info.status,
                     resolveXtreamPortalExpiration(response.payload) ??
                         undefined,
-                    info.auth === true || info.auth === 1 || info.auth === '1'
+                    info.auth === true || info.auth === 1 || info.auth === '1',
+                    true
                 );
             } catch (error) {
                 // Two failures open the connectivity guard, and its

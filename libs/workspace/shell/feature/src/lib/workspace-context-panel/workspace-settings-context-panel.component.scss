@@ -179,8 +179,14 @@
 // would take a third of that from the section list. The rail already labels
 // the page, so the title is what gives way.
 @media #{bp.width-below(phone)} and #{bp.height-below(compact)} {
-    .panel-title {
+    h2.panel-title {
         display: none;
+    }
+
+    // The handheld index replaces the section, including its only heading.
+    h1.panel-title {
+        position: absolute;
+        clip: rect(0, 0, 0, 0);
     }
 
     .settings-nav {

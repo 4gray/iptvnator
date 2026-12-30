@@ -1,8 +1,25 @@
 import {
+    extractStalkerItemId,
     extractStalkerItemType,
     isStalkerRadioItem,
     normalizeStalkerDate,
 } from './stalker-item.normalizer';
+
+describe('extractStalkerItemId', () => {
+    it('skips blank IDs in provider order and keeps numeric zero', () => {
+        const movie = { id: '', stream_id: ' ', movie_id: ' 101 ' };
+        expect(extractStalkerItemId(movie)).toBe('101');
+        expect(extractStalkerItemId({ ...movie, id: NaN })).toBe('101');
+        expect(extractStalkerItemId({ ...movie, series_id: 0 })).toBe('0');
+        expect(extractStalkerItemId({ ...movie, stream_id: 8 })).toBe('8');
+    });
+
+    it('uses the display fallback only when every ID is blank', () => {
+        expect(extractStalkerItemId({ id: ' ', movie_id: '' }, 'demo', 3)).toBe(
+            'demo-3'
+        );
+    });
+});
 
 describe('extractStalkerItemType', () => {
     it('treats Stalker radio stations as live collection items', () => {

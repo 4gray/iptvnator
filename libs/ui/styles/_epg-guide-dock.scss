@@ -137,6 +137,13 @@
                 }
             }
         }
+
+        // Room for the stacked player and a full programme block in every
+        // state, so the rows stay put when the first channel starts.
+        .content-container.is-guide:not(.is-guide-collapsed)
+            .video-player:not(.guide-dock--external) {
+            min-height: 200px;
+        }
     }
 
     @media #{bp.height-below(short)}, #{bp.width-below(phone)} and #{bp.height-below(compact)} {

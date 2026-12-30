@@ -2,12 +2,15 @@
 
 This is the compatibility baseline for refactoring `libs/portal/stalker/data-access/src/lib/stalker.store.ts`.
 
-Goal: keep this public surface stable while splitting to feature stores.
+Preserve the listed compatibility surface when changing feature slices.
+For the complete current API inspect the composed store and its consumers.
 
 ## Source of Truth
 
 - Store implementation: `libs/portal/stalker/data-access/src/lib/stalker.store.ts`
-- Baseline created on current branch state before feature-store extraction.
+- Feature implementations: `libs/portal/stalker/data-access/src/lib/stores/features/`
+- The two `withStalkerContent` resources share one runtime per store. See
+  [store and data flow](stalker-portal.md#store-and-data-flow).
 
 ## Public State Signals
 
@@ -20,6 +23,10 @@ Direct signal properties currently exposed by `signalStore`:
 - `selectedItvId: string | undefined`
 - `page: number`
 - `searchPhrase: string`
+- `contentSortMode: StalkerCatalogSortMode`
+- `itvChannelsSource: { playlistKey: string | null; category: string } | null`
+- `paginatedContent: StalkerContentItem[]`
+- `appendError: unknown`
 - `currentPlaylist: PlaylistMeta | undefined`
 - `totalCount: number`
 - `selectedItem: StalkerVodSource | null | undefined`
@@ -38,6 +45,10 @@ Direct signal properties currently exposed by `signalStore`:
 
 - `getPaginatedContent: StalkerContentItem[]`
 - `isPaginatedContentLoading: boolean`
+- `hasMoreContent: boolean`
+- `hasContentAppendError: boolean`
+- `itvChannelsCategory: string | null`
+- `selectedItvEpgPrograms: EpgProgram[]`
 - `isPaginatedContentFailed: unknown`
 - `getSerialSeasonsResource: StalkerSeason[]`
 - `isSerialSeasonsLoading: boolean`
@@ -64,7 +75,7 @@ Removed:
 
 - `makeStalkerRequest(...)` — deleted with the endpoint-discovery work. It
   was production-dead (no caller outside its own spec) and carried a fourth
-  private copy of the portal-mode branch. Every Stalker request goes through
+  private copy of the portal-mode branch. Playlist-backed content calls use
   `executeStalkerRequest()` (`stores/utils/stalker-request.utils.ts`), which
   owns mode routing plus the lazy portal repair; no facade alias is provided
   because reinstating one would reintroduce the drift the shared predicate
@@ -107,43 +118,34 @@ During refactor:
 - `setItvChannels(channels: StalkerItvChannel[]): void`
 - `setRadioChannels(channels: StalkerItvChannel[]): void`
 - `setSearchPhrase(phrase: string): void`
-- `fetchVodSeriesEpisodes(videoId: string, seasonId: string): Promise<StalkerVodSeriesEpisode[]>`
-- `getSelectedCategory(): { id: string | number; name: string; type: 'vod' | 'itv' | 'radio' | 'series' }`
-  Backed by `withComputed` for compatibility, not by `withMethods`.
-- `fetchLinkToPlay(portalUrl: string, macAddress: string, cmd: string, series?: number): Promise<string>`
+- `setContentSortMode(mode: StalkerCatalogSortMode): void`
+- `retryContentPage(): Promise<void>`
+- `reloadContent(): void` restarts at page zero after a local copy changes.
+- `setGenreFilter(genre: CatalogGenreKey | null): void`
+- `preloadItvChannels(): Promise<void>`
+- `refreshItvChannels(): Promise<void>`
+- `fetchVodSeriesEpisodes(videoId: string, seasonId: string, isCurrent?: () => boolean): Promise<StalkerVodSeriesEpisode[]>`
+- `getSelectedCategory()` is a computed selector returning a category or
+  fallback with `category_name`. Render labels via `getSelectedCategoryLabel`.
+- `fetchLinkToPlay(portalUrl: string, macAddress: string, cmd: string, series?: number, linkFlags?: StalkerLinkFlagSource | null): Promise<string>`
 - `getExpireDate(): Promise<string>`
-- `resolveItvPlayback(item: StalkerPortalItem): Promise<ResolvedPortalPlayback>`
-- `resolveRadioPlayback(item: StalkerPortalItem): Promise<ResolvedPortalPlayback>`
-- `addToFavorites(item: any, onDone?: () => void): void`
-- `removeFromFavorites(favoriteId: string, onDone?: () => void): void`
+- `resolveItvPlayback(item: StalkerPlayableItem, options?: { freshLink?: boolean }): Promise<ResolvedPortalPlayback>`
+- `resolveRadioPlayback(item: StalkerPlayableItem): Promise<ResolvedPortalPlayback>`
+- `addToFavorites(item: FavoritePayload, onDone?: () => void): void`
+- `removeFromFavorites(favoriteId: string, onDone?: () => void, context?: StalkerPortalItem): void`
 - `fetchMovieFileId(movieId: string): Promise<string | null>`
 - `createLinkToPlayVod(cmd?: string, title?: string, thumbnail?: string, episodeNum?: number, episodeId?: number, startTime?: number): Promise<void>`
-- `addToRecentlyViewed(item: any): void`
-- `removeFromRecentlyViewed(itemId: number, onComplete?: () => void): void`
+- `addToRecentlyViewed(item: RecentlyViewedPayload): void`
+- `removeFromRecentlyViewed(itemId: string | number, onComplete?: () => void): void`
 - `fetchChannelEpg(channelId: number | string, size?: number): Promise<EpgItem[]>`
+- `ensureBulkItvEpg(periodHours?: number): Promise<void>` and
+  `clearBulkItvEpgCache(): void`. See [EPG ownership](stalker-epg.md#manual-epg-mapping).
 
-## Current Consumers (Observed)
+## Current consumers
 
-Top observed store API usage in app code:
-
-- `currentPlaylist` (16 references)
-- `setSelectedContentType` (9)
-- `selectedItem` (9)
-- `setSelectedItem` (7)
-- `setSelectedCategory` (6)
-- `createLinkToPlayVod` (6)
-- `removeFromFavorites` (5)
-- `setPage` (4)
-- `addToFavorites` (4)
-- `fetchChannelEpg` (3)
-- plus lower-frequency calls for paging/resources/series/recent.
-
-Consumer directories sampled:
-
-- `libs/portal/stalker/**`
-- `libs/portal/xtream/feature/**`
-- `libs/portal/catalog/feature/**`
-- `libs/ui/components/**`
+Search for `StalkerStore` and the affected member in `libs/` and `apps/`.
+Include lazy imports, facade methods and test doubles. Feature-local payload
+type names above describe the implementation and need no public barrel export.
 
 ## Invariants to Preserve During Refactor
 
@@ -152,11 +154,14 @@ Consumer directories sampled:
   cleared for every other content type. `serialSeasonsResource` fires a
   `get_ordered_list&type=series` portal request on each change of that id, and
   it is the only episode source for a `series` selection — while VOD-context
-  shapes (embedded `series[]`, Ministra `is_series`) resolve their episodes
+  shapes (embedded `series[]`, Ministra `is_series` or scalar `series`) resolve their episodes
   elsewhere, so carrying the id there only wastes a request. The gate must stay
   on content type alone: gating it on item shape would leave a series-section
   item that happens to carry `is_series`/`series[]` with an empty episode list.
-- `setSelectedCategory(...)` resets `page` to `0`.
+- Changing category, content type or catalog sort resets `page` to `0`.
+  Re-selecting the same value preserves the current page.
+- Use `itvChannelsCategory` for the rows on screen. They can lag behind the
+  selection, and another portal can reuse the same category ID.
 - `getPaginatedContent()` and `getCategoryResource()` always return arrays,
   even when the underlying request fails.
 - Radio stores stations separately in `radioChannels` and falls back to a

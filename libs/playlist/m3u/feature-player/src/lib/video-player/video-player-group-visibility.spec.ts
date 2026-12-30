@@ -82,6 +82,8 @@ describe('VideoPlayerComponent — hidden & locked group visibility', () => {
     const lockVersion = signal(0);
     const withholdsEverything = signal(false);
     const lockedGroups = signal(new Set<string>());
+    /** Overrides `lockedGroups` for the playlists it names. */
+    const lockedByPlaylist = signal<Record<string, string[]>>({});
     let runtimeCapabilities: {
         supportsEpg: boolean;
         isElectron: boolean;
@@ -110,6 +112,7 @@ describe('VideoPlayerComponent — hidden & locked group visibility', () => {
         lockVersion.set(0);
         withholdsEverything.set(false);
         lockedGroups.set(new Set(['Adult']));
+        lockedByPlaylist.set({});
         player.set(VideoPlayer.VideoJs);
         showCaptions.set(false);
         stripCountryPrefix.set(false);
@@ -175,7 +178,8 @@ describe('VideoPlayerComponent — hidden & locked group visibility', () => {
                         // Read by the mini player, which the page consults.
                         active: () => false,
                         withholdsEverything,
-                        isM3uGroupLocked: (_id: string, title: string) =>
+                        isM3uGroupLocked: (id: string, title: string) =>
+                            lockedByPlaylist()[id]?.includes(title) ??
                             lockedGroups().has(title),
                     },
                 },
@@ -256,6 +260,68 @@ describe('VideoPlayerComponent — hidden & locked group visibility', () => {
             lockedChannel,
             sportsChannel,
         ]);
+    });
+
+    it('keeps the same guide rows when only unrelated playlist fields change', () => {
+        const rows = component.guideChannels();
+        const timeline = component.panelTimeline.rows();
+
+        activePlaylistMeta.update((meta) => ({
+            ...meta!,
+            recentlyViewed: [
+                { id: 'news-1', url: newsChannel.url, title: newsChannel.name },
+            ] as PlaylistMeta['recentlyViewed'],
+            hiddenGroupTitles: ['Trash'],
+        }));
+
+        expect(component.guideChannels()).toBe(rows);
+        expect(component.panelTimeline.rows()).toBe(timeline);
+    });
+
+    it('updates the guide rows on every change that decides them', () => {
+        const ids = () => component.guideChannels().map(({ id }) => id);
+        const hide = (hiddenGroupTitles: string[] | undefined) =>
+            activePlaylistMeta.update((meta) => ({
+                ...meta!,
+                hiddenGroupTitles,
+            }));
+        expect(ids()).toEqual(['news-1', 'sports-1']);
+
+        // The same number of titles, another title.
+        hide(['News']);
+        expect(ids()).toEqual(['hidden-1', 'sports-1']);
+        hide(['News', 'Sports']);
+        expect(ids()).toEqual(['hidden-1']);
+        hide(undefined);
+        expect(ids()).toEqual(['news-1', 'hidden-1', 'sports-1']);
+
+        lockedGroups.set(new Set(['News']));
+        lockVersion.update((v) => v + 1);
+        expect(ids()).toEqual(['hidden-1', 'adult-1', 'sports-1']);
+
+        // Withholding is read on its own, without a version bump.
+        withholdsEverything.set(true);
+        expect(ids()).toEqual([]);
+        withholdsEverything.set(false);
+        expect(ids()).toEqual(['hidden-1', 'adult-1', 'sports-1']);
+
+        channels.set([newsChannel, sportsChannel]);
+        expect(ids()).toEqual(['sports-1']);
+    });
+
+    it('re-reads the locks for the playlist the page switched to', () => {
+        const ids = () => component.guideChannels().map(({ id }) => id);
+        lockedByPlaylist.set({ 'playlist-2': ['Sports'] });
+        lockVersion.update((v) => v + 1);
+        expect(ids()).toEqual(['news-1', 'sports-1']);
+
+        activePlaylistMeta.update((meta) => ({ ...meta!, _id: 'playlist-2' }));
+        expect(ids()).toEqual(['news-1', 'adult-1']);
+
+        // Without a loaded meta the page falls back to the routed playlist.
+        activePlaylistMeta.set(null);
+        playlistId.set('playlist-2');
+        expect(ids()).toEqual(['news-1', 'hidden-1', 'adult-1']);
     });
 
     it('keeps hidden and locked groups out of the fullscreen panel timeline', () => {

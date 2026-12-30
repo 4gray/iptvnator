@@ -22,6 +22,8 @@ export abstract class NativePlayerTransport {
     protected abstract failure: (message: string) => void;
     protected abstract changed: () => void;
     protected abstract playIntent: number;
+    protected abstract activePlayIntent?: number;
+    abstract cancelPendingStart(): void;
     protected abstract stall: NativeLiveStallWatch;
     protected abstract vodStart?: {
         timer: ReturnType<typeof setTimeout>;
@@ -48,11 +50,12 @@ export abstract class NativePlayerTransport {
 
     protected async applyLiveFormat(variant: LivePlaybackVariant) {
         const item = this.item,
-            generation = this.generation;
+            generation = ++this.generation;
         if (!item) return;
         // Same live item; the next confirmed native playing event records it.
         this.confirmed = false;
-        this.pause();
+        this.cancelPendingStart();
+        this.video.pause();
         clearNativeSource(this.video);
         this.lastPlayback = { sourceId: item.sourceId, url: variant.url };
         this.opened = Date.now();
@@ -82,8 +85,9 @@ export abstract class NativePlayerTransport {
     protected async requestNativePlay(generation: number, resuming: boolean) {
         if (!this.item) return;
         const intent = ++this.playIntent;
+        this.activePlayIntent = intent;
         const owns = () =>
-            generation === this.generation && intent === this.playIntent;
+            generation === this.generation && intent === this.activePlayIntent;
         this.stall.watch(this.video, this.item.kind === 'live', {
             owns,
             confirmed: () => this.confirmed,
@@ -97,7 +101,7 @@ export abstract class NativePlayerTransport {
                 this.confirmed = false;
                 this.pause();
                 this.failure(
-                    'Live playback stalled. Press Play to retry or select another available format.'
+                    'Live playback stalled. Select Retry playback or another available format.'
                 );
                 this.changed();
             },
@@ -139,8 +143,7 @@ export abstract class NativePlayerTransport {
         if (reason === 'NotSupportedError' && owns() && this.retryLiveFormat())
             return;
         if (reason && owns() && !this.confirmedPlaying()) {
-            this.endVodStart();
-            this.stall.cancel();
+            this.cancelPendingStart();
             tvLog().warn('player', `Playback did not start (${reason})`);
             this.failure(
                 resuming

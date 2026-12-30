@@ -568,11 +568,16 @@ width for their row layout, irrespective of the folders panel's width.
 The header carries the list's restore button. Channel rows
 stack the favorite and overflow actions. The list's overflow menu enters
 bulk selection, and finishing selection restores focus to that menu.
-An empty "This source" scope offers "All sources" in Favorites and Recently
-viewed. This also applies after removing the last saved movie or series while
-favorite folders are enabled. The actions remain available with the channel
-rail collapsed; the header keeps its restore button. On short screens the
-empty pane scrolls so both actions stay reachable.
+On entry, Favorites defaults to "All sources" if the current source is
+empty and another has saved items. Explicit scope links, history and manual
+choices take precedence. Returning to "This source" or removing the last
+item leaves it selected. The heart mascot and saving hint fill the content
+pane below the header. The channel list, its toggle and its keyboard
+shortcut stay inactive until the list returns. The header keeps the source
+switch and folder controls. When another source has favorites, the hint
+offers "All sources" instead. A failed check leaves the saving hint in place.
+Recently viewed always offers "All sources" in an empty source. Short panes
+scroll to keep actions reachable.
 On desktop, the folders header has the same hide chevron as a portal's
 category panel. The show-folders chevron is at the start of the collection
 header, even while the channel list is folded. The two states are saved

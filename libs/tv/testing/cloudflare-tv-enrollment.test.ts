@@ -214,3 +214,34 @@ test('renewal is single flight, durably committed, and same device identity fenc
     );
     assert.equal(fetch.mock.callCount(), before);
 });
+
+test('a TV clock five seconds behind the server still gets a QR with at most five minutes to approve', async (t) => {
+    const job = new AbortController();
+    const now = Date.now();
+    t.mock.method(Date, 'now', () => now);
+    t.mock.method(globalThis, 'fetch', async (address: string) => {
+        if (address.endsWith('/.well-known/oauth-authorization-server'))
+            return Response.json({
+                issuer: origin,
+                authorization_endpoint: origin + '/authorize',
+                token_endpoint: origin + '/token',
+            });
+        assert.ok(address.endsWith('/start'));
+        return Response.json({
+            state,
+            proof,
+            expiresAt: now + 305_000,
+            clientId: 'synthetic-client',
+            redirectUri: 'org.tvshell.iptvnator://oauth/callback',
+        });
+    });
+    let observed = 0;
+    await assert.rejects(
+        authorizeTv(origin, job.signal, (_image, deadline) => {
+            observed = deadline;
+            job.abort();
+        }),
+        /cancelled/
+    );
+    assert.equal(observed, now + 300_000);
+});

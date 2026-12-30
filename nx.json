@@ -213,6 +213,7 @@
                 "libs/portal/xtream/feature/**/*",
                 "libs/services/**/*",
                 "libs/shared/database/**/*",
+                "libs/shared/epg-store/**/*",
                 "libs/shared/marketing-fixtures/**/*",
                 "libs/shared/sync/**/*",
                 "libs/ui/remote-control/**/*",

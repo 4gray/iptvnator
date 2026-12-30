@@ -8,6 +8,7 @@ describe('explicit standalone category visibility projection', () => {
     let directory: string;
     let old: string;
     let active: string;
+    let current: Database.Database;
     beforeEach(() => {
         directory = mkdtempSync(join(tmpdir(), 'category-defaults-'));
         old = join(directory, 'old.sqlite');
@@ -22,15 +23,20 @@ describe('explicit standalone category visibility projection', () => {
                 db.exec("UPDATE playlists SET userAgent='different-transport'");
             db.close();
         }
+        current = new Database(active, { readonly: true });
     });
-    afterEach(() => rmSync(directory, { recursive: true, force: true }));
+    afterEach(() => {
+        current.close();
+        rmSync(directory, { recursive: true, force: true });
+    });
     it('matches same source account even if transport settings changed and discloses only old visibility', () => {
         expect(
             readMatchingStandaloneCategorySelection(
-                old,
-                active,
+                Database,
+                current,
                 'source',
-                'movies'
+                'movies',
+                old
             )
         ).toEqual([
             { xtreamId: 7, name: 'French', hidden: false, rawCategoryId: null },
@@ -49,32 +55,60 @@ describe('explicit standalone category visibility projection', () => {
         ]);
         db.close();
     });
+    it('keeps exact IDs without exposing other columns and rejects malformed native records', () => {
+        const db = new Database(old);
+        db.exec(
+            "ALTER TABLE categories ADD COLUMN raw_category_id TEXT; UPDATE categories SET raw_category_id='007' WHERE xtream_id=7"
+        );
+        const read = () =>
+            readMatchingStandaloneCategorySelection(
+                Database,
+                current,
+                'source',
+                'movies',
+                old
+            );
+        expect(read()?.[0]).toEqual({
+            xtreamId: 7,
+            name: 'French',
+            hidden: false,
+            rawCategoryId: '007',
+        });
+        db.exec(
+            "UPDATE categories SET raw_category_id=x'ff' WHERE xtream_id=7"
+        );
+        db.close();
+        expect(read).toThrow('invalid');
+    });
     it('rejects same source ID with changed provider owner, and never maps a missing ID', () => {
         const db = new Database(active);
         db.exec("UPDATE playlists SET username='other-owner'");
         db.close();
         expect(() =>
             readMatchingStandaloneCategorySelection(
-                old,
-                active,
+                Database,
+                current,
                 'source',
-                'movies'
+                'movies',
+                old
             )
         ).toThrow('account does not match');
         expect(
             readMatchingStandaloneCategorySelection(
-                old,
-                active,
+                Database,
+                current,
                 'missing',
-                'movies'
+                'movies',
+                old
             )
         ).toBeNull();
         expect(() =>
             readMatchingStandaloneCategorySelection(
-                old,
-                old,
+                Database,
+                current,
                 'source',
-                'movies'
+                'movies',
+                active
             )
         ).toThrow('scope');
     });

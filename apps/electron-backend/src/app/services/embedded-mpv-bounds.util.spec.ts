@@ -4,7 +4,12 @@ import {
     toNativeViewBounds,
 } from './embedded-mpv-bounds.util';
 
-const CSS_BOUNDS: EmbeddedMpvBounds = { x: 372, y: 60, width: 578, height: 330 };
+const CSS_BOUNDS: EmbeddedMpvBounds = {
+    x: 372,
+    y: 60,
+    width: 578,
+    height: 330,
+};
 
 function context(
     overrides: Partial<NativeViewBoundsContext> = {}
@@ -22,6 +27,37 @@ describe('toNativeViewBounds', () => {
         const result = toNativeViewBounds(CSS_BOUNDS, context());
 
         expect(result).toBe(CSS_BOUNDS);
+    });
+
+    it('scales the controls strip with the page zoom', () => {
+        const result = toNativeViewBounds(
+            { ...CSS_BOUNDS, controlsInset: 64 },
+            context({ platform: 'darwin', zoomFactor: 1.5 })
+        );
+
+        expect(result.controlsInset).toBe(96);
+    });
+
+    it('ends the video at the rounded top edge of the controls strip', () => {
+        // Scaled on its own, 64 × 1.1 rounds to 70 and the video covers the
+        // strip's first row: its rounded top edge is 326, not 327.
+        const result = toNativeViewBounds(
+            { x: 0, y: 0.6, width: 640, height: 360, controlsInset: 64 },
+            context({ platform: 'darwin', zoomFactor: 1.1 })
+        );
+
+        expect(result.y + result.height - (result.controlsInset ?? 0)).toBe(
+            Math.round((0.6 + 360 - 64) * 1.1)
+        );
+    });
+
+    it('uncovers nothing while the controls are hidden', () => {
+        const result = toNativeViewBounds(
+            { x: 0, y: 0.6, width: 640, height: 360, controlsInset: 0 },
+            context({ platform: 'darwin', zoomFactor: 1.1 })
+        );
+
+        expect(result.controlsInset).toBe(0);
     });
 
     // Regression for #1145: CSS bounds were handed to XMoveResizeWindow as-is,
@@ -121,7 +157,12 @@ describe('toNativeViewBounds', () => {
     });
 
     it('treats non-finite or non-positive factors as 100%', () => {
-        for (const zoomFactor of [Number.NaN, 0, -1, Number.POSITIVE_INFINITY]) {
+        for (const zoomFactor of [
+            Number.NaN,
+            0,
+            -1,
+            Number.POSITIVE_INFINITY,
+        ]) {
             expect(
                 toNativeViewBounds(
                     CSS_BOUNDS,

@@ -98,11 +98,11 @@ test.describe('workspace header on a phone', () => {
         await page.keyboard.press('Enter');
         const panel = page.locator('.mat-mdc-menu-panel');
         const items = panel.locator('[mat-menu-item]');
-        // No channel plays yet, so the guide row keeps its disabled state
-        // and focus starts on the first row that can run.
+        // The guide opens without a channel, so its row can run before
+        // anything plays, and focus starts on the first row that can.
         await expect(
             panel.locator('[data-test-id="xtream-epg-guide-menu-item"]')
-        ).toBeDisabled();
+        ).toBeEnabled();
         await expect(
             panel.locator('[mat-menu-item]:not([disabled])').first()
         ).toBeFocused();
