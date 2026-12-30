@@ -5,10 +5,66 @@ import { act } from 'preact/test-utils';
 import { browser } from './dom';
 import { fixture, library, source } from './server-catalog-fixture';
 import { identity, type Media } from '@iptvnator/tv/util';
-import { useHomeArtwork } from '@iptvnator/tv/feature/use-home-artwork';
+import {
+    useArtworkPresentation,
+    useHomeArtwork,
+} from '@iptvnator/tv/feature/use-home-artwork';
 import { createCatalogueArtworkCache } from '@iptvnator/tv/feature';
 import type { TvModel } from '@iptvnator/tv/feature';
 import type { HomeFeature } from '@iptvnator/tv/feature/use-home-feature';
+
+test('Home and detail keep a rejected poster suppressed when the catalogue repeats its URL', async (t) => {
+    browser(t);
+    const { requests } = fixture(t);
+    const poster = 'https://art.test/1.jpg';
+    const item: Media = {
+        id: identity(source, 'movie', '1'),
+        sourceId: source.id,
+        kind: 'movie',
+        providerId: '1',
+        title: 'Synthetic title',
+        poster,
+        raw: {},
+    };
+    const root = document.createElement('div');
+    const owner = new AbortController();
+    const data = {
+        library,
+        sources: [source],
+        history: [],
+        tmdb: { enabled: false, language: 'en', apiKey: '' },
+    };
+    let view!: ReturnType<typeof useArtworkPresentation>;
+    function View({ detail }: { detail: boolean }) {
+        view = useArtworkPresentation(
+            {
+                data,
+                home: [item],
+                favoriteItems: () => [],
+                route: { view: detail ? 'detail' : 'home', item },
+                ready: 1,
+                viewSignal: owner.signal,
+                ownsView: () => !owner.signal.aborted,
+            } as unknown as TvModel,
+            { item, history: [] } as unknown as HomeFeature
+        );
+        return null;
+    }
+    try {
+        await act(() => render(h(View, { detail: false }), root));
+        assert.equal(view.featured?.poster, poster);
+        await act(() => view.homeArtwork.failed(item, poster));
+        await act(() => new Promise<void>((done) => setImmediate(done)));
+        assert.ok(requests.some((r) => r.url.pathname.endsWith('/catalog')));
+        assert.equal(view.homeArtwork(item), '');
+        assert.equal(view.featured?.poster, '');
+        await act(() => render(h(View, { detail: true }), root));
+        assert.equal(view.display.detailPoster, '');
+        assert.equal(item.poster, poster);
+    } finally {
+        await act(() => render(null, root));
+    }
+});
 
 test('Home continue watching exact saved artwork starts while provider catalogue is busy/unready', async (t) => {
     browser(t);

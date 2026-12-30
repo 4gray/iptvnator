@@ -1251,6 +1251,13 @@ that evidence are omitted from selected results. Other sources remain
 searchable. M3U compares the original group key in both indexed and fallback
 reads. Independent locks and channel visibility still apply.
 
+One- and two-character Xtream title prefixes are shorter than a trigram.
+For Latin letters with common accents, generate disjoint GLOB variants
+including composed and decomposed forms. Each arm uses `idx_content_title`.
+Apply visibility rules and any remaining tokens once to the combined candidates
+before ordering and pagination. Other scripts keep the existing prefix path.
+This read uses the existing schema and worker messages.
+
 Xtream search now guards against stale async responses:
 
 1. local playlist search uses a monotonically increasing request version

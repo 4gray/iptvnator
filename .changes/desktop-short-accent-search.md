@@ -3,4 +3,4 @@ type: fix
 area: search
 ---
 
-Desktop Xtream search now also matches short Latin prefixes with or without common accents. Indexed prefix reads preserve source, category, channel and parental filtering before pagination, rather than scanning the whole catalogue.
+In desktop Xtream search, typing one or two Latin letters now finds titles that start with those letters with or without common accents.
