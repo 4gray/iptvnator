@@ -9,6 +9,7 @@ import {
 import {
     FILTER_SECTION_PLACEHOLDER,
     RAIL_TOOLTIP_KEYS,
+    SEARCH_LIBRARY_PLACEHOLDER,
     SEARCH_PLAYLIST_PLACEHOLDER,
     SEARCH_SECTION_PLACEHOLDER,
     SEARCH_SOURCES_PLACEHOLDER,
@@ -73,6 +74,10 @@ export function resolveSearchPlaceholderKey(
 
     if (kind === 'sports') {
         return SEARCH_SPORTS_PLACEHOLDER;
+    }
+
+    if (kind === 'library') {
+        return SEARCH_LIBRARY_PLACEHOLDER;
     }
 
     if (kind === 'dashboard' || section === 'search') {
@@ -143,6 +148,10 @@ export function resolveSearchScopeLabel(ctx: SearchScopeContext): string {
 
     if (kind === 'sports') {
         return translate('SPORTS.TITLE');
+    }
+
+    if (kind === 'library') {
+        return translate('SETTINGS.LABS.LIBRARY');
     }
 
     if (kind === 'dashboard' || section === 'search') {

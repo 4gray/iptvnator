@@ -178,12 +178,16 @@ function createFakePage(
     evaluate = browser.page.evaluate
 ) {
     const control = {
+        and: () => control,
         click: async () => undefined,
+        count: async () => 1,
         fill: async () => undefined,
         first: () => control,
         getByRole: () => control,
         isDisabled: async () => false,
         last: () => control,
+        locator: () => control,
+        or: () => control,
         waitFor: async () => undefined,
     };
     return {

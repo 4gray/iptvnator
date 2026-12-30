@@ -290,6 +290,70 @@ $_sizes: (
         }
     }
 
+    // The caption stays; only the rows scroll.
+    &.app-menu--anchored {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+
+        .mat-mdc-menu-content,
+        .mat-mdc-menu-content > [role='group'] {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+    }
+
+    .app-menu__list {
+        min-height: 0;
+        overflow-y: auto;
+        scrollbar-width: thin;
+    }
+
+    .app-menu__header {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    // A text action beside the caption, for the whole list.
+    .app-menu__action.mat-mdc-menu-item {
+        width: auto;
+        min-height: 26px;
+        padding: 0 var(--app-space-2-5);
+        color: var(--app-selection-text-color);
+
+        .mat-mdc-menu-item-text {
+            font-size: var(--app-text-xs);
+            font-weight: 600;
+            white-space: nowrap;
+        }
+    }
+
+    .app-menu__title {
+        flex: none;
+        padding: var(--app-space-2) var(--app-space-2-5) var(--app-space-1-5);
+        font-size: var(--app-text-2xs);
+        font-weight: 600;
+        line-height: 1.2;
+        color: var(--app-muted-color);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+
+    // In a menu of several choices the checkbox carries the state: filled
+    // neighbours would run together with nibbled corners between them.
+    &.app-menu--anchored
+        .mat-mdc-menu-item[role='menuitemcheckbox'][aria-checked='true'] {
+        background: transparent;
+        color: var(--app-heading-color);
+
+        .mat-icon {
+            color: var(--app-selection-color);
+        }
+    }
+
     .app-menu-item--danger,
     .app-menu-item--danger .mat-icon {
         color: var(--app-danger-text);
@@ -302,6 +366,48 @@ $_sizes: (
         font-size: var(--app-text-2xs);
         font-weight: 500;
         color: var(--app-muted-color);
+    }
+}
+
+/// The pointer of a `mat-menu` with the class `app-menu--anchored`, towards
+/// its trigger. The panel clips its own box, so the overlay pane draws it.
+@mixin menu-pointer {
+    $gap: 8px;
+    $size: 10px;
+
+    > .mat-menu-below {
+        margin-top: $gap;
+    }
+
+    > .mat-menu-above {
+        margin-bottom: $gap;
+    }
+
+    &::after {
+        content: '';
+        position: absolute;
+        box-sizing: border-box;
+        inset-inline-start: 20px;
+        width: $size;
+        height: $size;
+        background: var(--app-widget-bg);
+        border: 1px solid var(--app-line-strong);
+        transform: rotate(45deg);
+        pointer-events: none;
+    }
+
+    &:has(> .mat-menu-below)::after {
+        top: $gap - $size * 0.5;
+        border-width: 1px 0 0 1px;
+    }
+
+    &:has(> .mat-menu-above)::after {
+        bottom: $gap - $size * 0.5;
+        border-width: 0 1px 1px 0;
+    }
+
+    &:has(> .mat-menu-before)::after {
+        inset-inline: auto 20px;
     }
 }
 

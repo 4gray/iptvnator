@@ -524,6 +524,13 @@ switcher. The platform gestures above and browser Back still work there.
 
 ## Context Panel Rules
 
+The root drawer service keeps shared open and closed state. The lazy workspace
+shell owns the navigation and viewport listeners and detaches them when it
+is destroyed. On compact Android, entering Settings opens the section index.
+The initial redirect to General belongs to that same navigation. Choosing
+General from the index shows the section even when the URL is unchanged.
+Explicit section links and settings searches open the requested detail.
+
 The shell decides which secondary panel to show from the current route:
 
 1. `/workspace/sources`

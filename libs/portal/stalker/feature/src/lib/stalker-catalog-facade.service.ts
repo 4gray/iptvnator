@@ -11,6 +11,7 @@ import {
     buildStalkerSelectedVodItem,
     isStalkerInlineSeriesFlag,
     isStalkerSeriesFlag,
+    processItemUrls,
     StalkerLinkFlagSource,
     StalkerVodSource,
     stalkerCategoryLabelText,
@@ -287,7 +288,14 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
                 isStalkerInlineSeriesFlag(item.series));
 
         this.stalkerStore.setSelectedItem(
-            buildStalkerSelectedVodItem(item, needsSeriesFetch)
+            buildStalkerSelectedVodItem(
+                // Rows of the local copy keep the portal's relative artwork.
+                processItemUrls(
+                    item,
+                    this.stalkerStore.currentPlaylist()?.portalUrl ?? ''
+                ),
+                needsSeriesFetch
+            )
         );
         return null;
     }

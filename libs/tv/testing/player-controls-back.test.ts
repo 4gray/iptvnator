@@ -11,7 +11,6 @@ function installDom() {
         '<main><button>One</button><button>Two</button><button>Three</button><button>Four</button><button>Five</button></main>',
         {
             pretendToBeVisual: true,
-            userAgent: 'Mozilla/5.0 (WebOS; Linux/SmartTV)',
         }
     );
     const previous = {

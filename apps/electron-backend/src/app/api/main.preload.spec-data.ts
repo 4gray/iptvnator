@@ -471,15 +471,21 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
     },
     {
         method: 'dbGetContentHead',
+        args: [playlistId, 'movie', 50, categorySelection],
+        channel: 'DB_GET_CONTENT_HEAD',
+        forwardedArgs: [playlistId, 'movie', 50, categorySelection],
+    },
+    {
+        method: 'dbGetContentHead',
         args: [playlistId, 'movie', 50],
         channel: 'DB_GET_CONTENT_HEAD',
         forwardedArgs: [playlistId, 'movie', 50],
     },
     {
-        method: 'dbGetContentHead',
-        args: [playlistId, 'movie', 50, categorySelection],
-        channel: 'DB_GET_CONTENT_HEAD',
-        forwardedArgs: [playlistId, 'movie', 50, categorySelection],
+        method: 'dbLibrary',
+        args: [{ action: 'sync', cursor: 0 }],
+        channel: 'DB_LIBRARY',
+        forwardedArgs: [{ action: 'sync', cursor: 0 }],
     },
     {
         method: 'dbSaveContent',

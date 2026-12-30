@@ -145,7 +145,7 @@ test.describe('Dialog shell', () => {
             );
             const header = await headerAlignment(dialog);
             expect(header.subtitle).toBe(
-                'Add an M3U playlist, Xtream account or Stalker portal'
+                'Add M3U playlists, Xtream accounts and Stalker portals, one or several at once'
             );
             expect(header.offset).toBeLessThanOrEqual(1);
         } finally {
