@@ -1,9 +1,5 @@
-import {
-    recordProgress,
-    type Media,
-    type Progress,
-    type UserData,
-} from './index';
+import type { Media, Progress, UserData } from './index';
+import { recordProgress } from './record-progress';
 
 /** Browser-only equivalent of desktop's rounded 90 percent watched policy. */
 export function watchPercent(p?: Progress): number {

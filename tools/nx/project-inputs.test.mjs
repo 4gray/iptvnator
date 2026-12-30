@@ -46,7 +46,7 @@ for (const file of [
 
 // Nx sees each library as a single node. Inspect the static imports and
 // re-exports that remain inside it after TypeScript types are erased.
-for (const project of ['ui-epg']) {
+for (const project of ['ui-epg', 'tv-util']) {
     test(`${project} has no internal runtime import cycles`, () => {
         const { inputs } = buildSync({
             entryPoints: [`${nodes[project].data.sourceRoot}/index.ts`],
