@@ -80,7 +80,7 @@ describe('AndroidTvExternalPlayback', () => {
         expect(video.currentTime).toBe(700);
     });
 
-    it('replays a finished item from the start without moving the picture', () => {
+    it('replays a finished item from the start once Play is pressed', () => {
         const { id } = launch();
         video.currentTime = 42;
         report(id, 900_000, 1000);
@@ -89,6 +89,19 @@ describe('AndroidTvExternalPlayback', () => {
             0
         );
         expect(video.currentTime).toBe(42);
+        video.dispatchEvent(new Event('play'));
+        expect(video.currentTime).toBe(0);
+        video.currentTime = 30;
+        video.dispatchEvent(new Event('play'));
+        expect(video.currentTime).toBe(30);
+    });
+
+    it('continues at a newer stop instead of replaying', () => {
+        const { id } = launch();
+        report(id, 900_000, 1000);
+        report(id, 80_000, 2000);
+        video.dispatchEvent(new Event('play'));
+        expect(video.currentTime).toBe(80);
     });
 
     function launch(): { id: string; resumeMs: number } {
