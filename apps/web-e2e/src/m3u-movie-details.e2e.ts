@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from './fixtures';
 import { pressTab, waitForScrollIdle, setSwitch } from './e2e-helpers';
+import { openAddSourceForm } from './add-source-form';
 
 /**
  * The M3U movie-recognition workflow end to end: a playlist entry whose URL
@@ -132,7 +133,7 @@ async function importPlaylist(
     await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
+    await openAddSourceForm(dialog, 'text');
     await dialog.getByLabel('Insert m3u(8) playlist as text').fill(content);
     await Promise.all([
         page.waitForURL(/\/workspace\/playlists\/.+\/all$/),

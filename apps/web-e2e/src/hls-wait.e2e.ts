@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { selectWebPlayer } from './xtream-series-playback.fixture';
+import { openAddSourceForm } from './add-source-form';
 
 const origin = 'https://hls-wait.fixture.invalid';
 const segment = readFileSync(
@@ -40,7 +41,7 @@ for (const recovery of ['automatic', 'retry', 'legacy-fullscreen']) {
         await page.goto('/');
         await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.getByRole('dialog');
-        await dialog.getByRole('radio', { name: /Raw m3u text/ }).click();
+        await openAddSourceForm(dialog, 'text');
         await dialog
             .locator('textarea')
             .fill(`#EXTM3U\n#EXTINF:-1,Recoverable HLS\n${origin}/live.m3u8`);

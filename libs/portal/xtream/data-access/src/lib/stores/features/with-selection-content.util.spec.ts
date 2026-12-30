@@ -3,17 +3,17 @@ import type { XtreamSelectionItem } from './with-selection.models';
 
 describe('catalogue search accents', () => {
     const visible = [
-        { id: 1, title: '\u00c9cole de musique' },
-        { id: 2, title: 'Ecole internationale' },
-        { id: 3, title: 'Autre titre' },
-        { id: 4, name: 'Noe\u0308l au Qu\u00e9bec' },
+        { id: 1, title: 'École Test 01' },
+        { id: 2, title: 'Ecole Test 02' },
+        { id: 3, title: 'Test 03' },
+        { id: 4, name: 'Test 04 Noe\u0308l Québec' },
     ] as unknown as XtreamSelectionItem[];
 
     it('matches both spellings and preserves the visible catalogue order', () => {
         expect(filterBySearchTerm(visible, 'ecole')).toEqual(
             visible.slice(0, 2)
         );
-        expect(filterBySearchTerm(visible, '\u00e9cole')).toEqual(
+        expect(filterBySearchTerm(visible, 'école')).toEqual(
             visible.slice(0, 2)
         );
         expect(filterBySearchTerm(visible, 'E\u0301COLE')).toEqual(
@@ -23,9 +23,7 @@ describe('catalogue search accents', () => {
 
     it('matches composed and decomposed accents on the name fallback', () => {
         expect(filterBySearchTerm(visible, 'noel')).toEqual([visible[3]]);
-        expect(filterBySearchTerm(visible, 'qu\u00e9bec')).toEqual([
-            visible[3],
-        ]);
+        expect(filterBySearchTerm(visible, 'québec')).toEqual([visible[3]]);
     });
 
     it('does not change source membership, reorder or clone an empty search', () => {

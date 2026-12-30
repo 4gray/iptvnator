@@ -1174,7 +1174,8 @@ export class StalkerSeriesViewComponent implements OnDestroy {
     goBack() {
         const back = resolveStalkerBackNavigation(
             window.history.state,
-            this.stalkerStore.selectedItem()
+            this.stalkerStore.selectedItem(),
+            this.router.url
         );
         // Closing the detail is unconditional: a `none` decision (no return
         // target, or a marker left by an earlier handoff) still returns the

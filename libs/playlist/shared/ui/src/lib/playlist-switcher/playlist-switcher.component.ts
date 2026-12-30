@@ -83,6 +83,8 @@ export class PlaylistSwitcherComponent {
     readonly currentTitle = input.required<string>();
     /** Shown under the name while no source is active ("3 sources"). */
     readonly subtitle = input<string>('');
+    /** The Library is open: every source together, none of them current. */
+    readonly libraryActive = input(false);
     readonly playlistSelected = output<string>();
     readonly accountInfoForPlaylistRequested = output<PlaylistMeta>();
     readonly addPlaylistRequested = output<void>();
@@ -96,6 +98,9 @@ export class PlaylistSwitcherComponent {
     /** The active source's name; never its URL or a credential. */
     readonly displayTitle = computed(() => {
         this.languageTick();
+        if (this.libraryActive()) {
+            return this.translate.instant('SETTINGS.LABS.LIBRARY');
+        }
         if (!this.activePlaylistId()) {
             return this.translate.instant(
                 this.handheld && this.playlistContext.playlists().length === 0
@@ -112,6 +117,9 @@ export class PlaylistSwitcherComponent {
     /** "Stalker", "M3U · 3,220 channels", or the header's source count. */
     readonly triggerSubtitle = computed(() => {
         this.languageTick();
+        if (this.libraryActive()) {
+            return this.translate.instant('LIBRARY.SWITCHER_NOTE');
+        }
         const active = this.activePlaylist();
         if (!active) {
             return this.handheld &&
