@@ -71,7 +71,9 @@ submitting.
 `libs/shared/interfaces`) runs before the single-source detector. It cuts the
 paste into blocks (a line that names a whole source, or the lines that build one
 up), runs the single-source detector on each block and drops repeats. A MAC
-without a portal of its own belongs to the portal above it. It returns `null` for
+without a portal of its own belongs to the portal above it; when such MACs carry
+their own serial number, device IDs or login, each is read as its own block. It
+returns `null` for
 fewer than two sources, for playlist text, and for one subscription offered in
 several forms (one host, each source type once); those keep the single-source
 view. One paste holds up to 200 sources.

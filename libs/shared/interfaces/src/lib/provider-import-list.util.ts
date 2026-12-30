@@ -56,6 +56,7 @@ interface Line {
     password: boolean;
     /** Holds nothing a source is made of. */
     prose: boolean;
+    details: string[];
     /** Only a programme guide address: it carries a login, but is no source. */
     guide: boolean;
     /** Sources named by the links of the line alone (get.php, .m3u). */
@@ -75,8 +76,21 @@ interface Block {
     macFirst: boolean;
     username: boolean;
     password: boolean;
+    /** Device identity fields seen so far, each belonging to one MAC. */
+    details: Set<string>;
+    /** The first device field stood above its MAC. */
+    detailFirst: boolean;
+    /** A login stood below a MAC, so it is that MAC's own. */
+    loginAfterMac: boolean;
 }
 
+const DEVICE_FIELDS = [
+    'serialNumber',
+    'deviceId1',
+    'deviceId2',
+    'signature1',
+    'signature2',
+] as const;
 const EXTM3U_HEADER_PATTERN = /^\s*#EXTM3U/i;
 const GUIDE_PATH = /\/xmltv\.php(?:[?#]|$)/i;
 const CREDENTIAL = /^[A-Za-z0-9._@-]{3,64}$/;
@@ -178,7 +192,11 @@ export function detectProviderImportList(
             // Under a portal that already had its MACs, the next portal does
             // not belong to the MACs above it.
             const continues = block.macFirst && server !== null && !macFirst;
-            if (startsNewBlock(block, line) || (continues && line.server)) {
+            if (
+                startsNewBlock(block, line) ||
+                (continues && line.server) ||
+                ((block.server || server) && startsNextMac(block, line))
+            ) {
                 flush();
             }
             append(block, line);
@@ -230,6 +248,7 @@ function readLine(raw: string, index: number): Line {
         macs,
         username: Boolean(labeled.username),
         password: Boolean(labeled.password),
+        details: DEVICE_FIELDS.filter((field) => labeled[field]),
         prose:
             urls.length === 0 &&
             macs === 0 &&
@@ -253,6 +272,9 @@ function emptyBlock(): Block {
         macFirst: false,
         username: false,
         password: false,
+        details: new Set(),
+        detailFirst: false,
+        loginAfterMac: false,
     };
 }
 
@@ -260,8 +282,13 @@ function append(block: Block, line: Line): void {
     block.lines.push(line);
     block.paused = false;
     if (line.macs > 0 && !block.server && !line.server) block.macFirst = true;
+    if (line.details.length > 0 && block.macs + line.macs === 0) {
+        block.detailFirst = true;
+    }
     block.server ||= line.server;
     block.macs += line.macs;
+    for (const field of line.details) block.details.add(field);
+    if (block.macs > 0 && line.username) block.loginAfterMac = true;
     block.username ||= line.username;
     block.password ||= line.password;
 }
@@ -288,6 +315,19 @@ function startsNewBlock(block: Block, line: Line): boolean {
     }
     if (!isComplete(block)) return false;
     return line.server || (block.macFirst && line.macs > 0);
+}
+
+/**
+ * Several MACs under one portal, each with a serial number, device IDs or a
+ * login of its own. Read as one block, nobody could tell whose they are.
+ */
+function startsNextMac(block: Block, line: Line): boolean {
+    if (block.macs === 0) return false;
+    if (line.macs > 0) return block.details.size > 0 || block.loginAfterMac;
+    return (
+        block.detailFirst &&
+        line.details.some((field) => block.details.has(field))
+    );
 }
 
 /** Sources a text names completely: nothing left for the user to fill in. */

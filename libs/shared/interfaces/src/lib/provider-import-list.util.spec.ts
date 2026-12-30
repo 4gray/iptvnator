@@ -103,6 +103,66 @@ http://old.example.org/tv.m3u8`);
         );
     });
 
+    it.each([
+        [
+            'below the MAC',
+            (n: string) => [`MAC: ${MAC(n)}`, `SN: AB12CD34EF5${n}`],
+        ],
+        [
+            'above the MAC',
+            (n: string) => [`SN: AB12CD34EF5${n}`, `MAC: ${MAC(n)}`],
+        ],
+        ['on its line', (n: string) => [`${MAC(n)} SN: AB12CD34EF5${n}`]],
+    ])(
+        'keeps the serial number of every MAC under one portal: %s',
+        (_case, record) => {
+            const list = detectProviderImportList(
+                [
+                    'Portal: http://portal.example.org/c/',
+                    ...['01', '02', '03'].flatMap(record),
+                ].join('\n')
+            );
+            expect(
+                list?.entries.map(({ candidate }) => [
+                    candidate.portalUrl,
+                    candidate.macAddress,
+                    candidate.serialNumber,
+                ])
+            ).toEqual(
+                ['01', '02', '03'].map((n) => [
+                    'http://portal.example.org/c/',
+                    MAC(n),
+                    `AB12CD34EF5${n}`,
+                ])
+            );
+        }
+    );
+
+    it('keeps the login of every MAC under one portal', () => {
+        const list = detectProviderImportList(
+            [
+                'Portal: http://portal.example.org/c/',
+                `MAC: ${MAC('01')}`,
+                'Username: anna',
+                'Password: k3p1ane',
+                `MAC: ${MAC('02')}`,
+                'Username: boris',
+                'Password: w8zzq0',
+            ].join('\n')
+        );
+        expect(
+            list?.entries.map(({ candidate }) => [
+                candidate.macAddress,
+                candidate.username,
+                candidate.password,
+            ])
+        ).toEqual([
+            [MAC('01'), 'anna', 'k3p1ane'],
+            [MAC('02'), 'boris', 'w8zzq0'],
+        ]);
+        expect(list?.skipped).toEqual([]);
+    });
+
     it('names portals of one server by the end of the MAC only', () => {
         const list = detectProviderImportList(
             [
