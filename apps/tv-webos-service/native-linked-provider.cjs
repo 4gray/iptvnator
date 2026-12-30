@@ -1,7 +1,7 @@
 'use strict';
 // Only metadata of an explicitly selected, linked, server-assisted Xtream
 // source. This is not a generic provider registration or media relay.
-var pairingBackend=require('./native-pairing.cjs').pairingBackend;
+var library = require('./native-library.cjs');
 var nativeHttp=require('./native-library-http.cjs');
 var url=require('url');
 var DEFAULT_UA='VLC/3.0.18 LibVLC/3.0.18';
@@ -10,16 +10,17 @@ function reject(){throw new Error('Unsupported linked provider metadata request.
 function safe(value,max){
     return typeof value==='string'&&value.length>0&&value.length<=max&&!/[\x00-\x1f\x7f]/.test(value);
 }
-function decodeLinkedProvider(input){
+function decodeLinkedProvider(input, address){
     if(!input||typeof input!=='object'||Object.keys(input).some(function(k){
         return ['backend','instanceId','token','deviceKey','sourceId','sourceEtag','mode','action','mediaId','limit'].indexOf(k)<0;
     })) reject();
-    var target=pairingBackend(input.backend),access=input.deviceKey!==undefined;
-    if(access&&(target.protocol!=='https:'||typeof input.deviceKey!=='string'||!(/^[A-Za-z0-9_-]{43}$/).test(input.deviceKey)))reject();
-    if(input.mode!=='server'||!safe(input.instanceId,256)||!safe(input.token,access?16384:512)||
-        !/^[\x21-\x7e]+$/.test(input.token)||!safe(input.sourceId,512)||
-        /[\/\\%]/.test(input.sourceId)||input.sourceId==='.'||input.sourceId==='..'||
+    var target=library.libraryBackend(input.backend,address),access=input.deviceKey!==undefined;
+    var token=input.token===undefined?'':input.token;
+    if(access&&(!token||target.protocol!=='https:'||typeof input.deviceKey!=='string'||!(/^[A-Za-z0-9_-]{43}$/).test(input.deviceKey)))reject();
+    if(input.mode!=='server'||!safe(input.instanceId,256)||(token!==''&&(!safe(token,access?16384:512)||!(/^[\x21-\x7e]+$/).test(token)))||!safe(input.sourceId,512)||
         typeof input.sourceEtag!=='string'||!/^"[\x21\x23-\x7e]{1,510}"$/.test(input.sourceEtag)) reject();
+    var encodedId=encodeURIComponent(input.sourceId);
+    library.segment(encodedId);
     var action=input.action;
     var noMedia=['account-default','get_account_info','get_profile','get_live_categories','get_vod_categories','get_series_categories'].indexOf(action)>=0;
     var detail=['get_vod_info','get_series_info','get_short_epg'].indexOf(action)>=0;
@@ -27,8 +28,8 @@ function decodeLinkedProvider(input){
     if(noMedia&&(input.mediaId!==undefined||input.limit!==undefined))reject();
     if(detail&&(typeof input.mediaId!=='string'||!/^\d{1,15}$/.test(input.mediaId)||Number(input.mediaId)<=0))reject();
     if(action==='get_short_epg'?input.limit!==12:input.limit!==undefined)reject();
-    return {target:target,instanceId:input.instanceId,token:input.token,deviceKey:input.deviceKey,sourceId:input.sourceId,
-        etag:input.sourceEtag,action:action,mediaId:input.mediaId};
+    return {target:target,instanceId:input.instanceId,token:token,deviceKey:input.deviceKey,sourceId:input.sourceId,
+        sourcePath:'/v1/playlists/'+encodedId,etag:input.sourceEtag,action:action,mediaId:input.mediaId};
 }
 function selectedAccount(doc,op){
     if(!doc||doc._id!==op.sourceId||!safe(doc.serverUrl,2048)||
@@ -56,19 +57,23 @@ function metadataPath(op,account,targetId){
     if(op.action==='get_short_epg'){values.stream_id=op.mediaId;values.limit='12';}
     return '/xtream?'+Object.keys(values).map(function(key){return encodeURIComponent(key)+'='+encodeURIComponent(values[key]);}).join('&');
 }
-function registerLinkedProvider(service,appId,store,transport){
+function registerLinkedProvider(service,appId,store,transport,lookup){
     var send=transport||nativeHttp;
     service.register('linkedProviderMeta',function(message){
         if(!appId||message.sender!==appId){
             message.respond({returnValue:false,errorText:'Native provider caller is not the owning app.'});return;
         }
+        library.resolveLibraryHost(message, lookup, dispatch);
+    },function(message){if(message.cancelLibrary)message.cancelLibrary();});
+    function dispatch(message, address) {
         var op;
-        try{op=decodeLinkedProvider(message.payload||{});}catch(_){
+        try{op=decodeLinkedProvider(message.payload||{},address);}catch(_){
             message.respond({returnValue:false,errorText:'Unsupported linked provider metadata request.'});return;
         }
         var finished=false, deadline=Date.now()+35000, serverFenced=false;
-        var sourcePath='/v1/playlists/'+encodeURIComponent(op.sourceId);
-        var auth={Accept:'application/json',Authorization:'Bearer '+op.token,'X-IPTVnator-Instance-Id':op.instanceId};
+        var sourcePath=op.sourcePath;
+        var auth={Accept:'application/json','X-IPTVnator-Instance-Id':op.instanceId};
+        if(op.token)auth.Authorization='Bearer '+op.token;
         if(op.deviceKey)auth['X-IPTVnator-Device-Key']=op.deviceKey;
         function answer(error,result){
             if(finished)return;finished=true;
@@ -83,7 +88,8 @@ function registerLinkedProvider(service,appId,store,transport){
         function request(path,method,headers,body,max,callback){
             var remaining=deadline-Date.now();
             if(remaining<=0)return answer(new Error('Native provider request timed out.'));
-            try{message.cancelLinkedProvider=send(op.target,path,method,headers,body,max,remaining,function(error,result){
+            if (op.target.host) headers.Host = op.target.host;
+            try{message.cancelLibrary=send(op.target,path,method,headers,body,max,remaining,function(error,result){
                 if(error)return answer(error);
                 if(result.status<200||result.status>=300)return answer(null,result);
                 try{callback(result);}catch(_){answer(new Error('Linked provider account changed or metadata is invalid.'));}
@@ -95,6 +101,7 @@ function registerLinkedProvider(service,appId,store,transport){
             request('/v1/instance','GET',identityHeaders,null,65536,function(result){
                 var instance=parse(result);
                 if(!validInstance(instance,op))return answer(new Error('Linked provider instance or capability changed.'));
+                if(instance.auth==='token'&&!op.token)return answer(new Error('Linked provider server requires authentication.'));
                 next(instance);
             });
         }
@@ -110,8 +117,9 @@ function registerLinkedProvider(service,appId,store,transport){
                 // and after the provider request. No provider credential leaves the client.
                 var values='?action='+encodeURIComponent(op.action);
                 if(op.mediaId!==undefined)values+='&mediaId='+encodeURIComponent(op.mediaId);
-                var headers={Accept:'application/json',Authorization:auth.Authorization,
+                var headers={Accept:'application/json',
                     'X-IPTVnator-Instance-Id':op.instanceId,'If-Match':op.etag};
+                if(op.token)headers.Authorization=auth.Authorization;
                 if(op.deviceKey)headers['X-IPTVnator-Device-Key']=op.deviceKey;
                 request(sourcePath+'/provider-meta'+values,'GET',headers,null,16*1024*1024,function(metadata){
                     serverFenced=true;answer(null,metadata);
@@ -122,8 +130,9 @@ function registerLinkedProvider(service,appId,store,transport){
                 // Only this verified stored source URL enters the server's provider
                 // registry, whose existing destination policy remains authoritative.
                 var body=JSON.stringify({url:account.url});
-                var headers={Accept:'application/json',Authorization:auth.Authorization,
+                var headers={Accept:'application/json',
                     'X-IPTVnator-Instance-Id':op.instanceId,'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)};
+                if(op.token)headers.Authorization=auth.Authorization;
                 if(op.deviceKey)headers['X-IPTVnator-Device-Key']=op.deviceKey;
                 request('/provider-targets','POST',headers,body,65536,function(registered){
                     var targetId=parse(registered).targetId;
@@ -140,6 +149,6 @@ function registerLinkedProvider(service,appId,store,transport){
                 });
             });
         });
-    },function(message){if(message.cancelLinkedProvider)message.cancelLinkedProvider();});
+    }
 }
 module.exports={decodeLinkedProvider:decodeLinkedProvider,registerLinkedProvider:registerLinkedProvider};

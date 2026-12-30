@@ -1,7 +1,8 @@
 /** Database worker operations: Playlists and app state, including the tracked delete and restore operations. */
-import { Database } from './database.worker-connection';
+import { Database, getWorkerSqlite } from './database.worker-connection';
 import { migrateAppPlaylists } from '../database/operations/playlist-migration.operations';
 // After `database.worker-connection`, which makes better-sqlite3 resolvable.
+import { readMatchingStandaloneCategorySelection } from '../database/operations/standalone-category-selection';
 import { queryStandaloneSources } from '../database/operations/standalone-sources.operations';
 import type {
     XtreamBackupFavoriteItem,
@@ -28,6 +29,7 @@ import {
     upsertAppPlaylists,
 } from '../database/operations/playlist.operations';
 import { upsertAppPlaylistWrite } from '../database/operations/playlist-text-write.operations';
+import { getM3uFavoritesDocument } from '../database/operations/m3u-favorites-document.operations';
 import { setPlaylistServerTimezone } from '../database/operations/playlist-server-timezone.operations';
 import { getAppPlaylistSplit } from '../database/operations/playlist-split-read.operations';
 import { checkXtreamCatalogConnection } from '../database/operations/xtream-catalog-state';
@@ -98,6 +100,18 @@ export const PLAYLIST_OPERATIONS: WorkerOperationTable = {
     DB_GET_APP_PLAYLISTS: ({ db }) => getAppPlaylists(db),
     DB_GET_STANDALONE_SOURCES: ({ message }) =>
         queryStandaloneSources(Database, message.payload),
+    DB_READ_STANDALONE_CATEGORY_SELECTION: ({ message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            type: 'live' | 'movies' | 'series';
+        };
+        return readMatchingStandaloneCategorySelection(
+            Database,
+            getWorkerSqlite(),
+            payload.playlistId,
+            payload.type
+        );
+    },
     DB_GET_APP_PLAYLIST_METAS: ({ db }) => getAppPlaylistMetas(db),
     DB_GET_APP_PLAYLIST: ({ db, message, performanceCapture }) => {
         const payload = message.payload as {
@@ -130,6 +144,10 @@ export const PLAYLIST_OPERATIONS: WorkerOperationTable = {
     DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS: ({ db, message }) => {
         const payload = message.payload as { playlistId: string };
         return getAppPlaylistFavoriteChannels(db, payload.playlistId);
+    },
+    DB_GET_M3U_FAVORITES_DOCUMENT: ({ db, message }) => {
+        const payload = message.payload as { playlistId: string };
+        return getM3uFavoritesDocument(db, payload.playlistId);
     },
     DB_GET_PLAYLIST: ({ db, message }) => {
         const payload = message.payload as { playlistId: string };

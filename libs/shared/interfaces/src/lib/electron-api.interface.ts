@@ -65,7 +65,10 @@ import {
     GlobalSearchResult,
     GlobalSearchResultSource,
 } from './global-search-result.interface';
-import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
+import {
+    M3uFavoriteChannel,
+    M3uFavoritesDocument,
+} from './m3u-favorite-channel.interface';
 import {
     RecordingProgramSnapshot,
     RecordingSourceType,
@@ -83,6 +86,7 @@ import {
     PlaylistRefreshEvent,
     PlaylistRefreshPayload,
 } from './playlist-refresh.interface';
+import type { PlaylistRefreshTextResult } from './playlist-refresh-text';
 import { Playlist } from './playlist.interface';
 import {
     PlayerContentInfo,
@@ -568,6 +572,7 @@ interface ElectronBridgeCategoryRow {
     playlist_id: string;
     type: 'movies' | 'live' | 'series';
     xtream_id: number;
+    /** Exact provider ID. Missing or null may be recovered. An empty string marks a conflict requiring a full refresh. */
     rawCategoryId?: string | null;
     hidden: boolean;
     /** Parental lock index, stamped from the renderer's lock store. */
@@ -1178,9 +1183,17 @@ export interface ElectronBridgeApi {
         url: string,
         headers?: StreamProbeHeaders
     ) => Promise<ElectronBridgeStreamSniffResult>;
+    /**
+     * Temporary performance switch; remove within two releases of
+     * introduction. While set, `refreshPlaylist` answers with text when the
+     * payload has `textResult`; callers use `PlaylistRefreshService`.
+     */
+    textPlaylistRefreshEnabled?: boolean;
     refreshPlaylist: (
         payload: PlaylistRefreshPayload
-    ) => Promise<Playlist | PlaylistRefreshCancelledResult>;
+    ) => Promise<
+        Playlist | PlaylistRefreshTextResult | PlaylistRefreshCancelledResult
+    >;
     cancelPlaylistRefresh: (
         operationId: string
     ) => Promise<ElectronBridgeResult>;
@@ -1262,6 +1275,9 @@ export interface ElectronBridgeApi {
     dbGetAppPlaylistFavoriteChannels: (
         playlistId: string
     ) => Promise<M3uFavoriteChannel[]>;
+    dbGetM3uFavoritesDocument: (
+        playlistId: string
+    ) => Promise<M3uFavoritesDocument | null>;
     dbUpdatePlaylist: (
         playlistId: string,
         updates: Partial<Playlist> | ElectronBridgePlaylistInput,
@@ -1321,6 +1337,12 @@ export interface ElectronBridgeApi {
         playlistId: string,
         type: string
     ) => Promise<ElectronBridgeCategoryRow[]>;
+    dbRecoverXtreamCategoryIds: (
+        playlistId: string,
+        categories: XtreamCategory[],
+        type: 'live' | 'movies' | 'series',
+        instanceId: string
+    ) => Promise<void>;
     dbReadStandaloneCategorySelection: (
         playlistId: string,
         type: 'live' | 'movies' | 'series',
@@ -1394,7 +1416,8 @@ export interface ElectronBridgeApi {
     dbGetGlobalRecentlyAdded: (
         kind: ElectronBridgeGlobalRecentlyAddedKind,
         limit?: number,
-        playlistType?: ElectronBridgePlaylistType
+        playlistType?: ElectronBridgePlaylistType,
+        categoryPolicy?: CategorySearchPolicy
     ) => Promise<ElectronBridgeGlobalRecentlyAddedItem[]>;
     dbGetRecentlyViewed: () => Promise<ElectronBridgeGlobalRecentItem[]>;
     dbClearRecentlyViewed: () => Promise<ElectronBridgeResult>;

@@ -148,6 +148,8 @@
         <app-player-timeline
             [timeline]="timeline"
             [label]="timelineLabel"
+            [scene]="isCompact() ? null : scenes.caption()"
+            [sceneCount]="scenes.scenes().length"
             [seekable]="capabilities().seek"
             [canSeek]="state().canSeek"
             [isLive]="state().isLive"
@@ -262,6 +264,9 @@
                             </div>
                         }
                     </div>
+                }
+                @if (scenes.listAvailable() && !isCompact()) {
+                    <app-player-scene-steps [scenes]="scenes" />
                 }
             </div>
 
@@ -387,7 +392,9 @@
                             type="button"
                             class="player-controls__button"
                             data-test-id="player-controls-next-episode"
-                            [disabled]="vm.isLoading() || !state().canNextEpisode"
+                            [disabled]="
+                                vm.isLoading() || !state().canNextEpisode
+                            "
                             (click)="requestNextEpisode()"
                             [attr.aria-label]="
                                 'EMBEDDED_MPV.PLAYER.NEXT_EPISODE' | translate
@@ -448,6 +455,14 @@
                             {{ 'TWO_STREAMS.FOCUS_LAYOUT' | translate }}
                         </button>
                     </mat-menu>
+                }
+
+                @if (
+                    scenes.listAvailable() &&
+                    !isCompact() &&
+                    !(settings.isOpen() && layout.roomy())
+                ) {
+                    <app-player-scene-list [scenes]="scenes" />
                 }
 
                 @if (settings.available()) {
@@ -522,6 +537,34 @@
                                 ? 'stop_circle'
                                 : 'fiber_manual_record'
                         }}</mat-icon>
+                    </button>
+                }
+
+                @if (
+                    miniPlayer &&
+                    miniPlayer.miniPlayerEnabled() &&
+                    !isFullscreen() &&
+                    !(settings.isOpen() && layout.roomy())
+                ) {
+                    <button
+                        mat-icon-button
+                        type="button"
+                        class="player-controls__button"
+                        data-test-id="player-minimize"
+                        aria-keyshortcuts="I"
+                        [disabled]="
+                            !vm.isPlaying() ||
+                            state().stalled ||
+                            vm.isRecording() ||
+                            state().pictureInPictureActive ||
+                            !miniPlayer.canMinimize()
+                        "
+                        (click)="miniPlayer.minimize()"
+                        [attr.aria-label]="'MINI_PLAYER.MINIMIZE' | translate"
+                        [matTooltip]="'MINI_PLAYER.MINIMIZE' | translate"
+                        matTooltipPosition="above"
+                    >
+                        <mat-icon>close_fullscreen</mat-icon>
                     </button>
                 }
 
@@ -646,7 +689,7 @@
         [controller]="controller()"
         [segments]="skipSegments()"
         [showControls]="showControls()"
-        [settingsOpen]="settings.isOpen()"
+        [settingsOpen]="menus.cornerPanelOpen()"
         [compact]="isCompact()"
         [raised]="controlsAreVisible()"
     />

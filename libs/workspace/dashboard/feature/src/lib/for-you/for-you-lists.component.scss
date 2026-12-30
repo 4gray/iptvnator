@@ -1,0 +1,160 @@
+@use '../../../../../../ui/styles/focus-ring' as focus-ring;
+
+:host {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-3);
+    min-width: 0;
+}
+
+.lists__switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-1-5);
+}
+
+.lists__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    max-width: 100%;
+    border: 0;
+    border-radius: var(--app-radius-full);
+    padding: var(--app-space-1-5) var(--app-space-3);
+    font: inherit;
+    font-size: var(--app-text-sm);
+    font-weight: 500;
+    color: var(--app-body-color);
+    background: var(--app-widget-header-bg);
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    &:hover {
+        background: var(--app-card-hover-bg);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+
+    &.is-active {
+        background: var(--app-selection-surface);
+        color: var(--app-selection-text-color);
+    }
+
+    mat-icon {
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
+    }
+}
+
+.lists__chip--add {
+    color: var(--app-muted-color);
+}
+
+.lists__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-1);
+    margin: calc(var(--app-space-1) - var(--app-space-2))
+        calc(var(--app-space-2) - var(--app-space-4));
+}
+
+.lists__name {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--app-space-2);
+
+    app-field {
+        flex: 1;
+        min-width: 0;
+    }
+}
+
+.lists__hint {
+    margin: 0;
+    font-size: var(--app-text-xs);
+    color: var(--app-muted-color);
+}
+
+.lists__results {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-1);
+}
+
+.lists__result {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2-5);
+    width: 100%;
+    border: 0;
+    border-radius: var(--app-radius-md);
+    padding: var(--app-space-1);
+    font: inherit;
+    text-align: start;
+    color: var(--app-body-color);
+    background: transparent;
+    cursor: pointer;
+
+    &:hover {
+        background: var(--app-card-hover-bg);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+
+    > mat-icon {
+        flex-shrink: 0;
+        color: var(--app-muted-color);
+    }
+}
+
+.lists__thumb {
+    flex-shrink: 0;
+    width: 32px;
+    height: 48px;
+    border-radius: var(--app-radius-sm);
+    object-fit: cover;
+    background: var(--app-selection-surface);
+}
+
+.lists__thumb--icon {
+    display: grid;
+    place-items: center;
+    color: var(--app-muted-color);
+
+    mat-icon {
+        font-size: 18px;
+        width: 18px;
+        height: 18px;
+    }
+}
+
+.lists__result-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.lists__result-name {
+    font-size: var(--app-text-sm);
+    font-weight: 600;
+    color: var(--app-heading-color);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lists__result-note {
+    font-size: var(--app-text-xs);
+    color: var(--app-muted-color);
+}

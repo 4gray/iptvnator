@@ -1,8 +1,10 @@
 import {
     computed,
     effect,
+    resource,
     inject,
     Signal,
+    signal,
     untracked,
     ChangeDetectorRef,
     DestroyRef,
@@ -16,11 +18,10 @@ import {
     CollectionLoadRequest,
     CollectionMode,
     UnifiedCollectionDataService,
+    UnifiedFavoritesDataService,
 } from '@iptvnator/portal/shared/data-access';
-import {
-    CollectionScope,
-    UnifiedCollectionItem,
-} from '@iptvnator/portal/shared/util';
+import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
+import type { CollectionScopeState } from './unified-collection-scope';
 
 /**
  * Re-load the collection whenever what it should contain changes: its mode,
@@ -104,30 +105,142 @@ export function setupCollectionLoad(options: {
 const EMPTY_ITEMS: UnifiedCollectionItem[] = [];
 
 export function createCollectionRequests(options: {
-    scope: Signal<CollectionScope>;
+    scopeState: CollectionScopeState;
     playlistId: Signal<string | undefined>;
     portalType: Signal<string | undefined>;
-    loaded: Signal<CollectionLoadRequest | null>;
-    items: Signal<UnifiedCollectionItem[]>;
+    mode: Signal<CollectionMode>;
+    search: Signal<string>;
 }) {
+    const data = inject(UnifiedCollectionDataService);
     const requested = computed<CollectionLoadRequest>(() => ({
-        scope: options.scope(),
+        scope: options.scopeState.effective(),
         playlistId: options.playlistId(),
         portalType: options.portalType(),
     }));
     // Clear and drag reorder still target the visible rows while a new scope loads.
-    const mutation = computed(() => options.loaded() ?? requested());
+    const mutation = computed(() => data.loadedRequest() ?? requested());
     const scopedItems = computed(() => {
-        const loaded = options.loaded();
+        const loaded = data.loadedRequest();
         const { scope, playlistId, portalType } = requested();
         return loaded?.scope === scope &&
             (scope === 'all' ||
                 (loaded.playlistId === playlistId &&
                     loaded.portalType === portalType))
-            ? options.items()
+            ? data.allItems()
             : EMPTY_ITEMS;
     });
-    return { requested, mutation, scopedItems };
+    const emptyPlaylist = computed(
+        () =>
+            options.scopeState.effective() === 'playlist' &&
+            !options.search() &&
+            !data.allItems().length
+    );
+    const inventoryReady = inject(Store).selectSignal(
+        selectPlaylistsLoadingFlag
+    );
+    // Only probe rows loaded with a complete inventory. The flag itself
+    // changes before the post-hydration reload replaces the first rows.
+    const ready = signal(false);
+    const hint = createOtherFavoritesHint(
+        options.mode,
+        requested,
+        emptyPlaylist,
+        ready
+    );
+    const otherFavorites = computed(() => hint.hasValue() && !!hint.value());
+    let prefetched:
+        | { request: CollectionLoadRequest; items: UnifiedCollectionItem[] }
+        | undefined;
+    const load: typeof data.load = (params, options) => {
+        ready.set(inventoryReady());
+        const saved = prefetched;
+        prefetched = undefined;
+        if (
+            saved &&
+            params.mode === 'favorites' &&
+            params.scope === 'all' &&
+            params.playlistId === saved.request.playlistId &&
+            data.loadedRequest() === saved.request
+        ) {
+            return data.load(params, {
+                ...options,
+                prefetchedFavorites: saved.items,
+            });
+        }
+        return data.load(params, options);
+    };
+    const { pendingDefault, select } = options.scopeState;
+    const loading = computed(
+        () => data.isLoading() || (pendingDefault() && hint.isLoading())
+    );
+
+    // Resolve once, before the empty screen appears. Later removals and
+    // sync updates only refresh the shortcut on the selected source.
+    effect(() => {
+        if (!pendingDefault() || data.isLoading() || !ready()) return;
+        const loaded = data.loadedRequest();
+        if (
+            !loaded ||
+            loaded.playlistId !== options.playlistId() ||
+            hint.isLoading()
+        )
+            return;
+        pendingDefault.set(false);
+        const items = hint.hasValue() ? hint.value() : null;
+        if (items) {
+            prefetched = { request: loaded, items };
+            select('all');
+        }
+    });
+    return {
+        requested,
+        load,
+        mutation,
+        scopedItems,
+        emptyPlaylist,
+        otherFavorites,
+        loading,
+    };
+}
+
+/** Check the actual All sources result without replacing the visible collection. */
+function createOtherFavoritesHint(
+    mode: Signal<CollectionMode>,
+    request: Signal<CollectionLoadRequest>,
+    emptyPlaylist: Signal<boolean>,
+    ready: Signal<boolean>
+) {
+    const data = inject(UnifiedCollectionDataService);
+    const favorites = inject(UnifiedFavoritesDataService);
+    const sources = inject(Store).selectSignal(selectAllPlaylistsMeta);
+    return resource({
+        params: () => {
+            const { playlistId } = request();
+            const loaded = data.loadedRequest();
+            if (
+                mode() !== 'favorites' ||
+                !ready() ||
+                !emptyPlaylist() ||
+                !playlistId ||
+                loaded?.scope !== 'playlist' ||
+                loaded.playlistId !== playlistId ||
+                data.isLoading() ||
+                !sources().some(
+                    (source) => source._id && source._id !== playlistId
+                )
+            ) {
+                return undefined;
+            }
+            // A new load or profile invalidates any pending result.
+            return loaded;
+        },
+        loader: async ({ params }) => {
+            const items = await favorites.getFavorites('all');
+            return items.some((item) => item.playlistId !== params.playlistId)
+                ? items
+                : null;
+        },
+    });
 }
 
 export function setupCollectionProfileSwitch(options: {

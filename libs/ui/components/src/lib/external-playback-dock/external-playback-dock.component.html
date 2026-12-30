@@ -1,6 +1,5 @@
 <section
     class="external-playback-dock"
-    [class.external-playback-dock--compact]="compact()"
     [class.external-playback-dock--error]="session().status === 'error'"
     [attr.aria-busy]="session().status === 'launching' ? 'true' : null"
 >
@@ -39,11 +38,6 @@
             <span class="external-playback-dock__chip">{{
                 playerLabel()
             }}</span>
-            <span
-                class="external-playback-dock__status-separator"
-                aria-hidden="true"
-                >·</span
-            >
             @if (showSpinner()) {
                 <mat-spinner
                     aria-hidden="true"
@@ -68,57 +62,36 @@
         </div>
     </div>
 
-    <div class="external-playback-dock__actions">
-        @if (showCloseAction()) {
-            <button
-                type="button"
-                mat-button
-                class="external-playback-dock__button"
-                [attr.aria-label]="
-                    'WORKSPACE.SHELL.EXTERNAL_PLAYBACK_CLOSE' | translate
-                "
-                (click)="onCloseClick()"
-            >
-                <mat-icon aria-hidden="true">stop_circle</mat-icon>
-                @if (!compact()) {
-                    <span>{{
-                        'WORKSPACE.SHELL.EXTERNAL_PLAYBACK_CLOSE' | translate
-                    }}</span>
-                }
-            </button>
-        }
-        @if (showDismissAction()) {
-            @if (compact()) {
-                <button
-                    type="button"
-                    mat-icon-button
-                    class="external-playback-dock__button external-playback-dock__dismiss"
-                    [attr.aria-label]="
-                        'WORKSPACE.SHELL.EXTERNAL_PLAYBACK_DISMISS' | translate
-                    "
-                    (click)="onDismissClick()"
-                >
-                    <mat-icon aria-hidden="true">close</mat-icon>
-                </button>
-            } @else {
-                <button
-                    type="button"
-                    mat-button
-                    class="external-playback-dock__button external-playback-dock__dismiss"
-                    [attr.aria-label]="
-                        'WORKSPACE.SHELL.EXTERNAL_PLAYBACK_DISMISS' | translate
-                    "
-                    (click)="onDismissClick()"
-                >
-                    <mat-icon aria-hidden="true">close</mat-icon>
-                    @if (!compact()) {
-                        <span>{{
-                            'WORKSPACE.SHELL.EXTERNAL_PLAYBACK_DISMISS'
-                                | translate
-                        }}</span>
-                    }
-                </button>
-            }
-        }
-    </div>
+    @if (showCloseAction()) {
+        <button
+            type="button"
+            mat-flat-button
+            class="external-playback-dock__button external-playback-dock__close"
+            [attr.aria-label]="
+                'WORKSPACE.SHELL.EXTERNAL_PLAYBACK_CLOSE' | translate
+            "
+            (click)="onCloseClick()"
+        >
+            <mat-icon aria-hidden="true">stop_circle</mat-icon>
+            <span>{{
+                'WORKSPACE.SHELL.EXTERNAL_PLAYBACK_CLOSE' | translate
+            }}</span>
+        </button>
+    }
+    @if (showDismissAction()) {
+        <button
+            type="button"
+            mat-button
+            class="external-playback-dock__button external-playback-dock__dismiss"
+            [attr.aria-label]="
+                'WORKSPACE.SHELL.EXTERNAL_PLAYBACK_DISMISS' | translate
+            "
+            (click)="onDismissClick()"
+        >
+            <mat-icon aria-hidden="true">close</mat-icon>
+            <span>{{
+                'WORKSPACE.SHELL.EXTERNAL_PLAYBACK_DISMISS' | translate
+            }}</span>
+        </button>
+    }
 </section>

@@ -14,11 +14,15 @@ const SECONDS_PER_DAY = 86_400;
  * What a source's account facts say about its subscription lifetime.
  * `reportedExpired` covers portals that answer with an expired account
  * status without a usable timestamp; `expiresAtSeconds` is unix seconds
- * when the portal reports one.
+ * when the portal reports one. `pastDateIsStale` marks Xtream accounts: a
+ * portal that still accepts the login outranks its own past `exp_date`, so
+ * only its reported status expires the source. Stalker timestamps stay
+ * authoritative.
  */
 export interface SourceExpiryFacts {
     expiresAtSeconds: number | null;
     reportedExpired: boolean;
+    pastDateIsStale?: boolean;
 }
 
 export type SourceExpiryBadge =
@@ -48,7 +52,7 @@ export function resolveSourceExpiryBadge(
 
     const secondsLeft = expiresAt - nowMs / 1000;
     if (secondsLeft <= 0) {
-        return { kind: 'expired' };
+        return facts.pastDateIsStale ? null : { kind: 'expired' };
     }
 
     const daysLeft = Math.ceil(secondsLeft / SECONDS_PER_DAY);

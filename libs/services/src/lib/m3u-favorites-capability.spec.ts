@@ -1,3 +1,4 @@
+import { TestBed } from '@angular/core/testing';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
 const host = window as unknown as { electron?: Record<string, unknown> };
 const original = host.electron;
@@ -5,7 +6,7 @@ afterEach(() => {
     host.electron = original;
 });
 it('requires SQLite, an explicit enabled flag, and the compact method', () => {
-    const service = new RuntimeCapabilitiesService();
+    const service = TestBed.inject(RuntimeCapabilitiesService);
     host.electron = {
         dbMutateM3uFavorites: jest.fn(),
         compactM3uFavoritesEnabled: true,

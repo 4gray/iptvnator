@@ -187,6 +187,25 @@ export function countContentWrites(db: AppDatabase): () => ContentWrites {
     };
 }
 
+/** Counts only real raw-category proof transitions, not no-op UPDATEs. */
+export function countRawCategoryProofTransitions(db: AppDatabase) {
+    db.run(sql`CREATE TEMP TABLE raw_category_proof_writes (
+        item INTEGER NOT NULL, old_raw TEXT, new_raw TEXT
+    )`);
+    db.run(sql`CREATE TEMP TRIGGER count_raw_category_proof_update
+        AFTER UPDATE OF raw_category_id ON main.content
+        WHEN old.raw_category_id IS NOT new.raw_category_id BEGIN
+            INSERT INTO raw_category_proof_writes
+            VALUES (new.xtream_id, old.raw_category_id, new.raw_category_id);
+        END`);
+    return () =>
+        db.all<{ item: number; from: string | null; to: string | null }>(sql`
+            SELECT item, old_raw AS "from", new_raw AS "to"
+            FROM raw_category_proof_writes
+            ORDER BY item, old_raw IS NULL
+        `);
+}
+
 /** Throws unless the title index holds exactly the titles of the rows. */
 export function assertTitleIndexMatchesRows(db: AppDatabase): void {
     db.run(sql`INSERT INTO content_title_fts(content_title_fts, rank)

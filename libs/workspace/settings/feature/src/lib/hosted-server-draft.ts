@@ -29,6 +29,7 @@ export const SERVER_ERROR_LABELS = {
     startup: 'HOSTED_SERVER.ERROR_startup',
     tls: 'HOSTED_SERVER.ERROR_tls',
     connector: 'HOSTED_SERVER.ERROR_connector',
+    reset: 'HOSTED_SERVER.SETUP_RESET_FAILED',
 } satisfies Record<NonNullable<HostedServerStatus['error']>, string>;
 
 type ServerDraft = {

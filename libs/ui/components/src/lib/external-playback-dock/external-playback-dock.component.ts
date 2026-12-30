@@ -35,7 +35,6 @@ export class ExternalPlaybackDockComponent {
     private readonly settingsStore = inject(SettingsStore);
 
     readonly session = input.required<ExternalPlayerSession>();
-    readonly compact = input(false);
 
     readonly closeClicked = output<void>();
     readonly dismissClicked = output<void>();

@@ -13,9 +13,11 @@ export abstract class NativePlayerTransport {
     protected abstract generation: number;
     protected abstract confirmed: boolean;
     abstract pause(): void;
+    abstract cancelPendingStart(): void;
     protected abstract sourceSession: NativeSourceSession;
     protected abstract opened: number;
     protected abstract playIntent: number;
+    protected abstract activePlayIntent?: number;
     protected abstract failure: (message: string) => void;
     protected abstract changed: () => void;
     abstract readonly video: HTMLVideoElement;
@@ -41,12 +43,14 @@ export abstract class NativePlayerTransport {
     }
 
     protected async applyLiveFormat(variant: LivePlaybackVariant) {
-        const item = this.item,
-            generation = this.generation;
+        const item = this.item;
         if (!item) return;
+        const generation = ++this.generation;
         // Same live item; the next confirmed native playing event records it.
         this.confirmed = false;
-        this.pause();
+        this.cancelPendingStart();
+        this.video.pause();
+        this.formats.switching = true;
         this.sourceSession.clear();
         this.lastPlayback = { sourceId: item.sourceId, url: variant.url };
         this.opened = Date.now();
@@ -54,17 +58,24 @@ export abstract class NativePlayerTransport {
             'player',
             `Trying advertised live format (${variant.format})`
         );
+        const intent = this.playIntent;
+        this.activePlayIntent = intent;
         try {
-            const intent = this.playIntent;
             const loaded = this.sourceSession.load(variant.url, true);
             if (
                 (typeof loaded === 'boolean' ? loaded : await loaded) &&
-                intent === this.playIntent
+                intent === this.playIntent &&
+                intent === this.activePlayIntent
             )
                 await this.requestNativePlay(generation, false);
         } catch {
-            if (generation === this.generation)
+            if (
+                generation === this.generation &&
+                intent === this.activePlayIntent
+            ) {
+                this.cancelPendingStart();
                 this.failure('This live stream format could not be started.');
+            }
         } finally {
             if (generation === this.generation) {
                 this.formats.finish();
@@ -79,13 +90,16 @@ export abstract class NativePlayerTransport {
             this.item?.kind === 'live',
             () => {
                 this.confirmed = false;
-                this.pause();
+                this.cancelPendingStart();
+                this.video.pause();
+                this.activePlayIntent = this.playIntent;
                 const generation = this.generation,
                     intent = this.playIntent;
                 return () => {
                     if (
                         generation === this.generation &&
-                        intent === this.playIntent
+                        intent === this.playIntent &&
+                        intent === this.activePlayIntent
                     )
                         void this.requestNativePlay(generation, false);
                 };
@@ -96,9 +110,13 @@ export abstract class NativePlayerTransport {
     protected async requestNativePlay(generation: number, resuming: boolean) {
         if (!this.item || generation !== this.generation) return;
         const intent = ++this.playIntent;
+        this.activePlayIntent = intent;
+        this.sourceSession.activate();
         this.watchLiveStall(generation, intent);
         const owns = () =>
-            generation === this.generation && intent === this.playIntent;
+            generation === this.generation &&
+            intent === this.playIntent &&
+            intent === this.activePlayIntent;
         const reason = await attemptNativePlay(
             this.video,
             owns,
@@ -117,7 +135,8 @@ export abstract class NativePlayerTransport {
         if (reason === 'NotSupportedError' && owns() && this.retryLiveFormat())
             return;
         if (reason && owns() && !(this.confirmed && !this.video.paused)) {
-            this.cancelStallWatch();
+            this.cancelPendingStart();
+            this.formats.finish();
             tvLog().warn('player', `Playback did not start (${reason})`);
             this.failure(nativeStartupFailure(reason, resuming));
         }
@@ -144,7 +163,9 @@ export abstract class NativePlayerTransport {
         this.cancelStallWatch();
         this.stall.watch(this.video, this.item?.kind === 'live', {
             owns: () =>
-                generation === this.generation && intent === this.playIntent,
+                generation === this.generation &&
+                intent === this.playIntent &&
+                intent === this.activePlayIntent,
             confirmed: () => this.confirmed,
             changed: () => this.changed(),
             startupRetry: this.sourceSession.canRetryTs(
@@ -163,7 +184,7 @@ export abstract class NativePlayerTransport {
                 this.confirmed = false;
                 this.pause();
                 this.failure(
-                    'Live playback stalled. Press Play to retry or select another available format.'
+                    'Live playback stalled. Select Retry playback or another available format.'
                 );
                 this.changed();
             },

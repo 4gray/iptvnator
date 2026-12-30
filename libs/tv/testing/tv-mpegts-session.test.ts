@@ -5,6 +5,7 @@ import {
     mpegTsErrorDiagnostic,
 } from '@iptvnator/tv/data-access/tv-mpegts-session';
 import type mpegts from 'mpegts.js';
+import { NativeSourceSession } from '@iptvnator/tv/data-access/native-source-session';
 
 function fixture(supported = true) {
     const calls: string[] = [];
@@ -114,6 +115,56 @@ test('pause or source replacement retires delayed library load', async () => {
     assert.deepEqual(f.calls, []);
 });
 
+test('a paused attached TS error cannot start a new format until an explicit resume', async () => {
+    const fake = fixture();
+    const engine = new TvMpegTsSession(
+        async () => fake.library,
+        () => true
+    );
+    const globalMediaSource = Object.getOwnPropertyDescriptor(
+        globalThis,
+        'MediaSource'
+    );
+    Object.defineProperty(globalThis, 'MediaSource', {
+        value: class {},
+        configurable: true,
+    });
+    let alternates = 0;
+    const modelVideo = { canPlayType: () => '' } as unknown as HTMLVideoElement;
+    const source = new NativeSourceSession(
+        modelVideo,
+        {
+            nativeError: () => assert.fail('unexpected native error'),
+            ownsPlayback: () => true,
+            retryAlternative: () => {
+                alternates++;
+                return true;
+            },
+            failure: () => assert.fail('unexpected TS failure'),
+            changed: () => undefined,
+        },
+        engine
+    );
+    try {
+        assert.equal(await source.load(ts, true), true);
+        source.cancelPendingAttach();
+        fake.trigger();
+        assert.equal(alternates, 0, 'paused source cannot retry');
+        source.activate();
+        fake.trigger();
+        assert.equal(
+            alternates,
+            1,
+            'explicit resume reauthorizes current source'
+        );
+    } finally {
+        if (globalMediaSource)
+            Object.defineProperty(globalThis, 'MediaSource', globalMediaSource);
+        else Reflect.deleteProperty(globalThis, 'MediaSource');
+        engine.stop();
+    }
+});
+
 test('MPEG-TS error diagnostics expose only allowlisted categories and true HTTP statuses', () => {
     const secret = 'synthetic-credential-marker';
     assert.equal(
@@ -172,4 +223,34 @@ test('active MPEG-TS engine reports one diagnostic and a retired callback report
         'MPEG-TS engine error (NetworkError/HttpStatusCodeInvalid, HTTP 401)',
     ]);
     assert.equal(errors, 2, 'existing error callback semantics unchanged');
+});
+
+test('retired playback ownership suppresses engine errors and diagnostics without destroying paused media', async () => {
+    const f = fixture();
+    const logs: string[] = [];
+    let owner = true;
+    let errors = 0;
+    const session = new TvMpegTsSession(
+        async () => f.library,
+        () => true,
+        (message) => logs.push(message)
+    );
+    assert.equal(
+        await session.start(
+            video,
+            ts,
+            () => errors++,
+            () => owner
+        ),
+        'started'
+    );
+    owner = false;
+    f.trigger('NetworkError', 'HttpStatusCodeInvalid', { code: 401 });
+    assert.deepEqual(logs, []);
+    assert.equal(errors, 0);
+    owner = true;
+    f.trigger('NetworkError', 'HttpStatusCodeInvalid', { code: 403 });
+    assert.equal(errors, 1);
+    assert.equal(logs.length, 1);
+    session.stop();
 });

@@ -126,3 +126,20 @@ export function measureBounds(host: HTMLElement): EmbeddedMpvBounds {
         height: Math.max(1, rect.height),
     };
 }
+
+/**
+ * Bounds of a native view that fills the player under the controls. While
+ * the controls are shown, the strip they cover is left out of the video.
+ */
+export function measureOverlaidBounds(
+    host: HTMLElement,
+    controlsShown: boolean
+): EmbeddedMpvBounds {
+    const controls = controlsShown
+        ? host.parentElement?.querySelector('.embedded-mpv-player__controls')
+        : null;
+    return {
+        ...measureBounds(host),
+        controlsInset: controls?.getBoundingClientRect().height ?? 0,
+    };
+}
