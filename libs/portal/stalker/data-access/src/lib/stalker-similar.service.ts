@@ -12,7 +12,7 @@ import {
     type TmdbRecommendation,
 } from '@iptvnator/shared/interfaces';
 import type { StalkerVodSource } from './models';
-import { resolveStalkerArtwork } from './stalker-artwork.utils';
+import { resolveStalkerArtwork } from '@iptvnator/portal/stalker/client';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
 import { StalkerSessionService } from './stalker-session.service';
 import { searchStalkerCatalogPage } from './stalker-local-search';

@@ -3016,7 +3016,8 @@
         "LOCKED_CATEGORIES_ROW": "Blocchi: {{count}}",
         "UNLOCK_TO_SHOW": "Inserisci il PIN per mostrare",
         "HEADER_LOCK": "Blocca ora (controllo parentale)",
-        "HEADER_UNLOCK": "Inserisci il PIN parentale"
+        "HEADER_UNLOCK": "Inserisci il PIN parentale",
+        "HEADER_UNLOCKED": "Sbloccato"
     },
     "EXTERNAL_PLAYER": {
         "OPENING_IN": "Apertura in {{player}}…",

@@ -3016,7 +3016,8 @@
         "LOCKED_CATEGORIES_ROW": "Заблокировано: {{count}}",
         "UNLOCK_TO_SHOW": "Введите PIN, чтобы показать",
         "HEADER_LOCK": "Заблокировать сейчас (родительский контроль)",
-        "HEADER_UNLOCK": "Введите родительский PIN"
+        "HEADER_UNLOCK": "Введите родительский PIN",
+        "HEADER_UNLOCKED": "Разблокировано"
     },
     "EXTERNAL_PLAYER": {
         "OPENING_IN": "Открытие в {{player}}…",

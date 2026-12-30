@@ -1,5 +1,4 @@
-import type { DataService } from '@iptvnator/services';
-import type { createLogger } from '@iptvnator/portal/shared/util';
+import { vi } from 'vitest';
 import { StalkerAuthApi } from './stalker-auth.api';
 
 /**
@@ -13,33 +12,21 @@ describe('StalkerAuthApi', () => {
         'https://portal.example.com/stalker_portal/server/load.php';
     const macAddress = '00:1A:79:AA:BB:CC';
 
-    let sendIpcEvent: jest.Mock;
+    const sendIpcEvent = vi.fn();
     let api: StalkerAuthApi;
 
-    const logger = {
-        error: jest.fn(),
-        warn: jest.fn(),
-        debug: jest.fn(),
-    } as unknown as ReturnType<typeof createLogger>;
-
     beforeEach(() => {
-        jest.clearAllMocks();
-        Object.defineProperty(globalThis, 'crypto', {
-            configurable: true,
-            value: {
-                subtle: {
-                    digest: jest.fn(
-                        async () => new Uint8Array(20).fill(1).buffer
-                    ),
-                },
+        vi.stubGlobal('crypto', {
+            subtle: {
+                digest: vi.fn(async () => new Uint8Array(20).fill(1).buffer),
             },
         });
+        sendIpcEvent.mockReset();
+        api = new StalkerAuthApi({ sendIpcEvent }, { error: vi.fn() });
+    });
 
-        sendIpcEvent = jest.fn();
-        api = new StalkerAuthApi(
-            { sendIpcEvent } as unknown as DataService,
-            logger
-        );
+    afterEach(() => {
+        vi.unstubAllGlobals();
     });
 
     function callsByAction(action: string) {
@@ -49,10 +36,7 @@ describe('StalkerAuthApi', () => {
     }
 
     it('authenticates a full portal over LAN HTTP without SubtleCrypto', async () => {
-        Object.defineProperty(globalThis, 'crypto', {
-            configurable: true,
-            value: {},
-        });
+        vi.stubGlobal('crypto', {});
         sendIpcEvent
             .mockResolvedValueOnce({ js: { token: 'TOKEN-HTTP', random: 'r1' } })
             .mockResolvedValueOnce({ js: { status: 0 } });
@@ -457,7 +441,7 @@ describe('StalkerAuthApi', () => {
         // getProfile awaits generatePrehash(); an abort landing during that
         // await would otherwise still let the adopting request go out.
         const abandon = new AbortController();
-        const digest = globalThis.crypto.subtle.digest as jest.Mock;
+        const digest = vi.mocked(globalThis.crypto.subtle.digest);
         digest.mockImplementation(async () => {
             abandon.abort();
             return new Uint8Array(20).fill(1).buffer;

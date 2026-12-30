@@ -3016,7 +3016,8 @@
         "LOCKED_CATEGORIES_ROW": "{{count}} vergrendeld",
         "UNLOCK_TO_SHOW": "Voer de pincode in om te tonen",
         "HEADER_LOCK": "Nu vergrendelen (ouderlijk toezicht)",
-        "HEADER_UNLOCK": "Ouderpincode invoeren"
+        "HEADER_UNLOCK": "Ouderpincode invoeren",
+        "HEADER_UNLOCKED": "Ontgrendeld"
     },
     "EXTERNAL_PLAYER": {
         "OPENING_IN": "Wordt geopend in {{player}}…",

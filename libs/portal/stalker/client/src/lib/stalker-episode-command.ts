@@ -15,6 +15,16 @@ function command(value: unknown): string | undefined {
     return typeof value === 'string' && value.trim() ? value : undefined;
 }
 
+function episodeFiles(response: unknown): unknown[] {
+    const js = object(response)?.['js'];
+    const envelope = object(js);
+    const rows = Array.isArray(js) ? js : envelope?.['data'];
+    if (envelope?.['error'] || !Array.isArray(rows)) {
+        throw new Error('nothing_to_play');
+    }
+    return rows;
+}
+
 /** Resolve episode coordinates to a real provider media file, without UI dependencies. */
 export async function resolveStalkerEpisodeCommand(
     episode: StalkerEpisodeCommand,
@@ -41,15 +51,9 @@ export async function resolveStalkerEpisodeCommand(
         episode_id: coordinates.episodeId,
         p: '1',
     });
-    const js = object(response)?.['js'];
-    const envelope = object(js);
-    const rows = Array.isArray(js) ? js : envelope?.['data'];
-    if (envelope?.['error'] || !Array.isArray(rows)) {
-        throw new Error('nothing_to_play');
-    }
     // Keep provider ordering among video variants (quality/language).
     // Never substitute the episode ID or parent command for a missing file.
-    for (const value of rows) {
+    for (const value of episodeFiles(response)) {
         const file = object(value);
         if (!file || ![true, 1, '1'].some((flag) => flag === file['is_file'])) {
             continue;
