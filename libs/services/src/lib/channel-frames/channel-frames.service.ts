@@ -1,6 +1,9 @@
 import { computed, Injectable, signal } from '@angular/core';
 import { channelFrameKey } from './channel-frame-key';
 import { ChannelFrameIdb, type ChannelFrameRecord } from './channel-frame-idb';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Channel frames');
 
 /** A stored cover frame, ready for an `<img>`. */
 export interface ChannelFrame {
@@ -52,7 +55,7 @@ export class ChannelFramesService {
     /** Reads the store once; later calls share the first read. */
     load(): Promise<void> {
         this.loading ??= this.readStore().catch((error) => {
-            console.warn('[ChannelFrames] Reading stored frames failed', error);
+            logger.warn('Reading stored frames failed', error);
         });
         return this.loading;
     }

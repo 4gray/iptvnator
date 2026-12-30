@@ -315,7 +315,7 @@ export class SettingsStorageFacade {
             await this.channelFrames.clear();
             this.reportFreed(before);
         } catch (error) {
-            console.error('[Storage] Clearing channel frames failed:', error);
+            logger.error('Clearing channel frames failed:', error);
             this.notifications.error('SETTINGS.STORAGE.CLEAR_FAILED');
         } finally {
             this.busy.set(null);

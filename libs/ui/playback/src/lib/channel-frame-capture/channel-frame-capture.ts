@@ -13,6 +13,9 @@ import {
     grabChannelFrame,
     type ChannelFrameCandidate,
 } from './channel-frame-grab';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Channel frames');
 
 const TICK_MS = 5_000;
 /**
@@ -106,9 +109,7 @@ export function startChannelFrameCapture(options: {
                           blob,
                           score: score.score,
                       })
-                      .catch((error) =>
-                          console.warn('[ChannelFrames] Save failed', error)
-                      )
+                      .catch((error) => logger.warn('Save failed', error))
                 : undefined
         );
     };

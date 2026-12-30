@@ -1039,6 +1039,7 @@ describe('Recently watched live TV removal', () => {
         component.notifications = { error: jest.fn() };
         component.router = { navigate: jest.fn().mockResolvedValue(true) };
         component.translate = { instant: (key: string) => key };
+        component.channelFrame = () => null;
         return { component, remove, toggle };
     };
 
