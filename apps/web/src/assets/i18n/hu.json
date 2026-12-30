@@ -3016,7 +3016,8 @@
         "LOCKED_CATEGORIES_ROW": "{{count}} zárolva",
         "UNLOCK_TO_SHOW": "A megjelenítéshez adja meg a PIN-kódot",
         "HEADER_LOCK": "Zárolás most (szülői felügyelet)",
-        "HEADER_UNLOCK": "Szülői PIN-kód megadása"
+        "HEADER_UNLOCK": "Szülői PIN-kód megadása",
+        "HEADER_UNLOCKED": "Feloldva"
     },
     "EXTERNAL_PLAYER": {
         "OPENING_IN": "Megnyitás ezzel a lejátszóval: {{player}}…",

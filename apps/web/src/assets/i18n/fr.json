@@ -3016,7 +3016,8 @@
         "LOCKED_CATEGORIES_ROW": "Verrous : {{count}}",
         "UNLOCK_TO_SHOW": "Saisir le code PIN pour afficher",
         "HEADER_LOCK": "Verrouiller maintenant (contrôle parental)",
-        "HEADER_UNLOCK": "Saisir le code PIN parental"
+        "HEADER_UNLOCK": "Saisir le code PIN parental",
+        "HEADER_UNLOCKED": "Déverrouillé"
     },
     "EXTERNAL_PLAYER": {
         "OPENING_IN": "Ouverture dans {{player}}…",
