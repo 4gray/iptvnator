@@ -73,6 +73,14 @@ describe('workspace-shell-route.utils', () => {
                 usesQuerySearch: true,
             })
         );
+        expect(parseWorkspaceShellRoute('/workspace/library?q=signal')).toEqual(
+            expect.objectContaining({
+                kind: 'library',
+                contextPanel: 'none',
+                searchMode: 'local-filter',
+                usesQuerySearch: true,
+            })
+        );
     });
 
     it('disables collection shell state for focused download details', () => {
@@ -341,6 +349,39 @@ describe('workspace-shell-route.utils', () => {
                 usesQuerySearch: true,
             })
         );
+    });
+
+    it.each(['vod', 'series'])(
+        'hides the source chrome on a %s detail opened from the Library',
+        (section) => {
+            const url = `/workspace/xtreams/pl-1/${section}/42/7`;
+            expect(parseWorkspaceShellRoute(`${url}?from=library`)).toEqual(
+                expect.objectContaining({
+                    kind: 'portal',
+                    context: { provider: 'xtreams', playlistId: 'pl-1' },
+                    section,
+                    contextPanel: 'none',
+                    searchMode: 'none',
+                    usesQuerySearch: false,
+                    isLibraryDetail: true,
+                })
+            );
+            expect(parseWorkspaceShellRoute(url).contextPanel).toBe('category');
+            // Not a detail: the categories stay reachable.
+            expect(
+                parseWorkspaceShellRoute(
+                    `/workspace/xtreams/pl-1/${section}?from=library`
+                ).contextPanel
+            ).toBe('category');
+        }
+    );
+
+    it('knows a Stalker detail opened from the Library by its item', () => {
+        const url = '/workspace/stalker/pl-2/vod/5?from=library';
+        const detail = parseWorkspaceShellRoute(`${url}&item=7`);
+        expect(detail.isLibraryDetail).toBe(true);
+        expect(detail.contextPanel).toBe('none');
+        expect(parseWorkspaceShellRoute(url).contextPanel).toBe('category');
     });
 
     it('parses Stalker portal routes and detects context-panel/query-search state', () => {

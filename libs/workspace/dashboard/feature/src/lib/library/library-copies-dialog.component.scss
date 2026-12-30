@@ -1,0 +1,83 @@
+@use '../../../../../../ui/styles/focus-ring' as focus-ring;
+
+.copies {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-1);
+}
+
+.copies__row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-3);
+    padding: var(--app-space-2-5) var(--app-space-3);
+    border: 0;
+    border-radius: var(--app-radius-md);
+    background: var(--app-widget-bg);
+    color: var(--app-body-color);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover {
+        background: var(--app-card-hover-bg);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+.copies__main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-0-5);
+}
+
+.copies__source {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.copies__raw {
+    font-size: var(--app-text-sm);
+    color: var(--app-muted-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.copies__row--unavailable .copies__main {
+    opacity: 0.6;
+}
+
+.copies__quality {
+    padding: 0 var(--app-space-1-5);
+    border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+    border-radius: var(--app-radius-sm);
+    color: var(--app-body-color);
+    font-weight: 600;
+}
+
+.copies__status {
+    font-size: var(--app-text-sm);
+    color: var(--app-muted-color);
+}
+
+.copies__labels {
+    align-items: center;
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 50%;
+    gap: var(--app-space-2);
+    font-size: var(--app-text-sm);
+    color: var(--app-muted-color);
+}

@@ -219,10 +219,15 @@ export class PlaylistContextFacade {
             return;
         }
 
+        // Leaving the Library for one source opens that source; the other
+        // pages without a source keep showing and only change the active one.
+        const inLibrary = /^\/workspace\/library(?:[?#]|$)/.test(
+            this.currentUrl()
+        );
         const targetCommands = this.resolveTargetCommands(
             provider,
             playlist._id,
-            routeContext
+            inLibrary ? { ...routeContext, provider } : routeContext
         );
 
         if (targetCommands) {
