@@ -3016,7 +3016,8 @@
         "LOCKED_CATEGORIES_ROW": "Κλειδωμένες: {{count}}",
         "UNLOCK_TO_SHOW": "Εισαγάγετε PIN για εμφάνιση",
         "HEADER_LOCK": "Κλείδωμα τώρα (γονικός έλεγχος)",
-        "HEADER_UNLOCK": "Εισαγωγή γονικού PIN"
+        "HEADER_UNLOCK": "Εισαγωγή γονικού PIN",
+        "HEADER_UNLOCKED": "Ξεκλείδωτο"
     },
     "EXTERNAL_PLAYER": {
         "OPENING_IN": "Άνοιγμα στο {{player}}…",

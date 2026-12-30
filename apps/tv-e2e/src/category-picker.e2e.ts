@@ -5,7 +5,7 @@ import { tvOrigins } from '../ports';
 test('browse category manager reads source defaults and explicit TV edits reach server peers', async ({
     page,
     request,
-}) => {
+}, testInfo) => {
     test.setTimeout(90000);
     const server = tvOrigins.library;
     const auth = { Authorization: 'Bearer tv-library-test' };
@@ -92,6 +92,29 @@ test('browse category manager reads source defaults and explicit TV edits reach 
         dialog.locator(`[data-focus="category-selection:${id}"]`);
     await expect(row(firstId)).toHaveAttribute('aria-pressed', 'true');
     await expect(row(secondId)).toHaveAttribute('aria-pressed', 'false');
+    await expect(row(firstId)).toBeEnabled();
+    const search = dialog.getByLabel('Find a category');
+    await search.focus();
+    await page.keyboard.press('Tab');
+    await expect(row(firstId)).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(search).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(row(firstId)).toBeFocused();
+    const refreshed = page.waitForResponse(
+        (response) =>
+            response.url().includes('/category-selection?') &&
+            response.request().method() === 'GET'
+    );
+    await page.evaluate(() =>
+        document.dispatchEvent(new Event('visibilitychange'))
+    );
+    await refreshed;
+    await expect(row(firstId)).toBeEnabled();
+    await expect(row(firstId)).toBeFocused();
+    await dialog.screenshot({
+        path: testInfo.outputPath('category-manager.png'),
+    });
     await row(firstId).click();
     await row(secondId).click();
     expect((await read()).etag).toEqual(baseline.etag);

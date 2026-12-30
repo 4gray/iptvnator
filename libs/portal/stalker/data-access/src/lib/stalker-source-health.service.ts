@@ -15,14 +15,16 @@ import {
     StalkerSessionService,
     getStalkerPortalIdentityFromPlaylist,
 } from './stalker-session.service';
-import { StalkerAuthApi } from './stalker-auth.api';
+import {
+    StalkerAuthApi,
+    classifyStalkerProbeResponse,
+} from '@iptvnator/portal/stalker/client';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
 import { parseStalkerDate } from './stalker-account-info.service';
 import {
     executeStalkerRequest,
     toStalkerSessionPlaylist,
 } from './stores/utils/stalker-request.utils';
-import { classifyStalkerProbeResponse } from './stalker-portal-discovery.utils';
 
 type StalkerAccountResponse = { js?: Record<string, unknown> };
 

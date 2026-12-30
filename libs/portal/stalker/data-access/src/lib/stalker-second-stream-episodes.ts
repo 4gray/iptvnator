@@ -14,7 +14,7 @@ import {
     mapRegularSeriesSeasons,
     mapVodSeriesEpisodes,
     mapVodSeriesSeasonsToVm,
-} from './stalker-series.adapters';
+} from '@iptvnator/portal/stalker/client';
 import { fetchStalkerSeriesPages } from './stalker-series-pagination';
 import {
     executeStalkerRequest,

@@ -1,4 +1,9 @@
-import type { StalkerRequestOptions } from './stalker-request-options';
+import {
+    type StalkerRequestOptions,
+    StalkerAuthApi,
+    type StalkerPortalCredentials,
+    type StalkerProfileResponse,
+} from '@iptvnator/portal/stalker/client';
 import { StalkerAccountProfileRefresher } from './stalker-account-profile-refresher';
 import { Injectable, Injector, inject } from '@angular/core';
 import {
@@ -14,11 +19,6 @@ import {
     LEGACY_DEFAULT_STALKER_SERIAL,
     normalizeStalkerPortalIdentity,
 } from './stalker-identity.utils';
-import {
-    StalkerAuthApi,
-    type StalkerPortalCredentials,
-    type StalkerProfileResponse,
-} from './stalker-auth.api';
 import { StalkerAuthenticatedRequestClient } from './stalker-authenticated-request-client';
 import { StalkerEditedSessionCoordinator } from './stalker-edited-session-coordinator';
 import type { StalkerEditFence } from './stalker-edited-session-coordinator';

@@ -3016,7 +3016,8 @@
         "LOCKED_CATEGORIES_ROW": "{{count}}개 잠김",
         "UNLOCK_TO_SHOW": "PIN을 입력하여 표시",
         "HEADER_LOCK": "지금 잠그기(자녀 보호)",
-        "HEADER_UNLOCK": "보호자 PIN 입력"
+        "HEADER_UNLOCK": "보호자 PIN 입력",
+        "HEADER_UNLOCKED": "잠금 해제됨"
     },
     "EXTERNAL_PLAYER": {
         "OPENING_IN": "{{player}}에서 여는 중…",

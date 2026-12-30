@@ -441,5 +441,5 @@ module's contract that unreachable ≠ contacted-and-refused. The
   `xtream.events.spec.ts` — trip, fast-fail without contacting axios, reset,
   exemption, long pending requests and redirect chains, cancellation, cleanup
   when debug reporting throws, and the absence of per-request log spam.
-- `libs/portal/stalker/data-access/src/lib/stalker-portal-discovery.utils.spec.ts`
+- `libs/portal/stalker/client/src/lib/stalker-portal-discovery.utils.spec.ts`
   and `stalker-portal-repair.service.spec.ts` — the message contract.

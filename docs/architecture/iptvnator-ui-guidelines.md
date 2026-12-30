@@ -397,7 +397,9 @@ such a menu `menuitemcheckbox` rows keep a plain background; the checkbox
 carries the state. Its rows sit in an `app-menu__list`, the only part that
 scrolls; an `app-menu__header` around the caption may hold one
 `app-menu__action` for the whole list, such as Select all. The Library page is
-the reference.
+the reference. A menu of a rail button adds `app-menu--beside` with
+`overlapTrigger` and `yPosition="above"`: it opens to the side of the button
+and the pointer sits on that side (the profile switcher).
 
 A `mat-menu` that picks one value, such as a sort order, a rating threshold,
 a season or a guide scope, uses `appMenuItemRadio` and

@@ -3016,7 +3016,8 @@
         "LOCKED_CATEGORIES_ROW": "مقفولين: {{count}}",
         "UNLOCK_TO_SHOW": "دخّل رمز PIN باش يبان",
         "HEADER_LOCK": "قفل دابا (الرقابة الأبوية)",
-        "HEADER_UNLOCK": "دخّل رمز PIN ديال الرقابة الأبوية"
+        "HEADER_UNLOCK": "دخّل رمز PIN ديال الرقابة الأبوية",
+        "HEADER_UNLOCKED": "محلول"
     },
     "EXTERNAL_PLAYER": {
         "OPENING_IN": "كيتحلّ فـ {{player}}…",
