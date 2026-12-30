@@ -263,7 +263,10 @@ the data-access code does not load with the shell.
 For Stalker episodes, the lookup matches the full portal identity when
 available. When the series lacks a numeric ID, the window takes the next
 episode's identity and coordinates from the list so a later return can
-reopen it.
+reopen it. These live in `returnInfo` for navigation and Next only. They
+never supply a numeric key to the mini player's position writer. Older
+Favorites rows use the collection item's Stalker ID for embedded seasons
+when the saved row lacks its own `id`.
 
 ## Shortcut
 

@@ -5,14 +5,13 @@ import {
     type UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import { PlaylistsService } from '@iptvnator/services';
-import type {
-    PlayerContentInfo,
-    ResolvedPortalPlayback,
-} from '@iptvnator/shared/interfaces';
-import type {
-    MiniPlayerNextEpisode,
-    MiniPlayerSession,
-} from './mini-player.service';
+import type { PlayerContentInfo } from '@iptvnator/shared/interfaces';
+import {
+    playbackForReturn,
+    type MiniPlayerPlayback,
+    type MiniPlayerNextEpisode,
+    type MiniPlayerSession,
+} from './mini-player-session';
 import { firstValueFrom } from 'rxjs';
 import {
     SecondStreamVodService,
@@ -33,8 +32,8 @@ export class MiniPlayerNextEpisodeService implements MiniPlayerNextEpisode {
     async next(
         session: MiniPlayerSession,
         signal: AbortSignal
-    ): Promise<ResolvedPortalPlayback | null> {
-        const info = session.playback.contentInfo;
+    ): Promise<MiniPlayerPlayback | null> {
+        const info = playbackForReturn(session)?.contentInfo;
         if (info?.contentType !== 'episode') return null;
         const series = await this.series(session, info);
         signal.throwIfAborted();
@@ -57,7 +56,7 @@ export class MiniPlayerNextEpisodeService implements MiniPlayerNextEpisode {
             return playback;
         return {
             ...playback,
-            contentInfo: {
+            returnInfo: {
                 playlistId: series.playlistId,
                 contentType: 'episode',
                 seriesXtreamId: info.seriesXtreamId ?? 0,
@@ -79,7 +78,24 @@ export class MiniPlayerNextEpisodeService implements MiniPlayerNextEpisode {
         const saved = getOpenCollectionDetailItemState(
             session.returnState
         )?.item;
-        if (saved && saved.contentType !== 'live') return saved;
+        if (saved && saved.contentType !== 'live') {
+            // Older Favorites rows can carry only stream_id. The detail
+            // maps the embedded season using the normalized catalog ID.
+            const row = saved.stalkerItem;
+            if (
+                saved.sourceType === 'stalker' &&
+                saved.stalkerId != null &&
+                row &&
+                typeof row === 'object' &&
+                !('id' in row && row.id != null)
+            ) {
+                return {
+                    ...saved,
+                    stalkerItem: { ...row, id: saved.stalkerId },
+                };
+            }
+            return saved;
+        }
         const playlist = await firstValueFrom(
             this.playlists.getPlaylistById(info.playlistId)
         );

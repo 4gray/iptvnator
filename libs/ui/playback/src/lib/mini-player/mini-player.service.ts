@@ -38,17 +38,14 @@ import {
     type MiniPlayerSession,
     type MiniPlayerNextEpisode,
     canFloatPlayer,
+    playbackForReturn,
     prepareMiniPlayerSession,
 } from './mini-player-session';
 export {
     MINI_PLAYER_ACTION,
     type MiniPlayerAction,
 } from './mini-player-action';
-export type {
-    MiniPlayerOffer,
-    MiniPlayerSession,
-    MiniPlayerNextEpisode,
-} from './mini-player-session';
+export type { MiniPlayerOffer, MiniPlayerSession, MiniPlayerNextEpisode };
 
 /** A Stalker search detail has no route or saved item to reopen. */
 export function canReturnToMiniPlayerPage(url: string): boolean {
@@ -346,7 +343,9 @@ export class MiniPlayerService {
 
     /** The window plays an episode and something can look for the next. */
     readonly canAdvance = computed(
-        () => this.session()?.playback.contentInfo?.contentType === 'episode'
+        () =>
+            playbackForReturn(this.session())?.contentInfo?.contentType ===
+            'episode'
     );
     private advancing: {
         session: MiniPlayerSession;
@@ -540,11 +539,12 @@ export function resumeFromMiniPlayer(
     effect(() => {
         if (!service.resumePending()) return;
         const session = service.session();
-        if (!session || !ready(session.playback)) return;
-        const { playback, position } = session;
-        const reached = service.returnPosition(playback.streamUrl);
+        const playback = playbackForReturn(session);
+        if (!session || !playback || !ready(playback)) return;
+        const position =
+            service.returnPosition(playback.streamUrl) ?? session.position;
         untracked(() => {
-            if (service.consumeResume()) start(playback, reached ?? position);
+            if (service.consumeResume()) start(playback, position);
         });
     });
 }

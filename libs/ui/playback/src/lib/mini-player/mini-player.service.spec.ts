@@ -668,6 +668,34 @@ describe('MiniPlayerService', () => {
             expect(service.session()?.key).not.toBe(before?.key);
         });
 
+        it('returns to an episode without giving its temporary tracking ID to the position writer', async () => {
+            const { service, leave, nextEpisode, router } = setup();
+            service.pageStreamOpened();
+            await leave('/workspace/dashboard', episode);
+            const returnInfo = {
+                ...episode.playback.contentInfo,
+                seriesXtreamId: 0,
+                contentXtreamId: 12,
+            };
+            nextEpisode.next.mockResolvedValue({ ...following, returnInfo });
+            await service.advance();
+            expect(service.canAdvance()).toBe(true);
+            expect(service.session()?.playback.contentInfo).toBeUndefined();
+
+            const start = vi.fn();
+            TestBed.runInInjectionContext(() =>
+                resumeFromMiniPlayer(() => true, start)
+            );
+            await service.expand(52);
+            router.url = moviePage;
+            TestBed.tick();
+            expect(start).toHaveBeenCalledWith(
+                expect.objectContaining({ contentInfo: returnInfo }),
+                52
+            );
+            expect(service.session()?.playback.contentInfo).toBeUndefined();
+        });
+
         it('is not offered for a movie and reports a series that is over', async () => {
             const { service, leave, nextEpisode } = setup();
             service.pageStreamOpened();

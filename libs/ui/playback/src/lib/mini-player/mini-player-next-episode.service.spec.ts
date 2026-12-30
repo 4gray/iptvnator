@@ -224,7 +224,7 @@ describe('MiniPlayerNextEpisodeService', () => {
             );
             expect(resolved).toEqual({
                 ...next,
-                contentInfo: info({
+                returnInfo: info({
                     seriesXtreamId: 0,
                     contentXtreamId: 22,
                     seasonNumber: 2,
@@ -232,9 +232,37 @@ describe('MiniPlayerNextEpisodeService', () => {
                     activityIdentity: following.episode.activityIdentity,
                 }),
             });
+            expect(resolved?.contentInfo).toBeUndefined();
             expect(next.contentInfo).toBeUndefined();
         }
     );
+
+    it('supplies the same embedded season ID as a detail opened from an older favorite', async () => {
+        const { service, vod } = setup();
+        const item = {
+            uid: 'stalker::p1::42',
+            name: 'Synthetic collection',
+            contentType: 'movie',
+            sourceType: 'stalker',
+            playlistId: 'p1',
+            playlistName: 'Portal',
+            stalkerId: '42',
+            stalkerItem: { stream_id: '42', series: ['1', '2'] },
+        };
+        await service.next(
+            session({
+                returnState: { openCollectionDetailItem: { item } },
+            }),
+            signal
+        );
+        expect(vod.episodes).toHaveBeenCalledWith(
+            expect.objectContaining({
+                stalkerItem: { ...item.stalkerItem, id: '42' },
+            }),
+            signal
+        );
+        expect(item.stalkerItem).not.toHaveProperty('id');
+    });
 
     it('takes the series a collection kept in its history entry', async () => {
         const { service, vod } = setup();
