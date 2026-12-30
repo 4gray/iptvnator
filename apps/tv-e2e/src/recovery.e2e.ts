@@ -45,13 +45,14 @@ test('large catalog loads on scroll with bounded DOM and restores remote focus a
         '80'
     );
     expect(await page.locator('.poster-card').count()).toBeLessThanOrEqual(60);
-    const first = page.locator('.poster-card[data-virtual-index="62"]');
+    // At seven columns, indices 61 and 62 end the same row.
+    const first = page.locator('.poster-card[data-virtual-index="61"]');
     await first.focus();
     const key = await first.getAttribute('data-focus');
     await expect(first).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await expect(
-        page.locator('.poster-card[data-virtual-index="63"]')
+        page.locator('.poster-card[data-virtual-index="62"]')
     ).toBeFocused();
     const openedKey = await page
         .locator('.poster-card:focus')

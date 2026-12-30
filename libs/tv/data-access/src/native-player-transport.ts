@@ -1,4 +1,4 @@
-import { Media, Playback, type LivePlaybackVariant } from '@iptvnator/tv/util';
+import { Media, type LivePlaybackVariant } from '@iptvnator/tv/util';
 import { tvLog } from './tv-log';
 import { NativeLiveStallWatch } from './native-live-stall';
 import { NativeSourceSession } from './native-source-session';

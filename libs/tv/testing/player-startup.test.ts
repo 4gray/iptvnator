@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { NativePlayer } from '@iptvnator/tv/data-access';
 import { Media, Progress } from '@iptvnator/tv/util';
+
+const item: Media = {
+    id: 'vod',
+    sourceId: 'source',
+    providerId: '1',
+    kind: 'movie',
+    title: 'Fixture',
+    raw: {},
+};
+
 test('unconfirmed VOD startup has a bounded retryable failure and retiring it prevents late errors or history', async (t) => {
     const dom = new JSDOM('<video></video>');
     const previous = {
@@ -37,14 +47,6 @@ test('unconfirmed VOD startup has a bounded retryable failure and retiring it pr
         (m) => errors.push(m),
         () => undefined
     );
-    const item: Media = {
-        id: 'vod',
-        sourceId: 'source',
-        providerId: '1',
-        kind: 'movie',
-        title: 'Fixture',
-        raw: {},
-    };
     try {
         const opening = player.play(
             item,
@@ -68,6 +70,63 @@ test('unconfirmed VOD startup has a bounded retryable failure and retiring it pr
         t.mock.timers.tick(30000);
         assert.equal(errors.length, 1);
         assert.equal(saved.length, 0);
+    } finally {
+        player.dispose();
+        t.mock.timers.reset();
+        dom.window.close();
+        Object.assign(globalThis, previous);
+    }
+});
+
+test('repeating Play during confirmed VOD does not time out or pause playback', async (t) => {
+    const dom = new JSDOM('<video></video>');
+    const previous = {
+        document: globalThis.document,
+        window: globalThis.window,
+    };
+    Object.assign(globalThis, {
+        document: dom.window.document,
+        window: dom.window,
+    });
+    const video = dom.window.document.querySelector('video')!;
+    let paused = true;
+    Object.defineProperties(video, {
+        currentSrc: { get: () => video.src },
+        readyState: { value: 4 },
+        paused: { get: () => paused },
+        load: { value: () => undefined },
+        pause: {
+            value: () => {
+                paused = true;
+            },
+        },
+        play: {
+            value: async () => {
+                paused = false;
+            },
+        },
+    });
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const errors: string[] = [];
+    const player = new NativePlayer(
+        video,
+        async () => undefined,
+        (message) => errors.push(message),
+        () => undefined
+    );
+    try {
+        await player.play(item, { url: 'https://cdn.invalid/fixture.mp4' }, 0);
+        video.dispatchEvent(new dom.window.Event('playing'));
+        assert.equal(player.hasConfirmedPlayback, true);
+        // MediaPlay on an already playing video produces no new playing event.
+        player.resume();
+        await Promise.resolve();
+        t.mock.timers.tick(25000);
+        assert.deepEqual(errors, []);
+        assert.equal(player.hasConfirmedPlayback, true);
+        player.pause();
+        player.resume();
+        assert.equal(video.paused, false);
     } finally {
         player.dispose();
         t.mock.timers.reset();

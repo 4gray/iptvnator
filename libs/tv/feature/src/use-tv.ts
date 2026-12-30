@@ -233,8 +233,9 @@ export function useTv(
         setError('');
         try {
             const resolved = await provider.current!.resolve(item, job.signal);
-            if (!lane.owns(job)) return false;
             item = resolved.media ?? item;
+            const ownsResolved = () => lane.owns(job) && canPlay(item, signal);
+            if (!ownsResolved()) return false;
             presentPlayback({
                 item,
                 category,
@@ -247,12 +248,7 @@ export function useTv(
                 visit,
                 playingCategory,
             });
-            if (
-                !playing &&
-                !(await committedPlayback(
-                    () => lane.owns(job) && canPlay(item, signal)
-                ))
-            )
+            if (!playing && !(await committedPlayback(ownsResolved)))
                 return false;
             await player.current!.play(
                 item,

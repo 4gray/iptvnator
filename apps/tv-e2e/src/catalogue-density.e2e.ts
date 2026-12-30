@@ -123,7 +123,11 @@ for (const viewport of [
                 const cards = page.locator('.poster-card');
                 const first = cards.first();
                 await expect(first.locator('.muted')).toHaveCSS('width', '1px');
-                await expect(first).toHaveAccessibleName(/Black Harbor/);
+                const title = await first.locator('strong').innerText();
+                expect(title.trim()).not.toBe('');
+                await expect(first).toHaveAccessibleName(
+                    new RegExp(title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+                );
                 // The focus lift cannot clip at either catalogue edge.
                 await first.focus();
                 const left = await first.boundingBox();

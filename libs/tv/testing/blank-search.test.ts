@@ -52,7 +52,7 @@ test('blank Search stays lazy, clearing cancels and cannot show a stale page', a
         ) => {
             calls.push({ kind, query, signal });
             // Simulate an old provider that does not honor cancellation.
-            return query === 'matrix' ? held : catalogue(query || kind);
+            return query === 'held-041' ? held : catalogue(query || kind);
         },
     } as unknown as ProviderClient;
     let grid!: ReturnType<typeof useCatalog>;
@@ -88,7 +88,7 @@ test('blank Search stays lazy, clearing cancels and cannot show a stale page', a
             0,
             'whitespace and content switches remain lazy'
         );
-        await show(route('search', 'movie', 'matrix'));
+        await show(route('search', 'movie', 'held-041'));
         assert.equal(calls.length, 1);
         assert.equal(grid.catalogBusy, true);
         const beforeClear = focused;
@@ -103,11 +103,11 @@ test('blank Search stays lazy, clearing cancels and cannot show a stale page', a
         assert.equal(calls.length, 1);
         assert.equal(grid.catalog.items.length, 0);
         assert.equal(focused, beforeClear);
-        await show(route('search', 'movie', 'alien'));
-        assert.equal(calls[1].query, 'alien');
+        await show(route('search', 'movie', 'sample-042'));
+        assert.equal(calls[1].query, 'sample-042');
         assert.deepEqual(
             grid.catalog.items.map((item) => item.title),
-            ['alien']
+            ['sample-042']
         );
         const beforeBlank = calls.length;
         await show(route('search', 'movie'));
@@ -211,6 +211,7 @@ test('rapid catalogue edits debounce, clearing cancels, and stale results never 
         const oldFocus = focus;
         await show('');
         assert.ok(calls[1].signal.aborted);
+        assert.equal(grid.catalogRetaining, true);
         await show('déjà');
         assert.equal(
             calls.length,

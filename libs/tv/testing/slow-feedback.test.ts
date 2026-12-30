@@ -86,6 +86,42 @@ test('selected guide marks pending, ignores late cancelled channel and reuses ex
     assert.equal(calls.length, 2);
 });
 
+test('returning to a channel after guide expiry clears stale listings on refresh failure', async (t) => {
+    const root = dom(t);
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+    let calls = 0;
+    const client = {
+        async epg(item: Media, signal: AbortSignal): Promise<Program[]> {
+            assert.equal(item.id, liveItem.id);
+            assert.equal(signal.aborted, false);
+            if (++calls > 1) throw new Error('Fixture unavailable');
+            return [{ title: 'Sample 041', start: 1, end: 120000 }];
+        },
+    } as ProviderClient;
+    let result!: ReturnType<typeof useProgrammeGuide>;
+    function View({ item }: { item: Media }) {
+        result = useProgrammeGuide(item, { current: client }, 1, true);
+        return null;
+    }
+    const select = (item: Media) => act(() => render(h(View, { item }), root));
+    const settle = () =>
+        act(async () => {
+            t.mock.timers.tick(220);
+            await new Promise<void>((done) => setImmediate(done));
+        });
+    await select(liveItem);
+    await settle();
+    assert.equal(result.epg.length, 1);
+    t.mock.timers.tick(60001);
+    await select({ ...liveItem, id: 'second' });
+    await select(liveItem);
+    await settle();
+    assert.equal(calls, 2);
+    assert.equal(result.epgLoading, false);
+    assert.match(result.epgError, /unavailable/);
+    assert.deepEqual(result.epg, []);
+});
+
 for (const rejected of [false, true])
     test(`favorite pending is visible immediately, duplicate press coalesces; ${rejected ? 'denied rolls back' : 'offline intent persists'}`, async (t) => {
         const root = dom(t);

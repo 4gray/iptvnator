@@ -13,7 +13,7 @@ import { StalkerSessionService } from './stalker-session.service';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
 import { executeStalkerRequest } from './stores/utils/stalker-request.utils';
 import { firstNonBlankStalkerId } from './stalker-vod.utils';
-import { StalkerPagedCatalog } from './stalker-paged-client';
+import { StalkerPagedCatalog } from '@iptvnator/portal/stalker/client';
 import { IncompleteStalkerSeriesCatalogError } from './stalker-series-pagination';
 
 /** Resolve commands on the receiving device; commands never enter sync snapshots. */
