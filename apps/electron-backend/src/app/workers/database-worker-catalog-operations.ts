@@ -65,6 +65,8 @@ import { setContentMetadataIfMissing } from '../database/operations/content-meta
 import { createWorkerPerformancePhaseAdapter } from './worker-performance-phase';
 
 import type { WorkerOperationTable } from './database-worker-operation-context';
+import { libraryOperation } from '../database/operations/library.operations';
+import type { LibraryRequest } from '@iptvnator/shared/interfaces';
 
 export const CATALOG_OPERATIONS: WorkerOperationTable = {
     DB_HISTORY_LOCAL: ({ message }) =>
@@ -77,6 +79,8 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
             getWorkerSqlite(),
             message.payload as FavoriteLocalRequest
         ),
+    DB_LIBRARY: ({ message }) =>
+        libraryOperation(getWorkerSqlite(), message.payload as LibraryRequest),
     DB_ACTIVITY_LOCAL: ({ message }) =>
         activityLocalOperation(
             getWorkerSqlite(),

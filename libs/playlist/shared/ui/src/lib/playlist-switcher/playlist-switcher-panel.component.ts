@@ -7,6 +7,7 @@ import {
     computed,
     ElementRef,
     inject,
+    input,
     linkedSignal,
     output,
     signal,
@@ -35,9 +36,13 @@ import {
     sourceSortName,
     SourcesTypeFilter,
 } from '@iptvnator/playlist/shared/util';
-import { SourceActivityService } from '@iptvnator/services';
+import { SettingsStore, SourceActivityService } from '@iptvnator/services';
 import { SortBy, SortService } from '@iptvnator/services/sort';
-import { PlaylistMeta, PlaylistSourceKind } from '@iptvnator/shared/interfaces';
+import {
+    PlaylistMeta,
+    PlaylistSourceKind,
+    isLabEnabled,
+} from '@iptvnator/shared/interfaces';
 import { ImeInputDirective } from '@iptvnator/ui/components';
 import { PlaylistRefreshActionService } from '../playlist-refresh-action.service';
 import { openPlaylistInfoDialog } from '../recent-playlists/playlist-info/playlist-info-dialog';
@@ -99,16 +104,25 @@ export class PlaylistSwitcherPanelComponent {
         read: ElementRef,
     });
 
+    readonly libraryActive = input(false);
     readonly closeRequested = output<void>();
     private closing = false;
     readonly playlistSelected = output<string>();
     readonly addPlaylistRequested = output<void>();
     readonly accountInfoRequested = output<PlaylistMeta>();
 
+    private readonly settings = inject(SettingsStore);
+    /** The Library lab: every Xtream source as one catalog. */
+    readonly libraryOn = computed(() =>
+        isLabEnabled(this.settings.labs?.(), 'library')
+    );
+
     readonly listId = 'playlist-switcher-listbox';
     readonly kinds = KINDS;
     readonly kindLabels = { m3u: 'M3U', xtream: 'Xtream', stalker: 'Stalker' };
-    readonly currentId = this.context.resolvedPlaylistId;
+    readonly currentId = computed(() =>
+        this.libraryActive() ? null : this.context.resolvedPlaylistId()
+    );
     readonly query = signal('');
     readonly type = signal<SourcesTypeFilter>(readSwitcherType());
 
@@ -374,6 +388,11 @@ export class PlaylistSwitcherPanelComponent {
     openAllSources(): void {
         this.close();
         void this.router.navigate(['/workspace', 'sources']);
+    }
+
+    openLibrary(): void {
+        this.close();
+        void this.router.navigate(['/workspace', 'library']);
     }
 
     /** Shift+F10 / the menu key: the highlighted row's ⋯ menu. */

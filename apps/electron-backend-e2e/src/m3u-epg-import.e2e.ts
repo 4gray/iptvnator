@@ -13,6 +13,7 @@ import {
     stubNativePlaylistFileDialog,
     test,
 } from './electron-test-fixtures';
+import { openAddSourceForm } from './add-source-form';
 
 test('native M3U opt-out survives SQLite metadata reads, restart and a changed EPG header', async ({
     dataDir,
@@ -35,12 +36,10 @@ test('native M3U opt-out survives SQLite metadata reads, restart and a changed E
         writeFileSync(file, contents(guides[0].resourceUrl));
         await openAddPlaylistDialog(app.mainWindow);
         const dialog = app.mainWindow.getByRole('dialog');
+        await openAddSourceForm(dialog, 'file');
         await expect(
             dialog.getByTestId('m3u-import-epg').getByRole('checkbox')
         ).toBeChecked();
-        await dialog
-            .getByRole('radio', { name: 'M3U file', exact: true })
-            .click();
         await dialog
             .getByTestId('m3u-import-epg')
             .getByRole('checkbox')

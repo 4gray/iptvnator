@@ -243,7 +243,10 @@ from the configured `--www` directory, with symbolic links confined to that dire
   TV settings screen.
 - During playback, use **Open in another player** at the top of the video,
   including in fullscreen. Choose the built-in player or **Another app…** for
-  Android's app chooser, even if a preferred app is saved. The menu works on
+  Android's app chooser. For films and episodes, a preferred VLC, MX Player or
+  Just Player opens directly instead: it starts at the current position and
+  reports back where it stopped, which updates the saved progress and watched
+  state. The menu works on
   TVs, phones and tablets without waiting for a playback error. On narrow
   players its labelled icon opens the same menu; Menu on a remote does too.
   The choice applies to the current playback and does not change the default

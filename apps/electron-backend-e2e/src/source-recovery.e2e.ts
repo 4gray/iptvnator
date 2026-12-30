@@ -7,6 +7,7 @@ import {
     stalkerMockServer,
     test,
 } from './electron-test-fixtures';
+import { type AddSourceForm, openAddSourceForm } from './add-source-form';
 
 async function faultSource() {
     const pending: (() => void)[] = [];
@@ -80,10 +81,10 @@ async function faultSource() {
     };
 }
 
-async function openForm(page: Page, method: RegExp) {
+async function openForm(page: Page, form: AddSourceForm) {
     await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('radio', { name: method }).click();
+    await openAddSourceForm(dialog, form);
     return dialog;
 }
 
@@ -95,7 +96,7 @@ test('M3U URL without an optional title keeps its URL-derived name', async ({
     const launched = await launchElectronApp(dataDir);
     const page = launched.mainWindow;
     try {
-        const dialog = await openForm(page, /M3U URL/);
+        const dialog = await openForm(page, 'url');
         await dialog
             .getByRole('textbox', { name: /Playlist URL/ })
             .fill(source.origin + '/list.m3u');
@@ -120,7 +121,7 @@ test('M3U error keeps input, pending submit is single-flight, Cancel retires lat
     const launched = await launchElectronApp(dataDir);
     const { mainWindow: page } = launched;
     try {
-        let dialog = await openForm(page, /M3U URL/);
+        let dialog = await openForm(page, 'url');
         await dialog
             .getByRole('textbox', { name: /Playlist URL/ })
             .fill(source.origin + '/list.m3u');
@@ -159,7 +160,7 @@ test('M3U error keeps input, pending submit is single-flight, Cancel retires lat
         await expect(dialog).toBeHidden();
         source.state.m3u = 'ok';
         source.release();
-        dialog = await openForm(page, /M3U URL/);
+        dialog = await openForm(page, 'url');
         await expect(
             dialog.getByRole('textbox', { name: 'Source title' })
         ).toHaveValue('');
@@ -193,7 +194,7 @@ test('Stalker Cancel retires discovery, category Retry preserves the selection',
     const { mainWindow: page } = launched;
     try {
         source.state.holdDiscovery = true;
-        let dialog = await openForm(page, /Stalker portal/);
+        let dialog = await openForm(page, 'stalker');
         const fill = async (title: string) => {
             await dialog.locator('#title').fill(title);
             await dialog
@@ -212,7 +213,7 @@ test('Stalker Cancel retires discovery, category Retry preserves the selection',
         await expect(dialog).toBeHidden();
         source.state.holdDiscovery = false;
         source.release();
-        dialog = await openForm(page, /Stalker portal/);
+        dialog = await openForm(page, 'stalker');
         await fill('Recovery portal');
         await expect(dialog).toBeHidden();
         await expect(page.locator('.category-item').nth(2)).toBeVisible();

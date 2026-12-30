@@ -1,5 +1,6 @@
 package org.tvshell.iptvnator.ui;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -31,6 +32,12 @@ public final class ExternalPlayer {
 
     private ExternalPlayer() {
     }
+
+    /** Players that return a playback position when launched for a result. */
+    private static final String VLC = "org.videolan.vlc";
+    private static final String MX_FREE = "com.mxtech.videoplayer.ad";
+    private static final String MX_PRO = "com.mxtech.videoplayer.pro";
+    private static final String JUST_PLAYER = "com.brouken.player";
 
     /** Intent extras travel through a binder transaction with a hard size limit. */
     private static final int MAX_TITLE_LENGTH = 256;
@@ -128,5 +135,85 @@ public final class ExternalPlayer {
             Toast.makeText(context, R.string.no_external_player, Toast.LENGTH_LONG).show();
             return false;
         }
+    }
+
+    /** True when this player reports its final position back through onActivityResult. */
+    static boolean tracksResult(String preferredPackage) {
+        return VLC.equals(preferredPackage) || MX_FREE.equals(preferredPackage)
+            || MX_PRO.equals(preferredPackage) || JUST_PLAYER.equals(preferredPackage);
+    }
+
+    /** A for-result launch intent for a position-reporting player, or null when it cannot be built. */
+    private static Intent resultIntent(String url, String title, String preferredPackage, long resumeMs) {
+        if (!tracksResult(preferredPackage)) return null;
+        Uri uri = Uri.parse(url);
+        if (!("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))
+            || uri.getHost() == null || uri.getHost().isEmpty() || uri.getUserInfo() != null) return null;
+        if (title != null && title.length() > MAX_TITLE_LENGTH) title = title.substring(0, MAX_TITLE_LENGTH);
+        // A for-result launch cannot carry FLAG_ACTIVITY_NEW_TASK: the result would never return.
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(uri, "video/*");
+        intent.setPackage(preferredPackage);
+        intent.putExtra(Intent.EXTRA_TITLE, title);
+        intent.putExtra("title", title);
+        if (VLC.equals(preferredPackage)) {
+            // VLC reads a long millisecond position and reports extra_position/extra_duration back.
+            if (resumeMs > 0) {
+                intent.putExtra("from_start", false);
+                intent.putExtra("position", resumeMs);
+            }
+        } else {
+            // MX Player and Just Player read an int millisecond position and need return_result.
+            intent.putExtra("return_result", true);
+            if (resumeMs > 0 && resumeMs <= Integer.MAX_VALUE) intent.putExtra("position", (int) resumeMs);
+        }
+        return intent;
+    }
+
+    /**
+     * Launch a position-reporting player for a result.
+     *
+     * @return true when the player was launched for a result; false means the caller should fall
+     *     back to {@link #open}.
+     */
+    static boolean openForResult(Activity activity, String url, String title, String preferredPackage,
+                                 long resumeMs, int requestCode) {
+        Intent intent = resultIntent(url, title == null ? "" : title, preferredPackage, resumeMs);
+        if (intent == null) return false;
+        try {
+            activity.startActivityForResult(intent, requestCode);
+            return true;
+        } catch (RuntimeException e) {
+            // The player is gone or refuses the for-result launch: let the caller launch it plainly.
+            Log.w(ShellApp.TAG, "external player for-result launch failed: " + DiagnosticRedactor.redact(e.toString()));
+            return false;
+        }
+    }
+
+    /**
+     * Normalise a player's own result extras into the position/duration/savedAt shape the native
+     * checkpoint store already reads. Positions are milliseconds.
+     */
+    static Intent normalizeResult(String preferredPackage, Intent data) {
+        long position = 0;
+        long duration = 0;
+        boolean ended = false;
+        if (data != null) {
+            if (VLC.equals(preferredPackage)) {
+                position = data.getLongExtra("extra_position", 0);
+                duration = data.getLongExtra("extra_duration", 0);
+            } else {
+                position = data.getIntExtra("position", 0);
+                duration = data.getIntExtra("duration", 0);
+                ended = "playback_completion".equals(data.getStringExtra("end_by"));
+            }
+        }
+        // A completed stream resumes at its end so the item is marked watched, not mid-way.
+        if (ended && duration > 0) position = duration;
+        Intent result = new Intent();
+        result.putExtra("position", position < 0 ? 0 : position);
+        result.putExtra("duration", duration < 0 ? 0 : duration);
+        result.putExtra("savedAt", System.currentTimeMillis());
+        return result;
     }
 }

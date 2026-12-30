@@ -148,6 +148,14 @@ async function buildWorker() {
                         __dirname,
                         '../../libs/shared/database/src/activity-sync.ts'
                     ),
+                    '@iptvnator/shared/interfaces/catalog-genres': path.join(
+                        __dirname,
+                        '../../libs/shared/interfaces/src/lib/catalog-genres/catalog-genres.ts'
+                    ),
+                    '@iptvnator/shared/interfaces/catalog-labels': path.join(
+                        __dirname,
+                        '../../libs/shared/interfaces/src/lib/catalog-labels/index.ts'
+                    ),
                     '@iptvnator/shared/interfaces/xtream-category-visibility':
                         path.join(
                             __dirname,

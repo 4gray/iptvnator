@@ -17,3 +17,6 @@ export * from './lib/for-you-lists.service';
 export * from './lib/for-you-preferences.service';
 export * from './lib/for-you.service';
 export * from './lib/for-you.util';
+export * from './lib/library/library-catalog.service';
+export * from './lib/library/library-copy-choice';
+export * from './lib/library/library-preferences';
