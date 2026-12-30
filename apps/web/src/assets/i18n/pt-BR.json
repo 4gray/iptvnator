@@ -1824,6 +1824,13 @@
         },
         "CATEGORY_MANAGEMENT": {
             "RAW_ID_UNAVAILABLE": "Atualize a fonte para verificar os IDs originais das categorias. A sincronização requer um ID exclusivo por categoria.",
+            "IMPORT_REVIEW_SCOPE": "A importação abrange {{sources}} fontes conectadas e {{sections}} seções, incluindo {{linkedSections}} do cache da biblioteca conectada. As seleções existentes no servidor e as personalizações dos perfis são mantidas.",
+            "IMPORT_REVIEW_COUNTS": "Revisão: {{verified}} categorias existentes verificadas ({{enabled}} ativadas), {{unavailable}} categorias anteriores indisponíveis ou alteradas, {{unverifiedCurrent}} categorias atuais não verificadas.",
+            "IMPORT_REVIEW_DETAIL": "Apenas categorias independentes verificadas e ativadas serão importadas. Nessas seções, categorias não verificadas e novas ficam ocultas até serem selecionadas.",
+            "IMPORT_CONFIRM_VERIFIED": "Importar escolhas verificadas",
+            "IMPORT_EXISTING": "Usar minhas seleções de categorias existentes",
+            "IMPORT_RESULT": "{{imported}} seções sincronizadas e {{skipped}} ignoradas.",
+            "IMPORT_FAILED": "Não foi possível concluir a importação de categorias. {{imported}} seções sincronizadas. As seleções salvas anteriormente foram preservadas; reabra e revise antes de tentar novamente.",
             "SHARED_SELECTION": "Salvar a seleção padrão desta fonte para os perfis que a herdam. As escolhas exibidas serão sincronizadas.",
             "PROFILE_SELECTION": "Salvar as escolhas exibidas apenas para este perfil. Os demais perfis permanecem inalterados.",
             "TITLE": "Gerenciar categorias",
@@ -2994,6 +3001,7 @@
         }
     },
     "HOSTED_SERVER": {
+        "LOCAL_LIBRARY_SEPARATE": "Conecte-se ao servidor neste computador para gerenciar as fontes e os perfis compartilhados usados pelos dispositivos pareados. A biblioteca local é separada e suas alterações não são sincronizadas automaticamente.",
         "USE_OWN_CONNECTOR": "Usar meu próprio conector Cloudflare",
         "GUIDED_TITLE": "Configurar acesso remoto da Cloudflare",
         "BROWSER_SETUP_TITLE": "Conectar uma conta da Cloudflare",

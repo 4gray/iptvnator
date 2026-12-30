@@ -334,8 +334,7 @@ test('cold saved artwork uses bounded exact metadata, then warm cache on later r
         2
     );
     t.diagnostic(
-        '42 saved entries, 120ms exact-metadata delay' +
-            ' ' +
+        '42 saved entries, 120ms exact-metadata delay: ' +
             JSON.stringify({
                 first,
                 cold,

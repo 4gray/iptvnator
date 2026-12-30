@@ -2,6 +2,7 @@ import type { PlayerTrack } from '../player-controls/player-controls.model';
 import type { WebVideoControlsAdapter } from '../player-controls/web-video-controls.adapter';
 import type { WebVideoTimeline } from '../player-controls/web-video-controls.media-helpers';
 import { pickExternalSubtitleFile } from './web-video-external-subtitles';
+import { MatroskaSubtitles, prepareSubtitleTrack } from './matroska-subtitles';
 import { WebVideoSourceStats } from './web-video-source-stats';
 import { WebVideoSubtitleStyle } from './web-video-subtitle-style';
 import {
@@ -16,6 +17,7 @@ export interface WebVideoSourceControlsBridgeConfig {
     adapter: WebVideoControlsAdapter;
     isLive: () => boolean;
     showCaptions: () => boolean;
+    discoverMatroskaSubtitles?: boolean;
     /** A catch-up archive's programme-long timeline, while one plays. */
     timeline?: () => WebVideoTimeline | null;
 }
@@ -23,6 +25,7 @@ export interface WebVideoSourceControlsBridgeConfig {
 export class WebVideoSourceControlsBridge {
     private readonly config: WebVideoSourceControlsBridgeConfig;
     private readonly tracks: WebVideoSourceTracks;
+    private readonly matroska = new MatroskaSubtitles();
     private readonly sourceStats = new WebVideoSourceStats();
     private readonly subtitleStyle = new WebVideoSubtitleStyle();
     private attached = false;
@@ -50,6 +53,7 @@ export class WebVideoSourceControlsBridge {
             getAudioTracks: () => this.getAudioTracks(),
             setAudioTrack: (id) => this.setAudioTrack(id),
             getSubtitleTracks: () => this.getSubtitleTracks(),
+            discoverSubtitleTracks: () => this.discoverSubtitleTracks(),
             setSubtitleTrack: (id) => this.setSubtitleTrack(id),
             addExternalSubtitleFile: () => this.pickExternalSubtitle(),
             getSubtitleDelay: () => this.tracks.getExternalSubtitleDelay(),
@@ -71,6 +75,7 @@ export class WebVideoSourceControlsBridge {
             return;
         }
 
+        this.matroska.clear();
         this.tracks.setSource(source);
         this.sourceStats.setSource(source);
         this.config.adapter.refresh();
@@ -82,6 +87,7 @@ export class WebVideoSourceControlsBridge {
         }
 
         this.tracks.refreshInputs();
+        this.matroska.refresh();
         this.config.adapter.refresh();
     }
 
@@ -90,6 +96,7 @@ export class WebVideoSourceControlsBridge {
             return;
         }
 
+        this.matroska.clear();
         this.tracks.clearSource();
         this.sourceStats.setSource(null);
         this.config.adapter.refresh();
@@ -110,6 +117,30 @@ export class WebVideoSourceControlsBridge {
         this.destroyed = true;
     }
 
+    private discoverSubtitleTracks(): void {
+        if (
+            !this.config.discoverMatroskaSubtitles ||
+            this.tracks.sourceKind !== 'native'
+        )
+            return;
+        const { video, isLive, showCaptions, adapter } = this.config;
+        this.matroska.discover({
+            video,
+            isLive,
+            showCaptions,
+            hasSubtitles: () => this.getSubtitleTracks().length > 0,
+            refresh: () => adapter.refresh(),
+            addTrack: ({ label, language }) => {
+                const element = video.ownerDocument.createElement('track');
+                element.kind = 'subtitles';
+                element.label = label;
+                element.srclang = language;
+                video.append(element);
+                return prepareSubtitleTrack(element, () => element.remove());
+            },
+        });
+    }
+
     private pickExternalSubtitle(): void {
         // The picker is modal-slow: the stream can change (Up Next, zapping,
         // failover) before the user confirms. A pick made for one source must
@@ -123,6 +154,7 @@ export class WebVideoSourceControlsBridge {
                 return;
             }
             this.tracks.addExternalSubtitleFile(file);
+            this.matroska.refresh();
             this.config.adapter.refresh();
         });
     }
@@ -165,6 +197,7 @@ export class WebVideoSourceControlsBridge {
 
     private setSubtitleTrack(id: number): void {
         this.tracks.setSubtitleTrack(id);
+        this.matroska.refresh();
     }
 
     private readFinitePositive(read: () => number): number {

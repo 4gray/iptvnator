@@ -20,6 +20,16 @@ export function categorySelectionInitialized(
     );
 }
 
+/** Named profiles always inherit the server baseline, even before its first save. */
+export function categorySelectionUsesServer(
+    snapshot: CategorySelectionSnapshot
+): boolean {
+    return (
+        snapshot.address.scope !== 'shared' ||
+        categorySelectionInitialized(snapshot)
+    );
+}
+
 /** A first explicit Save imports the reviewed local draft; reads never upload. */
 export function categorySelectionChanges(
     snapshot: CategorySelectionSnapshot,

@@ -142,7 +142,7 @@ export interface XtreamCategoryFromDb {
     type: 'movies' | 'live' | 'series';
     xtream_id: number;
     /** Exact provider category ID when it differs from the legacy numeric index. */
-    rawCategoryId?: string;
+    rawCategoryId?: string | null;
     hidden: boolean;
     /** Parental lock index; see ParentalLockService. */
     locked: boolean;
@@ -293,7 +293,8 @@ export interface IXtreamDataSource {
      */
     getAllCategories(
         playlistId: string,
-        type: DbCategoryType
+        type: DbCategoryType,
+        refreshRawIdentity?: boolean
     ): Promise<XtreamCategoryFromDb[]>;
 
     // =========================================================================

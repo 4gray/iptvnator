@@ -296,7 +296,11 @@ test('linked TV categories keep remote focus, persist selection and filter the s
     const pane = page.getByRole('tabpanel');
     const rows = pane.locator('[data-focus^="category-selection:"]');
     const save = pane.getByRole('button', { name: /^Save selections/ });
+    const toggle = pane.getByRole('button', { name: /^Choose categories/ });
     await tab.click();
+    await expect(rows).toHaveCount(0);
+    await toggle.focus();
+    await page.keyboard.press('Enter');
     await expect(rows.first()).toBeVisible();
     await page.screenshot({
         path: testInfo.outputPath('category-selection.png'),
@@ -354,6 +358,7 @@ test('linked TV categories keep remote focus, persist selection and filter the s
     await page.reload();
     await nav(page, 'Settings');
     await tab.click();
+    await toggle.click();
     await expect(rows.first()).toHaveAttribute('aria-pressed', 'true');
     await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'false');
     await expect(save).toBeDisabled();

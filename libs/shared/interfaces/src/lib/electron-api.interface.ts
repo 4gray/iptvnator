@@ -560,14 +560,21 @@ interface ElectronBridgePlaylistRow {
 
 type ElectronBridgePlaylistUpsertInput = Playlist | ElectronBridgePlaylistInput;
 
+export interface ExistingCategorySelectionRow {
+    xtreamId: number;
+    name: string;
+    hidden: boolean;
+    rawCategoryId: string | null;
+}
+
 interface ElectronBridgeCategoryRow {
     id: number;
     name: string;
     playlist_id: string;
     type: 'movies' | 'live' | 'series';
     xtream_id: number;
-    /** Exact provider key for the editor when the cache can prove its identity. */
-    rawCategoryId?: string;
+    /** Exact provider ID. Missing or null may be recovered. An empty string marks a conflict requiring a full refresh. */
+    rawCategoryId?: string | null;
     hidden: boolean;
     /** Parental lock index, stamped from the renderer's lock store. */
     locked: boolean;
@@ -1331,6 +1338,17 @@ export interface ElectronBridgeApi {
         playlistId: string,
         type: string
     ) => Promise<ElectronBridgeCategoryRow[]>;
+    dbRecoverXtreamCategoryIds: (
+        playlistId: string,
+        categories: XtreamCategory[],
+        type: 'live' | 'movies' | 'series',
+        instanceId: string
+    ) => Promise<void>;
+    dbReadStandaloneCategorySelection: (
+        playlistId: string,
+        type: 'live' | 'movies' | 'series',
+        instanceId: string
+    ) => Promise<ExistingCategorySelectionRow[] | null>;
     dbUpdateCategoryVisibility: (
         categoryIds: number[],
         hidden: boolean,

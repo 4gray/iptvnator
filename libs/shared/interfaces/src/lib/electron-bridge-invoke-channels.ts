@@ -116,6 +116,8 @@ export const ELECTRON_BRIDGE_INVOKE_CHANNELS = {
     dbHasCategories: 'DB_HAS_CATEGORIES',
     dbGetCategories: 'DB_GET_CATEGORIES',
     dbGetAllCategories: 'DB_GET_ALL_CATEGORIES',
+    dbRecoverXtreamCategoryIds: 'DB_RECOVER_XTREAM_CATEGORY_IDS',
+    dbReadStandaloneCategorySelection: 'DB_READ_STANDALONE_CATEGORY_SELECTION',
     dbSetCategoryLocks: 'DB_SET_CATEGORY_LOCKS',
     dbHasContent: 'DB_HAS_CONTENT',
     dbGetContent: 'DB_GET_CONTENT',

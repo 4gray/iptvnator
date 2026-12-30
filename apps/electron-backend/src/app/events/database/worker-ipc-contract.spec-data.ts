@@ -365,6 +365,16 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         },
     },
     {
+        operation: 'DB_RECOVER_XTREAM_CATEGORY_IDS',
+        args: [playlistId, categories, 'live', 'activity-test-instance'],
+        payload: { playlistId, categories, type: 'live' },
+    },
+    {
+        operation: 'DB_READ_STANDALONE_CATEGORY_SELECTION',
+        args: [playlistId, 'live', 'activity-test-instance', 'untrusted-path'],
+        payload: { playlistId, type: 'live' },
+    },
+    {
         operation: 'DB_GET_ALL_CATEGORIES',
         args: [playlistId, 'live'],
         payload: { playlistId, type: 'live' },
