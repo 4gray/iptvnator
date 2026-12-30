@@ -473,6 +473,9 @@
             "@iptvnator/tv/data-access/native-media-tracks": [
                 "libs/tv/data-access/src/native-media-tracks.ts"
             ],
+            "@iptvnator/tv/data-access/tv-hls-session": [
+                "libs/tv/data-access/src/tv-hls-session.ts"
+            ],
             "@iptvnator/tv/data-access/tv-mpegts-session": [
                 "libs/tv/data-access/src/tv-mpegts-session.ts"
             ],

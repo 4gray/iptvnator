@@ -84,14 +84,39 @@ export abstract class NativePlayerTransport {
         }
     }
 
-    protected retryTsPipeline() {
-        return this.sourceSession.retryTs(
+    protected recoverMediaError(media: MediaError | null) {
+        const notStarted = !media && !this.confirmed;
+        const decodeError = media?.code === 3 || media?.code === 4;
+        if (
+            (notStarted || decodeError || media?.code === 2) &&
+            this.retryMediaPipeline()
+        )
+            return true;
+        return (
+            (notStarted ||
+                decodeError ||
+                (this.sourceSession.activeHls && media?.code === 2)) &&
+            this.retryLiveFormat()
+        );
+    }
+
+    protected advertisedHls() {
+        return (
+            this.item?.kind === 'live' &&
+            this.formats
+                .choices(this.lastPlayback?.url)
+                .some((choice) => choice.selected && choice.format === 'm3u8')
+        );
+    }
+
+    protected retryMediaPipeline() {
+        return this.sourceSession.retryMedia(
             this.lastPlayback?.url,
             this.item?.kind === 'live',
+            this.advertisedHls(),
             () => {
                 this.confirmed = false;
-                this.cancelPendingStart();
-                this.video.pause();
+                this.pause();
                 this.activePlayIntent = this.playIntent;
                 const generation = this.generation,
                     intent = this.playIntent;
@@ -129,10 +154,17 @@ export abstract class NativePlayerTransport {
             (reason === 'NotSupportedError' ||
                 reason === 'NetworkError' ||
                 reason === 'AbortError') &&
-            this.retryTsPipeline()
+            this.retryMediaPipeline()
         )
             return;
-        if (reason === 'NotSupportedError' && owns() && this.retryLiveFormat())
+        if (
+            (reason === 'NotSupportedError' ||
+                (reason &&
+                    reason !== 'NotAllowedError' &&
+                    this.sourceSession.activeHls)) &&
+            owns() &&
+            this.retryLiveFormat()
+        )
             return;
         if (reason && owns() && !(this.confirmed && !this.video.paused)) {
             this.cancelPendingStart();
@@ -165,33 +197,38 @@ export abstract class NativePlayerTransport {
             generation === this.generation &&
             intent === this.playIntent &&
             intent === this.activePlayIntent;
+        const url = this.lastPlayback?.url;
+        const earlyHls = this.sourceSession.canRetryHls(
+            url,
+            this.advertisedHls()
+        );
         this.stall.watch(this.video, this.item?.kind === 'live', {
             owns,
             confirmed: () => this.confirmed,
             changed: () => this.changed(),
-            startupRetry: this.sourceSession.canRetryTs(
-                this.lastPlayback?.url,
-                true
-            )
-                ? async (stillEmpty) => {
-                      // Keep the native startup alive during decoder discovery.
-                      if (
-                          (await this.sourceSession.supportsEarlyRetry()) &&
-                          owns() &&
-                          !document.hidden &&
-                          !this.confirmed &&
-                          stillEmpty()
-                      )
-                          this.retryTsPipeline();
-                  }
-                : undefined,
+            startupRetry:
+                earlyHls || this.sourceSession.canRetryTs(url, true)
+                    ? async (stillEmpty) => {
+                          // Keep the native startup alive during decoder discovery.
+                          if (
+                              (await this.sourceSession.supportsEarlyRetry(
+                                  earlyHls
+                              )) &&
+                              owns() &&
+                              !document.hidden &&
+                              !this.confirmed &&
+                              stillEmpty()
+                          )
+                              this.retryMediaPipeline();
+                      }
+                    : undefined,
             stalled: (stalled) => {
                 this.cancelStallWatch();
                 tvLog().warn(
                     'player',
                     'Live playback stalled (' + stalled + ')'
                 );
-                if (this.retryTsPipeline() || this.retryLiveFormat()) return;
+                if (this.retryMediaPipeline() || this.retryLiveFormat()) return;
                 this.confirmed = false;
                 this.pause();
                 this.failure(

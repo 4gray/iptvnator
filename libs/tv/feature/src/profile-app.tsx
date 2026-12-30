@@ -1,15 +1,18 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { installImeGuard, installRemote, restoreFocus } from '@iptvnator/tv/ui';
 import { TvApp as TvSessionApp } from './app';
 import type { TvBuildInfo } from './about';
 import { useProfileSession } from './profile-session';
 import { ProfilePicker } from './profile-picker';
+import { CloudflarePairingDialog } from './cloudflare-pairing-dialog';
+import type { TvAccessSession } from '@iptvnator/tv/util';
 
 /** The active TV view is keyed by scope; the persisted repository never remounts. */
 export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
     const session = useProfileSession(
         buildInfo.serverClient ? buildInfo.appId : undefined
     );
+    const [recovery, setRecovery] = useState<TvAccessSession>();
     useEffect(() => {
         if (session.renderView) return;
         const removeIme = installImeGuard();
@@ -69,7 +72,26 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                     </section>
                 </div>
             )}
-            {session.pickerOpen && <ProfilePicker session={session} />}
+            {recovery ? (
+                <CloudflarePairingDialog
+                    url={recovery.origin}
+                    previous={recovery}
+                    close={() => setRecovery(undefined)}
+                    connect={(next, signal) =>
+                        session.reauthorize(recovery, next, signal)
+                    }
+                />
+            ) : session.pickerOpen ? (
+                <ProfilePicker
+                    session={session}
+                    recover={
+                        session.reauthorizationRequired &&
+                        session.data.library?.access
+                            ? () => setRecovery(session.data.library!.access!)
+                            : undefined
+                    }
+                />
+            ) : null}
         </>
     );
 }

@@ -909,7 +909,7 @@ summary {
     margin: 5px 8px;
     font-size: var(--tv-type-meta);
 }
-.loading {
+div.loading {
     color: var(--tv-muted);
     padding: 12px 0 24px;
     font-size: var(--tv-type-meta);

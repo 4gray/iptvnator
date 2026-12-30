@@ -158,9 +158,14 @@ export {
     freshClientStateDatabase,
 } from './fresh-client-state-db';
 
-export { authorizeTv, TvPairingExpiredError } from './cloudflare-tv-enrollment';
+export {
+    authorizeTv,
+    reauthorizeCloudflareTv,
+    TvPairingExpiredError,
+} from './cloudflare-tv-enrollment';
 export {
     accessFor,
+    CloudflareRenewalError,
     libraryCredentialKey,
     subscribeAccessRenewal,
     validateAccess,

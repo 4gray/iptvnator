@@ -22,7 +22,11 @@ for (const rejectedClaim of [false, true]) {
     test(`short TV QR expiry is explicit (${rejectedClaim ? 'host removed request' : 'local deadline'})`, async (t) => {
         const calls: string[] = [];
         let observedDeadline = 0;
-        const expiresAt = Date.now() + (rejectedClaim ? 15000 : 180);
+        let now = Date.now();
+        const expiresAt = now + (rejectedClaim ? 15000 : 180);
+        // Advance local time only after QR generation; CPU load must not
+        // consume the synthetic 180ms approval window before the assertion.
+        if (!rejectedClaim) t.mock.method(Date, 'now', () => now);
         t.mock.method(globalThis, 'fetch', async (address: string) => {
             calls.push(address);
             if (address.endsWith('/.well-known/oauth-authorization-server'))
@@ -47,6 +51,7 @@ for (const rejectedClaim of [false, true]) {
         await assert.rejects(
             authorizeTv(origin, signal(), (_image, deadline) => {
                 observedDeadline = deadline;
+                if (!rejectedClaim) now = expiresAt;
             }),
             TvPairingExpiredError
         );
@@ -244,4 +249,40 @@ test('a TV clock five seconds behind the server still gets a QR with at most fiv
         /cancelled/
     );
     assert.equal(observed, now + 300_000);
+});
+
+test('server clock five seconds ahead still caps QR lifetime at five minutes', async (t) => {
+    const controller = new AbortController();
+    const now = Date.now();
+    t.mock.method(Date, 'now', () => now);
+    const fetchMock = t.mock.method(
+        globalThis,
+        'fetch',
+        async (address: string) => {
+            if (address.endsWith('/.well-known/oauth-authorization-server'))
+                return Response.json({
+                    issuer: origin,
+                    authorization_endpoint: origin + '/authorize',
+                    token_endpoint: origin + '/token',
+                });
+            assert.ok(address.endsWith('/start'));
+            return Response.json({
+                state,
+                proof,
+                expiresAt: now + 305000,
+                clientId: 'synthetic-client',
+                redirectUri: 'org.tvshell.iptvnator://oauth/callback',
+            });
+        }
+    );
+    let observed = 0;
+    await assert.rejects(
+        authorizeTv(origin, controller.signal, (_image, deadline) => {
+            observed = deadline;
+            controller.abort();
+        }),
+        /cancelled/i
+    );
+    assert.equal(fetchMock.mock.callCount(), 2);
+    assert.equal(observed, now + 300000);
 });

@@ -174,9 +174,10 @@ export class NativePlayer extends NativePlayerTransport {
     }
     protected handleNativeError(sourceRejected = false) {
         // Native teardown can emit a late error while local MSE attaches.
-        if (this.sourceSession.pendingTsAttach || !this.ownsPlayback()) return;
+        if (this.sourceSession.pendingMediaAttach || !this.ownsPlayback())
+            return;
         const media = this.video.error;
-        if (this.retryNativeError(media)) return;
+        if (this.recoverMediaError(media)) return;
         if (this.formats.switching && !media && !sourceRejected) return;
         this.cancelPendingStart();
         tvLog().error(
@@ -185,19 +186,6 @@ export class NativePlayer extends NativePlayerTransport {
         );
         this.failure(
             'This stream could not be played. Check codec, network and provider media headers. The API backend does not relay video.'
-        );
-    }
-    private retryNativeError(media: MediaError | null) {
-        if (
-            (media?.code === 2 || media?.code === 3 || media?.code === 4) &&
-            this.retryTsPipeline()
-        )
-            return true;
-        return (
-            ((!media && !this.confirmed) ||
-                media?.code === 3 ||
-                media?.code === 4) &&
-            this.retryLiveFormat()
         );
     }
     private visibility = () => {
