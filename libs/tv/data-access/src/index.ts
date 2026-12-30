@@ -173,3 +173,5 @@ export {
 } from './native-media-tracks';
 
 export { NativeLiveStall } from './native-live-stall';
+
+export { CategorySelectionLibrary } from './category-selection-library';

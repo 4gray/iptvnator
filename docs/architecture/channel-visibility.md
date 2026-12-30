@@ -77,6 +77,12 @@ scrolls to a category, `filter=new|hidden` starts filtered.
   hidden channels included. Categories under the parental lock are left out,
   and the catalog loads again when the lock changes. A Stalker portal that
   cannot send its full channel list gets its own message.
+- When a linked live [category selection](category-selection.md) is initialized,
+  the editor lists channels in the selected groups only. For M3U it checks
+  exact group names before grouping channels by their local visibility keys.
+  Change the selection in Manage groups or Manage categories and press Save.
+  The channel editor disables local category hiding for these sources. Channel
+  edits and accepting new groups held back by a local rule remain available.
 - `ChannelEditorStore` holds the edits: each shows at once, is saved in the
   background one after another, and can be undone. A failed save returns to
   what is stored.

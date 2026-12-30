@@ -290,7 +290,9 @@ shipped Electron libraries for a direct libmpv dependency. Before target
 packaging, that scan is recursive over the pristine Electron tree. After Snap
 has merged its template runtime into the payload root, the post-target scan
 excludes exactly its package-manager `lib/**` and `usr/lib/**` trees while
-remaining recursive everywhere else.
+remaining recursive everywhere else. In an extracted AppImage, SONAME links in
+`usr/lib` are accepted only when they point to a regular shared library in that
+same directory; the libraries themselves are still scanned.
 
 At startup, Linux x64 frame-copy is advertised only after the main process
 validates that manifest/files and successfully executes:

@@ -100,6 +100,14 @@ public class HostedAccessSourceRouteTest extends TestCase {
         assertResource("user-state/xtream-recent-items/" + ID, "DELETE");
     }
 
+    public void testCategorySelectionUsesOnlyThePairedResourceAndReadPatch() throws Exception {
+        String path = "playlists/" + ID + "/category-selection?section=live&scope=shared";
+        assertResource(path, "GET");
+        assertResource(path, "PATCH");
+        assertUnlisted(path, "POST");
+        assertUnlisted(path, "DELETE");
+        assertUnlisted("playlists/example/category-selection?section=live&scope=shared", "PUT");
+    }
     public void testEncodedSlashIsLimitedToSourceResourceParameters() throws Exception {
         assertUnlisted("app-state/view%2Fmode", "GET");
         assertUnlisted("history/sources/" + ID + "/items", "GET");

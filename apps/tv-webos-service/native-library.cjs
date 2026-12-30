@@ -72,8 +72,28 @@ function syncMutation(input, kind, readOnly) {
     if(kind==='activity'&&['begin','checkpoint','mark-watched','reset','import'].indexOf(op.kind)<0) invalid();
     if(kind==='favorites'&&typeof op.member!=='boolean') invalid();
 }
+function strongEtag(value){return typeof value==='string'&&/^"[\x21\x23-\x7e]{1,512}"$/.test(value);}
+function categoryPatch(input,values) {
+    var body=jsonObject(input.body), keys=['sourceIncarnation','changes'];
+    if(Object.prototype.hasOwnProperty.call(body,'defaultEnabled'))keys.push('defaultEnabled');
+    if(!exactKeys(body,keys)||typeof body.sourceIncarnation!=='string'||!body.sourceIncarnation||
+        body.sourceIncarnation!==body.sourceIncarnation.trim()||body.sourceIncarnation.length>1024||
+        /[\x00-\x1f\x7f]/.test(body.sourceIncarnation)||!Array.isArray(body.changes)||body.changes.length>10000||
+        (!body.changes.length&&!Object.prototype.hasOwnProperty.call(body,'defaultEnabled'))||
+        (Object.prototype.hasOwnProperty.call(body,'defaultEnabled')&&(values.scope!=='shared'||typeof body.defaultEnabled!=='boolean')))invalid();
+    var seen=Object.create(null);
+    body.changes.forEach(function(change){
+        if(!exactKeys(change,['categoryId','enabled'])||typeof change.categoryId!=='string'||change.categoryId.length>512||
+            /[\x00-\x1f\x7f]/.test(change.categoryId)||Object.prototype.hasOwnProperty.call(seen,change.categoryId)||
+            (values.section!=='live'&&(!change.categoryId.trim()||change.categoryId==='*'))||
+            (change.enabled!==null&&typeof change.enabled!=='boolean'))invalid();
+        seen[change.categoryId]=true;
+    });
+}
 function validateCatalogue(raw) {
-    var values=query(raw,['kind','sort','page','limit','q','category','refresh','ids','cacheOnly']);
+    var values=query(raw,['kind','sort','page','limit','q','category','refresh','ids','cacheOnly','scope','categorySelectionEtag']);
+    if((values.scope!==undefined)!==(values.categorySelectionEtag!==undefined)||
+        values.scope!==undefined&&(!scope(values.scope)||!strongEtag(values.categorySelectionEtag)))invalid();
     if(values.kind!==undefined&&['movie','series','live'].indexOf(values.kind)<0||
         values.sort!==undefined&&['recent','title','provider'].indexOf(values.sort)<0||
         values.refresh!==undefined&&['0','1'].indexOf(values.refresh)<0||
@@ -127,7 +147,7 @@ function decodeOperation(input, address) {
     if(parts.length>2||parts.length===2&&!parts[1]) invalid();
     var path=parts[0], rawQuery=parts[1], match, values, body=input.body;
     if(input.requireCatalogueFence!==undefined&&(input.requireCatalogueFence!==true||method!=='GET'||!/^\/v1\/playlists\/[^/]+\/catalog$/.test(path)))invalid();
-    var headers={Accept:'application/json'}, timeout=15000;
+    var headers={Accept:'application/json'}, timeout=15000, categoryCapability;
     var target=libraryBackend(input.backend,address);
     var access=input.deviceKey!==undefined;
     if(access&&(target.protocol!=='https:'||typeof input.deviceKey!=='string'||!(/^[A-Za-z0-9_-]{43}$/).test(input.deviceKey)||typeof input.token!=='string'))invalid();
@@ -188,6 +208,17 @@ function decodeOperation(input, address) {
         } else if(method==='POST'&&(path==='/v1/activity/read'||path==='/v1/activity/operations')) {
             if(rawQuery)invalid();
             syncMutation(input,'activity',path==='/v1/activity/read');
+        } else if((method==='GET'||method==='PATCH')&&(match=/^\/v1\/playlists\/([^/]+)\/category-selection$/.exec(path))) {
+            segment(match[1]);
+            categoryCapability='category-selection-v1';
+            values=query(rawQuery,['section','scope']);
+            if(!headers.Authorization||!scope(values.scope)||['live','movie','series','radio'].indexOf(values.section)<0)invalid();
+            path+=canonicalQuery(values);
+            if(method==='PATCH'){
+                if(!strongEtag(input.ifMatch))invalid();
+                categoryPatch(input,values);
+                headers['If-Match']=input.ifMatch;
+            }
         } else if(method==='GET'&&(match=/^\/v1\/playlists\/([^/]+)\/provider-meta$/.exec(path))) {
             segment(match[1]);
             if(typeof input.ifMatch!=='string'||!/^"[\x21\x23-\x7e]{1,510}"$/.test(input.ifMatch)) invalid();
@@ -199,6 +230,7 @@ function decodeOperation(input, address) {
             segment(match[1]);
             if(typeof input.ifMatch!=='string'||!/^"[\x21\x23-\x7e]{1,510}"$/.test(input.ifMatch)) invalid();
             values=validateCatalogue(rawQuery);
+            if(values.scope!==undefined)categoryCapability='category-selection-catalogue-v1';
             path+=canonicalQuery(values);
             headers['If-Match']=input.ifMatch;
             timeout=310000;
@@ -206,14 +238,15 @@ function decodeOperation(input, address) {
         if(input.ifMatch!==undefined&&!headers['If-Match']) invalid();
         if(input.ifNoneMatch!==undefined && headers['If-None-Match']!=='*') invalid();
         if(method==='GET' && body!==undefined) invalid();
-        if(method==='POST'||method==='PUT') {
+        if(method==='POST'||method==='PUT'||method==='PATCH') {
             if(typeof body!=='string'||Buffer.byteLength(body)>MAX_BODY) invalid();
             headers['Content-Type']='application/json';
             headers['Content-Length']=Buffer.byteLength(body);
         }
     }
     return {target:target,access:access,path:path,method:method,headers:headers,
-        body:body,publicRequest:publicRequest,timeout:timeout,requireCatalogueFence:input.requireCatalogueFence===true};
+        body:body,publicRequest:publicRequest,timeout:timeout,categoryCapability:categoryCapability,
+        requireCatalogueFence:input.requireCatalogueFence===true};
 }
 function validIdentity(text, expected) {
     try {
@@ -264,7 +297,7 @@ function registerNativeLibrary(service, appId, transport, lookup) {
         var finished=false;
         function answer(error,result){
             if(finished)return;finished=true;
-            if(error){message.respond({returnValue:false,errorText:error.message});return;}
+            if(error){var failure={returnValue:false,errorText:error.message};if(error.transportUnavailable===true)failure.transportUnavailable=true;message.respond(failure);return;}
             try {
                 var reply={returnValue:true,status:result.status,headers:result.headers};
                 if(result.body.length>65536)reply.reply=store(result.body);
@@ -293,6 +326,8 @@ function registerNativeLibrary(service, appId, transport, lookup) {
                 return answer(new Error('Server provider metadata capability changed.'));
             if(/^\/v1\/profiles(?:\/|$)/.test(op.path)&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('profiles-v1')<0))
                 return answer(new Error('Server profiles are no longer available.'));
+            if(op.categoryCapability&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf(op.categoryCapability)<0))
+                return answer(new Error('Server category selection is no longer available.'));
             if(op.requireCatalogueFence&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('xtream-catalogue-fenced-v1')<0))
                 return answer(new Error('Server catalogue fence unavailable.'));
             if(identity.auth==='token'&&!op.headers.Authorization)return answer(new Error('Library access token required.'));

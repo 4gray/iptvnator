@@ -6,6 +6,7 @@ import type { JSX } from 'preact';
 export const settingsCategories = [
     ['connection', 'Connection', 'Server address and connection check'],
     ['library', 'Library & sync', 'Pair TV and choose what syncs'],
+    ['categories', 'Category selections', 'Source defaults & your profile'],
     ['appearance', 'Appearance', 'Home composition'],
     ['epg', 'Programme guide', 'Provider schedules'],
     ['playback', 'Playback', 'Autoplay next episode'],

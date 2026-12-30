@@ -504,6 +504,29 @@ describe('DashboardDataService', () => {
         warn.mockRestore();
     });
 
+    it('clears Recently Added on a profile switch and discards a late result for the old profile', async () => {
+        dbServiceMock.getGlobalRecentlyAdded.mockResolvedValue([
+            {
+                id: 501,
+                category_id: 19,
+                title: 'Synthetic selection',
+                xtream_id: 501,
+                type: 'movie',
+                playlist_id: 'xtream-1',
+                added_at: '1700000000',
+            },
+        ]);
+        await service.reloadXtreamRecentlyAddedItems();
+        expect(service.xtreamRecentlyAddedItems()).toHaveLength(1);
+        const previous = service.reloadXtreamRecentlyAddedItems();
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(service.xtreamRecentlyAddedItems()).toEqual([]);
+        await previous;
+        expect(service.xtreamRecentlyAddedItems()).toEqual([]);
+        expect(service.xtreamRecentlyAddedLoaded()).toBe(false);
+        expect(service.xtreamRecentlyAddedLoading()).toBe(true);
+    });
+
     it('retains current favorites when a previous profile read fails', async () => {
         let fail!: (e: Error) => void;
         dbServiceMock.getAllGlobalFavorites.mockReturnValueOnce(

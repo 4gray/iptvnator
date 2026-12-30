@@ -28,7 +28,7 @@
  * frames behind nor destroy previously committed release assets.
  */
 
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -61,8 +61,10 @@ import {
     settleUi,
 } from './capture-navigation';
 import { assertCaptureMetadata } from './capture-tmdb-check';
-import { seedCinematicMetadata } from './capture-cinematic-cache';
-import { seedCinematicActivity, settleCinematicFrame } from './capture-navigation-cinematic-actions';
+import { loadMarketingCatalog, seedCinematicMetadata } from './capture-cinematic-cache';
+import { assertDashboardRails, seedDashboardActivity } from './capture-cinematic-activity';
+import { capturePosterFrame } from './capture-cinematic-posters';
+import { settleCinematicFrame } from './capture-navigation-cinematic-actions';
 import { waitForCinematicPreview } from './capture-cinematic-preview';
 import { assertBuiltRuntime, readAppVersion } from './capture-runtime';
 import {
@@ -241,17 +243,16 @@ async function main(): Promise<void> {
         });
 
         await driver.sizeWindow(app, manifest.viewport);
-        if (cinematic && !preview) await page.setViewportSize(manifest.viewport);
         await driver.waitForAppReady(page);
         await assertCaptureMetadata(page); // G5, fresh profile must start disabled
-        await driver.seedDemoData(page, driver.writeM3uFixture(dataDir), {
+        const playlist = await driver.writeM3uFixture(dataDir);
+        await driver.seedDemoData(page, playlist, {
             stalker: needsStalker,
             secondaryXtream: needsSecondaryXtream,
         });
-        if (cinematic) {
-            await seedCinematicActivity(page);
-            await seedCinematicMetadata(page);
-        }
+        const catalog = await loadMarketingCatalog();
+        await seedDashboardActivity(page, catalog);
+        if (cinematic) await seedCinematicMetadata(page, catalog);
         await assertCaptureMetadata(page, cinematic);
 
         if (preview) {
@@ -267,6 +268,7 @@ async function main(): Promise<void> {
             await applyTheme(page, theme);
 
             for (const shot of shots) {
+                if (cinematic) await page.setViewportSize(shot.viewport ?? manifest.viewport);
                 for (const step of shot.setup) {
                     const { action, param } = parseSetupStep(String(step));
                     await runAction(page, action, param);
@@ -490,6 +492,7 @@ async function captureShot(
 ): Promise<void> {
     await settleUi(page);
     if (cinematic) await settleCinematicFrame(page, slug);
+    if (slug.startsWith('dashboard')) await assertDashboardRails(page, slug, cinematic);
 
     // G4: inspect the frame before trusting it.
     const report = await page.evaluate(() => {
@@ -521,10 +524,12 @@ async function captureShot(
         );
     }
 
-    await page.screenshot({
-        path: path.join(outputRoot, `${slug}-${theme}.png`),
-        type: 'png',
-    });
+    const file = path.join(outputRoot, `${slug}-${theme}.png`);
+    if (slug.startsWith('dashboard') || (cinematic && slug === 'xtream-vod-details')) {
+        writeFileSync(file, await capturePosterFrame(page));
+    } else {
+        await page.screenshot({ path: file, type: 'png' });
+    }
     console.log(`  ✓ ${slug} (${theme})`);
 }
 

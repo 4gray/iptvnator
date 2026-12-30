@@ -1817,6 +1817,16 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
+            "RAW_ID_UNAVAILABLE": "Atualize a fonte para verificar os IDs originais das categorias. A sincronização requer um ID único por categoria.",
+            "IMPORT_REVIEW_SCOPE": "A importação abrange {{sources}} fontes associadas e {{sections}} secções, incluindo {{linkedSections}} da cache da biblioteca associada. As seleções existentes no servidor e as personalizações dos perfis são mantidas.",
+            "IMPORT_REVIEW_COUNTS": "Revisão: {{verified}} categorias existentes verificadas ({{enabled}} ativadas), {{unavailable}} categorias anteriores indisponíveis ou alteradas, {{unverifiedCurrent}} categorias atuais não verificadas.",
+            "IMPORT_REVIEW_DETAIL": "Apenas serão importadas categorias independentes, verificadas e ativadas. Nessas secções, as categorias não verificadas e novas permanecem ocultas até serem selecionadas.",
+            "IMPORT_CONFIRM_VERIFIED": "Importar escolhas verificadas",
+            "IMPORT_EXISTING": "Utilizar as minhas seleções de categorias existentes",
+            "IMPORT_RESULT": "{{imported}} secções sincronizadas e {{skipped}} ignoradas.",
+            "IMPORT_FAILED": "Não foi possível concluir a importação de categorias. {{imported}} secções sincronizadas. As seleções anteriormente guardadas foram preservadas; volte a abrir e reveja antes de tentar novamente.",
+            "SHARED_SELECTION": "Guardar a seleção predefinida desta fonte para os perfis que a herdam. As escolhas apresentadas serão sincronizadas.",
+            "PROFILE_SELECTION": "Guardar as escolhas apresentadas apenas para este perfil. Os restantes perfis não serão alterados.",
             "TITLE": "Gerir categorias",
             "LOADING": "A carregar categorias…",
             "SELECTED": "Total selecionado",
@@ -2985,6 +2995,7 @@
         }
     },
     "HOSTED_SERVER": {
+        "LOCAL_LIBRARY_SEPARATE": "Ligue-se ao servidor neste computador para gerir as fontes e os perfis partilhados utilizados pelos dispositivos emparelhados. A biblioteca local é separada e as suas alterações não são sincronizadas automaticamente.",
         "USE_OWN_CONNECTOR": "Utilizar o meu próprio conector Cloudflare",
         "GUIDED_TITLE": "Configurar acesso remoto da Cloudflare",
         "BROWSER_SETUP_TITLE": "Ligar uma conta Cloudflare",

@@ -28,6 +28,8 @@ import {
     cloudflareDeviceState,
 } from './cloudflare-device-access';
 import { createProfilesRouter } from './profiles-router';
+import { createCategorySelectionRouter } from './category-selection-router';
+import { ServerCategorySelection } from './category-selection-service';
 import { createCatalogueRouter } from './catalogue-router';
 import {
     createLinkedProviderMetaRouter,
@@ -122,6 +124,7 @@ function mountServerStorage(
         createInstanceRouter({
             storage: options.storage,
             catalogue: !!options.catalogueFetcher,
+            categorySelection: !!options.accessToken,
             catalogueFenced,
             linkedMeta: !!options.linkedMetaFetcher && !!options.accessToken,
             accessTokenRequired: !!options.accessToken,
@@ -156,12 +159,16 @@ function mountServerStorage(
         app.use('/v1', createActivityRouter(options.storage));
         app.use('/v1', createFavoriteRouter(options.storage));
         app.use('/v1', createHistoryRouter(options.storage));
+        const selection = options.accessToken ? new ServerCategorySelection(options.storage) : undefined;
+        if (selection)
+            app.use('/v1', createCategorySelectionRouter(options.storage, selection));
         if (options.catalogueFetcher)
             app.use(
                 '/v1',
                 createCatalogueRouter(
                     options.storage,
                     options.catalogueFetcher,
+                    selection,
                     catalogueFenced
                         ? pairedAuthorization(options, pairing, cloudflare)
                         : undefined

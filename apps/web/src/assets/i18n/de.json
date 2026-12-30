@@ -1817,6 +1817,16 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
+            "RAW_ID_UNAVAILABLE": "Aktualisiere die Quelle, um die ursprünglichen Kategorie-IDs zu prüfen. Für die Synchronisierung braucht jede Kategorie eine eindeutige ID.",
+            "IMPORT_REVIEW_SCOPE": "Der Import betrifft {{sources}} verknüpfte Quellen und {{sections}} Bereiche, davon {{linkedSections}} aus dem Cache der verbundenen Bibliothek. Vorhandene Serverauswahlen und Profilüberschreibungen bleiben erhalten.",
+            "IMPORT_REVIEW_COUNTS": "Prüfung: {{verified}} vorhandene Kategorien bestätigt ({{enabled}} aktiviert), {{unavailable}} frühere Kategorien nicht verfügbar oder geändert, {{unverifiedCurrent}} aktuelle Kategorien unbestätigt.",
+            "IMPORT_REVIEW_DETAIL": "Nur bestätigte aktivierte eigenständige Kategorien werden importiert. In diesen Bereichen bleiben unbestätigte und neue Kategorien bis zur Auswahl verborgen.",
+            "IMPORT_CONFIRM_VERIFIED": "Bestätigte Auswahl importieren",
+            "IMPORT_EXISTING": "Meine bestehende Kategorieauswahl verwenden",
+            "IMPORT_RESULT": "{{imported}} Bereiche synchronisiert, {{skipped}} übersprungen.",
+            "IMPORT_FAILED": "Der Kategorieimport konnte nicht abgeschlossen werden. {{imported}} Bereiche synchronisiert. Zuvor gespeicherte Auswahlen bleiben erhalten; vor einem erneuten Versuch erneut öffnen und prüfen.",
+            "SHARED_SELECTION": "Speichern Sie die Standardauswahl dieser Quelle für Profile, die sie übernehmen. Die angezeigte Auswahl wird synchronisiert.",
+            "PROFILE_SELECTION": "Speichern Sie die angezeigte Auswahl nur für dieses Profil. Andere Profile bleiben unverändert.",
             "TITLE": "Kategorien verwalten",
             "LOADING": "Kategorien werden geladen …",
             "SELECTED": "Insgesamt ausgewählt",
@@ -2985,6 +2995,7 @@
         }
     },
     "HOSTED_SERVER": {
+        "LOCAL_LIBRARY_SEPARATE": "Verbinden Sie sich mit dem Server auf diesem Computer, um die von gekoppelten Geräten verwendeten gemeinsamen Quellen und Profile zu verwalten. Die lokale Bibliothek ist getrennt und ihre Änderungen werden nicht automatisch synchronisiert.",
         "USE_OWN_CONNECTOR": "Eigenen Cloudflare-Connector verwenden",
         "GUIDED_TITLE": "Cloudflare-Fernzugriff einrichten",
         "BROWSER_SETUP_TITLE": "Cloudflare-Konto verbinden",
