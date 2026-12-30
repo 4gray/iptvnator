@@ -49,6 +49,8 @@ export function useCategoryInventory(
                             throw new Error('Ambiguous category inventory');
                         unique.set(row.id, row);
                     }
+                    if (!unique.size)
+                        throw new Error('Empty category inventory');
                     setRows(Array.from(unique.values()));
                     setLoaded(true);
                 }

@@ -3,7 +3,7 @@ import type { Logger } from '@iptvnator/shared/logging';
 import type {
     StalkerAuthApi,
     StalkerProfileResponse,
-} from './stalker-auth.api';
+} from '@iptvnator/portal/stalker/client';
 import type { StalkerEditedSessionCoordinator } from './stalker-edited-session-coordinator';
 import { getStalkerPortalIdentityFromPlaylist } from './stalker-identity.utils';
 import type { StalkerPortalRepairDiscoveryCoordinator } from './stalker-portal-repair-discovery-coordinator';

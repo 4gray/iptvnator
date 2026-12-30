@@ -411,19 +411,9 @@
             "Function 'createUnifiedLiveSelection'": [239]
         }
     },
-    "libs/portal/stalker/data-access/src/lib/stalker-auth.api.ts": {
-        "complexity": {
-            "Async method 'resolveProfile'": [23]
-        }
-    },
     "libs/portal/stalker/data-access/src/lib/stalker-collection-metadata.service.ts": {
         "complexity": {
             "Method 'historyItem'": [22]
-        }
-    },
-    "libs/portal/stalker/data-access/src/lib/stalker-episode-command.ts": {
-        "complexity": {
-            "Async function 'resolveStalkerEpisodeCommand'": [24]
         }
     },
     "libs/portal/stalker/data-access/src/lib/stalker-favorite-playback.service.ts": {
@@ -964,7 +954,7 @@
     },
     "libs/tv/feature/src/detail.tsx": {
         "complexity": {
-            "Function 'Detail'": [23]
+            "Function 'Detail'": [21]
         }
     },
     "libs/tv/feature/src/episode-rail.tsx": {
@@ -1072,7 +1062,7 @@
     },
     "libs/tv/feature/src/use-tv.ts": {
         "max-lines-per-function": {
-            "Function 'useTv'": [355]
+            "Function 'useTv'": [351]
         }
     },
     "libs/tv/feature/src/use-vod-sequence.ts": {

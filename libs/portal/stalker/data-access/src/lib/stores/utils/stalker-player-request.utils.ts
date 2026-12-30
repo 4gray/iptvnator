@@ -10,8 +10,8 @@ import { StalkerContentType } from '../stalker-store.contracts';
 import {
     resolveStalkerStaticPlaybackUrl,
     type StalkerLinkFlagSource,
-} from './stalker-link-semantics.utils';
-import { resolveStalkerPlaybackUrl } from './stalker-playback-command.utils';
+    resolveStalkerPlaybackUrl,
+} from '@iptvnator/portal/stalker/client';
 import {
     ensureStalkerSession,
     executeStalkerRequest,

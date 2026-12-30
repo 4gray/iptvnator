@@ -230,6 +230,13 @@
                 "e2eTags": ["@xtream", "@stalker"]
             },
             {
+                "name": "portal-stalker-client",
+                "root": "libs/portal/stalker/client",
+                "sourceRoot": "libs/portal/stalker/client/src",
+                "validationCommand": "pnpm nx test portal-stalker-client",
+                "e2eTags": ["@stalker"]
+            },
+            {
                 "name": "portal-stalker-data-access",
                 "root": "libs/portal/stalker/data-access",
                 "sourceRoot": "libs/portal/stalker/data-access/src",
@@ -242,6 +249,13 @@
                 "sourceRoot": "libs/portal/stalker/feature/src",
                 "validationCommand": "pnpm nx test portal-stalker-feature",
                 "e2eTags": ["@stalker"]
+            },
+            {
+                "name": "portal-xtream-client",
+                "root": "libs/portal/xtream/client",
+                "sourceRoot": "libs/portal/xtream/client/src",
+                "validationCommand": "pnpm nx test portal-xtream-client",
+                "e2eTags": ["@xtream"]
             },
             {
                 "name": "portal-xtream-data-access",
@@ -424,19 +438,19 @@
                 "name": "tv",
                 "root": "apps/tv",
                 "validationCommand": "pnpm nx run tv:verify-build",
-                "reason": "Independent Preact runtime: Node contracts run in tv-tests and browser workflows in tv-e2e. This target audits the browser build; the existing Tier A coverage collector is Jest-specific."
+                "reason": "Audit the independent Preact browser build and its package inputs."
             },
             {
                 "name": "tv-tests",
                 "root": "libs/tv/testing",
-                "validationCommand": "pnpm nx test tv-tests",
-                "reason": "Framework-free TV contracts use node:test. Percentage coverage is not integrated with the Jest-only Tier A collector; these tests remain an explicit validation gate without changing existing thresholds."
+                "validationCommand": "pnpm nx test tv",
+                "reason": "The tv test target runs the application suites and depends on tv-tests:test for the shared node:test contracts."
             },
             {
                 "name": "tv-e2e",
                 "root": "apps/tv-e2e",
                 "validationCommand": "pnpm nx e2e tv-e2e",
-                "reason": "Playwright semantic TV workflows are validated separately from source percentage coverage."
+                "reason": "Run TV Playwright locally for affected changes. The PR workflow runs web and Electron suites."
             },
             {
                 "name": "website",

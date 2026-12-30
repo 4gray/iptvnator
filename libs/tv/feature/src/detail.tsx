@@ -89,10 +89,7 @@ export function Detail({
         (e) => (e.season ?? 1) === currentSeason
     );
     const action = primary;
-    const saved = tv.isFavorite(item);
     const position = tv.data.positions[item.id];
-    // Rare actions live in ⋯: the title itself, or a series' next episode.
-    const options = item.kind === 'series' ? action?.item : item;
     return (
         <>
             <section class="detail-hero">

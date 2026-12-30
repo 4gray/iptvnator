@@ -5,7 +5,7 @@ import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { TvSearchField, type TvModel } from '@iptvnator/tv/feature';
 
-test('shared Movies, Series and Live search is focusable and edits only the existing query while resetting paging', async () => {
+test('editing resets paging and clearing global Search also clears its hidden category', async () => {
     const dom = new JSDOM('<main></main>', { pretendToBeVisual: true });
     const previous = {
         window: globalThis.window,
@@ -21,6 +21,7 @@ test('shared Movies, Series and Live search is focusable and edits only the exis
             ['movies', 'movie', 'Search movies', 'catalog-search'],
             ['series', 'series', 'Search series', 'catalog-search'],
             ['live', 'live', 'Search channels', 'live-search'],
+            ['search', 'movie', 'Search this source', 'catalog-search'],
         ]) {
             const route = {
                 view,
@@ -65,11 +66,18 @@ test('shared Movies, Series and Live search is focusable and edits only the exis
                 new dom.window.Event('input', { bubbles: true })
             );
             assert.deepEqual(changes, [{ ...route, query: 'title', page: 0 }]);
-            input.value = '';
-            input.dispatchEvent(
-                new dom.window.Event('input', { bubbles: true })
-            );
-            assert.deepEqual(changes.at(-1), { ...route, query: '', page: 0 });
+            for (const query of ['', '   ']) {
+                input.value = query;
+                input.dispatchEvent(
+                    new dom.window.Event('input', { bubbles: true })
+                );
+                assert.deepEqual(changes.at(-1), {
+                    ...route,
+                    category: view === 'search' ? '' : 'chosen',
+                    query,
+                    page: 0,
+                });
+            }
             assert.equal(
                 main.querySelector('svg')?.getAttribute('aria-hidden'),
                 'true'

@@ -1,4 +1,7 @@
-import type { StalkerRequestOptions } from './stalker-request-options';
+import {
+    type StalkerRequestOptions,
+    StalkerPortalError,
+} from '@iptvnator/portal/stalker/client';
 import {
     extractStalkerAuthFailureBody,
     isFullStalkerPortalPlaylist,
@@ -6,7 +9,6 @@ import {
     STALKER_REQUEST,
 } from '@iptvnator/shared/interfaces';
 import type { DataService } from '@iptvnator/services';
-import { StalkerPortalError } from './stalker-portal-error';
 import { isStalkerAuthorizationFailure } from './stalker-response-classification';
 import { stalkerSessionFingerprint } from './stalker-session-store';
 import type { StalkerTokenCache } from './stalker-token-cache';

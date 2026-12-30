@@ -3016,7 +3016,8 @@
         "LOCKED_CATEGORIES_ROW": "{{count}} kilitli",
         "UNLOCK_TO_SHOW": "Göstermek için PIN girin",
         "HEADER_LOCK": "Şimdi kilitle (ebeveyn kilidi)",
-        "HEADER_UNLOCK": "Ebeveyn PIN'ini gir"
+        "HEADER_UNLOCK": "Ebeveyn PIN'ini gir",
+        "HEADER_UNLOCKED": "Kilit açık"
     },
     "EXTERNAL_PLAYER": {
         "OPENING_IN": "{{player}} ile açılıyor…",

@@ -315,6 +315,45 @@
     color: var(--mat-sys-primary);
 }
 
+// A closed lock is the resting state and stays quiet. The open one is the cue:
+// locked categories are visible to everyone until the app locks again.
+.header-actions .header-parental-lock[data-state='unlocked'] {
+    color: var(--app-status-expiry);
+    background: color-mix(in srgb, var(--app-status-expiry) 14%, transparent);
+
+    &:hover {
+        background: color-mix(
+            in srgb,
+            var(--app-status-expiry) 22%,
+            transparent
+        );
+    }
+}
+
+.header-parental-lock__label {
+    display: none;
+}
+
+// The word shows where the header has room to spare; below that the button is
+// one plain slot, which the overflow plan counts on.
+@include bp.width-above(desktop) {
+    .header-actions .header-parental-lock[data-state='unlocked'] {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--app-space-2);
+        width: auto;
+        padding-inline: var(--app-space-2-5) var(--app-space-3);
+    }
+
+    .header-parental-lock__label {
+        display: inline;
+        font-family: var(--app-font-family, inherit);
+        font-size: var(--app-text-sm);
+        font-weight: 600;
+        white-space: nowrap;
+    }
+}
+
 // Both groups sit at the trailing edge, so the divider between them always
 // separates the page's own actions from the global ones.
 .header-actions-cluster {

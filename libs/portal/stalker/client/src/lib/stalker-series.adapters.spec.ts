@@ -5,7 +5,6 @@ import {
     mapVodSeriesEpisodes,
     mapVodSeriesSeasonsToVm,
 } from './stalker-series.adapters';
-import { StalkerSelectedVodItem } from './models';
 import { pickSeasonMarkedTitle } from '@iptvnator/shared/interfaces';
 
 type EpisodeWithMetadata = {
@@ -439,7 +438,7 @@ describe('stalker-series.adapters', () => {
                 cmd: '/media/file_100.mpg',
                 series: ['1', 2, 'x'],
                 info: { name: 'Embedded Series' },
-            } as StalkerSelectedVodItem,
+            },
             []
         );
 

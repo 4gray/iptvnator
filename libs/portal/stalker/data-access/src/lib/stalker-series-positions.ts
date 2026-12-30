@@ -2,7 +2,7 @@ import type {
     PlaybackPositionData,
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
-import type { StalkerMappedEpisode } from './stalker-series.adapters';
+import type { StalkerMappedEpisode } from '@iptvnator/portal/stalker/client';
 
 export interface ReconciledStalkerSeriesPositions {
     positionsByTrackingId: Map<number, PlaybackPositionData>;

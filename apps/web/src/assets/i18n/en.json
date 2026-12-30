@@ -3016,7 +3016,8 @@
         "LOCKED_CATEGORIES_ROW": "{{count}} locked",
         "UNLOCK_TO_SHOW": "Enter PIN to show",
         "HEADER_LOCK": "Lock now (parental lock)",
-        "HEADER_UNLOCK": "Enter parental PIN"
+        "HEADER_UNLOCK": "Enter parental PIN",
+        "HEADER_UNLOCKED": "Unlocked"
     },
     "EXTERNAL_PLAYER": {
         "OPENING_IN": "Opening in {{player}}…",
