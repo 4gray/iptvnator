@@ -42,17 +42,9 @@
     }
 }
 
-.url-server-info {
-    > summary {
-        color: var(--app-muted-color);
-        font-weight: 400;
-    }
-
-    .cors-note {
-        margin: 0;
-        padding-block: 0 var(--app-space-2);
-        color: var(--app-muted-color);
-        font-size: var(--app-text-sm);
-        line-height: 1.5;
-    }
+.url-server-note {
+    margin: 0;
+    color: var(--app-muted-color);
+    font-size: var(--app-text-sm);
+    line-height: 1.5;
 }

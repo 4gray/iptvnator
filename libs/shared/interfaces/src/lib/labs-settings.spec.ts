@@ -36,6 +36,7 @@ describe('normalizeLabsSettings', () => {
             exploreOptions: { maxLinks: 16, availableOnly: true },
             sports: false,
             forYou: false,
+            library: false,
             stalkerCatalog: false,
             webCatchUp: false,
         });

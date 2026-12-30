@@ -82,7 +82,9 @@ export function createHandheldSettingsController(
             media.removeEventListener('change', onChange)
         );
     }
-    update(router.url);
+    // During lazy shell activation the router already exposes the destination.
+    // Let NavigationEnd handle it once, including the redirect to General.
+    if (!router.currentNavigation?.()) update(router.url);
     router.events
         .pipe(
             filter(
