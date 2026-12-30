@@ -287,6 +287,31 @@
     margin-left: 48px;
 }
 
+// The Android "Open in another player" button ends where this header's buttons
+// start (start over, copy, Stream info, close). Under them, the D-pad could
+// never reach it.
+::ng-deep
+    .player-shell__screen:not(:has(:fullscreen)):has(
+        > .player-shell__header--overlay
+    )
+    .web-player-android-actions {
+    right: 216px;
+}
+
+// That button lies over the title's cell: a long title ends before it. 360px is
+// the button's widest label (android-player-menu.component.scss).
+::ng-deep
+    .player-shell__screen:has(.web-player-android-actions)
+    > .player-shell__header--overlay
+    .player-shell__heading {
+    --launcher-width: 360px;
+
+    max-width: max(
+        50%,
+        calc(100% - var(--launcher-width) - var(--app-space-3))
+    );
+}
+
 // The settings panel opens over the right edge: the header ends where the
 // panel starts, and Stream info keeps its slot inside it.
 ::ng-deep
@@ -317,6 +342,22 @@
         )
         .player-controls__corner {
         right: 56px;
+    }
+
+    ::ng-deep
+        .player-shell__screen:not(:has(:fullscreen)):has(
+            > .player-shell__header--overlay
+        )
+        .web-player-android-actions {
+        right: 200px;
+    }
+
+    // Its label is hidden here, only the 44px icon is left.
+    ::ng-deep
+        .player-shell__screen:has(.web-player-android-actions)
+        > .player-shell__header--overlay
+        .player-shell__heading {
+        --launcher-width: 44px;
     }
 }
 
