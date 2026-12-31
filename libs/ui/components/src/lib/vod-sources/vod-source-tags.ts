@@ -45,6 +45,7 @@ const VOD_SOURCE_TAG_KEYS = {
     probeOk: 'PORTALS.MULTI_SOURCE.PROBE_OK',
     probeFail: 'PORTALS.MULTI_SOURCE.PROBE_FAIL',
     probeChecking: 'PORTALS.MULTI_SOURCE.PROBE_CHECKING',
+    probeUnknown: 'LIBRARY.COPY_NOT_CHECKED',
     matchByTitle: 'PORTALS.MULTI_SOURCE.MATCH_BY_TITLE',
     fromTitle: 'PORTALS.MULTI_SOURCE.FROM_TITLE',
 } as const;
@@ -65,8 +66,8 @@ function formatProbeLatency(latencyMs?: number): string | undefined {
     return `${(latencyMs / 1000).toFixed(1)}s`;
 }
 
-type MetadataSlot = 'quality' | 'codec' | 'container' | 'audio';
-const METADATA_SLOTS: readonly MetadataSlot[] = [
+export type VodSourceMetadataSlot = 'quality' | 'codec' | 'container' | 'audio';
+export const METADATA_SLOTS: readonly VodSourceMetadataSlot[] = [
     'quality',
     'codec',
     'container',
@@ -74,7 +75,10 @@ const METADATA_SLOTS: readonly MetadataSlot[] = [
 ];
 
 /** "4K" and "MKV" on screen; the stored value itself stays comparable. */
-function fieldText(slot: MetadataSlot, field: VodSourceField): string {
+export function vodSourceFieldText(
+    slot: VodSourceMetadataSlot,
+    field: VodSourceField
+): string {
     if (slot === 'quality') {
         return formatStreamQuality(field.value, null) ?? field.value;
     }
@@ -90,7 +94,7 @@ function fieldText(slot: MetadataSlot, field: VodSourceField): string {
  */
 function metadataTags(
     source: VodSourceDescriptor,
-    slots: readonly MetadataSlot[]
+    slots: readonly VodSourceMetadataSlot[]
 ): VodSourceRowTag[] {
     const tags: VodSourceRowTag[] = [];
     const guesses: string[] = [];
@@ -101,12 +105,12 @@ function metadataTags(
             continue;
         }
         if (field.provenance === 'parsed') {
-            guesses.push(fieldText(slot, field));
+            guesses.push(vodSourceFieldText(slot, field));
         } else {
             tags.push({
                 id: slot,
                 tone: 'neutral',
-                text: fieldText(slot, field),
+                text: vodSourceFieldText(slot, field),
             });
         }
     }
@@ -125,8 +129,8 @@ function metadataTags(
 
 /**
  * `idle` and `unknown` both mean "not checked". Neither may ever be shown as
- * offline, so both produce no probe tag and let the check chip take the slot,
- * unless the whole playlist is known not to answer.
+ * offline: the check chip keeps its slot, and a check that could not tell only
+ * says so. A playlist that is known not to answer gives its reason instead.
  */
 function probeTag(source: VodSourceDescriptor): VodSourceRowTag | null {
     const { status, latencyMs } = source.probe;
@@ -172,7 +176,13 @@ function probeTag(source: VodSourceDescriptor): VodSourceRowTag | null {
         };
     }
 
-    return null;
+    return status === 'unknown'
+        ? {
+              id: 'probe',
+              tone: 'neutral',
+              labelKey: VOD_SOURCE_TAG_KEYS.probeUnknown,
+          }
+        : null;
 }
 
 /**
@@ -198,7 +208,10 @@ export function vodSourcePortalLabel(source: VodSourceDescriptor): string {
     return PORTAL_TYPE_LABELS[source.portalType] ?? source.portalType;
 }
 
-function claimTags(source: VodSourceDescriptor): VodSourceRowTag[] {
+/** What is claimed about the copy itself: a doubtful match and its verdict. */
+export function vodSourceClaimTags(
+    source: VodSourceDescriptor
+): VodSourceRowTag[] {
     return [matchTag(source), probeTag(source)].filter(
         (tag): tag is VodSourceRowTag => tag !== null
     );
@@ -212,7 +225,10 @@ function claimTags(source: VodSourceDescriptor): VodSourceRowTag[] {
 export function buildVodSourceTags(
     source: VodSourceDescriptor
 ): VodSourceRowTag[] {
-    return [...metadataTags(source, METADATA_SLOTS), ...claimTags(source)];
+    return [
+        ...metadataTags(source, METADATA_SLOTS),
+        ...vodSourceClaimTags(source),
+    ];
 }
 
 /**
@@ -236,7 +252,7 @@ export function buildVodSourceCopyTags(
                   (slot) => source[slot]?.value !== primary[slot]?.value
               );
 
-    return [...metadataTags(source, slots), ...claimTags(source)];
+    return [...metadataTags(source, slots), ...vodSourceClaimTags(source)];
 }
 
 /**
@@ -252,9 +268,15 @@ export function sourceNeedsCheck(source: VodSourceDescriptor): boolean {
         return false;
     }
 
-    const isUnchecked = status === 'idle' || status === 'unknown';
+    const isUnchecked = isVodSourceUnchecked(source);
     const hasMissingMetadata =
         !source.quality || !source.codec || !source.container || !source.audio;
 
     return isUnchecked || hasMissingMetadata;
+}
+
+/** No verdict yet, or a check that could not tell. */
+export function isVodSourceUnchecked(source: VodSourceDescriptor): boolean {
+    const status = source.probe.status;
+    return status === 'idle' || status === 'unknown';
 }

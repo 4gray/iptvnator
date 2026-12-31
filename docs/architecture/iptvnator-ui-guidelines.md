@@ -489,7 +489,7 @@ The pieces are shared and provider-neutral (`libs/ui/components/src/lib/detail-u
 with a two-line label, or the ghost `secondary` text button),
 `app-detail-icon-button` (44px ghost with tooltip and `aria-label`),
 `app-vod-more-menu` (the "…" dropdown: right-aligned, flips upward, arrow
-keys, Escape, hosts the alternative-sources panel), `app-detail-credits`
+keys, Escape), `app-detail-credits`
 ("Starring" + three names + "and more", "Director"), `app-cast-crew-row`,
 `app-detail-rail`/`app-similar-rail` (hidden scrollbar, prev/next arrows,
 title + year) and `TrailerDialogService`. The dashboard hero reuses the same

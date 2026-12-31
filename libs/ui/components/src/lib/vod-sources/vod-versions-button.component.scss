@@ -1,0 +1,24 @@
+@use '../../../../styles/detail-view-actions' as actions;
+
+:host {
+    display: inline-block;
+}
+
+// The ghost text button of the action row, with the two-line copy of Play.
+.versions {
+    @include actions.ghost-text-button;
+
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    height: 44px;
+    padding: 0 var(--app-space-4);
+    line-height: 1.15;
+}
+
+.versions__quality + .versions__count {
+    font-size: var(--app-text-2xs);
+    font-weight: 500;
+    opacity: 0.75;
+}

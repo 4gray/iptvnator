@@ -18,7 +18,6 @@ import {
 } from './vod-details-menu.service';
 import { VodDetailsMultiSourceUiService } from './vod-details-multi-source-ui.service';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
-import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 
 describe('VodDetailsMenuService', () => {
     const playbackStartPending = signal(false);
@@ -91,13 +90,6 @@ describe('VodDetailsMenuService', () => {
                         primaryTarget,
                         primaryIsPinnedCopy,
                         forgetPinnedPosition,
-                    },
-                },
-                {
-                    provide: VodMultiSourceHostService,
-                    useValue: {
-                        hasAlternatives: signal(false),
-                        alternativeCount: signal(0),
                     },
                 },
                 {

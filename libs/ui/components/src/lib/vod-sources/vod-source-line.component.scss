@@ -1,0 +1,58 @@
+@use '../../../../styles/focus-ring';
+@use '../../../../styles/hit-area';
+
+// One more row of the credits (`app-detail-credits`), so it shares their
+// label column and type.
+:host {
+    display: flex;
+    align-items: baseline;
+    gap: 0 var(--app-space-2);
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+    line-height: 1.5;
+}
+
+.line__label {
+    flex: none;
+    min-width: 64px;
+    color: var(--app-eyebrow-color);
+    font-weight: 500;
+}
+
+.line__body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--app-space-2);
+    min-width: 0;
+}
+
+.line__value {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.line__separator {
+    margin: 0 var(--app-space-1);
+}
+
+.line__link {
+    @include hit-area.min-target;
+
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--app-selection-text-color);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+
+    &:hover {
+        text-decoration: underline;
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+        border-radius: var(--app-radius-2xs);
+    }
+}

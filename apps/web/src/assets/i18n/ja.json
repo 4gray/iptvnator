@@ -2109,7 +2109,6 @@
             "PROBE_FAIL": "利用不可",
             "PROBE_CHECKING": "確認中",
             "AUTO_FAILOVER": "エラー時に自動切り替え",
-            "PLAYING_FROM": "再生元：",
             "SWITCH_TITLE": "ソースを利用できません: {{playlist}} に切り替えます",
             "SWITCH_DETAIL": "{{timecode}} から再開します",
             "SWITCHED_TO": "{{playlist}} に切り替えました",
@@ -2131,7 +2130,11 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "すべての言語",
             "LANGUAGE": "言語",
-            "SHOWING_OF_TOTAL": "{{total}}件中{{visible}}件"
+            "SHOWING_OF_TOTAL": "{{total}}件中{{visible}}件",
+            "WHERE_TO_WATCH": "視聴できるソース",
+            "NOTHING_KNOWN": "画質と言語は不明",
+            "SHOW_MORE": "さらに {{count}} 件を表示",
+            "SHOW_LESS": "表示を減らす"
         },
         "GRID": {
             "LOADING_MORE": "さらに読み込み中…",
@@ -2151,7 +2154,6 @@
             "EPISODE_NUMBER": "第{{episode}}話",
             "RESET_PROGRESS": "再生位置をリセット",
             "PLAY_FROM_BEGINNING": "最初から再生",
-            "OTHER_SOURCES": "他のソース",
             "OPEN_IN_EXTERNAL_PLAYER": "外部プレーヤーで開く",
             "SHOW_IN_CATEGORY": "カテゴリで表示",
             "HIDE_FROM_CONTINUE_WATCHING": "「続きを見る」から隠す",

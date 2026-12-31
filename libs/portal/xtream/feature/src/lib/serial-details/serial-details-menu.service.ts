@@ -191,7 +191,6 @@ export class SerialDetailsMenuService {
             playbackActive: this.bindings()?.playbackActive() ?? false,
             startPending: this.bindings()?.startPending() ?? false,
             watchBatchRunning: container?.seasonWatchBatchRunning() ?? false,
-            sourcesCount: 0,
             externalPlayerHint:
                 quickStart && this.runtime.supportsManagedExternalPlayers
                     ? this.externalPlayer() === 'vlc'

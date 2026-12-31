@@ -27,7 +27,10 @@ import {
     SimilarRailComponent,
     type SimilarRailItem,
     VodMoreMenuComponent,
-    VodSourcesChipComponent,
+    revealVodSourceList,
+    VodSourceLineComponent,
+    VodSourceListComponent,
+    VodVersionsButtonComponent,
     favoriteIcon,
     scrollToCastCrewRow,
 } from '@iptvnator/ui/components';
@@ -104,7 +107,9 @@ import {
         MetaChipComponent,
         SimilarRailComponent,
         VodMoreMenuComponent,
-        VodSourcesChipComponent,
+        VodSourceLineComponent,
+        VodSourceListComponent,
+        VodVersionsButtonComponent,
         XtreamDetailLoadErrorComponent,
     ],
 })
@@ -227,10 +232,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             routeContentId: this.selectedVodId,
         });
 
-        this.msUi.bind({
-            routeContentId: this.selectedVodId,
-            movieTitle: computed(() => this.multiSourceMovie()?.title ?? ''),
-        });
+        this.msUi.bind({ routeContentId: this.selectedVodId });
 
         this.playback.bind({
             vodId: this.selectedVodId,
@@ -584,9 +586,9 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         this.playback.closeInlinePlayer();
     }
 
-    readonly multiSourceTitle = this.msUi.multiSourceTitle;
     readonly versions = this.msUi.versions;
-    readonly activeSourceCaption = this.msUi.activeSourceCaption;
+    readonly currentSource = this.msUi.currentSource;
+    readonly revealSourceList = revealVodSourceList;
 
     playFromSource(sourceId: string): void {
         this.msUi.playFromSource(sourceId);
