@@ -90,7 +90,7 @@ export class AvplaySession {
     ) {
         const select = (position: number) => {
             this.subtitles.active = this.text[position] ? position : -1;
-            this.emit(subtitleEvent, '');
+            this.showLine('');
             this.applyTracks();
         };
         this.subtitles = { languages: [], active: -1, select };
@@ -109,9 +109,9 @@ export class AvplaySession {
                     attempt(() => avplay.pause());
                     this.emit('ended');
                 },
-                onsubtitlechange: (_ms: number, text: string) => {
+                onsubtitlechange: (ms: number, text: string) => {
                     if (this.subtitles.active >= 0 && !this.seeking)
-                        this.emit(subtitleEvent, plainText(String(text)));
+                        this.showLine(plainText(String(text)), Number(ms));
                 },
                 onerror: (type: string) => this.fail(String(type)),
             });
@@ -125,6 +125,22 @@ export class AvplaySession {
             );
         });
         if (!opened) this.fail('open');
+    }
+    private line?: { ms: number; timer?: ReturnType<typeof setTimeout> };
+    /** AVPlay need not report the end of a line, so it ends after its own time. */
+    private showLine(text: string, ms = 0) {
+        clearTimeout(this.line?.timer);
+        this.line = text && ms > 0 ? { ms } : undefined;
+        this.emit(subtitleEvent, text);
+        this.expireLine();
+    }
+    /** A paused line stays; its time starts again with playback. */
+    private expireLine() {
+        const line = this.line;
+        if (!line) return;
+        clearTimeout(line.timer);
+        if (!this.paused)
+            line.timer = setTimeout(() => this.showLine(''), line.ms);
     }
     private fail(message: string) {
         if (this.closed) return;
@@ -226,7 +242,18 @@ export class AvplaySession {
     }
     play() {
         return new Promise<void>((done, failed) => {
-            this.started = { done, failed };
+            // Every caller waiting for the same start hears how it ended.
+            const earlier = this.started;
+            this.started = {
+                done: () => {
+                    earlier?.done();
+                    done();
+                },
+                failed: (error) => {
+                    earlier?.failed(error);
+                    failed(error);
+                },
+            };
             if (this.ready) this.start();
         });
     }
@@ -265,6 +292,7 @@ export class AvplaySession {
             return;
         }
         this.paused = this.ended = false;
+        this.expireLine();
         this.applyTracks();
         this.emit('play');
         this.emit('playing');
@@ -276,6 +304,7 @@ export class AvplaySession {
         if (this.paused) return;
         attempt(() => this.avplay.pause());
         this.paused = true;
+        clearTimeout(this.line?.timer);
         this.emit('pause');
     }
     private get playedTime() {
@@ -296,7 +325,7 @@ export class AvplaySession {
         }
         const near = Math.abs(this.playedTime - seconds) < 1.8;
         this.seeking = true;
-        this.emit(subtitleEvent, '');
+        this.showLine('');
         this.emit('seeking');
         const settled = () => {
             if (this.closed) return;
@@ -342,6 +371,7 @@ export class AvplaySession {
     close() {
         this.pause();
         this.closed = true;
+        clearTimeout(this.line?.timer);
         clearInterval(this.selecting);
         attempt(() => this.avplay.close());
     }

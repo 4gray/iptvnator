@@ -76,8 +76,8 @@ async function fakeAvplay(page: Page, prepares: boolean) {
         Object.assign(window, {
             webapis: { avplay },
             avplayCalls: calls,
-            subtitle: (text: string) =>
-                listener['onsubtitlechange'](0, text, 0),
+            subtitle: (text: string, ms = 0) =>
+                listener['onsubtitlechange'](ms, text, 0),
         });
     }, prepares);
 }
@@ -85,13 +85,15 @@ const calls = (page: Page) =>
     page.evaluate(
         () => (window as unknown as { avplayCalls: string[] }).avplayCalls
     );
-const say = (page: Page, text: string) =>
+const say = (page: Page, text: string, ms = 0) =>
     page.evaluate(
-        (line) =>
-            (window as unknown as { subtitle: (t: string) => void }).subtitle(
-                line
-            ),
-        text
+        ([line, time]) =>
+            (
+                window as unknown as {
+                    subtitle: (t: string, ms: number) => void;
+                }
+            ).subtitle(line as string, time as number),
+        [text, ms]
     );
 const SETTING = 'iptvnator-tv-samsung-file-player';
 const useSamsungPlayer = (page: Page) =>
@@ -159,6 +161,10 @@ test('Samsung TVs show subtitles from the file and remember the language', async
     await say(page, '-Ne?\r<br><i>-Gel</i>\r');
     await expect(line).toHaveText('-Ne?\n-Gel');
     await say(page, ' ');
+    await expect(line).toHaveText('');
+    // A line ends after its own time even when the TV reports no end.
+    await say(page, 'Short line', 400);
+    await expect(line).toHaveText('Short line');
     await expect(line).toHaveText('');
 
     await say(page, 'Before the jump');
