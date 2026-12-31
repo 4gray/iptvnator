@@ -1,3 +1,4 @@
+import { DestroyRef, inject, signal, type Signal } from '@angular/core';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import {
     PHONE_VIEWPORT_QUERY,
@@ -35,11 +36,26 @@ export const EPG_GUIDE_ROW_HEIGHT_PX: Record<EpgGuideDensity, number> = {
 export const EPG_GUIDE_CHANNEL_COLUMN_PX = 232;
 /** On a phone the programmes need the width more than the channel names. */
 export const EPG_GUIDE_PHONE_CHANNEL_COLUMN_PX = 132;
-/** Read once per guide: the grid's scroll maths assume a fixed column. */
-export function epgGuideChannelColumnPx(): number {
-    return viewportMediaQuery(PHONE_VIEWPORT_QUERY)?.matches
-        ? EPG_GUIDE_PHONE_CHANNEL_COLUMN_PX
-        : EPG_GUIDE_CHANNEL_COLUMN_PX;
+/**
+ * The channel column for the current viewport. It follows the phone query,
+ * so a phone rotated while the guide is open gets the matching column.
+ * Call in an injection context.
+ */
+export function epgGuideChannelColumnPx(): Signal<number> {
+    const query = viewportMediaQuery(PHONE_VIEWPORT_QUERY);
+    const width = () =>
+        query?.matches
+            ? EPG_GUIDE_PHONE_CHANNEL_COLUMN_PX
+            : EPG_GUIDE_CHANNEL_COLUMN_PX;
+    const column = signal(width());
+    if (query) {
+        const onChange = () => column.set(width());
+        query.addEventListener('change', onChange);
+        inject(DestroyRef).onDestroy(() =>
+            query.removeEventListener('change', onChange)
+        );
+    }
+    return column.asReadonly();
 }
 /** Rows loaded ahead of the rendered range, in each direction. */
 export const EPG_GUIDE_ROW_BUFFER = 10;

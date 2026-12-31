@@ -199,7 +199,7 @@ export class EpgGuideComponent implements OnDestroy {
         viewport: () => this.viewport(),
         rows: () => this.rows(),
         rowHeightPx: () => this.rowHeightPx(),
-        channelColumnPx: () => this.channelColumnPx,
+        channelColumnPx: () => this.channelColumnPx(),
         blocksFor: (row) => this.blocksFor(row),
         activeRow: () => this.activeRowIndex(),
         ensureLoaded: (channels) => this.programsService.ensureLoaded(channels),

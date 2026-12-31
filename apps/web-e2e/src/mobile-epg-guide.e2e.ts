@@ -15,15 +15,17 @@ test.use({
     isMobile: true,
 });
 
+// Declared here, not in the test: `isMobile` fails context creation in
+// Firefox before a skip inside the test body could run.
+test.skip(
+    ({ browserName }) => browserName !== 'chromium',
+    'Touch phone emulation (isMobile) is Chromium-only.'
+);
+
 test('@mobile @pwa @xtream the guide drops keyboard chrome on a touch phone', async ({
-    browserName,
     page,
     pwaMocks,
 }) => {
-    test.skip(
-        browserName !== 'chromium',
-        'Touch phone emulation (isMobile) is Chromium-only.'
-    );
     await interceptPwaProviderRequests(page);
     await page.goto('/');
     await addXtreamPortal(page, 'Phone Guide Portal', pwaMocks);
@@ -48,4 +50,15 @@ test('@mobile @pwa @xtream the guide drops keyboard chrome on a touch phone', as
         .first()
         .boundingBox();
     expect(cell!.width).toBe(132);
+
+    // Rotated out of the phone layout and back, the column follows.
+    const cellWidth = () =>
+        guide
+            .locator('.epg-guide-row__channel-cell')
+            .first()
+            .evaluate((el) => el.getBoundingClientRect().width);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect.poll(cellWidth).toBe(232);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(cellWidth).toBe(132);
 });

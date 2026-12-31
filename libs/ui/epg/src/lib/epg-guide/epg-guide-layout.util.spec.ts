@@ -1,3 +1,4 @@
+import { TestBed } from '@angular/core/testing';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import {
     buildGuideDayAxis,
@@ -187,24 +188,47 @@ describe('epg-guide-layout.util', () => {
 
 describe('epgGuideChannelColumnPx', () => {
     const original = window.matchMedia;
-    const stubViewport = (matches: boolean) => {
-        window.matchMedia = ((query: string) =>
-            ({ matches, media: query }) as MediaQueryList) as never;
+    let listener: (() => void) | undefined;
+    const query = {
+        matches: false,
+        addEventListener: vi.fn((_: string, fn: () => void) => {
+            listener = fn;
+        }),
+        removeEventListener: vi.fn(),
     };
+
+    beforeEach(() => {
+        query.matches = false;
+        window.matchMedia = (() => query) as never;
+    });
 
     afterEach(() => {
         window.matchMedia = original;
+        TestBed.resetTestingModule();
     });
 
     it('keeps the wide channel column above the phone breakpoint', () => {
-        stubViewport(false);
-        expect(epgGuideChannelColumnPx()).toBe(EPG_GUIDE_CHANNEL_COLUMN_PX);
+        const column = TestBed.runInInjectionContext(epgGuideChannelColumnPx);
+        expect(column()).toBe(EPG_GUIDE_CHANNEL_COLUMN_PX);
     });
 
-    it('gives the programmes more of a phone screen', () => {
-        stubViewport(true);
-        expect(epgGuideChannelColumnPx()).toBe(
-            EPG_GUIDE_PHONE_CHANNEL_COLUMN_PX
+    it('follows a rotation into the phone layout and back out', () => {
+        const column = TestBed.runInInjectionContext(epgGuideChannelColumnPx);
+
+        query.matches = true;
+        listener?.();
+        expect(column()).toBe(EPG_GUIDE_PHONE_CHANNEL_COLUMN_PX);
+
+        TestBed.resetTestingModule();
+        expect(query.removeEventListener).toHaveBeenCalledWith(
+            'change',
+            listener
         );
+    });
+
+    it('uses the wide column where there is no matchMedia', () => {
+        window.matchMedia = undefined as never;
+        const column = TestBed.runInInjectionContext(epgGuideChannelColumnPx);
+        expect(column()).toBe(EPG_GUIDE_CHANNEL_COLUMN_PX);
     });
 });
