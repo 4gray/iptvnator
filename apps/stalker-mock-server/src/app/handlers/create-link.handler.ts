@@ -1,8 +1,32 @@
 import { Request, Response } from 'express';
+import {
+    EDGE_MOVIE,
+    MARKETING_LIVE_STREAM_ID_BASE,
+    edgeMediaExtension,
+} from '@iptvnator/shared/marketing-fixtures';
 import { resolveStreamUrl } from '../data-generator.js';
+import { MARKETING_CHANNEL_ID_BASE } from '../marketing-live.generator.js';
 import { buildRequestOrigin } from '../marketing-poster-url.js';
 import { extractMac } from '../request-mac.js';
 import { getScenario } from '../scenarios.js';
+
+function demoMediaPath(cmd: string, type: unknown, edge: boolean): string {
+    if (type === 'radio') return '/stream/audio.mp4';
+    if (edge && type === 'vod') return `/demo/movie/${EDGE_MOVIE.id}.mp4`;
+    if (type === 'itv') {
+        const match = /^ffrt4:\/\/(?:ch\/live|channel)\/(\d+)\/index\./.exec(
+            cmd
+        );
+        if (match) {
+            const id = Number(match[1]);
+            if (edge) return `/demo/live/${id}.${edgeMediaExtension(id)}`;
+            const streamId =
+                MARKETING_LIVE_STREAM_ID_BASE + id - MARKETING_CHANNEL_ID_BASE;
+            return `/demo/live/${streamId}.m3u8`;
+        }
+    }
+    return '/stream/tv-video.webm';
+}
 
 /**
  * Stalker create_link — returns a playable stream URL.
@@ -31,15 +55,20 @@ export function handleCreateLink(req: Request, res: Response): void {
     // Radio plays in an <audio> element, which needs a fixture with an audio
     // track; ITV/VOD get the video fixture.
     const gatedFile = req.query['type'] === 'radio' ? 'audio.mp4' : 'video.mp4';
-    const streamUrl = getScenario(mac).tvLazySeriesFixture
-        ? `${requestOrigin}/stream/tv-video.webm`
-        : getScenario(mac).rejectsQtEmbeddedStreamUa
-          ? `${requestOrigin}/stream/mag-ua/video.mp4`
-          : getScenario(mac).gatedStream
-            ? `${requestOrigin}/stream/gated/${gatedFile}`
-            : req.query['type'] === 'radio'
-              ? `${requestOrigin}/stream/audio.mp4`
-              : resolveStreamUrl(cmd, itemIndex);
+    const scenario = getScenario(mac);
+    const streamUrl =
+        scenario.marketingFixture || scenario.edgeFixture
+            ? requestOrigin +
+              demoMediaPath(cmd, req.query['type'], !!scenario.edgeFixture)
+            : scenario.tvLazySeriesFixture
+              ? `${requestOrigin}/stream/tv-video.webm`
+              : scenario.rejectsQtEmbeddedStreamUa
+                ? `${requestOrigin}/stream/mag-ua/video.mp4`
+                : scenario.gatedStream
+                  ? `${requestOrigin}/stream/gated/${gatedFile}`
+                  : req.query['type'] === 'radio'
+                    ? `${requestOrigin}/stream/audio.mp4`
+                    : resolveStreamUrl(cmd, itemIndex);
 
     console.log(`[create_link] MAC=${mac} cmd=${cmd} → ${streamUrl}`);
 

@@ -169,9 +169,10 @@ The shell is intentionally split into four persistent regions:
        [server storage mode](pwa-self-hosted.md#server-storage-mode) a server
        status shortcut sits above it: its dot shows online, offline or
        sign-in needed, and it opens Settings → Server. With household
-       profiles on, a profile switcher button (the active profile's avatar,
-       a `mat-menu` of the others and "Manage profiles") sits between the
-       two; the app provides it through `PROFILE_SWITCHER`, and other hosts
+       profiles on, a profile switcher button (the active profile's avatar;
+       a `mat-menu` with the active profile checked, the others and "Manage
+       profiles") sits between the two. The menu opens beside the rail, or
+       below the phone's top bar, with an arrow to the avatar; the app provides it through `PROFILE_SWITCHER`, and other hosts
        render nothing.
     4. No brand mark: it only repeated the first workspace link (Dashboard,
        or Sources when the dashboard is off).
@@ -524,6 +525,13 @@ switcher. The platform gestures above and browser Back still work there.
 
 ## Context Panel Rules
 
+The root drawer service keeps shared open and closed state. The lazy workspace
+shell owns the navigation and viewport listeners and detaches them when it
+is destroyed. On compact Android, entering Settings opens the section index.
+The initial redirect to General belongs to that same navigation. Choosing
+General from the index shows the section even when the URL is unchanged.
+Explicit section links and settings searches open the requested detail.
+
 The shell decides which secondary panel to show from the current route:
 
 1. `/workspace/sources`
@@ -568,11 +576,16 @@ width for their row layout, irrespective of the folders panel's width.
 The header carries the list's restore button. Channel rows
 stack the favorite and overflow actions. The list's overflow menu enters
 bulk selection, and finishing selection restores focus to that menu.
-An empty "This source" scope offers "All sources" in Favorites and Recently
-viewed. This also applies after removing the last saved movie or series while
-favorite folders are enabled. The actions remain available with the channel
-rail collapsed; the header keeps its restore button. On short screens the
-empty pane scrolls so both actions stay reachable.
+On entry, Favorites defaults to "All sources" if the current source is
+empty and another has saved items. Explicit scope links, history and manual
+choices take precedence. Returning to "This source" or removing the last
+item leaves it selected. The heart mascot and saving hint fill the content
+pane below the header. The channel list, its toggle and its keyboard
+shortcut stay inactive until the list returns. The header keeps the source
+switch and folder controls. When another source has favorites, the hint
+offers "All sources" instead. A failed check leaves the saving hint in place.
+Recently viewed always offers "All sources" in an empty source. Short panes
+scroll to keep actions reachable.
 On desktop, the folders header has the same hide chevron as a portal's
 category panel. The show-folders chevron is at the start of the collection
 header, even while the channel list is folded. The two states are saved

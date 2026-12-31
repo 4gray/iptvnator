@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { Store } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
 import {
     DataService,
@@ -12,6 +11,7 @@ import {
 } from '@iptvnator/services';
 import { StalkerPortalDiscoveryService } from '@iptvnator/portal/stalker/data-access';
 import { AddPlaylistDialogComponent } from './add-playlist-dialog.component';
+import { provideImportStore } from './import-store.stub';
 
 /**
  * The dialog is OnPush and its Add button reads `form.valid` of the real URL
@@ -39,9 +39,10 @@ describe('AddPlaylistDialogComponent with the real URL form', () => {
                     provide: MatDialogRef,
                     useValue: { close: jest.fn(), beforeClosed: () => EMPTY },
                 },
-                { provide: Store, useValue: { dispatch: jest.fn() } },
+                ...provideImportStore(),
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
-                { provide: MAT_DIALOG_DATA, useValue: null },
+                // Opened straight on the link form, as a deep link does.
+                { provide: MAT_DIALOG_DATA, useValue: { type: 'url' } },
                 {
                     provide: RuntimeCapabilitiesService,
                     useValue: { isElectron: true },
@@ -112,12 +113,9 @@ describe('AddPlaylistDialogComponent with the real URL form', () => {
         component.selectMethod('text');
         await settle();
         expect(checkbox()?.checked).toBe(false);
-        component.clearCurrentForm();
-        await settle();
-        expect(checkbox()?.checked).toBe(true);
     });
 
-    it('keeps provider and URL drafts in the dialog and resets only the cleared method', async () => {
+    it('keeps provider and URL drafts in the dialog and restores them masked', async () => {
         const component = fixture.componentInstance;
         component.selectMethod('xtream');
         await settle();
@@ -145,16 +143,50 @@ describe('AddPlaylistDialogComponent with the real URL form', () => {
                 fixture.nativeElement as HTMLElement
             ).querySelector<HTMLInputElement>('#password')?.type
         ).toBe('password');
-        component.clearCurrentForm();
         component.selectMethod('url');
         await settle();
         expect(component.urlUpload()!.form.controls.playlistName.value).toBe(
             'M3U draft'
         );
-        component.selectMethod('xtream');
-        await settle();
-        expect(component.xtreamImport()!.form.controls.username.value).toBe('');
     });
+
+    it.each([
+        [
+            'one source',
+            'Portal: http://stb.example.com/c/\nMAC: 00:1A:79:12:34:56',
+            1,
+        ],
+        [
+            'several sources',
+            'http://tv.example.com/list.m3u\nPortal: http://stb.example.com/c/\nMAC: 00:1A:79:12:34:56',
+            2,
+        ],
+    ])(
+        'opens the paste view for a message with %s pasted into the link',
+        async (_name, text, found) => {
+            const input = (
+                fixture.nativeElement as HTMLElement
+            ).querySelector<HTMLInputElement>('input[type="url"]')!;
+            const paste = (data: string) => {
+                const event = new Event('paste', { cancelable: true });
+                Object.assign(event, {
+                    clipboardData: { getData: () => data },
+                });
+                input.dispatchEvent(event);
+                return event.defaultPrevented;
+            };
+            expect(paste('https://lists.example/main.m3u\n')).toBe(false);
+            expect(paste('two words')).toBe(false);
+            expect(fixture.componentInstance.method()).toBe('url');
+
+            expect(paste(text)).toBe(true);
+            await settle();
+            const component = fixture.componentInstance;
+            expect(component.method()).toBe('auto');
+            expect(component.autoImport()?.textControl.value).toBe(text);
+            expect(component.autoImport()?.candidates()).toHaveLength(found);
+        }
+    );
 
     it('lets a newly detected candidate replace an older method draft', async () => {
         const component = fixture.componentInstance;

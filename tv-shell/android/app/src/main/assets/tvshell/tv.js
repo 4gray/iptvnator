@@ -160,6 +160,9 @@
     /** The ancestor walk and the computed style: asked only of the few elements that matter. */
     function isShown(el) {
         if (el.closest('[hidden],[inert],[aria-hidden="true"],.cdk-visually-hidden,.cdk-overlay-backdrop')) return false;
+        // Chromium can report a box for a field inside collapsed details even
+        // though it cannot receive focus. Keep the summary and its children.
+        if (el.closest('details:not([open]) > :not(summary)')) return false;
         var cs = getComputedStyle(el);
         if (cs.visibility === 'hidden' || cs.display === 'none' || cs.pointerEvents === 'none') return false;
         if (cs.opacity !== '0') return true;
@@ -579,6 +582,30 @@
         return content && isVisible(content) ? content : null;
     }
 
+    // The workspace body splits into a context sidebar (categories, with its own search/filter
+    // header toolbar) and the content pane (the list or detail). Both live inside .workspace-body,
+    // so neither is a shellBar; the sidebar's toolbar sits just to the right of the category list.
+    /** 'sidebar' or 'content' for an element inside the workspace body, else null. */
+    function workspacePane(el) {
+        if (!el || !el.closest || !el.closest('.workspace-body')) return null;
+        if (el.closest('main,[role="main"]')) return 'content';
+        if (el.closest('aside')) return 'sidebar';
+        return null;
+    }
+
+    /** The content pane of the workspace body that holds el, when shown. */
+    function workspaceContent(el) {
+        var body = el && el.closest ? el.closest('.workspace-body') : null;
+        var content = body && body.querySelector('main,[role="main"]');
+        return content && isVisible(content) ? content : null;
+    }
+
+    /** The sidebar or content element of el's workspace pane (the column to stay inside). */
+    function paneScope(el, pane) {
+        if (pane === 'content') return workspaceContent(el);
+        return el && el.closest ? el.closest('aside') : null;
+    }
+
     /** The closest qualifying element of scope straight ahead of src (overlapping its beam). */
     function nearestInBeam(dir, src, scope, exclude) {
         var list = candidates(scope, exclude, true);
@@ -836,6 +863,35 @@
             if (page && page.contains(exclude)) {
                 var ahead = nearestInBeam(dir, src, page, exclude);
                 if (ahead) next = { el: ahead };
+            }
+        }
+        // The workspace body is two columns: a context sidebar (categories, with its own
+        // search/filter header toolbar) and the content pane. The D-pad treats them as columns —
+        // Up/Down stays within a column, and only Left/Right crosses between them. Without this the
+        // content is an island: Right from a category lands on the sidebar's toolbar (nearer than
+        // the far content, and not a shellBar), and Up/Down out of the content falls back into the
+        // category list when nothing in the content lies straight ahead.
+        if (next && exclude) {
+            var fromPane = workspacePane(exclude), toPane = workspacePane(next.el);
+            if (fromPane && (dir === 'up' || dir === 'down') && toPane && toPane !== fromPane) {
+                // Keep vertical movement inside the source column.
+                var within = findNext(dir, src, paneScope(exclude, fromPane), exclude);
+                next = within ? { el: within.el } : null;
+            } else if (fromPane === 'sidebar' && dir === 'right') {
+                // A sidebar control level with this one comes first: the next toolbar button
+                // (search, then sort, then manage) or the search field's Clear. With none - the
+                // last toolbar button, or a category entry - Right enters the content pane
+                // instead of the toolbar above the list.
+                var alongRow = nearestInBeam(dir, src, paneScope(exclude, 'sidebar'), exclude);
+                if (alongRow) {
+                    next = { el: alongRow };
+                } else if (toPane !== 'content') {
+                    var intoContent = workspaceContent(exclude);
+                    if (intoContent) {
+                        var intoNext = findNext(dir, src, intoContent, exclude);
+                        if (intoNext) next = { el: listEntry(intoNext.el, exclude) };
+                    }
+                }
             }
         }
         // Channel list beside a preview player: keep the row's own actions reachable. When
@@ -1602,7 +1658,18 @@
             native('toast', 'No stream to open');
             return false;
         }
-        native('openExternal', url, lastMediaTitle || document.title || '');
+        var title = lastMediaTitle || document.title || '';
+        // The web app publishes resume metadata for a resumable VOD/episode so a position-reporting
+        // player (VLC, MX Player, Just Player) can resume and report its final position back.
+        var resume = window.iptvnatorAndroidExternalPlayback;
+        if (resume && typeof resume.id === 'string' && resume.checkpoint
+            && typeof resume.checkpoint === 'object') {
+            var position = typeof resume.position === 'number' && resume.position > 0
+                ? Math.floor(resume.position * 1000) : 0;
+            native('openExternal', url, title, resume.id, { checkpoint: resume.checkpoint }, position);
+        } else {
+            native('openExternal', url, title);
+        }
         return true;
     };
 

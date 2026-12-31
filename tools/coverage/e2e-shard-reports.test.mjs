@@ -38,6 +38,16 @@ function makeTemporaryDir(prefix) {
     return root;
 }
 
+function playwrightSpec(title, projectResults) {
+    return {
+        title,
+        tags: [],
+        tests: projectResults.map((attempts) => ({
+            results: attempts.map((status) => ({ status })),
+        })),
+    };
+}
+
 // `results` lists the status of every Playwright attempt (retries included)
 // and applies to each title; `status` is the single-attempt shorthand.
 // `projectResults` holds one such attempt list per Playwright project, for
@@ -55,13 +65,7 @@ function playwrightReport({
         suites: [
             {
                 file,
-                specs: titles.map((title) => ({
-                    title,
-                    tags: [],
-                    tests: projectResults.map((attempts) => ({
-                        results: attempts.map((attempt) => ({ status: attempt })),
-                    })),
-                })),
+                specs: titles.map((title) => playwrightSpec(title, projectResults)),
             },
         ],
         errors: [],
@@ -225,18 +229,19 @@ describe('e2e-semantic-summary CLI', () => {
         return root;
     }
 
-    function runSummary(root, args) {
+    function runSummary(root, args, project = 'electron-backend-e2e') {
         const stepSummary = path.join(root, 'step-summary.md');
+        const prefix = project ? `${project}-` : '';
         const result = spawnSync(
             process.execPath,
-            [summaryScript, '--project=electron-backend-e2e', ...args],
+            [summaryScript, ...(project ? [`--project=${project}`] : []), ...args],
             { cwd: root, encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: stepSummary } }
         );
         return {
             ...result,
             stepSummary: existsSync(stepSummary) ? readFileSync(stepSummary, 'utf8') : '',
-            summaryPath: path.join(root, 'coverage/e2e/electron-backend-e2e-semantic-summary.md'),
-            jsonPath: path.join(root, 'coverage/e2e/electron-backend-e2e-semantic-summary.json'),
+            summaryPath: path.join(root, `coverage/e2e/${prefix}semantic-summary.md`),
+            jsonPath: path.join(root, `coverage/e2e/${prefix}semantic-summary.json`),
         };
     }
 
@@ -386,6 +391,88 @@ describe('e2e-semantic-summary CLI', () => {
         assert.match(markdown, /\| Workspace search across providers \| @search \| 1 \| covered \|/);
     });
 
+    it('requires a passing attempt to cover a journey and distinguishes absent tags', () => {
+        const root = makeWorkspace();
+        const report = playwrightReport({ file: 'src/sample.e2e.ts', titles: [] });
+        report.suites[0].specs = [
+            playwrightSpec('skips @search', [['skipped']]),
+            playwrightSpec('has no attempts @critical', [[]]),
+            playwrightSpec('stops early @epg', [['interrupted']]),
+            playwrightSpec('has no browser @settings', []),
+            playwrightSpec('incomplete @m3u', [['skipped'], []]),
+            playwrightSpec('incomplete @stalker', [[], ['skipped']]),
+            playwrightSpec('invalid attempt @persistence', [['flaky']]),
+        ];
+        writeReport(root, 'shards', report);
+
+        const result = runSummary(root, ['--input=shards']);
+
+        assert.equal(result.status, 0, result.stderr);
+        for (const tag of [
+            'search', 'critical', 'epg', 'settings', 'm3u', 'stalker', 'persistence',
+        ]) {
+            assert.ok(result.stepSummary.includes(`| @${tag} | 1 | not-run |`), tag);
+        }
+        assert.match(result.stepSummary, /\| @xtream \| 0 \| missing \|/);
+        assert.doesNotMatch(result.stepSummary, /\| covered \|/);
+        const tests = JSON.parse(readFileSync(result.jsonPath, 'utf8'));
+        assert.deepEqual(tests.map((test) => test.status), [
+            'skipped', 'unknown', 'interrupted', 'unknown', 'unknown', 'unknown', 'unknown',
+        ]);
+    });
+
+    it('uses the strongest evidence across browsers and matching specs', () => {
+        const root = makeWorkspace();
+        const report = playwrightReport({ file: 'src/sample.e2e.ts', titles: [] });
+        report.suites[0].specs = [
+            playwrightSpec('first @search', [['skipped'], ['passed']]),
+            playwrightSpec('second @search', [['passed'], ['skipped']]),
+            playwrightSpec('third @search', [[]]),
+            playwrightSpec('passes @epg', [['passed']]),
+            playwrightSpec('times out @epg', [['timedOut']]),
+            playwrightSpec('fails @critical', [['failed', 'passed'], ['failed']]),
+            playwrightSpec('recovers @settings', [['passed'], ['timedOut', 'passed']]),
+        ];
+        writeReport(root, 'shards', report);
+
+        const result = runSummary(root, ['--input=shards']);
+
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(result.stepSummary, /\| @search \| 3 \| covered \|/);
+        assert.match(result.stepSummary, /\| @epg \| 2 \| failing \|/);
+        assert.match(result.stepSummary, /\| @critical \| 1 \| failing \|/);
+        assert.match(result.stepSummary, /\| @settings \| 1 \| covered \|/);
+        assert.match(result.stepSummary, /flaky: 1/);
+        const tests = JSON.parse(readFileSync(result.jsonPath, 'utf8'));
+        assert.deepEqual(tests.map((test) => test.status), [
+            'passed', 'passed', 'unknown', 'passed', 'failed', 'failed', 'flaky',
+        ]);
+    });
+
+    it('never counts expected failures or unexpected passes as successful coverage', () => {
+        const root = makeWorkspace();
+        const report = playwrightReport({ file: 'src/sample.e2e.ts', titles: [] });
+        const known = playwrightSpec('known @settings', [['failed']]);
+        const unexpected = playwrightSpec('unexpected @search', [['passed'], ['passed']]);
+        const unexpectedWithoutOutcome = playwrightSpec('unexpected @epg', [['passed']]);
+        const rejectedSpec = playwrightSpec('rejected @m3u', [['passed']]);
+        Object.assign(known.tests[0], { expectedStatus: 'failed', status: 'expected' });
+        unexpected.tests[0].status = 'unexpected';
+        unexpectedWithoutOutcome.tests[0].expectedStatus = 'failed';
+        rejectedSpec.ok = false;
+        report.suites[0].specs = [known, unexpected, unexpectedWithoutOutcome, rejectedSpec];
+        writeReport(root, 'shards', report);
+
+        const result = runSummary(root, ['--input=shards']);
+
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(result.stepSummary, /\| @settings \| 1 \| expected-failure \|/);
+        assert.match(result.stepSummary, /\| @search \| 1 \| failing \|/);
+        assert.match(result.stepSummary, /\| @epg \| 1 \| failing \|/);
+        assert.match(result.stepSummary, /\| @m3u \| 1 \| failing \|/);
+        assert.doesNotMatch(result.stepSummary, /\| covered \|/);
+    });
+
     it('refuses to summarize an incomplete shard set', () => {
         const root = makeWorkspace();
         const shards = path.join(root, 'shards');
@@ -424,6 +511,42 @@ describe('e2e-semantic-summary CLI', () => {
         assert.equal(result.status, 1);
         assert.match(result.stderr, /input does not exist/);
         assert.match(result.stepSummary, /not written.*input does not exist/);
+        assert.equal(existsSync(result.summaryPath), false);
+    });
+
+    it('never falls back to another report for an empty explicit input', () => {
+        const root = makeWorkspace();
+        writeReport(root, 'dist/test-results/electron-backend-e2e', playwrightReport({
+            file: 'src/sample.e2e.ts',
+            titles: ['runs @settings'],
+        }));
+
+        const result = runSummary(root, ['--input=']);
+
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /--input requires a value/);
+        assert.equal(existsSync(result.summaryPath), false);
+    });
+
+    it('refuses to assign a single explicit report to both default projects', () => {
+        const root = makeWorkspace();
+        writeReport(root, 'shards', playwrightReport({
+            file: 'src/sample.e2e.ts',
+            titles: ['runs @settings'],
+        }));
+
+        const result = runSummary(root, ['--input=shards'], null);
+
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /--input requires --project/);
+        assert.equal(existsSync(result.summaryPath), false);
+    });
+
+    it('refuses an unknown E2E project before reading or writing reports', () => {
+        const result = runSummary(makeWorkspace(), [], 'sample-e2e');
+
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /Unknown E2E project/);
         assert.equal(existsSync(result.summaryPath), false);
     });
 
@@ -512,5 +635,57 @@ describe('e2e-semantic-summary CLI', () => {
         assert.match(markdown, /Source: spec source scan/);
         assert.match(markdown, /Reports: none/);
         assert.match(markdown, /Statuses: not-run: 1/);
+        assert.match(markdown, /\| @critical \| 1 \| detected \|/);
+        assert.doesNotMatch(markdown, /\| covered \|/);
+    });
+
+    it('labels an empty source scan without claiming to have found a report', () => {
+        const result = runSummary(makeWorkspace(), []);
+
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(result.stepSummary, /Source: spec source scan/);
+        assert.match(result.stepSummary, /\| @critical \| 0 \| missing \|/);
+    });
+
+    it('keeps source discovery separate from Playwright results in the combined report', () => {
+        const root = makeWorkspace();
+        const directory = path.join(root, 'apps/electron-backend-e2e/src');
+        mkdirSync(directory, { recursive: true });
+        writeFileSync(
+            path.join(directory, 'sample.e2e.ts'),
+            "test('checks @settings @critical @xtream', async () => {});\n"
+        );
+        const report = playwrightReport({ file: 'src/sample.e2e.ts', titles: [] });
+        report.suites[0].specs = [
+            playwrightSpec('loads @settings', [['passed']]),
+            playwrightSpec('skips @xtream', [['skipped']]),
+        ];
+        writeReport(root, 'dist/test-results/web-e2e', report);
+
+        const result = runSummary(root, [], null);
+
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(result.stepSummary, /Source: Playwright JSON report and spec source scan/);
+        assert.match(result.stepSummary, /\| @settings \| 2 \| covered \|/);
+        assert.match(result.stepSummary, /\| @critical \| 1 \| detected \|/);
+        assert.match(result.stepSummary, /\| @xtream \| 2 \| not-run \|/);
+    });
+
+    it('scans TV sources for the TV project even when web sources exist', () => {
+        const root = makeWorkspace();
+        for (const project of ['web-e2e', 'tv-e2e']) {
+            const directory = path.join(root, 'apps', project, 'src');
+            mkdirSync(directory, { recursive: true });
+            writeFileSync(
+                path.join(directory, 'sample.e2e.ts'),
+                `test('checks @${project}', async () => {});\n`
+            );
+        }
+
+        const result = runSummary(root, [], 'tv-e2e');
+
+        assert.equal(result.status, 0, result.stderr);
+        const tests = JSON.parse(readFileSync(result.jsonPath, 'utf8'));
+        assert.deepEqual(tests.map((test) => test.tags), [['@tv-e2e']]);
     });
 });

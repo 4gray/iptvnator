@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    input,
     output,
     signal,
 } from '@angular/core';
@@ -20,6 +21,7 @@ import { PlaylistSwitcherComponent } from './playlist-switcher.component';
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubPanelComponent {
+    readonly libraryActive = input(false);
     readonly closeRequested = output<void>();
     readonly playlistSelected = output<string>();
     readonly addPlaylistRequested = output<void>();
@@ -84,6 +86,15 @@ describe('PlaylistSwitcherComponent', () => {
     });
 
     afterEach(() => fixture.destroy());
+
+    it('names the Library instead of the last source while it is open', () => {
+        fixture.componentRef.setInput('libraryActive', true);
+        fixture.detectChanges();
+        expect(trigger().querySelector('.name')?.textContent?.trim()).toBe(
+            'SETTINGS.LABS.LIBRARY'
+        );
+        expect(trigger().querySelector('app-source-tile')).toBeNull();
+    });
 
     it('names the active source by its host, never by a credential URL', () => {
         expect(trigger().querySelector('.name')?.textContent?.trim()).toBe(

@@ -1,5 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { backFromPlayback, addSource, backend, nav, start } from './helpers';
+import { prepareLiveMedia } from './live-media';
 
 async function geometry(page: Page) {
     return page.evaluate(() => {
@@ -24,7 +25,8 @@ test('Live shows categories beside channels, Back and Left restore category/chan
 }) => {
     await start(page);
     await addSource(page, 'xtream');
-    await nav(page, 'TV', false);
+    // Use the same silent native test decoder as the other Live navigation specs.
+    await prepareLiveMedia(page, false);
     await expect(page.getByLabel('Category', { exact: true })).toHaveCount(0);
     const category = page.locator('.live-category').nth(1);
     const categoryKey = await category.getAttribute('data-focus');

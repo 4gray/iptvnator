@@ -35,10 +35,10 @@ make its source files inputs to the test hash.
 
 ## Nx Dependency Updates
 
-Keep `nx` and every official `@nx/*` package on the same exact version. Run
-`pnpm run deps:nx:validate` after any manifest or lockfile update; CI runs the
-same policy check and rejects both direct specifier drift and multiple resolved
-Nx versions.
+Keep `nx` and every official `@nx/*` package on the same exact version.
+Run `pnpm run deps:nx:validate` after updating a manifest, lockfile or
+`pnpm-workspace.yaml`. The check covers direct specifiers, resolved Nx
+versions and the allowances for Nx peers in `peerDependencyRules.allowedVersions`.
 
 Dependabot groups routine minor and patch Nx updates when possible. A security
 update may still contain only the vulnerable package, so replace an incomplete
@@ -56,7 +56,11 @@ Omit `pnpm nx migrate --run-migrations` when the first command reports that no
 migrations exist. Major Nx updates always use this manual workflow and the
 resulting PR runs the full CI pipeline.
 
-Nx 24.0.4 uses inferred Jest and ESLint tasks instead of the removed
+The Playwright plugin keeps `installBrowsers: false` as of Nx 24.2. CI installs
+Chromium explicitly. Inferring a root browser-install target would make Nx
+treat imports of the root manifest via `@package` as application imports.
+
+Nx 24.2.1 uses inferred Jest and ESLint tasks instead of the removed
 `@nx/jest:jest` and `@nx/eslint:lint` executors. The Jest plugin includes only
 the projects migrated from that executor; Angular ESM command targets retain
 their existing runner, environment and workspace-root configuration. Preserve
@@ -69,12 +73,17 @@ Shared ESLint config patterns have an explicit workspace base path so inferred
 project-local lint commands preserve existing rule scopes and baseline entries.
 Coverage tooling reads resolved Nx project targets, including inferred tasks;
 raw `project.json` alone is no longer a complete target inventory.
-`affected.legacy` keeps the previous project-level affected selection during
-this toolchain migration.
+
+An explicit `lint.inputs` list replaces the defaults. Include the named
+`eslintConfig` input alongside project-specific files, as in
+`electron-backend:lint` with its embedded MPV contracts.
+`pnpm run e2e:task-graphs:validate` checks affected ESLint targets for both
+the root configuration and the line-count baseline. The PR preview of
+affected E2E suites sets `NX_LEGACY_AFFECTED` only for that preview.
 
 ## Angular 22 Toolchain Compatibility
 
-The workspace uses Angular 22.3.4, CLI/build 22.3.2, Nx 24.1.1 and TypeScript
+The workspace uses Angular 22.3.4, CLI/build 22.3.2, Nx 24.2.1 and TypeScript
 6.0. Framework and CLI patch numbers may differ. Keep framework packages aligned
 in both dependency sections and all official Nx packages on one exact version.
 When updating the [patched service worker](pwa-self-hosted.md#application-updates-and-offline-recovery),
@@ -105,7 +114,7 @@ Third-party packages need scoped compatibility bridges in
 
 - `nx-electron@22.0.0` still declares Nx 22 peers. Its existing package-layout
   patch also changes the removed `@nx/js/src/utils/buildable-libs-utils` import
-  to `@nx/js/internal`. Scoped peer allowances select Nx 24.0.4; revalidate them
+  to `@nx/js/internal`. Scoped peer allowances select Nx 24.2.1; revalidate them
   with the executor/package tests and real Electron builds on upgrades.
   A package extension supplies its undeclared runtime
   dependency `webpack-node-externals`. The packaging suite loads every executor
@@ -146,7 +155,10 @@ Vitest projects declare an explicit `nx:run-commands` test target with
 `vitest` in `metadata.technologies`. The project filter under
 `targetDefaults.test` in `nx.json` lists these projects and supplies the
 command, project root, cache inputs and coverage output. Keep them out of
-the Jest plugin's include list.
+the Jest plugin's include list. The framework-free `portal-stalker-client`
+and `portal-xtream-client` libraries use Vitest in Node. TV and Angular
+depend on those libraries independently. The graph tests check that
+`tv:build` hashes both clients and excludes the Angular provider stores.
 
 `libs/shared/testing/vitest.config.mts` resolves public aliases from
 `tsconfig.base.json` and isolates each spec in a VM context. Node is the
@@ -375,10 +387,22 @@ documents, migration). Only the web app imports it; it reaches `services`
 internals through `@iptvnator/services/server-storage-support`, and `services`
 never imports it back.
 `shared-sync` (`@iptvnator/shared/sync/activity` and `/history`, existing
-shared-runtime tags plus `domain:shared-sync`) holds activity and history sync
-clients and stores; workspace-runtime-data-access and TV import the
-framework-free activity entrypoint. It builds on
-`@iptvnator/services/sync-support`, and `services` never imports it back.
+shared-runtime tags plus `domain:shared-sync`) holds the framework-free
+activity and history clients and stores used by workspace-runtime-data-access
+and TV. Keep `shared-sync` and `services` independent. Both use the profile
+contract in `@iptvnator/shared/interfaces/profiles` and the IndexedDB record
+store in `@iptvnator/shared/sync-storage` (`scope:shared`,
+`domain:shared-runtime`, `type:data-access`). The store has no Angular,
+Electron or SQLite dependency. Only the activity and favorites adapters
+choose record validation and database names.
+
+Nx includes project dependencies from tests when computing affected projects.
+Keep the historical SQLite and backup round-trip test in
+`workspace-runtime-data-access`, which composes these dependencies.
+`tv:build` must track the IndexedDB implementation and stay independent of
+`services` and `database`. The inputs are checked in
+`tools/nx/project-inputs.test.mjs`.
+
 The TV's optional namespaced IndexedDB activity adapter binds records and
 pending operations to exact URL, instance, profile and consent, while the
 default web adapter retains its historical database name and record validation.

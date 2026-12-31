@@ -15,7 +15,7 @@
  *       Run the validation command for each Tier B/C project. Uses the
  *       entry's `validationCommand` when present, falling back to
  *       `pnpm nx test <project>`. Projects with an `e2e` target are skipped
- *       because the E2E workflow already runs them on every PR.
+ *       here. Their Playwright runs are tracked separately.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -51,7 +51,7 @@ function runNonTierA() {
     for (const project of [...tiers.tierB, ...tiers.tierC]) {
         if (e2eProjects.has(project.name)) {
             console.log(
-                `==> Skipping ${project.name}: covered by the E2E workflow.`
+                `==> Skipping ${project.name} in unit validation. ${project.reason}`
             );
             continue;
         }

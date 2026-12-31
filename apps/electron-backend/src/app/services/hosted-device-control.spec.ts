@@ -58,6 +58,19 @@ describe('hosted device control', () => {
         jest.restoreAllMocks();
     });
 
+    it('revokes all devices through owner worker even when pairing is unavailable', async () => {
+        status.publicRoute = 'unverified';
+        await expect(invoke({ action: 'revoke-all' })).resolves.toBeUndefined();
+        expect(worker).toHaveBeenCalledWith({
+            path: '/v1/devices',
+            method: 'DELETE',
+        });
+        worker.mockResolvedValueOnce({ status: 500, body: undefined });
+        await expect(invoke({ action: 'revoke-all' })).rejects.toThrow(
+            'Hosted device request failed'
+        );
+    });
+
     it('only creates tunnel invitations for an Access-protected route and uses the worker', async () => {
         status.publicRoute = 'unverified';
         await expect(invoke({ action: 'invite' })).rejects.toThrow(

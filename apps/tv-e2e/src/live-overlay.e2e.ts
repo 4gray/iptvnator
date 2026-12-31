@@ -107,7 +107,11 @@ test('expanded guide shows supplied days and descriptions, windows rows and keep
     await expect(guide.locator('[data-focus="guide-close"]')).toBeFocused();
     await expect(guide.locator('[data-focus^="guide-day-"]')).toHaveCount(7);
     await page.setViewportSize({ width: 1280, height: 720 });
-    await checkHorizontalRail(page, guide.locator('.programme-guide-days'));
+    await checkHorizontalRail(
+        page,
+        guide.locator('.programme-guide-days'),
+        'stay'
+    );
     // Check Tab order at list origin; the current-time window is exercised below.
     await guide
         .getByRole('region', { name: 'Programmes', exact: true })

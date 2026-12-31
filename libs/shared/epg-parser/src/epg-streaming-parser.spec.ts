@@ -270,8 +270,31 @@ describe('streamed XMLTV programme batches', () => {
         }
     }
 
+    it('limits pending rows independently of progress and invalid listings', () => {
+        const batches: ParsedProgram[][] = [];
+        const progress: number[] = [];
+        const parser = new StreamingEpgParser(
+            () => undefined,
+            (rows) => batches.push(rows),
+            (_, count) => progress.push(count),
+            100,
+            4,
+            2
+        );
+        const invalid = plain.replace('20280428130000', '20281328130000');
+        parser.write(header + plain + detailed + invalid + illustrated);
+        parser.write(plain + detailed + '</tv>');
+        expect(parser.finish().totalPrograms).toBe(6);
+        expect(batches.map((rows) => rows.map(epgProgrammeTitle))).toEqual([
+            ['First', 'Été'],
+            ['Серия'],
+            ['First', 'Été'],
+        ]);
+        expect(progress).toEqual([0, 4, 6]);
+    });
+
     it('sends only the first record and the unsupported tail to SAX', () => {
-        const tail = programme('<title>Tea &amp; coffee</title>') + '</tv>';
+        const tail = programme('<title>Tea &#38; coffee</title>') + '</tv>';
         const xml = [
             header,
             plain,
@@ -305,7 +328,7 @@ describe('streamed XMLTV programme batches', () => {
         '<icon src="a&amp;b" />',
         '<icon src="poster" width="32" height="48"/>',
         icon + icon,
-        '<episode-num system="test">A &amp; B</episode-num>',
+        '<episode-num system="test">A &#x26; B</episode-num>',
         episode + episode,
     ])('preserves unsupported metadata via SAX (case %#)', (metadata) => {
         const xml =
@@ -411,6 +434,38 @@ describe('streamed XMLTV programme batches', () => {
         }
         return reference;
     }
+
+    it('decodes predefined entities once and keeps adjacent CDATA literal', () => {
+        const encoded = channelFirst(
+            '<title lang="fr"> &quot;Tea&quot; &amp; &apos;coffee&apos; </title>' +
+                '<desc>&lt;tag&gt;&amp;lt;&amp;amp;</desc>' +
+                '<category>&amp;&amp;</category>' +
+                '<episode-num system="onscreen">A &amp; B</episode-num>' +
+                '<rating system="age"><value>&gt; 6</value></rating>'
+        );
+        const mixed = programme(
+            '<title><![CDATA[&quot;&raw;]]></title><desc>&amp;quot;</desc>'
+        );
+        const prefix = header + plain;
+        const xml = prefix + encoded + mixed + detailed + '</tv>';
+        const reference = expectSaxInput(xml, prefix + '</tv>');
+        for (let i = 1; i < encoded.length; i++) {
+            const cut = prefix.length + i;
+            expect(
+                parse([xml.slice(0, cut), xml.slice(cut)], true)
+            ).toStrictEqual(reference);
+        }
+    });
+
+    it('leaves mixed numeric references to SAX and resumes at the next record', () => {
+        const prefix =
+            header +
+            plain +
+            programme(
+                '<title>&quot;A&#x26;B&quot;</title><desc>&amp; &#38;</desc>'
+            );
+        expectSaxInput(prefix + detailed + '</tv>', prefix + '</tv>');
+    });
 
     it('skips SAX for complete CDATA fields and keeps their text literal', () => {
         const listing = channelFirst(
@@ -544,6 +599,10 @@ describe('streamed XMLTV programme batches', () => {
 
     it.each([
         '<title>unescaped & text</title>',
+        '<title>&amp; &missing;</title>',
+        '<title>&quot</title>',
+        '<title>&AMP;</title>',
+        '<title>&lt;ok&gt;</title><desc>&amp; &bad</desc>',
         '<title>bad ]]></title>',
         '<title><![CDATA[bad\u0000text]]></title>',
         '<title><![CDATA[open</title>',

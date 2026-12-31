@@ -38,7 +38,7 @@ const params = {
     password: source.password!,
 };
 const signal = () => new AbortController().signal;
-function mockLibrary(t: TestContext) {
+function mockLibrary(t: TestContext, fenced = false) {
     let instance = settings.library.instanceId;
     let password = source.password;
     let revision = 1;
@@ -60,7 +60,10 @@ function mockLibrary(t: TestContext) {
                     apiVersion: 1,
                     instanceId: instance,
                     auth: 'token',
-                    capabilities: ['xtream-catalogue-v1'],
+                    capabilities: [
+                        'xtream-catalogue-v1',
+                        ...(fenced ? ['xtream-linked-provider-meta-v1'] : []),
+                    ],
                 });
             }
             assert.equal(
@@ -80,6 +83,24 @@ function mockLibrary(t: TestContext) {
                     },
                     { headers: { ETag: `"generation-${revision}"` } }
                 );
+            if (url.pathname.endsWith('/provider-meta')) {
+                assert.equal(
+                    headers.get('if-match'),
+                    `"generation-${revision}"`
+                );
+                assert.deepEqual(Array.from(url.searchParams.keys()), [
+                    'action',
+                    'mediaId',
+                ]);
+                const before = revision;
+                afterProvider();
+                if (before !== revision)
+                    return new Response(null, { status: 412 });
+                return Response.json({
+                    action: 'get_vod_info',
+                    payload: { movie_data: { stream_id: 1 } },
+                });
+            }
             if (url.pathname.endsWith('/provider-targets')) {
                 assert.deepEqual(JSON.parse(String(init.body)), {
                     url: source.url,
@@ -255,4 +276,78 @@ test('legacy gateway sends the canonical Xtream user agent when no custom value 
         requests[1].searchParams.get('userAgent'),
         XTREAM_CLIENT_USER_AGENT
     );
+});
+
+test('warm browser metadata verifies a replacement instance without sending the saved token', async (t) => {
+    const mock = mockLibrary(t, true);
+    const transport = createProviderGateway(settings, source);
+    await transport.request(source, 'xtream', params, signal());
+    mock.replaceInstance();
+    const start = mock.calls.length;
+    await assert.rejects(transport.request(source, 'xtream', params, signal()));
+    assert.deepEqual(
+        mock.calls.slice(start).map((url) => url.pathname),
+        ['/api/v1/instance']
+    );
+});
+
+test('warm browser metadata checks identity and reuses the verified source generation', async (t) => {
+    const mock = mockLibrary(t, true);
+    const transport = createProviderGateway(settings, source);
+    await transport.request(source, 'xtream', params, signal());
+    const first = mock.calls.length;
+    assert.deepEqual(
+        await transport.request(source, 'xtream', params, signal()),
+        { movie_data: { stream_id: 1 } }
+    );
+    assert.deepEqual(
+        mock.calls.slice(first).map((url) => url.pathname),
+        ['/api/v1/instance', '/api/v1/playlists/linked-source/provider-meta']
+    );
+    assert.ok(
+        !mock.calls.some((url) => url.pathname.endsWith('/provider-targets'))
+    );
+    mock.onProvider(mock.bump);
+    await assert.rejects(transport.request(source, 'xtream', params, signal()));
+    mock.onProvider(() => undefined);
+    await transport.request(source, 'xtream', params, signal());
+    assert.ok(
+        mock.calls
+            .slice(first + 2)
+            .some((url) => url.pathname.endsWith('/v1/playlists/linked-source'))
+    );
+});
+
+test('TV library rollback keeps verified legacy requests on capable servers', async (t) => {
+    const mock = mockLibrary(t, true);
+    const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
+    Object.defineProperty(globalThis, 'window', {
+        configurable: true,
+        value: {
+            localStorage: {
+                getItem: (key: string) =>
+                    key === 'iptvnator.tv.disableLibraryReadOptimizations'
+                        ? '1'
+                        : null,
+            },
+        },
+    });
+    try {
+        const gateway = createProviderGateway(settings, source);
+        await gateway.request(source, 'xtream', params, signal());
+        assert.deepEqual(
+            mock.calls.map((url) => url.pathname),
+            [
+                '/api/v1/instance',
+                '/api/v1/playlists/linked-source',
+                '/api/provider-targets',
+                '/api/xtream',
+                '/api/v1/instance',
+                '/api/v1/playlists/linked-source',
+            ]
+        );
+    } finally {
+        if (previous) Object.defineProperty(globalThis, 'window', previous);
+        else Reflect.deleteProperty(globalThis, 'window');
+    }
 });

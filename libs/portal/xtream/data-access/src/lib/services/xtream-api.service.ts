@@ -1,4 +1,7 @@
-import type { EpgResponse } from '../xtream-epg-normalizer';
+import {
+    type EpgResponse,
+    loadEpgNormalizer,
+} from '@iptvnator/portal/xtream/client/epg';
 import { inject, Injectable } from '@angular/core';
 import { EpgPreferencesService, DataService } from '@iptvnator/services';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
@@ -67,12 +70,6 @@ const XTREAM_ACCOUNT_ACTIONS = [
     null,
     'get_profile',
 ] as const;
-
-async function loadEpgNormalizer(signal?: AbortSignal) {
-    const { XtreamEpgNormalizer } = await import('../xtream-epg-normalizer');
-    signal?.throwIfAborted();
-    return new XtreamEpgNormalizer();
-}
 
 /** Service for all Xtream Codes API interactions. */
 @Injectable({ providedIn: 'root' })

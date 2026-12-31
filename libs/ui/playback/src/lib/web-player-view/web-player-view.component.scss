@@ -36,8 +36,10 @@ app-html-video-player {
 .web-player-android-actions {
     position: absolute;
     inset-block-start: 8px;
-    // Reserve the shared controls' top-right Stream Info hit area.
     left: 8px;
+    // Reserve the shared controls' top-right Stream Info hit area. The inline
+    // player reserves more while its own buttons share that corner (see
+    // portal-inline-player.component.scss).
     right: 72px;
     z-index: 6;
     display: flex;

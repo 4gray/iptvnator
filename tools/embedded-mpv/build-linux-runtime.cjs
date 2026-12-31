@@ -98,6 +98,16 @@ const SOURCE_PACKAGES = Object.freeze(
             license: 'Apache-2.0',
         },
         {
+            id: 'libxml2',
+            version: '2.15.4',
+            sourceKind: 'archive',
+            sourceUrl:
+                'https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz',
+            expectedSha256:
+                '98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821',
+            license: 'MIT and ISC-style notices',
+        },
+        {
             id: 'ffmpeg',
             version: '8.1',
             sourceKind: 'archive',
@@ -185,6 +195,10 @@ const FFMPEG_CONFIGURE_FLAGS = Object.freeze([
     '--enable-protocol=crypto',
     '--enable-protocol=data',
     '--enable-demuxer=hls',
+    '--enable-libxml2',
+    '--enable-demuxer=dash',
+    // libxml2 also enables the unrelated IMF demuxer by default.
+    '--disable-demuxer=imf',
     '--enable-vaapi',
     '--disable-vdpau',
     '--disable-vulkan',
@@ -397,6 +411,17 @@ const BUILD_RECIPES = Object.freeze({
             'no-module',
             'no-weak-ssl-ciphers',
             '--openssldir=/etc/ssl',
+        ]),
+    }),
+    libxml2: Object.freeze({
+        buildSystem: 'configure',
+        sharedOnly: true,
+        args: Object.freeze([
+            '--enable-shared',
+            '--disable-static',
+            '--without-python',
+            '--without-zlib',
+            '--without-http',
         ]),
     }),
     ffmpeg: Object.freeze({

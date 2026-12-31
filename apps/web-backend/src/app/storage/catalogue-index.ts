@@ -11,6 +11,8 @@ import {
     MAX_CATALOGUE_ROWS,
 } from './catalogue-row';
 import { StorageRequestError } from './storage-route-errors';
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
+import { catalogueSelectionFilter } from './catalogue-selection-filter';
 
 export const MAX_INDEX_BYTES = 128 * 1024 * 1024;
 export interface CatalogueIndex {
@@ -103,7 +105,8 @@ export function buildCatalogueIndex(
 export function cataloguePage(
     index: CatalogueIndex,
     query: XtreamCatalogueQuery,
-    stale = false
+    stale = false,
+    selection?: CategorySelectionSnapshot
 ): Omit<XtreamCataloguePage, 'sourceEtag'> {
     const words = query.q.match(/[\p{L}\p{N}]+/gu) ?? [];
     const where: string[] = [],
@@ -125,6 +128,15 @@ export function cataloguePage(
     if (query.category) {
         where.push('category=?');
         args.push(query.category);
+    }
+    // Exact-ID artwork hydration is not catalogue browsing; keep existing favorites/history intact.
+    const visible =
+        selection && !query.ids
+            ? catalogueSelectionFilter(selection)
+            : undefined;
+    if (visible?.where) {
+        where.push(visible.where);
+        args.push(...visible.args);
     }
     const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
     const order =
@@ -171,7 +183,13 @@ export function cataloguePage(
         total,
         page: query.page,
         limit: query.limit,
-        categories: query.ids ? [] : index.categories,
+        categories: query.ids
+            ? []
+            : visible
+              ? index.categories.filter((category) =>
+                    visible.enabled(category.id)
+                )
+              : index.categories,
         revision: index.revision,
         ...(stale ? { stale: true as const } : {}),
         ...(query.ids ? { lookup: true as const } : {}),

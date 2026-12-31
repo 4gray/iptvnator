@@ -80,6 +80,22 @@ keeps the public request ID in its history entry so a refresh can resume the
 pending request. The TV keeps the claim secret needed to retrieve its device
 credential.
 
+In **Paired devices**, **Revoke all paired devices** cancels invitations,
+pending approvals and existing device access across all connection modes.
+Hosting continues. **Reset connection setup** also stops the server, disables
+automatic startup and clears the local access code, phone approval password,
+saved network settings and local connector credential. The library, profiles
+and server identity stay in place. The reset does not delete the remote tunnel.
+
+The desktop stops the worker and any pending sign-in before resetting the
+connection. It clears credentials inside a SQLite transaction and keeps a
+`.connection-reset-pending` directory in the hosted data directory until file
+and settings cleanup and the transaction commit finish. A failed cleanup
+rolls back database changes, but files already removed cannot be restored.
+If setup is interrupted, correct any file access problem and choose **Reset
+connection setup** again. Hosting stays off until the retry succeeds, including
+after restarting the desktop app.
+
 ### Cloudflare Tunnel
 
 Under **Settings → Connectivity**, select **Cloudflare Tunnel**. Builds
@@ -105,6 +121,12 @@ The app checks the selected route again, closes the temporary CLI profile
 and then starts hosting. The sign-in expires after ten minutes. If a
 cleanup error appears, check the instructions before retrying.
 
+For the bundled connector the desktop waits for a complete console or JSON
+record announcing the metrics port on `127.0.0.1` from its own process.
+Until that announcement, the connector shows as starting. A successful
+local `/ready` probe requires HTTP 200. A failed probe reports an error.
+This local check is separate from verifying the public Access route.
+
 Publish an HTTP upstream of `http://127.0.0.1:4335` and preserve the public Host header. Cloudflare provides the public TLS endpoint. Existing saved configurations with origin certificates continue to use TLS. Enter the public HTTPS origin, Zero Trust
 team name and Access application AUD tag in IPTVnator.
 
@@ -112,7 +134,8 @@ Protect the public hostname with Access and enable Managed OAuth with dynamic
 client registration. Add the exact redirect
 `org.tvshell.iptvnator://oauth/callback` to the allowed URIs. Configure the
 Access policy for the intended viewers. The origin verifies Cloudflare's
-signed application assertion on each tunnel request. The browser web player uses
+signed application assertion on protected requests. The only optional public
+pairing paths are described below. The browser web player uses
 its Access session. Android opens **Sign in with Cloudflare Access** from the
 in-app QR scan and uses the returned OAuth session for its bundled player.
 While the browser is open, Android keeps one pending sign-in in its encrypted
@@ -139,6 +162,44 @@ The host can enable **Allow this device to approve pairing** for a paired
 Cloudflare device. Its Android **Pair a device** action creates a short-lived,
 single-use QR. The recipient still signs in through Access. Removing permission
 or revoking the issuing device invalidates its outstanding invitations.
+
+#### Optional TV approval through Cloudflare
+
+A new TV has no Access session. With only the hostname-wide policy, Access
+challenges its first request before it reaches IPTVnator. If you want TV
+approval, keep the hostname protected and add two more specific
+[Access application paths](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/)
+on the same host. Apply the [Bypass policy](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/)
+only to these two paths, without wildcards.
+
+- `/api/v1/device-pairing/tv-oauth/start` creates a short-lived request.
+- `/api/v1/device-pairing/tv-oauth/claim` checks the TV's private proof.
+
+These two paths accept unauthenticated POSTs. Anyone who can reach the host
+can request a pairing code. Keep the parent path, `/approve-tv`, its script,
+the callback, approval and all library routes behind Access. For a webOS
+client, let [CORS preflight requests reach the origin](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/cors/)
+so the host checks the requesting origin and method. The real API requests
+still require Access and device registration.
+
+If the tunnel connector also enforces Access, a separate pair of exact
+ingress rules for the two paths must precede its protected host rule. Keep
+the same upstream, Host header and certificate verification. Leave Access
+validation enabled on the host rule. For clients that return to HTTPS, add
+the exact redirect `https://library.example.test/api/v1/device-pairing/tv-oauth/callback`
+with your own hostname to the Managed OAuth allowlist. Android uses the
+native redirect above. IPTVnator does not change these settings. A green
+public route check alone does not confirm TV pairing is configured.
+
+For a TV that offers phone approval, scan its QR on a phone paired with
+the same library. The approval link carries a short-lived request ID. The
+phone gets the sign-in URL from its paired server and asks for confirmation.
+The TV keeps the private claim proof and the PKCE verifier. Only the matching
+proof can collect the authorization code and invitation, once, after approval
+and sign-in. Removing the phone's approval permission also cancels pending
+handoffs it approved. The server discards pending requests on restart.
+
+#### Connector and route status
 
 Desktop builds with `IPTVNATOR_BUNDLE_CLOUDFLARED=1` include the connector.
 Native Windows x64, macOS x64/arm64, and glibc Linux x64/arm64 builds with this
@@ -228,6 +289,11 @@ for a source. Each web engine also loads on demand when playback needs it.
 The PWA service worker can fetch the same assets independently for offline use.
 
 ## Service Worker Build
+
+The hosted pairing pages and the TV OAuth callback are server routes.
+Keep `/approve-tv` and `/api/v1/device-pairing/tv-oauth/callback` outside
+Angular service worker navigation so an installed PWA does not serve the
+player in place of the approval page or consume the browser callback.
 
 Use the PWA build configuration for browser deployments:
 
@@ -798,6 +864,11 @@ expose desktop-only actions in the PWA/shared UI.
 
 ## Optional stored Xtream catalogue API
 
+See [server category selection](category-selection.md) for the authenticated
+preference resource and scoped catalogue queries. A server with this feature
+filters ordinary requests by the shared Default selection when no scope is
+specified. Exact-ID artwork lookups remain independent of visibility settings.
+
 A backend with server storage advertises `xtream-catalogue-v1` in
 `GET /v1/instance`. Existing clients are unchanged, and a stateless proxy does
 not advertise the capability. The optional `GET /v1/playlists/:id/catalog`
@@ -843,6 +914,30 @@ failed refresh may return the last exact-source index with `stale: true`, never
 another account's data. A disconnected request does not cancel a shared build;
 it has a bounded deadline and other requests can still use its index. The TV
 client's opt-in browsing mode is separate from this backend API.
+
+With authenticated server storage, `xtream-linked-provider-meta-v1` adds
+`GET /v1/playlists/:id/provider-meta`. Callers supply the instance header,
+an exact source ETag in `If-Match` and an allowed Xtream action. Movie and
+series details and short guides take one positive numeric `mediaId`.
+The guide limit is 12. Category actions take no ID. The server resolves the
+stored account, checks authorization and source revision again after the
+provider responds, and limits the JSON reply to 16 MiB. It filters credential
+fields and signed metadata URLs. A signed direct playback address is allowed
+only on the requested movie record with a matching stream ID.
+
+The separate `xtream-catalogue-fenced-v1` capability indicates that the
+catalogue endpoint rechecks device access and source revision after indexing
+and before releasing a page. An Access deployment with enrolled devices
+requires an active device at both checks. The legacy Access listener still
+supports verified browser requests without a device token.
+
+Servers advertising `xtream-catalogue-warm-artwork-v1` also accept
+`cacheOnly=1` with an exact `ids` list, page zero and a limit covering all IDs.
+Search, category filters and refresh are incompatible with this option.
+The usual device and source checks apply. Missing or expired indexes
+return `uncached: true`, `lookup: true`, revision zero and an empty page
+without starting or waiting for a full provider fetch. Item availability
+remains unknown in that response.
 
 ## Server Storage Mode
 

@@ -28,6 +28,7 @@ import {
     ChannelListUnsupportedError,
     type EditorChannel,
 } from '../catalog/channel-editor-catalog.model';
+import { observePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { ChannelEditorCatalogService } from '../catalog/channel-editor-catalog.service';
 import { EditorDetailsComponent } from '../details/editor-details.component';
 import { EditorListComponent } from '../list/editor-list.component';
@@ -82,6 +83,7 @@ export class ChannelEditorPageComponent {
     readonly filter = input<string>();
 
     private openedId: string | null = null;
+    private openedScope = observePersonalScope();
     private readonly listbox = viewChild<ElementRef<HTMLElement>>('listbox');
     private readonly toolbar = viewChild(EditorToolbarComponent);
     private readonly board = viewChild(EditorBoardComponent);
@@ -93,9 +95,13 @@ export class ChannelEditorPageComponent {
         this.view.active() ? ACTIVE_ROW_ID : null
     );
 
-    // Entering or leaving the parental lock changes which channels exist here.
+    // Two profiles with identical lock states can select different groups.
     protected readonly catalog = resource({
-        params: () => ({ id: this.sourceId(), lock: this.locks.version() }),
+        params: () => ({
+            id: this.sourceId(),
+            lock: this.locks.version(),
+            scope: observePersonalScope(),
+        }),
         loader: async ({ params, abortSignal }) => {
             // A second load must not read what is still being saved.
             await this.store.settled();
@@ -126,10 +132,14 @@ export class ChannelEditorPageComponent {
                 this.view.clearSelection();
                 // Another source starts unfiltered; a reload of this one
                 // keeps the search.
-                const isReload = this.openedId === this.sourceId();
+                const scope = observePersonalScope();
+                const isReload =
+                    this.openedId === this.sourceId() &&
+                    this.openedScope === scope;
                 this.view.rebaseActive(isReload ? catalog.channels : []);
                 if (!isReload) {
                     this.openedId = this.sourceId();
+                    this.openedScope = scope;
                     this.view.clearNarrowing();
                     this.view.resetFolds();
                 }

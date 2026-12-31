@@ -112,6 +112,9 @@ test('historical favorites combine sources for every type and persist their scop
         await expect(page.getByText(sourceB, { exact: true })).toBeVisible();
     }
     await chooseTv(page, 'Favorite sources', 'current');
+    await expect(page.locator('[data-focus="favorite-sources"]')).toContainText(
+        'Current ·'
+    );
     await expect(page.locator('.poster-card')).toHaveCount(1);
     await page.reload();
     await nav(page, 'Favorites');

@@ -62,6 +62,17 @@ final class HostedServerDiscovery {
             ? "reconnect" : "pair";
     }
 
+    /** The native manual Pair action uses the same anonymous discovery as the web UI. */
+    enum PairingRoute { ORDINARY, ACCESS_QR, AUTH_REQUIRED, INCOMPATIBLE }
+
+    static PairingRoute manualPairingRoute(Response response) throws IOException {
+        String kind = classify(response, (origin, instance) -> false);
+        if ("access".equals(kind)) return PairingRoute.ACCESS_QR;
+        if ("pair".equals(kind) || "reconnect".equals(kind) || "token".equals(kind) || "sources".equals(kind))
+            return PairingRoute.ORDINARY;
+        if (response.code() == 401 || response.code() == 403) return PairingRoute.AUTH_REQUIRED;
+        return PairingRoute.INCOMPATIBLE;
+    }
     static Map<?, ?> sourceMetadata(Response response) throws IOException {
         if (response.code() != 200 || response.body() == null) return null;
         MediaType type = response.body().contentType();

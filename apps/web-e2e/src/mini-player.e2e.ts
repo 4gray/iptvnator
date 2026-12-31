@@ -19,6 +19,7 @@ import {
     selectWebPlayer,
     expectMiniPlayerEnabled,
 } from './xtream-series-playback.fixture';
+import { openAddSourceForm } from './add-source-form';
 
 const miniPlayer = '[data-test-id="mini-player"]';
 
@@ -509,7 +510,7 @@ test('@m3u mini player returns to the correct row of a shared URL and yields to 
     await page.goto('/');
     await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
+    await openAddSourceForm(dialog, 'text');
     await dialog
         .getByLabel('Insert m3u(8) playlist as text')
         .fill(

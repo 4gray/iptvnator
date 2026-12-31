@@ -32,7 +32,7 @@
                         >
                             {{ 'HOSTED_SERVER.STOP' | translate }}
                         </button>
-                    } @else {
+                    } @else if (status().error !== 'reset') {
                         @if (status().state === 'error' && status().autoStart) {
                             <button
                                 mat-button
@@ -60,6 +60,34 @@
                             {{ 'HOSTED_SERVER.START' | translate }}
                         </button>
                     }
+                </div>
+            </div>
+            <div class="setting-item">
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{ 'HOSTED_SERVER.RESET_SETUP' | translate }}
+                    </div>
+                    <p>
+                        {{
+                            'HOSTED_SERVER.RESET_SETUP_DESCRIPTION' | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <button
+                        mat-button
+                        type="button"
+                        class="app-destructive-button"
+                        [disabled]="
+                            busy() ||
+                            status().state === 'starting' ||
+                            status().state === 'stopping'
+                        "
+                        (click)="confirmResetSetup()"
+                        data-test-id="hosted-server-reset-setup"
+                    >
+                        {{ 'HOSTED_SERVER.RESET_SETUP' | translate }}
+                    </button>
                 </div>
             </div>
             @if (errorLabel(); as message) {
@@ -232,7 +260,7 @@
                         </div>
                     }
                 }
-            } @else {
+            } @else if (status().error !== 'reset') {
                 <div class="setting-item">
                     <div class="setting-item__meta">
                         <div

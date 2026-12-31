@@ -8,6 +8,7 @@ import { defaultCatalogCache } from './catalog-store';
 import { XtreamProvider } from './xtream';
 import { StalkerProvider } from './stalker';
 import { M3uProvider } from './m3u';
+export { tvLibraryReadOptimizations } from './library-read-optimizations';
 export * from './storage';
 export * from './player';
 export { ProviderTransport };
@@ -91,7 +92,8 @@ export function createBrowsingProvider(
             new ServerCatalogueLibrary(
                 settings.url,
                 settings.token,
-                settings.instanceId
+                settings.instanceId,
+                settings.access
             )
     );
 }
@@ -99,7 +101,7 @@ export { verifyCatalogueSource } from './server-catalog-provider';
 export { StalkerSession } from './stalker-session';
 export { stalkerEpisodes } from './stalker-series';
 export { probeDirect } from './direct-probe';
-export { TvMetadata, checkTmdbKey } from './tmdb';
+export { TvMetadata, checkTmdbKey, tmdbTitleQuery } from './tmdb';
 export {
     findFilmographyTitle,
     type FilmographyMatch,
@@ -138,7 +140,11 @@ export * from './tv-history-store';
 export * from './tv-history-writer';
 
 export { ServerCatalogueLibrary } from './server-catalogue-library';
-export { catalogueArtwork } from './catalogue-artwork';
+export {
+    catalogueArtwork,
+    catalogueArtworkEnabled,
+    safeCataloguePoster,
+} from './catalogue-artwork';
 export { checkpointFingerprint } from './playback-journal';
 
 export { libraryFetch } from './native-library-fetch';
@@ -151,3 +157,26 @@ export {
     createFreshStateDatabase,
     freshClientStateDatabase,
 } from './fresh-client-state-db';
+
+export {
+    authorizeTv,
+    reauthorizeCloudflareTv,
+    TvPairingExpiredError,
+} from './cloudflare-tv-enrollment';
+export {
+    accessFor,
+    CloudflareRenewalError,
+    libraryCredentialKey,
+    subscribeAccessRenewal,
+    validateAccess,
+} from './cloudflare-access-session';
+
+export {
+    nativeTrackLists,
+    nativeTrackOptions,
+    type TrackOption,
+} from './native-media-tracks';
+
+export { NativeLiveStall } from './native-live-stall';
+
+export { CategorySelectionLibrary } from './category-selection-library';

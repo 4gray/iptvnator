@@ -54,7 +54,8 @@ export class StreamingEpgParser {
             programs: number
         ) => void,
         private readonly channelBatchSize = 100,
-        private readonly programBatchSize = 1000
+        private readonly programBatchSize = 1000,
+        private readonly maxBufferedPrograms = programBatchSize
     ) {
         this.parser = new SaxesParser();
         this.listenForOpeningTags();
@@ -238,6 +239,11 @@ export class StreamingEpgParser {
 
     private acceptProgramme(program: PendingProgram): void {
         if (program.start && program.stop !== undefined) {
+            // Keep a full last batch until the next valid row so finish()
+            // still reports progress at EOF, including exact multiples.
+            if (this.programs.length === this.maxBufferedPrograms) {
+                this.flushPrograms(false);
+            }
             this.programs.push(program as ParsedProgram);
         }
         this.totalPrograms++;
@@ -260,11 +266,13 @@ export class StreamingEpgParser {
         }
     }
 
-    private flushPrograms(): void {
+    private flushPrograms(reportProgress = true): void {
         if (this.programs.length > 0) {
-            this.onProgramsBatch([...this.programs]);
+            const rows = this.programs;
             this.programs = [];
-            this.onProgress(this.totalChannels, this.totalPrograms);
+            this.onProgramsBatch(rows);
+            if (reportProgress)
+                this.onProgress(this.totalChannels, this.totalPrograms);
         }
     }
 

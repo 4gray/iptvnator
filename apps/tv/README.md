@@ -45,6 +45,14 @@ The build targets Chromium 68. LG lists the engine used by each platform in its
 Stream formats, codecs, audio and seeking depend on the TV and provider; a
 successful browser test does not establish native playback compatibility.
 
+When an explicitly advertised live HLS source fails natively, the TV can try
+the same playlist once through the locally packaged HLS.js light MSE decoder,
+then use the existing advertised alternate format if that fails. The fallback
+requires browser MSE codec support and normal CORS permission on every HLS
+resource; it does not relay media or bypass provider access restrictions. The
+light decoder does not provide alternate audio/subtitle tracks, HEVC/AC-3 in
+MPEG-TS or DRM. Native playback remains preferred.
+
 **No home server is needed for your sources.** On LG webOS, a provider service
 packaged with the app connects Xtream, Stalker and M3U sources from the TV.
 Samsung Tizen connects Xtream accounts and M3U playlists directly. Its web

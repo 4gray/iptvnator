@@ -69,6 +69,33 @@ export async function mergeXtreamCategories(
         for (const { id: _id, ...value } of values) {
             if (!first.has(value.xtreamId)) first.set(value.xtreamId, value);
         }
+        // A category-only response cannot attest to retained content. Clear
+        // proof for affected numeric groups before any raw ID or name
+        // change. Verified later content can attest to the new exact raw ID.
+        const changed = tx
+            .select({
+                id: schema.categories.id,
+                xtreamId: schema.categories.xtreamId,
+                name: schema.categories.name,
+                rawCategoryId: schema.categories.rawCategoryId,
+            })
+            .from(schema.categories)
+            .where(scope)
+            .all()
+            .filter(
+                (row) =>
+                    first.has(row.xtreamId) &&
+                    (row.rawCategoryId !==
+                        (first.get(row.xtreamId)?.rawCategoryId ?? null) ||
+                        row.name !== first.get(row.xtreamId)?.name)
+            )
+            .map((row) => row.id);
+        for (const ids of chunkValues(changed, 1000)) {
+            tx.update(schema.content)
+                .set({ rawCategoryId: null })
+                .where(inArray(schema.content.categoryId, ids))
+                .run();
+        }
         const applied = applyExplicitCategoryVisibility(tx, playlistId, [
             ...first.values(),
         ]);
@@ -86,6 +113,7 @@ export async function mergeXtreamCategories(
                         hidden: sql`excluded.hidden`,
                         locked: sql`excluded.locked`,
                         providerOrder: sql`excluded.provider_order`,
+                        rawCategoryId: sql`excluded.raw_category_id`,
                     },
                 })
                 .run();

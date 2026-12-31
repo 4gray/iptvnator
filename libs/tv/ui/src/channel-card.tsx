@@ -1,19 +1,23 @@
+import { tvDisplayTitle } from './display-title';
+import { ArtworkImage } from './artwork-image';
 import { Media } from '@iptvnator/tv/util';
 import { TvIcon } from './icon';
 /** A local vector remains visible when a channel has no logo or its URL fails. */
-export function ChannelLogo({ src }: { src?: string }) {
+export function ChannelLogo({
+    src,
+    onArtworkFailure,
+}: {
+    src?: string;
+    onArtworkFailure?: (src: string) => void;
+}) {
     return (
         <span class="channel-logo" aria-hidden="true">
             <TvIcon name="live" />
             {src ? (
-                <img
+                <ArtworkImage
                     key={src}
                     src={src}
-                    alt=""
-                    loading="lazy"
-                    onError={(event) => {
-                        event.currentTarget.style.display = 'none';
-                    }}
+                    onFailure={onArtworkFailure}
                 />
             ) : null}
         </span>
@@ -24,11 +28,13 @@ export function ChannelCard({
     open,
     sourceName,
     focusKey,
+    onArtworkFailure,
     ...attributes
 }: {
     item: Media;
     sourceName?: string;
     focusKey?: string;
+    onArtworkFailure?: (src: string) => void;
     open: (item: Media) => void;
     'data-virtual-index'?: number;
 }) {
@@ -39,9 +45,12 @@ export function ChannelCard({
             data-focus={focusKey ?? item.id}
             onClick={() => open(item)}
         >
-            <ChannelLogo src={item.poster} />
+            <ChannelLogo
+                src={item.poster}
+                onArtworkFailure={onArtworkFailure}
+            />
             <span class="channel-card-copy">
-                <strong>{item.title}</strong>
+                <strong>{tvDisplayTitle(item.title)}</strong>
                 <small>{sourceName ?? 'Live TV'}</small>
             </span>
         </button>

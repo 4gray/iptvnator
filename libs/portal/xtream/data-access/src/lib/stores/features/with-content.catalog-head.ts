@@ -1,4 +1,5 @@
 import { patchState } from '@ngrx/signals';
+import { prepareCategoryHeadSelection } from '@iptvnator/services/category-selection';
 import { ContentType } from '../../xtream-state';
 import { getPortalStore, XtreamContentRuntime } from './with-content.context';
 import { toStreamType } from './with-content.state';
@@ -51,13 +52,25 @@ export async function publishCatalogHead(
         return false;
     }
 
+    let categorySelectionStamp: string | undefined;
+    let categorySelectionOwnerStamp: string;
     let items: Awaited<ReturnType<typeof dataSource.getContentHead>>;
     try {
+        const section = toStreamType(type) as 'movie' | 'series';
+        const policy = await prepareCategoryHeadSelection(runtime.injector, {
+            sourceId: playlistId,
+            provider: 'xtream',
+            section,
+        });
+        if (!policy?.isCurrent()) return false;
+        categorySelectionStamp = policy.stamp;
+        categorySelectionOwnerStamp = policy.ownerStamp;
         items = await dataSource.getContentHead(
             playlistId,
-            toStreamType(type) as 'movie' | 'series',
+            section,
             CATALOG_INITIAL_WINDOW
         );
+        if (!policy.isCurrent()) return false;
     } catch (error) {
         runtime.logger.warn('Catalog first page was not read', error);
         return false;
@@ -71,7 +84,15 @@ export async function publishCatalogHead(
     ) {
         return false;
     }
-    patchState(store, { catalogHead: { playlistId, type, items } });
+    patchState(store, {
+        catalogHead: {
+            playlistId,
+            type,
+            items,
+            categorySelectionOwnerStamp,
+            ...(categorySelectionStamp ? { categorySelectionStamp } : {}),
+        },
+    });
     return true;
 }
 

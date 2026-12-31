@@ -426,7 +426,8 @@ so a cancelled or refused PIN leaves it showing the real state.
   snackbar). A locked session cannot change it: the selector is disabled
   until the PIN is entered, and `setRelockMinutes` refuses while `active`,
   so a child cannot switch the idle relock off for the next unlock.
-- Header lock/unlock button and the `parental-lock-now` /
+- Header lock/unlock button (quiet while locked; amber while unlocked, with
+  the word "Unlocked" above the `desktop` breakpoint) and the `parental-lock-now` /
   `parental-unlock` palette commands.
 - The PIN dialog's submit button names the flow: the service passes a
   `submitKey` with every prompt — Unlock (`requestUnlock`), Save PIN (a new

@@ -1,6 +1,121 @@
 import { HtmlVideoElementSession } from './html-video-element-session';
 
 describe('HtmlVideoElementSession', () => {
+    it('keeps recovery available when native HLS fails before its first frame', () => {
+        const video = document.createElement('video');
+        const emitPlaybackStarted = vi.fn();
+        const emitPlaybackIssue = vi.fn();
+        const session = createSession(video, {
+            getChannelUrl: () => 'https://example.test/live.htm',
+            emitPlaybackStarted,
+            emitPlaybackIssue,
+        });
+        Object.defineProperties(video, {
+            videoWidth: { value: 160 },
+            getVideoPlaybackQuality: { value: () => ({ totalVideoFrames: 0 }) },
+            error: { value: { code: 3 } },
+        });
+        session.attach();
+        video.dispatchEvent(new Event('playing'));
+        video.dispatchEvent(new Event('error'));
+
+        expect(emitPlaybackStarted).not.toHaveBeenCalled();
+        expect(emitPlaybackIssue).toHaveBeenLastCalledWith(
+            expect.objectContaining({ code: 'media-decode-error' })
+        );
+        session.destroy();
+    });
+
+    it('confirms delayed video once frames arrive without another playing event', () => {
+        const video = document.createElement('video');
+        const emitPlaybackStarted = vi.fn();
+        let frames = 0;
+        Object.defineProperties(video, {
+            videoWidth: { value: 160 },
+            getVideoPlaybackQuality: {
+                value: () => ({ totalVideoFrames: frames }),
+            },
+        });
+        const session = createSession(video, { emitPlaybackStarted });
+        session.attach();
+        video.dispatchEvent(new Event('playing'));
+        video.dispatchEvent(new Event('timeupdate'));
+        expect(emitPlaybackStarted).not.toHaveBeenCalled();
+        frames = 2;
+        video.dispatchEvent(new Event('timeupdate'));
+        video.dispatchEvent(new Event('timeupdate'));
+        expect(emitPlaybackStarted).toHaveBeenCalledTimes(1);
+        session.destroy();
+    });
+
+    it('confirms a frame before reporting a later decode error', () => {
+        const video = document.createElement('video');
+        const events: string[] = [];
+        const session = createSession(video, {
+            emitPlaybackStarted: () => events.push('started'),
+            emitPlaybackIssue: (issue) => {
+                if (issue) events.push(issue.code);
+            },
+        });
+        let frames = 0;
+        Object.defineProperties(video, {
+            videoWidth: { value: 160 },
+            getVideoPlaybackQuality: {
+                value: () => ({ totalVideoFrames: frames }),
+            },
+            error: { value: { code: 3 } },
+        });
+        session.attach();
+        video.dispatchEvent(new Event('playing'));
+        frames = 1;
+        video.dispatchEvent(new Event('error'));
+        expect(events).toEqual(['started', 'media-decode-error']);
+        session.destroy();
+    });
+
+    it.each([
+        ['audio only', 0, 'https://example.test/live', 0],
+        ['MediaSource', 160, 'blob:synthetic', 0],
+        ['moving clock', 160, 'https://example.test/live', 1],
+    ] as const)(
+        'reports playing immediately for %s',
+        (_, videoWidth, currentSrc, currentTime) => {
+            const video = document.createElement('video');
+            const emitPlaybackStarted = vi.fn();
+            const session = createSession(video, { emitPlaybackStarted });
+            Object.defineProperties(video, {
+                videoWidth: { value: videoWidth },
+                currentSrc: { value: currentSrc },
+                currentTime: { value: currentTime },
+                getVideoPlaybackQuality: {
+                    value: () => ({ totalVideoFrames: 0 }),
+                },
+            });
+            session.attach();
+            video.dispatchEvent(new Event('playing'));
+            expect(emitPlaybackStarted).toHaveBeenCalledTimes(1);
+            session.destroy();
+        }
+    );
+
+    it('keeps the playing signal when the frame counter is unavailable', () => {
+        const video = document.createElement('video');
+        const emitPlaybackStarted = vi.fn();
+        const session = createSession(video, { emitPlaybackStarted });
+        Object.defineProperties(video, {
+            videoWidth: { value: 160 },
+            getVideoPlaybackQuality: {
+                value: () => {
+                    throw new Error('No frame statistics');
+                },
+            },
+        });
+        session.attach();
+        video.dispatchEvent(new Event('playing'));
+        expect(emitPlaybackStarted).toHaveBeenCalledTimes(1);
+        session.destroy();
+    });
+
     it('owns native video events and detaches them idempotently', () => {
         const video = document.createElement('video');
         const playbackIssues: unknown[] = [];

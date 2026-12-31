@@ -87,7 +87,7 @@ export class HostedServerViewState {
     readonly connectorState = computed(() => {
         const connector = this.connector();
         if (connector?.state === 'running' && connector.ready !== true)
-            return 'error';
+            return connector.ready === false ? 'error' : 'starting';
         return connector?.state ?? 'unavailable';
     });
     readonly canRetryConnector = computed(() => {
@@ -126,7 +126,7 @@ export class HostedServerViewState {
             !!this.status().availableAddresses?.includes(this.lanShareAddress())
     );
     readonly canSubmit = computed(() => {
-        if (this.busy()) return false;
+        if (this.busy() || this.status().error === 'reset') return false;
         if (this.mode() === 'lan') return true;
         if (!this.origin().trim()) return false;
         if (this.mode() === 'https')

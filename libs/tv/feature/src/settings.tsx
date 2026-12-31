@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { LibrarySettings } from './library-settings';
+import { CategorySelectionPanel } from './category-selection-settings';
 import { PageHeader } from './page-header';
 import { PhoneSetup } from './phone-setup';
 import { BackendConnection } from './backend-connection';
@@ -92,6 +93,17 @@ export function Settings({
                             </>
                         ) : id === 'library' ? (
                             <LibrarySettings tv={tv} />
+                        ) : id === 'categories' ? (
+                            <CategorySelectionPanel
+                                active={navigation.category === id}
+                                selection={tv.categorySelection}
+                                client={tv.guideClient}
+                                m3u={
+                                    tv.data.sources.find(
+                                        (s) => s.id === tv.data.activeId
+                                    )?.provider === 'm3u'
+                                }
+                            />
                         ) : id === 'appearance' ? (
                             <SettingsPreferences
                                 key={`layout:${phoneRevision}`}

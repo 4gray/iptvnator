@@ -745,6 +745,17 @@ boundary if a handler becomes heavy enough to block the main process.
 3. `DB_SAVE_CATEGORIES`
 4. `DB_GET_ALL_CATEGORIES`
 5. `DB_UPDATE_CATEGORY_VISIBILITY`
+6. `DB_RECOVER_XTREAM_CATEGORY_IDS`
+7. `DB_READ_STANDALONE_CATEGORY_SELECTION`
+
+The last two requests require the connected instance and its active database
+profile in main. ID recovery only updates evidence outside a catalogue
+merge. A null raw ID can be recovered with a unique provider ID and exact
+name. An empty string records conflicting evidence until a complete reimport.
+A changed witness invalidates retained content IDs. Recovery never prunes the
+catalogue. The standalone reader uses a fixed read-only database path in the
+worker. It verifies both accounts and returns only category IDs, names and
+visibility for [desktop import](category-selection.md#importing-desktop-xtream-choices).
 
 ### Content
 
@@ -839,9 +850,12 @@ flag in 0.29.0.
 first rows of a saved movie or series list, at most 200, in the order the
 catalog screen shows by default: `catalog_added`, or `added` in milliseconds
 for a row from before that column, newest first, then
-`coalesce(provider_order, id)`. It leaves out hidden and locked categories
-and turned-off content types, as the screen does, and answers with no rows
-for live channels and for a list whose import status is not `completed`.
+`coalesce(provider_order, id)`. The optional fourth argument carries the
+verified category selection for this source and profile. The query applies
+that selection in place of local category visibility before limiting rows.
+The three-argument call retains local visibility. Both paths exclude locked
+categories and disabled content types. Live channels and imports without
+`completed` status return no rows.
 The Xtream store shows these rows while `DB_GET_CONTENT` reads the list
 ([first page before the list](xtream-portal-compatibility.md#store-composition-and-catalog-windowing)).
 The query is the list query with a limit: SQLite still sorts the source's
@@ -1227,6 +1241,22 @@ worker that stops emitting progress.
 ## UI Behavior Changes
 
 ### Search
+
+Electron resolves [linked category selections](category-selection.md) for
+the requested sources and sections before sending search to the worker.
+Apply the effective predicate before candidate limits on every search path.
+For Xtream the exact provider ID must agree on category and content rows.
+Do not infer it from numeric keys on upgrade. Until refresh, rows without
+that evidence are omitted from selected results. Other sources remain
+searchable. M3U compares the original group key in both indexed and fallback
+reads. Independent locks and channel visibility still apply.
+
+One- and two-character Xtream title prefixes are shorter than a trigram.
+For Latin letters with common accents, generate disjoint GLOB variants
+including composed and decomposed forms. Each arm uses `idx_content_title`.
+Apply visibility rules and any remaining tokens once to the combined candidates
+before ordering and pagination. Other scripts keep the existing prefix path.
+This read uses the existing schema and worker messages.
 
 Xtream search now guards against stale async responses:
 

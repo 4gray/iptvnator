@@ -1,6 +1,6 @@
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import type { StalkerVodSource } from './models';
-import type { StalkerRequestOptions } from './stalker-request-options';
+import type { StalkerRequestOptions } from '@iptvnator/portal/stalker/client';
 import {
     loadStalkerSearchPage,
     type StalkerSearchContentType,

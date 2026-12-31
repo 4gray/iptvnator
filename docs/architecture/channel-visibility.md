@@ -47,10 +47,16 @@ never has to rewrite them. The first match wins:
 | Xtream | stream id | the provider's category id, never the SQLite row id |
 | Stalker | channel id | genre id |
 
-A provider that rotates tokens changes M3U URLs. `refreshM3uChannelVisibility`
-carries a decision over when exactly one channel has the same name and
-category, or else the same `tvg-id`, drops decisions 90 days after their channel went
-away, and does not report a replaced list as "new".
+`refreshM3uChannelVisibility` matches the exact M3U key first, then a unique
+name and category, then a unique `tvg-id`. At each step, when several matching
+rows share one key, the saved group takes precedence and the saved `tvg-id`
+breaks ties. Rows that did not match that step cannot supply the next hints.
+A match updates the hints for the next refresh. A decision expires after
+90 days of absence, even if the next refresh already contains the channel again.
+
+When only the stream address changes, a name and category unique in both
+lists carry the original seven-day "new" date forward. A replaced list
+does not count as a batch of new channels.
 
 ## Writing
 
@@ -72,6 +78,12 @@ scrolls to a category, `filter=new|hidden` starts filtered.
   hidden channels included. Categories under the parental lock are left out,
   and the catalog loads again when the lock changes. A Stalker portal that
   cannot send its full channel list gets its own message.
+- When a linked live [category selection](category-selection.md) is initialized,
+  the editor lists channels in the selected groups only. For M3U it checks
+  exact group names before grouping channels by their local visibility keys.
+  Change the selection in Manage groups or Manage categories and press Save.
+  The channel editor disables local category hiding for these sources. Channel
+  edits and accepting new groups held back by a local rule remain available.
 - `ChannelEditorStore` holds the edits: each shows at once, is saved in the
   background one after another, and can be undone. A failed save returns to
   what is stored.

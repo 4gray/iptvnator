@@ -40,7 +40,7 @@ export function PageHeader({
               ? tv.catalog.total
               : undefined;
     // Settings renders its own header, with its phone setup as `children`.
-    if (view === 'settings' && !children) return null;
+    if (view === 'home' || (view === 'settings' && !children)) return null;
     return (
         <header class={`page-header${sync ? ' has-sync' : ''}`}>
             {view === 'detail' || view === 'person' ? (
@@ -81,7 +81,7 @@ export function PageHeader({
                 </div>
             ) : null}
             {children}
-            {view === 'home' || view === 'history' ? (
+            {view === 'history' ? (
                 <span class="home-scope">All sources</span>
             ) : view === 'favorites' ? (
                 <FavoriteSources tv={tv} cancel={cancelOpening} />

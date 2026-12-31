@@ -191,9 +191,9 @@ test('native library sends no bearer before public instance matches and rejects 
     );
     const handler = methods.get('libraryRequest');
     assert.ok(handler);
-    const call = (sender: string) =>
+    const call = (sender: string, payload: unknown = base) =>
         new Promise<{ returnValue: boolean; errorText?: string }>((resolve) =>
-            handler({ sender, payload: base, respond: resolve })
+            handler({ sender, payload, respond: resolve })
         );
     assert.equal((await call('com.foreign')).returnValue, false);
     assert.equal(calls.length, 0);
@@ -205,6 +205,306 @@ test('native library sends no bearer before public instance matches and rejects 
     assert.equal(calls.length, 3);
     assert.equal(calls[1].headers.Authorization, undefined);
     assert.equal(calls[2].headers.Authorization, 'Bearer paired-secret');
+    const deviceKey = 'a'.repeat(43);
+    instance = 'replaced';
+    assert.equal(
+        (await call(owner, { ...base, deviceKey })).returnValue,
+        false
+    );
+    assert.equal(calls[3].headers.Authorization, 'Bearer paired-secret');
+    assert.equal(calls[3].headers['X-IPTVnator-Device-Key'], undefined);
+    instance = 'synthetic';
+    assert.equal((await call(owner, { ...base, deviceKey })).returnValue, true);
+    assert.equal(calls[4].headers['X-IPTVnator-Device-Key'], undefined);
+    assert.equal(calls[5].headers['X-IPTVnator-Device-Key'], deviceKey);
+});
+
+test('native Default PIN is allowed only at the exact unlock route', () => {
+    const pin = {
+        ...base,
+        method: 'POST',
+        path: '/v1/profiles/default/unlock',
+        body: '{"pin":"1234"}',
+    };
+    assert.equal(decodeOperation(pin).path, pin.path);
+    for (const path of [
+        '/v1/profiles/default',
+        '/v1/profiles/default/unlock/extra',
+        '/v1/profiles/not-a-uuid/unlock',
+    ])
+        assert.throws(() => decodeOperation({ ...pin, path }));
+    assert.throws(() =>
+        decodeOperation({ ...pin, body: '{"pin":"1234","bypass":true}' })
+    );
+});
+
+test('native metadata allows only the advertised bounded source-fenced operation and exact ETag', () => {
+    const req = {
+        ...base,
+        path: '/v1/playlists/source/provider-meta?action=get_series_info&mediaId=42',
+        ifMatch: '"revision"',
+    };
+    assert.equal(decodeOperation(req).headers['If-Match'], '"revision"');
+    for (const patch of [
+        { ifMatch: undefined },
+        { path: req.path + '&password=secret' },
+        { path: '/v1/playlists/source/provider-meta?action=get_account_info' },
+        {
+            path: '/v1/playlists/source/provider-meta?action=get_short_epg&mediaId=42&limit=999',
+        },
+    ])
+        assert.throws(() => decodeOperation({ ...req, ...patch }));
+});
+
+test('native catalogue fence refuses downgraded capability before sending a bearer or page', async () => {
+    let call: Handler | undefined;
+    const paths: string[] = [];
+    const capabilities = ['xtream-catalogue-v1'];
+    registerNativeLibrary(
+        {
+            register(name: string, handler: Handler) {
+                if (name === 'libraryRequest') call = handler;
+            },
+        },
+        owner,
+        (
+            _target: unknown,
+            path: string,
+            _method: string,
+            headers: Record<string, string>,
+            _body: unknown,
+            _max: number,
+            _timeout: number,
+            callback: (error: unknown, result: unknown) => void
+        ) => {
+            paths.push(path);
+            assert.equal(
+                headers.Authorization,
+                path === '/v1/instance' ? undefined : 'Bearer ' + base.token
+            );
+            queueMicrotask(() =>
+                callback(null, {
+                    status: 200,
+                    headers: {},
+                    body: JSON.stringify({
+                        service: 'iptvnator',
+                        apiVersion: 1,
+                        storage: 'server',
+                        auth: 'token',
+                        instanceId: 'synthetic',
+                        capabilities,
+                    }),
+                })
+            );
+            return () => undefined;
+        }
+    );
+    assert.ok(call);
+    const reply = await new Promise<{ returnValue: boolean }>((resolve) =>
+        call!({
+            sender: owner,
+            payload: {
+                ...base,
+                path: '/v1/playlists/source/catalog?kind=movie&page=0&limit=40',
+                ifMatch: '"revision"',
+                requireCatalogueFence: true,
+            },
+            respond: resolve,
+        })
+    );
+    assert.equal(reply.returnValue, false);
+    assert.deepEqual(paths, ['/v1/instance']);
+    const send = (payload: unknown) =>
+        new Promise<{ returnValue: boolean }>((resolve) =>
+            call!({ sender: owner, payload, respond: resolve })
+        );
+    for (const [path, capability] of [
+        [
+            '/v1/playlists/source/category-selection?section=live&scope=shared',
+            'category-selection-v1',
+        ],
+        [
+            '/v1/playlists/source/catalog?kind=live&scope=shared&categorySelectionEtag=%22selection1%22',
+            'category-selection-catalogue-v1',
+        ],
+    ] as const) {
+        const payload = {
+            ...base,
+            path,
+            ...(path.includes('/catalog?') ? { ifMatch: '"revision"' } : {}),
+        };
+        paths.length = 0;
+        assert.equal((await send(payload)).returnValue, false);
+        assert.deepEqual(paths, ['/v1/instance']);
+        capabilities.push(capability);
+        assert.equal((await send(payload)).returnValue, true);
+        assert.deepEqual(paths, [
+            '/v1/instance',
+            '/v1/instance',
+            decodeOperation(payload).path,
+        ]);
+    }
+    assert.throws(() =>
+        decodeOperation({ ...base, requireCatalogueFence: true })
+    );
+});
+
+test('native warm artwork allows exact bounded IDs only', () => {
+    const catalog = '/v1/playlists/source/catalog?';
+    const ids = encodeURIComponent('["1","2"]');
+    const op = (query: string) =>
+        decodeOperation({
+            ...base,
+            path: catalog + query,
+            ifMatch: '"revision"',
+        });
+    assert.ok(op('kind=movie&cacheOnly=1&ids=' + ids));
+    for (const query of [
+        'cacheOnly=1',
+        'cacheOnly=1&ids=' + ids + '&page=1',
+        'cacheOnly=1&ids=' + ids + '&limit=1',
+        'cacheOnly=1&ids=' + ids + '&refresh=1',
+        'cacheOnly=1&ids=' + ids + '&q=search',
+    ])
+        assert.throws(() => op(query));
+});
+
+test('native category reads and conditional writes accept only exact scoped operations', () => {
+    const category = {
+        ...base,
+        path: '/v1/playlists/source/category-selection?section=live&scope=shared',
+        method: 'GET',
+    };
+    assert.equal(decodeOperation(category).method, 'GET');
+    const patch = {
+        ...category,
+        method: 'PATCH',
+        ifMatch: '"selection1"',
+        body: JSON.stringify({
+            sourceIncarnation: 'fixture',
+            changes: [{ categoryId: '007', enabled: true }],
+        }),
+    };
+    assert.equal(decodeOperation(patch).headers['If-Match'], '"selection1"');
+    for (const bad of [
+        { ...patch, ifMatch: '*' },
+        { ...patch, body: '{}' },
+        {
+            ...patch,
+            body: JSON.stringify({ sourceIncarnation: 'fixture', changes: [] }),
+        },
+        { ...patch, token: undefined },
+        {
+            ...base,
+            path: '/v1/playlists/source/catalog?kind=live&scope=shared',
+        },
+    ])
+        assert.throws(() => decodeOperation(bad));
+});
+
+test('native owning service propagates positively classified unavailable transport but not identity/auth failures', async () => {
+    const methods = new Map<string, Handler>();
+    let err: unknown = Object.assign(
+        new Error('synthetic connection unavailable'),
+        { transportUnavailable: true }
+    );
+    registerNativeLibrary(
+        {
+            register(name: string, handler: Handler) {
+                methods.set(name, handler);
+            },
+        },
+        owner,
+        (
+            _target: unknown,
+            _path: string,
+            _method: string,
+            _headers: unknown,
+            _body: unknown,
+            _max: number,
+            _timeout: number,
+            callback: (error: unknown, result: unknown) => void
+        ) => {
+            queueMicrotask(() => callback(err, undefined));
+        }
+    );
+    const call = (sender = owner) =>
+        new Promise((resolve) =>
+            methods.get('libraryRequest')!({
+                sender,
+                payload: base,
+                respond: resolve,
+            })
+        );
+    assert.deepEqual(await call(), {
+        returnValue: false,
+        errorText: 'synthetic connection unavailable',
+        transportUnavailable: true,
+    });
+    err = new Error('Library identity changed.');
+    assert.deepEqual(await call(), {
+        returnValue: false,
+        errorText: 'Library identity changed.',
+    });
+    assert.deepEqual(await call('foreign'), {
+        returnValue: false,
+        errorText: 'Native library caller is not the owning app.',
+    });
+});
+
+test('native HTTP transport distinguishes connection refusal from security and unknown errors without networking', async () => {
+    const http = require('http'),
+        { EventEmitter } = require('events');
+    const nativeHttp = require('./native-library-http.cjs');
+    const original = http.request;
+    let code = 'ECONNREFUSED';
+    http.request = () => {
+        const request = new EventEmitter();
+        request.end = () =>
+            queueMicrotask(() => request.emit('error', { code }));
+        request.abort = () => undefined;
+        return request;
+    };
+    try {
+        const request = () =>
+            new Promise<{ transportUnavailable?: boolean }>((resolve) => {
+                nativeHttp(
+                    {
+                        protocol: 'http:',
+                        hostname: '127.0.0.1',
+                        port: 80,
+                        base: '',
+                    },
+                    '/v1/instance',
+                    'GET',
+                    {},
+                    undefined,
+                    65536,
+                    1000,
+                    resolve
+                );
+            });
+        for (const transient of [
+            'ECONNREFUSED',
+            'ETIMEDOUT',
+            'ENETUNREACH',
+            'EHOSTUNREACH',
+            'EAI_AGAIN',
+        ]) {
+            code = transient;
+            assert.equal((await request()).transportUnavailable, true);
+        }
+        for (const rejected of [
+            'CERT_HAS_EXPIRED',
+            'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+            'EUNKNOWN',
+        ]) {
+            code = rejected;
+            assert.equal((await request()).transportUnavailable, undefined);
+        }
+    } finally {
+        http.request = original;
+    }
 });
 
 test('only the owner can discard a reply after losing an in-flight chunk', () => {
@@ -292,11 +592,11 @@ test('companion library pins a private address for both requests and keeps its H
     );
     const handler = methods.get('libraryRequest');
     assert.ok(handler);
-    const call = () =>
+    const call = (path = base.path) =>
         new Promise<{ returnValue: boolean }>((resolve) =>
             handler({
                 sender: owner,
-                payload: { ...base, backend },
+                payload: { ...base, backend, path },
                 respond: resolve,
             })
         );
@@ -308,6 +608,12 @@ test('companion library pins a private address for both requests and keeps its H
     assert.deepEqual(calls, [
         '/library/v1/instance',
         '/library/v1/playlists?view=meta',
+    ]);
+    // Opaque playlist IDs remain legal without a metadata capability.
+    assert.equal((await call('/v1/playlists/provider-meta')).returnValue, true);
+    assert.deepEqual(calls.slice(2), [
+        '/library/v1/instance',
+        '/library/v1/playlists/provider-meta',
     ]);
 });
 

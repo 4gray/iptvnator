@@ -1,6 +1,8 @@
+import { libraryCredentialKey } from '@iptvnator/tv/data-access';
 import { useEffect } from 'preact/hooks';
 import {
     ProfileCheckpointError,
+    CloudflareRenewalError,
     ProfileRuntime,
     ServerLibrary,
     UserDataRepository,
@@ -20,15 +22,19 @@ async function discoverProfiles(library: LibrarySettings, signal: AbortSignal) {
         const client = new ServerLibrary(
             library.url,
             library.token,
-            library.instanceId
+            library.instanceId,
+            library.access
         );
         return await Promise.race([
             client.listProfiles(abort.signal),
             new Promise<never>((_resolve, reject) => {
-                timer = setTimeout(() => {
-                    cancel();
-                    reject(new Error('Profile discovery unavailable.'));
-                }, 3000);
+                timer = setTimeout(
+                    () => {
+                        cancel();
+                        reject(new Error('Profile discovery unavailable.'));
+                    },
+                    library.access ? 35000 : 3000
+                );
             }),
         ]);
     } finally {
@@ -40,7 +46,11 @@ async function discoverProfiles(library: LibrarySettings, signal: AbortSignal) {
 export function bindingOf(library?: LibrarySettings) {
     return (
         library &&
-        JSON.stringify([library.url, library.instanceId, library.token])
+        JSON.stringify([
+            library.url,
+            library.instanceId,
+            libraryCredentialKey(library),
+        ])
     );
 }
 
@@ -60,6 +70,7 @@ type ProfileDiscoveryOptions = {
     setPickerOpen: (value: boolean) => void;
     setStartupLocked: (value: boolean) => void;
     setListError: (value: string) => void;
+    setReauthorizationRequired: (value: boolean) => void;
     setListFailed: (value: boolean) => void;
     setListing: (value: boolean) => void;
     setChecked: (value: boolean) => void;
@@ -82,6 +93,7 @@ export function useProfileDiscovery(options: ProfileDiscoveryOptions) {
         setPickerOpen,
         setStartupLocked,
         setListError,
+        setReauthorizationRequired,
         setListFailed,
         setListing,
         renewView,
@@ -135,16 +147,30 @@ export function useProfileDiscovery(options: ProfileDiscoveryOptions) {
         setListing(true);
         setListFailed(false);
         setListError('');
+        setReauthorizationRequired(false);
         setProfiles(undefined);
         void discoverProfiles(library, abort.signal).then(
             (list) => finish(list),
-            () => finish(undefined, true)
+            (error: unknown) => {
+                if (abort.signal.aborted) return;
+                if (error instanceof CloudflareRenewalError) {
+                    setListError(error.message);
+                    setReauthorizationRequired(error.reauthorizationRequired);
+                    // A refused grant cannot establish the household policy.
+                    // Offer recovery even when the TV has no saved PIN hint.
+                    if (first && error.reauthorizationRequired) {
+                        setStartupLocked(true);
+                        setPickerOpen(true);
+                    }
+                }
+                return finish(undefined, true);
+            }
         );
         return () => abort.abort();
     }, [
         storageReady,
         library?.url,
-        library?.token,
+        libraryCredentialKey(library),
         library?.instanceId,
         refresh,
     ]);

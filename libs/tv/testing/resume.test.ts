@@ -19,16 +19,25 @@ function fixture() {
         time: 0,
         duration: Infinity,
         ready: 1,
+        paused: false,
         seeking: false,
         accepts: false,
         attempts: 0,
     };
     Object.defineProperties(video, {
-        paused: { value: false },
+        paused: { get: () => state.paused },
         currentSrc: { get: () => video.src },
         load: { value: () => undefined },
-        play: { value: async () => undefined },
-        pause: { value: () => undefined },
+        play: {
+            value: async () => {
+                state.paused = false;
+            },
+        },
+        pause: {
+            value: () => {
+                state.paused = true;
+            },
+        },
         duration: { get: () => state.duration },
         readyState: { get: () => state.ready },
         seeking: { get: () => state.seeking },
@@ -84,6 +93,36 @@ function fixture() {
         },
     };
 }
+test('a queued timeupdate before resumed playing cannot consume audio recovery', async () => {
+    const f = fixture();
+    const audio = [
+        { language: 'en', enabled: false },
+        { language: 'en', enabled: true },
+    ];
+    Object.defineProperty(f.player.video, 'audioTracks', { value: audio });
+    try {
+        f.state.ready = 4;
+        await f.player.play(f.item, { url: 'https://media.example/vod' }, 0);
+        f.emit('playing');
+        f.player.pause();
+        f.player.resume();
+        // play() clears paused before the decoder confirms the new attempt.
+        // A pending update still sees the previous selection at this point.
+        f.emit('timeupdate');
+        audio[1].enabled = false;
+        f.emit('playing');
+        assert.deepEqual(
+            audio.map((track) => track.enabled),
+            [false, true]
+        );
+        audio[1].enabled = false;
+        f.emit('timeupdate');
+        assert.equal(audio[1].enabled, false, 'repair must remain one-shot');
+    } finally {
+        f.close();
+    }
+});
+
 for (const kind of ['movie', 'episode'] as const) {
     test(`${kind} resume waits for late duration and retries an ignored native seek without saving zero`, async (t) => {
         t.mock.timers.enable({ apis: ['Date', 'setInterval'] });

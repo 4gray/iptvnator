@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
+import { openAddSourceForm } from './add-source-form';
 
 /**
  * HLS with HEVC in MPEG-TS segments (#2601). Video.js would play the sound
@@ -50,7 +51,7 @@ test('@web Video.js hands HLS with HEVC video to hls.js', async ({ page }) => {
     await page.goto('/');
     await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('radio', { name: /Raw m3u text/ }).click();
+    await openAddSourceForm(dialog, 'text');
     await dialog
         .locator('textarea')
         .fill(`#EXTM3U\n#EXTINF:-1,Synthetic HEVC\n${stream}/live.m3u8`);

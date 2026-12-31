@@ -171,6 +171,18 @@ test.describe('household profiles @self-hosted', () => {
             await expect(
                 page.getByTestId(`rail-profile-${ids.ana}`)
             ).toHaveCount(0);
+            await expect(
+                page.getByTestId('rail-profile-current')
+            ).toHaveAttribute('aria-checked', 'true');
+            // The menu opens beside the rail, not over the avatar, and the
+            // strip it leaves there still closes it.
+            const panel = page.locator('.mat-mdc-menu-panel');
+            await expect
+                .poll(async () => (await panel.boundingBox())?.x ?? 0)
+                .toBeGreaterThanOrEqual((box?.x ?? 0) + (box?.width ?? 0));
+            await page.mouse.click((box?.x ?? 0) + 22, (box?.y ?? 0) + 22);
+            await expect(panel).toHaveCount(0);
+            await switcher(page).click();
             await page.getByTestId('rail-profile-manage').click();
             await expect(page).toHaveURL(/\/workspace\/settings\/profiles/);
         } finally {
@@ -200,7 +212,7 @@ test.describe('household profiles @self-hosted', () => {
 
             await switcher(page).click();
             await page
-                .getByRole('menuitem', { name: /Synthetic Cleo/ })
+                .getByRole('menuitemradio', { name: /Synthetic Cleo/ })
                 .click();
             await expect(switcher(page)).toHaveAccessibleName(/Synthetic Cleo/);
         } finally {

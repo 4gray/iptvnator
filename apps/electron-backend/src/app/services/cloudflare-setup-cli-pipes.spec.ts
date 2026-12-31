@@ -121,6 +121,30 @@ describe('isolated CLI process failure fences', () => {
         await disposeFixture(cli);
     });
 
+    it('does not open a valid authorization URL if cancelled before the browser callback runs', async () => {
+        const child = pipeFixture();
+        const open = jest.fn(async () => undefined);
+        const cli = createCloudflareSetupCli(
+            { node: 'fixture', entry: 'fake' },
+            root,
+            open
+        );
+        const controller = new AbortController();
+        const result = cli.authorize(controller.signal);
+        const assertion = expect(result).rejects.toMatchObject({
+            reason: 'cancelled',
+        });
+        child.stderr.emit(
+            'data',
+            Buffer.from(prefix + authorization.href + '\n')
+        );
+        controller.abort();
+        child.emit('close', null);
+        await assertion;
+        expect(open).not.toHaveBeenCalled();
+        expect(child.kill).toHaveBeenCalled();
+        await disposeFixture(cli);
+    });
     it('fails closed if a browser launch is rejected', async () => {
         const child = pipeFixture();
         const open = jest

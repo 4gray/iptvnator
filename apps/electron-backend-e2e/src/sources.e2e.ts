@@ -42,6 +42,7 @@ import {
     liveChannels,
     liveFormatMock,
 } from './xtream-live-format.fixture';
+import { openAddSourceForm } from './add-source-form';
 
 const localSourceFileName = 'alpha-local-source.m3u';
 const localSourceDisplayName = 'alpha-local-source';
@@ -71,9 +72,7 @@ test.describe('Electron Sources View', () => {
             await configureLiveFormat(page, 'html5', 'ts');
             await openAddPlaylistDialog(page);
             let dialog = page.getByRole('dialog');
-            await dialog
-                .getByRole('radio', { name: /Xtream credentials/i })
-                .click();
+            await openAddSourceForm(dialog, 'xtream');
             await dialog.locator('#title').fill(title);
             await dialog.locator('#serverUrl').fill(httpsUrl);
             await dialog.locator('#username').fill('live-fallback');
@@ -703,14 +702,14 @@ https://streams.example.test/url-omega.m3u8
                 })
             ).toHaveCount(0);
             await app.mainWindow.screenshot({
-                path: '/tmp/iptvnator-source-cleanup-light.png',
+                path: test.info().outputPath('iptvnator-source-cleanup-light.png'),
                 animations: 'disabled',
             });
             await app.mainWindow.evaluate(() =>
                 document.body.classList.add('dark-theme')
             );
             await app.mainWindow.screenshot({
-                path: '/tmp/iptvnator-source-cleanup-dark.png',
+                path: test.info().outputPath('iptvnator-source-cleanup-dark.png'),
                 animations: 'disabled',
             });
             await dialog
