@@ -45,7 +45,7 @@ jobs:
           # Read by apps/website/src/lib/downloads.ts to resolve the latest published release.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build the Stable and Nightly Homebrew repositories from published IPKs
+      - name: Build the Stable, Nightly and Nightly Server Client Homebrew repositories
         if: github.repository == '4gray/iptvnator'
         env:
           GH_TOKEN: ${{ github.token }}

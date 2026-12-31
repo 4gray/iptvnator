@@ -132,3 +132,59 @@ test('explicit server client is separate and cannot reinterpret stable or nightl
     );
     assert.throws(() => tvBuildInfo(root, undefined, '', 'invalid'));
 });
+
+test('Nightly Server Client is explicit, stable across runs and separately permissioned', (t) => {
+    const { root } = fixture(t);
+    const normal = tvBuildInfo(
+        root,
+        undefined,
+        '0.30.1-nightly.20260102.100',
+        '',
+        ''
+    );
+    const first = tvBuildInfo(
+        root,
+        undefined,
+        '0.30.1-nightly.20260102.100',
+        '',
+        '1'
+    );
+    const next = tvBuildInfo(
+        root,
+        undefined,
+        '0.30.1-nightly.20260103.101',
+        '',
+        '1'
+    );
+    assert.equal(first.appId, 'com.iptvnator.tv.nightly.serverclient');
+    assert.equal(first.appId, next.appId);
+    assert.notEqual(first.appId, normal.appId);
+    assert.equal(first.version, normal.version);
+    assert.equal(first.serverClient, true);
+    assert.equal(next.version, '0.30.101');
+    assert.equal(first.title, 'Synthetic TV Nightly Server Client');
+    assert.throws(
+        () => tvBuildInfo(root, undefined, '', '', '1'),
+        /TV_NIGHTLY_SERVER_CLIENT/
+    );
+    assert.throws(
+        () =>
+            tvBuildInfo(
+                root,
+                undefined,
+                '0.30.1-nightly.20260102.100',
+                '',
+                'yes'
+            ),
+        /TV_NIGHTLY_SERVER_CLIENT/
+    );
+    assert.throws(() =>
+        tvBuildInfo(
+            root,
+            undefined,
+            '0.30.1-nightly.20260102.100',
+            '0.30.100',
+            '1'
+        )
+    );
+});

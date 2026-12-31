@@ -85,7 +85,10 @@ for (const name of lunaServices) {
         `appinfo.json requiredACG must declare ${group} for luna://${name}`
     );
 }
-const serverClient = app.id === 'com.iptvnator.tv.serverclient';
+const serverClient = [
+    'com.iptvnator.tv.serverclient',
+    'com.iptvnator.tv.nightly.serverclient',
+].includes(app.id);
 if (!serverClient) stageTizenPackage(process.cwd());
 const platforms = serverClient ? 'LG Server Client' : 'LG and Tizen';
 console.log(

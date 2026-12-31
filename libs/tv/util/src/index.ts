@@ -11,6 +11,8 @@ import {
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import type { CatalogSync } from './catalog-sync';
 import { normalizeTvTheme, type TvTheme } from './themes';
+import { tvStorageKey } from './storage-namespace';
+export { tvStorageKey } from './storage-namespace';
 export type Kind = 'live' | 'movie' | 'series' | 'episode';
 export type Provider = 'xtream' | 'stalker' | 'm3u';
 export interface Source {
@@ -93,7 +95,9 @@ declare const window:
       }
     | undefined;
 /** Page size is selected once per provider so appends keep the same boundary. */
-const TV_CATALOG_PAGE_SIZE_KILL_SWITCH = 'iptvnator.tv.useSixtyTitlePages';
+const TV_CATALOG_PAGE_SIZE_KILL_SWITCH = tvStorageKey(
+    'iptvnator.tv.useSixtyTitlePages'
+);
 export function tvCatalogPageSize(): number {
     try {
         if (

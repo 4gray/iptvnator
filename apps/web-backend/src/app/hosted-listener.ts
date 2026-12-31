@@ -19,6 +19,7 @@ import { isWebOsHostedRequest } from './hosted-tv-oauth-request';
 const packagedTvOrigins = new Set([
     'file://com.iptvnator.tv.prototype-webos',
     'file://com.iptvnator.tv.nightly-webos',
+    'file://com.iptvnator.tv.nightly.serverclient-webos',
 ]);
 
 function allowedOrigin(request: IncomingMessage, expected: string) {
