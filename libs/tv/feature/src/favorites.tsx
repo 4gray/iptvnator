@@ -5,6 +5,7 @@ import {
 import { useMemo, useState } from 'preact/hooks';
 import { storedMediaPoster } from '@iptvnator/tv/data-access';
 import {
+    asName,
     Empty,
     Poster,
     TvSelect,
@@ -76,7 +77,7 @@ export function FavoriteSources({
                 { value: 'all', label: 'All playlists' },
                 {
                     value: 'current',
-                    label: `Current · ${source?.name ?? 'No playlist selected'}`,
+                    label: `Current · ${asName(source?.name) ?? 'No playlist selected'}`,
                 },
             ]}
             onChange={(value) =>

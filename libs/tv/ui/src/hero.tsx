@@ -1,3 +1,4 @@
+import { asName } from './language';
 import { tvDisplayTitle } from './display-title';
 import {
     mediaTitle,
@@ -56,7 +57,7 @@ export function Hero({
                         : 'Make yourself at home.'}
                 </h1>
                 {sourceName ? (
-                    <span class="home-source-name">{sourceName}</span>
+                    <span class="home-source-name">{asName(sourceName)}</span>
                 ) : null}
                 {progress ? (
                     <div class="hero-position">

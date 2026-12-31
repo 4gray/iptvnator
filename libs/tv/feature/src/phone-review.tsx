@@ -1,3 +1,4 @@
+import { asName } from '@iptvnator/tv/ui';
 import type { PairingState } from '@iptvnator/tv/data-access';
 export function PhoneReview({
     state,
@@ -26,7 +27,7 @@ export function PhoneReview({
     return (
         <div class="phone-review">
             <p class="eyebrow">RECEIVED FROM YOUR PHONE</p>
-            <h3>{settings ? 'TV settings' : state.source!.name}</h3>
+            <h3>{settings ? 'TV settings' : asName(state.source!.name)}</h3>
             <p>
                 {settings
                     ? `TMDB ${settings.tmdb.enabled ? 'on' : 'off'} · ${settings.tmdb.language.toUpperCase()} · ${settings.layout === 'cinema' ? 'Cinema' : 'Showcase'} · EPG ${settings.epg ? 'on' : 'off'}${autoplay}${upNext}`

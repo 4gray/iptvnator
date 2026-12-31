@@ -1,3 +1,4 @@
+import { asName } from './language';
 // IPTV providers sometimes place a decorative flag, icon or private-use
 // separator between a language prefix and the actual title. Older TV fonts
 // may display that token as an empty square. Change the display copy only:
@@ -11,7 +12,11 @@ const prefixedDecoration =
 // Restrict the substitution to the prefix separator, not stars in a title.
 const prefixedStar = /^([A-Z]{2,3}|\[[A-Z]{2,3}\])[ \t]+\u22C6[ \t]+(?=\S)/;
 
+/** The display copy of a provider title; it is a name, so it is never translated. */
 export function tvDisplayTitle(raw: string): string {
+    return asName(cleanTitle(raw));
+}
+function cleanTitle(raw: string): string {
     if (prefixedStar.test(raw)) return raw.replace(prefixedStar, '$1 * ');
     const prefix = prefixedDecoration.exec(raw);
     if (!prefix) return raw;

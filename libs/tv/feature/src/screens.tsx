@@ -4,6 +4,7 @@ import { RecentChannels } from './recent-channels';
 import type { HomeFeature } from './use-home-feature';
 import { CatalogOrder, CatalogSortNotice } from './catalog-order';
 import {
+    asName,
     Empty,
     HorizontalRail,
     TvSelect,
@@ -47,17 +48,17 @@ export function homeRails(
         ],
         [
             'catalog-movies',
-            `Films · ${catalogSource}`,
+            `Films · ${asName(catalogSource)}`,
             tv.home.filter((m) => m.kind === 'movie'),
         ],
         [
             'catalog-series',
-            `Series · ${catalogSource}`,
+            `Series · ${asName(catalogSource)}`,
             tv.home.filter((m) => m.kind === 'series'),
         ],
         [
             'catalog-live',
-            `On television · ${catalogSource}`,
+            `On television · ${asName(catalogSource)}`,
             tv.home.filter((m) => m.kind === 'live'),
         ],
     ];

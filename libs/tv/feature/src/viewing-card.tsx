@@ -5,6 +5,7 @@ import {
     TvDialog,
     restoreFocus,
     tvDisplayTitle,
+    asName,
 } from '@iptvnator/tv/ui';
 import {
     mediaTitle,
@@ -67,7 +68,7 @@ export function ViewingCard({
                     historyOnly ? 'Recently viewed on server' : undefined
                 }
                 focusKey={focusKey}
-                sourceName={source?.name ?? 'Source unavailable'}
+                sourceName={asName(source?.name) ?? 'Source unavailable'}
                 onArtworkFailure={onArtworkFailure}
                 poster={
                     poster ??

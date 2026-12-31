@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { HorizontalRail, tvDisplayTitle } from '@iptvnator/tv/ui';
+import { HorizontalRail, tvDisplayTitle, asName } from '@iptvnator/tv/ui';
 import { episodeCode, type Media } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 import { EpisodeCard } from './episode-card';
@@ -184,7 +184,7 @@ export function EpisodeRail({
                     {current.description ? ' ' : null}
                     {current.description ? (
                         <span class="episode-description">
-                            {current.description}
+                            {asName(current.description)}
                         </span>
                     ) : null}
                 </p>

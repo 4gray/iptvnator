@@ -1964,3 +1964,19 @@ LG documents the target engine in the [CLI guide](https://webostv.developer.lge.
 and [streaming support](https://webostv.developer.lge.com/develop/specifications/streaming-protocol-drm).
 See the [development and device checklist](../development/tv-development.md)
 for commands and the exact distinction between mock and hardware verification.
+
+## Languages
+
+Components keep their English texts. `startTvLanguage` (`libs/tv/ui/src/language.ts`)
+hooks into Preact's `options.vnode` and replaces text children and labels with
+the entry from `libs/tv/ui/src/languages/<code>.json`: exact texts under `words`,
+texts with values under `patterns` (`{1}` inserts a captured group, `{t1}` its
+translation). A text without an entry stays English. The TV's language is the
+default; Settings → Appearance → Language overrides it, and Save reloads the app.
+`language.test.ts` requires every file to cover the same texts. It also reads the
+fixed texts of the TV screens (element text and labelled props, see
+`libs/tv/testing/language-texts.ts`) and fails when one has no entry. A new or
+reworded text needs an entry in every language file, or a line in
+`libs/tv/testing/language-english-only.json` when it stays English. Texts built
+in plain `.ts` code are not covered by that check. `tvDisplayTitle` and `asName`
+mark provider titles and other names so they are never translated.
