@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'preact/hooks';
-import { restoreFocus, tvDisplayTitle } from '@iptvnator/tv/ui';
+import { restoreFocus, tvDisplayTitle, asName } from '@iptvnator/tv/ui';
 import type { RefObject } from 'preact';
 import type { VodSequence } from './use-vod-sequence';
 import { type Media, mediaTitle } from '@iptvnator/tv/util';
@@ -200,7 +200,7 @@ function PlayerTitle({
         <>
             <PlayerEyebrow item={current} />
             <h1>{current && tvDisplayTitle(mediaTitle(current))}</h1>
-            <p class="player-source-name">{sourceName}</p>
+            <p class="player-source-name">{asName(sourceName)}</p>
             {current?.kind === 'episode' ? (
                 <p>{tvDisplayTitle(current.title)}</p>
             ) : null}

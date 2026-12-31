@@ -1,5 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { TvDialog, backspaceEdits, restoreFocus } from '@iptvnator/tv/ui';
+import {
+    asName,
+    TvDialog,
+    backspaceEdits,
+    restoreFocus,
+} from '@iptvnator/tv/ui';
 import { isBackKey } from '@iptvnator/tv/util';
 import { ProfileCheckpointError } from '@iptvnator/tv/data-access';
 import type { ServerProfile } from '@iptvnator/shared/interfaces/profiles';
@@ -94,7 +99,7 @@ export function ProfilePicker({ session, recover }: ProfilePickerProps) {
                         void confirm(choice, pin);
                     }}
                 >
-                    <h3 class="profile-pin-name">{choice.name}</h3>
+                    <h3 class="profile-pin-name">{asName(choice.name)}</h3>
                     <label>
                         Profile PIN
                         <input
@@ -203,7 +208,7 @@ function ProfileCards({
                     >
                         {profile.emoji || profile.name.slice(0, 1)}
                     </span>
-                    <span class="profile-name">{profile.name}</span>
+                    <span class="profile-name">{asName(profile.name)}</span>
                     {profile.kids || profile.hasPin ? (
                         <span class="profile-hint" aria-hidden="true">
                             {profile.kids ? 'Unavailable' : 'PIN required'}
@@ -239,7 +244,7 @@ function ProfileFeedback({
                     >
                         {opening.emoji || opening.name.slice(0, 1)}
                     </span>
-                    <strong>{opening.name}</strong>
+                    <strong>{asName(opening.name)}</strong>
                     <span>Opening profile…</span>
                 </div>
             )}

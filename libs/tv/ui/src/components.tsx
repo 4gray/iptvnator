@@ -1,3 +1,4 @@
+import { asName } from './language';
 import { tvDisplayTitle } from './display-title';
 import { ArtworkImage } from './artwork-image';
 import { ChannelCard } from './channel-card';
@@ -64,7 +65,7 @@ export function Poster({
             </span>
             <strong>{tvDisplayTitle(item.title)}</strong>
             <span class="muted">
-                {sourceName ??
+                {asName(sourceName) ??
                     (saved
                         ? '♥ Saved'
                         : item.year || (plain ? '' : 'From your source'))}
