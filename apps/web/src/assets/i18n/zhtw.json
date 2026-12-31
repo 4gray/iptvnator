@@ -544,7 +544,7 @@
         "CARD_RAILS": "內容列",
         "CARD_CACHE": "快取",
         "EPG_SUBTITLE": "節目表顯示與 XMLTV 來源。",
-        "PROXY_SUBTITLE": "透過代理傳送播放清單、EPG、入口網站和所有播放器的流量。",
+        "PROXY_SUBTITLE": "透過代理傳送播放清單、EPG、入口網站和所有播放器的流量。在 macOS 上，VLC 使用系統代理。",
         "PROXY_CONFIG_ERROR": "無法讀取已儲存的代理伺服器設定，因此網路要求已遭封鎖。請檢查下方的設定並重新儲存，以修復該檔案。",
         "PROXY_BLOCKED": "無法讀取已儲存的代理伺服器設定，因此網路要求已遭封鎖。",
         "PROXY_OPEN": "開啟代理伺服器設定",

@@ -35,6 +35,8 @@ export interface ExternalPlayerSpawnSpec {
     playerPath: string;
     command: string;
     args: string[];
+    /** Replaces the inherited environment when set. */
+    env?: NodeJS.ProcessEnv;
 }
 
 export function isRunningInFlatpak(

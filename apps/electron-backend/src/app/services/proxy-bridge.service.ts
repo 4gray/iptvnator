@@ -1,11 +1,16 @@
 import { createServer, request as httpRequest, type Server } from 'node:http';
-import { connect as netConnect, type Socket } from 'node:net';
+import { connect as netConnect, isIP, type Socket } from 'node:net';
+import { pipeline } from 'node:stream';
 import { connect as tlsConnect } from 'node:tls';
 import { URL } from 'node:url';
 import type { ResolvedProxy } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
 import { SocksClient } from 'socks';
 import { readProxyMode, readResolvedProxy } from './proxy-config';
-import { createProxyAgentFactory, proxyAppliesToUrl } from '../util/proxy-agent';
+import {
+    createProxyAgentFactory,
+    proxyAppliesToUrl,
+} from '../util/proxy-agent';
 
 /**
  * A local HTTP proxy that the media players point at so their traffic reaches
@@ -24,6 +29,14 @@ import { createProxyAgentFactory, proxyAppliesToUrl } from '../util/proxy-agent'
  * `proxy-config` on every connection, so a proxy change applies at once and a
  * stale password is never reused.
  */
+
+const logger = createLogger('ProxyBridge');
+
+/**
+ * Where traffic is sent when it must not leave directly: the discard port on
+ * loopback, so every remote request fails.
+ */
+export const BLOCKED_PROXY_URL = 'http://127.0.0.1:9';
 
 /** Loopback host for the listener; players connect here with no credentials. */
 const BRIDGE_HOST = '127.0.0.1';
@@ -53,12 +66,16 @@ function manualProxyActive(): boolean {
 }
 
 /**
- * The URL a player's `http-proxy` is pointed at, or `null` when no manual proxy
- * is active or the bridge is not listening.
+ * The proxy a player must use, or `null` when it may connect on its own. While
+ * `proxy.json` cannot be read, or if the bridge could not start, this is a dead
+ * address: the user may rely on the proxy, so a player must not go direct.
  */
 export function getPlayerProxyUrl(): string | null {
-    if (listeningPort === null || !manualProxyActive()) return null;
-    return `http://${BRIDGE_HOST}:${listeningPort}`;
+    if (readProxyMode() === 'blocked') return BLOCKED_PROXY_URL;
+    if (!manualProxyActive()) return null;
+    return listeningPort === null
+        ? BLOCKED_PROXY_URL
+        : `http://${BRIDGE_HOST}:${listeningPort}`;
 }
 
 /** The port the bridge listens on, for tests and diagnostics. */
@@ -67,12 +84,19 @@ export function getProxyBridgePort(): number | null {
 }
 
 /** `true` when a bypass entry covers the target, so it is reached directly. */
-function targetIsBypassed(proxy: ResolvedProxy, host: string, port: number): boolean {
+function targetIsBypassed(
+    proxy: ResolvedProxy,
+    host: string,
+    port: number
+): boolean {
     // `proxyAppliesToUrl` returns false when a bypass entry matches. The scheme
     // is irrelevant to host/port matching; `https` keeps the default port 443
     // out of the way of an explicit port.
     try {
-        return !proxyAppliesToUrl(proxy, new URL(`https://${hostForUrl(host)}:${port}`));
+        return !proxyAppliesToUrl(
+            proxy,
+            new URL(`https://${hostForUrl(host)}:${port}`)
+        );
     } catch {
         return false;
     }
@@ -117,7 +141,8 @@ function tunnelViaHttp(
 ): Promise<Socket> {
     const url = new URL(proxy.url);
     const proxyHost = url.hostname.replace(/^\[|\]$/g, '');
-    const proxyPort = Number(url.port) || (url.protocol === 'https:' ? 443 : 80);
+    const proxyPort =
+        Number(url.port) || (url.protocol === 'https:' ? 443 : 80);
     const target = `${hostForUrl(host)}:${port}`;
     const headers = [`CONNECT ${target} HTTP/1.1`, `Host: ${target}`];
     if (proxy.username) {
@@ -131,7 +156,12 @@ function tunnelViaHttp(
     const isTls = url.protocol === 'https:';
     return new Promise<Socket>((resolve, reject) => {
         const upstream: Socket = isTls
-            ? tlsConnect({ host: proxyHost, port: proxyPort, servername: proxyHost })
+            ? tlsConnect({
+                  host: proxyHost,
+                  port: proxyPort,
+                  // SNI carries names only, never an IP address.
+                  ...(isIP(proxyHost) ? {} : { servername: proxyHost }),
+              })
             : netConnect({ host: proxyHost, port: proxyPort });
 
         const timer = setTimeout(() => {
@@ -165,7 +195,9 @@ function tunnelViaHttp(
             const status = Number(statusLine.split(' ')[1]);
             if (status !== 200) {
                 upstream.destroy();
-                reject(new Error(`Upstream proxy refused CONNECT: ${statusLine}`));
+                reject(
+                    new Error(`Upstream proxy refused CONNECT: ${statusLine}`)
+                );
                 return;
             }
             // CONNECT replies carry no body, so no buffered payload is lost.
@@ -189,7 +221,10 @@ async function openTunnel(
         : tunnelViaHttp(proxy, host, port);
 }
 
-/** Start the bridge if a manual proxy is active and it is not already running. */
+/**
+ * Start the bridge if a manual proxy is active and it is not already running.
+ * Never rejects: without a bridge the players are blocked, the app still starts.
+ */
 export async function ensureProxyBridge(): Promise<void> {
     if (!manualProxyActive()) {
         stopProxyBridge();
@@ -241,7 +276,9 @@ export async function ensureProxyBridge(): Promise<void> {
                     upstreamResponse.statusCode ?? 502,
                     upstreamResponse.headers
                 );
-                upstreamResponse.pipe(clientResponse);
+                // Unlike `pipe`, this also drops the player when the provider
+                // breaks off, so the player reconnects instead of hanging.
+                pipeline(upstreamResponse, clientResponse, () => undefined);
             }
         );
         // Destroy the outbound request when the player disconnects or the bridge
@@ -270,35 +307,59 @@ export async function ensureProxyBridge(): Promise<void> {
             return;
         }
         const { host, port } = parseConnectTarget(req.url);
+        // Listen before the upstream answers: a player that resets while the
+        // tunnel is still opening would otherwise raise an unhandled `error`,
+        // and a stopped bridge would still open a tunnel to the old proxy.
+        let upstream: Socket | undefined;
+        let dropped = false;
+        const drop = () => {
+            dropped = true;
+            activeConnections.delete(drop);
+            upstream?.destroy();
+            clientSocket.destroy();
+        };
+        activeConnections.add(drop);
+        clientSocket.on('error', drop);
+        clientSocket.on('close', drop);
         openTunnel(proxy, host, port).then(
-            (upstream) => {
-                clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
-                if (head.length) upstream.write(head);
-                upstream.pipe(clientSocket);
-                clientSocket.pipe(upstream);
-                const drop = () => {
-                    activeConnections.delete(drop);
-                    upstream.destroy();
-                    clientSocket.destroy();
-                };
-                activeConnections.add(drop);
-                upstream.on('error', drop);
-                clientSocket.on('error', drop);
-                upstream.on('close', drop);
-                clientSocket.on('close', drop);
+            (opened) => {
+                upstream = opened;
+                opened.on('error', drop);
+                opened.on('close', drop);
+                if (dropped) {
+                    opened.destroy();
+                    return;
+                }
+                clientSocket.write(
+                    'HTTP/1.1 200 Connection Established\r\n\r\n'
+                );
+                if (head.length) opened.write(head);
+                opened.pipe(clientSocket);
+                clientSocket.pipe(opened);
             },
-            () => clientSocket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n')
+            () => {
+                if (!dropped) {
+                    clientSocket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n');
+                }
+            }
         );
     });
 
-    await new Promise<void>((resolve, reject) => {
-        bridge.once('error', reject);
+    // Claim the slot before listening, so a second call does not open another.
+    server = bridge;
+    await new Promise<void>((resolve) => {
+        bridge.once('error', (error) => {
+            logger.error('Could not start the player proxy bridge', error);
+            if (server === bridge) server = null;
+            resolve();
+        });
+        // Stopped while it was still opening: nothing will use it.
+        bridge.once('close', resolve);
         bridge.listen(0, BRIDGE_HOST, () => {
-            bridge.removeListener('error', reject);
             const address = bridge.address();
-            listeningPort =
-                address && typeof address === 'object' ? address.port : null;
-            server = bridge;
+            if (server === bridge && address && typeof address === 'object') {
+                listeningPort = address.port;
+            }
             resolve();
         });
     });

@@ -21,7 +21,6 @@ import {
 import { mpvHttpOptions } from './mpv-http-options';
 import { traceOpenMpvPlayer } from './mpv-open-trace';
 import { getMpvPath } from './mpv-path';
-import { getPlayerProxyUrl } from '../services/proxy-bridge.service';
 import { resolveEffectiveExternalPlaybackRequest } from './external-player-playback-request';
 import {
     buildPlayerStartError,
@@ -175,19 +174,7 @@ async function launchMpvPlayer(
             requestedReuseInstance,
             isFlatpak
         );
-        // A retained process cannot change its --http-proxy arg. When the player
-        // proxy route changed since it launched, replace it so the fresh process
-        // uses the new route instead of reusing a stale one.
-        if (
-            reuseInstance &&
-            reusableMpvProcess.proxyRouteChanged(getPlayerProxyUrl())
-        ) {
-            reusableMpvProcess.stopStored(
-                'replace reused mpv process after proxy route change',
-                stopPositionPolling,
-                true
-            );
-        }
+        reusableMpvProcess.stopIfProxyRouteChanged(stopPositionPolling);
         const useSocketBridge = shouldUseMpvSocketBridge(isFlatpak);
         const playback = resolveEffectiveExternalPlaybackRequest({
             url,
@@ -324,8 +311,7 @@ async function launchMpvPlayer(
                     proc,
                     socketPath,
                     session.id,
-                    overrides,
-                    getPlayerProxyUrl()
+                    overrides
                 );
             } else proc.unref();
 

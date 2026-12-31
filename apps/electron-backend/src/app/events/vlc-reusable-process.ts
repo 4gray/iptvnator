@@ -23,14 +23,13 @@ import {
     type VlcRcAddress,
 } from './vlc-rc';
 import type { VlcReuseOptions } from './vlc-reuse-types';
+import { getPlayerProxyUrl } from '../services/proxy-bridge.service';
 
 /** Owns the one VLC child/RC port retained when instance reuse is enabled. */
 export class VlcReusableProcess {
     private process: ChildProcess | null = null;
     private rcPort: VlcRcAddress | null = null;
     private processSessionId: string | null = null;
-    // The player proxy route this process launched with; a reused instance
-    // cannot change its --http-proxy arg, so reuse is refused when it differs.
     private launchedProxyRoute: string | null = null;
     private readonly processSessionIds = new WeakMap<ChildProcess, string>();
     private readonly recoveringChildren = new WeakSet<ChildProcess>();
@@ -77,10 +76,22 @@ export class VlcReusableProcess {
         return this.processSessionId;
     }
 
-    /** A retained process launched with a different player proxy route. */
-    proxyRouteChanged(currentRoute: string | null): boolean {
-        return (
-            this.process !== null && this.launchedProxyRoute !== currentRoute
+    /**
+     * A retained process cannot change the proxy it launched with. Stop it when
+     * the player proxy route changed since, so a fresh one takes its place.
+     */
+    stopIfProxyRouteChanged(
+        stopPositionPolling: (sessionId: string) => void
+    ): void {
+        if (!this.process || this.launchedProxyRoute === getPlayerProxyUrl())
+            return;
+        const sessionId = this.processSessionId;
+        this.stopStored(
+            'replace reused vlc process after proxy route change',
+            () => {
+                if (sessionId) stopPositionPolling(sessionId);
+            },
+            true
         );
     }
 
@@ -107,13 +118,12 @@ export class VlcReusableProcess {
     track(
         process: ChildProcess,
         rcPort: VlcRcAddress,
-        sessionId: string,
-        proxyRoute: string | null
+        sessionId: string
     ): void {
         this.process = process;
         this.rcPort = rcPort;
         this.processSessionId = sessionId;
-        this.launchedProxyRoute = proxyRoute;
+        this.launchedProxyRoute = getPlayerProxyUrl();
         this.processSessionIds.set(process, sessionId);
     }
 

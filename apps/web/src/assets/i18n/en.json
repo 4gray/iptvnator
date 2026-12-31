@@ -543,7 +543,7 @@
         "CARD_RAILS": "Rails",
         "CARD_CACHE": "Cache",
         "EPG_SUBTITLE": "Programme guide display and XMLTV sources.",
-        "PROXY_SUBTITLE": "Send playlist, EPG, portal and all player traffic through a proxy.",
+        "PROXY_SUBTITLE": "Send playlist, EPG, portal and all player traffic through a proxy. On macOS, VLC uses the system proxy instead.",
         "PROXY_CONFIG_ERROR": "The saved proxy settings could not be read, so network requests are blocked. Check the settings below and save them again to repair the file.",
         "PROXY_BLOCKED": "The saved proxy settings could not be read, so network requests are blocked.",
         "PROXY_OPEN": "Open proxy settings",

@@ -18,8 +18,14 @@ jest.mock('../services/store.service', () => ({
     store: { get: jest.fn(), set: jest.fn() },
 }));
 
+jest.mock('../services/proxy-bridge.service', () => ({
+    getPlayerProxyUrl: jest.fn(),
+}));
+
 import { EventEmitter } from 'events';
 import { type ChildProcess } from 'child_process';
+import { getPlayerProxyUrl } from '../services/proxy-bridge.service';
+import { externalPlayerProcessTeardownGate } from './external-player-process';
 import { VlcReusableProcess } from './vlc-reusable-process';
 import { MpvReusableProcess } from './mpv-reusable-process';
 
@@ -35,42 +41,63 @@ function createMockChildProcess(): ChildProcess {
     }) as unknown as ChildProcess;
 }
 
-// A reused player keeps the --http-proxy it launched with, so the session
-// service must replace it when the active player proxy route changes.
-describe('reusable player proxy-route tracking', () => {
-    it('VLC: a changed route is reported only while a process is retained', () => {
-        const reusable = new VlcReusableProcess();
-        const proc = createMockChildProcess();
-        expect(reusable.proxyRouteChanged('http://127.0.0.1:43210')).toBe(
-            false
-        );
-        reusable.track(proc, 43210, 'session-1', 'http://127.0.0.1:43210');
-        expect(reusable.proxyRouteChanged('http://127.0.0.1:43210')).toBe(
-            false
-        );
-        expect(reusable.proxyRouteChanged(null)).toBe(true);
-        reusable.clear(proc);
-        expect(reusable.proxyRouteChanged(null)).toBe(false);
+// A reused player keeps the proxy it launched with, so the session service must
+// replace it when the active player proxy route changes.
+describe.each([
+    {
+        player: 'VLC',
+        create: () => {
+            const reusable = new VlcReusableProcess();
+            return {
+                reusable,
+                track: (proc: ChildProcess) =>
+                    reusable.track(proc, 43210, 'session-1'),
+            };
+        },
+    },
+    {
+        player: 'MPV',
+        create: () => {
+            const reusable = new MpvReusableProcess();
+            return {
+                reusable,
+                track: (proc: ChildProcess) =>
+                    reusable.track(proc, '/tmp/mpv.sock', 'session-1', null),
+            };
+        },
+    },
+])('$player proxy route of a retained process', ({ create }) => {
+    const route = getPlayerProxyUrl as jest.Mock;
+    const stopPolling = jest.fn();
+
+    beforeEach(() => {
+        stopPolling.mockClear();
+        route.mockReturnValue('http://127.0.0.1:43210');
+        jest.spyOn(
+            externalPlayerProcessTeardownGate,
+            'terminate'
+        ).mockResolvedValue(undefined);
+        jest.spyOn(
+            externalPlayerProcessTeardownGate,
+            'terminateInBackground'
+        ).mockReturnValue(undefined);
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it('keeps the process while the route is the same', () => {
+        const { reusable, track } = create();
+        track(createMockChildProcess());
+        reusable.stopIfProxyRouteChanged(stopPolling);
+        expect(reusable.currentSessionId()).toBe('session-1');
+        expect(stopPolling).not.toHaveBeenCalled();
     });
 
-    it('MPV: a changed route is reported only while a process is retained', () => {
-        const reusable = new MpvReusableProcess();
-        const proc = createMockChildProcess();
-        expect(reusable.proxyRouteChanged('http://127.0.0.1:43210')).toBe(
-            false
-        );
-        reusable.track(
-            proc,
-            '/tmp/mpv.sock',
-            'session-1',
-            null,
-            'http://127.0.0.1:43210'
-        );
-        expect(reusable.proxyRouteChanged('http://127.0.0.1:43210')).toBe(
-            false
-        );
-        expect(reusable.proxyRouteChanged(null)).toBe(true);
-        reusable.clear(proc);
-        expect(reusable.proxyRouteChanged(null)).toBe(false);
+    it('stops the process once the route changed', () => {
+        const { reusable, track } = create();
+        track(createMockChildProcess());
+        route.mockReturnValue(null);
+        reusable.stopIfProxyRouteChanged(stopPolling);
+        expect(reusable.currentSessionId()).toBeNull();
+        expect(stopPolling).toHaveBeenCalledWith('session-1');
     });
 });

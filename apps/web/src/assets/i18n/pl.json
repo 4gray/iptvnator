@@ -544,7 +544,7 @@
         "CARD_RAILS": "Wiersze",
         "CARD_CACHE": "Pamięć podręczna",
         "EPG_SUBTITLE": "Wyświetlanie przewodnika po programach i źródła XMLTV.",
-        "PROXY_SUBTITLE": "Kieruj ruch playlist, EPG, portali i wszystkich odtwarzaczy przez serwer proxy.",
+        "PROXY_SUBTITLE": "Kieruj ruch playlist, EPG, portali i wszystkich odtwarzaczy przez serwer proxy. W systemie macOS VLC używa systemowego proxy.",
         "PROXY_CONFIG_ERROR": "Nie udało się odczytać zapisanych ustawień proxy, więc żądania sieciowe są zablokowane. Sprawdź poniższe ustawienia i zapisz je ponownie, aby naprawić plik.",
         "PROXY_BLOCKED": "Nie udało się odczytać zapisanych ustawień proxy, więc żądania sieciowe są zablokowane.",
         "PROXY_OPEN": "Otwórz ustawienia proxy",

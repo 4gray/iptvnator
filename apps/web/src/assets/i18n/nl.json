@@ -544,7 +544,7 @@
         "CARD_RAILS": "Rijen",
         "CARD_CACHE": "Cache",
         "EPG_SUBTITLE": "Weergave van de programmagids en XMLTV-bronnen.",
-        "PROXY_SUBTITLE": "Stuur playlist-, EPG-, portaal- en al het spelerverkeer via een proxy.",
+        "PROXY_SUBTITLE": "Stuur playlist-, EPG-, portaal- en al het spelerverkeer via een proxy. Op macOS gebruikt VLC de systeemproxy.",
         "PROXY_CONFIG_ERROR": "De opgeslagen proxy-instellingen konden niet worden gelezen, daarom zijn netwerkverzoeken geblokkeerd. Controleer de onderstaande instellingen en sla ze opnieuw op om het bestand te herstellen.",
         "PROXY_BLOCKED": "De opgeslagen proxy-instellingen konden niet worden gelezen, daarom zijn netwerkverzoeken geblokkeerd.",
         "PROXY_OPEN": "Proxy-instellingen openen",

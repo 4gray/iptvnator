@@ -3,6 +3,7 @@ import {
     ExternalPlayerSession,
     readExternalPlayerErrorCode,
 } from '@iptvnator/shared/interfaces';
+import { getPlayerProxyUrl } from '../services/proxy-bridge.service';
 import { createLogger, redactSensitiveData } from '@iptvnator/shared/logging';
 import {
     externalPlayerProcessTeardownGate,
@@ -38,8 +39,6 @@ export class MpvReusableProcess {
     private process: ChildProcess | null = null;
     private socketPath: string | null = null;
     private httpOverrides: MpvHttpOverrides | null = null;
-    // The player proxy route this process launched with; a reused instance
-    // cannot change its --http-proxy arg, so reuse is refused when it differs.
     private launchedProxyRoute: string | null = null;
     private readonly mediaObservers = new WeakMap<
         ChildProcess,
@@ -61,10 +60,19 @@ export class MpvReusableProcess {
         return this.processSessionId;
     }
 
-    /** A retained process launched with a different player proxy route. */
-    proxyRouteChanged(currentRoute: string | null): boolean {
-        return (
-            this.process !== null && this.launchedProxyRoute !== currentRoute
+    /**
+     * A retained process cannot change the proxy it launched with. Stop it when
+     * the player proxy route changed since, so a fresh one takes its place.
+     */
+    stopIfProxyRouteChanged(
+        stopPositionPolling: (sessionId: string) => void
+    ): void {
+        if (!this.process || this.launchedProxyRoute === getPlayerProxyUrl())
+            return;
+        this.stopStored(
+            'replace reused mpv process after proxy route change',
+            stopPositionPolling,
+            true
         );
     }
 
@@ -92,14 +100,13 @@ export class MpvReusableProcess {
         process: ChildProcess,
         socketPath: string,
         sessionId: string,
-        httpOverrides: MpvHttpOverrides | null,
-        proxyRoute: string | null
+        httpOverrides: MpvHttpOverrides | null
     ): void {
         this.process = process;
         this.socketPath = socketPath;
         this.httpOverrides = httpOverrides;
         this.processSessionId = sessionId;
-        this.launchedProxyRoute = proxyRoute;
+        this.launchedProxyRoute = getPlayerProxyUrl();
         this.processSessionIds.set(process, sessionId);
     }
 

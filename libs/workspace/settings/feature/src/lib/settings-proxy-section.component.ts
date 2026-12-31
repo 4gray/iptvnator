@@ -26,7 +26,6 @@ import { SettingsProxyFacade } from './settings-proxy.facade';
 /** A manual proxy URL: http(s) or socks, `scheme://host[:port]`. */
 const PROXY_URL_PATTERN = /^(https?|socks|socks5|socks5h):\/\/[^\s/]+$/i;
 
-
 @Component({
     selector: 'app-settings-proxy-section',
     templateUrl: './settings-proxy-section.component.html',

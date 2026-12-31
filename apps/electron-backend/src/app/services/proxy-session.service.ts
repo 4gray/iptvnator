@@ -9,7 +9,7 @@ import {
     readProxyConfigError,
     readResolvedProxy,
 } from './proxy-config';
-import { getPlayerProxyUrl } from './proxy-bridge.service';
+import { BLOCKED_PROXY_URL, getPlayerProxyUrl } from './proxy-bridge.service';
 
 /**
  * Applies the manual proxy to the renderer (issue #153): the HTML5 player,
@@ -18,13 +18,6 @@ import { getPlayerProxyUrl } from './proxy-bridge.service';
  * factory; this module only drives the renderer session and answers its proxy
  * authentication.
  */
-
-/**
- * Where the renderer is sent while `proxy.json` cannot be read: the discard
- * port on loopback, so every remote request fails instead of leaving directly.
- * Chromium never proxies loopback and `file:` URLs, so the app itself loads.
- */
-const BLOCKED_PROXY_RULES = 'http://127.0.0.1:9';
 
 /** Translate the stored configuration into an Electron session proxy config. */
 function toSessionProxyConfig(
@@ -73,7 +66,9 @@ export async function applyProxyToSession(
 ): Promise<void> {
     await sess.setProxy(
         readProxyConfigError()
-            ? { proxyRules: BLOCKED_PROXY_RULES }
+            ? // Chromium never proxies loopback and `file:` URLs, so the app
+              // itself still loads.
+              { proxyRules: BLOCKED_PROXY_URL }
             : toSessionProxyConfig(readProxyConfig())
     );
 }

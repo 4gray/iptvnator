@@ -544,7 +544,7 @@
         "CARD_RAILS": "Satırlar",
         "CARD_CACHE": "Önbellek",
         "EPG_SUBTITLE": "Program rehberi görünümü ve XMLTV kaynakları.",
-        "PROXY_SUBTITLE": "Oynatma listesi, EPG, portal ve tüm oynatıcı trafiğini bir proxy üzerinden gönderin.",
+        "PROXY_SUBTITLE": "Oynatma listesi, EPG, portal ve tüm oynatıcı trafiğini bir proxy üzerinden gönderin. macOS'ta VLC bunun yerine sistem proxy'sini kullanır.",
         "PROXY_CONFIG_ERROR": "Kayıtlı proxy ayarları okunamadığı için ağ istekleri engellendi. Dosyayı onarmak için aşağıdaki ayarları gözden geçirip yeniden kaydedin.",
         "PROXY_BLOCKED": "Kayıtlı proxy ayarları okunamadığı için ağ istekleri engellendi.",
         "PROXY_OPEN": "Proxy ayarlarını aç",

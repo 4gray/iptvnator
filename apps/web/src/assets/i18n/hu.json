@@ -544,7 +544,7 @@
         "CARD_RAILS": "Tartalomsávok",
         "CARD_CACHE": "Gyorsítótár",
         "EPG_SUBTITLE": "Műsorújság megjelenítése és XMLTV-források.",
-        "PROXY_SUBTITLE": "Küldje a lejátszási listák, EPG, portálok és az összes lejátszó forgalmát proxyn keresztül.",
+        "PROXY_SUBTITLE": "Küldje a lejátszási listák, EPG, portálok és az összes lejátszó forgalmát proxyn keresztül. macOS rendszeren a VLC a rendszer proxyját használja.",
         "PROXY_CONFIG_ERROR": "A mentett proxybeállításokat nem sikerült beolvasni, ezért a hálózati kérések le vannak tiltva. A fájl javításához ellenőrizze az alábbi beállításokat, majd mentse őket újra.",
         "PROXY_BLOCKED": "A mentett proxybeállításokat nem sikerült beolvasni, ezért a hálózati kérések le vannak tiltva.",
         "PROXY_OPEN": "Proxybeállítások megnyitása",

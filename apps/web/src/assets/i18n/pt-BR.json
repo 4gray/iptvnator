@@ -544,7 +544,7 @@
         "CARD_RAILS": "Fileiras de conteúdo",
         "CARD_CACHE": "Cache",
         "EPG_SUBTITLE": "Exibição do guia de programação e fontes XMLTV.",
-        "PROXY_SUBTITLE": "Envie o tráfego de listas de reprodução, EPG, portais e de todos os reprodutores através de um proxy.",
+        "PROXY_SUBTITLE": "Envie o tráfego de listas de reprodução, EPG, portais e de todos os reprodutores através de um proxy. No macOS, o VLC usa o proxy do sistema.",
         "PROXY_CONFIG_ERROR": "Não foi possível ler as configurações de proxy salvas, por isso as solicitações de rede estão bloqueadas. Revise as configurações abaixo e salve-as novamente para reparar o arquivo.",
         "PROXY_BLOCKED": "Não foi possível ler as configurações de proxy salvas, por isso as solicitações de rede estão bloqueadas.",
         "PROXY_OPEN": "Abrir configurações de proxy",

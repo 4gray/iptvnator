@@ -18,6 +18,7 @@ jest.mock('./proxy-config', () => ({
 
 import { readProxyMode, readResolvedProxy } from './proxy-config';
 import {
+    BLOCKED_PROXY_URL,
     ensureProxyBridge,
     getPlayerProxyUrl,
     getProxyBridgePort,
@@ -117,7 +118,9 @@ function startSocks5Proxy(): Promise<{
                     if (buf.length < 3 + ulen + plen) return;
                     creds = {
                         user: buf.subarray(2, 2 + ulen).toString(),
-                        pass: buf.subarray(3 + ulen, 3 + ulen + plen).toString(),
+                        pass: buf
+                            .subarray(3 + ulen, 3 + ulen + plen)
+                            .toString(),
                     };
                     buf = buf.subarray(3 + ulen + plen);
                     socket.write(Buffer.from([0x01, 0x00])); // auth success
@@ -260,7 +263,10 @@ describe('proxy bridge', () => {
         );
         expect(status).toContain('200');
         expect(await echo(socket, 'hello')).toBe('hello');
-        expect(upstream.credentials()).toEqual({ user: 'bob', pass: 'hunter2' });
+        expect(upstream.credentials()).toEqual({
+            user: 'bob',
+            pass: 'hunter2',
+        });
 
         socket.destroy();
         target.close();
@@ -313,5 +319,96 @@ describe('proxy bridge', () => {
 
         socket.destroy();
         upstream.close();
+    });
+
+    it('gives players a dead proxy while proxy.json cannot be read', async () => {
+        mockMode.mockReturnValue('blocked');
+        mockResolved.mockReturnValue(null);
+        await ensureProxyBridge();
+        expect(getProxyBridgePort()).toBeNull();
+        expect(getPlayerProxyUrl()).toBe(BLOCKED_PROXY_URL);
+    });
+
+    it('gives players a dead proxy when the bridge is not listening', () => {
+        useProxy({ url: 'http://127.0.0.1:3128', bypass: [] });
+        expect(getPlayerProxyUrl()).toBe(BLOCKED_PROXY_URL);
+    });
+
+    it('opens one listener for calls that overlap', async () => {
+        useProxy({ url: 'http://127.0.0.1:3128', bypass: [] });
+        const first = ensureProxyBridge();
+        await ensureProxyBridge();
+        await first;
+        const port = getProxyBridgePort();
+        await ensureProxyBridge();
+        expect(getProxyBridgePort()).toBe(port);
+    });
+
+    /** An upstream that accepts CONNECT but answers only when told to. */
+    async function startSlowProxy() {
+        const sockets: Socket[] = [];
+        const server = createHttpServer();
+        const connected = once(server, 'connect');
+        server.on('connect', (_req, socket: Socket) => {
+            socket.on('error', () => undefined);
+            sockets.push(socket);
+        });
+        const port = await listen(server);
+        useProxy({ url: `http://127.0.0.1:${port}`, bypass: [] });
+        await ensureProxyBridge();
+        const client = createConnection(
+            getProxyBridgePort() as number,
+            '127.0.0.1'
+        );
+        client.on('error', () => undefined);
+        client.write('CONNECT stream.example:443 HTTP/1.1\r\n\r\n');
+        await connected;
+        return { client, sockets, close: () => server.close() };
+    }
+
+    it('survives a player that resets while the tunnel is opening', async () => {
+        const { client, sockets, close } = await startSlowProxy();
+        client.resetAndDestroy();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+
+        const closed = once(sockets[0], 'end');
+        sockets[0].resume();
+        sockets[0].write('HTTP/1.1 200 OK\r\n\r\n');
+        await closed;
+        close();
+    });
+
+    it('does not finish opening a tunnel after the proxy is turned off', async () => {
+        const { client, sockets, close } = await startSlowProxy();
+        const clientClosed = once(client, 'close');
+        stopProxyBridge();
+        await clientClosed;
+
+        const closed = once(sockets[0], 'end');
+        sockets[0].resume();
+        sockets[0].write('HTTP/1.1 200 OK\r\n\r\n');
+        await closed;
+        close();
+    });
+
+    it('drops the player when the provider breaks off mid-stream', async () => {
+        const server = createHttpServer((_req, res) => {
+            res.writeHead(200, { 'content-type': 'video/mp2t' });
+            res.write('data', () => res.destroy());
+        });
+        const port = await listen(server);
+        useProxy({ url: 'http://127.0.0.1:9', bypass: ['127.0.0.1'] });
+        await ensureProxyBridge();
+        const client = createConnection(
+            getProxyBridgePort() as number,
+            '127.0.0.1'
+        );
+        client.on('error', () => undefined);
+        client.resume();
+        client.write(
+            `GET http://127.0.0.1:${port}/live.ts HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n`
+        );
+        await once(client, 'close');
+        server.close();
     });
 });

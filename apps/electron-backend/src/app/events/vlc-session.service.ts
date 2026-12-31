@@ -10,10 +10,7 @@ import {
     VLC_REUSE_INSTANCE,
     store,
 } from '../services/store.service';
-import { getPlayerProxyUrl } from '../services/proxy-bridge.service';
 import {
-    buildExternalPlayerSpawnSpec,
-    buildPlayerArgsWithCustomArguments,
     getDefaultVlcPath,
     isRunningInFlatpak,
     normalizeCustomPlayerPath,
@@ -50,6 +47,7 @@ export {
     parseVlcRcNumericResponse,
     parseVlcRcPlaybackState,
 } from './vlc-rc';
+import { buildVlcSpawnSpec } from './vlc-proxy';
 import { VlcReusableProcess } from './vlc-reusable-process';
 import type { VlcReuseAttemptState } from './vlc-reuse-types';
 import { createLogger } from '@iptvnator/shared/logging';
@@ -174,17 +172,6 @@ export function shutdownVlcSession(): void {
     stopVlcPositionPolling();
 }
 
-/**
- * The VLC `--http-proxy` argument for the active player proxy, or none.
- * VLC takes host:port, not a URL; the loopback bridge is credential-free.
- */
-function vlcProxyArgs(): string[] {
-    const playerProxyUrl = getPlayerProxyUrl();
-    return playerProxyUrl
-        ? [`--http-proxy=${new URL(playerProxyUrl).host}`]
-        : [];
-}
-
 export async function openVlcPlayer({
     url,
     title,
@@ -205,22 +192,7 @@ export async function openVlcPlayer({
         requestedReuseInstance,
         isFlatpak
     );
-    // A retained process cannot change its --http-proxy arg. When the player
-    // proxy route changed since it launched, replace it so the fresh process
-    // uses the new route instead of reusing a stale one.
-    if (
-        reuseInstance &&
-        reusableVlcProcess.proxyRouteChanged(getPlayerProxyUrl())
-    ) {
-        const staleSessionId = reusableVlcProcess.currentSessionId();
-        reusableVlcProcess.stopStored(
-            'replace reused vlc process after proxy route change',
-            () => {
-                if (staleSessionId) stopVlcPositionPolling(staleSessionId);
-            },
-            true
-        );
-    }
+    reusableVlcProcess.stopIfProxyRouteChanged(stopVlcPositionPolling);
     const stopped = reuseInstance ? reusableVlcProcess.watchStop() : undefined;
     const displacedSessionId = externalPlayerSessions.getActiveSessionId();
     const session = externalPlayerSessions.beginSession({
@@ -349,7 +321,7 @@ export async function openVlcPlayer({
             }
         }
 
-        const args: string[] = [...vlcProxyArgs()];
+        const args: string[] = [];
 
         if (typeof rcPort === 'string') {
             args.push(
@@ -482,12 +454,10 @@ export async function openVlcPlayer({
                     }
                     return;
                 }
-                const spawnSpec = buildExternalPlayerSpawnSpec(
+                const spawnSpec = buildVlcSpawnSpec(
                     vlcLaunchContext,
-                    buildPlayerArgsWithCustomArguments(
-                        customVlcArguments,
-                        playerArgs
-                    )
+                    customVlcArguments,
+                    playerArgs
                 );
                 const trackProcess =
                     reuseInstance && (guideLaunch || (!isRetry && !!rcPort));
@@ -496,7 +466,8 @@ export async function openVlcPlayer({
                     spawnSpec.args,
                     trackProcess,
                     isRetry ? undefined : privateEndpoint,
-                    guideLaunch ? 'ignore' : undefined
+                    guideLaunch ? 'ignore' : undefined,
+                    spawnSpec.env
                 );
                 getPlaybackRcPort = () =>
                     !isRetry &&
@@ -533,8 +504,7 @@ export async function openVlcPlayer({
                     reusableVlcProcess.track(
                         proc,
                         isRetry ? 0 : rcPort,
-                        session.id,
-                        getPlayerProxyUrl()
+                        session.id
                     );
                     traceExternalPlayer('tracking vlc process for reuse', {
                         rcPort,

@@ -101,10 +101,10 @@
     },
     "apps/electron-backend/src/app/events/mpv-session.service.ts": {
         "complexity": {
-            "Async function 'launchMpvPlayer'": [44]
+            "Async function 'launchMpvPlayer'": [43]
         },
         "max-lines-per-function": {
-            "Async function 'launchMpvPlayer'": [278]
+            "Async function 'launchMpvPlayer'": [274]
         }
     },
     "apps/electron-backend/src/app/events/source-server-transport.ts": {
@@ -163,7 +163,7 @@
             "Async function 'openVlcPlayer'": [52]
         },
         "max-lines-per-function": {
-            "Arrow function": [351, 331],
+            "Arrow function": [350, 330],
             "Async function 'openVlcPlayer'": [570]
         }
     },

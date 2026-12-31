@@ -544,7 +544,7 @@
         "CARD_RAILS": "레일",
         "CARD_CACHE": "캐시",
         "EPG_SUBTITLE": "편성표 표시 및 XMLTV 소스.",
-        "PROXY_SUBTITLE": "재생목록, EPG, 포털 및 모든 플레이어 트래픽을 프록시를 통해 전송합니다.",
+        "PROXY_SUBTITLE": "재생목록, EPG, 포털 및 모든 플레이어 트래픽을 프록시를 통해 전송합니다. macOS에서는 VLC가 시스템 프록시를 사용합니다.",
         "PROXY_CONFIG_ERROR": "저장된 프록시 설정을 읽을 수 없어 네트워크 요청이 차단되었습니다. 아래 설정을 확인한 후 다시 저장하여 파일을 복구하세요.",
         "PROXY_BLOCKED": "저장된 프록시 설정을 읽을 수 없어 네트워크 요청이 차단되었습니다.",
         "PROXY_OPEN": "프록시 설정 열기",
