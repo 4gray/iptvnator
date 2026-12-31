@@ -609,3 +609,38 @@
     background: var(--app-selection-surface);
     color: var(--app-selection-color);
 }
+
+// Touch phones add a source from the tab bar's More menu: the header keeps
+// its width for the switcher and the search field.
+@media #{bp.width-below(phone)} and (pointer: coarse) {
+    [data-test-id='header-add-source'] {
+        display: none;
+    }
+
+    // With Add source gone the cluster is often empty: it must not keep a
+    // gap that leaves the search field short of the edge.
+    .header-actions-cluster:not(
+        :has(
+            :is(button, a, app-catalog-sync-indicator):not(
+                [data-test-id='header-add-source']
+            )
+        )
+    ) {
+        display: none;
+    }
+
+    // One navigation slot: Back stands where the drawer toggle stood, so
+    // the switcher does not shift between a list and its detail page.
+    .header-back {
+        margin-inline-start: 0;
+    }
+
+    // As tall as the switcher beside it.
+    .search-field {
+        height: 38px;
+    }
+
+    .search-field input {
+        text-overflow: ellipsis;
+    }
+}

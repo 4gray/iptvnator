@@ -271,55 +271,24 @@ test.describe('touch-only phone', () => {
         }
     });
 
-    // MatTooltip pins `touch-action: none` inline on every link on a touch
-    // platform, so a swipe that started on an icon never moved the bar and
-    // only the gaps between icons scrolled it.
-    test('@mobile @pwa @xtream top bar scrolls from a swipe that starts on an icon', async ({
-        browserName,
+    // A touch phone has no top bar to swipe any more: its links moved to
+    // the bottom tab bar (mobile-tab-bar.e2e.ts). MatTooltip pins
+    // `touch-action: none` on a touch platform, which once froze the
+    // swiped top bar, so the bar that replaced it must carry no tooltip.
+    test('@mobile @pwa @xtream touch phones trade the top bar for a tab bar without tooltips', async ({
         page,
         pwaMocks,
     }) => {
-        test.skip(
-            browserName !== 'chromium',
-            'The swipe is sent as CDP touch events, which only Chromium has.'
-        );
         await interceptPwaProviderRequests(page);
         await page.goto('/');
         await addXtreamPortal(page, 'Touch Rail Portal', pwaMocks);
         await page.goto(page.url().replace(/\/vod.*$/, '/live'));
 
-        const rail = page.locator('.app-rail');
-        const link = rail.locator('a').nth(1);
-        await expect(link).toBeVisible();
-        await expect
-            .poll(() => rail.evaluate((el) => el.scrollWidth - el.clientWidth))
-            .toBeGreaterThan(0);
-
-        const box = await boxOf(link);
-        const x = box.x + box.width / 2;
-        const y = box.y + box.height / 2;
-        const cdp = await page.context().newCDPSession(page);
-        await cdp.send('Input.dispatchTouchEvent', {
-            type: 'touchStart',
-            touchPoints: [{ x, y }],
-        });
-        for (let step = 1; step <= 8; step++) {
-            await cdp.send('Input.dispatchTouchEvent', {
-                type: 'touchMove',
-                touchPoints: [{ x: x - step * 15, y }],
-            });
-        }
-        await cdp.send('Input.dispatchTouchEvent', {
-            type: 'touchEnd',
-            touchPoints: [],
-        });
-
-        await expect
-            .poll(() => rail.evaluate((el) => el.scrollLeft))
-            .toBeGreaterThan(0);
-        // Every rail control, footer buttons included, lets the bar pan.
+        await expect(page.locator('.app-rail')).toBeHidden();
+        const bar = page.locator('[data-test-id="workspace-tab-bar"]');
+        await expect(bar).toBeVisible();
         expect(
-            await rail.evaluate(
+            await bar.evaluate(
                 (el) =>
                     [...el.querySelectorAll('a, button')].filter(
                         (control) =>
@@ -327,6 +296,7 @@ test.describe('touch-only phone', () => {
                     ).length
             )
         ).toBe(0);
+        await expectNoHorizontalOverflow(page, PHONE.width);
     });
 });
 
