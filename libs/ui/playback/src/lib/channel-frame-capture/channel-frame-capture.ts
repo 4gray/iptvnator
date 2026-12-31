@@ -29,7 +29,7 @@ const TICK_MS = 5_000;
  * Seconds of actual playback before each candidate. The first ~20 s after a
  * zap are often a provider ident, a black gap or a buffering spinner.
  */
-export const CHANNEL_FRAME_CANDIDATE_AT_S = [25, 70, 150] as const;
+const CHANNEL_FRAME_CANDIDATE_AT_S = [25, 70, 150] as const;
 /** Candidates this close to the previous one are a still slate. */
 const STILL_DISTANCE = 2;
 
@@ -181,6 +181,32 @@ export function startChannelFrameCapture(options: {
         }
     };
 
+    /** A session for the channel now playing, asking the store if it is due. */
+    const begin = (target: CaptureTarget): CaptureState => {
+        const scope = activePersonalScope();
+        const fresh: CaptureState = {
+            target,
+            scope,
+            generation: personalScopeGeneration(),
+            clearEpoch: frames.clearEpoch,
+            due: null,
+            playedMs: 0,
+            next: 0,
+            best: null,
+            lastHash: null,
+            done: false,
+            grabbing: false,
+        };
+        void frames
+            .isDue(
+                scopedChannelFrameKey(target.playlistId, target.title, scope) ??
+                    ''
+            )
+            .then((due) => (fresh.due = due))
+            .catch(() => (fresh.done = true));
+        return fresh;
+    };
+
     const tick = () => {
         // Nothing is read or kept while the lab is off or the lock is open.
         if (!enabled()) {
@@ -194,35 +220,7 @@ export function startChannelFrameCapture(options: {
             state?.clearEpoch !== frames.clearEpoch
         ) {
             flush(state);
-            const scope = activePersonalScope();
-            state = target
-                ? {
-                      target,
-                      scope,
-                      generation: personalScopeGeneration(),
-                      clearEpoch: frames.clearEpoch,
-                      due: null,
-                      playedMs: 0,
-                      next: 0,
-                      best: null,
-                      lastHash: null,
-                      done: false,
-                      grabbing: false,
-                  }
-                : null;
-            const fresh = state;
-            if (fresh) {
-                void frames
-                    .isDue(
-                        scopedChannelFrameKey(
-                            target?.playlistId,
-                            target?.title,
-                            scope
-                        ) ?? ''
-                    )
-                    .then((due) => (fresh.due = due))
-                    .catch(() => (fresh.done = true));
-            }
+            state = target ? begin(target) : null;
         }
         const current = state;
         if (!current || current.done || current.due !== true) return;

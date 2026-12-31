@@ -36,6 +36,7 @@ import {
     dashboardHeroItemKey,
     dashboardHeroReasonLabelKey,
     pickDashboardHeroSources,
+    withChannelFrame,
     type DashboardHeroSource,
 } from './dashboard-hero-slides.utils';
 import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
@@ -287,17 +288,8 @@ export class DashboardHeroSlidesPresenter {
             position,
             (key, params) => this.translate.instant(key, params)
         );
-        const frame = isLive ? this.channelFrame(item) : null;
         return {
-            ...artwork,
-            ...(frame
-                ? {
-                      backdropUrl: frame.url,
-                      backdropSource: 'backdrop' as const,
-                      hasBackdrop: true,
-                  }
-                : {}),
-            frameLabel: frame?.capturedLabel ?? null,
+            ...withChannelFrame(artwork, this.channelFrame(item)),
             id: `${source.kind}:${dashboardHeroItemKey(item)}`,
             kind: source.kind,
             contentType: item.type,

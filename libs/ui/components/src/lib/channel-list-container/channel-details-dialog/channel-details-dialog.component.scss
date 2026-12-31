@@ -86,7 +86,7 @@
     position: absolute;
     inset-block-end: var(--app-space-2, 8px);
     inset-inline-end: var(--app-space-2, 8px);
-    padding: 2px var(--app-space-2, 8px);
+    padding: var(--app-space-0-5) var(--app-space-2);
     border-radius: 999px;
     font-size: var(--app-text-2xs, 11px);
     color: #fff;

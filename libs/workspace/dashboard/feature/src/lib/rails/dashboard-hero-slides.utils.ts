@@ -173,3 +173,22 @@ export function dashboardHeroReasonLabelKey(
             return 'WORKSPACE.DASHBOARD.RECENTLY_WATCHED';
     }
 }
+
+/**
+ * A live slide's kept channel frame (lab) replaces its artwork backdrop and
+ * labels its age; other slides keep their artwork and no label.
+ */
+export function withChannelFrame<Artwork extends object>(
+    artwork: Artwork,
+    frame: { readonly url: string; readonly capturedLabel: string } | null
+) {
+    return frame
+        ? {
+              ...artwork,
+              backdropUrl: frame.url,
+              backdropSource: 'backdrop' as const,
+              hasBackdrop: true,
+              frameLabel: frame.capturedLabel,
+          }
+        : { ...artwork, frameLabel: null };
+}

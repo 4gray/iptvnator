@@ -5,7 +5,7 @@ import {
 } from '@iptvnator/services';
 
 /** Stored cover size: 16:9 at 480 px wide is ~20-35 KB as WebP. */
-export const CHANNEL_FRAME_WIDTH = 480;
+const CHANNEL_FRAME_WIDTH = 480;
 const PROBE_WIDTH = 64;
 const PROBE_HEIGHT = 36;
 const WEBP_QUALITY = 0.72;
@@ -38,7 +38,7 @@ export interface ChannelFrameSource {
  * browser refuses to expose the pixels (a cross-origin stream played
  * without CORS): no later attempt on that video can succeed.
  */
-export function grabChannelFrame(
+function grabChannelFrame(
     source: ChannelFrameSource
 ): ChannelFrameCandidate | 'tainted' | null {
     const { width: videoWidth, height: videoHeight } = source;
