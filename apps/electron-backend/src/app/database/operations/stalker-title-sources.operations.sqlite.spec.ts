@@ -138,6 +138,33 @@ describe('Copies of a movie in Stalker local catalogs', () => {
         expect(source).toMatchObject({ xtreamId: 1, title: 'Леон' });
     });
 
+    it('holds a year in one name against the other name too', async () => {
+        await store('one', [
+            row('1', 'Harbor Lights (1984)', { o_name: 'Harbor Lights' }),
+            row('2', 'Harbor Lights 1984', { o_name: 'Harbor Lights' }),
+            row('3', 'Harbor Lights', { o_name: 'Harbor Lights (1984)' }),
+            row('4', 'Огни гавани (2021)', { o_name: 'Harbor Lights' }),
+            row('5', 'Бегущий по лезвию 2049', {
+                o_name: 'Blade Runner 2049',
+            }),
+        ]);
+
+        expect(await ids('Harbor Lights', 2021)).toEqual([4]);
+        expect(await ids('Blade Runner 2049', 2017)).toEqual([5]);
+    });
+
+    it('reads a title whichever side writes the accents', async () => {
+        await store('one', [
+            row('1', 'Café Harbor'),
+            row('2', 'CAFE HARBOR'),
+            row('3', 'Тихий чай'),
+        ]);
+
+        expect(await ids('Cafe Harbor')).toEqual([1, 2]);
+        expect(await ids('Café Harbor')).toEqual([1, 2]);
+        expect(await ids('тихий чай')).toEqual([3]);
+    });
+
     it('leaves out shows, hidden categories, half copies and odd ids', async () => {
         await store('one', [
             row('1', 'Fargo', { is_series: '1' }),

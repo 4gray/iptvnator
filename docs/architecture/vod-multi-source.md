@@ -35,6 +35,8 @@ portal on every movie page.
   the Xtream rows. Both go through one confirmation (`title-source-match.util.ts`).
   A Stalker row is compared under its title and then its original one, and the
   year the portal states in a field of its own counts beside a year in the title.
+  A year tagged on one name is held against the other name too, so the 1984 film
+  cannot pass by an untagged original title. Accents on either side do not matter.
   Shows listed among the movies are left out.
 - **Hidden and locked.** The worker skips hidden categories. The parental lock is
   applied by `VodSourceDiscoveryService`, which also withholds a copy without a

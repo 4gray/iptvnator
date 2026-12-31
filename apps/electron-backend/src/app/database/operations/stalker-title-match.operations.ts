@@ -7,6 +7,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import { buildLikePatterns } from './content-search.util';
+import { caseInsensitiveGlobPattern } from './title-token-glob';
 
 /**
  * Title matching against the local copies of Stalker catalogs: the Stalker
@@ -126,10 +127,29 @@ function matchTier(
         : null;
 }
 
+/**
+ * The tests one word of a row's names can pass, any of them being enough. A
+ * plain letter finds only itself with LIKE, so "Cafe" reads "Café" through a
+ * GLOB class where `anyAccent` asks for it.
+ */
+function wordTests(word: string, anyAccent: boolean) {
+    const tests = buildLikePatterns(word).map(
+        (pattern) => sql`${MATCHED_TEXT} LIKE ${pattern} ESCAPE '\\'`
+    );
+    const glob = anyAccent
+        ? caseInsensitiveGlobPattern(
+              word.normalize('NFD').replace(/\p{M}/gu, ''),
+              { foldDiacritics: true }
+          )
+        : null;
+    return glob ? [...tests, sql`${MATCHED_TEXT} GLOB ${glob}`] : tests;
+}
+
 /** The two names of every row that holds a wanted title's filter words. */
 export async function readCandidateNames(
     db: AppDatabase,
-    wanted: readonly Pick<Wanted, 'words'>[]
+    wanted: readonly Pick<Wanted, 'words'>[],
+    { anyAccent = false } = {}
 ): Promise<CandidateName[]> {
     const filter = sql.join(
         wanted.map(
@@ -137,13 +157,7 @@ export async function readCandidateNames(
                 sql`(${sql.join(
                     words.map(
                         (word) =>
-                            sql`(${sql.join(
-                                buildLikePatterns(word).map(
-                                    (pattern) =>
-                                        sql`${MATCHED_TEXT} LIKE ${pattern} ESCAPE '\\'`
-                                ),
-                                sql` OR `
-                            )})`
+                            sql`(${sql.join(wordTests(word, anyAccent), sql` OR `)})`
                     ),
                     sql` AND `
                 )})`

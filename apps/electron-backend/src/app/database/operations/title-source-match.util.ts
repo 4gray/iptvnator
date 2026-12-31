@@ -95,3 +95,16 @@ export function confirmSameFilm(
         ? { confidence: 'fuzzy', year }
         : null;
 }
+
+/**
+ * The release year one name of a row states about the row as a whole, for
+ * checking its `other` name. A trailing number that both names carry belongs
+ * to the film's name ("Blade Runner 2049"), not to its release.
+ */
+export function yearFromOtherName(name: string, other: string): number | null {
+    const trailing = normalizeTitleKeys(name).trailingYear;
+    return (
+        bracketedYear(name) ??
+        (trailing === normalizeTitleKeys(other).trailingYear ? null : trailing)
+    );
+}

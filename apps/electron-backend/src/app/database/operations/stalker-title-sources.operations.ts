@@ -16,6 +16,7 @@ import {
 import {
     confirmSameFilm,
     wantedFilm,
+    yearFromOtherName,
     type ConfirmedFilm,
 } from './title-source-match.util';
 
@@ -62,7 +63,9 @@ export async function findStalkerTitleSources(
     }
 
     try {
-        const names = (await readCandidateNames(db, [{ words }])).filter(
+        const names = (
+            await readCandidateNames(db, [{ words }], { anyAccent: true })
+        ).filter(
             (name) =>
                 name.type === 'vod' &&
                 [name.title, name.original].some((text) =>
@@ -83,8 +86,16 @@ export async function findStalkerTitleSources(
             }
             const stated = extractYear(textOf(item['year']), null);
             const match: ConfirmedFilm | null =
-                confirmSameFilm(wanted, name.title, stated) ??
-                confirmSameFilm(wanted, name.original, stated);
+                confirmSameFilm(
+                    wanted,
+                    name.title,
+                    stated ?? yearFromOtherName(name.original, name.title)
+                ) ??
+                confirmSameFilm(
+                    wanted,
+                    name.original,
+                    stated ?? yearFromOtherName(name.title, name.original)
+                );
             if (!match) {
                 continue;
             }
