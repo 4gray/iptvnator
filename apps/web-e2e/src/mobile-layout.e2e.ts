@@ -39,6 +39,7 @@ import {
  */
 
 const PHONE = { width: 375, height: 812 };
+const PORTRAIT_PHONE = { width: 390, height: 844 };
 const LANDSCAPE_PHONE = { width: 640, height: 360 };
 const HERO_VIEWPORTS = [
     { width: 390, height: 844 },
@@ -493,6 +494,43 @@ test.describe('xtream portal routes on a phone', () => {
         expect(inset?.slideOffset).toBeLessThan(1);
         expect(inset?.railInFade).toBeLessThan(0);
         await expectNoHorizontalOverflow(page, HERO_VIEWPORTS[0].width);
+    });
+
+    test('@mobile @xtream @playback a playback error fits the phone inline player under its title', async ({
+        page,
+    }) => {
+        await page.setViewportSize(PORTRAIT_PHONE);
+        await page.locator('app-grid-list mat-card').first().click();
+        await page.getByRole('button', { name: /^Play/ }).first().click();
+
+        // The mock serves no playable movie, so the inline player (16:9,
+        // about 220px tall here) shows the diagnostic panel.
+        const panel = page.locator(
+            '[data-test-id="playback-diagnostic-banner"]'
+        );
+        await expect(panel).toBeVisible({ timeout: 30_000 });
+        const retry = panel.locator('[data-test-id="playback-retry"]');
+        await expect(retry).toBeVisible();
+
+        // Everything is on screen without scrolling inside the player.
+        await expect
+            .poll(() =>
+                panel.evaluate((el) => el.scrollHeight - el.clientHeight)
+            )
+            .toBeLessThanOrEqual(1);
+        const panelBox = await boxOf(panel);
+        const retryBox = await boxOf(retry);
+        expect(retryBox.y + retryBox.height).toBeLessThanOrEqual(
+            panelBox.y + panelBox.height
+        );
+
+        // The message starts under the title laid over the player, not
+        // behind it, and Close stays reachable above the panel.
+        const titleBox = await boxOf(page.locator('.player-shell__title'));
+        expect(panelBox.y).toBeGreaterThanOrEqual(
+            titleBox.y + titleBox.height - 1
+        );
+        await expect(page.locator('.player-shell__close')).toBeVisible();
     });
 
     test('@mobile @xtream landscape live route keeps the channel list and the player inside the viewport', async ({
