@@ -14,6 +14,7 @@ import { isFrameCopyPlatformSupported } from './embedded-mpv-frame-copy-platform
 import {
     applyHelperEvent,
     buildMpvOptionsPreamble,
+    frameCopyWideGamutOptions,
     buildLoadPlaybackCommand,
     createInitialSnapshot,
     encodeProtocolValue,
@@ -61,6 +62,7 @@ export interface EmbeddedMpvFrameCopyAdapterOptions {
 interface FrameCopyRuntimeSession {
     id: string;
     readonly liveHlsOptions: readonly string[];
+    readonly colorSpace?: EmbeddedMpvFrameSource['colorSpace'];
     acknowledgements: EmbeddedMpvCommandAck;
     child: ChildProcessWithoutNullStreams;
     snapshot: NativeEmbeddedMpvSessionSnapshot;
@@ -128,8 +130,13 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
         logger.info(
             `[${sessionId}] spawn ${plan.width}x${plan.height} (pid pending)`
         );
+        const wideGamut = frameCopyWideGamutOptions(
+            process.platform,
+            extraOptions
+        );
         const session: FrameCopyRuntimeSession = {
             id: sessionId,
+            ...(wideGamut.length > 0 ? { colorSpace: 'display-p3' } : {}),
             liveHlsOptions: liveHlsAudioOptions(process.platform, extraOptions),
             acknowledgements: new EmbeddedMpvCommandAck(),
             child,
@@ -144,7 +151,7 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
         // the private channel for options that may carry credentials.
         if (child.stdin.writable) {
             child.stdin.write(
-                `${buildMpvOptionsPreamble(extraOptions ?? [])}\n`
+                `${buildMpvOptionsPreamble([...wideGamut, ...(extraOptions ?? [])])}\n`
             );
         }
 

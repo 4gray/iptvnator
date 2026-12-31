@@ -149,7 +149,8 @@ async function waitForFrameSource(
 }
 
 function createGl(
-    canvas: HTMLCanvasElement
+    canvas: HTMLCanvasElement,
+    colorSpace: EmbeddedMpvFrameSource['colorSpace']
 ): { gl: WebGL2RenderingContext; texture: WebGLTexture } | null {
     const gl = canvas.getContext('webgl2', {
         antialias: false,
@@ -157,6 +158,9 @@ function createGl(
         preserveDrawingBuffer: false,
     });
     if (!gl) return null;
+    // The helper rendered into this space; an untagged (sRGB) canvas would
+    // show its values desaturated.
+    if (colorSpace) gl.drawingBufferColorSpace = colorSpace;
 
     const program = gl.createProgram();
     for (const [type, source] of [
@@ -301,7 +305,7 @@ export async function attachEmbeddedMpvFrameView(
         return false;
     }
 
-    const glSetup = createGl(canvas);
+    const glSetup = createGl(canvas, source.colorSpace);
     if (!glSetup) {
         logger.error('WebGL2 unavailable');
         return false;

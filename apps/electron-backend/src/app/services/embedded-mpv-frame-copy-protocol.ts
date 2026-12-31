@@ -107,6 +107,24 @@ export function liveHlsAudioOptions(
     return options;
 }
 
+/**
+ * macOS: have mpv render into Display P3 instead of its BT.709 default, so
+ * wide-gamut and HDR sources keep their saturated colours; the pump tags the
+ * canvas to match (`EmbeddedMpvFrameSource.colorSpace`). Chromium colour
+ * manages the canvas, so an sRGB display still shows correct colours. A
+ * user's own `target-prim` wins and keeps the canvas in sRGB, which is how
+ * `target-prim=bt.709` restores the previous output.
+ */
+export function frameCopyWideGamutOptions(
+    platform: NodeJS.Platform,
+    extraOptions: readonly string[] = []
+): readonly string[] {
+    return platform === 'darwin' &&
+        !extraOptions.some((option) => option.startsWith('target-prim='))
+        ? ['target-prim=display-p3']
+        : [];
+}
+
 /** Build the `load` command line for a resolved playback target. */
 export function buildLoadPlaybackCommand(
     playback: ResolvedPortalPlayback,
@@ -166,6 +184,8 @@ export interface HelperEventTarget {
     readonly id: string;
     snapshot: NativeEmbeddedMpvSessionSnapshot;
     frameSource: EmbeddedMpvFrameSource | null;
+    /** Set when the helper was started with wide-gamut output. */
+    readonly colorSpace?: EmbeddedMpvFrameSource['colorSpace'];
 }
 
 export interface HelperEventHandlers {
@@ -198,6 +218,9 @@ export function applyHelperEvent(
                 height: Number(event.height ?? 0),
                 generation: Number(event.generation ?? 0),
                 readerPath: handlers.resolveReaderPath(),
+                ...(session.colorSpace
+                    ? { colorSpace: session.colorSpace }
+                    : {}),
             };
             session.frameSource = source;
             handlers.onFrameSourceChanged(session.id, source);

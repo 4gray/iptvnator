@@ -554,6 +554,19 @@ renderer, time from the end of the render call to the frame in the ring:
 1080p at 25 fps 41.6 ms before and 17.5 ms after, 720p at 50 fps 20.8 ms
 before and 8.1 ms after; the remainder is the software readback itself.
 
+Colour: on macOS the adapter prepends `target-prim=display-p3` to the session
+options and reports `colorSpace: 'display-p3'` on the frame source; the pump
+then sets `drawingBufferColorSpace` on the WebGL2 canvas to match. Both halves
+must agree: P3 values in an untagged canvas look desaturated, BT.709 values in
+a P3 canvas oversaturated. Before this, mpv mapped every source to BT.709 and
+wide-gamut or HDR video lost its saturated colours on P3 displays (measured
+against native view and AVPlayer). Chromium colour-manages the canvas, so no
+display check is needed. A user's own `target-prim` in the extra options wins
+and keeps the canvas in sRGB, so `target-prim=bt.709` restores the previous
+output. `target-trc` is left to mpv, as in native view. Output stays 8-bit
+SDR: HDR is tone-mapped by mpv, never shown as HDR. Linux and Windows are
+unchanged.
+
 The helper also observes `hwdec-current`, writes each change to stderr and
 reports it as `streamStats.hardwareDecoder` (`no` means software decoding).
 The stream-info popover shows it as the "Decoder" row.

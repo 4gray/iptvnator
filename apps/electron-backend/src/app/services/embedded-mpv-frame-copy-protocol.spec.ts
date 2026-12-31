@@ -1,5 +1,10 @@
 import { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
-import { buildLoadPlaybackCommand } from './embedded-mpv-frame-copy-protocol';
+import {
+    applyHelperEvent,
+    buildLoadPlaybackCommand,
+    createInitialSnapshot,
+    frameCopyWideGamutOptions,
+} from './embedded-mpv-frame-copy-protocol';
 
 describe('buildLoadPlaybackCommand', () => {
     const basePlayback: ResolvedPortalPlayback = {
@@ -89,5 +94,56 @@ describe('buildLoadPlaybackCommand', () => {
         });
 
         expect(command).not.toContain('opt.stream-lavf-o=');
+    });
+});
+
+describe('frameCopyWideGamutOptions', () => {
+    it('renders into Display P3 on macOS only', () => {
+        expect(frameCopyWideGamutOptions('darwin')).toEqual([
+            'target-prim=display-p3',
+        ]);
+        expect(frameCopyWideGamutOptions('linux')).toEqual([]);
+        expect(frameCopyWideGamutOptions('win32')).toEqual([]);
+    });
+
+    it("leaves a user's own target primaries alone", () => {
+        expect(
+            frameCopyWideGamutOptions('darwin', [
+                'network-timeout=10',
+                'target-prim=bt.709',
+            ])
+        ).toEqual([]);
+    });
+});
+
+describe('applyHelperEvent shm', () => {
+    const shmEvent = { event: 'shm', name: '/impv-test-g1', generation: 1 };
+    const handlers = {
+        resolveReaderPath: () => '/native/reader.node',
+        onFrameSourceChanged: jest.fn(),
+    } as unknown as Parameters<typeof applyHelperEvent>[2];
+
+    it('tags the frame source of a wide-gamut session', () => {
+        const session = {
+            id: 'impv-test',
+            snapshot: createInitialSnapshot(),
+            frameSource: null,
+            colorSpace: 'display-p3' as const,
+        };
+        applyHelperEvent(session, shmEvent, handlers);
+        expect(session.frameSource).toMatchObject({
+            shmName: '/impv-test-g1',
+            colorSpace: 'display-p3',
+        });
+    });
+
+    it('leaves an sRGB session untagged', () => {
+        const session = {
+            id: 'impv-test',
+            snapshot: createInitialSnapshot(),
+            frameSource: null,
+        };
+        applyHelperEvent(session, shmEvent, handlers);
+        expect(session.frameSource).not.toHaveProperty('colorSpace');
     });
 });

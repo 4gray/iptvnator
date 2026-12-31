@@ -100,6 +100,11 @@ export interface EmbeddedMpvFrameSource {
     height: number;
     generation: number;
     readerPath: string;
+    /**
+     * Colour space the frame bytes are encoded in, when it is not sRGB. The
+     * canvas must be tagged with the same space or colours shift.
+     */
+    colorSpace?: 'display-p3';
 }
 
 export interface EmbeddedMpvAudioTrack {

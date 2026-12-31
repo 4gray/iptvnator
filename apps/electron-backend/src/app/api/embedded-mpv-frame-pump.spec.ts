@@ -150,10 +150,16 @@ describe('embedded MPV frame pump', () => {
         const source = {
             shmName: '/impv-test',
             readerPath: 'embedded-mpv-test-reader',
+            colorSpace: 'display-p3',
         };
         jest.mocked(ipcRenderer.invoke).mockResolvedValue(source);
         try {
             expect(await attachEmbeddedMpvFrameView('resize-test')).toBe(true);
+            // The helper rendered into Display P3; the canvas must say so.
+            expect(
+                (gl as { drawingBufferColorSpace?: string })
+                    .drawingBufferColorSpace
+            ).toBe('display-p3');
             nextTick(0);
             expect(canvas.width).toBe(2);
             gl.texImage2D.mockClear();
@@ -341,6 +347,9 @@ describe('embedded MPV frame pump', () => {
         );
         try {
             expect(await attachEmbeddedMpvFrameView('first')).toBe(true);
+            expect(canvases[0].gl).not.toHaveProperty(
+                'drawingBufferColorSpace'
+            );
             expect(await attachEmbeddedMpvFrameView('second')).toBe(true);
             expect(trackFrameVisibility).toHaveBeenCalledWith('first');
             expect(trackFrameVisibility).toHaveBeenCalledWith('second');
