@@ -2,9 +2,12 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    DestroyRef,
     inject,
     input,
     output,
+    signal,
+    type Signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
@@ -25,16 +28,40 @@ import {
     PROFILE_SWITCHER,
     ServerStorageStatusService,
 } from '@iptvnator/services';
+import {
+    PHONE_VIEWPORT_QUERY,
+    viewportMediaQuery,
+} from '@iptvnator/ui/breakpoints';
 
 const SHORT_LABEL_KEYS: Readonly<Record<string, string>> = {
     '/workspace/global-favorites': 'WORKSPACE.SHELL.RAIL_GLOBAL_FAVORITES',
 };
 
 /** Tabs beside More: a thumb reaches five without the bar scrolling. */
-export const TAB_BAR_SLOTS = 4;
+const TAB_BAR_SLOTS = 4;
 
 /** Sections that give way first when a source has more than fit. */
 const OVERFLOW_FIRST: ReadonlySet<string> = new Set(['radio']);
+
+/**
+ * True on a touch phone, the only place the tab bar is shown. The shell
+ * renders the bar from this, so other windows carry no hidden copy of
+ * the rail's links. Call in an injection context.
+ */
+export function touchPhoneViewport(): Signal<boolean> {
+    const query = viewportMediaQuery(
+        `${PHONE_VIEWPORT_QUERY} and (pointer: coarse)`
+    );
+    const matches = signal(query?.matches ?? false);
+    if (query) {
+        const onChange = () => matches.set(query.matches);
+        query.addEventListener('change', onChange);
+        inject(DestroyRef).onDestroy(() =>
+            query.removeEventListener('change', onChange)
+        );
+    }
+    return matches.asReadonly();
+}
 
 export interface TabBarSplit {
     readonly tabs: readonly PortalRailLink[];

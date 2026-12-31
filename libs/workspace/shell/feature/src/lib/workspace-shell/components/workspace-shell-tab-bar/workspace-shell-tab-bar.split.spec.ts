@@ -1,5 +1,9 @@
 import type { PortalRailLink } from '@iptvnator/portal/shared/util';
-import { splitTabBarLinks } from './workspace-shell-tab-bar.component';
+import { TestBed } from '@angular/core/testing';
+import {
+    splitTabBarLinks,
+    touchPhoneViewport,
+} from './workspace-shell-tab-bar.component';
 
 const link = (
     path: string,
@@ -69,5 +73,47 @@ describe('splitTabBarLinks', () => {
             '/workspace/global-recent',
         ]);
         expect(tabs.length + more.length).toBe(3 + 1 + 3);
+    });
+});
+
+describe('touchPhoneViewport', () => {
+    const original = window.matchMedia;
+
+    afterEach(() => {
+        window.matchMedia = original;
+    });
+
+    it('is false where there is no matchMedia', () => {
+        window.matchMedia = undefined as never;
+        const shown = TestBed.runInInjectionContext(() => touchPhoneViewport());
+        expect(shown()).toBe(false);
+    });
+
+    it('follows the touch phone query and stops listening on destroy', () => {
+        let listener: (() => void) | undefined;
+        const query = {
+            matches: true,
+            addEventListener: jest.fn((_: string, fn: () => void) => {
+                listener = fn;
+            }),
+            removeEventListener: jest.fn(),
+        };
+        window.matchMedia = jest.fn(() => query) as never;
+
+        const shown = TestBed.runInInjectionContext(() => touchPhoneViewport());
+        expect(window.matchMedia).toHaveBeenCalledWith(
+            expect.stringContaining('(pointer: coarse)')
+        );
+        expect(shown()).toBe(true);
+
+        query.matches = false;
+        listener?.();
+        expect(shown()).toBe(false);
+
+        TestBed.resetTestingModule();
+        expect(query.removeEventListener).toHaveBeenCalledWith(
+            'change',
+            listener
+        );
     });
 });

@@ -320,6 +320,6 @@ app-workspace-shell-tab-bar {
     }
 
     app-workspace-shell-header {
-        padding-top: env(safe-area-inset-top, 0px);
+        padding-top: env(safe-area-inset-top);
     }
 }

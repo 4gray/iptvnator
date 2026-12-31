@@ -5,7 +5,7 @@
     background: var(--app-rail-bg, var(--mat-sys-surface-container-low));
     border-top: 1px solid var(--mat-sys-outline-variant);
     // The home indicator sits below the bar, never on top of a tab.
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-bottom: env(safe-area-inset-bottom);
 }
 
 .tab-bar {
@@ -13,7 +13,7 @@
     grid-auto-columns: minmax(0, 1fr);
     grid-auto-flow: column;
     height: 60px;
-    padding: 0 4px;
+    padding: 0 var(--app-space-1);
 }
 
 .tab-bar__tab {
@@ -21,7 +21,7 @@
     display: grid;
     justify-items: center;
     align-content: center;
-    gap: 2px;
+    gap: var(--app-space-0-5);
     min-width: 0;
     padding: 0;
     border: 0;
@@ -55,7 +55,7 @@
     place-items: center;
     width: 52px;
     height: 30px;
-    border-radius: 15px;
+    border-radius: var(--app-radius-full);
     transition: background-color 150ms ease-out;
 
     mat-icon {
