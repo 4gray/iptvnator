@@ -21,6 +21,22 @@ export function tvBuildIdentity(root = process.cwd()) {
     }
 }
 
+/** Reject incompatible build-channel choices before changing the manifest. */
+function validatePackageMode(
+    nightly?: string,
+    serverClient?: string,
+    nightlyServerClient?: string
+): void {
+    if (nightly && serverClient) throw new Error('Choose one TV package mode');
+    if (
+        nightlyServerClient &&
+        (nightlyServerClient !== '1' || !nightly || serverClient)
+    )
+        throw new Error(
+            'TV_NIGHTLY_SERVER_CLIENT requires TV_NIGHTLY_VERSION=... and flag 1'
+        );
+}
+
 export function tvPackageInfo(
     root = process.cwd(),
     nightly = process.env.TV_NIGHTLY_VERSION,
@@ -32,14 +48,7 @@ export function tvPackageInfo(
     const app = read('apps/tv/public/appinfo.json');
     const pkg = read('package.json');
     app.version = pkg.version;
-    if (nightly && serverClient) throw new Error('Choose one TV package mode');
-    if (
-        nightlyServerClient &&
-        (nightlyServerClient !== '1' || !nightly || serverClient)
-    )
-        throw new Error(
-            'TV_NIGHTLY_SERVER_CLIENT requires TV_NIGHTLY_VERSION=... and flag 1'
-        );
+    validatePackageMode(nightly, serverClient, nightlyServerClient);
     if (serverClient) {
         if (!/^\d{1,3}\.\d{1,3}\.[1-9]\d{0,8}$/.test(serverClient))
             throw new Error('Invalid TV_SERVER_CLIENT_VERSION');
