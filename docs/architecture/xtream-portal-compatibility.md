@@ -1570,6 +1570,13 @@ selection (`stores/xtream-detail-metadata.ts`), since both detail routes bind
 `info` fields directly. A `get_vod_info` response made only of stand-ins
 therefore counts as sparse and gets the fallback page above.
 
+Episode fields get a stricter pass, for every `getSeriesInfo` caller:
+`services/xtream-series-episode-fields.ts` turns a `title`, `releasedate`,
+`plot`, `duration` or `movie_image` that is not a string (a number, `[]`,
+`{}`) into text or `''`. A text method called on such a value throws inside an
+episode row and stops the render pass there, so later rows appear one per
+pass (#2972). Strings, stand-ins included, stay as sent.
+
 ## Catch-Up Playback URLs
 
 Xtream-compatible portals differ on archive playback URL shape. IPTVnator
