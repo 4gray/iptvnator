@@ -150,7 +150,7 @@ describe('embedded MPV frame pump', () => {
         const source = {
             shmName: '/impv-test',
             readerPath: 'embedded-mpv-test-reader',
-            colorSpace: 'display-p3',
+            colorSpace: 'display-p3' as const,
         };
         jest.mocked(ipcRenderer.invoke).mockResolvedValue(source);
         try {
