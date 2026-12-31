@@ -693,7 +693,7 @@
         "SHOW_DASHBOARD": "Dashboard anzeigen",
         "SHOW_DASHBOARD_DESCRIPTION": "Dashboard in der Workspace-Leiste verfügbar halten. Wenn deaktiviert, wird Quellen zur ersten Workspace-Seite.",
         "CHANNEL_FRAME_COVERS": "Titelbilder aus gesehenen Sendern",
-        "CHANNEL_FRAME_COVERS_DESCRIPTION": "Einmal am Tag ein Bild eines Live-Senders behalten, den du im integrierten Player schaust. Es erscheint im Dashboard, in den Senderdetails und während der Sender startet. Die Bilder bleiben auf diesem Gerät.",
+        "CHANNEL_FRAME_COVERS_DESCRIPTION": "Einmal am Tag ein Bild eines Live-Senders behalten, den du im integrierten Player schaust. Es erscheint im Dashboard, in den Senderdetails und während der Sender startet. Die Bilder bleiben auf diesem Gerät und werden gelöscht, wenn du dies ausschaltest.",
         "ADD_EPG_SOURCE": "EPG-Quelle hinzufügen",
         "CLEAR_EPG_DATA": "EPG-Daten löschen",
         "CLEAR_EPG_DIALOG": {

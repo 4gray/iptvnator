@@ -135,15 +135,22 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
   instead of the logo, the channel details dialog shows it as a banner, and
   every player shows it dimmed under a spinner while a live channel starts
   (`ChannelFramePosterComponent`, gone at the first playing picture or after
-  30 s). Rows of the fullscreen channel panel and the multiview stream
-  picker show a card with the frame on hover or focus
-  (`ChannelFramePeekComponent` inside `app-channel-list-item`, on only
-  under `CHANNEL_FRAME_PEEK`; looked up by name in any source, since those
-  lists do not carry their source). `injectChannelFrame` is the one lookup; it returns nothing while
-  the lab is off or a closed lock withholds everything, and the Dashboard
-  also hides frames of Xtream and Stalker channels in locked categories
-  (recents are not lock-filtered yet; M3U recents carry no group). Nothing
-  is captured while the parental lock is open. Frames are cleared under Storage. The frame-copy canvas is WebGL
+  30 s, or at an engine's error panel). Rows of the fullscreen channel
+  panel and the multiview stream picker show a card with the frame on hover
+  or focus (`ChannelFramePeekComponent` inside `app-channel-list-item`, on
+  only under `CHANNEL_FRAME_PEEK`), and only for a known source: the panel
+  passes the playing channel's source, a picker row its own.
+  `injectChannelFrame` is the one lookup. It returns nothing while the lab
+  is off, and nothing from a source with any locked category while the
+  parental lock is closed: frames are keyed by channel name, and recents,
+  favourites and the player do not all carry a category the lock can check.
+  Nothing is captured while the lock is open. Frames are kept per profile:
+  a profile's keys carry its `profile:<id>` prefix, the household keeps the
+  plain keys, and a capture begun under one profile is dropped if the
+  profile changes before it is saved. Multiview companions are never
+  captured. Switching the lab off deletes the frames (the only clear action
+  in the web version); on the desktop Storage also clears them. The
+  frame-copy canvas is WebGL
   without `preserveDrawingBuffer`, so it is read right after an animation
   frame (`grabChannelFrameSource`); the player marks it `data-playing`
   while the session plays. MPV's native-view engine and external players do

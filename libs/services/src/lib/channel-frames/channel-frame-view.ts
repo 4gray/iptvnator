@@ -61,9 +61,10 @@ export function formatChannelFrameAge(
 /**
  * Looks up a channel's kept frame for display. Reactive: call it inside a
  * computed or a template so a frame saved or cleared later shows up at once.
- * Returns nothing while the Labs switch is off, or while a closed parental
- * lock cannot tell locked rows apart (callers that know the category also
- * check it themselves).
+ * Returns nothing while the Labs switch is off, and nothing from a source
+ * with any locked category while the parental lock is closed: frames are
+ * kept by channel name, and recents, favourites and the player do not all
+ * carry a category the lock can be checked against.
  */
 export function injectChannelFrame(): (
     playlistId: string | null | undefined,
@@ -75,7 +76,16 @@ export function injectChannelFrame(): (
     const parentalLock = inject(ParentalLockService, { optional: true });
     return (playlistId, title) => {
         if (settings.channelFramesLab?.() !== true) return null;
-        if (parentalLock?.withholdsEverything?.() === true) return null;
+        if (parentalLock?.active?.() === true) {
+            if (parentalLock.withholdsEverything()) return null;
+            const locks = playlistId ? parentalLock.locksFor(playlistId) : null;
+            if (
+                locks &&
+                locks.xtream.length + locks.stalker.length + locks.m3u.length >
+                    0
+            )
+                return null;
+        }
         const frame = frames.frameFor(playlistId, title);
         if (!frame) return null;
         const locale = translate.currentLang || translate.defaultLang || 'en';

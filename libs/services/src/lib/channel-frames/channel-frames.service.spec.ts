@@ -6,6 +6,7 @@ import {
     CHANNEL_FRAME_REFRESH_MS,
     ChannelFramesService,
 } from './channel-frames.service';
+import { setActivePersonalScope } from '../profiles/active-scope';
 
 const stored = new Map<string, ChannelFrameRecord>();
 
@@ -54,35 +55,32 @@ describe('ChannelFramesService', () => {
         expect(stored.size).toBe(1);
     });
 
-    it('finds the newest frame of a name in any source', async () => {
+    it("keeps each profile's frames apart", async () => {
         const frames = service();
-        const now = Date.now();
         await frames.save({
             playlistId: 'pl-1',
-            title: 'Sport 1',
+            title: 'News',
             blob: blob(10),
             score: 1,
-            capturedAt: now - 3_000,
         });
         await frames.save({
-            playlistId: 'pl-2',
-            title: 'Sport 1',
+            playlistId: 'pl-1',
+            title: 'Sport',
             blob: blob(10),
             score: 1,
-            capturedAt: now - 2_000,
+            scope: 'profile:kid',
         });
-        await frames.save({
-            playlistId: 'pl-2',
-            title: 'Sport 10',
-            blob: blob(10),
-            score: 1,
-            capturedAt: now - 1_000,
-        });
-        expect(frames.latestFrameForName(' sport 1 ')?.playlistId).toBe('pl-2');
-        expect(frames.latestFrameForName('Sport 10')?.capturedAt).toBe(
-            now - 1_000
-        );
-        expect(frames.latestFrameForName('News')).toBeNull();
+        expect(frames.frameFor('pl-1', 'News')).not.toBeNull();
+        expect(frames.frameFor('pl-1', 'Sport')).toBeNull();
+        setActivePersonalScope('profile:kid');
+        try {
+            expect(frames.frameFor('pl-1', 'News')).toBeNull();
+            expect(frames.frameFor('pl-1', 'Sport')).not.toBeNull();
+        } finally {
+            setActivePersonalScope('shared');
+        }
+        expect(stored.has('pl-1::news')).toBe(true);
+        expect(stored.has('profile:kid|pl-1::sport')).toBe(true);
     });
 
     it('replaces the previous frame of a channel and revokes its URL', async () => {

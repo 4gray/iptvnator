@@ -30,7 +30,7 @@ describe('ChannelFramePosterComponent', () => {
                 { provide: ChannelFramesService, useValue: { frameFor } },
                 {
                     provide: ParentalLockService,
-                    useValue: { withholdsEverything: signal(false) },
+                    useValue: { active: signal(false) },
                 },
             ],
         });
@@ -83,5 +83,15 @@ describe('ChannelFramePosterComponent', () => {
         lab.set(true);
         const film = { ...LIVE, isLive: false } as ResolvedPortalPlayback;
         expect(poster(setup(film).fixture.nativeElement)).toBeNull();
+    });
+
+    it('leaves when the engine shows its own error panel', () => {
+        const { fixture, host } = setup(LIVE);
+        const alert = document.createElement('div');
+        alert.setAttribute('role', 'alert');
+        host.appendChild(alert);
+        vi.advanceTimersByTime(300);
+        fixture.detectChanges();
+        expect(poster(fixture.nativeElement)).toBeNull();
     });
 });

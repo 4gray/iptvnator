@@ -17,11 +17,15 @@ const POLL_MS = 250;
 /** A stream that has not started by then gets the player's own error UI. */
 const MAX_WAIT_MS = 30_000;
 
+/** The picture plays, or an engine shows its own error (Embedded MPV). */
+const settled = (host: HTMLElement): boolean =>
+    !!findPlayingSource(host) || !!host.querySelector('[role="alert"]');
+
 /**
  * The kept frame of a live channel (Labs: channel frames), dimmed under a
  * spinner while the channel starts, in place of a black player. Leaves as
  * soon as `host` shows a playing picture (a web engine's `<video>` or
- * Embedded MPV's frame canvas).
+ * Embedded MPV's frame canvas) or an engine's error panel.
  */
 @Component({
     selector: 'app-channel-frame-poster',
@@ -52,17 +56,14 @@ export class ChannelFramePosterComponent {
         effect((onCleanup) => {
             const key = this.target()?.key;
             const host = this.host();
-            if (!key || findPlayingSource(host)) {
+            if (!key || settled(host)) {
                 this.waiting.set(false);
                 return;
             }
             this.waiting.set(true);
             const startedAt = Date.now();
             const timer = setInterval(() => {
-                if (
-                    findPlayingSource(host) ||
-                    Date.now() - startedAt > MAX_WAIT_MS
-                ) {
+                if (settled(host) || Date.now() - startedAt > MAX_WAIT_MS) {
                     this.waiting.set(false);
                     clearInterval(timer);
                 }

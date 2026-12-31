@@ -113,6 +113,7 @@ export class StubArtPlayerComponent {
 export class StubFullscreenChannelPanelComponent {
     readonly stage = input<HTMLElement | null>(null);
     readonly enabled = input(true);
+    readonly framePlaylistId = input<string | null | undefined>(null);
 }
 
 @Component({

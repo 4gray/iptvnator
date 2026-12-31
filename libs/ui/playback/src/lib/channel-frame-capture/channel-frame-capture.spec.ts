@@ -10,6 +10,7 @@ import {
     channelFrameTarget,
     startChannelFrameCapture,
 } from './channel-frame-capture';
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 
 const grab = {
     findPlayingSource: vi.fn(),
@@ -171,5 +172,46 @@ describe('startChannelFrameCapture', () => {
         expect(frames.save).toHaveBeenCalledWith(
             expect.objectContaining({ title: 'Sport 1', score: 10 })
         );
+    });
+
+    it('keeps an earlier good picture when a later slate repeats', async () => {
+        grab.grabChannelFrame
+            .mockReturnValueOnce(candidate(40, 'ff00000000000000'))
+            .mockReturnValueOnce(candidate(5, '00000000000000ff'))
+            .mockReturnValueOnce(candidate(5, '00000000000000ff'));
+        TestBed.createComponent(HostComponent);
+        await run(160);
+        expect(frames.save).toHaveBeenCalledWith(
+            expect.objectContaining({ score: 40 })
+        );
+    });
+
+    it('drops a pending picture when the lab is switched off', async () => {
+        grab.grabChannelFrame.mockReturnValueOnce(
+            candidate(10, '00000000000000ff')
+        );
+        TestBed.createComponent(HostComponent);
+        await run(30);
+        enabled.set(false);
+        await run(5);
+        playback.set({ ...live, title: 'News' });
+        await run(5);
+        expect(frames.save).not.toHaveBeenCalled();
+        expect(frames.isDue).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops a pending picture when the profile changes', async () => {
+        grab.grabChannelFrame.mockReturnValueOnce(
+            candidate(10, '00000000000000ff')
+        );
+        TestBed.createComponent(HostComponent);
+        await run(30);
+        setActivePersonalScope('profile:kid');
+        try {
+            await run(5);
+            expect(frames.save).not.toHaveBeenCalled();
+        } finally {
+            setActivePersonalScope('shared');
+        }
     });
 });

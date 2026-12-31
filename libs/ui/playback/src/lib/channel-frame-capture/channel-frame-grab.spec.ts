@@ -31,6 +31,17 @@ describe('findPlayingSource', () => {
         host.append(document.createElement('video'));
         expect(findPlayingSource(host)).toBeNull();
     });
+
+    it('skips a playing multiview companion', () => {
+        const host = document.createElement('div');
+        const companion = document.createElement('app-second-stream');
+        companion.append(mpvCanvas(true));
+        const primary = mpvCanvas(true, 320);
+        host.append(companion);
+        expect(findPlayingSource(host)).toBeNull();
+        host.append(primary);
+        expect(findPlayingSource(host)?.image).toBe(primary);
+    });
 });
 
 describe('grabChannelFrameSource', () => {

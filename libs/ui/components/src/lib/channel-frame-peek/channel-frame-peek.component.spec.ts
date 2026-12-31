@@ -1,7 +1,11 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { ChannelFramesService, SettingsStore } from '@iptvnator/services';
+import {
+    ChannelFramesService,
+    ParentalLockService,
+    SettingsStore,
+} from '@iptvnator/services';
 import {
     CHANNEL_FRAME_PEEK,
     ChannelFramePeekComponent,
@@ -9,11 +13,13 @@ import {
 
 @Component({
     template: `<div class="row">
-        <app-channel-frame-peek name="Sport 1" />
+        <app-channel-frame-peek name="Sport 1" [playlistId]="rowSource" />
     </div>`,
     imports: [ChannelFramePeekComponent],
 })
-class RowComponent {}
+class RowComponent {
+    rowSource: string | null = null;
+}
 
 describe('ChannelFramePeekComponent', () => {
     const lab = signal(true);
@@ -25,9 +31,9 @@ describe('ChannelFramePeekComponent', () => {
         score: 10,
         bytes: 10,
     };
-    const frames = { latestFrameForName: vi.fn(() => frame) };
+    const frames = { frameFor: vi.fn(() => frame) };
 
-    const render = (peek: boolean) => {
+    const render = (peek: boolean, rowSource: string | null = null) => {
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
@@ -36,12 +42,22 @@ describe('ChannelFramePeekComponent', () => {
                     provide: SettingsStore,
                     useValue: { channelFramesLab: lab },
                 },
+                {
+                    provide: ParentalLockService,
+                    useValue: { active: signal(false) },
+                },
                 ...(peek
-                    ? [{ provide: CHANNEL_FRAME_PEEK, useValue: true }]
+                    ? [
+                          {
+                              provide: CHANNEL_FRAME_PEEK,
+                              useValue: { playlistId: () => 'pl-1' },
+                          },
+                      ]
                     : []),
             ],
         });
         const fixture = TestBed.createComponent(RowComponent);
+        fixture.componentInstance.rowSource = rowSource;
         fixture.detectChanges();
         return fixture;
     };
@@ -59,7 +75,7 @@ describe('ChannelFramePeekComponent', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         lab.set(true);
-        frames.latestFrameForName.mockClear();
+        frames.frameFor.mockClear();
     });
     afterEach(() => vi.useRealTimers());
 
@@ -69,7 +85,7 @@ describe('ChannelFramePeekComponent', () => {
         expect(card?.querySelector('img')?.getAttribute('src')).toBe(
             'blob:frame-1'
         );
-        expect(frames.latestFrameForName).toHaveBeenCalledWith('Sport 1');
+        expect(frames.frameFor).toHaveBeenCalledWith('pl-1', 'Sport 1');
         fixture.nativeElement
             .querySelector('.row')
             .dispatchEvent(new Event('pointerleave'));
@@ -86,5 +102,10 @@ describe('ChannelFramePeekComponent', () => {
         TestBed.resetTestingModule();
         lab.set(false);
         expect(await hover(render(true))).toBeNull();
+    });
+
+    it("looks the frame up in the row's own source when it names one", async () => {
+        await hover(render(true, 'pl-2'));
+        expect(frames.frameFor).toHaveBeenCalledWith('pl-2', 'Sport 1');
     });
 });

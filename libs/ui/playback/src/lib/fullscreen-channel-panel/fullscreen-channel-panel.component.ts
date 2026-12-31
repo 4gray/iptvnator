@@ -106,6 +106,8 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
      * affordance disappears, exactly like outside fullscreen.
      */
     readonly enabled = input(true);
+    /** Source of the playing channel: the rows' kept frames come from it. */
+    readonly framePlaylistId = input<string | null | undefined>(null);
     readonly searchInput =
         viewChild<ElementRef<HTMLInputElement>>('searchInput');
     private readonly panelElement = viewChild<ElementRef<HTMLElement>>('panel');
@@ -174,7 +176,9 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
             this.listTemplate() !== null
     );
     /** Rows in the panel show a channel's kept frame on hover. */
-    readonly peekInjector = channelFramePeekInjector(inject(Injector));
+    readonly peekInjector = channelFramePeekInjector(inject(Injector), () =>
+        this.framePlaylistId()
+    );
 
     readonly context: FullscreenChannelPanelContext = {
         searchTerm: this.searchTerm.asReadonly(),

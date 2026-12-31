@@ -61,6 +61,8 @@ export class ChannelListItemComponent {
     readonly dragEnded = output<void>();
     readonly logo = input<string | null | undefined>('');
     readonly name = input('');
+    /** The row's source, for its kept frame on hover (multiview picker). */
+    readonly framePlaylistId = input<string | null>(null);
     readonly disabled = input(false);
     /** Its source hides this channel; collections still list it. */
     readonly hidden = input(false);

@@ -2,6 +2,11 @@ import { computed, Injectable, signal } from '@angular/core';
 import { channelFrameKey } from './channel-frame-key';
 import { ChannelFrameIdb, type ChannelFrameRecord } from './channel-frame-idb';
 import { createLogger } from '@iptvnator/shared/logging';
+import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
+import {
+    activePersonalScope,
+    observePersonalScope,
+} from '../profiles/active-scope';
 
 const logger = createLogger('Channel frames');
 
@@ -22,6 +27,22 @@ export interface ChannelFrameSaveInput {
     readonly blob: Blob;
     readonly score: number;
     readonly capturedAt?: number;
+    /** The profile that watched; defaults to the active one. */
+    readonly scope?: PersonalScope;
+}
+
+/**
+ * The stored key of a channel's frame for one profile. Frames tell what a
+ * profile watched and when, so each profile keeps its own; the household
+ * (`'shared'`) keeps the unprefixed keys that older versions wrote.
+ */
+export function scopedChannelFrameKey(
+    playlistId: string | null | undefined,
+    title: string | null | undefined,
+    scope: PersonalScope = activePersonalScope()
+): string | null {
+    const key = channelFrameKey(playlistId, title);
+    return key && scope !== 'shared' ? `${scope}|${key}` : key;
 }
 
 const HOUR = 60 * 60 * 1000;
@@ -66,28 +87,12 @@ export class ChannelFramesService {
         title: string | null | undefined
     ): ChannelFrame | null {
         void this.load();
-        const key = channelFrameKey(playlistId, title);
+        const key = scopedChannelFrameKey(
+            playlistId,
+            title,
+            observePersonalScope()
+        );
         return key ? (this.framesState().get(key) ?? null) : null;
-    }
-
-    /**
-     * The newest frame of a channel by its display name alone, in any
-     * source: for lists that do not know their source (the fullscreen
-     * channel panel, the multiview picker).
-     */
-    latestFrameForName(title: string | null | undefined): ChannelFrame | null {
-        void this.load();
-        const suffix = channelFrameKey('-', title)?.slice(1);
-        if (!suffix) return null;
-        let latest: ChannelFrame | null = null;
-        for (const frame of this.framesState().values()) {
-            if (
-                frame.key.endsWith(suffix) &&
-                (!latest || frame.capturedAt > latest.capturedAt)
-            )
-                latest = frame;
-        }
-        return latest;
     }
 
     /** Whether this channel's frame is missing or due for a refresh. */
@@ -98,7 +103,11 @@ export class ChannelFramesService {
     }
 
     async save(input: ChannelFrameSaveInput): Promise<ChannelFrame | null> {
-        const key = channelFrameKey(input.playlistId, input.title);
+        const key = scopedChannelFrameKey(
+            input.playlistId,
+            input.title,
+            input.scope
+        );
         if (!key) return null;
         await this.load();
         const record: ChannelFrameRecord = {

@@ -49,10 +49,14 @@ describe('injectDashboardChannelFrames', () => {
     const lock = {
         active: lockActive,
         withholdsEverything: signal(false),
-        isXtreamCategoryLocked: jest.fn(
-            (_pl: string, _type: string, id: number) => lockActive() && id === 7
-        ),
-        isStalkerCategoryLocked: jest.fn(() => false),
+        locksFor: jest.fn((playlistId: string) => ({
+            xtream:
+                playlistId === 'pl-locked'
+                    ? [{ categoryType: 'live', xtreamId: 7 }]
+                    : [],
+            stalker: [],
+            m3u: [],
+        })),
     };
 
     const setup = () => {
@@ -103,18 +107,18 @@ describe('injectDashboardChannelFrames', () => {
         ).toBeNull();
     });
 
-    it('hides the frame of a channel in a locked category', () => {
+    it('hides frames of a source with a locked category while locked', () => {
         const frameOf = setup();
         const item = {
             type: 'live' as const,
-            playlist_id: 'pl-1',
+            playlist_id: 'pl-locked',
             title: 'News',
-            source: 'xtream' as const,
-            category_id: 7,
         };
         expect(frameOf(item)?.url).toBe('blob:frame');
         lockActive.set(true);
         expect(frameOf(item)).toBeNull();
-        expect(frameOf({ ...item, category_id: 8 })?.url).toBe('blob:frame');
+        expect(frameOf({ ...item, playlist_id: 'pl-1' })?.url).toBe(
+            'blob:frame'
+        );
     });
 });

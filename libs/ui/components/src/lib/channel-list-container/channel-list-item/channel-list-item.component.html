@@ -17,7 +17,7 @@
     (contextmenu)="onContextMenu($event)"
     data-test-id="channel-item"
 >
-    <app-channel-frame-peek [name]="name()" />
+    <app-channel-frame-peek [name]="name()" [playlistId]="framePlaylistId()" />
     @if (isDraggable()) {
         <mat-icon cdkDragHandle class="drag-icon">drag_indicator</mat-icon>
     }

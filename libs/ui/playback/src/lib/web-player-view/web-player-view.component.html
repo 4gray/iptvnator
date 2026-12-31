@@ -209,6 +209,7 @@
 <app-fullscreen-channel-panel
     [stage]="fullscreenSurface"
     [enabled]="channelPanelAvailable()"
+    [framePlaylistId]="resolvedPlayback()?.catalogIdentity?.playlistId"
 />
 
 @let androidLinkStatus = recoveryActions.androidLinkStatus();

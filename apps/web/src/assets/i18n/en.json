@@ -692,7 +692,7 @@
         "SHOW_DASHBOARD": "Show dashboard",
         "SHOW_DASHBOARD_DESCRIPTION": "Keep Dashboard available in the workspace rail. When disabled, Sources becomes the first workspace page.",
         "CHANNEL_FRAME_COVERS": "Covers from watched channels",
-        "CHANNEL_FRAME_COVERS_DESCRIPTION": "Once a day, keep one frame of a live channel you watch in the built-in player. It shows on the Dashboard, in the channel details and while the channel starts. Frames stay on this device.",
+        "CHANNEL_FRAME_COVERS_DESCRIPTION": "Once a day, keep one frame of a live channel you watch in the built-in player. It shows on the Dashboard, in the channel details and while the channel starts. Frames stay on this device and are deleted when you switch this off.",
         "ADD_EPG_SOURCE": "Add EPG source",
         "CLEAR_EPG_DATA": "Clear EPG data",
         "CLEAR_EPG_DIALOG": {

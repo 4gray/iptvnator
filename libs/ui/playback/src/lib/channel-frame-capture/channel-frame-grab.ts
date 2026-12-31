@@ -12,6 +12,7 @@ const WEBP_QUALITY = 0.72;
 
 /** Embedded MPV's frame-copy engine paints into a canvas the player marks. */
 const MPV_FRAME_CANVAS = 'canvas[data-embedded-mpv-frame][data-playing]';
+const COMPANION = 'app-second-stream';
 /** Animation frames to wait for the MPV canvas to hold a fresh picture. */
 const MPV_FRAME_ATTEMPTS = 12;
 
@@ -116,13 +117,16 @@ export function encodeChannelFrame(
 /**
  * The first picture under `host` that is moving: a playing `<video>` of the
  * web players, or the canvas of Embedded MPV's frame-copy engine while the
- * session plays.
+ * session plays. Multiview companions (`app-second-stream`) are skipped: the
+ * picture must belong to the channel the host plays.
  */
 export function findPlayingSource(
     host: HTMLElement
 ): ChannelFrameSource | null {
+    const primary = (element: Element) => !element.closest(COMPANION);
     for (const video of Array.from(host.querySelectorAll('video'))) {
         if (
+            primary(video) &&
             !video.paused &&
             !video.ended &&
             video.readyState >= 2 &&
@@ -136,7 +140,9 @@ export function findPlayingSource(
             };
         }
     }
-    const canvas = host.querySelector<HTMLCanvasElement>(MPV_FRAME_CANVAS);
+    const canvas = Array.from(
+        host.querySelectorAll<HTMLCanvasElement>(MPV_FRAME_CANVAS)
+    ).find(primary);
     return canvas && canvas.width > 0 && canvas.height > 0
         ? {
               image: canvas,

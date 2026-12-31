@@ -4,8 +4,14 @@ import {
     channelFrameKey,
     ChannelFramesService,
     ParentalLockService,
+    scopedChannelFrameKey,
     SettingsStore,
 } from '@iptvnator/services';
+import {
+    activePersonalScope,
+    personalScopeGeneration,
+} from '@iptvnator/services/profiles/active-scope';
+import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import {
     encodeChannelFrame,
@@ -35,6 +41,9 @@ interface CaptureTarget {
 
 interface CaptureState {
     readonly target: CaptureTarget;
+    /** The profile watching when the session began, and its epoch. */
+    readonly scope: PersonalScope;
+    readonly generation: number;
     /** `null` until the store answered whether the channel is due. */
     due: boolean | null;
     playedMs: number;
@@ -110,14 +119,19 @@ export function startChannelFrameCapture(options: {
         finished.done = true;
         const { canvas, score } = finished.best;
         finished.best = null;
+        // The lab or the profile may change while the picture encodes.
         void io.encodeChannelFrame(canvas).then((blob) =>
-            blob && blob.size > 0
+            blob &&
+            blob.size > 0 &&
+            enabled() &&
+            personalScopeGeneration() === finished.generation
                 ? frames
                       .save({
                           playlistId: finished.target.playlistId,
                           title: finished.target.title,
                           blob,
                           score: score.score,
+                          scope: finished.scope,
                       })
                       .catch((error) => logger.warn('Save failed', error))
                 : undefined
@@ -147,7 +161,13 @@ export function startChannelFrameCapture(options: {
         current.lastHash = score.hash;
         if (still) {
             // Two identical pictures a minute apart: a slate, not a show.
-            current.best = null;
+            // An earlier, different picture stays the best one.
+            if (
+                current.best &&
+                channelFrameHashDistance(current.best.score.hash, score.hash) <=
+                    STILL_DISTANCE
+            )
+                current.best = null;
             return;
         }
         if (
@@ -159,12 +179,23 @@ export function startChannelFrameCapture(options: {
     };
 
     const tick = () => {
+        // Nothing is read or kept while the lab is off or the lock is open.
+        if (!enabled()) {
+            state = null;
+            return;
+        }
         const target = channelFrameTarget(options.playback());
-        if (target?.key !== state?.target.key) {
+        if (
+            target?.key !== state?.target.key ||
+            state?.generation !== personalScopeGeneration()
+        ) {
             flush(state);
+            const scope = activePersonalScope();
             state = target
                 ? {
                       target,
+                      scope,
+                      generation: personalScopeGeneration(),
                       due: null,
                       playedMs: 0,
                       next: 0,
@@ -177,7 +208,13 @@ export function startChannelFrameCapture(options: {
             const fresh = state;
             if (fresh) {
                 void frames
-                    .isDue(fresh.target.key)
+                    .isDue(
+                        scopedChannelFrameKey(
+                            target?.playlistId,
+                            target?.title,
+                            scope
+                        ) ?? ''
+                    )
                     .then((due) => (fresh.due = due))
                     .catch(() => (fresh.done = true));
             }
@@ -185,10 +222,6 @@ export function startChannelFrameCapture(options: {
         const current = state;
         if (!current || current.done || current.due !== true) return;
         if (current.grabbing) return;
-        if (!enabled()) {
-            current.best = null;
-            return;
-        }
         const source = io.findPlayingSource(options.host);
         if (!source) return;
         current.playedMs += TICK_MS;

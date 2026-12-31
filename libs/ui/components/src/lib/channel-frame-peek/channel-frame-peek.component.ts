@@ -10,27 +10,29 @@ import {
     input,
     signal,
 } from '@angular/core';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import {
-    ChannelFramesService,
-    formatChannelFrameAge,
-    ParentalLockService,
-    SettingsStore,
-} from '@iptvnator/services';
+import { TranslatePipe } from '@ngx-translate/core';
+import { injectChannelFrame } from '@iptvnator/services';
 
 /**
- * Provided (as `true`) by the lists that show a channel's kept frame on
- * hover: the fullscreen channel panel and the multiview stream picker.
- * Ordinary channel lists do not provide it, so their rows stay plain.
+ * Provided by the lists that show a channel's kept frame on hover: the
+ * fullscreen channel panel and the multiview stream picker. Ordinary channel
+ * lists do not provide it, so their rows stay plain. `playlistId` names the
+ * rows' source when the list has one source; a row can name its own.
  */
-export const CHANNEL_FRAME_PEEK = new InjectionToken<boolean>(
+export interface ChannelFramePeekContext {
+    readonly playlistId?: () => string | null | undefined;
+}
+export const CHANNEL_FRAME_PEEK = new InjectionToken<ChannelFramePeekContext>(
     'CHANNEL_FRAME_PEEK'
 );
 
 /** An injector that turns the peek on for a template rendered under it. */
-export function channelFramePeekInjector(parent: Injector): Injector {
+export function channelFramePeekInjector(
+    parent: Injector,
+    playlistId?: () => string | null | undefined
+): Injector {
     return Injector.create({
-        providers: [{ provide: CHANNEL_FRAME_PEEK, useValue: true }],
+        providers: [{ provide: CHANNEL_FRAME_PEEK, useValue: { playlistId } }],
         parent,
     });
 }
@@ -55,35 +57,22 @@ const GAP = 12;
 })
 export class ChannelFramePeekComponent {
     readonly name = input('');
+    /** The row's source; wins over the list's. */
+    readonly playlistId = input<string | null | undefined>(null);
 
     private readonly enabledHere = inject(CHANNEL_FRAME_PEEK, {
         optional: true,
     });
-    private readonly settings = inject(SettingsStore);
-    private readonly frames = inject(ChannelFramesService);
-    private readonly translate = inject(TranslateService);
-    private readonly parentalLock = inject(ParentalLockService, {
-        optional: true,
-    });
+    private readonly frameOf = injectChannelFrame();
     private readonly host = inject(ElementRef<HTMLElement>);
 
     readonly position = signal<{ left: number; top: number } | null>(null);
 
+    /** Without a known source there is no frame: names repeat across sources. */
     readonly frame = computed(() => {
-        if (!this.enabledHere || this.settings.channelFramesLab?.() !== true)
-            return null;
-        if (this.parentalLock?.withholdsEverything?.() === true) return null;
-        const frame = this.frames.latestFrameForName(this.name());
-        return frame
-            ? {
-                  url: frame.url,
-                  when: formatChannelFrameAge(
-                      frame.capturedAt,
-                      Date.now(),
-                      this.translate.currentLang || 'en'
-                  ),
-              }
-            : null;
+        if (!this.enabledHere) return null;
+        const playlistId = this.playlistId() ?? this.enabledHere.playlistId?.();
+        return playlistId ? this.frameOf(playlistId, this.name()) : null;
     });
 
     constructor() {
