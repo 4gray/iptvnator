@@ -21,6 +21,7 @@ import {
 import { mpvHttpOptions } from './mpv-http-options';
 import { traceOpenMpvPlayer } from './mpv-open-trace';
 import { getMpvPath } from './mpv-path';
+import { withMpvNavigationScript } from './mpv-navigation-script';
 import { resolveEffectiveExternalPlaybackRequest } from './external-player-playback-request';
 import {
     buildPlayerStartError,
@@ -39,6 +40,7 @@ import type { MpvReuseAttemptState } from './mpv-reuse-types';
 import {
     completeFreshMpvLaunch,
     freshMpvChildTermination,
+    shouldObserveMpvMedia,
     prepareFreshMpvPlayback,
     settleVetoedFreshMpvLaunch,
 } from './mpv-ipc-playback';
@@ -120,6 +122,23 @@ export function openMpvPlayer(
     return mpvLaunchQueue.enqueue(session, (queue) =>
         launchMpvPlayer(request, session, displacedSessionId, queue)
     );
+}
+
+function createMpvPlaybackEndpoint(useSocketBridge: boolean) {
+    return useSocketBridge
+        ? withMpvNavigationScript(createMpvIpcEndpoint())
+        : undefined;
+}
+
+function appendMpvPlaybackArguments(
+    args: string[],
+    endpoint: ReturnType<typeof createMpvPlaybackEndpoint>,
+    media: ReturnType<typeof prepareFreshMpvPlayback>['media'],
+    url: string
+): void {
+    if (endpoint?.navigationScript)
+        args.push('--script=' + endpoint.navigationScript);
+    if (!media) args.push(url);
 }
 
 async function launchMpvPlayer(
@@ -213,15 +232,14 @@ async function launchMpvPlayer(
             if (queue.stopped()) return settleStop();
         }
 
-        const endpoint = useSocketBridge ? createMpvIpcEndpoint() : undefined;
+        const endpoint = createMpvPlaybackEndpoint(useSocketBridge);
         const socketPath = endpoint?.path ?? null;
         const tracksProcess = reuseInstance && !!socketPath;
-        const guideLaunch = !!session.launchId && !contentInfo;
         const { media, overrides, startupOptions } = prepareFreshMpvPlayback(
             mpvLaunchContext.playerPath,
             socketPath,
             tracksProcess,
-            guideLaunch,
+            shouldObserveMpvMedia(session),
             forcePositional,
             httpOptions
         );
@@ -232,7 +250,7 @@ async function launchMpvPlayer(
             startTime,
             customArguments: customMpvArguments,
         });
-        if (!media) args.push(url);
+        appendMpvPlaybackArguments(args, endpoint, media, url);
 
         let fallingBack = false;
         let requestedClose: Promise<void> | undefined;
@@ -305,14 +323,15 @@ async function launchMpvPlayer(
                 resolveLaunch();
             });
 
-            if (tracksProcess && socketPath) {
+            if (tracksProcess && socketPath)
                 reusableMpvProcess.track(
                     proc,
                     socketPath,
                     session.id,
-                    overrides
+                    overrides,
+                    media?.abort
                 );
-            } else proc.unref();
+            else proc.unref();
 
             const closeChild = async () => {
                 media?.abort();
@@ -362,7 +381,7 @@ async function launchMpvPlayer(
             () =>
                 !tracksProcess ||
                 reusableMpvProcess.currentSessionId() === session.id,
-            guideLaunch,
+            shouldObserveMpvMedia(session),
             media,
             tracksProcess
         );

@@ -1,7 +1,9 @@
 import {
     ElectronBridgePlayerError,
+    EXTERNAL_PLAYER_NAVIGATION,
     EXTERNAL_PLAYER_SESSION_UPDATE,
     ExternalPlayerErrorCode,
+    ExternalPlayerNavigationEvent,
     ExternalPlayerSession,
     PlayerContentInfo,
     tagExternalPlayerError,
@@ -37,6 +39,13 @@ function sendExternalPlayerSessionUpdate(session: ExternalPlayerSession): void {
 export const externalPlayerSessions = new ExternalPlayerSessionRegistry(
     sendExternalPlayerSessionUpdate
 );
+
+export function sendExternalPlayerNavigation(
+    event: ExternalPlayerNavigationEvent
+): void {
+    if (App.mainWindow && !App.mainWindow.isDestroyed())
+        App.mainWindow.webContents.send(EXTERNAL_PLAYER_NAVIGATION, event);
+}
 
 export function buildPlayerStartError(
     player: 'MPV' | 'VLC',

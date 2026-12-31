@@ -36,6 +36,10 @@ export class ExternalPlaybackDockComponent {
 
     readonly session = input.required<ExternalPlayerSession>();
 
+    readonly showPreviousAction = input(false);
+    readonly previousClicked = output<void>();
+    readonly showNextAction = input(false);
+    readonly nextClicked = output<void>();
     readonly closeClicked = output<void>();
     readonly dismissClicked = output<void>();
     readonly artworkClicked = output<void>();

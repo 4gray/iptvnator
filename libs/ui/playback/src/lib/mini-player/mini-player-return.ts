@@ -105,3 +105,8 @@ function historyState(state: unknown): Record<string, unknown> | undefined {
     delete rest['navigationId'];
     return Object.keys(rest).length ? rest : undefined;
 }
+
+/** A Stalker search detail has no route or saved item to reopen. */
+export function canReturnToMiniPlayerPage(url: string): boolean {
+    return !/^\/workspace\/stalker\/[^/]+\/search(?:[/?#]|$)/.test(url);
+}

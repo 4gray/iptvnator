@@ -119,6 +119,12 @@ export class WorkspaceShellFacade {
     readonly isGlobalDownloadsRoute = this.routeState.isGlobalDownloadsRoute;
     readonly railContext = this.routeState.railContext;
     readonly externalPlaybackSession = this.externalPlayback.visibleSession;
+    readonly canRequestExternalNext = computed(
+        () => this.externalPlayback.canRequestNextEpisode?.() ?? false
+    );
+    readonly canRequestExternalPrevious = computed(
+        () => this.externalPlayback.canRequestPreviousEpisode?.() ?? false
+    );
     readonly showExternalPlaybackBar = computed(
         () => this.settingsStore.showExternalPlaybackBar?.() ?? true
     );
@@ -194,6 +200,14 @@ export class WorkspaceShellFacade {
         void this.externalPlayback
             .closeSession(this.externalPlayback.activeSession(), true)
             .catch(() => undefined);
+    }
+
+    requestExternalPrevious(): void {
+        this.externalPlayback.requestPreviousEpisode?.();
+    }
+
+    requestExternalNext(): void {
+        this.externalPlayback.requestNextEpisode?.();
     }
 
     dismissActiveExternalSession(): void {

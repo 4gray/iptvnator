@@ -12,7 +12,9 @@ export type MiniPlayerPlayback = ResolvedPortalPlayback & {
 };
 
 /** Only navigation and Next see returnInfo. The position writer reads the original playback. */
-export function playbackForReturn(session: MiniPlayerSession | null) {
+export function playbackForReturn(
+    session: Pick<MiniPlayerSession, 'playback'> | null
+) {
     const playback = session?.playback;
     return playback?.returnInfo
         ? { ...playback, contentInfo: playback.returnInfo }
@@ -51,10 +53,27 @@ export interface MiniPlayerSession extends MiniPlayerOffer {
  * Finds what follows the episode the mini player plays. The window has no
  * page behind it, so the app provides this from the source's own data.
  */
+export type SeriesNavigationContext = Pick<
+    MiniPlayerSession,
+    'playback' | 'returnUrl' | 'returnState'
+>;
+
+export interface SeriesNeighborAvailability {
+    canPrevious: boolean;
+    canNext: boolean;
+    nextTitle?: string;
+}
+
 export interface MiniPlayerNextEpisode {
-    next(
-        session: MiniPlayerSession,
+    availability?(
+        session: SeriesNavigationContext,
         signal: AbortSignal
+    ): Promise<SeriesNeighborAvailability>;
+
+    next(
+        session: SeriesNavigationContext,
+        signal: AbortSignal,
+        direction?: 1 | -1
     ): Promise<MiniPlayerPlayback | null>;
 }
 

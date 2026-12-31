@@ -43,6 +43,44 @@ describe('ExternalPlaybackService', () => {
         service = new ExternalPlaybackService();
     });
 
+    it('exposes Next only for the exact loaded app-owned episode and dispatches its session', () => {
+        const request = jest.fn().mockResolvedValue(true);
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: {
+                requestExternalPlayerNext: request,
+                requestExternalPlayerPrevious: request,
+            },
+        });
+        const episode = createSession({
+            launchId: 'owner',
+            status: 'playing',
+            mediaLoaded: true,
+            contentInfo: {
+                playlistId: 'playlist-1',
+                contentType: 'episode',
+                contentXtreamId: 42,
+                seriesXtreamId: 5,
+            },
+        });
+        listener?.(episode);
+        expect(service.canRequestNextEpisode()).toBe(false);
+        service.setEpisodeNavigationOwner('owner');
+        expect(service.canRequestNextEpisode()).toBe(true);
+        expect(service.canRequestPreviousEpisode()).toBe(true);
+        service.requestPreviousEpisode();
+        expect(request).toHaveBeenCalledWith(episode.id, episode.launchId);
+        service.requestNextEpisode();
+        expect(request).toHaveBeenCalledWith(episode.id, episode.launchId);
+        service.setEpisodeNavigationBusy('owner', true);
+        service.requestNextEpisode();
+        expect(request).toHaveBeenCalledTimes(2);
+        service.requestPreviousEpisode();
+        expect(request).toHaveBeenCalledTimes(2);
+        service.setEpisodeNavigationOwner(null);
+        expect(service.canRequestNextEpisode()).toBe(false);
+    });
+
     it('tracks the latest launch and hides dismissed sessions until the next launch', () => {
         const first = createSession();
         listener?.(first);

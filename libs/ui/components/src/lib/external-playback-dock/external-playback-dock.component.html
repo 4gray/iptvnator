@@ -62,6 +62,34 @@
         </div>
     </div>
 
+    @if (showPreviousAction()) {
+        <button
+            type="button"
+            mat-button
+            class="external-playback-dock__button"
+            [attr.aria-label]="
+                'EMBEDDED_MPV.PLAYER.PREVIOUS_EPISODE' | translate
+            "
+            (click)="previousClicked.emit()"
+        >
+            <mat-icon aria-hidden="true">skip_previous</mat-icon>
+            <span>{{
+                'EMBEDDED_MPV.PLAYER.PREVIOUS_EPISODE' | translate
+            }}</span>
+        </button>
+    }
+    @if (showNextAction()) {
+        <button
+            type="button"
+            mat-button
+            class="external-playback-dock__button"
+            [attr.aria-label]="'EMBEDDED_MPV.PLAYER.NEXT_EPISODE' | translate"
+            (click)="nextClicked.emit()"
+        >
+            <mat-icon aria-hidden="true">skip_next</mat-icon>
+            <span>{{ 'EMBEDDED_MPV.PLAYER.NEXT_EPISODE' | translate }}</span>
+        </button>
+    }
     @if (showCloseAction()) {
         <button
             type="button"

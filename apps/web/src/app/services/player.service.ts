@@ -1,6 +1,6 @@
 import { activePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, Injector, inject } from '@angular/core';
 import { DataService } from '@iptvnator/services';
 import {
     ExternalPlayerSession,
@@ -16,6 +16,9 @@ import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { SettingsStore } from '@iptvnator/workspace/runtime/data-access';
 import { createLogger } from '@iptvnator/shared/logging';
 
+import { ExternalEpisodeNavigationService } from './external-episode-navigation.service';
+import type { SeriesNavigationContext } from '@iptvnator/ui/playback/mini-player';
+
 const logger = createLogger('Player');
 
 @Injectable({
@@ -28,6 +31,7 @@ export class PlayerService {
     private lazyDialog = inject(LazyMatDialog);
     private dataService = inject(DataService);
     private settingsStore = inject(SettingsStore);
+    private readonly injector = inject(Injector);
 
     isEmbeddedPlayer(
         player = this.settingsStore.player() ?? VideoPlayer.VideoJs
@@ -122,7 +126,8 @@ export class PlayerService {
 
     async openExternalPlayback(
         playback: ResolvedPortalPlayback,
-        player: ExternalPlayerName
+        player: ExternalPlayerName,
+        origin?: Pick<SeriesNavigationContext, 'returnUrl' | 'returnState'>
     ): Promise<ExternalPlayerSession | void> {
         if (playback.contentInfo) {
             const scope = activePersonalScope();
@@ -137,22 +142,43 @@ export class PlayerService {
                 )
                 .catch(() => undefined);
         }
+        const navigation = window.electron?.onExternalPlayerNavigation
+            ? this.injector.get(ExternalEpisodeNavigationService)
+            : undefined;
+        navigation?.retire();
+        const launchId =
+            player === 'mpv'
+                ? (navigation?.begin(
+                      playback,
+                      (next, context) =>
+                          this.openExternalPlayback(next, 'mpv', context),
+                      origin
+                  ) ?? playback.launchId)
+                : playback.launchId;
         const ipcEvent = player === 'mpv' ? OPEN_MPV_PLAYER : OPEN_VLC_PLAYER;
 
-        return await this.dataService.sendIpcEvent<ExternalPlayerSession>(
-            ipcEvent,
-            {
-                url: playback.streamUrl,
-                title: playback.title,
-                thumbnail: playback.thumbnail,
-                'user-agent': playback.userAgent,
-                referer: playback.referer,
-                origin: playback.origin,
-                headers: playback.headers,
-                contentInfo: playback.contentInfo,
-                startTime: playback.startTime,
-                launchId: playback.launchId,
-            }
-        );
+        try {
+            const result =
+                await this.dataService.sendIpcEvent<ExternalPlayerSession>(
+                    ipcEvent,
+                    {
+                        url: playback.streamUrl,
+                        title: playback.title,
+                        thumbnail: playback.thumbnail,
+                        'user-agent': playback.userAgent,
+                        referer: playback.referer,
+                        origin: playback.origin,
+                        headers: playback.headers,
+                        contentInfo: playback.contentInfo,
+                        startTime: playback.startTime,
+                        launchId,
+                    }
+                );
+            navigation?.finish(launchId, result);
+            return result;
+        } catch (error) {
+            navigation?.finish(launchId, undefined);
+            throw error;
+        }
     }
 }

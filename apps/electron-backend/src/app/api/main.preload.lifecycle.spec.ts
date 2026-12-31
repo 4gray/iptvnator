@@ -27,6 +27,12 @@ const subscriptions: Array<{
         forwardsPayload: true,
     },
     {
+        name: 'external player navigation',
+        channel: 'EXTERNAL_PLAYER_NAVIGATION',
+        subscribe: (api, cb) => api.onExternalPlayerNavigation!(cb),
+        forwardsPayload: true,
+    },
+    {
         name: 'external player session',
         channel: 'EXTERNAL_PLAYER_SESSION_UPDATE',
         subscribe: (api, cb) => api.onExternalPlayerSessionUpdate!(cb),

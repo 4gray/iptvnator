@@ -22,6 +22,58 @@ function startedBefore(
 export class ExternalPlaybackService {
     readonly activeSession = signal<ExternalPlayerSession | null>(null);
     private readonly userStops = new Subject<string>();
+    private readonly episodeNavigationOwner = signal<string | null>(null);
+    private readonly episodeNavigationBusy = signal(false);
+    private readonly canRequestEpisodeNavigation = computed(() => {
+        const active = this.activeSession();
+        return (
+            !!active &&
+            active.player === 'mpv' &&
+            active.contentInfo?.contentType === 'episode' &&
+            active.launchId === this.episodeNavigationOwner() &&
+            active.mediaLoaded === true &&
+            !active.closedByRequest &&
+            active.status !== 'closed' &&
+            active.status !== 'error' &&
+            !this.episodeNavigationBusy()
+        );
+    });
+
+    readonly canRequestNextEpisode = computed(
+        () =>
+            !!window.electron?.requestExternalPlayerNext &&
+            this.canRequestEpisodeNavigation()
+    );
+    readonly canRequestPreviousEpisode = computed(
+        () =>
+            !!window.electron?.requestExternalPlayerPrevious &&
+            this.canRequestEpisodeNavigation()
+    );
+
+    setEpisodeNavigationOwner(launchId: string | null): void {
+        this.episodeNavigationOwner.set(launchId);
+        this.episodeNavigationBusy.set(false);
+    }
+
+    setEpisodeNavigationBusy(launchId: string, busy: boolean): void {
+        if (this.episodeNavigationOwner() === launchId)
+            this.episodeNavigationBusy.set(busy);
+    }
+
+    requestNextEpisode(): void {
+        const active = this.activeSession();
+        if (active?.launchId && this.canRequestNextEpisode())
+            void window.electron
+                ?.requestExternalPlayerNext?.(active.id, active.launchId)
+                .catch(() => undefined);
+    }
+    requestPreviousEpisode(): void {
+        const active = this.activeSession();
+        if (active?.launchId && this.canRequestPreviousEpisode())
+            void window.electron
+                ?.requestExternalPlayerPrevious?.(active.id, active.launchId)
+                .catch(() => undefined);
+    }
     readonly stopRequested = this.userStops.asObservable();
     private readonly stops = new Map<string, Promise<void>>();
     private readonly dismissedSessionId = signal<string | null>(null);

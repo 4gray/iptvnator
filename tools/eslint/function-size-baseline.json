@@ -83,17 +83,14 @@
         }
     },
     "apps/electron-backend/src/app/events/mpv-ipc-command.ts": {
-        "complexity": {
-            "Arrow function": [24]
-        },
         "max-lines-per-function": {
-            "Arrow function": [200],
-            "Function 'sendMpvCommand'": [207]
+            "Arrow function": [179],
+            "Function 'sendMpvCommand'": [186]
         }
     },
     "apps/electron-backend/src/app/events/mpv-reusable-process.ts": {
         "complexity": {
-            "Async method 'tryReuse'": [35]
+            "Async method 'tryReuse'": [34]
         },
         "max-lines-per-function": {
             "Async method 'tryReuse'": [240]
@@ -101,7 +98,7 @@
     },
     "apps/electron-backend/src/app/events/mpv-session.service.ts": {
         "complexity": {
-            "Async function 'launchMpvPlayer'": [43]
+            "Async function 'launchMpvPlayer'": [40]
         },
         "max-lines-per-function": {
             "Async function 'launchMpvPlayer'": [273]

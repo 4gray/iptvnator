@@ -6,6 +6,10 @@ export interface PortalExternalPlayback {
     readonly activeSession: Signal<ExternalPlayerSession | null>;
     readonly visibleSession: Signal<ExternalPlayerSession | null>;
     readonly stopRequested?: Observable<string>;
+    readonly canRequestNextEpisode?: Signal<boolean>;
+    requestNextEpisode?(): void;
+    readonly canRequestPreviousEpisode?: Signal<boolean>;
+    requestPreviousEpisode?(): void;
     pendingStop?(sessionId: string): Promise<void> | undefined;
     dismissActiveSession(): void;
     restoreDismissedSession?(sessionId: string): void;

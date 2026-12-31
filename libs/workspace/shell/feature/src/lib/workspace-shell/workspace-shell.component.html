@@ -210,6 +210,12 @@
                 >
                     <app-external-playback-dock
                         [session]="session"
+                        [showNextAction]="facade.canRequestExternalNext()"
+                        [showPreviousAction]="
+                            facade.canRequestExternalPrevious()
+                        "
+                        (previousClicked)="facade.requestExternalPrevious()"
+                        (nextClicked)="facade.requestExternalNext()"
                         (closeClicked)="facade.closeActiveExternalSession()"
                         (dismissClicked)="facade.dismissActiveExternalSession()"
                         (artworkClicked)="

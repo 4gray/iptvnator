@@ -24,6 +24,12 @@ class FakeTranslateLoader implements TranslateLoader {
                     EXTERNAL_PLAYBACK_FAILED: 'External player error',
                 },
             },
+            EMBEDDED_MPV: {
+                PLAYER: {
+                    NEXT_EPISODE: 'Next episode',
+                    PREVIOUS_EPISODE: 'Previous episode',
+                },
+            },
             EXTERNAL_PLAYER: {
                 ERRORS: {
                     START_FAILED: 'Could not start {{player}}.',
@@ -69,6 +75,36 @@ describe('ExternalPlaybackDockComponent', () => {
         component = fixture.componentInstance;
         fixture.componentRef.setInput('session', session);
         fixture.detectChanges();
+    });
+
+    it('only shows Next for an app-owned eligible episode and emits its intent', () => {
+        const next = vi.fn();
+        component.nextClicked.subscribe(next);
+        expect(
+            fixture.nativeElement.querySelector('[aria-label="Next episode"]')
+        ).toBeNull();
+        fixture.componentRef.setInput('showNextAction', true);
+        fixture.detectChanges();
+        fixture.nativeElement
+            .querySelector('[aria-label="Next episode"]')
+            .click();
+        expect(next).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows Previous for an eligible owned episode and emits its intent', () => {
+        const previous = vi.fn();
+        component.previousClicked.subscribe(previous);
+        expect(
+            fixture.nativeElement.querySelector(
+                '[aria-label="Previous episode"]'
+            )
+        ).toBeNull();
+        fixture.componentRef.setInput('showPreviousAction', true);
+        fixture.detectChanges();
+        fixture.nativeElement
+            .querySelector('[aria-label="Previous episode"]')
+            .click();
+        expect(previous).toHaveBeenCalledTimes(1);
     });
 
     it('renders launch state copy for the active session', () => {

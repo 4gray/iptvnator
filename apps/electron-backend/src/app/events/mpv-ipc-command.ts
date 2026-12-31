@@ -1,5 +1,14 @@
-import { createConnection } from 'net';
+import { createConnection, type Socket } from 'net';
 import { traceExternalPlayer } from './external-player-runtime';
+import {
+    MpvMediaObserver,
+    readEntryId,
+    type MpvIpcMediaMessage,
+} from './mpv-media-observer';
+import type {
+    ExternalPlayerNavigationEvent,
+    ExternalPlayerNavigationState,
+} from '@iptvnator/shared/interfaces';
 
 /**
  * Bounds connect, write and the wait for mpv's reply. It matches the IPC
@@ -29,16 +38,18 @@ export interface MpvIpcCommandOptions {
     media?: {
         signal: AbortSignal;
         onOutcome: (loaded: MpvMediaOutcome) => void;
+        bindNavigation?: (
+            request: (direction?: 'next' | 'previous') => boolean,
+            setState: (state: ExternalPlayerNavigationState) => boolean
+        ) => () => void;
+        onNavigation?: (
+            entryId: number,
+            type: ExternalPlayerNavigationEvent['type']
+        ) => void;
     };
 }
 
-type MpvIpcMessage = Partial<MpvIpcReply> & {
-    event?: string;
-    playlist_entry_id?: number;
-    reason?: string;
-    playlist_insert_id?: number;
-    playlist_insert_num_entries?: number;
-};
+type MpvIpcMessage = Partial<MpvIpcReply> & MpvIpcMediaMessage;
 
 /**
  * A command mpv answered with an error, or one whose reply never came.
@@ -71,15 +82,108 @@ function parseReplyLine(line: string): MpvIpcMessage | null {
     }
 }
 
-function readEntryId(value: unknown): number | undefined {
-    if (
-        value &&
-        typeof value === 'object' &&
-        'playlist_entry_id' in value &&
-        typeof value.playlist_entry_id === 'number'
-    )
-        return value.playlist_entry_id;
-    return undefined;
+/** Synchronize only the exact admitted playlist entry with the standalone
+ * surface. No stream URL or profile credential enters the control script. */
+function navigationSurface(
+    client: Socket,
+    currentEntry: () => number | undefined,
+    accepts: () => boolean
+) {
+    let armedEntry: number | undefined;
+    let pending: ExternalPlayerNavigationState | undefined;
+    const send = (args: string[]) => {
+        if (client.destroyed) return false;
+        try {
+            client.write(
+                JSON.stringify({
+                    command: [
+                        'script-message-to',
+                        'iptvnator_navigation',
+                        ...args,
+                    ],
+                    request_id: nextRequestId++,
+                }) + '\n'
+            );
+            return true;
+        } catch {
+            return false; // Missing script must not interrupt playback.
+        }
+    };
+    const publishState = () => {
+        if (armedEntry === undefined || !pending) return true;
+        const state = pending;
+        return send([
+            'set-state',
+            String(armedEntry),
+            String(state.canPrevious),
+            String(state.canNext),
+            state.nextTitle ?? '',
+            String(state.autoplay),
+        ]);
+    };
+    return {
+        sync() {
+            const entry = currentEntry();
+            if (entry === armedEntry) return;
+            const args =
+                entry === undefined
+                    ? ['clear-entry', String(armedEntry)]
+                    : ['set-entry', String(entry)];
+            armedEntry = entry;
+            send(args);
+            if (armedEntry !== undefined) publishState();
+        },
+        setState(state: ExternalPlayerNavigationState) {
+            if (!accepts() || client.destroyed) return false;
+            pending = state;
+            return publishState();
+        },
+    };
+}
+
+/** Observe the singleton playlist and the held player EOF independently. */
+function subscribeNavigation(client: Socket, observer: MpvMediaObserver) {
+    try {
+        for (const [id, name] of [
+            [observer.subscriptionId, 'playlist'],
+            [observer.eofSubscriptionId, 'eof-reached'],
+        ] as const) {
+            if (id === undefined) continue;
+            client.write(
+                JSON.stringify({
+                    command: ['observe_property', id, name],
+                    request_id: id,
+                }) + '\n'
+            );
+        }
+    } catch {
+        observer.retireNavigation();
+    }
+}
+
+function earlyObservedEvent(event: string, navigation: boolean): boolean {
+    return (
+        ['start-file', 'file-loaded', 'end-file'].includes(event) ||
+        (navigation && ['client-message', 'shutdown'].includes(event))
+    );
+}
+
+function observeJsonLines(
+    client: Socket,
+    consume: (line: string) => void,
+    active: () => boolean
+): void {
+    let buffered = '';
+    client.on('data', (chunk) => {
+        if (!active()) return;
+        buffered += chunk.toString();
+        const lines = buffered.split('\n');
+        buffered = lines.pop() ?? '';
+        for (const line of lines) {
+            if (line.trim()) consume(line);
+            if (!active()) return;
+        }
+    });
 }
 
 /**
@@ -106,20 +210,35 @@ export function sendMpvCommand(
             }) + '\n';
         let settled = false;
         let dispatched = false;
-        let buffered = '';
         let timeoutHandle: NodeJS.Timeout | null = null;
         const media = options.media;
-        let expected: { first: number; last: number }[] | undefined;
-        let startedEntry: number | undefined;
-        const endedEntries = new Set<number>();
+        let observer: MpvMediaObserver | undefined;
         const earlyEvents: MpvIpcMessage[] = [];
+        let navigationOverflow = false;
+        let unbindNavigation: (() => void) | undefined;
+        const surface = navigationSurface(
+            client,
+            () => observer?.navigationEntry(),
+            () => observer?.acceptsNavigationState() === true
+        );
+        const observe = (event: MpvIpcMessage) => {
+            observer?.observe(event);
+            surface.sync();
+        };
         const disconnect = () => {
             if (timeoutHandle) clearTimeout(timeoutHandle);
             media?.signal.removeEventListener('abort', disconnect);
-            expected = undefined;
+            observer?.retireNavigation();
+            surface.sync();
+            unbindNavigation?.();
+            observer = undefined;
             if (!client.destroyed) client.destroy();
         };
         const publishMedia = (loaded: MpvMediaOutcome) => {
+            if (loaded === undefined || loaded === 'unsupported') {
+                observer?.retireNavigation();
+                surface.sync();
+            }
             if (timeoutHandle) clearTimeout(timeoutHandle);
             timeoutHandle = null;
             if (!media?.signal.aborted) media?.onOutcome(loaded);
@@ -127,58 +246,6 @@ export function sendMpvCommand(
         const finishMedia = (loaded: MpvMediaOutcome) => {
             disconnect();
             publishMedia(loaded);
-        };
-        const observe = (event: MpvIpcMessage) => {
-            if (!expected) return;
-            if (event.event === 'start-file') {
-                startedEntry = readEntryId(event);
-                if (
-                    startedEntry !== undefined &&
-                    endedEntries.delete(startedEntry)
-                )
-                    expected.push({ first: startedEntry, last: startedEntry });
-            }
-            const entry =
-                event.event === 'file-loaded'
-                    ? startedEntry
-                    : readEntryId(event);
-            if (entry === undefined) return;
-            const index = expected.findIndex(
-                ({ first, last }) => entry >= first && entry <= last
-            );
-            if (index < 0) {
-                if (event.event === 'start-file' && timeoutHandle === null)
-                    publishMedia(undefined);
-                return;
-            }
-            if (event.event === 'file-loaded') {
-                publishMedia(true);
-            } else if (event.event === 'end-file') {
-                const [range] = expected.splice(index, 1);
-                if (range.first < entry)
-                    expected.push({ first: range.first, last: entry - 1 });
-                if (entry < range.last)
-                    expected.push({ first: entry + 1, last: range.last });
-                const first = event.playlist_insert_id;
-                const count = event.playlist_insert_num_entries;
-                if (event.reason === 'redirect') {
-                    if (
-                        typeof first === 'number' &&
-                        typeof count === 'number' &&
-                        Number.isSafeInteger(first) &&
-                        Number.isSafeInteger(count) &&
-                        first > 0 &&
-                        count > 0 &&
-                        Number.isSafeInteger(first + count - 1)
-                    )
-                        expected.push({ first, last: first + count - 1 });
-                    else finishMedia(undefined);
-                } else {
-                    endedEntries.add(entry);
-                    if (timeoutHandle === null || expected.length === 0)
-                        publishMedia(false);
-                }
-            }
         };
         const settle = (
             outcome: { reply: MpvIpcReply | false } | { error: Error }
@@ -194,11 +261,25 @@ export function sendMpvCommand(
                     media && !media.signal.aborted && outcome.reply
                         ? readEntryId(outcome.reply.data)
                         : undefined;
-                if (entry === undefined) {
+                if (entry === undefined || !media) {
                     if (outcome.reply && media) finishMedia('unsupported');
                     else disconnect();
                 } else {
-                    expected = [{ first: entry, last: entry }];
+                    const subscriptionId =
+                        media.onNavigation && !navigationOverflow
+                            ? nextRequestId++
+                            : undefined;
+                    observer = new MpvMediaObserver(
+                        entry,
+                        media,
+                        publishMedia,
+                        finishMedia,
+                        () => timeoutHandle !== null,
+                        subscriptionId,
+                        subscriptionId === undefined
+                            ? undefined
+                            : nextRequestId++
+                    );
                     media?.signal.addEventListener('abort', disconnect, {
                         once: true,
                     });
@@ -209,6 +290,14 @@ export function sendMpvCommand(
                 }
                 resolve(outcome.reply);
                 earlyEvents.splice(0).forEach(observe);
+                if (observer?.subscriptionId !== undefined) {
+                    unbindNavigation = media?.bindNavigation?.(
+                        (direction) =>
+                            observer?.requestNavigation(direction) === true,
+                        surface.setState
+                    );
+                    subscribeNavigation(client, observer);
+                }
             }
         };
         const fail = (message: string, mpvError: string | null = null) =>
@@ -226,15 +315,18 @@ export function sendMpvCommand(
             if (media && dispatched && reply.event) {
                 if (settled) observe(reply);
                 else if (
-                    earlyEvents.length < 16 &&
-                    ['start-file', 'file-loaded', 'end-file'].includes(
-                        reply.event
-                    )
-                )
-                    earlyEvents.push(reply);
+                    earlyObservedEvent(reply.event, !!media.onNavigation)
+                ) {
+                    if (earlyEvents.length < 16) earlyEvents.push(reply);
+                    else navigationOverflow = true;
+                }
                 return;
             }
-            if (settled || reply.request_id !== requestId) return;
+            if (settled) {
+                observe(reply);
+                return;
+            }
+            if (reply.request_id !== requestId) return;
             // mpv always answers with a string `error`; anything else is not
             // a confirmation and must not skip the fallback.
             if (typeof reply.error !== 'string') {
@@ -269,26 +361,17 @@ export function sendMpvCommand(
                 fail(error instanceof Error ? error.message : String(error));
             }
         });
-        client.on('data', (chunk) => {
-            if (settled && !expected) return;
-            buffered += chunk.toString();
-            const lines = buffered.split('\n');
-            buffered = lines.pop() ?? '';
-            for (const line of lines) {
-                if (line.trim()) consumeLine(line);
-                if (settled && !expected) return;
-            }
-        });
+        observeJsonLines(client, consumeLine, () => !settled || !!observer);
         client.on('error', (error) =>
             settled
-                ? expected
+                ? observer
                     ? finishMedia(undefined)
                     : disconnect()
                 : fail(error.message)
         );
         client.on('close', () =>
             settled
-                ? expected
+                ? observer
                     ? finishMedia(undefined)
                     : disconnect()
                 : fail('socket closed before reply')
