@@ -180,9 +180,17 @@ describe('embedded MPV frame pump', () => {
                 {},
                 {
                     sessionId: 'resize-test',
-                    source: { ...source, shmName: '/impv-test-g2' },
+                    // The next source is BT.709: same reader, no colour tag.
+                    source: {
+                        readerPath: source.readerPath,
+                        shmName: '/impv-test-g2',
+                    },
                 }
             );
+            expect(
+                (gl as { drawingBufferColorSpace?: string })
+                    .drawingBufferColorSpace
+            ).toBe('srgb');
             nextTick(16);
             expect(canvas.width).toBe(2);
             expect(canvas.height).toBe(2);
@@ -347,9 +355,10 @@ describe('embedded MPV frame pump', () => {
         );
         try {
             expect(await attachEmbeddedMpvFrameView('first')).toBe(true);
-            expect(canvases[0].gl).not.toHaveProperty(
-                'drawingBufferColorSpace'
-            );
+            expect(
+                (canvases[0].gl as { drawingBufferColorSpace?: string })
+                    .drawingBufferColorSpace
+            ).toBe('srgb');
             expect(await attachEmbeddedMpvFrameView('second')).toBe(true);
             expect(trackFrameVisibility).toHaveBeenCalledWith('first');
             expect(trackFrameVisibility).toHaveBeenCalledWith('second');

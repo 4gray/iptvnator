@@ -3,8 +3,8 @@ import {
     applyHelperEvent,
     buildLoadPlaybackCommand,
     createInitialSnapshot,
-    frameCopyWideGamutOptions,
 } from './embedded-mpv-frame-copy-protocol';
+import { frameCopyWideGamutArgs } from './embedded-mpv-frame-copy-spawn';
 
 describe('buildLoadPlaybackCommand', () => {
     const basePlayback: ResolvedPortalPlayback = {
@@ -97,18 +97,19 @@ describe('buildLoadPlaybackCommand', () => {
     });
 });
 
-describe('frameCopyWideGamutOptions', () => {
-    it('renders into Display P3 on macOS only', () => {
-        expect(frameCopyWideGamutOptions('darwin')).toEqual([
-            'target-prim=display-p3',
+describe('frameCopyWideGamutArgs', () => {
+    it('asks the helper for Display P3 on macOS only', () => {
+        expect(frameCopyWideGamutArgs('darwin')).toEqual([
+            '--wide-gamut',
+            'display-p3',
         ]);
-        expect(frameCopyWideGamutOptions('linux')).toEqual([]);
-        expect(frameCopyWideGamutOptions('win32')).toEqual([]);
+        expect(frameCopyWideGamutArgs('linux')).toEqual([]);
+        expect(frameCopyWideGamutArgs('win32')).toEqual([]);
     });
 
     it("leaves a user's own target primaries alone", () => {
         expect(
-            frameCopyWideGamutOptions('darwin', [
+            frameCopyWideGamutArgs('darwin', [
                 'network-timeout=10',
                 'target-prim=bt.709',
             ])
@@ -116,20 +117,26 @@ describe('frameCopyWideGamutOptions', () => {
     });
 });
 
-describe('applyHelperEvent shm', () => {
+describe('applyHelperEvent colour space', () => {
     const shmEvent = { event: 'shm', name: '/impv-test-g1', generation: 1 };
     const handlers = {
         resolveReaderPath: () => '/native/reader.node',
         onFrameSourceChanged: jest.fn(),
     } as unknown as Parameters<typeof applyHelperEvent>[2];
 
-    it('tags the frame source of a wide-gamut session', () => {
-        const session = {
-            id: 'impv-test',
-            snapshot: createInitialSnapshot(),
-            frameSource: null,
-            colorSpace: 'display-p3' as const,
-        };
+    const createTarget = (): Parameters<typeof applyHelperEvent>[0] => ({
+        id: 'impv-test',
+        snapshot: createInitialSnapshot(),
+        frameSource: null,
+    });
+
+    it('tags the frame source once the helper renders wide gamut', () => {
+        const session = createTarget();
+        applyHelperEvent(
+            session,
+            { event: 'color-space', value: 'display-p3' },
+            handlers
+        );
         applyHelperEvent(session, shmEvent, handlers);
         expect(session.frameSource).toMatchObject({
             shmName: '/impv-test-g1',
@@ -137,12 +144,29 @@ describe('applyHelperEvent shm', () => {
         });
     });
 
+    it('re-announces the same segment when the next source is BT.709', () => {
+        const session = createTarget();
+        applyHelperEvent(
+            session,
+            { event: 'color-space', value: 'display-p3' },
+            handlers
+        );
+        applyHelperEvent(session, shmEvent, handlers);
+        jest.mocked(handlers.onFrameSourceChanged).mockClear();
+        applyHelperEvent(
+            session,
+            { event: 'color-space', value: 'srgb' },
+            handlers
+        );
+        expect(session.frameSource).not.toHaveProperty('colorSpace');
+        expect(handlers.onFrameSourceChanged).toHaveBeenCalledWith(
+            'impv-test',
+            expect.objectContaining({ shmName: '/impv-test-g1' })
+        );
+    });
+
     it('leaves an sRGB session untagged', () => {
-        const session = {
-            id: 'impv-test',
-            snapshot: createInitialSnapshot(),
-            frameSource: null,
-        };
+        const session = createTarget();
         applyHelperEvent(session, shmEvent, handlers);
         expect(session.frameSource).not.toHaveProperty('colorSpace');
     });

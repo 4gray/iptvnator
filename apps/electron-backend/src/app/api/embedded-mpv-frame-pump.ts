@@ -148,6 +148,21 @@ async function waitForFrameSource(
     return null;
 }
 
+/**
+ * Tag the canvas with the space the helper rendered into: wide-gamut values
+ * in an sRGB canvas look desaturated, and the reverse oversaturated. Assigned
+ * only on a change, because it reallocates the drawing buffer.
+ */
+function tagColorSpace(
+    gl: WebGL2RenderingContext,
+    colorSpace: EmbeddedMpvFrameSource['colorSpace']
+): void {
+    const wanted = colorSpace ?? 'srgb';
+    if (gl.drawingBufferColorSpace !== wanted) {
+        gl.drawingBufferColorSpace = wanted;
+    }
+}
+
 function createGl(
     canvas: HTMLCanvasElement,
     colorSpace: EmbeddedMpvFrameSource['colorSpace']
@@ -158,9 +173,7 @@ function createGl(
         preserveDrawingBuffer: false,
     });
     if (!gl) return null;
-    // The helper rendered into this space; an untagged (sRGB) canvas would
-    // show its values desaturated.
-    if (colorSpace) gl.drawingBufferColorSpace = colorSpace;
+    tagColorSpace(gl, colorSpace);
 
     const program = gl.createProgram();
     for (const [type, source] of [
@@ -197,6 +210,7 @@ function applySource(
 ): boolean {
     try {
         const info = state.reader.open(source.shmName);
+        tagColorSpace(state.gl, source.colorSpace);
         state.width = info.width;
         state.height = info.height;
         state.frame = new Uint8Array(info.frameBytes);

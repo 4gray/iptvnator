@@ -17,6 +17,8 @@ export interface FrameCopyHelperSpawnRequest {
     helperLaunchFileSystem?: LinuxFrameCopyHelperLaunchFileSystem;
     helperPath: string;
     initialVolume?: number;
+    /** The session's libmpv options; only read to respect a user override. */
+    mpvOptions?: readonly string[];
     /** The session's setting (`!Settings.embeddedMpvScreenResolution`). */
     renderAtVideoSize?: boolean;
     resolveRuntimeMode: () => EmbeddedMpvFrameCopyRuntimeMode | null;
@@ -63,6 +65,23 @@ export function frameCopyHwdecArgs(
         : [];
 }
 
+/**
+ * macOS: let the helper render sources wider than BT.709 (Display P3,
+ * BT.2020, HDR) into Display P3; it announces each switch with a
+ * `color-space` event so the pump can tag the canvas to match. BT.709
+ * sources keep the plain sRGB path. A user's own `target-prim` turns this
+ * off, which is also how the previous output is restored.
+ */
+export function frameCopyWideGamutArgs(
+    platform: NodeJS.Platform,
+    mpvOptions: readonly string[] = []
+): string[] {
+    return platform === 'darwin' &&
+        !mpvOptions.some((option) => option.startsWith('target-prim='))
+        ? ['--wide-gamut', 'display-p3']
+        : [];
+}
+
 export function resolveFrameCopyHelperSpawn(
     request: FrameCopyHelperSpawnRequest
 ): FrameCopyHelperSpawnPlan {
@@ -72,6 +91,7 @@ export function resolveFrameCopyHelperSpawn(
         helperLaunchFileSystem,
         helperPath,
         initialVolume,
+        mpvOptions,
         renderAtVideoSize,
         resolveRuntimeMode,
         scale,
@@ -113,6 +133,7 @@ export function resolveFrameCopyHelperSpawn(
             ? ['--deferred-publish']
             : []),
         ...frameCopyHwdecArgs(process.platform, process.env),
+        ...frameCopyWideGamutArgs(process.platform, mpvOptions),
     ];
 
     if (process.platform !== 'linux') {
