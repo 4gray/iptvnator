@@ -1822,6 +1822,30 @@ Retry connection. Periodic backend health checks are not treated as explicit set
 In Settings, moving focus reveals the control inside its own category list
 or settings pane on both axes. It preserves the outer page scroll position
 even on older TVs that ignore the `preventScroll` focus option.
+## Subtitles on Samsung TVs
+
+HTML video on Tizen reports no text tracks for MKV or MP4 files. Where
+`webapis.avplay` exists and the viewer turned on "Samsung player for films and
+episodes" (Settings, Playback), `installAvplay`
+(`libs/tv/data-access/src/avplay-video.ts`, `avplay-session.ts`) plays those
+files through AVPlay behind the app's `<video>`: it overrides the media
+properties and methods on that one element, so `NativePlayer` and the controls
+stay unchanged. Live channels, HLS and other file types use HTML video, and so
+does a file AVPlay cannot open. The resume position is applied before the first
+frame, and AVPlay is suspended while the app is hidden.
+
+The setting is off by default and kept in `localStorage` on the TV
+(`samsungFilePlayer`), not in the synced user data: it describes the device. It
+is shown only where `webapis.avplay` exists. It is an engine change for files,
+checked on one Tizen 5.0 TV so far; make it the default only after more devices
+are confirmed.
+
+The file's subtitles and audio languages appear in the shared "Audio &
+subtitles" dialog (`PlayerTracks`): `nativeTrackOptions` takes the subtitle rows
+from `avplaySubtitleOptions` when AVPlay plays the file, and the audio rows from
+the `audioTracks` the element reports. AVPlay delivers each line as text;
+`SubtitleText` draws it. The chosen subtitle language is kept on the TV and
+turned on again for the next title; subtitles are off until one is chosen.
 
 ## Horizontal navigation
 

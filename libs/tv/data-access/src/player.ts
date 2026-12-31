@@ -1,5 +1,6 @@
 import { NativePlayerTransport } from './native-player-transport';
 import { Media, Playback, Progress } from '@iptvnator/tv/util';
+import { startAvplayAt } from './avplay-video';
 import { tvLog } from './tv-log';
 import { NativeLiveStallWatch } from './native-live-stall';
 import { NativePositionRestore } from './native-position-restore';
@@ -223,6 +224,7 @@ export class NativePlayer extends NativePlayerTransport {
             playback.url,
             item.kind === 'live'
         );
+        if (this.positionRestore.pending) startAvplayAt(this.video, resume);
         if (
             (typeof loaded === 'boolean' ? loaded : await loaded) &&
             intent === this.playIntent &&
