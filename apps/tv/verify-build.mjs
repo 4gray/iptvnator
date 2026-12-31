@@ -77,6 +77,10 @@ const lunaServices = new Set(
 if (readFileSync(service + '/main.js', 'utf8').includes('activityManager'))
     lunaServices.add('com.palm.activitymanager');
 lunaServices.delete(serviceId);
+// LG's ACG table lists no group for the media service that names and switches
+// embedded tracks. Whether webOS TV 26 then refuses it under the declared list
+// is not confirmed on a TV; the app falls back to the element's own tracks.
+lunaServices.delete('com.webos.media');
 for (const name of lunaServices) {
     const group = acgGroups[name];
     assert(group, `Add the ACG group of luna://${name} from LG's ACG table`);
