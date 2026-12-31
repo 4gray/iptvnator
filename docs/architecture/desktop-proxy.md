@@ -23,6 +23,10 @@ A manual proxy resolves hostnames itself (`socks5h`), so DNS pinning applies
 only to direct requests. **System** follows the OS in the renderer and the
 `HTTP_PROXY` / `HTTPS_PROXY` variables in Node. **Off** ignores both.
 
+A reused external player keeps the `http-proxy` it launched with, so changing
+the proxy setting replaces the retained mpv/VLC process on its next launch
+rather than reusing one still bound to the old route.
+
 Not covered yet: the User-Agent probe before an external player starts, the
 update check and the hosted server.
 

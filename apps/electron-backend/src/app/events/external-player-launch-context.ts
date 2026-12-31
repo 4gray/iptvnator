@@ -242,10 +242,7 @@ export function buildFreshMpvArgs(
     } = options;
     return [
         ...(socketPath
-            ? [
-                  `--input-ipc-server=${socketPath}`,
-                  mpvIdleArgument(keepAlive),
-              ]
+            ? [`--input-ipc-server=${socketPath}`, mpvIdleArgument(keepAlive)]
             : []),
         '--ytdl=no',
         ...(proxyUrl ? [`--http-proxy=${proxyUrl}`] : []),

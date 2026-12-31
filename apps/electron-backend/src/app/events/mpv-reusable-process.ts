@@ -1,7 +1,6 @@
 import { ChildProcess } from 'child_process';
 import {
     ExternalPlayerSession,
-    PlayerContentInfo,
     readExternalPlayerErrorCode,
 } from '@iptvnator/shared/interfaces';
 import { createLogger, redactSensitiveData } from '@iptvnator/shared/logging';
@@ -15,7 +14,8 @@ import {
 } from './external-player-runtime';
 import { sendMpvCommand, type MpvIpcCommandOptions } from './mpv-ipc-command';
 import { markMpvOpened, publishMpvMediaOutcome } from './mpv-ipc-playback';
-import { MpvHttpOverrides, type MpvHttpOptions } from './mpv-http-options';
+import { MpvHttpOverrides } from './mpv-http-options';
+import type { MpvReuseOptions } from './mpv-reuse-types';
 
 const logger = createLogger('MPV');
 
@@ -33,33 +33,14 @@ function reuseStartSeconds(startTime: number | undefined): number {
         : 0;
 }
 
-export interface MpvReuseAttemptState {
-    contentMutated: boolean;
-    teardownUnconfirmed: boolean;
-}
-
-interface MpvReuseOptions {
-    session: ExternalPlayerSession;
-    previousProcessSessionId: string | null;
-    url: string;
-    title: string;
-    httpOptions: MpvHttpOptions;
-    contentInfo?: PlayerContentInfo;
-    startTime?: number;
-    state: MpvReuseAttemptState;
-    startPositionPolling: (
-        socketPath: string,
-        contentInfo: PlayerContentInfo,
-        sessionId: string
-    ) => void;
-    stopPositionPolling: (sessionId: string) => void;
-}
-
 /** Owns the one MPV child/socket retained when instance reuse is enabled. */
 export class MpvReusableProcess {
     private process: ChildProcess | null = null;
     private socketPath: string | null = null;
     private httpOverrides: MpvHttpOverrides | null = null;
+    // The player proxy route this process launched with; a reused instance
+    // cannot change its --http-proxy arg, so reuse is refused when it differs.
+    private launchedProxyRoute: string | null = null;
     private readonly mediaObservers = new WeakMap<
         ChildProcess,
         AbortController
@@ -78,6 +59,13 @@ export class MpvReusableProcess {
 
     currentSessionId(): string | null {
         return this.processSessionId;
+    }
+
+    /** A retained process launched with a different player proxy route. */
+    proxyRouteChanged(currentRoute: string | null): boolean {
+        return (
+            this.process !== null && this.launchedProxyRoute !== currentRoute
+        );
     }
 
     /**
@@ -104,12 +92,14 @@ export class MpvReusableProcess {
         process: ChildProcess,
         socketPath: string,
         sessionId: string,
-        httpOverrides: MpvHttpOverrides | null
+        httpOverrides: MpvHttpOverrides | null,
+        proxyRoute: string | null
     ): void {
         this.process = process;
         this.socketPath = socketPath;
         this.httpOverrides = httpOverrides;
         this.processSessionId = sessionId;
+        this.launchedProxyRoute = proxyRoute;
         this.processSessionIds.set(process, sessionId);
     }
 
@@ -119,6 +109,7 @@ export class MpvReusableProcess {
         this.socketPath = null;
         this.httpOverrides = null;
         this.processSessionId = null;
+        this.launchedProxyRoute = null;
         return true;
     }
 

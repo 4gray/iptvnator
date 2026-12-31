@@ -6,7 +6,6 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     MPV_PLAYER_ARGUMENTS,
-    MPV_PLAYER_PATH,
     MPV_REUSE_INSTANCE,
     store,
 } from '../services/store.service';
@@ -14,21 +13,19 @@ import {
     buildExternalPlayerSpawnSpec,
     buildFreshMpvArgs,
     buildPlayerArgsWithCustomArguments,
-    getDefaultMpvPath,
     isRunningInFlatpak,
-    normalizeCustomPlayerPath,
-    parseExternalPlayerArguments,
-    PlayerPathOptions,
     resolveExternalPlayerLaunchContext,
     shouldReuseMpvInstance,
     shouldUseMpvSocketBridge,
 } from './external-player-launch-context';
 import { mpvHttpOptions } from './mpv-http-options';
+import { traceOpenMpvPlayer } from './mpv-open-trace';
+import { getMpvPath } from './mpv-path';
+import { getPlayerProxyUrl } from '../services/proxy-bridge.service';
 import { resolveEffectiveExternalPlaybackRequest } from './external-player-playback-request';
 import {
     buildPlayerStartError,
     externalPlayerSessions,
-    maskUrlForLogs,
     traceExternalPlayer,
 } from './external-player-runtime';
 import { externalPlayerProcessTeardownGate } from './external-player-process';
@@ -38,10 +35,8 @@ import {
     QueuedMpvLaunch,
     settleCancelledQueuedLaunch,
 } from './mpv-launch-queue';
-import {
-    MpvReusableProcess,
-    MpvReuseAttemptState,
-} from './mpv-reusable-process';
+import { MpvReusableProcess } from './mpv-reusable-process';
+import type { MpvReuseAttemptState } from './mpv-reuse-types';
 import {
     completeFreshMpvLaunch,
     freshMpvChildTermination,
@@ -76,13 +71,6 @@ export interface OpenExternalPlayerRequest {
 }
 
 const reusableMpvProcess = new MpvReusableProcess();
-function getMpvPath(options: PlayerPathOptions = {}): string {
-    return (
-        normalizeCustomPlayerPath(store.get(MPV_PLAYER_PATH)) ??
-        getDefaultMpvPath(options)
-    );
-}
-
 export function setMpvReuseInstance(reuseInstance: boolean): void {
     traceExternalPlayer('set mpv reuse instance', { reuseInstance });
     store.set(MPV_REUSE_INSTANCE, reuseInstance);
@@ -187,6 +175,19 @@ async function launchMpvPlayer(
             requestedReuseInstance,
             isFlatpak
         );
+        // A retained process cannot change its --http-proxy arg. When the player
+        // proxy route changed since it launched, replace it so the fresh process
+        // uses the new route instead of reusing a stale one.
+        if (
+            reuseInstance &&
+            reusableMpvProcess.proxyRouteChanged(getPlayerProxyUrl())
+        ) {
+            reusableMpvProcess.stopStored(
+                'replace reused mpv process after proxy route change',
+                stopPositionPolling,
+                true
+            );
+        }
         const useSocketBridge = shouldUseMpvSocketBridge(isFlatpak);
         const playback = resolveEffectiveExternalPlaybackRequest({
             url,
@@ -198,20 +199,15 @@ async function launchMpvPlayer(
 
         const httpOptions = mpvHttpOptions(playback);
 
-        traceExternalPlayer('open mpv player', {
-            path: mpvLaunchContext.playerPath,
-            launchMode: mpvLaunchContext.mode,
+        traceOpenMpvPlayer({
+            launchContext: mpvLaunchContext,
             requestedReuseInstance,
             reuseInstance,
-            stream: maskUrlForLogs(url),
-            hasUserAgent: Boolean(playback.effectiveUserAgent),
-            hasReferer: Boolean(playback.effectiveReferer),
-            hasOrigin: Boolean(playback.effectiveOrigin),
-            headerCount: playback.headerFields.length,
-            hasContentInfo: Boolean(contentInfo),
-            startTime: startTime ?? null,
-            customArgumentCount:
-                parseExternalPlayerArguments(customMpvArguments).length,
+            url,
+            playback,
+            contentInfo,
+            startTime,
+            customArguments: customMpvArguments,
         });
 
         if (reuseInstance && !forcePositional) {
@@ -328,7 +324,8 @@ async function launchMpvPlayer(
                     proc,
                     socketPath,
                     session.id,
-                    overrides
+                    overrides,
+                    getPlayerProxyUrl()
                 );
             } else proc.unref();
 

@@ -22,40 +22,16 @@ import {
     sendVlcRcCommands,
     type VlcRcAddress,
 } from './vlc-rc';
-
-export interface VlcReuseAttemptState {
-    contentMutated: boolean;
-    teardownUnconfirmed: boolean;
-    closeRequested: boolean;
-    requestedClose: Promise<void> | null;
-}
-
-interface VlcReuseOptions {
-    session: ExternalPlayerSession;
-    url: string;
-    title: string;
-    effectiveUserAgent?: string;
-    effectiveReferer?: string;
-    effectiveOrigin?: string;
-    mergedHeaders: Record<string, string>;
-    contentInfo?: PlayerContentInfo;
-    startTime?: number;
-    state: VlcReuseAttemptState;
-    startPositionPolling: (
-        port: VlcRcAddress,
-        contentInfo: PlayerContentInfo,
-        sessionId: string,
-        onSnapshot?: (snapshot: ExternalPlaybackSnapshot) => void,
-        onStopped?: () => void
-    ) => void;
-    stopPositionPolling: (sessionId: string) => void;
-}
+import type { VlcReuseOptions } from './vlc-reuse-types';
 
 /** Owns the one VLC child/RC port retained when instance reuse is enabled. */
 export class VlcReusableProcess {
     private process: ChildProcess | null = null;
     private rcPort: VlcRcAddress | null = null;
     private processSessionId: string | null = null;
+    // The player proxy route this process launched with; a reused instance
+    // cannot change its --http-proxy arg, so reuse is refused when it differs.
+    private launchedProxyRoute: string | null = null;
     private readonly processSessionIds = new WeakMap<ChildProcess, string>();
     private readonly recoveringChildren = new WeakSet<ChildProcess>();
     private reuseOrder = 0;
@@ -101,6 +77,13 @@ export class VlcReusableProcess {
         return this.processSessionId;
     }
 
+    /** A retained process launched with a different player proxy route. */
+    proxyRouteChanged(currentRoute: string | null): boolean {
+        return (
+            this.process !== null && this.launchedProxyRoute !== currentRoute
+        );
+    }
+
     sessionIdFor(process: ChildProcess, fallback: string): string {
         return this.processSessionIds.get(process) ?? fallback;
     }
@@ -124,11 +107,13 @@ export class VlcReusableProcess {
     track(
         process: ChildProcess,
         rcPort: VlcRcAddress,
-        sessionId: string
+        sessionId: string,
+        proxyRoute: string | null
     ): void {
         this.process = process;
         this.rcPort = rcPort;
         this.processSessionId = sessionId;
+        this.launchedProxyRoute = proxyRoute;
         this.processSessionIds.set(process, sessionId);
     }
 
@@ -137,6 +122,7 @@ export class VlcReusableProcess {
         this.process = null;
         this.rcPort = null;
         this.processSessionId = null;
+        this.launchedProxyRoute = null;
         return true;
     }
 

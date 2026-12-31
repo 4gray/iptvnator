@@ -50,10 +50,8 @@ export {
     parseVlcRcNumericResponse,
     parseVlcRcPlaybackState,
 } from './vlc-rc';
-import {
-    VlcReusableProcess,
-    VlcReuseAttemptState,
-} from './vlc-reusable-process';
+import { VlcReusableProcess } from './vlc-reusable-process';
+import type { VlcReuseAttemptState } from './vlc-reuse-types';
 import { createLogger } from '@iptvnator/shared/logging';
 
 const logger = createLogger('VLC');
@@ -182,7 +180,9 @@ export function shutdownVlcSession(): void {
  */
 function vlcProxyArgs(): string[] {
     const playerProxyUrl = getPlayerProxyUrl();
-    return playerProxyUrl ? [`--http-proxy=${new URL(playerProxyUrl).host}`] : [];
+    return playerProxyUrl
+        ? [`--http-proxy=${new URL(playerProxyUrl).host}`]
+        : [];
 }
 
 export async function openVlcPlayer({
@@ -205,6 +205,22 @@ export async function openVlcPlayer({
         requestedReuseInstance,
         isFlatpak
     );
+    // A retained process cannot change its --http-proxy arg. When the player
+    // proxy route changed since it launched, replace it so the fresh process
+    // uses the new route instead of reusing a stale one.
+    if (
+        reuseInstance &&
+        reusableVlcProcess.proxyRouteChanged(getPlayerProxyUrl())
+    ) {
+        const staleSessionId = reusableVlcProcess.currentSessionId();
+        reusableVlcProcess.stopStored(
+            'replace reused vlc process after proxy route change',
+            () => {
+                if (staleSessionId) stopVlcPositionPolling(staleSessionId);
+            },
+            true
+        );
+    }
     const stopped = reuseInstance ? reusableVlcProcess.watchStop() : undefined;
     const displacedSessionId = externalPlayerSessions.getActiveSessionId();
     const session = externalPlayerSessions.beginSession({
@@ -517,7 +533,8 @@ export async function openVlcPlayer({
                     reusableVlcProcess.track(
                         proc,
                         isRetry ? 0 : rcPort,
-                        session.id
+                        session.id,
+                        getPlayerProxyUrl()
                     );
                     traceExternalPlayer('tracking vlc process for reuse', {
                         rcPort,
