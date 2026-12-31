@@ -1530,6 +1530,7 @@ export class StalkerLiveStreamLayoutComponent
                 name: channel.o_name || channel.name || '',
                 logo: channel.logo,
                 category: this.categoryTitleOf(channel),
+                playlistId: this.stalkerStore.currentPlaylist()?._id,
             })
         );
     }

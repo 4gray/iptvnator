@@ -1,4 +1,6 @@
+import { signal, type Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ChannelFramesService, SettingsStore } from '@iptvnator/services';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import {
     MAT_DIALOG_DATA,
@@ -52,7 +54,10 @@ describe('ChannelDetailsDialogComponent', () => {
 
     const dialogRef = { close: vi.fn() };
 
-    async function setup(data: Channel | PortalChannelDetails): Promise<void> {
+    async function setup(
+        data: Channel | PortalChannelDetails | object,
+        providers: Provider[] = []
+    ): Promise<void> {
         await TestBed.configureTestingModule({
             imports: [
                 ChannelDetailsDialogComponent,
@@ -62,6 +67,7 @@ describe('ChannelDetailsDialogComponent', () => {
             providers: [
                 { provide: MAT_DIALOG_DATA, useValue: data },
                 { provide: MatDialogRef, useValue: dialogRef },
+                ...providers,
             ],
         }).compileComponents();
 
@@ -243,5 +249,29 @@ describe('ChannelDetailsDialogComponent', () => {
         expect(component.rows.map((row) => row.labelKey)).toEqual([
             'CHANNELS.DETAILS_DIALOG.CHANNEL_ID',
         ]);
+    });
+
+    it('shows the kept frame of the channel while the lab is on', async () => {
+        const frameFor = vi.fn().mockReturnValue({
+            url: 'blob:frame',
+            capturedAt: Date.now(),
+        });
+        await setup({ channel, playlistId: 'pl-1' }, [
+            { provide: ChannelFramesService, useValue: { frameFor } },
+            {
+                provide: SettingsStore,
+                useValue: {
+                    channelFramesLab: signal(true),
+                    epgEnabled: signal(true),
+                },
+            },
+        ]);
+
+        const frame = (fixture.nativeElement as HTMLElement).querySelector(
+            '[data-test-id="channel-details-frame"] img'
+        );
+        expect(frame?.getAttribute('src')).toBe('blob:frame');
+        expect(frameFor).toHaveBeenCalledWith('pl-1', 'News One');
+        expect(component.channel).toBe(channel);
     });
 });

@@ -1,4 +1,11 @@
-import { DOCUMENT, DestroyRef, effect, inject, signal } from '@angular/core';
+import {
+    DOCUMENT,
+    DestroyRef,
+    effect,
+    inject,
+    Injector,
+    signal,
+} from '@angular/core';
 import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
 import { ActivatedRoute } from '@angular/router';
 import {
@@ -7,6 +14,7 @@ import {
 } from '@iptvnator/portal/shared/data-access';
 import { SourceActivityService } from '@iptvnator/services';
 import { personalScopeGeneration } from '@iptvnator/services/profiles/active-scope';
+import { channelFramePeekInjector } from '@iptvnator/ui/components';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { firstValueFrom } from 'rxjs';
 import type {
@@ -28,6 +36,8 @@ export class SecondStreamPickerRequest {
     private readonly route = inject(ActivatedRoute, { optional: true });
     private readonly catalog = inject(SecondStreamCatalogService);
     private readonly activity = inject(SourceActivityService);
+    /** Live rows in the picker show a channel's kept frame on hover. */
+    private readonly peekInjector = channelFramePeekInjector(inject(Injector));
     private ref?: MatDialogRef<
         SecondStreamPickerComponent,
         SecondStreamSelection
@@ -81,6 +91,7 @@ export class SecondStreamPickerRequest {
                 autoFocus: 'input[type="search"]',
                 restoreFocus: false,
                 backdropClass: 'second-stream-picker-backdrop',
+                injector: this.peekInjector,
                 data: {
                     ...data,
                     initialPlaylist:

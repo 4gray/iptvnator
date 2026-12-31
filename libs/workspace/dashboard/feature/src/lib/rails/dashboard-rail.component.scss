@@ -324,11 +324,7 @@
     line-height: 1;
     padding: var(--app-space-0-5) var(--app-space-1-5);
     border-radius: 4px;
-    background: color-mix(
-        in srgb,
-        var(--app-selection-color) 14%,
-        transparent
-    );
+    background: color-mix(in srgb, var(--app-selection-color) 14%, transparent);
     color: var(--app-selection-text-color);
     letter-spacing: 0.02em;
     white-space: nowrap;
