@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { TvDialog } from '@iptvnator/tv/ui';
+import { restoreFocus, TvDialog } from '@iptvnator/tv/ui';
 import { PlayerButton } from './player-bar';
+import { SubtitleStylePanel } from './subtitle-style-panel';
 import {
+    mediaTrackOptions,
     nativeTrackLists,
     nativeTrackOptions,
     type NativePlayer,
@@ -18,7 +20,7 @@ export function PlayerTracks({
     reveal: () => void;
 }) {
     const video = player?.video;
-    const [open, setOpen] = useState(false),
+    const [open, setOpen] = useState<boolean | 'style'>(false),
         [revision, refresh] = useState(0),
         [failed, setFailed] = useState(false);
     const latest = useRef({ video, itemId });
@@ -60,10 +62,14 @@ export function PlayerTracks({
         !!source &&
         video?.currentSrc === source &&
         video.readyState >= 1;
+    // LG lists the tracks inside a file through its own media service.
+    const fromTv =
+        player && itemId ? mediaTrackOptions(player.tracks) : undefined;
     const options =
-        video && itemId && owns()
+        fromTv ??
+        (video && itemId && owns()
             ? nativeTrackOptions(video, owns)
-            : { audio: [], subtitles: [] };
+            : { audio: [], subtitles: [] });
     // Changes may arrive asynchronously after metadata; the revision rerenders these options.
     void revision;
     if (!options.audio.length && !options.subtitles.length) return null;
@@ -97,13 +103,7 @@ export function PlayerTracks({
         <>
             <PlayerButton
                 icon="audio"
-                label={
-                    options.audio.length && options.subtitles.length
-                        ? 'Audio & subtitles'
-                        : options.audio.length
-                          ? 'Audio'
-                          : 'Subtitles'
-                }
+                label={tracksLabel(options)}
                 data-focus="player-tracks"
                 onFocus={reveal}
                 onClick={() => {
@@ -112,7 +112,16 @@ export function PlayerTracks({
                     reveal();
                 }}
             />
-            {open ? (
+            {open === 'style' && player ? (
+                <SubtitleStylePanel
+                    tracks={player.tracks}
+                    close={() => {
+                        close();
+                        // The row that opened it left with the track dialog.
+                        restoreFocus('player-tracks');
+                    }}
+                />
+            ) : open ? (
                 <TvDialog
                     title="Audio & subtitles"
                     close={close}
@@ -122,11 +131,32 @@ export function PlayerTracks({
                         {list('Audio', options.audio)}
                         {list('Subtitles', options.subtitles)}
                     </div>
-                    {failed ? (
+                    {fromTv?.subtitles.length ? (
+                        <StyleRow open={() => setOpen('style')} />
+                    ) : null}
+                    {failed || player?.tracks.refused ? (
                         <p role="alert">Track unavailable. Choose another.</p>
                     ) : null}
                 </TvDialog>
             ) : null}
         </>
+    );
+}
+
+type Options = { audio: TrackOption[]; subtitles: TrackOption[] };
+const tracksLabel = ({ audio, subtitles }: Options) =>
+    audio.length && subtitles.length
+        ? 'Audio & subtitles'
+        : audio.length
+          ? 'Audio'
+          : 'Subtitles';
+/** Only LG draws subtitles in a style the app can set. */
+function StyleRow({ open }: { open: () => void }) {
+    return (
+        <div class="tv-picker-options">
+            <button data-focus="player-subtitle-style" onClick={open}>
+                <span>Subtitle style and timing</span>
+            </button>
+        </div>
     );
 }
