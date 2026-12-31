@@ -22,12 +22,16 @@ jest.mock('../services/proxy-bridge.service', () => ({
     getPlayerProxyUrl: jest.fn(),
 }));
 
+import { spawn, type ChildProcess } from 'child_process';
 import { EventEmitter } from 'events';
-import { type ChildProcess } from 'child_process';
+import { createConnection, createServer } from 'net';
 import { getPlayerProxyUrl } from '../services/proxy-bridge.service';
-import { externalPlayerProcessTeardownGate } from './external-player-process';
-import { VlcReusableProcess } from './vlc-reusable-process';
-import { MpvReusableProcess } from './mpv-reusable-process';
+import { store } from '../services/store.service';
+import { openMpvPlayer, shutdownMpvSession } from './mpv-session.service';
+import { openVlcPlayer, shutdownVlcSession } from './vlc-session.service';
+
+const spawnMock = spawn as unknown as jest.Mock;
+const route = getPlayerProxyUrl as jest.Mock;
 
 function createMockChildProcess(): ChildProcess {
     return Object.assign(new EventEmitter(), {
@@ -41,63 +45,77 @@ function createMockChildProcess(): ChildProcess {
     }) as unknown as ChildProcess;
 }
 
-// A reused player keeps the proxy it launched with, so the session service must
-// replace it when the active player proxy route changes.
+/** Let the launch run until it waits for the player. */
+async function settle(): Promise<void> {
+    for (let turn = 0; turn < 10; turn += 1) {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+}
+
+// A retained player keeps the proxy it launched with. A new route must replace
+// it, and the replacement may start only after the old process has exited.
 describe.each([
-    {
-        player: 'VLC',
-        create: () => {
-            const reusable = new VlcReusableProcess();
-            return {
-                reusable,
-                track: (proc: ChildProcess) =>
-                    reusable.track(proc, 43210, 'session-1'),
-            };
-        },
-    },
-    {
-        player: 'MPV',
-        create: () => {
-            const reusable = new MpvReusableProcess();
-            return {
-                reusable,
-                track: (proc: ChildProcess) =>
-                    reusable.track(proc, '/tmp/mpv.sock', 'session-1', null),
-            };
-        },
-    },
-])('$player proxy route of a retained process', ({ create }) => {
-    const route = getPlayerProxyUrl as jest.Mock;
-    const stopPolling = jest.fn();
-
+    { player: 'MPV', open: openMpvPlayer, shutdown: shutdownMpvSession },
+    { player: 'VLC', open: openVlcPlayer, shutdown: shutdownVlcSession },
+])('$player retained across a proxy change', ({ open, shutdown }) => {
     beforeEach(() => {
-        stopPolling.mockClear();
+        jest.clearAllMocks();
+        jest.spyOn(console, 'error').mockImplementation();
         route.mockReturnValue('http://127.0.0.1:43210');
-        jest.spyOn(
-            externalPlayerProcessTeardownGate,
-            'terminate'
-        ).mockResolvedValue(undefined);
-        jest.spyOn(
-            externalPlayerProcessTeardownGate,
-            'terminateInBackground'
-        ).mockReturnValue(undefined);
+        (store.get as jest.Mock).mockImplementation(
+            (key: string, fallback?: unknown) =>
+                key.endsWith('REUSE_INSTANCE')
+                    ? true
+                    : key.endsWith('PATH')
+                      ? '/usr/bin/player'
+                      : fallback
+        );
+        (createServer as unknown as jest.Mock).mockImplementation(() => ({
+            unref: jest.fn(),
+            on: jest.fn(),
+            listen: (_port: number, _host: string, cb: () => void) => cb(),
+            address: () => ({ port: 43210 }),
+            close: (cb?: () => void) => cb?.(),
+        }));
+        (createConnection as unknown as jest.Mock).mockImplementation(() => {
+            const socket = Object.assign(new EventEmitter(), {
+                write: jest.fn(),
+                end: jest.fn(),
+                destroy: jest.fn(),
+            });
+            setImmediate(() => socket.emit('error', new Error('no socket')));
+            return socket;
+        });
     });
-    afterEach(() => jest.restoreAllMocks());
-
-    it('keeps the process while the route is the same', () => {
-        const { reusable, track } = create();
-        track(createMockChildProcess());
-        reusable.stopIfProxyRouteChanged(stopPolling);
-        expect(reusable.currentSessionId()).toBe('session-1');
-        expect(stopPolling).not.toHaveBeenCalled();
+    afterEach(() => {
+        shutdown();
+        jest.restoreAllMocks();
     });
 
-    it('stops the process once the route changed', () => {
-        const { reusable, track } = create();
-        track(createMockChildProcess());
+    it('opens the next stream in a new process once the old one is gone', async () => {
+        const retained = createMockChildProcess();
+        spawnMock.mockReturnValueOnce(retained);
+        const first = open({ title: 'First', url: 'https://example.com/1.ts' });
+        await settle();
+        retained.emit('spawn');
+        await first;
+
         route.mockReturnValue(null);
-        reusable.stopIfProxyRouteChanged(stopPolling);
-        expect(reusable.currentSessionId()).toBeNull();
-        expect(stopPolling).toHaveBeenCalledWith('session-1');
+        const fresh = createMockChildProcess();
+        spawnMock.mockReturnValueOnce(fresh);
+        const second = open({
+            title: 'Second',
+            url: 'https://example.com/2.ts',
+        });
+        await settle();
+        expect(retained.kill).toHaveBeenCalledTimes(1);
+        expect(spawnMock).toHaveBeenCalledTimes(1);
+
+        Object.defineProperty(retained, 'exitCode', { value: 0 });
+        retained.emit('exit', 0);
+        await settle();
+        expect(spawnMock).toHaveBeenCalledTimes(2);
+        fresh.emit('spawn');
+        await expect(second).resolves.toMatchObject({ title: 'Second' });
     });
 });

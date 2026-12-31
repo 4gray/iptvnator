@@ -45,6 +45,16 @@ export class VlcReusableProcess {
         return typeof this.rcPort === 'string';
     }
 
+    /**
+     * The control port, unless the proxy route changed: VLC keeps the proxy it
+     * launched with, so a new route needs a new process.
+     */
+    private get reusableRcPort(): VlcRcAddress | null {
+        return this.launchedProxyRoute === getPlayerProxyUrl()
+            ? this.rcPort
+            : null;
+    }
+
     watchStop(): () => boolean {
         const generation = this.stopGeneration;
         return () => generation !== this.stopGeneration;
@@ -53,7 +63,7 @@ export class VlcReusableProcess {
     replacementCloser(
         privateControl: boolean
     ): (() => Promise<void>) | undefined {
-        const { process, processSessionId, rcPort } = this;
+        const { process, processSessionId, reusableRcPort: rcPort } = this;
         const compatible =
             rcPort && (!privateControl || this.hasPrivateControl());
         if (!process || !processSessionId || compatible) return undefined;
@@ -74,25 +84,6 @@ export class VlcReusableProcess {
 
     currentSessionId(): string | null {
         return this.processSessionId;
-    }
-
-    /**
-     * A retained process cannot change the proxy it launched with. Stop it when
-     * the player proxy route changed since, so a fresh one takes its place.
-     */
-    stopIfProxyRouteChanged(
-        stopPositionPolling: (sessionId: string) => void
-    ): void {
-        if (!this.process || this.launchedProxyRoute === getPlayerProxyUrl())
-            return;
-        const sessionId = this.processSessionId;
-        this.stopStored(
-            'replace reused vlc process after proxy route change',
-            () => {
-                if (sessionId) stopPositionPolling(sessionId);
-            },
-            true
-        );
     }
 
     sessionIdFor(process: ChildProcess, fallback: string): string {
@@ -159,7 +150,7 @@ export class VlcReusableProcess {
     async tryReuse(
         options: VlcReuseOptions
     ): Promise<ExternalPlayerSession | null> {
-        const { process: reusedProcess, rcPort: reusedRcPort } = this;
+        const { process: reusedProcess, reusableRcPort: reusedRcPort } = this;
         if (!reusedProcess || reusedProcess.killed || !reusedRcPort)
             return null;
 

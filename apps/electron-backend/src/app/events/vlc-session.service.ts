@@ -192,7 +192,6 @@ export async function openVlcPlayer({
         requestedReuseInstance,
         isFlatpak
     );
-    reusableVlcProcess.stopIfProxyRouteChanged(stopVlcPositionPolling);
     const stopped = reuseInstance ? reusableVlcProcess.watchStop() : undefined;
     const displacedSessionId = externalPlayerSessions.getActiveSessionId();
     const session = externalPlayerSessions.beginSession({

@@ -16,7 +16,7 @@ import {
 import { sendMpvCommand, type MpvIpcCommandOptions } from './mpv-ipc-command';
 import { markMpvOpened, publishMpvMediaOutcome } from './mpv-ipc-playback';
 import { MpvHttpOverrides } from './mpv-http-options';
-import type { MpvReuseOptions } from './mpv-reuse-types';
+import type { MpvReuseAttemptState, MpvReuseOptions } from './mpv-reuse-types';
 
 const logger = createLogger('MPV');
 
@@ -58,22 +58,6 @@ export class MpvReusableProcess {
 
     currentSessionId(): string | null {
         return this.processSessionId;
-    }
-
-    /**
-     * A retained process cannot change the proxy it launched with. Stop it when
-     * the player proxy route changed since, so a fresh one takes its place.
-     */
-    stopIfProxyRouteChanged(
-        stopPositionPolling: (sessionId: string) => void
-    ): void {
-        if (!this.process || this.launchedProxyRoute === getPlayerProxyUrl())
-            return;
-        this.stopStored(
-            'replace reused mpv process after proxy route change',
-            stopPositionPolling,
-            true
-        );
     }
 
     /**
@@ -143,7 +127,36 @@ export class MpvReusableProcess {
         if (sessionId) stopPositionPolling(sessionId);
     }
 
-    async tryReuse(
+    /**
+     * Load the stream in the retained process, or resolve to `null` when a
+     * fresh one is needed. mpv keeps the proxy it launched with, so after a
+     * route change the retained process is replaced instead.
+     */
+    reuseOrRetire(
+        options: MpvReuseOptions
+    ): Promise<ExternalPlayerSession | null> {
+        return this.process && this.launchedProxyRoute !== getPlayerProxyUrl()
+            ? this.retire(this.process, options.state)
+            : this.tryReuse(options);
+    }
+
+    /** Resolves once the process has exited; only then may another start. */
+    private async retire(
+        process: ChildProcess,
+        state: MpvReuseAttemptState
+    ): Promise<null> {
+        traceExternalPlayer('replace mpv after proxy route change');
+        externalPlayerSessions.requestClose(this.storedOwnerSessionId());
+        try {
+            await externalPlayerProcessTeardownGate.terminate(process);
+        } catch (error) {
+            state.teardownUnconfirmed = true;
+            throw error;
+        }
+        return null;
+    }
+
+    private async tryReuse(
         options: MpvReuseOptions
     ): Promise<ExternalPlayerSession | null> {
         const reusedProcess = this.process;

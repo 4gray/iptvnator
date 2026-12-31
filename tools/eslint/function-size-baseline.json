@@ -104,7 +104,7 @@
             "Async function 'launchMpvPlayer'": [43]
         },
         "max-lines-per-function": {
-            "Async function 'launchMpvPlayer'": [274]
+            "Async function 'launchMpvPlayer'": [273]
         }
     },
     "apps/electron-backend/src/app/events/source-server-transport.ts": {
@@ -164,7 +164,7 @@
         },
         "max-lines-per-function": {
             "Arrow function": [350, 330],
-            "Async function 'openVlcPlayer'": [570]
+            "Async function 'openVlcPlayer'": [569]
         }
     },
     "apps/electron-backend/src/app/events/xtream.events.ts": {

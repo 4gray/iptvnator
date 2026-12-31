@@ -174,7 +174,6 @@ async function launchMpvPlayer(
             requestedReuseInstance,
             isFlatpak
         );
-        reusableMpvProcess.stopIfProxyRouteChanged(stopPositionPolling);
         const useSocketBridge = shouldUseMpvSocketBridge(isFlatpak);
         const playback = resolveEffectiveExternalPlaybackRequest({
             url,
@@ -198,7 +197,7 @@ async function launchMpvPlayer(
         });
 
         if (reuseInstance && !forcePositional) {
-            const reused = await reusableMpvProcess.tryReuse({
+            const reused = await reusableMpvProcess.reuseOrRetire({
                 session,
                 previousProcessSessionId,
                 url,
