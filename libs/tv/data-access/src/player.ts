@@ -1,6 +1,6 @@
 import { NativePlayerTransport } from './native-player-transport';
 import { Media, Playback, Progress } from '@iptvnator/tv/util';
-import { startAvplayAt } from './avplay-video';
+import { avplayForLive, startAvplayAt } from './avplay-video';
 import { MediaTracks } from './media-tracks';
 import { tvLog } from './tv-log';
 import { NativeLiveStallWatch } from './native-live-stall';
@@ -225,6 +225,7 @@ export class NativePlayer extends NativePlayerTransport {
         this.confirmed = false;
         const intent = this.playIntent;
         this.activePlayIntent = intent;
+        avplayForLive(this.video, item.kind === 'live');
         const loaded = this.sourceSession.load(
             playback.url,
             item.kind === 'live'

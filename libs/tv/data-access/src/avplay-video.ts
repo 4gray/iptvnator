@@ -21,6 +21,15 @@ const playsFile = (url: string) => {
     }
 };
 const sessions = new WeakMap<HTMLVideoElement, AvplaySession>();
+const liveNext = new WeakSet<HTMLVideoElement>();
+/**
+ * Call before setting the source. A live channel may end in .mp4 too, and
+ * live playback stays with HTML video.
+ */
+export function avplayForLive(video: HTMLVideoElement, live: boolean) {
+    if (live) liveNext.add(video);
+    else liveNext.delete(video);
+}
 /** Call between setting the source and playing. */
 export function startAvplayAt(video: HTMLVideoElement, seconds: number) {
     const session = sessions.get(video);
@@ -104,7 +113,11 @@ export function installAvplay(
             get: () => session?.url ?? native('src'),
             set: (url: string) => {
                 release();
-                if (playsFile(url) && samsungFilePlayer.enabled())
+                if (
+                    playsFile(url) &&
+                    !liveNext.has(video) &&
+                    samsungFilePlayer.enabled()
+                )
                     openSession(url);
                 else setNative('src', url);
             },

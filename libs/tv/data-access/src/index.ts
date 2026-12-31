@@ -13,7 +13,11 @@ export * from './storage';
 export * from './player';
 export { fileSubtitles, subtitleEvent } from './avplay-session';
 export { restoreSubtitleLanguage } from './avplay-subtitle-options';
-export { installAvplay, samsungFilePlayer } from './avplay-video';
+export {
+    avplayForLive,
+    installAvplay,
+    samsungFilePlayer,
+} from './avplay-video';
 export { ProviderTransport };
 export {
     CATALOG_REFRESH_MS,
