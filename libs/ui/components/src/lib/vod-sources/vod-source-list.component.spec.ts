@@ -112,6 +112,18 @@ describe('VodSourceListComponent', () => {
         ]);
     });
 
+    it('offers no second check to a source that states no facts', () => {
+        const probe = { status: 'ok' as const };
+        render([
+            copy('Harbor', { probe }),
+            copy('Box', { portalType: 'stalker', probe }),
+        ]);
+
+        expect(
+            rows().map((row) => /Check|CHECK/.test(text(row) ?? ''))
+        ).toEqual([true, false]);
+    });
+
     it('puts the copy in use first and a playlist’s copies together', () => {
         const pinned = copy('Birch', { quality: parsed('1080p') });
         render(

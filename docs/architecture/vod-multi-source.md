@@ -12,18 +12,44 @@ current source is dead, serves an unsupported codec, or buffers badly.
 
 |               |                                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------------- |
-| Source types  | **Xtream ↔ Xtream only**                                                                          |
+| Source types  | From an Xtream movie page to **Xtream** copies and to **Stalker** ones in a finished local copy   |
 | Content       | Movies only: series are not offered other sources                                                 |
 | Environment   | **Electron only**: the PWA renders no list, no line and no chip                                   |
 | Auto-failover | Opt-in, **off by default** (`Settings.vodAutoFailover`); offered only on the built-in web players |
 | Pin scope     | Per movie (a global portal priority is out of scope)                                              |
 | Stream probe  | HEAD → reachable + latency, sent with the playlist's own playback headers. **No codec probing**   |
 
-Stalker never reaches the `content` table (it would need a live authenticated
-`get_ordered_list&search=` per portal), and M3U playlists are stored as a JSON
-blob whose search path forces `content_type: 'live'`. Both are additive later
-without changing the contracts — `VodSourceCandidate.portalType` already carries
-`'xtream' | 'stalker' | 'm3u'` and discovery sits behind a service interface.
+M3U playlists take no part: they are stored as a JSON blob whose search path
+forces `content_type: 'live'`. The Stalker movie page has no list of its own yet.
+
+### Stalker copies
+
+Stalker never reaches the `content` table. A portal takes part through the local
+copy of its catalog (the `stalkerCatalog` lab, see
+[Stalker contracts](./stalker-portal.md)), and only a **finished** one: a portal
+without it is not asked, because that would take a live authenticated search per
+portal on every movie page.
+
+- **Search.** With the lab on, discovery passes `stalker: true` to
+  `DB_FIND_TITLE_SOURCES` and `stalker-title-sources.operations.ts` answers after
+  the Xtream rows. Both go through one confirmation (`title-source-match.util.ts`).
+  A Stalker row is compared under its title and then its original one, and the
+  year the portal states in a field of its own counts beside a year in the title.
+  A year tagged on one name is held against the other name too, so the 1984 film
+  cannot pass by an untagged original title. Accents on either side do not matter.
+  Shows listed among the movies are left out.
+- **Hidden and locked.** The worker skips hidden categories. The parental lock is
+  applied by `VodSourceDiscoveryService`, which also withholds a copy without a
+  category while its portal has any locked.
+- **Identity.** `${playlistId}:stalker:${id}` with the portal's numeric id, the key
+  its own page uses for the playback position. A pin and a position are stored by
+  number, so a movie with another kind of id is not offered. A pin to a copy that
+  is not found again (lab off, copy removed) is ignored, as for any other source.
+- **Stream.** `VodSourceCandidate.stalker` carries the listed row, and
+  `StalkerVodSourceService` turns it into a link through
+  `StalkerSecondStreamService` (`create_link`) on Watch or Check, never before.
+- **Facts.** A portal states none about a file, so a Stalker copy keeps its guesses
+  from the title and offers no second check once it has a verdict.
 
 A probe answer is cached per _request_, not per URL: two playlists can share a
 stream URL and require different headers, and one of them answering 403 says
@@ -95,9 +121,11 @@ Facts arrive when the source is resolved.
 VOD details page (Xtream)
   └── VodMultiSourceHostService          component-provided, one per open movie
         ├── VodMultiSourceController     session state + failover ranking
-        ├── VodSourceDiscoveryService ──► DB_FIND_TITLE_SOURCES (trigram FTS)
+        ├── VodSourceDiscoveryService ──► DB_FIND_TITLE_SOURCES (trigram FTS,
+        │                                  Stalker local copies)
         ├── VodSourceResolverService  ──► foreign playlist creds → get_vod_info
         │                                  → constructVodUrl
+        │                                  or StalkerVodSourceService → create_link
         ├── VodSourcePinService       ──► DB_GET/SET/CLEAR_VOD_SOURCE_PIN
         └── StreamProbeService        ──► STREAM_PROBE_URL (main process)
 ```
@@ -115,7 +143,7 @@ and so its ranking logic is testable without TestBed.
 | -------------------------- | ---------------------------------------------------------------------- |
 | DTOs, match key            | `libs/shared/interfaces/src/lib/vod-source*.ts`                        |
 | Pin table                  | `libs/shared/database/src/lib/vod-source-pins.schema.ts`               |
-| Discovery SQL              | `apps/electron-backend/.../operations/title-sources.operations.ts`     |
+| Discovery SQL              | `apps/electron-backend/.../operations/*title-sources.operations.ts`    |
 | Pin CRUD                   | `apps/electron-backend/.../operations/vod-source-pin.operations.ts`    |
 | Probe handler              | `apps/electron-backend/src/app/events/stream-probe.ts`                 |
 | Discovery / resolve / rank | `libs/portal/shared/data-access/src/lib/multi-source/`                 |
@@ -399,11 +427,15 @@ playable: the state is a hint, and the person may know better.
 ### Checks: bounded, remembered
 
 "Check all" (and the Available filter's implicit one) fires one task per
-unchecked source, and each task costs a live `get_vod_info` against a foreign
-portal plus a HEAD at the stream. The host therefore runs at most **4**
+unchecked source, and each task costs a live `get_vod_info` (or a Stalker
+`create_link`) against a foreign portal plus a HEAD at the stream. The host therefore runs at most **4**
 checks concurrently (`createCheckQueue` in the vod-details folder); a row
 flips to "checking" the moment it is asked for — which is also what dedupes a
 second click while it waits for a slot.
+
+The HEAD carries the headers playback would send (`probePlayback`, shared with the
+Library's check), except a portal's cookie or token. A 401 or 403 to a stream that
+needs those is therefore `unknown`, not `fail`.
 
 Settled verdicts (`ok`/`fail`, never `unknown`) are remembered for 10 minutes
 in the root-provided `VodSourceProbeCacheService`, keyed by source id — i.e.

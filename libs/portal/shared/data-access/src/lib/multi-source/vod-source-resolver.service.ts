@@ -12,6 +12,7 @@ import type {
     VodSourceCandidate,
 } from '@iptvnator/shared/interfaces';
 import { createLogger, readStreamInfo } from '@iptvnator/portal/shared/util';
+import { StalkerVodSourceService } from './stalker-vod-source.service';
 import {
     applyApiMetadata,
     type ProviderVodMetadata,
@@ -26,8 +27,11 @@ import {
  * FOREIGN playlist's credentials — which is exactly why resolution is lazy and
  * never fanned out on page load.
  *
- * That same call is also the first moment real facts about a source exist, so
- * resolution doubles as the metadata upgrade from `parsed` to `api`.
+ * A Stalker copy costs a `create_link` instead, which states no facts; see
+ * `StalkerVodSourceService`.
+ *
+ * That same Xtream call is also the first moment real facts about a source
+ * exist, so resolution doubles as the metadata upgrade from `parsed` to `api`.
  */
 
 export interface ResolvedVodSource {
@@ -89,9 +93,7 @@ export class VodSourceResolverService {
     ): Promise<ResolvedVodSource | null> {
         if (options.isCurrent?.() === false) return null;
         if (candidate.portalType !== 'xtream') {
-            // v1 discovers Xtream only; the guard keeps a future Stalker
-            // candidate from silently resolving to a broken Xtream URL.
-            return null;
+            return this.resolveStalker(candidate, options);
         }
 
         const deps = this.getXtreamDeps();
@@ -181,6 +183,27 @@ export class VodSourceResolverService {
             },
             candidate: applyApiMetadata(candidate, details.metadata),
         };
+    }
+
+    /**
+     * Lazily, as the Xtream chain: most movie pages never need it. Null for a
+     * copy without a Stalker row, which nothing here can play.
+     */
+    private async resolveStalker(
+        candidate: VodSourceCandidate,
+        options: { startTime?: number; isCurrent?: () => boolean }
+    ): Promise<ResolvedVodSource | null> {
+        try {
+            const playback = await this.injector
+                .get(StalkerVodSourceService)
+                .resolve(candidate, options);
+            return playback && options.isCurrent?.() !== false
+                ? { playback, candidate }
+                : null;
+        } catch (error) {
+            this.logger.warn('Resolving a Stalker copy failed:', error);
+            return null;
+        }
     }
 
     private async loadPlaylist(
