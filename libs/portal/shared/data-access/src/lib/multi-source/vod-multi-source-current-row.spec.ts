@@ -127,4 +127,22 @@ describe('currentSourceRow', () => {
         expect(row.audioLanguage).toBeUndefined();
         expect(audioDiffersFactually(row, alternative('en'))).toBe(false);
     });
+
+    it('keeps the portal row of a Stalker movie, which its stream needs', () => {
+        const stalker = { providerId: '42', categoryId: null, item: {} };
+        expect(
+            currentSourceRow({
+                playlistId: 'portal-1',
+                playlistName: 'Living room',
+                contentId: 42,
+                title: 'Dune',
+                stalker,
+            } as never)
+        ).toMatchObject({
+            id: 'portal-1:stalker:42',
+            portalType: 'stalker',
+            stalker,
+            year: null,
+        });
+    });
 });

@@ -379,4 +379,65 @@ describe('StalkerVodSources', () => {
         expect(pending.settle).toHaveBeenCalled();
         log.mockRestore();
     });
+
+    it('blocks other starts while the page copy is being launched', () => {
+        const { playbackStartBlocked } = multiSource.bind.mock.calls[0][0];
+        expect(playbackStartBlocked()).toBe(false);
+        activeSession.set(session(OWN, 'launching'));
+        expect(playbackStartBlocked()).toBe(true);
+    });
+
+    it('starts nothing and finds nothing before a page is bound', async () => {
+        const unbound = TestBed.runInInjectionContext(
+            () => new StalkerVodSources()
+        );
+        expect(unbound.track(row('other', 7, 900))).toBe(true);
+        await expect(unbound['startCopy'](OTHER, () => true)).resolves.toBe(
+            false
+        );
+        expect(host.mount).not.toHaveBeenCalled();
+    });
+
+    it('leaves the player alone when the running one cannot be closed', async () => {
+        const log = jest.spyOn(console, 'warn').mockImplementation();
+        activeSession.set(session(OWN, 'playing'));
+        external.closeSession.mockRejectedValueOnce(new Error('busy'));
+        await expect(start(OTHER, () => true)).resolves.toBe(false);
+        expect(host.mount).not.toHaveBeenCalled();
+        log.mockRestore();
+    });
+
+    it('stays silent when a start that was replaced fails', async () => {
+        player.openExternalPlayback.mockImplementationOnce(async () => {
+            current = false;
+            throw new Error('no player');
+        });
+        await expect(start(OTHER, () => true, 'mpv')).resolves.toBe(false);
+        expect(notifications.error).not.toHaveBeenCalled();
+    });
+
+    it('has nothing to reset without a pinned copy', async () => {
+        await service.resetPinned();
+        expect(positions.clearPlaybackPositionOrThrow).not.toHaveBeenCalled();
+        expect(host.beginStart).not.toHaveBeenCalled();
+    });
+
+    it('does not report a reset once another copy is pinned', async () => {
+        sources.set([source('other', 7, { isPinned: true })]);
+        positions.clearPlaybackPositionOrThrow.mockImplementationOnce(
+            async () => sources.set([source('third', 8, { isPinned: true })])
+        );
+        await service.resetPinned();
+        expect(notifications.success).not.toHaveBeenCalled();
+    });
+
+    it('only seeds the resume point while the page player runs', () => {
+        inlinePlayback.set(OWN);
+        TestBed.tick();
+        multiSource.reportPosition.mockClear();
+        position.set(row('portal-1', 42, 500));
+        TestBed.tick();
+        expect(multiSource.seedResumePosition).toHaveBeenLastCalledWith(500);
+        expect(multiSource.reportPosition).not.toHaveBeenCalled();
+    });
 });

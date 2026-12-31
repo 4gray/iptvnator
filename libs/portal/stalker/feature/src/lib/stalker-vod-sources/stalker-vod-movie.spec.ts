@@ -87,6 +87,33 @@ describe('stalkerVodMovie', () => {
         expect(found?.stalker?.categoryId).toBeNull();
     });
 
+    it('takes the year from the title, and from TMDB when the portal has none', () => {
+        const titled = movie(
+            {},
+            { name: 'Night Ferry (2018)', releasedate: '' }
+        );
+        expect(stalkerVodMovie(titled, PORTAL)?.year).toBe(2018);
+
+        const enriched = movie(
+            {},
+            {
+                releasedate: '2020-01-01',
+                tmdb_provider_info: { name: '', releasedate: '' },
+            }
+        );
+        expect(stalkerVodMovie(enriched, PORTAL)).toMatchObject({
+            title: 'Night Ferry',
+            year: 2020,
+        });
+    });
+
+    it('calls a portal without a name by its id', () => {
+        const unnamed = { id: 'portal-1', name: ' ' };
+        expect(stalkerVodMovie(movie(), unnamed)?.playlistName).toBe(
+            'portal-1'
+        );
+    });
+
     it.each([
         ['no movie', null, PORTAL],
         ['no portal', movie(), null],
