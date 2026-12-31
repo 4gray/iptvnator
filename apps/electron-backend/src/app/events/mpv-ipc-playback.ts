@@ -27,9 +27,6 @@ import {
     type NavigationStateUpdate,
 } from './mpv-navigation-session';
 export {
-    bindMpvNavigation,
-    isMpvNavigationSession,
-    publishMpvNavigation,
     requestExternalPlayerNext,
     requestExternalPlayerPrevious,
     setExternalPlayerNavigationState,
@@ -150,7 +147,7 @@ export function mpvMediaObservation(
     };
 }
 
-export function publishMpvMediaOutcome(
+function publishMpvMediaOutcome(
     sessionId: string,
     loaded: MpvMediaOutcome
 ): void {

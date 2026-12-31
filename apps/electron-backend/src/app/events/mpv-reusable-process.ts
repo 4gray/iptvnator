@@ -21,7 +21,7 @@ import {
 } from './mpv-ipc-playback';
 import { MpvHttpOverrides } from './mpv-http-options';
 import type { MpvReuseAttemptState, MpvReuseOptions } from './mpv-reuse-types';
-import { reuseStartSeconds } from './mpv-reuse-start';
+import { reuseFileOptions } from './mpv-reuse-start';
 
 const logger = createLogger('MPV');
 
@@ -434,6 +434,8 @@ export class MpvReusableProcess {
             throw new Error('MPV HTTP defaults are unavailable');
         }
         if (!shouldDispatch()) return;
+        let fileOptions = reuseFileOptions(options, socketPath, shouldDispatch);
+        if (fileOptions instanceof Promise) fileOptions = await fileOptions;
         if (
             httpOverrides.needsUpdate(options.httpOptions) &&
             !(await httpOverrides.apply(
@@ -444,13 +446,6 @@ export class MpvReusableProcess {
             ))
         )
             return;
-        const fileOptions: Record<string, string> = {
-            ...options.httpOptions,
-            start: String(reuseStartSeconds(options.startTime)),
-        };
-        if (options.title) {
-            fileOptions['force-media-title'] = options.title;
-        }
         const reply = await sendMpvCommand(
             socketPath,
             'loadfile',

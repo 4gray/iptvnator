@@ -175,14 +175,21 @@ local function maybe_modal()
         return
     end
     if countdown then return end
-    local started = mp.get_time()
+    local elapsed, last_tick = 0, mp.get_time()
+    local function running()
+        return not mp.get_property_native("pause", false) or mp.get_property_native("eof-reached", false)
+    end
+    local was_running = running()
     local generation = modal_generation
     local function tick()
         -- A seek can invalidate a queued timer even after a new approach
         -- has started its own countdown on the same exact episode.
         if generation ~= modal_generation then return end
         if not eligible() or not near_end() then hide_modal(); return end
-        local seconds = math.max(0, math.ceil(10 - (mp.get_time() - started)))
+        local now, is_running = mp.get_time(), running()
+        if was_running and is_running then elapsed = elapsed + (now - last_tick) end
+        last_tick, was_running = now, is_running
+        local seconds = math.max(0, math.ceil(10 - elapsed))
         if seconds == 0 then
             sent = true
             hide_modal()

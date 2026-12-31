@@ -1,6 +1,7 @@
 import { computed, Injectable, signal } from '@angular/core';
 import {
     ExternalPlayerSession,
+    ExternalPlayerNavigationState,
     PlayerContentInfo,
 } from '@iptvnator/shared/interfaces';
 import { Subject } from 'rxjs';
@@ -24,6 +25,12 @@ export class ExternalPlaybackService {
     private readonly userStops = new Subject<string>();
     private readonly episodeNavigationOwner = signal<string | null>(null);
     private readonly episodeNavigationBusy = signal(false);
+    private readonly episodeNavigationAvailability = signal<
+        | (Pick<ExternalPlayerNavigationState, 'canPrevious' | 'canNext'> & {
+              sessionId: string;
+          })
+        | null
+    >(null);
     private readonly canRequestEpisodeNavigation = computed(() => {
         const active = this.activeSession();
         return (
@@ -32,6 +39,7 @@ export class ExternalPlaybackService {
             active.contentInfo?.contentType === 'episode' &&
             active.launchId === this.episodeNavigationOwner() &&
             active.mediaLoaded === true &&
+            active.id === this.episodeNavigationAvailability()?.sessionId &&
             !active.closedByRequest &&
             active.status !== 'closed' &&
             active.status !== 'error' &&
@@ -42,17 +50,39 @@ export class ExternalPlaybackService {
     readonly canRequestNextEpisode = computed(
         () =>
             !!window.electron?.requestExternalPlayerNext &&
-            this.canRequestEpisodeNavigation()
+            this.canRequestEpisodeNavigation() &&
+            this.episodeNavigationAvailability()?.canNext === true
     );
     readonly canRequestPreviousEpisode = computed(
         () =>
             !!window.electron?.requestExternalPlayerPrevious &&
-            this.canRequestEpisodeNavigation()
+            this.canRequestEpisodeNavigation() &&
+            this.episodeNavigationAvailability()?.canPrevious === true
     );
 
     setEpisodeNavigationOwner(launchId: string | null): void {
         this.episodeNavigationOwner.set(launchId);
+        this.episodeNavigationAvailability.set(null);
         this.episodeNavigationBusy.set(false);
+    }
+
+    setEpisodeNavigationAvailability(
+        launchId: string,
+        sessionId: string,
+        state: Pick<ExternalPlayerNavigationState, 'canPrevious' | 'canNext'>
+    ): void {
+        const active = this.activeSession();
+        if (
+            this.episodeNavigationOwner() === launchId &&
+            active?.launchId === launchId &&
+            active.id === sessionId
+        ) {
+            this.episodeNavigationAvailability.set({
+                sessionId,
+                canPrevious: state.canPrevious,
+                canNext: state.canNext,
+            });
+        }
     }
 
     setEpisodeNavigationBusy(launchId: string, busy: boolean): void {

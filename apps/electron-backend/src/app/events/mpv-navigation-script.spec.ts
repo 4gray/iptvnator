@@ -138,6 +138,19 @@ assert(not surface.drawn and tick==nil and count_autoplay()==1)
 assert(calls[#calls][2]=="iptvnator-cancel-autoplay" and calls[#calls][3]=="43")
 keys["previous-episode"]()
 assert(calls[#calls][2]=="iptvnator-previous" and calls[#calls][3]=="43")
+-- User pause must stop the clock, including when the timer keeps firing.
+p.playlist={{id=44}}; events["start-file"](); p.duration=100; p["time-pos"]=88
+p.pause=false; now=100; arm(44); local paused_tick=tick
+now=104; paused_tick(); assert(surface.data:find("Next episode in 6"))
+p.pause=true; now=105; paused_tick()
+now=300; paused_tick(); assert(surface.drawn and count_autoplay()==1 and surface.data:find("Next episode in 6"))
+p.pause=false; now=301; paused_tick(); assert(count_autoplay()==1)
+now=306; paused_tick(); assert(surface.data:find("Next episode in 1"))
+now=307; paused_tick(); assert(count_autoplay()==2 and not surface.drawn)
+-- MPV's held-EOF pause does not block genuine completed episode semantics.
+p.playlist={{id=45}}; events["start-file"](); p["time-pos"]=100; p.pause=true; p["eof-reached"]=true
+now=400; arm(45); local eof_tick=tick
+now=410; eof_tick(); assert(count_autoplay()==3 and not surface.drawn)
 mp=real
 real.msg.info("PASS_MODAL_SEEK_BACK")
 real.commandv("quit")
@@ -149,7 +162,7 @@ real.commandv("quit")
                 fixture.replace(
                     'SCRIPT_PATH',
                     JSON.stringify(
-                        endpoint.navigationScript!.replaceAll('\\', '/')
+                        endpoint.navigationScript!.replace(/\\/g, '/')
                     )
                 )
             );

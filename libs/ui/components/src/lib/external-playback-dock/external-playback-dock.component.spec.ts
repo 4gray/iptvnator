@@ -107,6 +107,26 @@ describe('ExternalPlaybackDockComponent', () => {
         expect(previous).toHaveBeenCalledTimes(1);
     });
 
+    it('groups both episode actions and the close action in the same grid cell', () => {
+        fixture.componentRef.setInput('showPreviousAction', true);
+        fixture.componentRef.setInput('showNextAction', true);
+        fixture.detectChanges();
+        const dock = fixture.nativeElement.querySelector(
+            '.external-playback-dock'
+        );
+        const actions = dock.querySelector('.external-playback-dock__actions');
+        expect(dock.children.length).toBe(3);
+        expect(
+            actions.querySelector('[aria-label="Previous episode"]')
+        ).not.toBeNull();
+        expect(
+            actions.querySelector('[aria-label="Next episode"]')
+        ).not.toBeNull();
+        expect(
+            actions.querySelector('[aria-label="Close player"]')
+        ).not.toBeNull();
+    });
+
     it('renders launch state copy for the active session', () => {
         const text = fixture.nativeElement.textContent;
         expect(text).toContain('Example Video');

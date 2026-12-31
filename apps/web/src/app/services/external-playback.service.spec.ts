@@ -66,12 +66,42 @@ describe('ExternalPlaybackService', () => {
         listener?.(episode);
         expect(service.canRequestNextEpisode()).toBe(false);
         service.setEpisodeNavigationOwner('owner');
+        expect(service.canRequestNextEpisode()).toBe(false);
+        expect(service.canRequestPreviousEpisode()).toBe(false);
+        service.setEpisodeNavigationAvailability('stale', episode.id, {
+            canNext: true,
+            canPrevious: true,
+        });
+        expect(service.canRequestNextEpisode()).toBe(false);
+        service.setEpisodeNavigationAvailability('owner', 'wrong-session', {
+            canNext: true,
+            canPrevious: true,
+        });
+        expect(service.canRequestNextEpisode()).toBe(false);
+        service.setEpisodeNavigationAvailability('owner', episode.id, {
+            canNext: true,
+            canPrevious: false,
+        });
+        expect(service.canRequestNextEpisode()).toBe(true);
+        expect(service.canRequestPreviousEpisode()).toBe(false);
+        service.requestPreviousEpisode();
+        expect(request).not.toHaveBeenCalled();
+        service.setEpisodeNavigationAvailability('owner', episode.id, {
+            canNext: true,
+            canPrevious: true,
+        });
         expect(service.canRequestNextEpisode()).toBe(true);
         expect(service.canRequestPreviousEpisode()).toBe(true);
         service.requestPreviousEpisode();
         expect(request).toHaveBeenCalledWith(episode.id, episode.launchId);
         service.requestNextEpisode();
         expect(request).toHaveBeenCalledWith(episode.id, episode.launchId);
+        service.setEpisodeNavigationAvailability('owner', episode.id, {
+            canNext: false,
+            canPrevious: true,
+        });
+        expect(service.canRequestNextEpisode()).toBe(false);
+        expect(service.canRequestPreviousEpisode()).toBe(true);
         service.setEpisodeNavigationBusy('owner', true);
         service.requestNextEpisode();
         expect(request).toHaveBeenCalledTimes(2);

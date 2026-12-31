@@ -154,6 +154,7 @@ describe('ExternalEpisodeNavigationService', () => {
                         stopRequested: stop,
                         setEpisodeNavigationOwner: jest.fn(),
                         setEpisodeNavigationBusy: jest.fn(),
+                        setEpisodeNavigationAvailability: jest.fn(),
                         closeSession: close,
                     },
                 },
@@ -269,6 +270,17 @@ describe('ExternalEpisodeNavigationService', () => {
         TestBed.tick();
         await settle();
         expect(availability).toHaveBeenCalledTimes(1);
+        expect(
+            TestBed.inject(ExternalPlaybackService)
+                .setEpisodeNavigationAvailability
+        ).toHaveBeenCalledWith(
+            session.launchId,
+            session.id,
+            expect.objectContaining({
+                canPrevious: false,
+                canNext: true,
+            })
+        );
         expect(sendState).toHaveBeenLastCalledWith(
             session.id,
             session.launchId,

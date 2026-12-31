@@ -257,6 +257,11 @@ export class ExternalEpisodeNavigationService {
         const key = JSON.stringify(state);
         if (owner.stateKey === key) return;
         owner.stateKey = key;
+        this.external.setEpisodeNavigationAvailability(
+            owner.launchId,
+            owner.sessionId,
+            state
+        );
         void window.electron
             ?.setExternalPlayerNavigationState?.(
                 owner.sessionId,
