@@ -903,8 +903,18 @@
         if (next && exclude && (dir === 'up' || dir === 'down')) {
             var fromRail = railColumn(exclude);
             if (fromRail && railColumn(next.el) !== fromRail) {
-                var withinRail = findNext(dir, src, fromRail, exclude);
-                if (withinRail) next = { el: withinRail.el };
+                // Keep the viewport edge open in the travel direction so a shortcut rendered just
+                // past the fold still counts; otherwise the retry sees only on-screen rail items.
+                reach[dir === 'up' ? 'top' : 'bottom'] = window.innerHeight;
+                var withinRail;
+                try {
+                    withinRail = findNext(dir, src, fromRail, exclude);
+                } finally {
+                    reach.top = reach.bottom = 0;
+                }
+                // A rail target wins. With none in view, drop the content pick so move() scrolls
+                // the rail and looks again, instead of jumping sideways into content.
+                next = withinRail ? { el: withinRail.el } : null;
             }
         }
         // Channel list beside a preview player: keep the row's own actions reachable. When
