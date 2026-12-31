@@ -3,7 +3,10 @@ import {
     buildGuideDayAxis,
     buildGuideRowBlocks,
     buildGuideTicks,
+    EPG_GUIDE_CHANNEL_COLUMN_PX,
+    EPG_GUIDE_PHONE_CHANNEL_COLUMN_PX,
     EPG_GUIDE_ZOOM_DEFAULT,
+    epgGuideChannelColumnPx,
     guideNowLeftPx,
     guideTrackWidthPx,
     guideXForMs,
@@ -179,5 +182,29 @@ describe('epg-guide-layout.util', () => {
             { axis, hourWidthPx: 240, nowMs: axis.startMs, offsetMinutes: 60 }
         );
         expect(blocks[0].leftPx).toBe(11 * 240);
+    });
+});
+
+describe('epgGuideChannelColumnPx', () => {
+    const original = window.matchMedia;
+    const stubViewport = (matches: boolean) => {
+        window.matchMedia = ((query: string) =>
+            ({ matches, media: query }) as MediaQueryList) as never;
+    };
+
+    afterEach(() => {
+        window.matchMedia = original;
+    });
+
+    it('keeps the wide channel column above the phone breakpoint', () => {
+        stubViewport(false);
+        expect(epgGuideChannelColumnPx()).toBe(EPG_GUIDE_CHANNEL_COLUMN_PX);
+    });
+
+    it('gives the programmes more of a phone screen', () => {
+        stubViewport(true);
+        expect(epgGuideChannelColumnPx()).toBe(
+            EPG_GUIDE_PHONE_CHANNEL_COLUMN_PX
+        );
     });
 });

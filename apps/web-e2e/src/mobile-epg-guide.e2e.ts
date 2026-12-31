@@ -1,0 +1,51 @@
+import { expect, test } from './pwa-mock.fixture';
+import {
+    addXtreamPortal,
+    interceptPwaProviderRequests,
+} from './sources-pwa.helpers';
+
+/**
+ * The programme guide on a touch phone: no keyboard hints, no zoom slider,
+ * and a channel column narrow enough to leave the programmes most of the
+ * width.
+ */
+test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+});
+
+test('@mobile @pwa @xtream the guide drops keyboard chrome on a touch phone', async ({
+    browserName,
+    page,
+    pwaMocks,
+}) => {
+    test.skip(
+        browserName !== 'chromium',
+        'Touch phone emulation (isMobile) is Chromium-only.'
+    );
+    await interceptPwaProviderRequests(page);
+    await page.goto('/');
+    await addXtreamPortal(page, 'Phone Guide Portal', pwaMocks);
+    await page.goto(page.url().replace(/\/vod.*$/, '/live'));
+    await page
+        .locator('app-grid-list.live-all-items-grid mat-card')
+        .first()
+        .click();
+    await page.locator('.epg-timeline__guide').click();
+
+    const guide = page.locator('app-epg-guide');
+    await expect(
+        guide.getByRole('grid', { name: 'Programme guide' })
+    ).toBeVisible();
+    await expect(guide.locator('.epg-guide__keys')).toBeHidden();
+    await expect(guide.locator('.guide-toolbar__zoom')).toBeHidden();
+    await expect(page.locator('.now-playing__close kbd')).toBeHidden();
+    await expect(guide.locator('.epg-guide-row__num').first()).toBeHidden();
+
+    const cell = await guide
+        .locator('.epg-guide-row__channel-cell')
+        .first()
+        .boundingBox();
+    expect(cell!.width).toBe(132);
+});

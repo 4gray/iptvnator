@@ -2357,6 +2357,11 @@ already stacked but the component has not.
   the server status and profile switcher buttons beside it (all 44px, 375px
   fits). In standalone mode, the inset for the status bar sits above the 52px
   scroller.
+- The programme guide keeps its grid on a phone but gives it the room: the
+  channel column is 132px instead of 232px (`epgGuideChannelColumnPx()`, read
+  once because the scroll maths assume a fixed column) and drops the channel
+  number. With `pointer: coarse` the key legend and the `Esc` label are
+  hidden, and on a touch phone the zoom slider too.
 - In narrow catalog panes, Refine shares a row with the category title and
   count. Sort and filter chips wrap below when present.
 - The shell context panel (categories, filters, settings sections) is an

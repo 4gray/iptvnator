@@ -1,4 +1,8 @@
 import { EpgProgram } from '@iptvnator/shared/interfaces';
+import {
+    PHONE_VIEWPORT_QUERY,
+    viewportMediaQuery,
+} from '@iptvnator/ui/breakpoints';
 import { addDays } from 'date-fns';
 export {
     buildGuideTicks,
@@ -29,6 +33,14 @@ export const EPG_GUIDE_ROW_HEIGHT_PX: Record<EpgGuideDensity, number> = {
     compact: 44,
 };
 export const EPG_GUIDE_CHANNEL_COLUMN_PX = 232;
+/** On a phone the programmes need the width more than the channel names. */
+export const EPG_GUIDE_PHONE_CHANNEL_COLUMN_PX = 132;
+/** Read once per guide: the grid's scroll maths assume a fixed column. */
+export function epgGuideChannelColumnPx(): number {
+    return viewportMediaQuery(PHONE_VIEWPORT_QUERY)?.matches
+        ? EPG_GUIDE_PHONE_CHANNEL_COLUMN_PX
+        : EPG_GUIDE_CHANNEL_COLUMN_PX;
+}
 /** Rows loaded ahead of the rendered range, in each direction. */
 export const EPG_GUIDE_ROW_BUFFER = 10;
 
