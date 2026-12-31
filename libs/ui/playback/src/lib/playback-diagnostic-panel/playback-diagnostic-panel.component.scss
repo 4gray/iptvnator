@@ -598,11 +598,10 @@
  * of compact buttons. */
 @container playback-diagnostic (max-height: 300px) {
     .web-player-diagnostic {
-        padding: 10px 14px;
+        padding: var(--app-space-2-5) var(--app-space-3);
     }
 
     .web-player-diagnostic__headline {
-        gap: 8px;
         font-size: var(--app-text-lg);
         line-height: 1.2;
     }
@@ -616,7 +615,7 @@
     }
 
     .web-player-diagnostic__description {
-        margin-top: 4px;
+        margin-top: var(--app-space-1);
         font-size: var(--app-text-sm);
         line-height: 1.3;
     }
@@ -630,15 +629,15 @@
     .web-player-diagnostic__recommendations {
         display: flex;
         flex-wrap: wrap;
-        gap: 6px;
-        margin-top: 8px;
+        gap: var(--app-space-1-5);
+        margin-top: var(--app-space-2);
     }
 
     .web-player-diagnostic__player-card {
         min-height: 36px;
         grid-template-columns: 18px minmax(0, 1fr);
-        gap: 6px;
-        padding: 6px 12px;
+        gap: var(--app-space-1-5);
+        padding: var(--app-space-1-5) var(--app-space-3);
     }
 
     .web-player-diagnostic__player-label {
@@ -648,8 +647,8 @@
     .web-player-diagnostic__utilities {
         display: flex;
         align-items: center;
-        gap: 4px 12px;
-        margin-top: 8px;
+        gap: var(--app-space-1) var(--app-space-3);
+        margin-top: var(--app-space-2);
     }
 
     .web-player-diagnostic__utility-button,
@@ -668,11 +667,10 @@
 /* The thumbnail player docked beside the guide: room for the title only. */
 @container playback-diagnostic (max-height: 150px) {
     .web-player-diagnostic {
-        padding: 8px;
+        padding: var(--app-space-2);
     }
 
     .web-player-diagnostic__headline {
-        gap: 6px;
         font-size: var(--app-text-xs);
     }
 

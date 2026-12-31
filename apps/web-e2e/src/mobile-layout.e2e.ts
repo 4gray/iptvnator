@@ -500,15 +500,20 @@ test.describe('xtream portal routes on a phone', () => {
         page,
     }) => {
         await page.setViewportSize(PORTRAIT_PHONE);
+        // The movie must fail the same way wherever the suite runs: where
+        // the mock's sample stream is reachable it would simply play.
+        await page.route('**/movie/**', (route) =>
+            route.fulfill({ status: 404, body: '' })
+        );
         await page.locator('app-grid-list mat-card').first().click();
         await page.getByRole('button', { name: /^Play/ }).first().click();
 
-        // The mock serves no playable movie, so the inline player (16:9,
-        // about 220px tall here) shows the diagnostic panel.
+        // The inline player (16:9, about 220px tall here) shows the
+        // diagnostic panel.
         const panel = page.locator(
             '[data-test-id="playback-diagnostic-banner"]'
         );
-        await expect(panel).toBeVisible({ timeout: 30_000 });
+        await expect(panel).toBeVisible({ timeout: 20_000 });
         const retry = panel.locator('[data-test-id="playback-retry"]');
         await expect(retry).toBeVisible();
 
