@@ -734,6 +734,27 @@ describe('WorkspaceShellHeaderComponent', () => {
             fixture.detectChanges();
         });
 
+        it('leaves Add source to the tab bar on a touch phone', () => {
+            fixture.componentRef.setInput('addSourceInTabBar', true);
+            setOverflowCount(0);
+            expect(inlineAdd()).toBeNull();
+            expect(component.overflowCandidates()).not.toContain('add-source');
+
+            // Overflowing every action never brings it back as a menu row.
+            setOverflowCount(component.overflowCandidates().length);
+            expect(
+                document.querySelector(
+                    '[data-test-id="header-add-source-menu-item"]'
+                )
+            ).toBeNull();
+            openMenu();
+            expect(
+                document.querySelector(
+                    '[data-test-id="header-add-source-menu-item"]'
+                )
+            ).toBeNull();
+        });
+
         it('keeps everything inline while nothing overflows', () => {
             setOverflowCount(0);
 

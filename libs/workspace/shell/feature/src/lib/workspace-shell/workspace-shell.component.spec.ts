@@ -72,6 +72,7 @@ class MockWorkspaceShellTabBarComponent {
     standalone: true,
 })
 class MockWorkspaceShellHeaderComponent {
+    readonly addSourceInTabBar = input(false);
     readonly backTarget = input<unknown>(null);
     readonly playlistTitle = input('');
     readonly playlistSubtitle = input('');

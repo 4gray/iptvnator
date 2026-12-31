@@ -610,21 +610,14 @@
     color: var(--app-selection-color);
 }
 
-// Touch phones add a source from the tab bar's More menu: the header keeps
-// its width for the switcher and the search field.
+// Touch phones: the tab bar replaces the rail, and this row is all the
+// chrome above the content.
 @media #{bp.width-below(phone)} and (pointer: coarse) {
-    [data-test-id='header-add-source'] {
-        display: none;
-    }
-
-    // With Add source gone the cluster is often empty: it must not keep a
-    // gap that leaves the search field short of the edge.
+    // Without Add source (see `addSourceInTabBar`) the cluster is often
+    // empty: it must not keep a gap that leaves the search field short of
+    // the edge.
     .header-actions-cluster:not(
-        :has(
-            :is(button, a, app-catalog-sync-indicator):not(
-                [data-test-id='header-add-source']
-            )
-        )
+        :has(:is(button, a, app-catalog-sync-indicator))
     ) {
         display: none;
     }

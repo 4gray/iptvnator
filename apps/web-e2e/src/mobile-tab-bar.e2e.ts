@@ -22,15 +22,17 @@ const tabBar = (page: Page) =>
 const tabLabels = (page: Page) =>
     tabBar(page).locator('.tab-bar__label').allInnerTexts();
 
+// Declared here, not in the test: `isMobile` fails context creation in
+// Firefox before a skip inside the test body could run.
+test.skip(
+    ({ browserName }) => browserName !== 'chromium',
+    'Touch phone emulation (isMobile) is Chromium-only.'
+);
+
 test('@mobile @pwa @xtream touch phones navigate from a bottom tab bar', async ({
-    browserName,
     page,
     pwaMocks,
 }, testInfo) => {
-    test.skip(
-        browserName !== 'chromium',
-        'Touch phone emulation (isMobile) is Chromium-only.'
-    );
     await interceptPwaProviderRequests(page);
     await page.goto('/workspace/dashboard');
 
