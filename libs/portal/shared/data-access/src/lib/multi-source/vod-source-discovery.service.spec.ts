@@ -1,9 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ParentalLockService } from '@iptvnator/services';
+import { ParentalLockService, SettingsStore } from '@iptvnator/services';
 import { VodSourceDiscoveryService } from './vod-source-discovery.service';
 
 const withholdsEverything = signal(false);
+const lockActive = signal(false);
+const stalkerLab = signal(false);
 
 function createService(): VodSourceDiscoveryService {
     TestBed.resetTestingModule();
@@ -11,7 +13,21 @@ function createService(): VodSourceDiscoveryService {
         providers: [
             {
                 provide: ParentalLockService,
-                useValue: { withholdsEverything },
+                useValue: {
+                    withholdsEverything,
+                    active: lockActive,
+                    lockedStalkerIds: (playlistId: string) =>
+                        playlistId === 'locked' ? ['18'] : [],
+                    isStalkerCategoryLocked: (
+                        playlistId: string,
+                        _type: string,
+                        categoryId: string
+                    ) => playlistId === 'locked' && categoryId === '18',
+                },
+            },
+            {
+                provide: SettingsStore,
+                useValue: { stalkerCatalogLab: stalkerLab },
             },
         ],
     });
@@ -180,5 +196,76 @@ describe('VodSourceDiscoveryService — parental lock', () => {
 
         expect(result.sources).toEqual([]);
         expect(dbFindTitleSources).not.toHaveBeenCalled();
+    });
+});
+
+describe('VodSourceDiscoveryService — Stalker copies', () => {
+    const stalkerRow = (
+        playlistId: string,
+        id: number,
+        categoryId: string | null
+    ) => ({
+        playlistId,
+        playlistName: `Portal ${playlistId}`,
+        categoryId: 0,
+        xtreamId: id,
+        title: 'Dune 4K',
+        posterUrl: null,
+        matchConfidence: 'exact' as const,
+        year: 2021,
+        stalker: { providerId: String(id), categoryId, item: { id } },
+    });
+    const find = jest.fn();
+
+    beforeEach(() => {
+        find.mockReset().mockResolvedValue([
+            stalkerRow('open', 7, '3'),
+            stalkerRow('locked', 8, '18'),
+            stalkerRow('locked', 9, '4'),
+            stalkerRow('locked', 10, null),
+        ]);
+        (window as { electron?: unknown }).electron = {
+            dbFindTitleSources: find,
+        };
+    });
+
+    afterEach(() => {
+        stalkerLab.set(false);
+        lockActive.set(false);
+        delete (window as { electron?: unknown }).electron;
+    });
+
+    it('asks for them only while the lab that stores them is on', async () => {
+        const service = createService();
+        await service.discover({ title: 'Dune' });
+        stalkerLab.set(true);
+        await service.discover({ title: 'Dune' });
+
+        expect(find.mock.calls.map(([request]) => request.stalker)).toEqual([
+            undefined,
+            true,
+        ]);
+    });
+
+    it('marks them as Stalker and keeps the row their stream needs', async () => {
+        stalkerLab.set(true);
+        const { sources } = await createService().discover({ title: 'Dune' });
+
+        expect(sources[0]).toMatchObject({
+            id: 'open:stalker:7',
+            portalType: 'stalker',
+            contentId: 7,
+            quality: { value: '2160p', provenance: 'parsed' },
+            stalker: { providerId: '7', categoryId: '3', item: { id: 7 } },
+        });
+        expect(sources).toHaveLength(4);
+    });
+
+    it('leaves out what the parental lock withholds or may withhold', async () => {
+        stalkerLab.set(true);
+        lockActive.set(true);
+        const { sources } = await createService().discover({ title: 'Dune' });
+
+        expect(sources.map((source) => source.contentId)).toEqual([7, 9]);
     });
 });

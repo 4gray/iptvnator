@@ -38,7 +38,7 @@ const FILTER_WORDS = 3;
 const ORIGINAL_NAME = sql`COALESCE(json_extract(i.payload, '$.o_name'), '')`;
 const MATCHED_TEXT = sql`(i.title || char(10) || ${ORIGINAL_NAME})`;
 
-interface CandidateName {
+export interface CandidateName {
     playlist_id: string;
     type: StalkerCatalogType;
     provider_id: string;
@@ -46,7 +46,7 @@ interface CandidateName {
     original: string;
 }
 
-interface CatalogRow {
+export interface CatalogRow {
     playlist_id: string;
     playlist_name: string;
     hidden: string | null;
@@ -69,7 +69,7 @@ interface Confirmed {
     trailingYear: number | null;
 }
 
-const rowKeyOf = (row: {
+export const rowKeyOf = (row: {
     playlist_id: string;
     type: string;
     provider_id: string;
@@ -81,7 +81,7 @@ const rowKeyOf = (row: {
  * bringing a whole catalog; only a few are asked for, because the matcher's
  * normalization may drop or rewrite the others.
  */
-function filterWords(title: string): string[] {
+export function filterWords(title: string): string[] {
     return title
         .normalize('NFC')
         .split(/[^\p{L}\p{N}\p{M}]+/u)
@@ -90,7 +90,9 @@ function filterWords(title: string): string[] {
         .slice(0, FILTER_WORDS);
 }
 
-function parseObject(value: string | null): Record<string, unknown> | null {
+export function parseObject(
+    value: string | null
+): Record<string, unknown> | null {
     if (!value) return null;
     try {
         const parsed: unknown = JSON.parse(value);
@@ -102,7 +104,7 @@ function parseObject(value: string | null): Record<string, unknown> | null {
     }
 }
 
-function isHidden(row: CatalogRow): boolean {
+export function isHidden(row: CatalogRow): boolean {
     const hidden = parseObject(row.hidden)?.[row.type];
     return (
         row.category_id !== null &&
@@ -125,9 +127,9 @@ function matchTier(
 }
 
 /** The two names of every row that holds a wanted title's filter words. */
-async function readCandidateNames(
+export async function readCandidateNames(
     db: AppDatabase,
-    wanted: readonly Wanted[]
+    wanted: readonly Pick<Wanted, 'words'>[]
 ): Promise<CandidateName[]> {
     const filter = sql.join(
         wanted.map(
@@ -167,7 +169,7 @@ async function readCandidateNames(
 }
 
 /** The confirmed rows in full, by their primary keys. */
-async function readRows(
+export async function readRows(
     db: AppDatabase,
     rowKeys: readonly string[]
 ): Promise<Map<string, CatalogRow>> {

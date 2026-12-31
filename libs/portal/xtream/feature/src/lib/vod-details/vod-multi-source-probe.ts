@@ -1,6 +1,7 @@
-import type {
-    VodMultiSourceController,
-    VodSourceResolverService,
+import {
+    probePlayback,
+    type VodMultiSourceController,
+    type VodSourceResolverService,
 } from '@iptvnator/portal/shared/data-access';
 import type { StreamProbeService } from '@iptvnator/services/stream-probe';
 import type { VodSourceProbeResult } from '@iptvnator/shared/interfaces';
@@ -54,18 +55,7 @@ export async function probeSource(
     }
 
     controller.updateSource(resolved.candidate);
-    // Probe the way this playlist actually plays: a panel that requires its
-    // own User-Agent, Referer or Origin refuses a bare request, and calling a
-    // working stream unavailable would poison the failover ranking too.
-    const result = await deps.probes.probe(
-        resolved.playback.streamUrl,
-        'HEAD',
-        {
-            userAgent: resolved.playback.userAgent,
-            referer: resolved.playback.referer,
-            origin: resolved.playback.origin,
-        }
-    );
+    const result = await probePlayback(deps.probes, resolved.playback);
     deps.cacheResult?.(sourceId, result);
     if (!isCurrent(session)) {
         return;

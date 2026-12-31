@@ -84,12 +84,13 @@ export function hasVodSourceValues(half: VodSourceValues): boolean {
 /**
  * Whether a check has something to add: a verdict, or what the provider says
  * about the copy. A reopened page keeps the verdict of a recent check but not
- * the facts that came with it.
+ * the facts that came with it. A Stalker portal states none.
  */
 export function canCheckVodSource(source: VodSourceDescriptor): boolean {
     return (
         isVodSourceUnchecked(source) ||
-        (source.probe.status !== 'probing' &&
+        (source.portalType !== 'stalker' &&
+            source.probe.status !== 'probing' &&
             !hasVodSourceValues(vodSourceFacts(source).stated))
     );
 }

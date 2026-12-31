@@ -435,6 +435,7 @@ changing source exclusions or coverage ratchets to correct a reporting problem.
 | Electron flows        | `pnpm nx run electron-backend-e2e:e2e`          |
 | Desktop-hosted server | `pnpm nx run electron-backend-e2e:hosted-server` |
 | VOD multi-source      | `pnpm nx run electron-backend-e2e:e2e-ci--src/vod-multi-source.e2e.ts` |
+| Stalker copies in it  | `pnpm nx run electron-backend-e2e:e2e-ci--src/vod-multi-source-stalker.e2e.ts` |
 
 On local macOS runs, the regular Electron Playwright suite keeps the native
 window hidden by default. Playwright still drives the Electron renderer and
