@@ -5,6 +5,7 @@ import {
     EMBEDDED_MPV_SCREEN_RESOLUTION,
     store,
 } from './store.service';
+import { getPlayerProxyUrl } from './proxy-bridge.service';
 
 /**
  * Per-session knobs captured when an embedded MPV session is created. They
@@ -31,10 +32,16 @@ export interface EmbeddedMpvSessionOptions {
 }
 
 export function readEmbeddedMpvSessionOptions(): EmbeddedMpvSessionOptions {
+    const userOptions = resolveEmbeddedMpvSessionOptionArguments(
+        store.get(EMBEDDED_MPV_EXTRA_OPTIONS, '')
+    );
+    // The bridge's http-proxy goes in the network-default slot, before the
+    // user's own lines, so a user duplicate still wins (issue #153, point 4).
+    const proxyUrl = getPlayerProxyUrl();
     return {
-        extraOptions: resolveEmbeddedMpvSessionOptionArguments(
-            store.get(EMBEDDED_MPV_EXTRA_OPTIONS, '')
-        ),
+        extraOptions: proxyUrl
+            ? [`http-proxy=${proxyUrl}`, ...userOptions]
+            : userOptions,
         autoReconnect: store.get(EMBEDDED_MPV_AUTO_RECONNECT, true) !== false,
         renderAtVideoSize:
             store.get(EMBEDDED_MPV_SCREEN_RESOLUTION, false) !== true,

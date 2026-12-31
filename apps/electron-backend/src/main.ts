@@ -27,6 +27,7 @@ import {
     applyProxyToSession,
     registerProxyLogin,
 } from './app/services/proxy-session.service';
+import { ensureProxyBridge } from './app/services/proxy-bridge.service';
 import { disableDnsHttpsUpgrade } from './app/util/dns-https-upgrade';
 import {
     handleDownloadArtworkProtocol,
@@ -326,6 +327,7 @@ runEmbeddedMpvRuntimeDiagnosticOrContinue(process.argv, () => {
         // fetch and the renderer's own requests would bypass the configured
         // proxy. Read once here; PROXY_SET re-applies on change.
         registerProxyLogin(app);
+        await ensureProxyBridge();
         await applyProxyToSession();
         await Main.bootstrapAppEvents();
     });

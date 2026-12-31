@@ -11,6 +11,7 @@ jest.mock('electron', () => ({ app: {}, session: {} }));
 jest.mock('./proxy-config', () => ({
     readProxyConfig: () => mockReadProxyConfig(),
     readProxyConfigError: () => mockReadProxyConfigError(),
+    readProxyMode: () => 'system',
     readResolvedProxy: () => null,
 }));
 
