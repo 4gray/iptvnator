@@ -6,6 +6,7 @@ import { firstValueFrom, take } from 'rxjs';
 import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import {
+    ChannelFramesService,
     ParentalLockService,
     DatabaseService,
     DbOperationEvent,
@@ -32,6 +33,7 @@ const logger = createLogger('Settings');
 export class SettingsPlaylistResetFacade {
     private readonly databaseService = inject(DatabaseService);
     private readonly parentalLock = inject(ParentalLockService);
+    private readonly channelFrames = inject(ChannelFramesService);
     private readonly matDialog = inject(MatDialog);
     private readonly playlistsService = inject(PlaylistsService);
     private readonly playlistBackend = inject(PlaylistStorageBackend);
@@ -126,6 +128,13 @@ export class SettingsPlaylistResetFacade {
             ) {
                 logger.warn('Clearing the parental locks failed.');
             }
+
+            // Bulk deletion skips the per-source cleanup: frames go here.
+            await this.channelFrames
+                .clear()
+                .catch((error) =>
+                    logger.warn('Clearing channel frames failed.', error)
+                );
 
             this.store.dispatch(PlaylistActions.removeAllPlaylists());
             this.settingsSnackbar.success('SETTINGS.PLAYLISTS_REMOVED');

@@ -10,7 +10,15 @@ export interface ChannelFrameRecord {
     readonly blob: Blob;
 }
 
+import { sourceProfileName } from '../source-sync/source-connection';
+
 const DATABASE = 'iptvnator-channel-frames';
+
+/** One database per connected server, like the other browser caches. */
+export function channelFrameDatabaseName(): string {
+    const profile = sourceProfileName();
+    return profile === 'iptvnator' ? DATABASE : `${DATABASE}:${profile}`;
+}
 const STORE = 'frames';
 
 /**
@@ -53,7 +61,7 @@ export class ChannelFrameIdb {
             return Promise.reject(new Error('IndexedDB is not available'));
         }
         this.database ??= new Promise<IDBDatabase>((resolve, reject) => {
-            const request = indexedDB.open(DATABASE, 1);
+            const request = indexedDB.open(channelFrameDatabaseName(), 1);
             request.onupgradeneeded = () => {
                 if (!request.result.objectStoreNames.contains(STORE)) {
                     request.result.createObjectStore(STORE, { keyPath: 'key' });
