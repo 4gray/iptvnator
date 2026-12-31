@@ -103,7 +103,7 @@ function workflowStep(name) {
     assert.notEqual(start, -1, name);
     return workflow
         .slice(start)
-        .split(/\r?\n(?=            - name:|    [a-z][a-z-]+:)/)[0];
+        .split(/\r?\n(?= {12}- name:| {4}[a-z][a-z-]+:)/)[0];
 }
 
 function workflowShell(name) {
