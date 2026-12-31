@@ -94,11 +94,11 @@ export function Live({
                 <div class="section-title">
                     <h2>{asName(selected?.title) ?? 'Programme guide'}</h2>
                     <p class="muted source-name">
-                        {
+                        {asName(
                             tv.data.sources.find(
                                 (source) => source.id === selected?.sourceId
                             )?.name
-                        }
+                        )}
                     </p>
                     <div class="actions">
                         <button data-focus="live-grid-guide" onClick={openGrid}>

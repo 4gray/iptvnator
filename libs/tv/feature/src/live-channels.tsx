@@ -73,8 +73,10 @@ function ChannelStatus({
     if (!source) return null;
     return (
         <small>
-            {tv.data.sources.find((entry) => entry.id === item.sourceId)
-                ?.name ?? 'Source unavailable'}
+            {asName(
+                tv.data.sources.find((entry) => entry.id === item.sourceId)
+                    ?.name
+            ) ?? 'Source unavailable'}
         </small>
     );
 }
@@ -211,7 +213,11 @@ export function LiveChannels({
                     }}
                 >
                     <div class="channel-pane-header">
-                        <h2>{asName(browse.categoryName)}</h2>
+                        <h2>
+                            {tv.route.category
+                                ? asName(browse.categoryName)
+                                : browse.categoryName}
+                        </h2>
                         <ChannelSearch tv={tv} />
                     </div>
                     <div class="channels" key={tv.catalogKey}>
