@@ -1,10 +1,9 @@
-import {
-    providerVodMetadataOf,
-    type ProviderVodMetadata,
-} from '@iptvnator/portal/shared/data-access';
+import { providerVodMetadataOf } from './vod-source-resolver.service';
+import { type ProviderVodMetadata } from './vod-source-metadata.util';
 import {
     extractYear,
     releaseTagYear,
+    type VodSourceCandidate,
     type XtreamVodInfo,
     type XtreamVodStream,
 } from '@iptvnator/shared/interfaces';
@@ -38,6 +37,8 @@ export interface VodMultiSourceMovie {
      * `metadata`: it describes presentation, not which film this is.
      */
     categoryName?: string | null;
+    /** Set on a Stalker page: what resolving its own copy's stream needs. */
+    stalker?: VodSourceCandidate['stalker'];
 }
 
 type CatalogItem =

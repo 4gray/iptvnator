@@ -16,7 +16,7 @@ import {
     VOD_MENU_ACTION,
     VodDetailsMenuService,
 } from './vod-details-menu.service';
-import { VodDetailsMultiSourceUiService } from './vod-details-multi-source-ui.service';
+import { VodMultiSourceUiService } from '@iptvnator/portal/shared/data-access';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 
 describe('VodDetailsMenuService', () => {
@@ -83,7 +83,7 @@ describe('VodDetailsMenuService', () => {
                     },
                 },
                 {
-                    provide: VodDetailsMultiSourceUiService,
+                    provide: VodMultiSourceUiService,
                     useValue: {
                         hasPlaybackPosition,
                         primaryPosition,

@@ -458,8 +458,8 @@
             "Async arrow function": [34, 25, 22]
         },
         "max-lines-per-function": {
-            "Arrow function": [446],
-            "Function 'withStalkerPlayer'": [453]
+            "Arrow function": [406],
+            "Function 'withStalkerPlayer'": [413]
         }
     },
     "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-series.feature.ts": {

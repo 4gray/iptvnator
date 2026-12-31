@@ -1,4 +1,4 @@
-import { audioDiffersFactually } from '@iptvnator/portal/shared/data-access';
+import { audioDiffersFactually } from './vod-source-metadata.util';
 import type { VodSourceCandidate } from '@iptvnator/shared/interfaces';
 import { currentSourceRow } from './vod-multi-source-current-row';
 import { resolveVodMultiSourceMovie } from './vod-multi-source-identity';
@@ -126,5 +126,23 @@ describe('currentSourceRow', () => {
         expect(row.audio?.value).toBe('ac3');
         expect(row.audioLanguage).toBeUndefined();
         expect(audioDiffersFactually(row, alternative('en'))).toBe(false);
+    });
+
+    it('keeps the portal row of a Stalker movie, which its stream needs', () => {
+        const stalker = { providerId: '42', categoryId: null, item: {} };
+        expect(
+            currentSourceRow({
+                playlistId: 'portal-1',
+                playlistName: 'Living room',
+                contentId: 42,
+                title: 'Dune',
+                stalker,
+            } as never)
+        ).toMatchObject({
+            id: 'portal-1:stalker:42',
+            portalType: 'stalker',
+            stalker,
+            year: null,
+        });
     });
 });

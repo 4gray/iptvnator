@@ -1,17 +1,17 @@
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { SettingsStore } from '@iptvnator/services';
 import {
-    PlaybackPositionData,
-    PlayerContentInfo,
     reportsPlaybackFailures,
+    type ExternalPlayerSession,
+    type PlaybackPositionData,
+    type PlaybackPositionUpdate,
+    type PlayerContentInfo,
+    type ResolvedPortalPlayback,
     type VodSourceCandidate,
     type VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
-import { VodDetailsPlaybackService } from './vod-details-playback.service';
-import type { VodResetTarget } from './vod-details-reset-target';
 import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 import {
     createPrimaryActionPosition,
@@ -19,8 +19,29 @@ import {
     isResumablePosition,
 } from './vod-primary-action-position';
 
+/** One copy as positions are keyed. */
+export interface VodCopyKey {
+    readonly playlistId: string;
+    readonly contentId: number;
+}
+
+/** What a movie page tells about its own copy and its player. */
+export interface VodMultiSourceUiBindings {
+    readonly routePlaylistId: Signal<string | undefined>;
+    readonly routeContentId: Signal<number>;
+    readonly inlinePlayback: Signal<ResolvedPortalPlayback | null>;
+    /** The MPV/VLC session on the page's copy or on another one it started. */
+    readonly externalPlayback: Signal<ExternalPlayerSession | null>;
+    /** The stored position of the page's own copy. */
+    readonly routePosition: Signal<PlaybackPositionData | null>;
+    /** The last position seen, whichever copy produced it. */
+    readonly livePosition: Signal<PlaybackPositionData | null>;
+    /** False while the engine is still on its way to the resume point. */
+    readonly acceptTimeUpdate: (event: PlaybackPositionUpdate) => boolean;
+}
+
 /**
- * The VOD details route's multi-source concerns.
+ * A movie page's multi-source concerns, for the Xtream and the Stalker one.
  *
  * Everything here answers one of two questions: what is TRUE about playback
  * right now, and what does the primary button act on. Both are easy to get
@@ -31,19 +52,29 @@ import {
  * Component-provided, like the host service whose session it reads.
  */
 @Injectable()
-export class VodDetailsMultiSourceUiService {
+export class VodMultiSourceUiService {
     private readonly multiSource = inject(VodMultiSourceHostService);
-    private readonly playback = inject(VodDetailsPlaybackService);
     private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
-    private readonly xtreamStore = inject(XtreamStore);
     private readonly settingsStore = inject(SettingsStore);
     private readonly notifications = inject(NotificationService);
 
-    /** The vod id the route is showing; bound once by the host component. */
-    private routeContentId: Signal<number> = signal(NaN);
+    /** Bound once by the host component. */
+    private readonly bindings = signal<VodMultiSourceUiBindings | null>(null);
+    private readonly routePlaylistId = computed(() =>
+        this.bindings()?.routePlaylistId()
+    );
+    private readonly routeContentId = computed(
+        () => this.bindings()?.routeContentId() ?? NaN
+    );
+    private readonly inlinePlayback = computed(
+        () => this.bindings()?.inlinePlayback() ?? null
+    );
+    private readonly externalPlayback = computed(
+        () => this.bindings()?.externalPlayback() ?? null
+    );
 
-    bind(bindings: { routeContentId: Signal<number> }): void {
-        this.routeContentId = bindings.routeContentId;
+    bind(bindings: VodMultiSourceUiBindings): void {
+        this.bindings.set(bindings);
     }
 
     /** True from a playback failure until something plays again. */
@@ -68,13 +99,13 @@ export class VodDetailsMultiSourceUiService {
      * keeps it from lying.
      */
     readonly playbackLive = computed(() => {
-        if (this.playback.inlinePlayback()) {
+        if (this.inlinePlayback()) {
             return !this.playbackFailed() && this.inlineTimeSeen();
         }
 
         // The external player is a window of its own: once it is open the film
         // is on screen, and only 'launching' means it is not there yet.
-        const status = this.playback.matchedExternalPlayback()?.status;
+        const status = this.externalPlayback()?.status;
         return status === 'opened' || status === 'playing';
     });
 
@@ -90,7 +121,7 @@ export class VodDetailsMultiSourceUiService {
             const active = this.multiSource
                 .sources()
                 .find((source) => source.isActive);
-            const routePlaylistId = this.xtreamStore.currentPlaylist()?.id;
+            const routePlaylistId = this.routePlaylistId();
 
             if (
                 !active ||
@@ -110,10 +141,10 @@ export class VodDetailsMultiSourceUiService {
 
     private readonly primaryAction = createPrimaryActionPosition({
         sources: this.multiSource.sources,
-        routePlaylistId: computed(() => this.xtreamStore.currentPlaylist()?.id),
-        routeContentId: computed(() => this.routeContentId()),
-        routePosition: this.playback.routePlaybackPosition,
-        livePosition: this.playback.vodPlaybackPosition,
+        routePlaylistId: this.routePlaylistId,
+        routeContentId: this.routeContentId,
+        routePosition: computed(() => this.bindings()?.routePosition() ?? null),
+        livePosition: computed(() => this.bindings()?.livePosition() ?? null),
         load: (source) => this.positionFor(source),
     });
 
@@ -124,7 +155,7 @@ export class VodDetailsMultiSourceUiService {
      */
     readonly primaryPosition = this.primaryAction.position;
     /** The copy whose row "Reset progress" clears: the one the button acts on. */
-    readonly primaryTarget = computed<VodResetTarget | null>(() => {
+    readonly primaryTarget = computed<VodCopyKey | null>(() => {
         const pinned = this.primaryAction.foreignPin();
         if (pinned) {
             return {
@@ -132,7 +163,7 @@ export class VodDetailsMultiSourceUiService {
                 contentId: pinned.contentId,
             };
         }
-        const playlistId = this.xtreamStore.currentPlaylist()?.id;
+        const playlistId = this.routePlaylistId();
         const contentId = this.routeContentId();
         return playlistId && Number.isFinite(contentId) && contentId > 0
             ? { playlistId, contentId }
@@ -147,10 +178,7 @@ export class VodDetailsMultiSourceUiService {
     readonly currentSource = computed<VodSourceDescriptor | null>(() => {
         const sources = this.multiSource.sources();
         const active = sources.find((source) => source.isActive) ?? null;
-        if (
-            this.playback.inlinePlayback() ||
-            this.playback.matchedExternalPlayback()
-        ) {
+        if (this.inlinePlayback() || this.externalPlayback()) {
             return active;
         }
         const target = this.primaryTarget();
@@ -314,14 +342,11 @@ export class VodDetailsMultiSourceUiService {
         }
     }
 
-    handleInlineTimeUpdate(event: {
-        currentTime: number;
-        duration: number;
-    }): void {
+    handleInlineTimeUpdate(event: PlaybackPositionUpdate): void {
         // The engine is producing time, so whatever failed before is over.
         this.playbackFailed.set(false);
         this.inlineTimeSeen.set(true);
-        const settled = this.playback.handleInlineTimeUpdate(event);
+        const settled = this.bindings()?.acceptTimeUpdate(event) === true;
 
         // Ahead of the service's 15s persistence throttle, so a source switch
         // resumes from where playback actually is rather than up to 15s back.
@@ -334,7 +359,7 @@ export class VodDetailsMultiSourceUiService {
         this.multiSource.reportPosition(
             settled
                 ? event.currentTime
-                : (this.playback.inlinePlayback()?.startTime ?? 0)
+                : (this.inlinePlayback()?.startTime ?? 0)
         );
     }
 }

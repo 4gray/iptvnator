@@ -1,4 +1,4 @@
-import { applyApiMetadata } from '@iptvnator/portal/shared/data-access';
+import { applyApiMetadata } from './vod-source-metadata.util';
 import {
     unambiguousCategoryLanguage,
     type VodSourceCandidate,
@@ -24,12 +24,14 @@ import type { VodMultiSourceMovie } from './vod-multi-source-identity';
 export function currentSourceRow(
     movie: VodMultiSourceMovie
 ): VodSourceCandidate {
+    const portalType = movie.stalker ? 'stalker' : 'xtream';
     const row: VodSourceCandidate = {
-        id: `${movie.playlistId}:xtream:${movie.contentId}`,
+        id: `${movie.playlistId}:${portalType}:${movie.contentId}`,
         playlistId: movie.playlistId,
         playlistName: movie.playlistName,
-        portalType: 'xtream',
+        portalType,
         contentId: movie.contentId,
+        ...(movie.stalker ? { stalker: movie.stalker } : {}),
         rawTitle: movie.title,
         matchConfidence: 'exact',
         year: movie.year ?? null,

@@ -1,4 +1,4 @@
-import { audioDiffersFactually } from '@iptvnator/portal/shared/data-access';
+import { audioDiffersFactually } from './vod-source-metadata.util';
 import {
     playlistDisplayLabel,
     type VodSourceCandidate,

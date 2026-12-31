@@ -66,11 +66,18 @@ import {
     STALKER_DETAIL_SIMILAR_PROVIDERS,
     StalkerDetailSimilar,
 } from '../stalker-detail-similar';
+import {
+    STALKER_VOD_SOURCES_PROVIDERS,
+    StalkerVodSources,
+} from '../stalker-vod-sources/stalker-vod-sources.service';
 
 @Component({
     selector: 'app-stalker-catalog-detail',
     imports: [StalkerSeriesViewComponent, VodDetailsComponent],
-    providers: STALKER_DETAIL_SIMILAR_PROVIDERS,
+    providers: [
+        ...STALKER_DETAIL_SIMILAR_PROVIDERS,
+        ...STALKER_VOD_SOURCES_PROVIDERS,
+    ],
     templateUrl: './stalker-catalog-detail.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     styles: [
@@ -112,6 +119,7 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
     readonly providerOnly = input(false);
     private readonly similar = inject(StalkerDetailSimilar);
     private readonly miniPlayer = inject(MiniPlayerService);
+    private readonly vodSources = inject(StalkerVodSources);
     readonly playbackSessionKey = computed(() => {
         const sourceId = this.catalog.playlist()?.id;
         const contentId = normalizeStalkerEntityId(this.selectedItem()?.id);
@@ -228,6 +236,21 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
             },
         });
         this.vodPosition.connect();
+        this.vodSources.bind({
+            item: this.vodDetailsItem,
+            playlist: () => {
+                const playlist = this.catalog.playlist();
+                return playlist && { id: playlist.id, name: playlist.title };
+            },
+            inlinePlayback: this.inlinePlayback,
+            position: this.vodPosition.position,
+            beginStart: () => beginTrackedExternalLaunch(this),
+            mount: (playback) => {
+                this.positionWriter.reset();
+                this.inlinePlayback.set(playback);
+            },
+            closeInlinePlayer: () => this.closeInlinePlayer(),
+        });
         reopenStalkerItemFromMiniPlayer(this.selectedItem);
         resumeStalkerVodFromMiniPlayer({
             item: this.vodDetailsItem,
@@ -351,6 +374,7 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
         save: (playlistId, position) =>
             this.playbackPositions.savePlaybackPosition(playlistId, position),
         onSaved: (position) => {
+            if (!this.vodSources.track(position)) return;
             this.vodPosition.position.set(position);
             this.catalog.applyPlaybackPosition(position);
         },

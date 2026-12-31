@@ -6,14 +6,12 @@ import {
     signal,
     type Signal,
 } from '@angular/core';
-import {
-    applyApiMetadata,
-    SourceChoiceService,
-    VodMultiSourceController,
-    VodSourceDiscoveryService,
-    VodSourceProbeCacheService,
-    VodSourceResolverService,
-} from '@iptvnator/portal/shared/data-access';
+import { applyApiMetadata } from './vod-source-metadata.util';
+import { SourceChoiceService } from '../source-choice.service';
+import { VodMultiSourceController } from './vod-multi-source.controller';
+import { VodSourceDiscoveryService } from './vod-source-discovery.service';
+import { VodSourceProbeCacheService } from './vod-source-probe-cache.service';
+import { VodSourceResolverService } from './vod-source-resolver.service';
 import {
     ParentalLockService,
     SettingsStore,
@@ -73,9 +71,17 @@ export interface PinnedPlayOptions {
     readonly player?: ExternalPlayerName;
     /** Honour the pin even while its copy already plays: a restart or a forced relaunch replaces it. */
     readonly replacePlaying?: boolean;
+    /** A pin on the page's own copy is left to the page's own Play. */
+    readonly exceptRoute?: boolean;
 }
 
 export interface VodMultiSourceBindings {
+    /**
+     * Enters the page's own starts before a stream is resolved, so an older
+     * start of the page cannot finish later and win. Absent on a page whose
+     * starts are ordered by the switch token alone.
+     */
+    claimStart?: () => { isCurrent(): boolean; settle(): void };
     /**
      * Applies a playback — inline swap or external launch, host's choice,
      * unless `player` forces MPV/VLC. False leaves the controller on its
@@ -341,7 +347,9 @@ export class VodMultiSourceHostService {
                     year: movie.year,
                     catalog: movie.catalogTitle
                         ? {
-                              playlistId: movie.playlistId,
+                              playlistId: movie.stalker
+                                  ? undefined
+                                  : movie.playlistId,
                               title: movie.catalogTitle,
                           }
                         : undefined,
@@ -410,10 +418,14 @@ export class VodMultiSourceHostService {
         return startPinnedSource({
             controller: this.controller,
             loadInFlight: this.loadInFlight,
-            pinnedSourceId: () =>
-                options.replacePlaying
+            pinnedSourceId: () => {
+                const id = options.replacePlaying
                     ? pinnedSourceAwaitingPlay(this._sources(), false)
-                    : this.pendingPinnedSourceId(),
+                    : this.pendingPinnedSourceId();
+                return options.exceptRoute && id === this.routeSourceId
+                    ? null
+                    : id;
+            },
             resumeFor,
             isCurrent: () => this.isCurrentSwitch(session, attempt),
             play: (sourceId) => this.runPlay(sourceId, options.player),
@@ -593,6 +605,7 @@ export class VodMultiSourceHostService {
 
         const session = this.sessionToken;
         const attempt = ++this.switchToken;
+        const claim = bindings.claimStart?.();
 
         return switchToSource(candidate, {
             controller: this.controller,
@@ -600,11 +613,13 @@ export class VodMultiSourceHostService {
                 this.resolver.resolve(target, options),
             startPlayback: (playback, isCurrent) =>
                 bindings.startPlayback(playback, isCurrent, player),
-            isCurrent: () => this.isCurrentSwitch(session, attempt),
+            isCurrent: () =>
+                this.isCurrentSwitch(session, attempt) &&
+                claim?.isCurrent() !== false,
             setPreviousSource: (id) => this._previousSourceId.set(id),
             setNotice: (notice) => this._lastSwitch.set(notice),
             publish: () => this.publish(),
-        });
+        }).finally(() => claim?.settle());
     }
 
     private createController(): VodMultiSourceController {

@@ -1,9 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import {
-    VodSourceDiscoveryService,
-    VodSourceResolverService,
-} from '@iptvnator/portal/shared/data-access';
+import { VodSourceDiscoveryService } from './vod-source-discovery.service';
+import { VodSourceResolverService } from './vod-source-resolver.service';
 import { SettingsStore, VodSourcePinService } from '@iptvnator/services';
 import { StreamProbeService } from '@iptvnator/services/stream-probe';
 import type { VodSourceCandidate } from '@iptvnator/shared/interfaces';

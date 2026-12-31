@@ -4,7 +4,7 @@ import type {
     PlayerContentInfo,
 } from '@iptvnator/shared/interfaces';
 import { ownsContent } from './vod-details-external-session';
-import { isResumablePosition } from './vod-primary-action-position';
+import { isResumablePosition } from '@iptvnator/portal/shared/data-access';
 
 /** The copies the page's position state belongs to. */
 export interface VodDetailsPositionRoute {

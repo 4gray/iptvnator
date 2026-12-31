@@ -48,6 +48,24 @@ describe('VodMultiSourceHostService — pinning', () => {
         expect(rowFor(ALT_TWO.id)?.isActive).toBe(true);
     });
 
+    it('leaves a pin on the page copy to a page that starts it itself', async () => {
+        pins.get.mockResolvedValue({
+            matchKey: 'title:the matrix:1999',
+            playlistId: MOVIE_A.playlistId,
+            contentId: MOVIE_A.contentId,
+            portalType: 'xtream',
+        });
+        await loadMovie([ALT_TWO]);
+
+        await expect(
+            service.playPinnedSource(undefined, {
+                replacePlaying: true,
+                exceptRoute: true,
+            })
+        ).resolves.toBe('unavailable');
+        expect(startPlayback).not.toHaveBeenCalled();
+    });
+
     it('launches the pinned copy in the forced player', async () => {
         pins.get.mockResolvedValue({
             matchKey: 'title:the matrix:1999',
