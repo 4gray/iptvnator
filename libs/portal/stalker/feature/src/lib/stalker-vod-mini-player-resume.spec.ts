@@ -1,4 +1,9 @@
-import type { VodDetailsItem } from '@iptvnator/shared/interfaces';
+import { createStalkerInfo } from '@iptvnator/portal/stalker/data-access';
+import {
+    createStalkerVodItem,
+    type ResolvedPortalPlayback,
+    type VodDetailsItem,
+} from '@iptvnator/shared/interfaces';
 import {
     reopenStalkerItemFromMiniPlayer,
     resumeStalkerCollectionVodFromMiniPlayer,
@@ -13,12 +18,28 @@ jest.mock('@iptvnator/ui/playback/mini-player', () => ({
         returnStateForMiniPlayer(...args),
 }));
 
-const movie = { type: 'stalker', cmd: 'cmd-1' } as unknown as VodDetailsItem;
+function movie(id: string, playlistId = 'p1'): VodDetailsItem {
+    return createStalkerVodItem(
+        { id, cmd: 'cmd-1', info: createStalkerInfo({ name: 'Movie' }) },
+        playlistId
+    );
+}
 
-function registered(): { ready: () => boolean; start: () => void } {
+const playing = {
+    streamUrl: 'https://media.test/movie.mp4',
+    title: 'Movie',
+    startTime: 12,
+    contentInfo: {
+        playlistId: 'p1',
+        contentType: 'vod',
+        contentXtreamId: 7,
+    },
+} satisfies ResolvedPortalPlayback;
+
+function registered() {
     const [ready, start] = resumeFromMiniPlayer.mock.calls.at(-1) as [
-        () => boolean,
-        () => void,
+        (playing: ResolvedPortalPlayback) => boolean,
+        (playing: ResolvedPortalPlayback, positionSeconds: number) => void,
     ];
     return { ready, start };
 }
@@ -26,64 +47,110 @@ function registered(): { ready: () => boolean; start: () => void } {
 describe('Stalker movie resume from the mini player', () => {
     beforeEach(() => jest.clearAllMocks());
 
-    it('waits for the movie and its stored position, then plays from it', () => {
+    it('waits for the matching movie and uses the second reached in the mini player', () => {
         let item: VodDetailsItem | null = null;
-        let loaded = false;
         const play = jest.fn();
-        resumeStalkerVodFromMiniPlayer({
-            item: () => item,
-            positionLoaded: () => loaded,
-            positionSeconds: () => 310,
-            play,
-        });
+        resumeStalkerVodFromMiniPlayer({ item: () => item, play });
         const { ready, start } = registered();
 
-        expect(ready()).toBe(false);
-        start();
-        expect(play).not.toHaveBeenCalled();
-
-        item = movie;
-        expect(ready()).toBe(false);
-        loaded = true;
-        expect(ready()).toBe(true);
-        start();
-        expect(play).toHaveBeenCalledWith(movie, 310);
+        expect(ready(playing)).toBe(false);
+        item = movie('8');
+        expect(ready(playing)).toBe(false);
+        item = movie('7', 'p2');
+        expect(ready(playing)).toBe(false);
+        item = movie('7');
+        expect(ready(playing)).toBe(true);
+        start(playing, 310);
+        expect(play).toHaveBeenCalledWith(item, 310);
     });
 
-    it('plays from the start when nothing is stored', () => {
-        const play = jest.fn();
+    it('does not claim an episode with the same numeric id', () => {
         resumeStalkerVodFromMiniPlayer({
-            item: () => movie,
-            positionLoaded: () => true,
-            positionSeconds: () => null,
-            play,
+            item: () => movie('7'),
+            play: jest.fn(),
         });
-        registered().start();
-        expect(play).toHaveBeenCalledWith(movie, undefined);
+        expect(
+            registered().ready({
+                ...playing,
+                contentInfo: { ...playing.contentInfo, contentType: 'episode' },
+            })
+        ).toBe(false);
     });
 
-    it('uses the collection detail own Continue or Play', () => {
-        let position: number | null = 95;
+    it('matches an opaque movie id and playlist without a numeric position row', () => {
+        const item = movie('film-a');
+        const catalogIdentity = {
+            playlistId: 'p1',
+            type: 'vod',
+            id: 'film-a',
+        } as const;
+        const opaque = {
+            ...playing,
+            contentInfo: { ...playing.contentInfo, contentXtreamId: 0 },
+            catalogIdentity,
+        };
+        const play = jest.fn();
+        resumeStalkerVodFromMiniPlayer({ item: () => item, play });
+        const { ready, start } = registered();
+
+        expect(
+            ready({
+                ...opaque,
+                catalogIdentity: { ...catalogIdentity, id: 'film-b' },
+            })
+        ).toBe(false);
+        expect(
+            ready({
+                ...opaque,
+                catalogIdentity: { ...catalogIdentity, playlistId: 'p2' },
+            })
+        ).toBe(false);
+        expect(ready(opaque)).toBe(true);
+        start(opaque, 44);
+        expect(play).toHaveBeenCalledWith(item, 44);
+    });
+
+    it('distinguishes a blank movie id from a valid zero id', () => {
+        let item = movie('  ');
+        const zero = {
+            ...playing,
+            contentInfo: { ...playing.contentInfo, contentXtreamId: 0 },
+        };
+        resumeStalkerVodFromMiniPlayer({ item: () => item, play: jest.fn() });
+        const { ready } = registered();
+
+        expect(ready(zero)).toBe(false);
+        expect(
+            ready({
+                ...zero,
+                catalogIdentity: { playlistId: 'p1', type: 'vod', id: '' },
+            })
+        ).toBe(false);
+        item = movie('0');
+        expect(ready(zero)).toBe(true);
+    });
+
+    it('uses Continue or Play in a collection according to the mini player position', () => {
+        const item = movie('7');
         const host = {
-            vodDetailsItem: () => movie,
-            selectedVodPlaybackPosition: () => position,
-            playback: { positionLoaded: () => true },
+            vodDetailsItem: () => item,
             onVodPlay: jest.fn(),
             onVodResume: jest.fn(),
         };
         resumeStalkerCollectionVodFromMiniPlayer(host);
         const { ready, start } = registered();
-        expect(ready()).toBe(true);
+        expect(ready(playing)).toBe(true);
 
-        start();
+        start(playing, 95);
         expect(host.onVodResume).toHaveBeenCalledWith({
-            item: movie,
+            item,
             positionSeconds: 95,
         });
+        expect(host.onVodPlay).not.toHaveBeenCalled();
 
-        position = null;
-        start();
-        expect(host.onVodPlay).toHaveBeenCalledWith(movie);
+        start(playing, 0);
+        expect(host.onVodPlay).toHaveBeenCalledWith(item);
+        expect(host.onVodResume).toHaveBeenCalledTimes(1);
     });
 
     it('offers the open item as the state the catalog reopens it from', () => {

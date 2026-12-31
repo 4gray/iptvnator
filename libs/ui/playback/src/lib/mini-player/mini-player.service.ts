@@ -38,17 +38,14 @@ import {
     type MiniPlayerSession,
     type MiniPlayerNextEpisode,
     canFloatPlayer,
+    playbackForReturn,
     prepareMiniPlayerSession,
 } from './mini-player-session';
 export {
     MINI_PLAYER_ACTION,
     type MiniPlayerAction,
 } from './mini-player-action';
-export type {
-    MiniPlayerOffer,
-    MiniPlayerSession,
-    MiniPlayerNextEpisode,
-} from './mini-player-session';
+export type { MiniPlayerOffer, MiniPlayerSession, MiniPlayerNextEpisode };
 
 /** A Stalker search detail has no route or saved item to reopen. */
 export function canReturnToMiniPlayerPage(url: string): boolean {
@@ -346,7 +343,9 @@ export class MiniPlayerService {
 
     /** The window plays an episode and something can look for the next. */
     readonly canAdvance = computed(
-        () => this.session()?.playback.contentInfo?.contentType === 'episode'
+        () =>
+            playbackForReturn(this.session())?.contentInfo?.contentType ===
+            'episode'
     );
     private advancing: {
         session: MiniPlayerSession;
@@ -528,23 +527,24 @@ function currentHistoryState(): unknown {
 }
 
 /**
- * For the page of a movie or a series, in its injection context: when the
- * user comes back from the mini player, `start` runs once `ready` says the
- * page can play (its title and saved position are loaded). `start` gets the
- * stream the window is playing, so a series page can pick that very episode;
- * it then uses the page's own play action, which resumes from the saved
- * second.
+ * A movie or series page can wait for the matching title before taking the
+ * return. Pass the second reached in the window separately from the original
+ * startTime, since a saved position may lag behind or have no numeric key.
  */
 export function resumeFromMiniPlayer(
-    ready: () => boolean,
-    start: (playing: ResolvedPortalPlayback | null) => void
+    ready: (playing: ResolvedPortalPlayback) => boolean,
+    start: (playing: ResolvedPortalPlayback, positionSeconds: number) => void
 ): void {
     const service = inject(MiniPlayerService);
     effect(() => {
-        if (!service.resumePending() || !ready()) return;
+        if (!service.resumePending()) return;
+        const session = service.session();
+        const playback = playbackForReturn(session);
+        if (!session || !playback || !ready(playback)) return;
+        const position =
+            service.returnPosition(playback.streamUrl) ?? session.position;
         untracked(() => {
-            if (service.consumeResume())
-                start(service.session()?.playback ?? null);
+            if (service.consumeResume()) start(playback, position);
         });
     });
 }

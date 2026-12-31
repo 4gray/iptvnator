@@ -169,6 +169,101 @@ describe('MiniPlayerNextEpisodeService', () => {
         );
     });
 
+    it.each(['regular', 'lazy'] as const)(
+        'keeps the next %s Stalker episode identifiable without a numeric series ID',
+        async (mode) => {
+            const { service, vod, next } = setup({
+                _id: 'p1',
+                macAddress: '00:1A:79:00:00:01',
+            });
+            const seriesId = mode === 'regular' ? 'show-a' : '40:2';
+            function stalkerRow(id: number, season: number, episode: number) {
+                const entry = row(id, season, episode);
+                entry.episode.activityIdentity = {
+                    provider: 'stalker',
+                    kind: 'episode',
+                    seriesId,
+                    mode,
+                    seasonKey: String(season),
+                    id:
+                        mode === 'regular'
+                            ? String(episode)
+                            : `file-${episode}`,
+                    episodeNumber: episode,
+                };
+                return entry;
+            }
+
+            // Regular seasons may reuse a command. Lazy IDs may be hashed
+            // with different parent keys on the page and in multiview.
+            const current = stalkerRow(mode === 'regular' ? 11 : 91, 2, 1);
+            const following = stalkerRow(22, 2, 2);
+            vod.episodes.mockResolvedValue([
+                stalkerRow(11, 1, 1),
+                current,
+                following,
+            ]);
+            const playing = session({
+                returnUrl:
+                    mode === 'regular'
+                        ? '/workspace/stalker/p1/series/5'
+                        : '/workspace/stalker/p1/vod/5',
+                returnState: { openStalkerItem: { id: seriesId } },
+            });
+            playing.playback.contentInfo = info({
+                seriesXtreamId: 0,
+                seasonNumber: 2,
+                activityIdentity: current.episode.activityIdentity,
+            });
+
+            const resolved = await service.next(playing, signal);
+
+            expect(vod.resolveEpisode).toHaveBeenCalledWith(
+                expect.anything(),
+                following
+            );
+            expect(resolved).toEqual({
+                ...next,
+                returnInfo: info({
+                    seriesXtreamId: 0,
+                    contentXtreamId: 22,
+                    seasonNumber: 2,
+                    episodeNumber: 2,
+                    activityIdentity: following.episode.activityIdentity,
+                }),
+            });
+            expect(resolved?.contentInfo).toBeUndefined();
+            expect(next.contentInfo).toBeUndefined();
+        }
+    );
+
+    it('supplies the same embedded season ID as a detail opened from an older favorite', async () => {
+        const { service, vod } = setup();
+        const item = {
+            uid: 'stalker::p1::42',
+            name: 'Synthetic collection',
+            contentType: 'movie',
+            sourceType: 'stalker',
+            playlistId: 'p1',
+            playlistName: 'Portal',
+            stalkerId: '42',
+            stalkerItem: { stream_id: '42', series: ['1', '2'] },
+        };
+        await service.next(
+            session({
+                returnState: { openCollectionDetailItem: { item } },
+            }),
+            signal
+        );
+        expect(vod.episodes).toHaveBeenCalledWith(
+            expect.objectContaining({
+                stalkerItem: { ...item.stalkerItem, id: '42' },
+            }),
+            signal
+        );
+        expect(item.stalkerItem).not.toHaveProperty('id');
+    });
+
     it('takes the series a collection kept in its history entry', async () => {
         const { service, vod } = setup();
         const item = {
