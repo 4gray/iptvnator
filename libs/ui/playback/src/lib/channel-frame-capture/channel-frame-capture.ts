@@ -44,6 +44,8 @@ interface CaptureState {
     /** The profile watching when the session began, and its epoch. */
     readonly scope: PersonalScope;
     readonly generation: number;
+    /** `ChannelFramesService.clearEpoch` at the start: a clear retires it. */
+    readonly clearEpoch: number;
     /** `null` until the store answered whether the channel is due. */
     due: boolean | null;
     playedMs: number;
@@ -124,7 +126,8 @@ export function startChannelFrameCapture(options: {
             blob &&
             blob.size > 0 &&
             enabled() &&
-            personalScopeGeneration() === finished.generation
+            personalScopeGeneration() === finished.generation &&
+            frames.clearEpoch === finished.clearEpoch
                 ? frames
                       .save({
                           playlistId: finished.target.playlistId,
@@ -187,7 +190,8 @@ export function startChannelFrameCapture(options: {
         const target = channelFrameTarget(options.playback());
         if (
             target?.key !== state?.target.key ||
-            state?.generation !== personalScopeGeneration()
+            state?.generation !== personalScopeGeneration() ||
+            state?.clearEpoch !== frames.clearEpoch
         ) {
             flush(state);
             const scope = activePersonalScope();
@@ -196,6 +200,7 @@ export function startChannelFrameCapture(options: {
                       target,
                       scope,
                       generation: personalScopeGeneration(),
+                      clearEpoch: frames.clearEpoch,
                       due: null,
                       playedMs: 0,
                       next: 0,

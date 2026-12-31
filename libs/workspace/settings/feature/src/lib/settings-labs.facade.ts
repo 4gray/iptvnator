@@ -32,7 +32,9 @@ export class SettingsLabsFacade {
         // Switching the lab off deletes the kept frames: the only way to clear
         // them where Settings → Storage is not offered (the web version).
         if (saved && id === 'channelFrames' && !enabled) {
-            await this.channelFrames.clear().catch(() => undefined);
+            await this.channelFrames
+                .clear()
+                .catch(() => this.fail('SETTINGS.STORAGE.CLEAR_FAILED'));
         }
         return saved;
     }

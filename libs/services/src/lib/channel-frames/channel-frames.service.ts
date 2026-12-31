@@ -129,7 +129,14 @@ export class ChannelFramesService {
         return frame;
     }
 
+    /** Bumped by `clear`: a capture begun before it must not save. */
+    get clearEpoch(): number {
+        return this.clears;
+    }
+    private clears = 0;
+
     async clear(): Promise<void> {
+        this.clears++;
         await this.idb.clear();
         this.replace((next) => {
             for (const frame of next.values()) revoke(frame);

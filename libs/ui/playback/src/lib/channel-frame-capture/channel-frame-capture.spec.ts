@@ -57,6 +57,7 @@ describe('startChannelFrameCapture', () => {
     const frames = {
         isDue: vi.fn(),
         save: vi.fn(),
+        clearEpoch: 0,
     };
 
     @Component({ template: '' })
@@ -213,5 +214,18 @@ describe('startChannelFrameCapture', () => {
         } finally {
             setActivePersonalScope('shared');
         }
+    });
+
+    it('drops a pending picture when the frames are cleared', async () => {
+        grab.grabChannelFrame.mockReturnValueOnce(
+            candidate(10, '00000000000000ff')
+        );
+        TestBed.createComponent(HostComponent);
+        await run(30);
+        // Switched off and on again between two ticks.
+        frames.clearEpoch++;
+        playback.set({ ...live, title: 'News' });
+        await run(5);
+        expect(frames.save).not.toHaveBeenCalled();
     });
 });
