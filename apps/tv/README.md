@@ -29,6 +29,9 @@ portraits. They are browser captures of the TV interface._
 - Optional TMDB artwork, descriptions, metadata chips, cast and filmographies
   using your own API key or read access token.
 - Native TV video playback, including live preview and fullscreen viewing.
+- Subtitles and audio tracks stored inside films and episodes on LG webOS, with
+  subtitle size, colour, background, position and timing. Subtitles were
+  confirmed on a 2026 LG QNED70B (webOS TV 26) with an earlier build.
 
 ## Compatibility
 

@@ -1,6 +1,7 @@
 import { NativePlayerTransport } from './native-player-transport';
 import { Media, Playback, Progress } from '@iptvnator/tv/util';
 import { startAvplayAt } from './avplay-video';
+import { MediaTracks } from './media-tracks';
 import { tvLog } from './tv-log';
 import { NativeLiveStallWatch } from './native-live-stall';
 import { NativePositionRestore } from './native-position-restore';
@@ -67,6 +68,8 @@ export class NativePlayer extends NativePlayerTransport {
     protected playIntent = 0;
     protected activePlayIntent?: number;
     private handlers: Record<string, () => void>;
+    /** Tracks the TV's own media service lists. Empty outside LG webOS. */
+    readonly tracks: MediaTracks;
     constructor(
         readonly video: HTMLVideoElement,
         private save: (progress: Progress) => Promise<void>,
@@ -80,6 +83,7 @@ export class NativePlayer extends NativePlayerTransport {
         private onPlaying: (item: Media) => void = () => undefined
     ) {
         super();
+        this.tracks = new MediaTracks(video, () => this.changed());
         this.positionRestore = new NativePositionRestore(
             video,
             () => !!this.item,
@@ -153,6 +157,7 @@ export class NativePlayer extends NativePlayerTransport {
         };
         this.sourceSession = new NativeSourceSession(video, {
             nativeError: () => this.handleNativeError(true),
+            leaving: () => this.tracks.retire(),
             ownsPlayback: () => this.ownsPlayback(),
             retryAlternative: () => this.retryLiveFormat(),
             failure: (message) => {
@@ -376,6 +381,7 @@ export class NativePlayer extends NativePlayerTransport {
     }
     dispose() {
         this.stop();
+        this.tracks.dispose();
         clearInterval(this.timer);
         Object.keys(this.handlers).forEach((name) =>
             this.video.removeEventListener(name, this.handlers[name])
