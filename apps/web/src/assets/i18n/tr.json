@@ -2108,7 +2108,6 @@
             "PROBE_FAIL": "Kullanılamıyor",
             "PROBE_CHECKING": "Kontrol ediliyor",
             "AUTO_FAILOVER": "Hatada otomatik geçiş",
-            "PLAYING_FROM": "Şuradan oynatılıyor:",
             "SWITCH_TITLE": "Kaynak kullanılamıyor: {{playlist}} kaynağına geçiliyor",
             "SWITCH_DETAIL": "{{timecode}} konumundan devam ediliyor",
             "SWITCHED_TO": "{{playlist}} kaynağına geçildi",
@@ -2130,7 +2129,11 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "Tüm diller",
             "LANGUAGE": "Dil",
-            "SHOWING_OF_TOTAL": "{{visible}} / {{total}}"
+            "SHOWING_OF_TOTAL": "{{visible}} / {{total}}",
+            "WHERE_TO_WATCH": "Nerede izlenir",
+            "NOTHING_KNOWN": "Kalite ve dil bilinmiyor",
+            "SHOW_MORE": "{{count}} tane daha göster",
+            "SHOW_LESS": "Daha az göster"
         },
         "GRID": {
             "LOADING_MORE": "Daha fazla yükleniyor…",
@@ -2150,7 +2153,6 @@
             "EPISODE_NUMBER": "Bölüm {{episode}}",
             "RESET_PROGRESS": "İlerlemeyi sıfırla",
             "PLAY_FROM_BEGINNING": "Baştan oynat",
-            "OTHER_SOURCES": "Diğer kaynaklar",
             "OPEN_IN_EXTERNAL_PLAYER": "Harici oynatıcıda aç",
             "SHOW_IN_CATEGORY": "Kategoride göster",
             "HIDE_FROM_CONTINUE_WATCHING": "“İzlemeye devam et”ten gizle",

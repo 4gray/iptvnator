@@ -2108,7 +2108,6 @@
             "PROBE_FAIL": "Niet beschikbaar",
             "PROBE_CHECKING": "Wordt gecontroleerd",
             "AUTO_FAILOVER": "Automatisch wisselen bij fout",
-            "PLAYING_FROM": "Speelt af vanaf:",
             "SWITCH_TITLE": "Bron niet beschikbaar: overschakelen naar {{playlist}}",
             "SWITCH_DETAIL": "wordt hervat op {{timecode}}",
             "SWITCHED_TO": "Overgeschakeld naar {{playlist}}",
@@ -2130,7 +2129,11 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "Alle talen",
             "LANGUAGE": "Taal",
-            "SHOWING_OF_TOTAL": "{{visible}} van {{total}}"
+            "SHOWING_OF_TOTAL": "{{visible}} van {{total}}",
+            "WHERE_TO_WATCH": "Waar te bekijken",
+            "NOTHING_KNOWN": "Kwaliteit en taal onbekend",
+            "SHOW_MORE": "Nog {{count}} tonen",
+            "SHOW_LESS": "Minder tonen"
         },
         "GRID": {
             "LOADING_MORE": "Meer laden…",
@@ -2150,7 +2153,6 @@
             "EPISODE_NUMBER": "Aflevering {{episode}}",
             "RESET_PROGRESS": "Voortgang wissen",
             "PLAY_FROM_BEGINNING": "Vanaf het begin afspelen",
-            "OTHER_SOURCES": "Andere bronnen",
             "OPEN_IN_EXTERNAL_PLAYER": "Openen in externe speler",
             "SHOW_IN_CATEGORY": "Tonen in categorie",
             "HIDE_FROM_CONTINUE_WATCHING": "Verbergen uit ‘Verder kijken’",

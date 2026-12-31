@@ -2108,7 +2108,6 @@
             "PROBE_FAIL": "不可用",
             "PROBE_CHECKING": "检测中",
             "AUTO_FAILOVER": "出错时自动切换",
-            "PLAYING_FROM": "播放来源：",
             "SWITCH_TITLE": "播放源不可用: 正在切换到 {{playlist}}",
             "SWITCH_DETAIL": "从 {{timecode}} 继续播放",
             "SWITCHED_TO": "已切换到 {{playlist}}",
@@ -2130,7 +2129,11 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "所有语言",
             "LANGUAGE": "语言",
-            "SHOWING_OF_TOTAL": "{{visible}} / {{total}}"
+            "SHOWING_OF_TOTAL": "{{visible}} / {{total}}",
+            "WHERE_TO_WATCH": "观看来源",
+            "NOTHING_KNOWN": "画质和语言未知",
+            "SHOW_MORE": "再显示 {{count}} 个",
+            "SHOW_LESS": "收起"
         },
         "GRID": {
             "LOADING_MORE": "正在加载更多…",
@@ -2150,7 +2153,6 @@
             "EPISODE_NUMBER": "第 {{episode}} 集",
             "RESET_PROGRESS": "重置进度",
             "PLAY_FROM_BEGINNING": "从头播放",
-            "OTHER_SOURCES": "其他来源",
             "OPEN_IN_EXTERNAL_PLAYER": "在外部播放器中打开",
             "SHOW_IN_CATEGORY": "在分类中显示",
             "HIDE_FROM_CONTINUE_WATCHING": "从“继续观看”中隐藏",

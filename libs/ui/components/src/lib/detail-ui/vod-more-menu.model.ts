@@ -8,8 +8,6 @@ export interface VodMoreMenuItem {
     readonly icon?: string;
     readonly disabled?: boolean;
     readonly testId?: string;
-    /** `sources` swaps the panel to the alternative-sources list on select. */
-    readonly kind?: 'action' | 'sources';
 }
 
 /** A labelled group of rows; groups are separated by a hairline. */

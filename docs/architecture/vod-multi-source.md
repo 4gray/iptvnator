@@ -12,18 +12,44 @@ current source is dead, serves an unsupported codec, or buffers badly.
 
 |               |                                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------------- |
-| Source types  | **Xtream ↔ Xtream only**                                                                          |
-| Content       | Movies only — series are not offered a source chip                                                |
-| Environment   | **Electron only** — the chip renders nothing in the PWA                                           |
+| Source types  | From an Xtream movie page to **Xtream** copies and to **Stalker** ones in a finished local copy   |
+| Content       | Movies only: series are not offered other sources                                                 |
+| Environment   | **Electron only**: the PWA renders no list, no line and no chip                                   |
 | Auto-failover | Opt-in, **off by default** (`Settings.vodAutoFailover`); offered only on the built-in web players |
 | Pin scope     | Per movie (a global portal priority is out of scope)                                              |
 | Stream probe  | HEAD → reachable + latency, sent with the playlist's own playback headers. **No codec probing**   |
 
-Stalker never reaches the `content` table (it would need a live authenticated
-`get_ordered_list&search=` per portal), and M3U playlists are stored as a JSON
-blob whose search path forces `content_type: 'live'`. Both are additive later
-without changing the contracts — `VodSourceCandidate.portalType` already carries
-`'xtream' | 'stalker' | 'm3u'` and discovery sits behind a service interface.
+M3U playlists take no part: they are stored as a JSON blob whose search path
+forces `content_type: 'live'`. The Stalker movie page has no list of its own yet.
+
+### Stalker copies
+
+Stalker never reaches the `content` table. A portal takes part through the local
+copy of its catalog (the `stalkerCatalog` lab, see
+[Stalker contracts](./stalker-portal.md)), and only a **finished** one: a portal
+without it is not asked, because that would take a live authenticated search per
+portal on every movie page.
+
+- **Search.** With the lab on, discovery passes `stalker: true` to
+  `DB_FIND_TITLE_SOURCES` and `stalker-title-sources.operations.ts` answers after
+  the Xtream rows. Both go through one confirmation (`title-source-match.util.ts`).
+  A Stalker row is compared under its title and then its original one, and the
+  year the portal states in a field of its own counts beside a year in the title.
+  A year tagged on one name is held against the other name too, so the 1984 film
+  cannot pass by an untagged original title. Accents on either side do not matter.
+  Shows listed among the movies are left out.
+- **Hidden and locked.** The worker skips hidden categories. The parental lock is
+  applied by `VodSourceDiscoveryService`, which also withholds a copy without a
+  category while its portal has any locked.
+- **Identity.** `${playlistId}:stalker:${id}` with the portal's numeric id, the key
+  its own page uses for the playback position. A pin and a position are stored by
+  number, so a movie with another kind of id is not offered. A pin to a copy that
+  is not found again (lab off, copy removed) is ignored, as for any other source.
+- **Stream.** `VodSourceCandidate.stalker` carries the listed row, and
+  `StalkerVodSourceService` turns it into a link through
+  `StalkerSecondStreamService` (`create_link`) on Watch or Check, never before.
+- **Facts.** A portal states none about a file, so a Stalker copy keeps its guesses
+  from the title and offers no second check once it has a verdict.
 
 A probe answer is cached per _request_, not per URL: two playlists can share a
 stream URL and require different headers, and one of them answering 403 says
@@ -61,7 +87,8 @@ Three rules follow, and each is enforced in code rather than by convention:
 2. **Unknown is not "unavailable".** `VodSourceProbeStatus` separates `fail`
    (contacted and refused) from `unknown` (timed out, blocked by the redirect
    policy, or no probe capability). A probe returning HTTP status `0` maps to
-   `unknown`; the UI keeps offering a check and never shows the source as dead.
+   `unknown`; the UI says it could not check, keeps offering a check and never
+   shows the source as dead.
 3. **Empty beats wrong.** Quality is derived from pixel _width_, because
    letterboxed masters are cropped vertically — a 2.39:1 1080p film is 1920×800,
    and 800 alone is indistinguishable from a 1280×800 encode. With no width, a
@@ -94,9 +121,11 @@ Facts arrive when the source is resolved.
 VOD details page (Xtream)
   └── VodMultiSourceHostService          component-provided, one per open movie
         ├── VodMultiSourceController     session state + failover ranking
-        ├── VodSourceDiscoveryService ──► DB_FIND_TITLE_SOURCES (trigram FTS)
+        ├── VodSourceDiscoveryService ──► DB_FIND_TITLE_SOURCES (trigram FTS,
+        │                                  Stalker local copies)
         ├── VodSourceResolverService  ──► foreign playlist creds → get_vod_info
         │                                  → constructVodUrl
+        │                                  or StalkerVodSourceService → create_link
         ├── VodSourcePinService       ──► DB_GET/SET/CLEAR_VOD_SOURCE_PIN
         └── StreamProbeService        ──► STREAM_PROBE_URL (main process)
 ```
@@ -114,46 +143,70 @@ and so its ranking logic is testable without TestBed.
 | -------------------------- | ---------------------------------------------------------------------- |
 | DTOs, match key            | `libs/shared/interfaces/src/lib/vod-source*.ts`                        |
 | Pin table                  | `libs/shared/database/src/lib/vod-source-pins.schema.ts`               |
-| Discovery SQL              | `apps/electron-backend/.../operations/title-sources.operations.ts`     |
+| Discovery SQL              | `apps/electron-backend/.../operations/*title-sources.operations.ts`    |
 | Pin CRUD                   | `apps/electron-backend/.../operations/vod-source-pin.operations.ts`    |
 | Probe handler              | `apps/electron-backend/src/app/events/stream-probe.ts`                 |
 | Discovery / resolve / rank | `libs/portal/shared/data-access/src/lib/multi-source/`                 |
 | Probe + pin clients        | `libs/services/src/lib/{stream-probe,vod-source-pin}.service.ts`       |
-| Row / popover / chip       | `libs/ui/components/src/lib/vod-sources/`                              |
+| List / line / popover      | `libs/ui/components/src/lib/vod-sources/`                              |
 | Page wiring                | `libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-*.ts` |
 
-### One picker, two places, two counts
+### The list on the page
 
-The chip on the action row and the chip in the inline player's now-playing bar
-are the same component, so both are handed the same `matchKind` and the same
-`vodAutoFailover` value and both write the setting back. A copy that rendered
-the toggle off while it was on — and did nothing when flipped — would be worse
-than not offering it.
+From two copies on, the movie page has a "Where to watch" section
+(`app-vod-source-list`) as the first of its extras, before Cast & crew, in the
+hero state, under the player and on the fallback page. It is where copies are
+compared and picked; the "…" menu has no sources row. The sources panel stays
+in the player's now-playing bar and on the error screen, where the list is out
+of sight.
 
-The two numbers around it are deliberately different, because their sentences
-are: the details-page chip says "Sources N" and counts every copy across all
-playlists — the total the popover lists, route copy included — while the
-caption says "also found in N other playlists" and counts distinct
-**playlists** (`alternativePlaylistCount`). The popover groups a portal's
-three copies of a film under that one portal, so a badge counting playlists
-would contradict the "All (N)" chip inside, and a caption counting streams
-would contradict the grouped list it invites the user to open. (The in-player
-chip still passes the alternatives count: its sentence is "N other places to
-go", not "N copies exist".)
+- One row per copy: the playlist's name and state dot (on its first copy only),
+  what the copy is, its check, pin, and Watch. The copy in use has the "Current"
+  or "Playing" mark instead of Watch.
+- **The copy in use** is `currentSource`: the one a player holds, otherwise the
+  one Play would start, which a pin decides. It leads the list and never moves
+  under "Not responding", whatever its playlist says. Its playlist's other
+  copies follow it; the rest keep the order of `createSourceAvailability`.
+- Stated values and guesses never share a phrase: "4K, HEVC, MKV · German, from
+  the title" (`vodSourceFacts`). A language is always a guess unless the
+  provider names the audio track's, and an unrecognised tag ("VIP |") is not
+  shown as one. A copy about which nothing is known says so.
+- The raw stream title appears only on copies of one playlist that would
+  otherwise read the same.
+- Five copies are listed in full. A longer list shows four and "Show N more".
+  Copies that do not answer fold the same way, on their own.
+- "Check" is offered while a copy has no verdict or nothing stated by the provider
+  (a reopened page keeps a recent verdict, not the facts that came with it).
+  "Check all" appears from three copies on and covers the folded rows too.
+
+**One copy is not a list.** The credits carry a "Source" line
+(`app-vod-source-line`) instead, with the same facts and the check. With several
+copies the line names the copy in use and counts the other **playlists** ("also
+found in 2 other sources"), or the versions when they all sit in one playlist;
+pressing that scrolls to the list, marks it for a moment and moves the keyboard
+focus there (`revealVodSourceList`).
+
+### The chip in the player
+
+The chip in the inline player's now-playing bar opens the sources popover. It is
+handed the page's `matchKind` and `vodAutoFailover` value and writes the setting
+back; that and the playback settings are where automatic switching is turned on.
+Its number is the alternatives count: "N other places to go", not "N copies
+exist".
 
 ### The version button
 
 When the playlist Play uses lists the film more than once, the details page
 shows a button beside Play: the quality of the copy Play starts and the number
-of versions ("4K", "3 versions"). It is the `versions` variant of the same chip
-and opens the same popover, so there is still one picker. The quality follows
+of versions ("4K", "3 versions"). It leads to the list on the page, so there is
+still one picker. The quality follows
 the honesty rule: `~4K` while it is only a guess from the title, and no quality
 line when nothing is known. With a pin in another playlist the button counts
 that playlist's copies.
 
 Versions are matched like every other source, by title and year. Two different
 films with one title and no stated year in the same portal therefore look like
-versions; the raw stream title on each copy row is what tells them apart.
+versions; the raw stream title, the row's tooltip, is what tells them apart.
 
 The movie catalog can show such a film as one card: see [grouped movie
 versions](xtream-portal-compatibility.md#grouped-movie-versions). Details can name
@@ -374,11 +427,15 @@ playable: the state is a hint, and the person may know better.
 ### Checks: bounded, remembered
 
 "Check all" (and the Available filter's implicit one) fires one task per
-unchecked source, and each task costs a live `get_vod_info` against a foreign
-portal plus a HEAD at the stream. The host therefore runs at most **4**
+unchecked source, and each task costs a live `get_vod_info` (or a Stalker
+`create_link`) against a foreign portal plus a HEAD at the stream. The host therefore runs at most **4**
 checks concurrently (`createCheckQueue` in the vod-details folder); a row
 flips to "checking" the moment it is asked for — which is also what dedupes a
 second click while it waits for a slot.
+
+The HEAD carries the headers playback would send (`probePlayback`, shared with the
+Library's check), except a portal's cookie or token. A 401 or 403 to a stream that
+needs those is therefore `unknown`, not `fail`.
 
 Settled verdicts (`ok`/`fail`, never `unknown`) are remembered for 10 minutes
 in the root-provided `VodSourceProbeCacheService`, keyed by source id — i.e.
@@ -492,7 +549,7 @@ A rerun can also legitimately _drop_ the playing row: the year the enrichment
 supplies makes the year gate reject a copy the yearless search had admitted
 ("Dune" 1984 while watching the 2021 film). Off the list is right — it is not
 the same film. Off the screen is not, so `applyDiscoveredSources` keeps it as a
-row and leaves it active; a caption naming a playlist that is not streaming
+row and leaves it active; a page naming a playlist that is not streaming
 anything would be a lie about the one thing this feature exists to state.
 
 ## What the queries are allowed to miss
@@ -741,16 +798,16 @@ a page that shows a Stop button for a session whose progress it discards keeps
 the resume point at wherever playback began, so a switch an hour later rewinds
 the whole session.
 
-The caption itself appears only while a player is actually running — inline or
-a matched external session, and not while a playback diagnostic is up.
+The "Playing" mark itself appears only while a player is actually running:
+inline or a matched external session, and not while a playback diagnostic is up.
 Discovery marks a source active as the page opens, so gating on that alone
-would have the page claim "Playing from …" before Play was pressed, after the
+would have the page claim "Playing" before Play was pressed, after the
 player was closed, and over the error screen for a stream that would not
 play.
 
 Whichever source ends up playing, the "playing" badge follows it: starting the
 route's own stream (Play, Resume, Restart, or the fallback after a pin does not
-apply) hands the badge back to the route row, or the picker and caption go on
+apply) hands the badge back to the route row, or the list and the player's panel go on
 naming an alternative that is no longer running. That hand-back also
 invalidates a switch still resolving — the user chose the route stream, and an
 older resolution arriving afterwards would replace what they just asked for. And a source started through
@@ -772,7 +829,7 @@ indistinguishable — so the PWA cannot answer these questions honestly rather
 than merely lacking a convenience.
 
 Every entry point is gated on a bridge `typeof` check (`isAvailable`), matching
-`CatalogTitleMatchService`. In the PWA the chip renders nothing and the
+`CatalogTitleMatchService`. In the PWA the list and the chip do not appear and the
 auto-failover setting is hidden.
 
 ## Resuming a pinned copy
@@ -996,15 +1053,14 @@ past `launching`. Every path that mounts a stream clears the latch first —
 Play, Restart, and a source switch, which puts a DIFFERENT stream into the
 same host and so cannot inherit the old one's evidence.
 
-Two things read it, and they must agree: the "Playing from" caption, and the
-source row's badge — which reads `Current` when a source is merely selected and
-`Playing` once one really is.
+The mark of the copy in use reads it, on the page and in the player's panel:
+`Current` when a source is merely selected and `Playing` once one really is.
 
 ## Where the route's code lives
 
 `VodDetailsRouteComponent` is a thin host. The multi-source concerns it grew
 live in `VodDetailsMultiSourceUiService` (component-provided): the
-`playbackLive` evidence, the caption, the primary button's position, the
+`playbackLive` evidence, the copy in use, the primary button's position, the
 source actions, and the failover toast. The "Similar" rail and offline
 downloads sit in their own component-provided services beside it.
 

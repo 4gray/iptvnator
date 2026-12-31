@@ -267,7 +267,7 @@ describe('VodMultiSourceHostService — pinning', () => {
                 quality: { value: 'HD', provenance: 'parsed' },
             }),
         ]);
-        expect(service.hasAlternatives()).toBe(false);
+        expect(service.alternatives()).toEqual([]);
     });
 
     it('hands the playing badge back when the route stream starts', async () => {

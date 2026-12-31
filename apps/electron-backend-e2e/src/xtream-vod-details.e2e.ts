@@ -90,6 +90,9 @@ test.describe('Xtream VOD Details', () => {
             ).toContainText(
                 'Extended metadata was not provided by this source.'
             );
+            await expect(
+                app.mainWindow.locator('app-vod-source-line')
+            ).toContainText('Xtream Empty Metadata');
 
             const playButton = app.mainWindow
                 .locator('button.play-btn')

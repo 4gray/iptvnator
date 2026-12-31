@@ -1,5 +1,5 @@
-import { inject, Injectable } from '@angular/core';
-import { ParentalLockService } from '@iptvnator/services';
+import { inject, Injectable, Injector } from '@angular/core';
+import { ParentalLockService, SettingsStore } from '@iptvnator/services';
 import {
     normalizeTitleKeys,
     releaseTagYear,
@@ -17,7 +17,9 @@ import { parseTitleMetadata } from './vod-source-metadata.util';
  * included: a portal can list HD and 4K versions side by side.
  *
  * Electron-only, and deliberately lazy: it runs when a detail page opens, not
- * as a background index. Discovery returns rows the `content` table can prove
+ * as a background index. Xtream playlists are searched in the `content` table,
+ * Stalker portals in the finished local copies of their catalogs (a lab); a
+ * portal without one is not asked. Discovery returns rows those can prove
  * — title, ids, poster — and NOTHING about container, codec or audio, because
  * those columns do not exist. Everything a row shows at this stage is either a
  * hard id or a guess parsed off the title and marked as one.
@@ -47,6 +49,7 @@ export interface VodSourceDiscoveryResult {
 export class VodSourceDiscoveryService {
     private readonly logger = createLogger('VodSourceDiscovery');
     private readonly parentalLock = inject(ParentalLockService);
+    private readonly injector = inject(Injector);
 
     get isAvailable(): boolean {
         return (
@@ -78,13 +81,14 @@ export class VodSourceDiscoveryService {
             const rows = await window.electron.dbFindTitleSources({
                 title: request.title,
                 year: request.year ?? null,
+                ...(this.readsStalkerCopies() ? { stalker: true } : {}),
             });
 
             const siblings = await this.findCatalogSiblings(request);
             const known = new Set((rows ?? []).map(rowId));
             return {
                 sources: [
-                    ...(rows ?? []),
+                    ...(rows ?? []).filter((row) => !this.isWithheld(row)),
                     ...siblings.filter((row) => !known.has(rowId(row))),
                 ].map(toCandidate),
                 matchKind: 'title-year',
@@ -93,6 +97,32 @@ export class VodSourceDiscoveryService {
             this.logger.warn('VOD source discovery failed:', error);
             return empty;
         }
+    }
+
+    /** Stalker copies exist only while the "Stalker local catalog" lab is on. */
+    private readsStalkerCopies(): boolean {
+        return (
+            this.injector.get(SettingsStore, null)?.stalkerCatalogLab?.() ===
+            true
+        );
+    }
+
+    /**
+     * The worker filters locked Xtream categories itself but does not know
+     * the Stalker ones. A copy without a category stays out while its portal
+     * has any locked: it may belong to one of them.
+     */
+    private isWithheld({ playlistId, stalker }: VodSourceCandidateRow) {
+        if (!stalker || !this.parentalLock.active()) {
+            return false;
+        }
+        return stalker.categoryId === null
+            ? this.parentalLock.lockedStalkerIds(playlistId, 'vod').length > 0
+            : this.parentalLock.isStalkerCategoryLocked(
+                  playlistId,
+                  'vod',
+                  stalker.categoryId
+              );
     }
 
     /** Versions the first search misses, because the details differ. */
@@ -123,7 +153,7 @@ export class VodSourceDiscoveryService {
 }
 
 function rowId(row: VodSourceCandidateRow): string {
-    return `${row.playlistId}:xtream:${row.xtreamId}`;
+    return `${row.playlistId}:${row.stalker ? 'stalker' : 'xtream'}:${row.xtreamId}`;
 }
 
 function toCandidate(row: VodSourceCandidateRow): VodSourceCandidate {
@@ -135,8 +165,9 @@ function toCandidate(row: VodSourceCandidateRow): VodSourceCandidate {
         id: rowId(row),
         playlistId: row.playlistId,
         playlistName: row.playlistName,
-        portalType: 'xtream',
+        portalType: row.stalker ? 'stalker' : 'xtream',
         contentId: row.xtreamId,
+        ...(row.stalker ? { stalker: row.stalker } : {}),
         rawTitle: row.title,
         matchConfidence: row.matchConfidence,
         year: row.year,

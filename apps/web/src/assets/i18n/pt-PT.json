@@ -2108,7 +2108,6 @@
             "PROBE_FAIL": "Indisponível",
             "PROBE_CHECKING": "A verificar",
             "AUTO_FAILOVER": "Mudança automática em caso de erro",
-            "PLAYING_FROM": "A reproduzir a partir de:",
             "SWITCH_TITLE": "Fonte indisponível: a mudar para {{playlist}}",
             "SWITCH_DETAIL": "a retomar em {{timecode}}",
             "SWITCHED_TO": "Fonte alterada para {{playlist}}",
@@ -2130,7 +2129,11 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "Todos os idiomas",
             "LANGUAGE": "Idioma",
-            "SHOWING_OF_TOTAL": "{{visible}} de {{total}}"
+            "SHOWING_OF_TOTAL": "{{visible}} de {{total}}",
+            "WHERE_TO_WATCH": "Onde ver",
+            "NOTHING_KNOWN": "Qualidade e idioma desconhecidos",
+            "SHOW_MORE": "Mostrar mais {{count}}",
+            "SHOW_LESS": "Mostrar menos"
         },
         "GRID": {
             "LOADING_MORE": "A carregar mais…",
@@ -2150,7 +2153,6 @@
             "EPISODE_NUMBER": "Episódio {{episode}}",
             "RESET_PROGRESS": "Repor progresso",
             "PLAY_FROM_BEGINNING": "Reproduzir desde o início",
-            "OTHER_SOURCES": "Outras fontes",
             "OPEN_IN_EXTERNAL_PLAYER": "Abrir no leitor externo",
             "SHOW_IN_CATEGORY": "Mostrar na categoria",
             "HIDE_FROM_CONTINUE_WATCHING": "Ocultar de «Continuar a ver»",

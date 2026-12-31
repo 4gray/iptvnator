@@ -2108,7 +2108,6 @@
             "PROBE_FAIL": "Nem elérhető",
             "PROBE_CHECKING": "Ellenőrzés…",
             "AUTO_FAILOVER": "Automatikus váltás hiba esetén",
-            "PLAYING_FROM": "Lejátszás innen:",
             "SWITCH_TITLE": "A forrás nem érhető el: váltás erre: {{playlist}}",
             "SWITCH_DETAIL": "folytatás innen: {{timecode}}",
             "SWITCHED_TO": "Átváltva erre: {{playlist}}",
@@ -2130,7 +2129,11 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "Minden nyelv",
             "LANGUAGE": "Nyelv",
-            "SHOWING_OF_TOTAL": "{{visible}} / {{total}}"
+            "SHOWING_OF_TOTAL": "{{visible}} / {{total}}",
+            "WHERE_TO_WATCH": "Hol nézhető",
+            "NOTHING_KNOWN": "A minőség és a nyelv ismeretlen",
+            "SHOW_MORE": "Még {{count}} megjelenítése",
+            "SHOW_LESS": "Kevesebb"
         },
         "GRID": {
             "LOADING_MORE": "További elemek betöltése…",
@@ -2150,7 +2153,6 @@
             "EPISODE_NUMBER": "{{episode}}. epizód",
             "RESET_PROGRESS": "Lejátszási előrehaladás visszaállítása",
             "PLAY_FROM_BEGINNING": "Lejátszás az elejétől",
-            "OTHER_SOURCES": "Más források",
             "OPEN_IN_EXTERNAL_PLAYER": "Megnyitás külső lejátszóban",
             "SHOW_IN_CATEGORY": "Megjelenítés a kategóriában",
             "HIDE_FROM_CONTINUE_WATCHING": "Elrejtés a „Megtekintés folytatása” sávból",

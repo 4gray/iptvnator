@@ -39,11 +39,14 @@ export * from './lib/season-container/season-watch-presenter';
 export * from './lib/season-container/season-watch-toggle.util';
 export * from './lib/vod-sources/vod-source-copy-row.component';
 export * from './lib/vod-sources/vod-source-filtering.util';
+export * from './lib/vod-sources/vod-source-line.component';
+export * from './lib/vod-sources/vod-source-list.component';
 export * from './lib/vod-sources/vod-source-row.component';
 export * from './lib/vod-sources/vod-source-tag-list.component';
 export * from './lib/vod-sources/vod-source-tags';
 export * from './lib/vod-sources/vod-sources-chip.component';
 export * from './lib/vod-sources/vod-sources-menu.component';
+export * from './lib/vod-sources/vod-versions-button.component';
 export * from './lib/watched-badge/watched-badge.component';
 export * from './lib/window-controls/window-controls.component';
 

@@ -67,37 +67,50 @@ test.describe('VOD multi-source', () => {
                 /\/workspace\/xtreams\/[^/]+\/vod\/[^/]+\/[^/]+$/
             );
 
-            // Discovery is lazy, so the "Other sources" row of the "…" menu
-            // appears after the detail view.
-            const more = app.mainWindow.locator(
-                '[data-testid="vod-more-menu"]'
+            // Discovery is lazy: the list joins the page after its details.
+            const list = app.mainWindow.locator('app-vod-source-list');
+            await expect(list).toBeVisible({ timeout: 20000 });
+            await expect(list.getByRole('heading', { level: 2 })).toHaveText(
+                'Where to watch'
             );
-            await expect(more).toBeVisible({ timeout: 20000 });
-            await more.click();
-            const sourcesRow = app.mainWindow.locator(
-                '[data-test-id="vod-menu-sources"]'
-            );
-            await expect(sourcesRow).toBeVisible({ timeout: 20000 });
-            // The hint counts the alternatives: the same film in the other
-            // portal, not the route's own copy.
-            await expect(sourcesRow).toContainText('1');
+            // Portal B was added last and is active, so its copy leads.
+            const names = list.locator('.copy__name');
+            await expect(names).toHaveText([
+                'Multi Source B',
+                'Multi Source A',
+            ]);
+            const current = list
+                .locator('app-vod-source-list-row')
+                .filter({ hasText: 'Current' });
+            await expect(current).toContainText('Multi Source B');
+            const line = app.mainWindow.locator('app-vod-source-line');
+            await expect(line).toContainText('Multi Source B');
+            await expect(line).toContainText('also found in 1 other source');
 
-            await sourcesRow.click();
-
-            // Both the playing source and the alternative are listed.
-            const rows = app.mainWindow.locator('app-vod-source-row');
-            await expect(rows).toHaveCount(2);
-            // Portal B was added last and is active, so A is the alternative.
+            // The menu no longer repeats the list.
+            await app.mainWindow
+                .locator('[data-testid="vod-more-menu"]')
+                .click();
             await expect(
-                rows.filter({ hasText: 'Multi Source A' })
-            ).toHaveCount(1);
-            // The playing row must name its playlist, never a raw UUID.
+                app.mainWindow.locator('[data-test-id="vod-menu-copy-url"]')
+            ).toBeVisible();
             await expect(
-                rows.filter({ hasText: 'Multi Source B' })
-            ).toHaveCount(1);
-
+                app.mainWindow.locator('[data-test-id="vod-menu-sources"]')
+            ).toHaveCount(0);
             await app.mainWindow.keyboard.press('Escape');
-            await app.mainWindow.locator('.play-btn').first().click();
+
+            await list
+                .locator('app-vod-source-list-row')
+                .filter({ hasText: 'Multi Source A' })
+                .getByRole('button', { name: 'Watch' })
+                .click();
+            await expect(
+                app.mainWindow.locator('app-portal-inline-player')
+            ).toBeVisible();
+            await expect(names).toHaveText([
+                'Multi Source A',
+                'Multi Source B',
+            ]);
             const trigger = app.mainWindow.locator(
                 'app-portal-inline-player .sources-chip'
             );
@@ -161,19 +174,12 @@ test.describe('VOD multi-source', () => {
             await clickCategoryByNameExact(page, vodFixture.categoryName);
             await clickGridListCardByTitle(page, movieTitle);
 
-            await page.locator('[data-testid="vod-more-menu"]').click();
-            const sourcesRow = page.locator(
-                '[data-test-id="vod-menu-sources"]'
-            );
-            await expect(sourcesRow).toContainText('2', { timeout: 20_000 });
-            await sourcesRow.click();
-
-            const list = page.locator('.sources-menu__list');
+            const list = page.locator('app-vod-source-list');
             await expect(
                 list.locator('[data-test-id="sources-unreachable"]')
             ).toHaveText('Not responding', { timeout: 30_000 });
             await expect(
-                list.locator('.source-row__name, .sources-menu__section')
+                list.locator('.copy__name, .copies__heading')
             ).toHaveText([
                 /Home Portal/,
                 /Nova TV/,
@@ -182,6 +188,7 @@ test.describe('VOD multi-source', () => {
             ]);
             for (const theme of ['light', 'dark'] as const) {
                 await applyTheme(page, theme);
+                await list.scrollIntoViewIfNeeded();
                 await page.screenshot({
                     animations: 'disabled',
                     path: testInfo.outputPath(`sources-${theme}.png`),
@@ -223,9 +230,12 @@ test.describe('VOD multi-source', () => {
             await expect(button).toContainText('3 versions');
 
             await button.click();
-            const copies = page.locator('app-vod-source-copy-row');
+            const list = page.locator('app-vod-source-list');
+            await expect(list.locator('section')).toBeFocused();
+            await expect(list).toBeInViewport();
+            const copies = list.locator('app-vod-source-list-row');
             await expect(copies).toHaveCount(3);
-            const uhd = copies.filter({ hasText: ' 4K' });
+            const uhd = copies.filter({ hasText: '4K' });
             await uhd
                 .getByRole('button', { name: 'Make this the main source' })
                 .click();
@@ -277,18 +287,22 @@ test.describe('VOD multi-source', () => {
                 /\/workspace\/xtreams\/[^/]+\/vod\/[^/]+\/[^/]+$/
             );
 
-            // The action row must look exactly as it did before this feature.
+            // One copy: a line among the credits, no list of one.
             await expect(
                 app.mainWindow.locator('.play-btn').first()
             ).toBeVisible({ timeout: 20000 });
-            await app.mainWindow
-                .locator('[data-testid="vod-more-menu"]')
-                .click();
+            const line = app.mainWindow.locator('app-vod-source-line');
+            await expect(line).toContainText('Multi Source A', {
+                timeout: 20000,
+            });
+            // The mock's stream leads to a public host, so the verdict depends
+            // on the network; that there is one does not.
+            await line.getByRole('button', { name: 'Check' }).click();
+            await expect(line).toContainText(/Available|Could not check/, {
+                timeout: 20000,
+            });
             await expect(
-                app.mainWindow.locator('[data-test-id="vod-menu-copy-url"]')
-            ).toBeVisible();
-            await expect(
-                app.mainWindow.locator('[data-test-id="vod-menu-sources"]')
+                app.mainWindow.locator('app-vod-source-list')
             ).toHaveCount(0);
         } finally {
             await closeElectronApp(app);

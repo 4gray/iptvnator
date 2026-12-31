@@ -138,32 +138,12 @@ describe('VodMultiSourceHostService', () => {
 
         expect(service.sources()).toHaveLength(1);
         expect(rowFor(CURRENT_A_ID)?.isActive).toBe(true);
-        expect(service.hasAlternatives()).toBe(false);
-        expect(service.alternativeCount()).toBe(0);
+        expect(service.alternatives()).toEqual([]);
 
         await loadMovie([ALT_TWO]);
 
         expect(service.sources()).toHaveLength(2);
-        expect(service.hasAlternatives()).toBe(true);
-        expect(service.alternativeCount()).toBe(1);
-    });
-
-    it('counts playlists, not copies, for the "found in N others" caption', async () => {
-        // Two copies inside ONE other playlist. The popover groups them under
-        // that single portal, so a caption reading "also found in 2 other
-        // playlists" would contradict the list it invites the user to open.
-        const secondCopy: VodSourceCandidate = {
-            ...ALT_TWO,
-            id: `${ALT_TWO.playlistId}:xtream:999`,
-            contentId: 999,
-        };
-        await loadMovie([ALT_TWO, secondCopy]);
-
-        expect(service.alternativeCount()).toBe(2);
-        expect(service.alternativePlaylistCount()).toBe(1);
-
-        await loadMovie([ALT_TWO, secondCopy, ALT_THREE]);
-        expect(service.alternativePlaylistCount()).toBe(2);
+        expect(service.alternatives()).toHaveLength(1);
     });
 
     it('carries the live timecode into the resolve call and the playback', async () => {

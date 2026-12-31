@@ -27,11 +27,6 @@
             "Async function 'main'": [346]
         }
     },
-    "apps/electron-backend/src/app/database/operations/title-sources.operations.ts": {
-        "complexity": {
-            "Async function 'findTitleSources'": [24]
-        }
-    },
     "apps/electron-backend/src/app/database/operations/xtream-catalog-state.ts": {
         "complexity": {
             "Function 'checkXtreamCatalogConnection'": [22]

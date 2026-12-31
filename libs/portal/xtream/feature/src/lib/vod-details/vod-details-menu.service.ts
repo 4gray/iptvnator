@@ -22,10 +22,8 @@ import {
 import { VodDetailsMultiSourceUiService } from './vod-details-multi-source-ui.service';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import { withoutVodResetTarget } from './vod-details-reset-target';
-import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 
 export const VOD_MENU_ACTION = {
-    Sources: 'sources',
     ExternalPlayer: 'external-player',
     CopyUrl: 'copy-url',
     StartOver: 'start-over',
@@ -53,7 +51,6 @@ export class VodDetailsMenuService {
     private readonly xtreamStore = inject(XtreamStore);
     private readonly playback = inject(VodDetailsPlaybackService);
     private readonly msUi = inject(VodDetailsMultiSourceUiService);
-    private readonly multiSource = inject(VodMultiSourceHostService);
     private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settingsStore = inject(SettingsStore);
@@ -83,16 +80,6 @@ export class VodDetailsMenuService {
             this.playback.playbackStartPending() ||
             this.playback.startBlocked();
         const sourceRows: VodMoreMenuSection['items'][number][] = [];
-        if (this.multiSource.hasAlternatives()) {
-            sourceRows.push({
-                id: VOD_MENU_ACTION.Sources,
-                labelKey: 'PORTALS.DETAIL.OTHER_SOURCES',
-                icon: 'video_library',
-                hint: this.multiSource.alternativeCount(),
-                kind: 'sources',
-                testId: 'vod-menu-sources',
-            });
-        }
         if (item && this.runtime.supportsManagedExternalPlayers) {
             sourceRows.push({
                 id: VOD_MENU_ACTION.ExternalPlayer,

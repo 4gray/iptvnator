@@ -34,7 +34,7 @@ import {
 } from './vod-multi-source-session';
 import type { VodMultiSourceSwitchNotice } from './vod-multi-source-notice';
 import { createSourceAvailability } from './vod-multi-source-availability';
-import { createVodSourceCounts } from './vod-multi-source-counts';
+import { createVodSourceAlternatives } from './vod-multi-source-alternatives';
 import { createCheckQueue } from './vod-multi-source-check-queue';
 import {
     currentSourceRow,
@@ -160,11 +160,7 @@ export class VodMultiSourceHostService {
     readonly lastSwitch = this._lastSwitch.asReadonly();
     readonly previousSourceId = this._previousSourceId.asReadonly();
 
-    private readonly counts = createVodSourceCounts(this.sources);
-    readonly alternatives = this.counts.alternatives;
-    readonly hasAlternatives = this.counts.hasAlternatives;
-    readonly alternativeCount = this.counts.alternativeCount;
-    readonly alternativePlaylistCount = this.counts.alternativePlaylistCount;
+    readonly alternatives = createVodSourceAlternatives(this.sources);
     readonly matchKind = computed(() => this.controller.matchKind());
 
     /** Opt-in and off by default — a silent switch is never acceptable. */

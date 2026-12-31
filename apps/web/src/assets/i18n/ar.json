@@ -2108,7 +2108,6 @@
             "PROBE_FAIL": "غير متاح",
             "PROBE_CHECKING": "جارٍ التحقق",
             "AUTO_FAILOVER": "التبديل التلقائي عند الخطأ",
-            "PLAYING_FROM": "التشغيل من:",
             "SWITCH_TITLE": "المصدر غير متاح: جارٍ التبديل إلى {{playlist}}",
             "SWITCH_DETAIL": "الاستئناف عند {{timecode}}",
             "SWITCHED_TO": "تم التبديل إلى {{playlist}}",
@@ -2130,7 +2129,11 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "كل اللغات",
             "LANGUAGE": "اللغة",
-            "SHOWING_OF_TOTAL": "{{visible}} من {{total}}"
+            "SHOWING_OF_TOTAL": "{{visible}} من {{total}}",
+            "WHERE_TO_WATCH": "أين تشاهده",
+            "NOTHING_KNOWN": "الجودة واللغة غير معروفتين",
+            "SHOW_MORE": "عرض {{count}} أخرى",
+            "SHOW_LESS": "عرض أقل"
         },
         "GRID": {
             "LOADING_MORE": "جارٍ تحميل المزيد…",
@@ -2150,7 +2153,6 @@
             "EPISODE_NUMBER": "الحلقة {{episode}}",
             "RESET_PROGRESS": "إعادة ضبط التقدم",
             "PLAY_FROM_BEGINNING": "التشغيل من البداية",
-            "OTHER_SOURCES": "مصادر أخرى",
             "OPEN_IN_EXTERNAL_PLAYER": "فتح في مشغّل خارجي",
             "SHOW_IN_CATEGORY": "عرض في الفئة",
             "HIDE_FROM_CONTINUE_WATCHING": "إخفاء من «متابعة المشاهدة»",

@@ -1515,10 +1515,12 @@ export interface ElectronBridgeApi {
         titles: string[],
         options?: CatalogTitleMatchOptions
     ) => Promise<CatalogTitleMatch[]>;
-    /** VOD multi-source: every copy of a movie in the user's Xtream playlists */
+    /** VOD multi-source: every copy of a movie in the user's sources */
     dbFindTitleSources: (request: {
         title: string;
         year?: number | null;
+        /** Also read the finished local copies of Stalker catalogs. */
+        stalker?: boolean;
     }) => Promise<VodSourceCandidateRow[]>;
     /** Per-movie pinned source; keys are passed most-trusted first */
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;

@@ -2108,7 +2108,6 @@
             "PROBE_FAIL": "Μη διαθέσιμη",
             "PROBE_CHECKING": "Ελέγχεται",
             "AUTO_FAILOVER": "Αυτόματη αλλαγή σε σφάλμα",
-            "PLAYING_FROM": "Αναπαραγωγή από:",
             "SWITCH_TITLE": "Η πηγή δεν είναι διαθέσιμη: μετάβαση σε {{playlist}}",
             "SWITCH_DETAIL": "συνέχεια από {{timecode}}",
             "SWITCHED_TO": "Έγινε μετάβαση σε {{playlist}}",
@@ -2130,7 +2129,11 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "Όλες οι γλώσσες",
             "LANGUAGE": "Γλώσσα",
-            "SHOWING_OF_TOTAL": "{{visible}} από {{total}}"
+            "SHOWING_OF_TOTAL": "{{visible}} από {{total}}",
+            "WHERE_TO_WATCH": "Πού θα το δείτε",
+            "NOTHING_KNOWN": "Άγνωστη ποιότητα και γλώσσα",
+            "SHOW_MORE": "Εμφάνιση {{count}} ακόμη",
+            "SHOW_LESS": "Λιγότερα"
         },
         "GRID": {
             "LOADING_MORE": "Φόρτωση περισσότερων…",
@@ -2150,7 +2153,6 @@
             "EPISODE_NUMBER": "Επεισόδιο {{episode}}",
             "RESET_PROGRESS": "Επαναφορά προόδου",
             "PLAY_FROM_BEGINNING": "Αναπαραγωγή από την αρχή",
-            "OTHER_SOURCES": "Άλλες πηγές",
             "OPEN_IN_EXTERNAL_PLAYER": "Άνοιγμα σε εξωτερικό player",
             "SHOW_IN_CATEGORY": "Εμφάνιση στην κατηγορία",
             "HIDE_FROM_CONTINUE_WATCHING": "Απόκρυψη από το «Συνέχεια παρακολούθησης»",

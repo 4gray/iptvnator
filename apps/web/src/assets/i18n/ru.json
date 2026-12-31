@@ -2108,7 +2108,6 @@
             "PROBE_FAIL": "Недоступен",
             "PROBE_CHECKING": "Проверка",
             "AUTO_FAILOVER": "Авто-переключение при ошибке",
-            "PLAYING_FROM": "Играет с:",
             "SWITCH_TITLE": "Источник недоступен: переключаемся на {{playlist}}",
             "SWITCH_DETAIL": "продолжаем с {{timecode}}",
             "SWITCHED_TO": "Переключено на {{playlist}}",
@@ -2130,7 +2129,11 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "Все языки",
             "LANGUAGE": "Язык",
-            "SHOWING_OF_TOTAL": "{{visible}} из {{total}}"
+            "SHOWING_OF_TOTAL": "{{visible}} из {{total}}",
+            "WHERE_TO_WATCH": "Где есть",
+            "NOTHING_KNOWN": "Качество и язык неизвестны",
+            "SHOW_MORE": "Показать ещё {{count}}",
+            "SHOW_LESS": "Свернуть"
         },
         "GRID": {
             "LOADING_MORE": "Загружаем ещё…",
@@ -2150,7 +2153,6 @@
             "EPISODE_NUMBER": "Серия {{episode}}",
             "RESET_PROGRESS": "Сбросить прогресс",
             "PLAY_FROM_BEGINNING": "Смотреть с начала",
-            "OTHER_SOURCES": "Другие источники",
             "OPEN_IN_EXTERNAL_PLAYER": "Открыть во внешнем плеере",
             "SHOW_IN_CATEGORY": "Показать в категории",
             "HIDE_FROM_CONTINUE_WATCHING": "Скрыть из «Продолжить просмотр»",

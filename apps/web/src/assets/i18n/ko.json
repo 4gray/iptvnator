@@ -2108,7 +2108,6 @@
             "PROBE_FAIL": "사용 불가",
             "PROBE_CHECKING": "확인 중",
             "AUTO_FAILOVER": "오류 시 자동 전환",
-            "PLAYING_FROM": "재생 중인 소스:",
             "SWITCH_TITLE": "소스를 사용할 수 없습니다: {{playlist}}(으)로 전환합니다",
             "SWITCH_DETAIL": "{{timecode}}부터 이어서 재생합니다",
             "SWITCHED_TO": "{{playlist}}(으)로 전환했습니다",
@@ -2130,7 +2129,11 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "모든 언어",
             "LANGUAGE": "언어",
-            "SHOWING_OF_TOTAL": "{{total}}개 중 {{visible}}개"
+            "SHOWING_OF_TOTAL": "{{total}}개 중 {{visible}}개",
+            "WHERE_TO_WATCH": "볼 수 있는 소스",
+            "NOTHING_KNOWN": "화질과 언어를 알 수 없음",
+            "SHOW_MORE": "{{count}}개 더 보기",
+            "SHOW_LESS": "간단히 보기"
         },
         "GRID": {
             "LOADING_MORE": "더 불러오는 중…",
@@ -2150,7 +2153,6 @@
             "EPISODE_NUMBER": "{{episode}}화",
             "RESET_PROGRESS": "진행 상태 초기화",
             "PLAY_FROM_BEGINNING": "처음부터 재생",
-            "OTHER_SOURCES": "다른 소스",
             "OPEN_IN_EXTERNAL_PLAYER": "외부 플레이어로 열기",
             "SHOW_IN_CATEGORY": "카테고리에서 보기",
             "HIDE_FROM_CONTINUE_WATCHING": "‘이어서 보기’에서 숨기기",
