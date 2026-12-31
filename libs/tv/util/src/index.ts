@@ -436,3 +436,4 @@ export { loadHomeCatalogues } from './home-catalogue-requests';
 
 export { createDiagnosticsTimeFormatter } from './diagnostics-time';
 export * from './seek-scrub';
+export * from './track-language';

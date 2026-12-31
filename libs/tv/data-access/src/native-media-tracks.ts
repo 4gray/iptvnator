@@ -2,6 +2,7 @@ import {
     nativeSourceMatches,
     nativeSourcePlaying,
 } from './native-player-source';
+import { avplaySubtitleOptions } from './avplay-subtitle-options';
 /** Native media tracks only. No provider metadata guesses or external subtitle fetches. */
 type AudioTrack = {
     enabled: boolean;
@@ -99,7 +100,8 @@ export function nativeTrackOptions(
     owns: () => boolean
 ) {
     const audio = selectableAudio(video),
-        text = selectableText(video);
+        text = selectableText(video),
+        fromFile = avplaySubtitleOptions(video, owns);
     const changeAudio = (selected: AudioTrack) => {
         const current = selectableAudio(video);
         if (!owns() || !current.includes(selected)) return false;
@@ -119,20 +121,24 @@ export function nativeTrackOptions(
                       choose: () => changeAudio(track),
                   }))
                 : [],
-        subtitles: text.length
-            ? [
-                  {
-                      label: 'Off',
-                      selected: !text.some((track) => track.mode === 'showing'),
-                      choose: () => changeText(),
-                  },
-                  ...text.map((track, index): TrackOption => ({
-                      label: label(track, `Subtitle ${index + 1}`),
-                      selected: track.mode === 'showing',
-                      choose: () => changeText(track),
-                  })),
-              ]
-            : [],
+        subtitles: fromFile.length
+            ? fromFile
+            : text.length
+              ? [
+                    {
+                        label: 'Off',
+                        selected: !text.some(
+                            (track) => track.mode === 'showing'
+                        ),
+                        choose: () => changeText(),
+                    },
+                    ...text.map((track, index): TrackOption => ({
+                        label: label(track, `Subtitle ${index + 1}`),
+                        selected: track.mode === 'showing',
+                        choose: () => changeText(track),
+                    })),
+                ]
+              : [],
     };
 }
 

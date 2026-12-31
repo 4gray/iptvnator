@@ -8,6 +8,7 @@ import type { useLiveOverlay } from './live-overlay';
 import type { useSeriesDetails } from './use-series-details';
 import { PlayerButton, playerVerticalFocus } from './player-bar';
 import { PlayerTransport } from './player-transport';
+import { PlayerPicture } from './player-subtitles';
 import { UpNextCard, useUpNext } from './up-next-card';
 import type { usePlayerControls } from './player-controls';
 import {
@@ -104,7 +105,7 @@ export function NativePlayerView({
             hidden={!current}
             onClick={clickPicture}
         >
-            <video ref={video} playsInline preload="metadata" />
+            <PlayerPicture video={video} raised={controls.visible} />
             {tv.fullscreen && upNext.card ? (
                 <UpNextCard
                     buttonRef={upNext.buttonRef}
