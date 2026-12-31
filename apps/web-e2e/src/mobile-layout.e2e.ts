@@ -25,7 +25,9 @@ import {
  *      On a portal list, the header's history Back yields to the toggle.
  *   5. On a 640x360 landscape phone the live route keeps the channel
  *      sidebar at least 72px tall and the player container inside the
- *      viewport.
+ *      viewport. On a portrait phone the player sits above the channel
+ *      list at exactly 16:9, and the guide panel starts as its one-line
+ *      strip.
  *   6. The phone dashboard hero: the slide covers the lower part of the
  *      art, the art fades on under it into the first rail, the banner keeps
  *      one height across slides, and the slide's action stays reachable on
@@ -39,6 +41,7 @@ import {
  */
 
 const PHONE = { width: 375, height: 812 };
+const PORTRAIT_PHONE = { width: 390, height: 844 };
 const LANDSCAPE_PHONE = { width: 640, height: 360 };
 const HERO_VIEWPORTS = [
     { width: 390, height: 844 },
@@ -495,6 +498,43 @@ test.describe('xtream portal routes on a phone', () => {
         await expectNoHorizontalOverflow(page, HERO_VIEWPORTS[0].width);
     });
 
+    test('@mobile @xtream portrait live route puts a 16:9 player above the channel list', async ({
+        page,
+    }) => {
+        await page.setViewportSize(PORTRAIT_PHONE);
+        await page.goto(page.url().replace(/\/vod.*$/, '/live'));
+        await page.locator('app-live-stream-layout mat-card').first().click();
+
+        const player = page.locator('app-live-stream-layout .video-player');
+        const sidebar = page.locator('app-live-stream-layout .sidebar');
+        await expect(player).toBeVisible();
+        await expect(sidebar).toBeVisible();
+
+        // Full width and exactly 16:9, so no height goes to black bars.
+        const playerBox = await boxOf(player);
+        expect(playerBox.width).toBeGreaterThanOrEqual(
+            PORTRAIT_PHONE.width - 1
+        );
+        expect(
+            Math.abs(playerBox.height - (playerBox.width * 9) / 16)
+        ).toBeLessThanOrEqual(1);
+
+        // The guide panel is its one-line strip until the viewer opens it,
+        // and the channel list starts under it and keeps the rest.
+        const guidePanel = page.locator('app-live-stream-layout .epg');
+        await expect(guidePanel).toHaveClass(/epg-collapsed/);
+        const sidebarBox = await boxOf(sidebar);
+        expect(sidebarBox.y).toBeGreaterThanOrEqual(
+            playerBox.y + playerBox.height
+        );
+        expect(sidebarBox.height).toBeGreaterThan(PORTRAIT_PHONE.height * 0.4);
+        expect(sidebarBox.y + sidebarBox.height).toBeLessThanOrEqual(
+            PORTRAIT_PHONE.height + 1
+        );
+
+        await expectNoHorizontalOverflow(page, PORTRAIT_PHONE.width);
+    });
+
     test('@mobile @xtream landscape live route keeps the channel list and the player inside the viewport', async ({
         page,
     }) => {
@@ -523,7 +563,7 @@ test.describe('xtream portal routes on a phone', () => {
         await page.setViewportSize(LANDSCAPE_PHONE);
         await expect(headerRailToggle).toBeHidden();
 
-        // The sidebar stacks at full width above the player.
+        // The sidebar stacks at full width under the player.
         await expect
             .poll(async () => (await sidebar.boundingBox())?.width ?? 0)
             .toBeGreaterThanOrEqual(LANDSCAPE_PHONE.width - 2);
