@@ -231,3 +231,24 @@ test('explicit positive timeline seeks use the same confirmed retry and live nev
         f.close();
     }
 });
+
+test('a second seek starts from the target of a seek the TV has not finished', async (t) => {
+    t.mock.timers.enable({ apis: ['Date', 'setInterval'] });
+    const f = fixture();
+    try {
+        f.state.duration = 3600;
+        f.state.ready = 4;
+        await f.player.play(f.item, { url: 'https://media.example/vod' }, 0);
+        f.emit('playing');
+        f.state.time = 100;
+        assert.equal(f.player.pendingSeekTarget, undefined);
+        // The TV ignores the setter for now, so the position stays at 100.
+        f.player.seekTo(400);
+        assert.equal(f.state.time, 100);
+        assert.equal(f.player.pendingSeekTarget, 400);
+        f.player.seek(10);
+        assert.equal(f.player.pendingSeekTarget, 410);
+    } finally {
+        f.close();
+    }
+});

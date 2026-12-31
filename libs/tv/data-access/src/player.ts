@@ -334,8 +334,14 @@ export class NativePlayer extends NativePlayerTransport {
         if (this.video.paused) this.resume();
         else this.pause();
     }
+    /** Where an accepted seek is heading until the TV confirms it. */
+    get pendingSeekTarget(): number | undefined {
+        const pending = this.positionRestore.pending;
+        return pending && !pending.failed ? pending.target : undefined;
+    }
     seek(delta: number) {
-        this.seekTo(this.video.currentTime + delta);
+        // Quick repeats add up instead of restarting from the old position.
+        this.seekTo((this.pendingSeekTarget ?? this.video.currentTime) + delta);
     }
     seekTo(seconds: number) {
         if (

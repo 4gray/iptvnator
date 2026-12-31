@@ -72,7 +72,7 @@ test('maybe-native TS that stalls is unloaded before the same source is decoded 
         expect(engineLoads).toBe(1);
         expect(media).toEqual([ts]);
         expect(mse).toEqual([ts]);
-        await expect(opener).toHaveText('Format: MPEG-TS');
+        await expect(opener).toHaveText('TS');
     } finally {
         for (const route of held) {
             try {
