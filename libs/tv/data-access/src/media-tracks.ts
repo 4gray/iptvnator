@@ -333,6 +333,11 @@ export class MediaTracks {
                     { type: 'text', index },
                     (accepted) => {
                         if (accepted) this.shown = index;
+                        // A newer choice is still waiting for its own answer.
+                        else if (this.subtitle !== index) return false;
+                        // Back to the language that is still on screen.
+                        else if (this.shown !== undefined)
+                            this.subtitle = this.shown;
                         return true;
                     }
                 );

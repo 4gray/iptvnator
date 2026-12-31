@@ -243,6 +243,26 @@ test('Off returns to the subtitles still on screen when the TV refuses it', (t) 
     tracks.dispose();
 });
 
+test('a refused subtitle language returns to the one still on screen', (t) => {
+    t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] });
+    const { video, fire, report, refuses } = tv();
+    const tracks = new MediaTracks(video, () => undefined);
+    fire('loadstart');
+    video.mediaId = '_one';
+    t.mock.timers.tick(50);
+    report(stream('eng', 'deu'));
+    tracks.selectSubtitle(0);
+    t.mock.timers.tick(500);
+    assert.equal(tracks.subtitle, 0);
+
+    refuses.add('selectTrack');
+    tracks.selectSubtitle(1);
+    t.mock.timers.tick(500);
+    assert.equal(tracks.refused, true);
+    assert.equal(tracks.subtitle, 0);
+    tracks.dispose();
+});
+
 test('two refused audio switches return to the track that plays', (t) => {
     t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] });
     const { video, fire, report, hold, held } = tv();
