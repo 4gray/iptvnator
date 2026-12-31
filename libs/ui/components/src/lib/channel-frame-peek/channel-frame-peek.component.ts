@@ -10,6 +10,10 @@ import {
     input,
     signal,
 } from '@angular/core';
+import {
+    CdkConnectedOverlay,
+    type ConnectedPosition,
+} from '@angular/cdk/overlay';
 import { TranslatePipe } from '@ngx-translate/core';
 import { injectChannelFrame } from '@iptvnator/services';
 
@@ -38,22 +42,39 @@ export function channelFramePeekInjector(
 }
 
 const SHOW_DELAY_MS = 250;
-const CARD_WIDTH = 280;
-const CARD_HEIGHT = 196;
 const GAP = 12;
+
+/** Beside the row, on the right when it fits, else on the left. */
+const POSITIONS: ConnectedPosition[] = [
+    {
+        originX: 'end',
+        originY: 'center',
+        overlayX: 'start',
+        overlayY: 'center',
+        offsetX: GAP,
+    },
+    {
+        originX: 'start',
+        originY: 'center',
+        overlayX: 'end',
+        overlayY: 'center',
+        offsetX: -GAP,
+    },
+];
 
 /**
  * A card beside a hovered or focused channel row with the frame kept while
- * the channel was watched (lab "Covers from watched channels"). Fixed
- * positioning keeps it inside a fullscreen element, where an overlay
- * container attached to the body would not show.
+ * the channel was watched (lab "Covers from watched channels"). It is a CDK
+ * overlay: the rows sit in a virtual scroll viewport (`contain: strict`) that
+ * clips anything inside, and the app's fullscreen overlay container keeps the
+ * card visible in fullscreen.
  */
 @Component({
     selector: 'app-channel-frame-peek',
     templateUrl: './channel-frame-peek.component.html',
     styleUrl: './channel-frame-peek.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [TranslatePipe],
+    imports: [CdkConnectedOverlay, TranslatePipe],
 })
 export class ChannelFramePeekComponent {
     readonly name = input('');
@@ -66,7 +87,10 @@ export class ChannelFramePeekComponent {
     private readonly frameOf = injectChannelFrame();
     private readonly host = inject(ElementRef<HTMLElement>);
 
-    readonly position = signal<{ left: number; top: number } | null>(null);
+    readonly open = signal(false);
+    readonly positions = POSITIONS;
+    /** The hovered row the card is placed beside. */
+    readonly row = (this.host.nativeElement as HTMLElement).parentElement;
 
     /** Without a known source there is no frame: names repeat across sources. */
     readonly frame = computed(() => {
@@ -77,16 +101,16 @@ export class ChannelFramePeekComponent {
 
     constructor() {
         if (!this.enabledHere) return;
-        const row = (this.host.nativeElement as HTMLElement).parentElement;
+        const row = this.row;
         if (!row) return;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const show = () => {
             clearTimeout(timer);
-            timer = setTimeout(() => this.place(row), SHOW_DELAY_MS);
+            timer = setTimeout(() => this.open.set(true), SHOW_DELAY_MS);
         };
         const hide = () => {
             clearTimeout(timer);
-            this.position.set(null);
+            this.open.set(false);
         };
         const events: [string, () => void][] = [
             ['pointerenter', show],
@@ -102,20 +126,5 @@ export class ChannelFramePeekComponent {
             for (const [type, handler] of events)
                 row.removeEventListener(type, handler);
         });
-    }
-
-    private place(row: HTMLElement): void {
-        if (!this.frame()) return;
-        const rect = row.getBoundingClientRect();
-        const fitsRight =
-            rect.right + GAP + CARD_WIDTH <= window.innerWidth - GAP;
-        const left = fitsRight
-            ? rect.right + GAP
-            : Math.max(GAP, rect.left - GAP - CARD_WIDTH);
-        const top = Math.min(
-            Math.max(GAP, rect.top + rect.height / 2 - CARD_HEIGHT / 2),
-            window.innerHeight - CARD_HEIGHT - GAP
-        );
-        this.position.set({ left, top });
     }
 }

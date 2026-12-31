@@ -67,7 +67,7 @@ describe('ChannelFramePeekComponent', () => {
         row.dispatchEvent(new Event('pointerenter'));
         vi.advanceTimersByTime(300);
         fixture.detectChanges();
-        return fixture.nativeElement.querySelector(
+        return document.querySelector(
             '[data-test-id="channel-frame-peek"]'
         ) as HTMLElement | null;
     };
@@ -91,9 +91,7 @@ describe('ChannelFramePeekComponent', () => {
             .dispatchEvent(new Event('pointerleave'));
         fixture.detectChanges();
         expect(
-            fixture.nativeElement.querySelector(
-                '[data-test-id="channel-frame-peek"]'
-            )
+            document.querySelector('[data-test-id="channel-frame-peek"]')
         ).toBeNull();
     });
 

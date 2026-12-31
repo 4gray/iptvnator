@@ -2,10 +2,7 @@
     display: contents;
 }
 
-// Above the row and its list, below dialogs opened from it.
 .channel-frame-peek {
-    position: fixed;
-    z-index: 20;
     width: 280px;
     overflow: hidden;
     border-radius: var(--app-radius-lg, 14px);

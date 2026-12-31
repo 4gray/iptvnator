@@ -137,7 +137,8 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
   (`ChannelFramePosterComponent`, gone at the first playing picture or after
   30 s, or at an engine's error panel). Rows of the fullscreen channel
   panel and the multiview stream picker show a card with the frame on hover
-  or focus (`ChannelFramePeekComponent` inside `app-channel-list-item`, on
+  or focus (`ChannelFramePeekComponent` inside `app-channel-list-item`, a CDK
+  overlay so the virtual scroll viewport does not clip it; on
   only under `CHANNEL_FRAME_PEEK`), and only for a known source: the panel
   passes the playing channel's source, a picker row its own.
   `injectChannelFrame` is the one lookup. It returns nothing while the lab
