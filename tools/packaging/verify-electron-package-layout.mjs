@@ -22,6 +22,10 @@ const { resolveLinuxLauncherLayout } = require('./linux-launcher-layout.cjs');
 const {
     validateFlatpakLauncher,
 } = require('./flatpak-launcher-validation.cjs');
+const { verifyWindowsCloudflared } = require('./cloudflared-bundle.cjs');
+const {
+    validateBundle: validateCloudflareCli,
+} = require('./cloudflare-cli-bundle.cjs');
 const args = process.argv.slice(2);
 const normalizedArgs = args[0] === '--' ? args.slice(1) : args;
 const [platform, arch = ''] = normalizedArgs;
@@ -766,6 +770,25 @@ function verifyResourceDir(resourceDir) {
     verifyPackagedMainProcessEntries(resourceDir, errors);
     verifyPackagedDependencyClosure(resourceDir, errors);
     verifyNoEmbeddedMpvNativeArchiveEntries(resourceDir, errors);
+
+    if (
+        platform === 'windows' &&
+        isTruthy(process.env.IPTVNATOR_BUNDLE_CLOUDFLARED)
+    ) {
+        try {
+            verifyWindowsCloudflared(resourceDir, arch);
+            if (arch === 'x64')
+                validateCloudflareCli(
+                    path.join(resourceDir, 'cloudflare-cli'),
+                    'win32',
+                    arch
+                );
+        } catch (error) {
+            errors.push(
+                `Windows Cloudflare package validation failed: ${error.message}`
+            );
+        }
+    }
 
     if (missingWorkers.length > 0) {
         errors.push(
