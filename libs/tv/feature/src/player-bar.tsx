@@ -102,17 +102,20 @@ export function playerVerticalFocus(event: KeyboardEvent) {
 
 export function PlayerSeek({
     position,
+    pending,
     duration,
     seekTo,
     toggle,
 }: {
     position: number;
+    /** Target of a seek the TV has not finished; the next preview starts there. */
+    pending?: number;
     duration: number;
     seekTo: (seconds: number) => void;
     toggle: () => void;
 }) {
     const max = Number.isFinite(duration) ? duration : 0;
-    const scrub = useSeekScrub(position, max, seekTo);
+    const scrub = useSeekScrub(pending ?? position, max, seekTo);
     const shown = scrub.preview ?? position;
     const share = max ? Math.min(100, (shown / max) * 100) : 0;
     const keydown = (event: KeyboardEvent) => {

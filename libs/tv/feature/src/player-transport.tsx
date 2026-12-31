@@ -58,6 +58,7 @@ export function PlayerTransport({
                     key={current?.id}
                     toggle={toggle}
                     position={element?.currentTime ?? 0}
+                    pending={tv.player.current?.pendingSeekTarget}
                     duration={element?.duration ?? 0}
                     seekTo={(seconds) => tv.player.current?.seekTo(seconds)}
                 />
