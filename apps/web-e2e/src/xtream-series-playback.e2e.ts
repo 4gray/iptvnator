@@ -3,7 +3,9 @@ import { setSwitch } from './e2e-helpers';
 import {
     interceptXtreamRequests,
     MOCK_SERVER,
+    openFirstSeries,
     playFirstSeriesEpisode,
+    rewriteSeriesEpisodes,
     rewriteSeriesEpisodesToMp4,
     routeEpisodeClip,
     selectWebPlayer,
@@ -45,6 +47,24 @@ test('@xtream Space pauses and resumes inline playback after clicking an episode
     await expect(video).toHaveJSProperty('paused', true);
     await page.keyboard.press('Space');
     await expect(video).toHaveJSProperty('paused', false);
+});
+
+test('@xtream lists every episode when the panel sends malformed episode fields', async ({
+    page,
+    request,
+}) => {
+    await rewriteSeriesEpisodes(page, (episode) => {
+        Object.assign(episode.info, { releasedate: 2012, duration: [] });
+    });
+    await openFirstSeries(page, request);
+    // The 8 row hosts exist even when rendering stopped at the first one, so
+    // check what the rows show.
+    await expect(page.locator('.episode-item__title')).toHaveText(
+        Array.from({ length: 8 }, () => /\S/)
+    );
+    await expect(page.locator('[data-test-id="episodes-heading"]')).toHaveText(
+        'Episodes'
+    );
 });
 
 // ---------------------------------------------------------------------------
