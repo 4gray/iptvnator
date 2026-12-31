@@ -59,7 +59,7 @@ test('raw MPEG-TS lazily attaches the packaged engine to the real player', async
         .toEqual({ blob: true, decoded: true });
     expect(engineLoads).toBe(1);
     expect(requests).toEqual([ts]);
-    await expect(opener).toHaveText('Format: MPEG-TS');
+    await expect(opener).toHaveText('TS');
 });
 // Exercise automatic fallback as well as explicit format selection, without substituting the decoder.
 test('native HLS failure falls back to the exact advertised raw TS asset', async ({

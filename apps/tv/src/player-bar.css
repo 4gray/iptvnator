@@ -1,0 +1,166 @@
+/* Compact player controls. Margins, not flex gap: Chromium 68 ignores gap. */
+.player-bottom h1 {
+    margin: 4px 0;
+    font-size: 44px;
+    line-height: 1.2;
+}
+.player-bottom > p {
+    margin: 0 0 4px;
+    font-size: var(--tv-type-meta);
+}
+.seek {
+    position: relative;
+    display: flex;
+    align-items: center;
+    margin-top: 20px;
+    font-size: var(--tv-type-meta);
+}
+.seek-time {
+    flex-shrink: 0;
+    min-width: 104px;
+    font-variant-numeric: tabular-nums;
+}
+.seek-time:last-child {
+    text-align: right;
+    color: var(--tv-muted);
+}
+.seek-track {
+    position: relative;
+    display: flex;
+    flex: 1;
+}
+/* Played share is painted on the input, so the native track stays clear. */
+.player-bottom .seek input[type='range'] {
+    flex: 1;
+    min-height: 32px;
+    background-color: transparent;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 100% 8px;
+}
+.player-bottom .seek input[type='range']:focus {
+    background-size: 100% 12px;
+}
+.player-bottom .seek input::-webkit-slider-runnable-track {
+    background: transparent;
+}
+.seek output {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    transform: translateX(-50%);
+    padding: 6px 16px;
+    border-radius: 10px;
+    background: var(--tv-focus-bg);
+    color: var(--tv-on-focus);
+    font-size: var(--tv-type-body);
+    font-weight: bold;
+}
+.player-bar {
+    display: flex;
+    align-items: center;
+    min-height: 120px;
+    margin-top: 12px;
+}
+.player-bar-side {
+    display: flex;
+    flex: 1;
+    align-items: center;
+}
+.player-bar-side.end {
+    justify-content: flex-end;
+}
+.player-top > button:first-child {
+    min-height: 60px;
+    padding: 8px 24px;
+    border-radius: 30px;
+}
+.player-icon {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 60px;
+    min-height: 60px;
+    height: 60px;
+    margin-right: 16px;
+    padding: 0 14px;
+    border-radius: 30px;
+}
+.player-bar > .player-icon {
+    margin: 0 10px;
+}
+.player-icon svg {
+    width: 30px;
+    height: 30px;
+}
+.player-icon small {
+    margin-left: 6px;
+    font-size: var(--tv-type-eyebrow);
+}
+.player-icon.player-main {
+    width: 80px;
+    height: 80px;
+    padding: 0;
+    border-radius: 50%;
+}
+.player-main svg {
+    width: 42px;
+    height: 42px;
+}
+.player-icon.tip-below {
+    margin: 0;
+}
+.player-icon:focus::after,
+.player-icon:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 4px 14px;
+    border-radius: 8px;
+    background: rgba(var(--tv-bg-rgb), 0.95);
+    color: var(--tv-text);
+    font-size: var(--tv-type-eyebrow);
+    font-weight: normal;
+    white-space: nowrap;
+    pointer-events: none;
+}
+.player-bar-side:first-child .player-icon:first-child::after {
+    left: 0;
+    transform: none;
+}
+.player-icon.tip-below::after {
+    right: 0;
+    left: auto;
+    transform: none;
+}
+.player-episodes button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 320px;
+    min-height: 52px;
+    padding: 4px 18px;
+    border-radius: 12px;
+    font-size: var(--tv-type-eyebrow);
+}
+.player-episodes button + button {
+    margin-top: 12px;
+}
+.player-episodes small {
+    font-size: var(--tv-type-eyebrow);
+    color: var(--tv-muted);
+}
+.player-icon,
+.player-episodes button,
+.player-top > button:first-child {
+    background: rgba(var(--tv-bg-rgb), 0.72);
+    color: var(--tv-text);
+}
+.player-icon:focus,
+.player-episodes button:focus,
+.player-top > button:first-child:focus {
+    background: var(--tv-focus-bg);
+    color: var(--tv-on-focus);
+}

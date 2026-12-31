@@ -71,9 +71,16 @@ export function seriesAction(
               progress: data.positions[run[0].id],
           };
 }
-export function nextEpisode(
+export function nextEpisode(current: Media, episodes: Media[]) {
+    return adjacentEpisode(current, episodes, 1);
+}
+export function previousEpisode(current: Media, episodes: Media[]) {
+    return adjacentEpisode(current, episodes, -1);
+}
+function adjacentEpisode(
     current: Media,
-    episodes: Media[]
+    episodes: Media[],
+    step: 1 | -1
 ): Media | undefined {
     if (current.kind !== 'episode' || !current.parentId) return;
     const run = orderedEpisodes(
@@ -81,5 +88,5 @@ export function nextEpisode(
         episodes
     );
     const index = run.findIndex((e) => e.id === current.id);
-    return index < 0 ? undefined : run[index + 1];
+    return index < 0 ? undefined : run[index + step];
 }

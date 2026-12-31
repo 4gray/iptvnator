@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { TvDialog } from '@iptvnator/tv/ui';
+import { PlayerButton } from './player-bar';
 import {
     nativeTrackLists,
     nativeTrackOptions,
@@ -94,7 +95,15 @@ export function PlayerTracks({
         ) : null;
     return (
         <>
-            <button
+            <PlayerButton
+                icon="audio"
+                label={
+                    options.audio.length && options.subtitles.length
+                        ? 'Audio & subtitles'
+                        : options.audio.length
+                          ? 'Audio'
+                          : 'Subtitles'
+                }
                 data-focus="player-tracks"
                 onFocus={reveal}
                 onClick={() => {
@@ -102,13 +111,7 @@ export function PlayerTracks({
                     setOpen(true);
                     reveal();
                 }}
-            >
-                {options.audio.length && options.subtitles.length
-                    ? 'Audio & subtitles'
-                    : options.audio.length
-                      ? 'Audio'
-                      : 'Subtitles'}
-            </button>
+            />
             {open ? (
                 <TvDialog
                     title="Audio & subtitles"

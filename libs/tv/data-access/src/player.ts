@@ -335,7 +335,11 @@ export class NativePlayer extends NativePlayerTransport {
         else this.pause();
     }
     seek(delta: number) {
-        this.seekTo(this.video.currentTime + delta);
+        // Quick repeats add up instead of restarting from the old position.
+        this.seekTo(
+            (this.positionRestore.pending?.target ?? this.video.currentTime) +
+                delta
+        );
     }
     seekTo(seconds: number) {
         if (

@@ -1,13 +1,13 @@
 import { useLayoutEffect } from 'preact/hooks';
-import { PlayerTracks } from './player-tracks';
-import { PlayerLiveFormat } from './player-live-format';
 import { restoreFocus, tvDisplayTitle } from '@iptvnator/tv/ui';
 import type { RefObject } from 'preact';
 import type { VodSequence } from './use-vod-sequence';
-import { episodeCode, type Media, mediaTitle } from '@iptvnator/tv/util';
+import { type Media, mediaTitle } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 import type { useLiveOverlay } from './live-overlay';
 import type { useSeriesDetails } from './use-series-details';
+import { PlayerButton, playerVerticalFocus } from './player-bar';
+import { PlayerTransport } from './player-transport';
 import { UpNextCard, useUpNext } from './up-next-card';
 import type { usePlayerControls } from './player-controls';
 import {
@@ -15,10 +15,6 @@ import {
     ProgressSaveNotice,
 } from './progress-save-notice';
 
-const time = (seconds: number) =>
-    Number.isFinite(seconds)
-        ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
-        : 'LIVE';
 /** Says what the title alone does not: the episode, or that this is live. */
 function PlayerEyebrow({ item }: { item?: Media }) {
     if (item?.season)
@@ -30,33 +26,6 @@ function PlayerEyebrow({ item }: { item?: Media }) {
     return item?.kind === 'live' ? (
         <span class="eyebrow player-live">LIVE</span>
     ) : null;
-}
-/** Elapsed and total time flank the bar, so the row needs no caption. */
-function PlayerSeek({
-    element,
-    seekTo,
-}: {
-    element?: HTMLVideoElement | null;
-    seekTo: (seconds: number) => void;
-}) {
-    const duration = Number.isFinite(element?.duration)
-        ? (element?.duration ?? 0)
-        : 0;
-    return (
-        <label class="seek">
-            <span class="filter-label">Playback position</span>
-            <span class="seek-time">{time(element?.currentTime ?? 0)}</span>
-            <input
-                aria-label="Playback position"
-                type="range"
-                min="0"
-                max={duration}
-                value={element?.currentTime ?? 0}
-                onInput={(e) => seekTo(Number(e.currentTarget.value))}
-            />
-            <span class="seek-time">{time(element?.duration ?? 0)}</span>
-        </label>
-    );
 }
 export function NativePlayerView({
     tv,
@@ -151,6 +120,7 @@ export function NativePlayerView({
                         !controls.visible && !tv.error ? '' : undefined
                     }
                     hidden={!!overlay.panel}
+                    onKeyDown={playerVerticalFocus}
                 >
                     <PlayerTop
                         tv={tv}
@@ -158,6 +128,7 @@ export function NativePlayerView({
                         back={back}
                         overlay={overlay}
                         previousChannel={previousChannel}
+                        seriesDetails={seriesDetails}
                     />
                     <div class="player-bottom">
                         <PlayerTitle
@@ -183,100 +154,14 @@ export function NativePlayerView({
                                 Retry next episode
                             </button>
                         ) : null}
-                        <div class="actions">
-                            {vod.next ? (
-                                <button
-                                    class={element?.ended ? 'primary' : ''}
-                                    data-focus="player-next"
-                                    disabled={vod.activating}
-                                    onClick={() => void vod.playNext()}
-                                >
-                                    Next episode · {episodeCode(vod.next)} →
-                                </button>
-                            ) : null}
-                            <button
-                                data-focus="player-toggle"
-                                class="primary"
-                                onFocus={controls.reveal}
-                                onClick={togglePlayback}
-                            >
-                                {element?.ended && current?.kind !== 'live'
-                                    ? 'Watch again ▶'
-                                    : element?.paused
-                                      ? 'Play ▶'
-                                      : 'Pause Ⅱ'}
-                            </button>
-                            {current?.kind === 'episode' ? (
-                                <button
-                                    data-focus="player-series-details"
-                                    disabled={seriesDetails.busy}
-                                    onClick={() =>
-                                        void seriesDetails.open(current)
-                                    }
-                                >
-                                    {seriesDetails.busy
-                                        ? 'Finding series…'
-                                        : 'Series details →'}
-                                </button>
-                            ) : null}
-                            {current?.kind !== 'live' ? (
-                                <>
-                                    <button
-                                        onClick={() =>
-                                            tv.player.current?.seek(-10)
-                                        }
-                                    >
-                                        −10 sec
-                                    </button>
-                                    <button
-                                        onClick={() =>
-                                            tv.player.current?.seek(10)
-                                        }
-                                    >
-                                        +10 sec
-                                    </button>
-                                </>
-                            ) : null}
-                            {current?.kind === 'live' ? (
-                                <button
-                                    data-focus="player-playlist"
-                                    onClick={openPlaylist}
-                                >
-                                    Go to playlist
-                                </button>
-                            ) : null}
-                            {current?.kind === 'live' ? (
-                                <PlayerLiveFormat
-                                    player={tv.player.current}
-                                    itemId={current.id}
-                                    reveal={controls.reveal}
-                                />
-                            ) : null}
-                            <PlayerTracks
-                                player={tv.player.current}
-                                itemId={current?.id}
-                                reveal={controls.reveal}
-                            />
-                            <button
-                                class="tv-toggle"
-                                aria-pressed={
-                                    !!current && tv.isFavorite(current)
-                                }
-                                onClick={() => current && tv.favorite(current)}
-                            >
-                                {current && tv.isFavorite(current)
-                                    ? '♥ Saved'
-                                    : '♡ Save'}
-                            </button>
-                        </div>
-                        {current?.kind !== 'live' ? (
-                            <PlayerSeek
-                                element={element}
-                                seekTo={(seconds) =>
-                                    tv.player.current?.seekTo(seconds)
-                                }
-                            />
-                        ) : null}
+                        <PlayerTransport
+                            tv={tv}
+                            element={element}
+                            vod={vod}
+                            reveal={controls.reveal}
+                            toggle={togglePlayback}
+                            openPlaylist={openPlaylist}
+                        />
                         {tv.player.current?.restoringPosition ? (
                             <p role="status">Restoring saved position…</p>
                         ) : null}
@@ -329,12 +214,14 @@ function PlayerTop({
     back,
     overlay,
     previousChannel,
+    seriesDetails,
 }: {
     tv: TvModel;
     current?: Media;
     back: () => void;
     overlay: ReturnType<typeof useLiveOverlay>;
     previousChannel: { play: () => void; pending: boolean };
+    seriesDetails: ReturnType<typeof useSeriesDetails>;
 }) {
     return (
         <div class="player-top">
@@ -369,6 +256,20 @@ function PlayerTop({
                         Programme
                     </button>
                 </div>
+            ) : null}
+            {current?.kind === 'episode' ? (
+                <PlayerButton
+                    icon="info"
+                    label={
+                        seriesDetails.busy
+                            ? 'Finding series…'
+                            : 'Series details'
+                    }
+                    class="tip-below"
+                    data-focus="player-series-details"
+                    disabled={seriesDetails.busy}
+                    onClick={() => void seriesDetails.open(current)}
+                />
             ) : null}
         </div>
     );
