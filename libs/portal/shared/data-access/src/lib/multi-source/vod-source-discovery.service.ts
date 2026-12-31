@@ -34,6 +34,11 @@ export interface VodSourceDiscoveryRequest {
      * grouped catalog relies on every one of them being offered.
      */
     catalog?: { playlistId: string; title: string };
+    /**
+     * The row of the movie being viewed. A Stalker page goes by the original
+     * title, and other sources may carry the name the portal lists it under.
+     */
+    ownCopyId?: string;
 }
 
 export interface VodSourceDiscoveryResult {
@@ -84,12 +89,17 @@ export class VodSourceDiscoveryService {
                 ...(this.readsStalkerCopies() ? { stalker: true } : {}),
             });
 
-            const siblings = await this.findCatalogSiblings(request);
+            const siblings = [
+                ...(await this.findCatalogSiblings(request)),
+                ...(await this.findUnderPortalTitle(request, rows ?? [])),
+            ];
             const known = new Set((rows ?? []).map(rowId));
             return {
                 sources: [
                     ...(rows ?? []).filter((row) => !this.isWithheld(row)),
-                    ...siblings.filter((row) => !known.has(rowId(row))),
+                    ...siblings.filter(
+                        (row) => !known.has(rowId(row)) && !this.isWithheld(row)
+                    ),
                 ].map(toCandidate),
                 matchKind: 'title-year',
             };
@@ -123,6 +133,30 @@ export class VodSourceDiscoveryService {
                   'vod',
                   stalker.categoryId
               );
+    }
+
+    /** Copies named as the portal lists the movie, not by its original title. */
+    private async findUnderPortalTitle(
+        { title, year, ownCopyId }: VodSourceDiscoveryRequest,
+        rows: VodSourceCandidateRow[]
+    ): Promise<VodSourceCandidateRow[]> {
+        const own = ownCopyId
+            ? rows.find((row) => rowId(row) === ownCopyId)
+            : undefined;
+        if (
+            !own ||
+            normalizeTitleKeys(own.title).base ===
+                normalizeTitleKeys(title).base
+        ) {
+            return [];
+        }
+        return (
+            (await window.electron.dbFindTitleSources({
+                title: own.title,
+                year: year ?? own.year,
+                stalker: true,
+            })) ?? []
+        );
     }
 
     /** Versions the first search misses, because the details differ. */

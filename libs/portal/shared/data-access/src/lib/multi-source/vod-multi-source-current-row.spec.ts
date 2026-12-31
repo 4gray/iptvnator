@@ -1,4 +1,4 @@
-import { audioDiffersFactually } from '@iptvnator/portal/shared/data-access';
+import { audioDiffersFactually } from './vod-source-metadata.util';
 import type { VodSourceCandidate } from '@iptvnator/shared/interfaces';
 import { currentSourceRow } from './vod-multi-source-current-row';
 import { resolveVodMultiSourceMovie } from './vod-multi-source-identity';

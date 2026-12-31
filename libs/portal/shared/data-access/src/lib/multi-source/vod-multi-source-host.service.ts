@@ -6,14 +6,12 @@ import {
     signal,
     type Signal,
 } from '@angular/core';
-import {
-    applyApiMetadata,
-    SourceChoiceService,
-    VodMultiSourceController,
-    VodSourceDiscoveryService,
-    VodSourceProbeCacheService,
-    VodSourceResolverService,
-} from '@iptvnator/portal/shared/data-access';
+import { applyApiMetadata } from './vod-source-metadata.util';
+import { SourceChoiceService } from '../source-choice.service';
+import { VodMultiSourceController } from './vod-multi-source.controller';
+import { VodSourceDiscoveryService } from './vod-source-discovery.service';
+import { VodSourceProbeCacheService } from './vod-source-probe-cache.service';
+import { VodSourceResolverService } from './vod-source-resolver.service';
 import {
     ParentalLockService,
     SettingsStore,
@@ -73,6 +71,8 @@ export interface PinnedPlayOptions {
     readonly player?: ExternalPlayerName;
     /** Honour the pin even while its copy already plays: a restart or a forced relaunch replaces it. */
     readonly replacePlaying?: boolean;
+    /** A pin on the page's own copy is left to the page's own Play. */
+    readonly exceptRoute?: boolean;
 }
 
 export interface VodMultiSourceBindings {
@@ -345,6 +345,7 @@ export class VodMultiSourceHostService {
                               title: movie.catalogTitle,
                           }
                         : undefined,
+                    ownCopyId: movie.stalker ? routeSource.id : undefined,
                 }),
             routeSource,
             publish: () => this.publish(),
@@ -410,10 +411,14 @@ export class VodMultiSourceHostService {
         return startPinnedSource({
             controller: this.controller,
             loadInFlight: this.loadInFlight,
-            pinnedSourceId: () =>
-                options.replacePlaying
+            pinnedSourceId: () => {
+                const id = options.replacePlaying
                     ? pinnedSourceAwaitingPlay(this._sources(), false)
-                    : this.pendingPinnedSourceId(),
+                    : this.pendingPinnedSourceId();
+                return options.exceptRoute && id === this.routeSourceId
+                    ? null
+                    : id;
+            },
             resumeFor,
             isCurrent: () => this.isCurrentSwitch(session, attempt),
             play: (sourceId) => this.runPlay(sourceId, options.player),

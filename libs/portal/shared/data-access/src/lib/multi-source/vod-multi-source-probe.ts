@@ -1,8 +1,6 @@
-import {
-    probePlayback,
-    type VodMultiSourceController,
-    type VodSourceResolverService,
-} from '@iptvnator/portal/shared/data-access';
+import { probePlayback } from './vod-source-probe.util';
+import { type VodMultiSourceController } from './vod-multi-source.controller';
+import { type VodSourceResolverService } from './vod-source-resolver.service';
 import type { StreamProbeService } from '@iptvnator/services/stream-probe';
 import type { VodSourceProbeResult } from '@iptvnator/shared/interfaces';
 

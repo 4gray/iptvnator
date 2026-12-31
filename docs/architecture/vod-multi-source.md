@@ -12,7 +12,7 @@ current source is dead, serves an unsupported codec, or buffers badly.
 
 |               |                                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------------- |
-| Source types  | From an Xtream movie page to **Xtream** copies and to **Stalker** ones in a finished local copy   |
+| Source types  | From an Xtream or Stalker movie page to **Xtream** copies and **Stalker** ones in a finished local copy |
 | Content       | Movies only: series are not offered other sources                                                 |
 | Environment   | **Electron only**: the PWA renders no list, no line and no chip                                   |
 | Auto-failover | Opt-in, **off by default** (`Settings.vodAutoFailover`); offered only on the built-in web players |
@@ -20,7 +20,7 @@ current source is dead, serves an unsupported codec, or buffers badly.
 | Stream probe  | HEAD → reachable + latency, sent with the playlist's own playback headers. **No codec probing**   |
 
 M3U playlists take no part: they are stored as a JSON blob whose search path
-forces `content_type: 'live'`. The Stalker movie page has no list of its own yet.
+forces `content_type: 'live'`.
 
 ### Stalker copies
 
@@ -50,6 +50,34 @@ portal on every movie page.
   `StalkerSecondStreamService` (`create_link`) on Watch or Check, never before.
 - **Facts.** A portal states none about a file, so a Stalker copy keeps its guesses
   from the title and offers no second check once it has a verdict.
+
+### The Stalker movie page
+
+The list, the "Source" line, the chip and the pin work there as on the Xtream
+page. Xtream copies are found without the lab; the lab only adds other portals.
+
+- **One session.** `VodMultiSourceHostService` and `VodMultiSourceUiService` are
+  the ones the Xtream page uses. `StalkerVodSources` binds them for the three
+  hosts of `app-vod-details` (catalog, search, favorites and history) through
+  `STALKER_VOD_SOURCES_PROVIDERS`, and `app-vod-details` reaches it through the
+  optional `DETAIL_VOD_SOURCES` token. A host without the token has no list.
+- **The page keeps its own copy.** Play, Resume and the menu go through
+  `injectVodDetailsSources`: a copy pinned elsewhere starts first
+  (`playPinnedSource` with `exceptRoute`), otherwise the host's own outputs fire
+  as before. `StalkerVodSources` reads a start of the page's copy off what then
+  plays. A copy picked in the list joins the host's starts (`beginStart`), so the
+  newest start wins whichever copy it is for.
+- **Positions.** A saved position goes to the page's own row only when it is the
+  page's copy (`track`). The watched mark is the page copy's as well and is not
+  shown while another copy is pinned.
+- **Title.** The search uses the portal's words (`tmdb_provider_info`), not the
+  ones TMDB put in their place. A detail prefers the original title, while other
+  sources may carry the name the portal lists the film under, so discovery
+  searches once more by the title of the page's own row (`ownCopyId`).
+- **Which movies.** Only those with a numeric portal id (`stalkerVodMovie`). The
+  version button is not offered: a portal's versions are rows in the list.
+- History records the page's movie, whichever copy played. Back from the mini
+  player, the page starts the very copy the window played, at its second.
 
 A probe answer is cached per _request_, not per URL: two playlists can share a
 stream URL and require different headers, and one of them answering 403 says
@@ -118,7 +146,7 @@ Facts arrive when the source is resolved.
 ## Architecture
 
 ```
-VOD details page (Xtream)
+VOD details page (Xtream route, or StalkerVodSources on a Stalker page)
   └── VodMultiSourceHostService          component-provided, one per open movie
         ├── VodMultiSourceController     session state + failover ranking
         ├── VodSourceDiscoveryService ──► DB_FIND_TITLE_SOURCES (trigram FTS,
@@ -149,7 +177,9 @@ and so its ranking logic is testable without TestBed.
 | Discovery / resolve / rank | `libs/portal/shared/data-access/src/lib/multi-source/`                 |
 | Probe + pin clients        | `libs/services/src/lib/{stream-probe,vod-source-pin}.service.ts`       |
 | List / line / popover      | `libs/ui/components/src/lib/vod-sources/`                              |
-| Page wiring                | `libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-*.ts` |
+| Page session               | `libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source-*.ts` |
+| Xtream page wiring         | `libs/portal/xtream/feature/src/lib/vod-details/` |
+| Stalker page wiring        | `libs/portal/stalker/feature/src/lib/stalker-vod-sources/`, `libs/ui/playback/src/lib/vod-details/vod-details-sources.ts` |
 
 ### The list on the page
 
@@ -1059,7 +1089,8 @@ The mark of the copy in use reads it, on the page and in the player's panel:
 ## Where the route's code lives
 
 `VodDetailsRouteComponent` is a thin host. The multi-source concerns it grew
-live in `VodDetailsMultiSourceUiService` (component-provided): the
+live in `VodMultiSourceUiService` (component-provided, shared with the
+Stalker page): the
 `playbackLive` evidence, the copy in use, the primary button's position, the
 source actions, and the failover toast. The "Similar" rail and offline
 downloads sit in their own component-provided services beside it.

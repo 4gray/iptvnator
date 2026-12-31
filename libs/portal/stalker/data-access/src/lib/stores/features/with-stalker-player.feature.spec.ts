@@ -193,6 +193,24 @@ describe('withStalkerPlayer', () => {
         }
     });
 
+    it('records the open movie when a copy from another source plays', () => {
+        store.setSelectedItem({ id: '42', cmd: '/media/42.mpg' });
+        const streamUrl = 'https://other.example.test/movie/7.mp4';
+        store.recordVodViewed(streamUrl, 'Synthetic movie', 'thumb.jpg');
+        expect(playlistService.addPortalRecentlyViewed).not.toHaveBeenCalled();
+
+        confirmPlayback({ streamUrl });
+        expect(playlistService.addPortalRecentlyViewed).toHaveBeenCalledWith(
+            PLAYLIST._id,
+            expect.objectContaining({
+                id: '42',
+                cmd: '/media/42.mpg',
+                title: 'Synthetic movie',
+                cover: 'thumb.jpg',
+            })
+        );
+    });
+
     it('resolves a received VOD favorite locally when the play event has an empty command', async () => {
         store.setSelectedItem({
             id: '42',

@@ -1,11 +1,9 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import {
-    SourceChoiceService,
-    SourceStatusService,
-    VodSourceDiscoveryService,
-    VodSourceResolverService,
-} from '@iptvnator/portal/shared/data-access';
+import { SourceChoiceService } from '../source-choice.service';
+import { SourceStatusService } from '../source-status.service';
+import { VodSourceDiscoveryService } from './vod-source-discovery.service';
+import { VodSourceResolverService } from './vod-source-resolver.service';
 import {
     ParentalLockService,
     SettingsStore,

@@ -1,4 +1,4 @@
-import type { VodMultiSourceController } from '@iptvnator/portal/shared/data-access';
+import type { VodMultiSourceController } from './vod-multi-source.controller';
 import type { VodSourcePinService } from '@iptvnator/services';
 import {
     buildVodSourceMatchKey,
@@ -267,9 +267,7 @@ export type PinnedPlayOutcome = 'played' | 'superseded' | 'unavailable';
  * row, which for this source is stale or missing entirely — resuming from it
  * would restart the film or jump to where a different copy was left.
  */
-async function playPinned(
-    deps: PinnedPlayDeps
-): Promise<PinnedPlayOutcome> {
+async function playPinned(deps: PinnedPlayDeps): Promise<PinnedPlayOutcome> {
     const pinned = deps.controller.findSource(deps.pinnedSourceId ?? '');
     if (!pinned) {
         return 'unavailable';

@@ -1,8 +1,6 @@
 import { computed, inject, type Signal } from '@angular/core';
-import {
-    keepChosenSourcesChecked,
-    SourceChoiceService,
-} from '@iptvnator/portal/shared/data-access';
+import { keepChosenSourcesChecked } from '../source-choice-checks';
+import { SourceChoiceService } from '../source-choice.service';
 import {
     isVodSourceUnreachable,
     type VodSourceDescriptor,

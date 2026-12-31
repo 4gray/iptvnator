@@ -57,6 +57,17 @@ vi.doMock('videojs-quality-selector-hls', () => ({}));
 class StubPortalInlinePlayerComponent {
     readonly playbackSessionKey = input<string>('');
     readonly playback = input<unknown>(null);
+    readonly alternativeSources = input<unknown[]>([]);
+    readonly allSources = input<unknown[]>([]);
+    readonly sourcesMatchKind = input<unknown>(null);
+    readonly sourcesAutoFailoverEnabled = input(false);
+    readonly sourcesAutoFailoverSupported = input(false);
+    readonly sourcesPlaybackLive = input(false);
+    readonly sourcesAutoFailoverToggled = output<boolean>();
+    readonly alternativeSourceRequested = output<string>();
+    readonly sourcePinRequested = output<string>();
+    readonly sourceCheckRequested = output<string>();
+    readonly playbackFailed = output<void>();
     readonly timeUpdate = output<{ currentTime: number; duration: number }>();
     readonly closed = output<void>();
     readonly backClicked = output<void>();

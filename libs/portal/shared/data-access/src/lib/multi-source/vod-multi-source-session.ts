@@ -1,4 +1,4 @@
-import type { VodMultiSourceController } from '@iptvnator/portal/shared/data-access';
+import type { VodMultiSourceController } from './vod-multi-source.controller';
 import type {
     ResolvedPortalPlayback,
     VodSourceCandidate,
