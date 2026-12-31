@@ -14,6 +14,7 @@ import {
 describe('VodMultiSourceHostService — stale resolutions', () => {
     const harness = setupVodMultiSourceHost();
     const {
+        claimStart,
         discovery,
         movie,
         playbackStartBlocked,
@@ -52,6 +53,26 @@ describe('VodMultiSourceHostService — stale resolutions', () => {
 
         expect(startPlayback).not.toHaveBeenCalled();
         expect(rowFor(ALT_TWO.id)?.isActive).toBe(false);
+    });
+
+    it('joins the starts of the page before the stream is resolved', async () => {
+        await loadMovie([ALT_TWO]);
+        let current = true;
+        const settle = jest.fn();
+        claimStart.mockReturnValue({ isCurrent: () => current, settle });
+        const slow = createDeferred<ReturnType<typeof resolvedFor>>();
+        resolver.resolve.mockReturnValueOnce(slow.promise);
+
+        const pending = service.play(ALT_TWO.id);
+        expect(claimStart).toHaveBeenCalledTimes(1);
+        expect(settle).not.toHaveBeenCalled();
+
+        // The page's own Play was pressed meanwhile.
+        current = false;
+        slow.resolve(resolvedFor(ALT_TWO, 0));
+        await expect(pending).resolves.toBe(false);
+        expect(startPlayback).not.toHaveBeenCalled();
+        expect(settle).toHaveBeenCalledTimes(1);
     });
 
     it('lets a source picked during the pinned lookup win', async () => {

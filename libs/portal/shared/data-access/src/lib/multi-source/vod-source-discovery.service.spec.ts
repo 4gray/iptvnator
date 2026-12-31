@@ -272,7 +272,7 @@ describe('VodSourceDiscoveryService — Stalker copies', () => {
         const request = { title: 'Dune', year: 2021 };
         const { sources } = await service.discover({
             ...request,
-            ownCopyId: 'open:stalker:7',
+            catalog: { title: 'Дюна' },
         });
 
         expect(find).toHaveBeenLastCalledWith({
@@ -281,6 +281,11 @@ describe('VodSourceDiscoveryService — Stalker copies', () => {
             stalker: true,
         });
         expect(sources.map((source) => source.contentId)).toEqual([7, 12]);
+
+        // Also with the lab off, where the portal has no saved catalog.
+        stalkerLab.set(false);
+        await service.discover({ ...request, catalog: { title: 'Дюна' } });
+        expect(find).toHaveBeenLastCalledWith({ title: 'Дюна', year: 2021 });
 
         // Any other page has no name of its own to add.
         find.mockClear();

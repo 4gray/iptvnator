@@ -102,6 +102,8 @@ export class StalkerVodSources implements DetailVodSources {
         () => this.host()?.position() ?? null
     );
 
+    /** The newest start made here among the page's own. */
+    private claim: PendingExternalLaunch | null = null;
     /** What a pick in the list put into the player; the rest is the page's own. */
     private mounted: ResolvedPortalPlayback | null = null;
     /** The engine has reached the point it was asked to resume from. */
@@ -126,6 +128,7 @@ export class StalkerVodSources implements DetailVodSources {
                 () =>
                     this.launching() !== null || this.external.isLaunchPending()
             ),
+            claimStart: () => (this.claim = host.beginStart()),
             startPlayback: (playback, isCurrent, player) =>
                 this.startCopy(playback, isCurrent, player),
         });
@@ -209,15 +212,13 @@ export class StalkerVodSources implements DetailVodSources {
         if (!host) {
             return false;
         }
-        const pending = host.beginStart();
-        const owns = () => isCurrent() && pending.isCurrent();
         try {
             const free = await replaceOwnedExternalSession(
                 this.externalPlayback,
                 (info) => this.ownsContent(info),
                 (message, error) => this.logger.warn(message, error)
             );
-            if (!free || !owns()) {
+            if (!free || !isCurrent()) {
                 return false;
             }
             // The same movie, watched from elsewhere.
@@ -229,32 +230,29 @@ export class StalkerVodSources implements DetailVodSources {
                     playback.thumbnail ?? undefined
                 );
             if (player || !this.portalPlayer.isEmbeddedPlayer()) {
-                return await this.launchCopy(playback, pending, owns, player);
+                return await this.launchCopy(playback, isCurrent, player);
             }
             this.mounted = playback;
             host.mount(playback);
             this.ui.beginPlayback();
             return true;
         } catch (error) {
-            if (owns()) {
+            if (isCurrent()) {
                 this.logger.error('Playing another copy failed', error);
                 this.notifications.error('PORTALS.PLAYBACK_ERROR');
             }
             return false;
-        } finally {
-            pending.settle();
         }
     }
 
     private async launchCopy(
         playback: ResolvedPortalPlayback,
-        pending: PendingExternalLaunch,
-        owns: () => boolean,
+        isCurrent: () => boolean,
         player?: ExternalPlayerName
     ): Promise<boolean> {
         this.host()?.closeInlinePlayer();
         // Closing counts as a start of the page's own.
-        pending.rebase();
+        this.claim?.rebase();
         const copy = playback.contentInfo ?? null;
         this.launching.set(copy);
         try {
@@ -263,7 +261,7 @@ export class StalkerVodSources implements DetailVodSources {
                 : this.portalPlayer.openResolvedPlayback(playback, true));
             const running =
                 session?.status === 'opened' || session?.status === 'playing';
-            if (running && owns()) {
+            if (running && isCurrent()) {
                 return true;
             }
             if (session && isLiveExternalPlayerSession(session)) {

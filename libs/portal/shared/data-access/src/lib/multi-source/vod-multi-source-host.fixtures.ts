@@ -137,6 +137,8 @@ export function setupVodMultiSourceHost() {
     const vodAutoFailover = signal(false);
     const lockVersion = signal(0);
     const startPlayback = jest.fn();
+    /** Answers nothing unless a test needs the page's own starts. */
+    const claimStart = jest.fn();
     const discovery = { isAvailable: true, discover: jest.fn() };
     const resolver = { resolve: jest.fn() };
     const pins = { get: jest.fn(), set: jest.fn(), clear: jest.fn() };
@@ -165,6 +167,7 @@ export function setupVodMultiSourceHost() {
         playbackStartBlocked,
         vodAutoFailover,
         lockVersion,
+        claimStart,
         startPlayback,
         discovery,
         resolver,
@@ -215,6 +218,7 @@ export function setupVodMultiSourceHost() {
             harness.service = TestBed.inject(VodMultiSourceHostService);
             TestBed.runInInjectionContext(() =>
                 harness.service.bind({
+                    claimStart,
                     startPlayback,
                     movie,
                     playbackLive,

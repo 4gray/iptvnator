@@ -199,7 +199,16 @@ describe('StalkerVodSources', () => {
         });
         service = TestBed.inject(StalkerVodSources);
         TestBed.runInInjectionContext(() => service.bind(host));
-        start = multiSource.bind.mock.calls[0][0].startPlayback;
+        const { claimStart, startPlayback } = multiSource.bind.mock.calls[0][0];
+        // As the host does it: claimed before the stream is resolved.
+        start = async (playback, isCurrent, forced) => {
+            const claim = claimStart();
+            return startPlayback(
+                playback,
+                () => isCurrent() && claim.isCurrent(),
+                forced
+            );
+        };
         TestBed.tick();
     });
 
@@ -212,7 +221,6 @@ describe('StalkerVodSources', () => {
             'Night Ferry',
             undefined
         );
-        expect(pending.settle).toHaveBeenCalled();
         TestBed.tick();
         expect(multiSource.markRouteSourceActive).not.toHaveBeenCalled();
     });

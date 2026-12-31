@@ -31,14 +31,11 @@ export interface VodSourceDiscoveryRequest {
     /**
      * The film's name in its own catalog. Details often give another one, and
      * the versions listed beside it are found by the catalog name only: the
-     * grouped catalog relies on every one of them being offered.
+     * grouped catalog relies on every one of them being offered. Without a
+     * `playlistId` the name counts in every source: a Stalker page goes by the
+     * original title, others may carry the name the portal lists it under.
      */
-    catalog?: { playlistId: string; title: string };
-    /**
-     * The row of the movie being viewed. A Stalker page goes by the original
-     * title, and other sources may carry the name the portal lists it under.
-     */
-    ownCopyId?: string;
+    catalog?: { playlistId?: string; title: string };
 }
 
 export interface VodSourceDiscoveryResult {
@@ -89,10 +86,7 @@ export class VodSourceDiscoveryService {
                 ...(this.readsStalkerCopies() ? { stalker: true } : {}),
             });
 
-            const siblings = [
-                ...(await this.findCatalogSiblings(request)),
-                ...(await this.findUnderPortalTitle(request, rows ?? [])),
-            ];
+            const siblings = await this.findCatalogSiblings(request);
             const known = new Set((rows ?? []).map(rowId));
             return {
                 sources: [
@@ -135,30 +129,6 @@ export class VodSourceDiscoveryService {
               );
     }
 
-    /** Copies named as the portal lists the movie, not by its original title. */
-    private async findUnderPortalTitle(
-        { title, year, ownCopyId }: VodSourceDiscoveryRequest,
-        rows: VodSourceCandidateRow[]
-    ): Promise<VodSourceCandidateRow[]> {
-        const own = ownCopyId
-            ? rows.find((row) => rowId(row) === ownCopyId)
-            : undefined;
-        if (
-            !own ||
-            normalizeTitleKeys(own.title).base ===
-                normalizeTitleKeys(title).base
-        ) {
-            return [];
-        }
-        return (
-            (await window.electron.dbFindTitleSources({
-                title: own.title,
-                year: year ?? own.year,
-                stalker: true,
-            })) ?? []
-        );
-    }
-
     /** Versions the first search misses, because the details differ. */
     private async findCatalogSiblings({
         title,
@@ -179,9 +149,13 @@ export class VodSourceDiscoveryService {
         const rows = await window.electron.dbFindTitleSources({
             title: catalog.title,
             year: statedYear ?? year ?? null,
+            ...(!catalog.playlistId && this.readsStalkerCopies()
+                ? { stalker: true }
+                : {}),
         });
         return (rows ?? []).filter(
-            (row) => row.playlistId === catalog.playlistId
+            (row) =>
+                !catalog.playlistId || row.playlistId === catalog.playlistId
         );
     }
 }

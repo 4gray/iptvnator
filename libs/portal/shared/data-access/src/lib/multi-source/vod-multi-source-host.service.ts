@@ -77,6 +77,12 @@ export interface PinnedPlayOptions {
 
 export interface VodMultiSourceBindings {
     /**
+     * Enters the page's own starts before a stream is resolved, so an older
+     * start of the page cannot finish later and win. Absent on a page whose
+     * starts are ordered by the switch token alone.
+     */
+    claimStart?: () => { isCurrent(): boolean; settle(): void };
+    /**
      * Applies a playback — inline swap or external launch, host's choice,
      * unless `player` forces MPV/VLC. False leaves the controller on its
      * current source.
@@ -341,11 +347,12 @@ export class VodMultiSourceHostService {
                     year: movie.year,
                     catalog: movie.catalogTitle
                         ? {
-                              playlistId: movie.playlistId,
+                              playlistId: movie.stalker
+                                  ? undefined
+                                  : movie.playlistId,
                               title: movie.catalogTitle,
                           }
                         : undefined,
-                    ownCopyId: movie.stalker ? routeSource.id : undefined,
                 }),
             routeSource,
             publish: () => this.publish(),
@@ -598,6 +605,7 @@ export class VodMultiSourceHostService {
 
         const session = this.sessionToken;
         const attempt = ++this.switchToken;
+        const claim = bindings.claimStart?.();
 
         return switchToSource(candidate, {
             controller: this.controller,
@@ -605,11 +613,13 @@ export class VodMultiSourceHostService {
                 this.resolver.resolve(target, options),
             startPlayback: (playback, isCurrent) =>
                 bindings.startPlayback(playback, isCurrent, player),
-            isCurrent: () => this.isCurrentSwitch(session, attempt),
+            isCurrent: () =>
+                this.isCurrentSwitch(session, attempt) &&
+                claim?.isCurrent() !== false,
             setPreviousSource: (id) => this._previousSourceId.set(id),
             setNotice: (notice) => this._lastSwitch.set(notice),
             publish: () => this.publish(),
-        });
+        }).finally(() => claim?.settle());
     }
 
     private createController(): VodMultiSourceController {

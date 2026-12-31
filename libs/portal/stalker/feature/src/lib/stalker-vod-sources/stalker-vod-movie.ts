@@ -27,6 +27,7 @@ function statedFacts(info: StalkerSelectedVodItem['info']) {
     const title = stated?.name?.trim() || info?.name?.trim() || '';
     return {
         title,
+        catalogTitle: info?.listed_name?.trim() || undefined,
         year:
             extractYear(stated?.releasedate) ??
             releaseTagYear(title) ??
@@ -48,7 +49,7 @@ export function stalkerVodMovie(
     const row = item.data as StalkerSelectedVodItem;
     const providerId = normalizeStalkerEntityId(row.id);
     const contentId = numericContentId(providerId);
-    const { title, year } = statedFacts(row.info);
+    const { title, catalogTitle, year } = statedFacts(row.info);
     if (!contentId || !title) {
         return null;
     }
@@ -61,6 +62,7 @@ export function stalkerVodMovie(
         playlistName: playlist.name?.trim() || playlist.id,
         contentId,
         title,
+        catalogTitle,
         year,
         tmdbId: tmdb_media_type === 'tv' ? null : tmdb_id,
         stalker: {

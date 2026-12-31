@@ -65,15 +65,16 @@ page. Xtream copies are found without the lab; the lab only adds other portals.
   `injectVodDetailsSources`: a copy pinned elsewhere starts first
   (`playPinnedSource` with `exceptRoute`), otherwise the host's own outputs fire
   as before. `StalkerVodSources` reads a start of the page's copy off what then
-  plays. A copy picked in the list joins the host's starts (`beginStart`), so the
-  newest start wins whichever copy it is for.
+  plays. A copy picked in the list joins the host's starts (`claimStart`) before its
+  link is resolved, so the newest start wins whichever copy it is for.
 - **Positions.** A saved position goes to the page's own row only when it is the
   page's copy (`track`). The watched mark is the page copy's as well and is not
   shown while another copy is pinned.
 - **Title.** The search uses the portal's words (`tmdb_provider_info`), not the
   ones TMDB put in their place. A detail prefers the original title, while other
   sources may carry the name the portal lists the film under, so discovery
-  searches once more by the title of the page's own row (`ownCopyId`).
+  searches once more by that name (`listed_name`, `catalogTitle`), in every
+  source and also with the lab off.
 - **Which movies.** Only those with a numeric portal id (`stalkerVodMovie`). The
   version button is not offered: a portal's versions are rows in the list.
 - History records the page's movie, whichever copy played. Back from the mini

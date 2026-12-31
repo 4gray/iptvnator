@@ -2,6 +2,7 @@ import {
     createStalkerVodItem,
     type VodDetailsItem,
 } from '@iptvnator/shared/interfaces';
+import { buildStalkerSelectedVodItem } from '@iptvnator/portal/stalker/data-access';
 import { stalkerVodMovie } from './stalker-vod-movie';
 
 type StalkerRow = Parameters<typeof createStalkerVodItem>[0];
@@ -58,6 +59,22 @@ describe('stalkerVodMovie', () => {
             year: 2019,
             tmdbId: 77,
         });
+    });
+
+    it('keeps the name the portal lists the movie under', () => {
+        const row = buildStalkerSelectedVodItem({
+            id: '42',
+            name: 'Ночной паром',
+            o_name: 'Night Ferry',
+        } as Parameters<typeof buildStalkerSelectedVodItem>[0]);
+        const open = (selected: typeof row) =>
+            stalkerVodMovie(createStalkerVodItem(selected, 'portal-1'), PORTAL);
+        const names = { title: 'Night Ferry', catalogTitle: 'Ночной паром' };
+
+        expect(open(row)).toMatchObject(names);
+        // The page normalizes the selected movie once more.
+        expect(open(buildStalkerSelectedVodItem(row))).toMatchObject(names);
+        expect(stalkerVodMovie(movie(), PORTAL)?.catalogTitle).toBeUndefined();
     });
 
     it('drops the id of a series match and the "vod" stand-in category', () => {
