@@ -15,6 +15,7 @@ import {
     DEFAULT_PERSONAL_SCOPE,
 } from '@iptvnator/shared/interfaces/profiles';
 import { ServerLibrary } from './library';
+import { takePrefetchSelection } from './prefetch-profile-list';
 import type { UserDataStorage } from './storage';
 import { markUserDataOwner } from './profile-runtime-owner';
 import { applyCheckpoint, checkpointFingerprint } from './playback-journal';
@@ -226,6 +227,7 @@ export class UserDataRepository {
                 library.access
             );
             const profile = await client.selectProfile(id, pin, job.signal);
+            const prefetchSelection = takePrefetchSelection(profile);
             check();
             // Commit the old player checkpoint before switching its owner.
             await checkpoint();
@@ -256,6 +258,7 @@ export class UserDataRepository {
                 retire();
                 this.transition(state ? { profile, state } : undefined);
             });
+            return prefetchSelection;
         } finally {
             signal.removeEventListener('abort', cancel);
         }

@@ -4,6 +4,8 @@ import {
     UserDataRepository,
     UserDataStorage,
     chooseProfileSync,
+    chooseResumePrefetch,
+    validResumePrefetchGrant,
     validProfileSyncGrant,
     applyProfileSync,
     ensureProfileSyncDevices,
@@ -268,4 +270,27 @@ test('active named profile capability revoke is fenced and does not rewrite inac
         (await storage.read()).favoritesConsent,
         defaults.favoritesConsent
     );
+});
+
+test('an authenticated named adult can enable and disable the device startup preference without changing personal state', async (t) => {
+    server(t, async () => Response.json({ unlocked: true }));
+    const { storage, repo } = await setup(t, synced());
+    await repo.activateProfile(bId, '', signal(), () => undefined);
+    const selected = await storage.readProfileState(library, b);
+    const defaults = await storage.read();
+    await repo.update((data) => ({
+        ...data,
+        library: chooseResumePrefetch(requiredLibrary(data), true),
+    }));
+    assert.ok(validResumePrefetchGrant((await storage.read()).library));
+    assert.deepEqual(await storage.readProfileState(library, b), selected);
+    await repo.update((data) => ({
+        ...data,
+        library: chooseResumePrefetch(requiredLibrary(data), false),
+    }));
+    assert.deepEqual(await storage.read(), {
+        ...defaults,
+        library: chooseResumePrefetch(requiredLibrary(defaults), false),
+    });
+    assert.deepEqual(await storage.readProfileState(library, b), selected);
 });

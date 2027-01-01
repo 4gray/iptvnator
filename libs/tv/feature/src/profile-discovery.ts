@@ -168,7 +168,9 @@ export function useProfileDiscovery(options: ProfileDiscoveryOptions) {
         setListFailed(false);
         setListError('');
         setReauthorizationRequired(false);
-        setProfiles(undefined);
+        // Retain already verified cards during a same-connection refresh.
+        // Selection always performs its independent current authorization.
+        if (listedConnection.current !== binding) setProfiles(undefined);
         void discoverProfiles(library, abort.signal).then(
             (list) => finish(list),
             (error: unknown) => {

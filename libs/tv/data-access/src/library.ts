@@ -33,6 +33,10 @@ import { XTREAM_CATALOGUE_CAPABILITY } from '@iptvnator/shared/interfaces';
 import { needsNativePairing } from './native-pairing';
 import { hasLunaBus } from './luna';
 import { validatedProfileList } from './validated-profile-list';
+import {
+    rememberAuthenticatedPrefetchList,
+    rememberPrefetchSelection,
+} from './prefetch-profile-list';
 import { HistoryRefusal, preserveRefusal } from './history-scope-refusal';
 import { librarySource, sourceDocument } from './library-sources';
 
@@ -209,7 +213,14 @@ export class ServerLibrary {
         signal: AbortSignal
     ): Promise<ServerProfileList | undefined> {
         if (!(await this.identifyProfiles(signal))) return undefined;
-        return this.readProfiles(signal);
+        const list = await this.readProfiles(signal);
+        this.requireProfileRequest(signal);
+        return rememberAuthenticatedPrefetchList(list, {
+            url: this.url,
+            instanceId: this.expectedInstance,
+            token: this.token,
+            access: this.access,
+        });
     }
     private async readProfiles(signal: AbortSignal) {
         return validatedProfileList(
@@ -232,7 +243,8 @@ export class ServerLibrary {
         if (!list?.enabled || !profile || profile.kids)
             throw new LibraryError('This profile is not available on this TV.');
         this.requireProfileRequest(signal);
-        if (!profile.hasPin) return profile;
+        if (!profile.hasPin)
+            return rememberPrefetchSelection(profile, list.revision);
         if (!/^[0-9]{4,8}$/.test(pin))
             throw new LibraryError('Enter the profile PIN (4 to 8 digits).');
         const native = this.canUseNativeTransport();

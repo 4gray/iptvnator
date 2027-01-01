@@ -210,3 +210,17 @@ export {
 } from './activity-resume-preview';
 
 export * from './server-profile-sync';
+export {
+    ResumeSourceWarmup,
+    warmableResumeSource,
+} from './resume-source-warmup';
+
+export {
+    chooseResumePrefetch,
+    validResumePrefetchGrant,
+} from './resume-prefetch-grant';
+export type { ResumePrefetchEligibility } from './resume-prefetch-eligibility';
+export {
+    ResumePrefetch,
+    type ResumePrefetchContext,
+} from './resume-prefetch-transport';

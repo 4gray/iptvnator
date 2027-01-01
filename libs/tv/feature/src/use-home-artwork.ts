@@ -125,10 +125,14 @@ export function useHomeArtwork(
 ) {
     const favorites = tv.favoriteItems();
     const parents = [...tv.home, ...favorites];
-    const target = (item: Media) =>
-        seriesForEpisode(item, parents) ??
-        previewSeriesArtworkTarget(tv, item) ??
-        item;
+    const target = (item: Media) => {
+        const value =
+            seriesForEpisode(item, parents) ??
+            previewSeriesArtworkTarget(tv, item) ??
+            item;
+        const warmed = tv.activitySync?.prefetchedArtwork?.get(value.id);
+        return warmed && !value.poster ? { ...value, poster: warmed } : value;
+    };
     const detailItem = tv.selected ?? tv.route.item;
     const items =
         !enabled || !tv.ownsView()

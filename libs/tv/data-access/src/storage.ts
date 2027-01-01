@@ -3,10 +3,14 @@ import {
     initialData,
     hydrateUserData,
     type UserData,
+    type LibrarySettings,
     type ProfilePersonalState,
     type Progress,
 } from '@iptvnator/tv/util';
-import type { ServerProfile } from '@iptvnator/shared/interfaces/profiles';
+import type {
+    ServerProfile,
+    ServerProfileList,
+} from '@iptvnator/shared/interfaces/profiles';
 import {
     decodeProfileState,
     encodeProfileState,
@@ -15,6 +19,8 @@ import {
     type ProfileLibrary,
     type ProfileStateBinding,
 } from './profile-personal-state';
+import { readResumePrefetchEligibility } from './resume-prefetch-eligibility';
+import { validResumePrefetchGrant } from './resume-prefetch-grant';
 import { freeStoredCatalogs } from './catalog-store';
 import {
     afterReads,
@@ -104,6 +110,29 @@ export class UserDataStorage {
                 reject(new Error('Local TV data could not be read.'));
         });
     }
+    async readResumePrefetchEligibility(
+        library: LibrarySettings,
+        freshlyAuthenticatedList: ServerProfileList,
+        signal: AbortSignal,
+        isCurrent: () => boolean
+    ) {
+        if (
+            signal.aborted ||
+            !isCurrent() ||
+            !validResumePrefetchGrant(library)
+        )
+            return [];
+        if (!this.db) await this.open();
+        if (!this.db || signal.aborted || !isCurrent()) return [];
+        return readResumePrefetchEligibility(
+            this.db,
+            library,
+            freshlyAuthenticatedList,
+            signal,
+            isCurrent
+        );
+    }
+
     /**
      * Read only the named adult profile's partition. Never copy the Default
      * snapshot, and never persist a selection. The caller owns selection/lock

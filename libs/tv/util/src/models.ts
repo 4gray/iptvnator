@@ -1,4 +1,8 @@
-import type { ProfileSyncGrant, ProfileSyncPreferences } from './profile-sync';
+import type {
+    ProfileSyncGrant,
+    ProfileSyncPreferences,
+    ResumePrefetchGrant,
+} from './profile-sync';
 import type {
     FavoriteAddress,
     FavoriteLocalRecord,
@@ -197,6 +201,9 @@ export interface LibrarySettings {
     access?: TvAccessSession;
     /** Server-client pairing choice, retained only for the same verified device. */
     profileSync?: ProfileSyncGrant;
+    resumePrefetch?: ResumePrefetchGrant;
+    /** Explicit device opt-out; never lost during same-owner refresh. */
+    resumePrefetchDisabled?: true;
 }
 /** Read-only server activity consent is bound to the exact library and personal scope. */
 export interface ActivityReadConsent {

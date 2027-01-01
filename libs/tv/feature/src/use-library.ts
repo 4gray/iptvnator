@@ -362,7 +362,23 @@ async function connectPairedLibrary(
             );
             const bound =
                 sameOwner && current.library?.profileSync
-                    ? { ...settings, profileSync: current.library.profileSync }
+                    ? {
+                          ...settings,
+                          profileSync: current.library.profileSync,
+                          ...(current.library.resumePrefetch !== undefined
+                              ? {
+                                    resumePrefetch:
+                                        current.library.resumePrefetch,
+                                }
+                              : {}),
+                          ...(current.library.resumePrefetchDisabled !==
+                          undefined
+                              ? {
+                                    resumePrefetchDisabled:
+                                        current.library.resumePrefetchDisabled,
+                                }
+                              : {}),
+                      }
                     : settings;
             return {
                 ...(serverMode && !sameOwner

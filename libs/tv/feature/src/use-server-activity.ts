@@ -25,6 +25,7 @@ import { useActivityWriter } from './use-activity-writer';
 import { useResumePreview } from './use-resume-preview';
 import { useActivitySnapshot } from './use-activity-snapshot';
 import { createRandomId } from '@iptvnator/shared/interfaces';
+import { useInitialResumeGate } from './use-initial-resume-gate';
 
 function client(data: UserData) {
     const library = data.library!;
@@ -63,6 +64,8 @@ export function useServerActivity(
     const outgoing = useActivityWriter(user);
     const {
         snapshot,
+        previewSettled,
+        prefetchedArtwork,
         latestSnapshot,
         replace,
         projection,
@@ -143,7 +146,24 @@ export function useServerActivity(
     );
 
     const enabled = activityReadEnabled(user.data);
-    useActivityRefresh(user, enabled, playing, lane.current, setBusy, refresh);
+    const initialResumeReady = useInitialResumeGate(
+        user.storageReady &&
+            enabled &&
+            !playing &&
+            user.data.sources.some(
+                (source) => source.libraryId && source.provider === 'xtream'
+            ),
+        fullSettled || previewSettled,
+        user.viewSignal
+    );
+    useActivityRefresh(
+        user,
+        enabled && initialResumeReady,
+        playing,
+        lane.current,
+        setBusy,
+        refresh
+    );
     const moreResumes = useResumePreview(
         user,
         playing,
@@ -160,6 +180,8 @@ export function useServerActivity(
         projection,
         previewResumes,
         moreResumes,
+        initialResumeReady,
+        prefetchedArtwork,
         resolvePreview,
         observeEpisodes,
         enabled,

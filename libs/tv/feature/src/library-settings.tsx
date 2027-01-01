@@ -6,6 +6,7 @@ import { useLayoutEffect, useState } from 'preact/hooks';
 import type { TvModel } from './use-tv';
 import { DevicePairingDialog } from './device-pairing-dialog';
 import { LibrarySharingSettings } from './library-sharing-settings';
+import { ResumePrefetchSettings } from './resume-prefetch-settings';
 import {
     ServerProfileSyncChoice,
     serverProfileSyncEnabled,
@@ -23,6 +24,7 @@ export function LibrarySettings({ tv }: { tv: TvModel }) {
                     Return to the Default profile before changing the server
                     library connection or copying sources.
                 </p>
+                <ResumePrefetchSettings tv={tv} />
                 <LibrarySharingSettings tv={tv} />
             </section>
         );
@@ -110,6 +112,7 @@ function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
                 <p role="status">{tv.library.status}</p>
             ) : null}
             {tv.library.error ? <p role="alert">{tv.library.error}</p> : null}
+            {saved && <ResumePrefetchSettings tv={tv} />}
             {saved && (
                 <SavedLibraryControls
                     tv={tv}

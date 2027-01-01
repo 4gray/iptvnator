@@ -121,20 +121,7 @@ export function createActivityRouter(
             throw error;
         }
     });
-    if (prefetchAuthorize) {
-        router.get(
-            '/activity/sources/:id/resume-prefetch',
-            async (req, res) => {
-                if (!(await prefetchAuthorize(req)))
-                    throw new StorageRequestError(
-                        403,
-                        'prefetch_forbidden',
-                        'Profile prefetch requires paired access.'
-                    );
-                res.json(resumePrefetch(storage, service, req));
-            }
-        );
-    }
+    mountResumePrefetch(router, storage, service, prefetchAuthorize);
     router.use('/activity', express.json({ limit: 64 * 1024 }));
     router.post('/activity/read', (req, res) => {
         const address = parse(() => parseActivityAddress(req.body?.address));
@@ -162,6 +149,28 @@ export function createActivityRouter(
         }
     });
     return router;
+}
+
+function mountResumePrefetch(
+    router: Router,
+    storage: ServerStorage,
+    service: ServerActivityService,
+    prefetchAuthorize?: (req: Request) => Promise<boolean>
+) {
+    if (prefetchAuthorize) {
+        router.get(
+            '/activity/sources/:id/resume-prefetch',
+            async (req, res) => {
+                if (!(await prefetchAuthorize(req)))
+                    throw new StorageRequestError(
+                        403,
+                        'prefetch_forbidden',
+                        'Profile prefetch requires paired access.'
+                    );
+                res.json(resumePrefetch(storage, service, req));
+            }
+        );
+    }
 }
 
 function parse<T>(read: () => T): T {

@@ -21,9 +21,11 @@ export function ServerProfileSyncChoice({
             <p class="muted">
                 Sync favorites, viewing progress and history in both directions
                 for each authorized profile when you choose it. Each profile
-                keeps its own data; locked profiles still require their PIN.
-                Existing TV-only data is not uploaded unless you explicitly
-                choose to upload it.
+                keeps its own data; locked profiles still require their PIN. New
+                all-profile connections also prepare Continue Watching before
+                choosing an eligible adult profile without a PIN. This can be
+                turned off in Library settings. Existing TV-only data is not
+                uploaded unless you explicitly choose to upload it.
             </p>
             <TvSelect
                 label="Profile synchronization"

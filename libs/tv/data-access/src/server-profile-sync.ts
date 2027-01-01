@@ -306,6 +306,12 @@ function retainedOwnerSettings(
     if (!library) return {};
     return {
         ...(library.profileSync ? { profileSync: library.profileSync } : {}),
+        ...(library.resumePrefetch !== undefined
+            ? { resumePrefetch: library.resumePrefetch }
+            : {}),
+        ...(library.resumePrefetchDisabled !== undefined
+            ? { resumePrefetchDisabled: library.resumePrefetchDisabled }
+            : {}),
         ...(library.access ? { access: library.access } : {}),
     };
 }
