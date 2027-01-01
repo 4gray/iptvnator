@@ -83,6 +83,11 @@ export class StandbyViewComponent {
 
     protected readonly viewBox = `0 0 ${STANDBY_ART_UNITS} ${STANDBY_ART_UNITS}`;
     protected readonly art = computed(() => STANDBY_ART[this.mascot()]);
+    /**
+     * The drawing that did not load (offline, server away). The browser's
+     * broken-image box is worse than no mascot; the waves and the copy stay.
+     */
+    protected readonly failedArt = signal<string | null>(null);
     protected readonly rings = computed(() => standbyRings(this.art()));
     protected readonly heartPath = HEART_PATH;
     protected readonly sparks = ['a', 'b', 'c'] as const;

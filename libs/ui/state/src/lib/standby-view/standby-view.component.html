@@ -12,14 +12,17 @@
             />
         }
     </svg>
-    <img
-        class="standby__mascot-image"
-        [src]="art().src"
-        alt=""
-        width="960"
-        height="960"
-        decoding="async"
-    />
+    @if (failedArt() !== art().src) {
+        <img
+            class="standby__mascot-image"
+            [src]="art().src"
+            alt=""
+            width="960"
+            height="960"
+            decoding="async"
+            (error)="failedArt.set(art().src)"
+        />
+    }
 </div>
 
 @if (art().motif; as motif) {

@@ -28,6 +28,7 @@
 .switcher__search,
 .switcher__types,
 .switcher__empty,
+.switcher__no-sources,
 .switcher__footer {
     flex: none;
 }
@@ -155,6 +156,15 @@
     padding: var(--app-space-5) var(--app-space-4);
     font-size: var(--app-text-sm);
     color: var(--app-body-color);
+}
+
+.switcher__no-sources {
+    padding: var(--app-space-2) var(--app-space-4) var(--app-space-5);
+}
+
+.switcher__search[hidden],
+.switcher__footer[hidden] {
+    display: none;
 }
 
 .switcher__footer {

@@ -44,6 +44,7 @@ import {
     isLabEnabled,
 } from '@iptvnator/shared/interfaces';
 import { ImeInputDirective } from '@iptvnator/ui/components';
+import { StateViewComponent } from '@iptvnator/ui/state';
 import { PlaylistRefreshActionService } from '../playlist-refresh-action.service';
 import { openPlaylistInfoDialog } from '../recent-playlists/playlist-info/playlist-info-dialog';
 import { SourceRemovalService } from '../source-removal/source-removal.service';
@@ -77,6 +78,7 @@ const KINDS: readonly PlaylistSourceKind[] = ['m3u', 'xtream', 'stalker'];
         MatTooltip,
         NgTemplateOutlet,
         SourceRowComponent,
+        StateViewComponent,
         TranslatePipe,
     ],
     templateUrl: './playlist-switcher-panel.component.html',
@@ -149,6 +151,8 @@ export class PlaylistSwitcherPanelComponent {
                     !this.removal.progress.isDeleting(playlist._id)
             );
     });
+    /** Nothing to search or pick: the panel only offers to add a source. */
+    readonly noSources = computed(() => this.playlists().length === 0);
     readonly typeCounts = computed(() =>
         countSourcesByType(this.playlists(), 'all', this.bucketOf)
     );
@@ -233,7 +237,13 @@ export class PlaylistSwitcherPanelComponent {
         // Typing goes straight to the search. Not the focus trap's
         // auto-capture: on close it would move focus back to wherever it was
         // before ⌘P, and closing returns it to the trigger instead.
-        afterNextRender(() => this.searchInput().nativeElement.focus());
+        afterNextRender(() => this.focusEntry());
+    }
+
+    private focusEntry(): void {
+        const panel = this.list().nativeElement.parentElement;
+        const add = panel?.querySelector<HTMLElement>('[data-state-action]');
+        (this.noSources() ? add : this.searchInput().nativeElement)?.focus();
     }
 
     setQuery(value: string): void {
