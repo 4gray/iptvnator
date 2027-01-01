@@ -1018,6 +1018,15 @@ and operates a timeline programme from the keyboard.
   `XtreamContentGateComponent` then replaces the live layout with an error view,
   so the shell keeps the rail unfolded (`isLiveContentBlocked`) and the rail
   withholds its hide chevron, rather than hiding the only way back.
+- Catalog on a touch tablet: between the same 641px and 1100px, and only
+  with `pointer: coarse` (`CATALOG_CATEGORIES_FOLD_QUERY`,
+  `CatalogCategoriesFoldService`), the categories rail of Movies and Series
+  folds too. The catalog's title becomes the dropdown
+  (`data-test-id="catalog-category-dropdown"`) that opens the same popover,
+  without the "show categories panel" footer: the fold follows the viewport
+  and nothing is stored. A title's details then take the whole content width.
+  A mouse-driven window of that width keeps the rail.
+  `tablet-catalog-categories.e2e.ts` covers it.
 - Compact desktop band (UI-67): between 641px and 1100px
   (`LIVE_COMPACT_VIEWPORT_QUERY`, `live-compact-viewport.ts`) the portal
   categories rail renders folded while the stored level is `expanded`, so the
