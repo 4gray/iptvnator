@@ -237,6 +237,22 @@ it('enrolls a webOS device through the hosted listener and keeps library access 
                     preflight.headers.get('access-control-allow-origin'),
                     'null'
                 );
+                const nightly =
+                    'file://com.iptvnator.tv.nightly.serverclient-webos';
+                for (const appOrigin of [nightly, nightly + '.invalid']) {
+                    const reply = await call(base + startPath, {
+                        method: 'OPTIONS',
+                        headers: {
+                            ...address,
+                            origin: appOrigin,
+                            'access-control-request-method': 'POST',
+                        },
+                    });
+                    assert.equal(
+                        reply.headers.get('access-control-allow-origin'),
+                        appOrigin === nightly ? nightly : null
+                    );
+                }
                 assert.equal(
                     (
                         await post(

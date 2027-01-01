@@ -97,7 +97,7 @@ your web origin and the packaged TV origins you use in `CLIENT_URL`:
 services:
     iptvnator:
         environment:
-            CLIENT_URL: 'http://iptvnator.home.test:4333,file://com.iptvnator.tv.prototype-webos,file://com.iptvnator.tv.nightly-webos'
+            CLIENT_URL: 'http://iptvnator.home.test:4333,file://com.iptvnator.tv.prototype-webos,file://com.iptvnator.tv.nightly-webos,file://com.iptvnator.tv.nightly.serverclient-webos'
 ```
 
 This is an environment excerpt; keep the rest of the Compose configuration.
@@ -220,6 +220,17 @@ development changes with older code.
 Nightly can have regressions. Open **IPTVnator TV** to switch back to Stable.
 Older nightly IPKs used the Stable application ID. Installing the separate
 Nightly app leaves that existing installation and its local data in place.
+
+#### Nightly Server Client
+
+For phone approval through Cloudflare and private webOS device storage,
+add `https://4gray.github.io/iptvnator/webos/nightly-serverclient/repo.json`
+to Homebrew Channel after the first Server Client Nightly is published.
+Install **IPTVnator TV Nightly Server Client** alongside your other TV apps.
+Pair it once in **Settings → Library & sync** with a server that accepts the
+new webOS origin shown above. The app starts with its own local settings and
+cache. It leaves other installations in place and does not import their data.
+Edits to the same server library can still appear in every connected client.
 
 #### Local builds
 

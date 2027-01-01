@@ -8,7 +8,7 @@ import {
     FRESH_STATE_KEY,
     FRESH_STATE_LIMIT,
 } from '@iptvnator/tv/data-access';
-import { initialData } from '@iptvnator/tv/util';
+import { initialData, tvStorageKey } from '@iptvnator/tv/util';
 import {
     owner,
     kind,
@@ -149,4 +149,62 @@ test('two isolated stores reject a stale revision and preserve the committed sna
         /could not be verified/
     );
     assert.equal(await second.getItem(FRESH_STATE_KEY), 'committed');
+});
+
+test('Nightly Server Client uses distinct DB8 kind, global row and owner envelope; no browser state or cross-app migration', async (t) => {
+    const fixture = nativeFixture(t);
+    const classic = await freshClientStateDatabase(owner);
+    await put(classic, 'user', { version: 1, data: { test: 'classic' } });
+    classic.close();
+    const nightlyOwner = 'com.iptvnator.tv.nightly.serverclient';
+    await assert.rejects(
+        freshClientStateDatabase(nightlyOwner),
+        /could not be verified/
+    );
+    fixture.switchOwner(nightlyOwner);
+    await assert.rejects(
+        freshClientStateDatabase(owner),
+        /could not be verified/
+    );
+    const night = await freshClientStateDatabase(nightlyOwner);
+    assert.equal(await get(night, 'user'), undefined);
+    await put(night, 'user', { version: 1, data: { test: 'nightly' } });
+    const nightlyKind = nightlyOwner + '.serverclient-state:1';
+    assert.notEqual(
+        fixture.saved.get(kind)?.[0]._id,
+        fixture.saved.get(nightlyKind)?.[0]._id
+    );
+    assert.equal(
+        JSON.parse(String(fixture.saved.get(nightlyKind)?.[0].payload)).owner,
+        nightlyOwner
+    );
+    assert.equal(fixture.idbOpens(), 0);
+    night.close();
+    const reopened = await freshClientStateDatabase(nightlyOwner);
+    assert.deepEqual(await get(reopened, 'user'), {
+        version: 1,
+        data: { test: 'nightly' },
+    });
+    reopened.close();
+    fixture.switchOwner(owner);
+    const original = await freshClientStateDatabase(owner);
+    assert.deepEqual(await get(original, 'user'), {
+        version: 1,
+        data: { test: 'classic' },
+    });
+    original.close();
+});
+
+test('new TV storage namespace separates old file-origin keys without changing existing packages', () => {
+    const prefix = 'iptvnator-nightly-serverclient:';
+    for (const key of [
+        'iptvnator-tv-user-data',
+        'iptvnator-tv-lists',
+        'iptvnator-tv-list-',
+        'iptvnator.tv.log',
+    ]) {
+        assert.equal(tvStorageKey(key, ''), key);
+        assert.equal(tvStorageKey(key, prefix), prefix + key);
+    }
+    assert.throws(() => tvStorageKey('user', 'foreign:'));
 });

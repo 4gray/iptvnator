@@ -1,3 +1,4 @@
+import { tvStorageKey } from '@iptvnator/tv/util';
 import { Fragment, options, type VNode } from 'preact';
 import de from './languages/de.json';
 import fr from './languages/fr.json';
@@ -7,7 +8,7 @@ import ru from './languages/ru.json';
 import tr from './languages/tr.json';
 
 const has = Object.prototype.hasOwnProperty;
-const KEY = 'iptvnator-tv-language';
+const KEY = tvStorageKey('iptvnator-tv-language');
 const texts: Record<
     string,
     { words: Record<string, string>; patterns: string[][] }

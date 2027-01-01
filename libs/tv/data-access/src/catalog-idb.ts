@@ -1,3 +1,4 @@
+import { tvStorageKey } from '@iptvnator/tv/util';
 import type { CatalogEntry } from './catalog-cache';
 import {
     deleteDatabaseNamed,
@@ -10,9 +11,9 @@ import {
 } from './catalog-chunks';
 
 /** The saved lists' headers, and every list database that may exist. */
-const DATABASE = 'iptvnator-tv-lists';
+const DATABASE = tvStorageKey('iptvnator-tv-lists');
 /** Lists saved before they had databases of their own; deleted whole, which frees the space at once. */
-const LEGACY = 'iptvnator-tv-catalogs';
+const LEGACY = tvStorageKey('iptvnator-tv-catalogs');
 const VERSION = 1;
 const STORES = ['headers', 'lists'];
 
