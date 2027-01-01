@@ -162,6 +162,8 @@ function adaptiveHardware(state) {
             process.nextTick(()=>{
                 if (state.unavailable) return callback(Object.assign(new Error('unavailable'),{code:'ENOENT'}));
                 if (state.pressure) return callback(Object.assign(new Error('descriptors'),{code:'EMFILE'}));
+                if (path==='/proc/meminfo' && state.memUnavailable) return callback(Object.assign(new Error('memory unavailable'),{code:'ENOENT'}));
+                if (path==='/proc/meminfo' && state.memoryPressure) return callback(Object.assign(new Error('memory pressure'),{code:'ENOMEM'}));
                 if (path==='/proc/self/limits')
                     return callback(null,'Max open files            '+state.limit+'                  '+state.limit+'                  files\n');
                 if (path==='/proc/meminfo')
@@ -253,6 +255,30 @@ test('descriptor or memory pressure queues without network access; cancellation/
     assert.match((await blocked.result).error.message,/timed out/);
     assert.equal(fixture.counts().sockets,0);
     assert.ok(state.reads.limit>=2,'pressure invalidates the process soft-limit epoch');
+});
+test('descriptor pressure recovery retains conservative memory admission when meminfo remains unavailable',async(t)=>{
+    const state={limit:64,open:10,memUnavailable:true,pressure:true};
+    const fixture=await adaptiveFixture(t,state,20);
+    const blocked=fixture.send(65536,110);
+    assert.match((await blocked.result).error.message,/timed out/);
+    assert.equal(fixture.counts().requests,0);
+    state.pressure=false;
+    const recovered=await fixture.send(65536,500).result;
+    assert.equal(recovered.error,null,'a descriptor-only error must not become permanent measured memory exhaustion');
+    assert.equal(fixture.counts().requests,1);
+    const results=await Promise.all(Array.from({length:8},()=>fixture.send().result));
+    assert.ok(results.every(item=>!item.error&&item.response.status===200));
+    assert.ok(fixture.counts().peak<=4);
+});
+test('real memory pressure stays constrained until a fresh available-memory sample',async(t)=>{
+    const state={limit:64,open:10,memoryPressure:true,availableKb:32*1024};
+    const fixture=await adaptiveFixture(t,state,20);
+    assert.match((await fixture.send(65536,110).result).error.message,/timed out/);
+    state.memoryPressure=false;state.memUnavailable=true;
+    assert.match((await fixture.send(65536,110).result).error.message,/timed out/);
+    assert.equal(fixture.counts().requests,0);
+    state.memUnavailable=false;
+    assert.equal((await fixture.send(65536,500).result).error,null);
 });
 test('sixteen real small responses retain parallelism under a nominal 16 MiB route ceiling',async(t)=>{
     const state={limit:4096,open:17,availableKb:208*1024};

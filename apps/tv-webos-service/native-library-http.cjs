@@ -44,6 +44,9 @@ function errorCode(error) {
 function resourcePressure(error) {
     return error && ['EMFILE','ENFILE','ENOMEM','ENOBUFS'].indexOf(error.code)>=0;
 }
+function memoryPressure(code) {
+    return code==='ENOMEM'||code==='ENOBUFS';
+}
 function routeClass(route) {
     if (/\/v1\/instance(?:\?|$)/.test(route)) return 'instance';
     if (/\/v1\/profiles\/[^/]+\/unlock(?:\?|$)/.test(route)) return 'profile-unlock';
@@ -137,14 +140,14 @@ function admission(files, retireIdle, report) {
             if (softLimit) files.readdir('/proc/self/fd',function(error,values) {
                 fdMs=monotonic()-fdStart;
                 fdError=errorCode(error);
-                if (resourcePressure(error)) pressure=fdError;
+                if (resourcePressure(error) && !memoryPressure(pressure)) pressure=fdError;
                 else if (!error && Array.isArray(values)) descriptors=values.length;
                 complete();
             });
             files.readFile('/proc/meminfo','utf8',function(error,text) {
                 memMs=monotonic()-memoryStart;
                 memError=errorCode(error);
-                if (resourcePressure(error)) pressure=memError;
+                if (resourcePressure(error) && !memoryPressure(pressure)) pressure=memError;
                 else if (!error) bytes=availableMemory(text);
                 complete();
             });
@@ -188,7 +191,13 @@ function admission(files, retireIdle, report) {
     }
     function constrained(stage,code) {
         if(report)report({event:'resource-pressure',stage:stage,errorCode:code});
-        memoryBudget=0; memorySampleAt=monotonic(); measuredMemory=true;
+        // Descriptor exhaustion invalidates FD reservations, but is not a
+        // measurement of available memory. Keep the prior memory budget so
+        // unavailable meminfo can recover conservatively after EMFILE/ENFILE.
+        // A genuine memory-pressure signal still requires fresh measurement.
+        if(memoryPressure(code)){
+            memoryBudget=0; memorySampleAt=monotonic(); measuredMemory=true;
+        }
         limitKnown=false;softLimit=null;snapshotAt=0;snapshotSlots=0;
         shrink();
         admit(0,false);
