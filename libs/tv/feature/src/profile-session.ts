@@ -15,6 +15,7 @@ import {
     type LatestRequest,
 } from '@iptvnator/tv/util';
 import type { ServerProfileList } from '@iptvnator/shared/interfaces/profiles';
+import { useProfileReselectPolicy } from './profile-reselect-policy';
 import { bindingOf, useProfileDiscovery } from './profile-discovery';
 import { useResumeSourceWarmup } from './use-resume-source-warmup';
 import {
@@ -97,7 +98,8 @@ export function useProfileSession(serverClientOwner?: string) {
     const boot = useRef(false);
     const [startupLocked, setStartupLocked] = useState(false);
     const [pickerOpen, setPickerOpen] = useState(false);
-    const [profiles, setProfiles] = useState<ServerProfileList>();
+    const policy = useProfileReselectPolicy();
+    const { profiles, refresh } = policy;
     const [knownEnabled, setKnownEnabled] = useState(false);
     const connection = useRef<string>();
     const listedConnection = useRef<string>();
@@ -106,7 +108,6 @@ export function useProfileSession(serverClientOwner?: string) {
     const [listError, setListError] = useState('');
     const [reauthorizationRequired, setReauthorizationRequired] =
         useState(false);
-    const [refresh, setRefresh] = useState(0);
     const [retired, setRetired] = useState(false);
     const retiredRef = useRef(false);
     const sequence = useRef(0);
@@ -169,7 +170,8 @@ export function useProfileSession(serverClientOwner?: string) {
         sequence,
         startupLocked,
         setKnownEnabled,
-        setProfiles,
+        setProfiles: (list) =>
+            policy.publishProfiles(list, listedConnection.current),
         setPickerOpen,
         setStartupLocked,
         setListError,
@@ -196,17 +198,21 @@ export function useProfileSession(serverClientOwner?: string) {
             pickerOpen,
             ready: storageReady,
         });
-    const select = profileSelector({
+    const actions = profileSessionActions({
         runtime,
         repo,
+        view,
         listedConnection,
         sequence,
-        renew: renewView,
+        policy,
+        renderView,
+        pickerOpen,
         prefetch: resumePrefetch,
-        selected: () => {
-            setStartupLocked(false);
-            setPickerOpen(false);
-        },
+        renew: renewView,
+        setPickerOpen,
+        setStartupLocked,
+        setReauthorizationRequired,
+        setListError,
     });
     const named = repo.current.isNamedProfile;
     return {
@@ -228,21 +234,10 @@ export function useProfileSession(serverClientOwner?: string) {
         listFailed,
         listError,
         reauthorizationRequired,
-        reauthorize: (
-            previous: TvAccessSession,
-            next: TvAccessSession,
-            signal: AbortSignal
-        ) =>
-            restoreCloudflare(repo.current!, previous, next, signal, () => {
-                setReauthorizationRequired(false);
-                setListError('');
-                setRefresh((n) => n + 1);
-            }),
         named,
         profileName: viewerName(repo.current, profiles),
         canChoose: knownEnabled || named,
-        ...pickerActions(resumePrefetch, setPickerOpen, setRefresh),
-        select,
+        ...actions,
     };
 }
 async function restoreCloudflare(
@@ -321,17 +316,79 @@ function viewerName(repo: UserDataRepository, profiles?: ServerProfileList) {
     );
 }
 
+function profileSessionActions(options: {
+    runtime: { current?: ProfileRuntime };
+    repo: { current?: UserDataRepository };
+    view: { current?: View };
+    listedConnection: { current?: string };
+    sequence: { current: number };
+    policy: ReturnType<typeof useProfileReselectPolicy>;
+    renderView: boolean;
+    pickerOpen: boolean;
+    prefetch: ProfileResumePrefetch;
+    renew: () => void;
+    setPickerOpen: (value: boolean) => void;
+    setStartupLocked: (value: boolean) => void;
+    setReauthorizationRequired: (value: boolean) => void;
+    setListError: (value: string) => void;
+}) {
+    const { policy, view, repo, listedConnection, setPickerOpen } = options;
+    const picker = pickerActions(
+        options.prefetch,
+        setPickerOpen,
+        policy.refreshList
+    );
+    const reselectCurrent = (id: string) =>
+        options.renderView &&
+        options.pickerOpen &&
+        !!view.current?.owns() &&
+        !view.current.playbackGate.blocked &&
+        policy.reselect(
+            id,
+            repo.current,
+            listedConnection.current,
+            picker.closePicker
+        );
+    const select = profileSelector({
+        ...options,
+        reselectCurrent,
+        selected: () => {
+            options.setStartupLocked(false);
+            setPickerOpen(false);
+        },
+    });
+    return {
+        ...picker,
+        reselectCurrent,
+        select,
+        reauthorize: (
+            previous: TvAccessSession,
+            next: TvAccessSession,
+            signal: AbortSignal
+        ) =>
+            restoreCloudflare(repo.current!, previous, next, signal, () => {
+                options.setReauthorizationRequired(false);
+                options.setListError('');
+                policy.refreshList();
+            }),
+    };
+}
+
 function profileSelector(options: {
     runtime: { current?: ProfileRuntime };
     repo: { current?: UserDataRepository };
     listedConnection: { current?: string };
     sequence: { current: number };
+    policy: ReturnType<typeof useProfileReselectPolicy>;
+    reselectCurrent: (id: string) => boolean;
     renew: () => void;
     prefetch: ProfileResumePrefetch;
     selected: () => void;
 }) {
     return async (id: string, pin: string, signal: AbortSignal) => {
+        if (!pin && !signal.aborted && options.reselectCurrent(id)) return;
         const attempt = ++options.sequence.current;
+        options.policy.begin(attempt);
         try {
             const runtime = options.runtime.current;
             const listed = options.listedConnection.current;
@@ -345,10 +402,12 @@ function profileSelector(options: {
                 );
             const selection = await runtime.activate(id, pin, signal);
             if (options.sequence.current === attempt) {
+                options.policy.remember(options.repo.current);
                 options.prefetch.accept(selection);
                 options.selected();
             }
         } finally {
+            options.policy.finish(attempt);
             if (options.sequence.current === attempt) options.renew();
         }
     };
@@ -357,11 +416,11 @@ function profileSelector(options: {
 function pickerActions(
     prefetch: ProfileResumePrefetch,
     setPickerOpen: (value: boolean) => void,
-    setRefresh: (value: (n: number) => number) => void
+    refreshList: () => void
 ) {
     const refreshProfiles = () => {
         prefetch.discard();
-        setRefresh((n) => n + 1);
+        refreshList();
     };
     return {
         openPicker: () => {

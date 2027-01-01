@@ -224,3 +224,11 @@ export {
     ResumePrefetch,
     type ResumePrefetchContext,
 } from './resume-prefetch-transport';
+
+export { ResumeArtworkMemory } from './resume-prefetch-artwork';
+export {
+    resumePrefetchTrace,
+    resumePrefetchTracing,
+} from './resume-prefetch-trace';
+
+export { ResumeArtworkReferenceCache } from './resume-artwork-reference-cache';

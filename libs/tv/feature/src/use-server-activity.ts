@@ -65,7 +65,9 @@ export function useServerActivity(
     const {
         snapshot,
         previewSettled,
+        registerArtwork,
         prefetchedArtwork,
+        prefetchedArtworkPending,
         latestSnapshot,
         replace,
         projection,
@@ -153,7 +155,7 @@ export function useServerActivity(
             user.data.sources.some(
                 (source) => source.libraryId && source.provider === 'xtream'
             ),
-        fullSettled || previewSettled,
+        fullSettled || (previewSettled && !prefetchedArtworkPending.size),
         user.viewSignal
     );
     useActivityRefresh(
@@ -169,7 +171,8 @@ export function useServerActivity(
         playing,
         fullSettled,
         outgoing.writer,
-        replacePreview
+        replacePreview,
+        registerArtwork
     );
 
     return {
@@ -182,6 +185,7 @@ export function useServerActivity(
         moreResumes,
         initialResumeReady,
         prefetchedArtwork,
+        prefetchedArtworkPending,
         resolvePreview,
         observeEpisodes,
         enabled,

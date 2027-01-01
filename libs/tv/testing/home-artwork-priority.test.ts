@@ -109,6 +109,12 @@ test('Home continue watching exact saved artwork starts while provider catalogue
         raw: {},
     };
     const progress = { item, seconds: 10, duration: 100, updated: 1 };
+    const favorite: Media = {
+        ...item,
+        id: identity(source, 'movie', '3'),
+        providerId: '3',
+        title: 'Other rail',
+    };
     const data = {
         library,
         sources: [source],
@@ -121,7 +127,8 @@ test('Home continue watching exact saved artwork starts while provider catalogue
     const tv = {
         data,
         home: [],
-        favoriteItems: () => [],
+        favoriteItems: () => [favorite],
+        backgroundReady: false,
         route: { view: 'home' },
         ready: 0,
         busy: true,
@@ -150,6 +157,20 @@ test('Home continue watching exact saved artwork starts while provider catalogue
             requests.filter((r) => r.url.pathname.endsWith('/catalog')).length,
             1
         );
+        assert.equal(resolve(favorite), undefined);
+        const ids = () =>
+            requests
+                .filter((r) => r.url.pathname.endsWith('/catalog'))
+                .flatMap((r) =>
+                    JSON.parse(r.url.searchParams.get('ids') || '[]')
+                );
+        assert.deepEqual(ids(), ['1']);
+        tv.backgroundReady = true;
+        await act(() => render(h(View, {}), root));
+        for (let i = 0; i < 50 && !resolve(favorite); i++)
+            await act(() => new Promise<void>((done) => setTimeout(done, 5)));
+        assert.equal(resolve(favorite), 'https://art.test/3.jpg');
+        assert.deepEqual(ids().sort(), ['1', '3']);
         owner.abort();
         assert.equal(resolve(item), undefined);
     } finally {
@@ -338,4 +359,68 @@ test('first compact episode preview window resolves verified parent series artwo
     } finally {
         await act(() => render(null, root));
     }
+});
+
+test('visible first-page artwork waits for its existing pending exact lookup, then displays map without duplicate catalogue requests', async (t) => {
+    browser(t);
+    const { requests } = fixture(t);
+    const item: Media = {
+        id: identity(source, 'movie', '1'),
+        sourceId: source.id,
+        providerId: '1',
+        kind: 'movie',
+        title: 'Fixture',
+        raw: {},
+    };
+    const progress = { item, seconds: 10, duration: 100, updated: 1 };
+    const owner = new AbortController();
+    const root = document.createElement('div');
+    const cache = createCatalogueArtworkCache();
+    let resolve!: ReturnType<typeof useHomeArtwork>;
+    function View({ pending }: { pending: boolean }) {
+        const tv = {
+            data: {
+                library,
+                sources: [source],
+                history: [progress],
+                activeId: source.id,
+            },
+            home: [],
+            favoriteItems: () => [],
+            route: { view: 'home' },
+            ready: 0,
+            fullscreen: false,
+            viewSignal: owner.signal,
+            ownsView: () => !owner.signal.aborted,
+            activitySync: {
+                prefetchedArtworkPending: new Set(pending ? [item.id] : []),
+                prefetchedArtwork: new Map(
+                    pending ? [] : [[item.id, 'https://art.test/1.jpg']]
+                ),
+            },
+        } as unknown as TvModel;
+        resolve = useHomeArtwork(
+            tv,
+            {
+                history: [progress],
+                resumeWindow: { start: 0, end: 1 },
+                item,
+            } as unknown as HomeFeature,
+            cache
+        );
+        return null;
+    }
+    await act(() => render(h(View, { pending: true }), root));
+    assert.equal(resolve(item), undefined);
+    assert.equal(
+        requests.filter((r) => r.url.pathname.endsWith('/catalog')).length,
+        0
+    );
+    await act(() => render(h(View, { pending: false }), root));
+    assert.equal(resolve(item), 'https://art.test/1.jpg');
+    assert.equal(
+        requests.filter((r) => r.url.pathname.endsWith('/catalog')).length,
+        0
+    );
+    await act(() => render(null, root));
 });

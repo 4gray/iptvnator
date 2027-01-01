@@ -15,6 +15,7 @@ import {
 } from '@iptvnator/tv/data-access';
 import type { Media, UserData } from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
+import { useSelectedResumeArtwork } from './use-selected-resume-artwork';
 
 /** Volatile presentation and explicitly requested exact episode resolution. */
 export function useActivitySnapshot(user: ReturnType<typeof useUserData>) {
@@ -22,6 +23,7 @@ export function useActivitySnapshot(user: ReturnType<typeof useUserData>) {
     const [fullSettled, setFullSettled] = useState(false);
     const [earlySnapshot, setEarlySnapshot] = useState<ActivitySnapshot>();
     const latestEarly = useRef<ActivitySnapshot>();
+    const artworkPreview = useRef<ActivitySnapshot>();
     const latestSnapshot = useRef<ActivitySnapshot>();
     const loadedEpisodes = useRef<Media[]>([]);
     const current = () => user.repo.current!.data;
@@ -50,6 +52,8 @@ export function useActivitySnapshot(user: ReturnType<typeof useUserData>) {
             loadedEpisodes.current
         );
         latestEarly.current = next;
+        if (next && user.ownsView())
+            artworkPreview.current = compactArtwork(next);
         setEarlySnapshot(next);
     };
     const display = (data: UserData, early?: ActivitySnapshot) =>
@@ -64,6 +68,7 @@ export function useActivitySnapshot(user: ReturnType<typeof useUserData>) {
         () => fullSnapshot ?? display(user.data, earlySnapshot),
         [fullSnapshot, earlySnapshot, user.data]
     );
+    const artworkLane = useSelectedResumeArtwork(user, snapshot);
     const displayLatest = (data: UserData) =>
         latestSnapshot.current ?? display(data, latestEarly.current);
     const projection = (data: UserData) =>
@@ -138,7 +143,12 @@ export function useActivitySnapshot(user: ReturnType<typeof useUserData>) {
         fullSettled,
         clear,
         previewSettled: earlySnapshot !== undefined,
-        prefetchedArtwork: selectedArtwork(user.data, snapshot),
+        prefetchedArtwork: new Map([
+            ...selectedArtwork(user.data, artworkPreview.current, snapshot),
+            ...artworkLane.posters,
+        ]),
+        prefetchedArtworkPending: artworkLane.pending,
+        registerArtwork: artworkLane.register,
         replacePreview,
         latestSnapshot,
         replace,
@@ -152,11 +162,45 @@ export function useActivitySnapshot(user: ReturnType<typeof useUserData>) {
     };
 }
 
-function selectedArtwork(data: UserData, snapshot?: ActivitySnapshot) {
+function compactArtwork(snapshot: ActivitySnapshot): ActivitySnapshot {
+    return {
+        started: snapshot.started,
+        sources: snapshot.sources
+            .filter((row) => row.artwork?.size)
+            .map(({ source, artwork, artworkIncarnation }) => ({
+                source,
+                artwork,
+                artworkIncarnation,
+                entries: [],
+            })),
+    };
+}
+export function selectedArtwork(
+    data: UserData,
+    preview?: ActivitySnapshot,
+    snapshot?: ActivitySnapshot
+) {
     const posters = new Map<string, string>();
-    if (!snapshot || !sameActivityView(data, snapshot.started)) return posters;
-    for (const row of snapshot.sources)
-        if (sameActivitySource(data, row.source))
+    for (const candidate of [preview, snapshot]) {
+        if (!candidate || !sameActivityView(data, candidate.started)) continue;
+        for (const row of candidate.sources) {
+            if (!sameActivitySource(data, row.source)) continue;
+            const currentRow = snapshot?.sources.find(
+                (source) => source.source.id === row.source.id
+            );
+            const incarnation = row.artworkIncarnation;
+            // A new authoritative source incarnation must not reuse the prior preview artwork.
+            if (
+                candidate !== snapshot &&
+                currentRow &&
+                incarnation &&
+                currentRow.entries.some(
+                    ({ address }) => address.sourceIncarnation !== incarnation
+                )
+            )
+                continue;
             for (const [id, url] of row.artwork ?? []) posters.set(id, url);
+        }
+    }
     return posters;
 }

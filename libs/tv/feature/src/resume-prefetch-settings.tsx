@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import {
     chooseResumePrefetch,
+    ResumeArtworkReferenceCache,
     validProfileSyncGrant,
     validResumePrefetchGrant,
 } from '@iptvnator/tv/data-access';
@@ -42,6 +43,7 @@ export function ResumePrefetchSettings({ tv }: { tv: TvModel }) {
                     library: chooseResumePrefetch(data.library, !enabled),
                 };
             });
+            if (enabled) new ResumeArtworkReferenceCache().clear();
         } catch {
             setError('Could not save the startup preference.');
         } finally {

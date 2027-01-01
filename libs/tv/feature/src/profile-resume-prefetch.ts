@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
     ResumePrefetch,
+    ResumeArtworkMemory,
+    resumePrefetchTrace,
+    activitySourceSetKey,
     validResumePrefetchGrant,
     warmableResumeSource,
     sameActivitySource,
@@ -25,9 +28,13 @@ type Started = {
 /** A volatile cold-picker lane. It never exposes a profile page until its normal verified selection owns the view. */
 export class ProfileResumePrefetch {
     private controller?: AbortController;
+    private metadataReady?: Promise<void>;
     private pages = new Map<string, Started>();
     private selected?: VerifiedResumeSelection;
     private claimed = false;
+    private claimedArtwork?: PrefetchHandle;
+    private artworkMemory = new ResumeArtworkMemory();
+    private artworkGrant?: string;
     constructor(
         private create = (
             context: ResumePrefetchContext,
@@ -36,11 +43,16 @@ export class ProfileResumePrefetch {
             new ResumePrefetch(
                 context,
                 current,
-                initialResumeDemand
+                initialResumeDemand,
+                undefined,
+                this.artworkMemory
             ) as PrefetchHandle
     ) {}
     discard() {
         this.controller?.abort();
+        this.claimedArtwork?.discard();
+        this.claimedArtwork = undefined;
+        this.metadataReady = undefined;
         for (const { handle } of this.pages.values()) handle.discard();
         this.pages.clear();
         this.selected = undefined;
@@ -57,8 +69,12 @@ export class ProfileResumePrefetch {
         const library = data.library;
         const source = warmableResumeSource(data);
         const grant = validResumePrefetchGrant(library);
-        if (!library || !grant || !source || !list.enabled || !listCurrent())
+        this.checkArtworkGrant(grant?.generation);
+        if (!library || !grant || !source || !list.enabled || !listCurrent()) {
+            resumePrefetchTrace('prepare-ineligible');
             return;
+        }
+        resumePrefetchTrace('prepare-start');
         const controller = new AbortController();
         this.controller = controller;
         const stillCurrent = () =>
@@ -68,34 +84,41 @@ export class ProfileResumePrefetch {
             sameActivitySource(current(), source) &&
             validResumePrefetchGrant(current().library)?.generation ===
                 grant.generation;
-        try {
-            const eligible = await storage.readResumePrefetchEligibility(
+        this.metadataReady = storage
+            .readResumePrefetchEligibility(
                 library,
                 list,
                 controller.signal,
                 stillCurrent
-            );
-            if (!stillCurrent() || this.claimed) return;
-            for (const entry of eligible) {
-                if (this.selected && !this.matches(entry, this.selected))
-                    continue;
-                const context = { eligibility: entry, library, source };
-                const live = () =>
-                    stillCurrent() &&
-                    (!this.selected || this.matches(entry, this.selected))
-                        ? { ...context, library: current().library! }
-                        : undefined;
-                this.pages.set(entry.profileId, {
-                    eligibility: entry,
-                    handle: this.create(context, live),
-                });
-            }
-            await Promise.all(
-                Array.from(this.pages.values(), ({ handle }) => handle.ready())
-            );
-        } catch {
-            /* Failure falls back to ordinary selected preview. */
-        }
+            )
+            .then((eligible) => {
+                if (!stillCurrent()) return;
+                resumePrefetchTrace('eligibility-count', eligible.length);
+                for (const entry of eligible) {
+                    if (this.selected && !this.matches(entry, this.selected))
+                        continue;
+                    const context = { eligibility: entry, library, source };
+                    const live = () =>
+                        stillCurrent() &&
+                        (!this.selected || this.matches(entry, this.selected))
+                            ? { ...context, library: current().library! }
+                            : undefined;
+                    this.pages.set(entry.profileId, {
+                        eligibility: entry,
+                        handle: this.create(context, live),
+                    });
+                }
+            })
+            .catch(() => resumePrefetchTrace('eligibility-failed'));
+        await this.metadataReady;
+        if (!stillCurrent()) return;
+        await Promise.all(
+            Array.from(this.pages.values(), ({ handle }) => handle.ready())
+        ).catch(() => resumePrefetchTrace('eligibility-failed'));
+    }
+    checkArtworkGrant(generation?: string) {
+        if (this.artworkGrant !== generation) this.artworkMemory.clear();
+        this.artworkGrant = generation;
     }
     private matches(
         entry: ResumePrefetchEligibility,
@@ -108,10 +131,12 @@ export class ProfileResumePrefetch {
     }
     accept(selected?: VerifiedResumeSelection) {
         if (!selected) {
+            resumePrefetchTrace('selection-no-receipt');
             this.discard();
             return;
         }
         this.selected = selected;
+        resumePrefetchTrace('selection-receipt');
         for (const [id, page] of this.pages) {
             if (!this.matches(page.eligibility, selected)) {
                 page.handle.discard();
@@ -121,20 +146,61 @@ export class ProfileResumePrefetch {
     }
     async take(source: Source, current: () => UserData, signal: AbortSignal) {
         const selected = this.selected;
-        if (!selected || current().activeId !== source.id || signal.aborted)
-            return;
-        this.claimed = true;
-        const page = this.pages.get(selected.id);
-        if (!page || !this.matches(page.eligibility, selected)) return;
-        if (!page.handle.settled()) {
-            this.discard();
+        const controller = this.controller;
+        if (
+            !selected ||
+            this.claimed ||
+            current().activeId !== source.id ||
+            signal.aborted
+        ) {
+            resumePrefetchTrace('claim-miss');
             return;
         }
-        this.pages.delete(selected.id);
+        this.claimed = true;
+        const cancel = () => {
+            if (controller === this.controller) this.discard();
+        };
+        signal.addEventListener('abort', cancel);
         try {
-            return await page.handle.take(current, signal);
+            if (!this.pages.has(selected.id) && this.metadataReady) {
+                resumePrefetchTrace('claim-wait-metadata');
+                await this.metadataReady;
+            }
+            if (
+                signal.aborted ||
+                controller !== this.controller ||
+                this.selected !== selected
+            )
+                return;
+            const page = this.pages.get(selected.id);
+            if (!page || !this.matches(page.eligibility, selected)) {
+                resumePrefetchTrace('claim-miss');
+                return;
+            }
+            this.pages.delete(selected.id);
+            let continuation: Awaited<ReturnType<PrefetchHandle['take']>> =
+                undefined;
+            try {
+                const value = (continuation = await page.handle.take(
+                    current,
+                    signal
+                ));
+                if (value)
+                    resumePrefetchTrace(
+                        'claim-page',
+                        value.entries.length,
+                        value.artwork?.size
+                    );
+                else resumePrefetchTrace('claim-miss');
+                return value;
+            } finally {
+                if (continuation?.artworkContinuation) {
+                    this.claimedArtwork = page.handle;
+                    // Keep final poster metadata until selected subscription or view retirement.
+                } else page.handle.discard();
+            }
         } finally {
-            page.handle.discard();
+            signal.removeEventListener('abort', cancel);
         }
     }
 }
@@ -155,12 +221,16 @@ export function useProfileResumePrefetch(options: {
     const [settled, setSettled] = useState<ServerProfileList>();
     const list = options.list;
     const data = options.current();
+    const grant = validResumePrefetchGrant(data.library);
+    const source = warmableResumeSource(data);
+    const sourceKey = activitySourceSetKey(source ? [source] : []);
+    pool.current.checkArtworkGrant(grant?.generation);
     const canPrepare = !!(
         list &&
         options.pickerOpen &&
         options.ready &&
-        validResumePrefetchGrant(data.library) &&
-        warmableResumeSource(data)
+        grant &&
+        source
     );
     const preparing = !!(
         canPrepare &&
@@ -168,8 +238,13 @@ export function useProfileResumePrefetch(options: {
         options.startup &&
         Date.now() - mounted.current < STARTUP_MAX_MS
     );
-    useEffect(() => {
-        if (!list || !canPrepare || (options.startup && !preparing)) return;
+    useEffect(() => () => pool.current.discard(), []);
+    useLayoutEffect(() => {
+        if (!list || !grant || !source || !options.ready) {
+            pool.current.discard();
+            return;
+        }
+        if (!canPrepare) return;
         const owner = pool.current;
         let cancelled = false;
         const finish = () => {
@@ -193,8 +268,8 @@ export function useProfileResumePrefetch(options: {
         return () => {
             cancelled = true;
             clearTimeout(timer);
-            owner.discard();
+            // Picker closure after verified selection cannot retire its in-flight claim.
         };
-    }, [list, options.ready]);
+    }, [list, options.ready, options.pickerOpen, grant?.generation, sourceKey]);
     return { pool: pool.current, preparing };
 }

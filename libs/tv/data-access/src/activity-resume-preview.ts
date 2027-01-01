@@ -56,7 +56,19 @@ export interface ResumePreviewPage {
     incarnation: string;
     entries: ActivityEntry[];
     artwork?: ReadonlyMap<string, string>;
+    artworkContinuation?: ResumeArtworkContinuation;
     cursor?: string;
+}
+
+/** Only a successfully selected owner may subscribe to this volatile page's ongoing artwork. */
+export interface ResumeArtworkContinuation {
+    done: Promise<void>;
+    subscribe(
+        publish: (
+            posters: ReadonlyMap<string, string>,
+            pending: ReadonlySet<string>
+        ) => void
+    ): () => void;
 }
 
 function group(entry: ActivityEntry) {
@@ -129,10 +141,14 @@ export function verifyResumePage(
         revision: raw.revision,
         incarnation: context.sourceIncarnation,
         entries: combined,
+        artwork: previousArtwork(previous),
         cursor: raw.cursor,
     };
 }
 
+function previousArtwork(previous?: ResumePreviewPage) {
+    return previous?.artwork;
+}
 function verifyResumeEntries(combined: ActivityEntry[]) {
     if (
         combined.some(

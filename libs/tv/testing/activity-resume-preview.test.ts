@@ -4,6 +4,12 @@ import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { JSDOM } from 'jsdom';
 import { useResumePreview } from '../feature/src/use-resume-preview';
+import {
+    selectedArtwork,
+    useActivitySnapshot,
+} from '../feature/src/use-activity-snapshot';
+import { useInitialResumeGate } from '../feature/src/use-initial-resume-gate';
+import { activityReadEnabled } from '@iptvnator/tv/data-access';
 import type { useUserData } from '../feature/src/user-data';
 import {
     createActivityReadConsent,
@@ -518,6 +524,183 @@ test('full display and compact projection agree that latest reset commit superse
             started: data,
             sources: [{ source, entries: [resume, reset] }],
         }).length,
+        0
+    );
+});
+
+test('selected Home is exposed only with its first displayed compact snapshot, no consent is immediate and stale view cannot publish', async (t) => {
+    const dom = new JSDOM('<div id="mount"></div>');
+    const previous = {
+        window: globalThis.window,
+        document: globalThis.document,
+    };
+    Object.assign(globalThis, {
+        window: dom.window,
+        document: dom.window.document,
+    });
+    const root = document.getElementById('mount')!;
+    const originalAuthority =
+        ActivityResumeLibrary.prototype.supportsResumePreview;
+    ActivityResumeLibrary.prototype.supportsResumePreview = async () => true;
+    const originalSource = ActivityResumeLibrary.prototype.catalogueSource;
+    const originalPreview = ActivityResumeLibrary.prototype.resumePreview;
+    const pending: ((value: ActivityResumePreviewResponse) => void)[] = [];
+    Object.defineProperty(ActivityResumeLibrary.prototype, 'catalogueSource', {
+        configurable: true,
+        writable: true,
+        value: async () => ({ source, etag }),
+    });
+    Object.defineProperty(ActivityResumeLibrary.prototype, 'resumePreview', {
+        configurable: true,
+        writable: true,
+        value: async () =>
+            new Promise<ActivityResumePreviewResponse>((resolve) =>
+                pending.push(resolve)
+            ),
+    });
+    t.after(() => {
+        ActivityResumeLibrary.prototype.supportsResumePreview =
+            originalAuthority;
+        render(null, root);
+        Object.defineProperty(
+            ActivityResumeLibrary.prototype,
+            'catalogueSource',
+            { configurable: true, writable: true, value: originalSource }
+        );
+        Object.defineProperty(
+            ActivityResumeLibrary.prototype,
+            'resumePreview',
+            { configurable: true, writable: true, value: originalPreview }
+        );
+        dom.window.close();
+        Object.assign(globalThis, previous);
+    });
+    function Harness({
+        selected,
+        signal,
+    }: {
+        selected: UserData;
+        signal: AbortSignal;
+    }) {
+        const user = {
+            data: selected,
+            repo: { current: { data: selected } },
+            storageReady: true,
+            viewSignal: signal,
+            ownsView: () => !signal.aborted,
+        } as unknown as ReturnType<typeof useUserData>;
+        const snapshot = useActivitySnapshot(user);
+        useResumePreview(
+            user,
+            false,
+            snapshot.fullSettled,
+            undefined,
+            snapshot.replacePreview
+        );
+        const ready = useInitialResumeGate(
+            activityReadEnabled(selected),
+            snapshot.previewSettled,
+            signal
+        );
+        return h(
+            'div',
+            { 'data-ready': String(ready) },
+            ready ? `home:${snapshot.previewResumes.length}` : 'startup'
+        );
+    }
+    const flush = async (fn: () => void) => {
+        await act(async () => {
+            fn();
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        });
+    };
+    const first = new AbortController();
+    await flush(() =>
+        render(
+            h(Harness, { key: 'first', selected: data, signal: first.signal }),
+            root
+        )
+    );
+    assert.equal(root.textContent, 'startup');
+    assert.equal(pending.length, 1);
+    await flush(() => pending[0](response()));
+    assert.equal(root.textContent, 'home:1');
+    const none = new AbortController();
+    await flush(() =>
+        render(
+            h(Harness, { key: 'none', selected: initial, signal: none.signal }),
+            root
+        )
+    );
+    assert.equal(root.textContent, 'home:0');
+    assert.equal(pending.length, 1);
+    const stale = new AbortController();
+    await flush(() =>
+        render(
+            h(Harness, { key: 'stale', selected: data, signal: stale.signal }),
+            root
+        )
+    );
+    assert.equal(root.textContent, 'startup');
+    assert.equal(pending.length, 2);
+    const switched = new AbortController();
+    await flush(() => {
+        stale.abort();
+        render(
+            h(Harness, {
+                key: 'switched',
+                selected: initial,
+                signal: switched.signal,
+            }),
+            root
+        );
+    });
+    await flush(() => pending[1](response()));
+    assert.equal(root.textContent, 'home:0');
+});
+
+test('first visible artwork survives cursor and authoritative activity replacement but not source/consent change', () => {
+    const url = 'https://art.test/12.jpg';
+    const posters = new Map([[identity(source, 'series', '12'), url]]);
+    const first = { ...verified(response()), artwork: posters };
+    const second = verified(
+        { ...response([entry('301', '13')]), cursor: undefined },
+        first
+    );
+    assert.deepEqual(second.artwork, posters);
+    const preview: ActivitySnapshot = {
+        started: data,
+        sources: [
+            {
+                source,
+                entries: [],
+                artwork: posters,
+                artworkIncarnation: 'incarnation',
+            },
+        ],
+    };
+    const full: ActivitySnapshot = {
+        started: data,
+        sources: [{ source, entries: [entry()] }],
+    };
+    assert.deepEqual(selectedArtwork(data, preview, full), posters);
+    assert.equal(
+        selectedArtwork(
+            { ...data, activityReadConsent: undefined },
+            preview,
+            full
+        ).size,
+        0
+    );
+    const changed = {
+        ...entry(),
+        address: { ...entry().address, sourceIncarnation: 'different' },
+    };
+    assert.equal(
+        selectedArtwork(data, preview, {
+            started: data,
+            sources: [{ source, entries: [changed] }],
+        }).size,
         0
     );
 });

@@ -63,7 +63,8 @@ async function receive(
 
 export function useServerHistory(
     user: ReturnType<typeof useUserData>,
-    playing: boolean
+    playing: boolean,
+    automaticReady = true
 ) {
     const outgoing = useHistoryWriter(user);
     const [snapshot, setSnapshot] = useState<HistorySnapshot>();
@@ -165,7 +166,14 @@ export function useServerHistory(
         }
     };
     const enabled = historyReadEnabled(user.data);
-    useHistoryRefresh(user, enabled, playing, lane.current, setBusy, refresh);
+    useHistoryRefresh(
+        user,
+        enabled && automaticReady,
+        playing,
+        lane.current,
+        setBusy,
+        refresh
+    );
     return {
         enabled,
         busy,
