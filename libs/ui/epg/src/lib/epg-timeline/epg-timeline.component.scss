@@ -2,6 +2,7 @@
 @use '../epg-theme' as *;
 @use '../../../../styles/app-controls' as controls;
 @use '../../../../styles/focus-ring';
+@use '../../../../styles/hit-area';
 @use '../../../../styles/skeleton-shimmer' as shimmer;
 
 /* This app has no global border-box reset; the timeline relies on it. */
@@ -213,6 +214,7 @@
 
 .epg-timeline__nav {
     @include controls.segment(26px);
+    @include hit-area.touch-target;
     justify-content: center;
     width: 26px;
     padding: 0;

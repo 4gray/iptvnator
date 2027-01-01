@@ -1018,6 +1018,17 @@ and operates a timeline programme from the keyboard.
   `XtreamContentGateComponent` then replaces the live layout with an error view,
   so the shell keeps the rail unfolded (`isLiveContentBlocked`) and the rail
   withholds its hide chevron, rather than hiding the only way back.
+- Catalog on a touch tablet: between the same 641px and 1100px, and only
+  with `pointer: coarse` (`CATALOG_CATEGORIES_FOLD_QUERY`,
+  `CatalogCategoriesFoldService`), the categories rail of Movies and Series
+  folds too. The catalog's title becomes the dropdown
+  (`data-test-id="catalog-category-dropdown"`) that opens the same popover,
+  without the "show categories panel" footer: the fold follows the viewport
+  and nothing is stored. A title's details then take the whole content width.
+  A mouse-driven window of that width keeps the rail. Every view under a
+  folded rail needs its own way to the categories: the "No category selected"
+  view, which has no title, offers "Choose category" as its action.
+  `tablet-catalog-categories.e2e.ts` covers it.
 - Compact desktop band (UI-67): between 641px and 1100px
   (`LIVE_COMPACT_VIEWPORT_QUERY`, `live-compact-viewport.ts`) the portal
   categories rail renders folded while the stored level is `expanded`, so the
@@ -2210,6 +2221,12 @@ the heading, one description and the host's content.
   waves stop short of the copy. Sources: the
   block is centred, with the paste field and one filled card per source
   type; the page has no other heading, so the screen's is the `<h1>`.
+- Narrow panes (below the 900px the mascot needs beside the copy): a
+  bottom-aligned block gets a small mascot on top of it, at most 280px, in
+  the room left above the copy. It takes only leftover room, so a pane as
+  tall as its copy shows none, and under 160px of room (a landscape phone)
+  the figure is not drawn. Centred and top-aligned blocks stay without one.
+  `standby-narrow.e2e.ts` covers it.
 - The paste field (`app-welcome-paste`) takes a playlist link or the whole
   message a provider sent. It names the source it recognizes as the user
   types (the add-source dialog's detection, run locally), and its accent
@@ -2336,8 +2353,17 @@ dialog and an Xtream search.
   which grows the target and not the look. Its container must not clip it:
   `app-meta-chip` clips the inline axis only.
 
+- On a touch screen (`pointer: coarse`) the target is 44px. Icon buttons get
+  Material's touch target back from one global rule (`controls.touch-targets`
+  in `apps/web/src/styles.scss`), other small controls include
+  `hit-area.touch-target`, and `nav-item` rows are 44px tall. The look does
+  not change, and a mouse keeps the tight targets. A neighbour or a clipping
+  container still limits the target on that side: a row of adjacent 28px
+  icons shares the overlap.
+
 `control-names-and-targets.e2e.ts` in `web-e2e` checks both on the header, a
 catalog page and the detail hero's links.
+`touch-targets.e2e.ts` checks the touch targets on a tablet viewport.
 
 ## Phone Layout
 
@@ -2368,11 +2394,30 @@ already stacked but the component has not.
   More opens a `MatBottomSheet`, not a menu: full width, rows 52px tall,
   groups split by a hairline, no arrow to the trigger. The sheet frame is
   themed once in `m3-theme.scss`.
+- The tab bar owns the bottom edge. `index.html` asks for
+  `viewport-fit=cover`, without which iOS reports every
+  `env(safe-area-inset-*)` as 0: the bar pads itself by the bottom inset
+  (home indicator, rounded corners) and `body` by the side insets. Pages
+  above the bar do not add the bottom inset again. `styles.scss` publishes
+  `--app-tab-bar-height` on touch phones; toasts and the update card add it
+  to their bottom offset, so nothing floats on the bar.
 - The programme guide keeps its grid on a phone but gives it the room: the
   channel column is 132px instead of 232px (`epgGuideChannelColumnPx()`, a signal
   on the phone query that the scroll maths read too) and drops the channel
   number. With `pointer: coarse` the key legend and the `Esc` label are
   hidden, and on a touch phone the zoom slider too.
+  On a touch phone the toolbar is three rows at most: the channel filter and
+  the programme search share the last one (the toolbar's spacer is the line
+  break before them), and the "Only with EPG" switch shows its label, which
+  no tooltip can supply there. A channel name takes up to two lines, and the
+  line with the programme on air, which the grid shows beside it, is dropped
+  except for "Playing".
+- Keyboard hints are for keyboards: with `pointer: coarse`, at any width, the
+  header's palette trigger shows its bolt icon in place of the shortcut label
+  (`command-trigger-as-icon`), and the source switcher and the command palette
+  drop their key legends. New key legends follow the same query.
+- The programme guide's buttons use `view_timeline`; `grid_view` stays with the
+  grid view switch and multiview, which stand beside them.
 - In narrow catalog panes, Refine shares a row with the category title and
   count. Sort and filter chips wrap below when present.
   The chips share one 32px height, whether a chip is a plain label (sort) or
