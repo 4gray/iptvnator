@@ -78,6 +78,10 @@
     width: 100%;
     min-height: 34px;
     padding: 0 10px;
+
+    @media (pointer: coarse) {
+        min-height: 44px;
+    }
     border-radius: 8px;
     box-sizing: border-box;
     color: var(--mat-sys-on-surface-variant);
