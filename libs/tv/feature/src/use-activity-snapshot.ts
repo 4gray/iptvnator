@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
 import {
     activityResumePreviews,
+    carryVerifiedResumeMappings,
     findActivityPreview,
     filterResumeEntries,
     observeActivityEpisodes,
@@ -29,11 +30,16 @@ export function useActivitySnapshot(user: ReturnType<typeof useUserData>) {
     const current = () => user.repo.current!.data;
     const replace = (value?: ActivitySnapshot) => {
         setFullSettled(true);
+        const withMappings = carryVerifiedResumeMappings(
+            current(),
+            value,
+            latestEarly.current
+        );
         latestEarly.current = undefined;
         setEarlySnapshot(undefined);
         const next = observeActivityEpisodes(
             current(),
-            value,
+            withMappings,
             loadedEpisodes.current
         );
         latestSnapshot.current = next;

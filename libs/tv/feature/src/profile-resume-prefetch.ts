@@ -4,6 +4,7 @@ import {
     ResumeArtworkMemory,
     resumePrefetchTrace,
     activitySourceSetKey,
+    tvLibraryReadOptimizations,
     validResumePrefetchGrant,
     warmableResumeSource,
     sameActivitySource,
@@ -70,7 +71,14 @@ export class ProfileResumePrefetch {
         const source = warmableResumeSource(data);
         const grant = validResumePrefetchGrant(library);
         this.checkArtworkGrant(grant?.generation);
-        if (!library || !grant || !source || !list.enabled || !listCurrent()) {
+        if (
+            !tvLibraryReadOptimizations() ||
+            !library ||
+            !grant ||
+            !source ||
+            !list.enabled ||
+            !listCurrent()
+        ) {
             resumePrefetchTrace('prepare-ineligible');
             return;
         }
@@ -79,6 +87,7 @@ export class ProfileResumePrefetch {
         this.controller = controller;
         const stillCurrent = () =>
             !controller.signal.aborted &&
+            tvLibraryReadOptimizations() &&
             listCurrent() &&
             current().activeId === source.id &&
             sameActivitySource(current(), source) &&
@@ -226,6 +235,7 @@ export function useProfileResumePrefetch(options: {
     const sourceKey = activitySourceSetKey(source ? [source] : []);
     pool.current.checkArtworkGrant(grant?.generation);
     const canPrepare = !!(
+        tvLibraryReadOptimizations() &&
         list &&
         options.pickerOpen &&
         options.ready &&

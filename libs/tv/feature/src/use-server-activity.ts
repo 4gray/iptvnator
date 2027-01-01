@@ -181,6 +181,7 @@ export function useServerActivity(
             [user.data, snapshot]
         ),
         projection,
+        snapshot,
         previewResumes,
         moreResumes,
         initialResumeReady,

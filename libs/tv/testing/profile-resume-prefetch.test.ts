@@ -9,7 +9,7 @@ import {
     chooseResumePrefetch,
     validResumePrefetchGrant,
 } from '@iptvnator/tv/data-access';
-import type { Source } from '@iptvnator/tv/util';
+import { tvStorageKey, type Source } from '@iptvnator/tv/util';
 import { browser } from './dom';
 import { settle } from './catalog-fixtures';
 import { a, b, bId, server, setup, signal } from './profile-runtime-fixture';
@@ -27,6 +27,7 @@ const etag = '"revision"';
 for (const scenario of [
     'enabled',
     'explicit off',
+    'global rollback',
     'revision changed',
 ] as const) {
     test(`cold picker ${scenario}: exact eligible page prepared before choice, no unauthorized read`, async (t) => {
@@ -59,7 +60,7 @@ for (const scenario of [
             assert.ok(check());
         };
         await act(() => render(h(Session, {}), root));
-        if (scenario !== 'explicit off') {
+        if (scenario !== 'explicit off' && scenario !== 'global rollback') {
             await wait(() => requests.length === 2);
             assert.equal(root.textContent, 'startup');
             assert.deepEqual([...requests].sort(), ['default', bId].sort());
@@ -115,7 +116,8 @@ for (const scenario of [
             assert.equal(next?.entries[0].address.scope, 'shared');
         }
         assert.equal(requests.includes(a.id), false);
-        if (scenario === 'explicit off') assert.deepEqual(requests, []);
+        if (scenario === 'explicit off' || scenario === 'global rollback')
+            assert.deepEqual(requests, []);
         else
             assert.equal(
                 validResumePrefetchGrant(library)?.generation,
@@ -126,9 +128,20 @@ for (const scenario of [
 
 async function prepare(
     t: TestContext,
-    scenario: 'enabled' | 'explicit off' | 'revision changed'
+    scenario:
+        'enabled' | 'explicit off' | 'global rollback' | 'revision changed'
 ) {
-    browser(t);
+    const dom = browser(t);
+    if (scenario === 'global rollback')
+        Object.defineProperty(dom.window, 'localStorage', {
+            value: {
+                getItem: (key: string) =>
+                    key ===
+                    tvStorageKey('iptvnator.tv.disableLibraryReadOptimizations')
+                        ? '1'
+                        : null,
+            },
+        });
     server(t);
     const { storage, library: base } = await setup(t);
     const sync = chooseProfileSync(base, 'all', true);
@@ -227,6 +240,7 @@ async function prepare(
         return response;
     };
     t.after(() => {
+        permits.forEach((resolve) => resolve());
         globalThis.fetch = original;
         Object.defineProperty(
             ActivityResumeLibrary.prototype,
