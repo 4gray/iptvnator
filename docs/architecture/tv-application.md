@@ -388,8 +388,11 @@ webOS TV 27 requires it. The app declares `network.query` for the connection
 manager's network status (discovery) and `activity.operation` for the service's
 keepAlive activity. `tv:verify-build` fails when the app or service bundle calls
 a Luna service whose group is not declared; calls to the app's own service need
-none. ACG enforcement has not yet been validated on a webOS TV 26 Re:New or 27
-device. The webOS TV 26 Simulator runs the app and its service (with its own
+none. LG's ACG table lists no group for `com.webos.media`, which names and
+switches embedded tracks, so the list cannot declare it and `tv:verify-build`
+skips it. If webOS TV 26 refuses that service under the declared list, the
+player keeps the element's own track lists. ACG enforcement has not yet been
+validated on a webOS TV 26 Re:New or 27 device. The webOS TV 26 Simulator runs the app and its service (with its own
 Node, a no-op activity manager and no ACG), which covers the app–service
 handshake only.
 
@@ -1156,6 +1159,30 @@ The audio and subtitle chooser follows the current video element's native
 track lists. It offers audio alternatives and captions or subtitles with
 an Off option. Unsupported changes leave the prior selection in place
 where the decoder permits. The list scrolls inside the dialog.
+
+### Embedded tracks on LG webOS
+
+LG's `<video>` does not expose tracks embedded in MKV, MP4 or TS files.
+`MediaTracks` (`libs/tv/data-access/src/media-tracks.ts`) lists and switches
+them through `luna://com.webos.media`, addressed by the element's `mediaId`:
+
+- The TV sends `sourceInfo` once, early, so it subscribes as soon as the
+  element has a new `mediaId`. No extra provider connection is opened.
+- A choice is applied 500 ms after `playing` or `seeked`, and `selectTrack`
+  500 ms after `setSubtitleEnable`; the TV ignores earlier calls.
+- For HLS only on and off are offered: choosing between in-manifest captions
+  can freeze the picture on some webOS versions.
+- The TV draws the text, so size, colour, background, position and timing are
+  limited to what its service accepts. Picture subtitles (PGS, VobSub) may be
+  listed but not drawn.
+
+Once the TV has answered with a track list, the same "Audio & subtitles" dialog
+shows those rows (`mediaTrackOptions`) instead of the element's own lists, plus
+"Subtitle style and timing", which opens `SubtitleStylePanel` at the side so the
+picture stays in view. Until then, and without a Luna bus (browser, Tizen), the
+element's lists are offered. A choice the TV refuses returns to the last one it
+accepted and the dialog says so. The last language, on/off and style are kept on
+the TV in `localStorage`; timing belongs to one title.
 Xtream Live trims and lowercases the advertised formats. It prefers HLS
 (`m3u8`), accepts MPEG-TS (`ts`) and offers switching only when the account
 advertises both. Unknown suffixes are never used to construct stream URLs.

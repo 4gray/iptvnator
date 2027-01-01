@@ -11,11 +11,14 @@ export function TvDialog({
     close,
     children,
     className = '',
+    clear = false,
 }: {
     title: string;
     close: () => void;
     children: ComponentChildren;
     className?: string;
+    /** Leaves the picture behind the dialog undimmed. */
+    clear?: boolean;
 }) {
     const root = useRef<HTMLDivElement>(null);
     const latestClose = useRef(close);
@@ -74,7 +77,7 @@ export function TvDialog({
     }, []);
     return createPortal(
         <div
-            class="tv-dialog-backdrop"
+            class={`tv-dialog-backdrop ${clear ? 'clear' : ''}`}
             onClick={(event) => {
                 if (event.target === event.currentTarget) close();
             }}
