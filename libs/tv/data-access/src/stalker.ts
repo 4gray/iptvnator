@@ -17,6 +17,7 @@ import {
     CatalogSort,
     Kind,
     Media,
+    type Program,
     Source,
     ProviderClient,
     rows,
@@ -32,6 +33,10 @@ import {
 } from './stalker-series';
 import { ProviderUnavailableError, type ProviderGateway } from './gateway';
 import { StalkerSelectedCatalogue } from './stalker-selected-catalogue';
+
+/** How long one guide row waits for the shared bulk guide before asking per channel. */
+const BULK_WAIT_MS = 3000;
+
 export class StalkerProvider implements ProviderClient {
     readonly capabilities = {
         live: true,
@@ -222,47 +227,58 @@ export class StalkerProvider implements ProviderClient {
         return stalkerEpisodes(this.session, this.source, item, signal);
     }
     async epg(item: Media, signal: AbortSignal) {
-        let bulk: Record<string, unknown> = {};
-        try {
-            bulk = await this.bulk.get(signal);
-        } catch (error) {
-            if (signal.aborted || (error as Error)?.name === 'AbortError')
-                throw new DOMException('Aborted', 'AbortError');
-        }
+        const { first, late } = await this.bulk.getWithin(signal, BULK_WAIT_MS);
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-        const primary = normalizePrograms(rows(bulk[item.providerId]));
-        const now = Date.now();
-        if (primary.some((p) => p.start <= now && p.end > now)) return primary;
-        try {
-            const short = normalizePrograms(
-                rows(
-                    unwrap(
-                        await this.session.request(
-                            {
-                                type: 'itv',
-                                action: 'get_short_epg',
-                                ch_id: item.providerId,
-                                size: 12,
-                            },
-                            signal
-                        )
-                    )
-                )
+        const available = () =>
+            normalizePrograms(
+                rows((first ?? this.bulk.peek())?.[item.providerId])
             );
+        const primary = available();
+        if (coversNow(primary)) return primary;
+
+        const request = new AbortController();
+        const cancel = () => request.abort();
+        signal.addEventListener('abort', cancel, { once: true });
+        try {
+            const short = this.session
+                .request(
+                    {
+                        type: 'itv',
+                        action: 'get_short_epg',
+                        ch_id: item.providerId,
+                        size: 12,
+                    },
+                    request.signal
+                )
+                .then((response) => normalizePrograms(rows(unwrap(response))));
+            // A late bulk guide can replace a pending short request only
+            // when it covers the current programme for this channel.
+            const current = late?.then(() =>
+                !request.signal.aborted && coversNow(available()) ? [] : short
+            );
+            const programs = await (current
+                ? Promise.race([short, current])
+                : short);
+            // An empty row is cached for five minutes. Give the shared
+            // request the rest of the caller's deadline before returning it.
+            if (!programs.length && late) await late;
             if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
             // Keep the longer bulk schedule; it owns exact start-time collisions.
             const merged = new Map(
-                [...short, ...primary].map((p) => [p.start, p])
+                [...programs, ...available()].map((p) => [p.start, p])
             );
             return [...merged.values()].sort((a, b) => a.start - b.start);
         } catch (error) {
-            if (
-                signal.aborted ||
-                (error as Error)?.name === 'AbortError' ||
-                !primary.length
-            )
+            if (signal.aborted || (error as Error)?.name === 'AbortError')
                 throw error;
-            return primary;
+            if (late) await late;
+            if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            const bulkPrograms = available();
+            if (!bulkPrograms.length) throw error;
+            return bulkPrograms;
+        } finally {
+            signal.removeEventListener('abort', cancel);
+            cancel();
         }
     }
 
@@ -346,6 +362,11 @@ export class StalkerProvider implements ProviderClient {
         this.pages.clear();
         this.selectedPages.clear();
     }
+}
+
+function coversNow(programs: Program[]) {
+    const now = Date.now();
+    return programs.some((p) => p.start <= now && p.end > now);
 }
 
 /** TV view-model timestamps; normalize before deciding whether bulk answers now. */
