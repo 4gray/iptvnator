@@ -1465,6 +1465,7 @@
         "REPORT_PRIVACY": "Copie les données techniques sans URL du flux, identifiants ni messages d’erreur bruts.",
         "AUDIO_NOT_DECODED": {
             "TRY_EMBEDDED_MPV": "Aucun son n’est décodé. Si cette vidéo doit avoir du son, le lecteur du navigateur ne prend probablement pas en charge son format audio (Dolby ou DTS, par exemple). Le MPV intégré peut le lire.",
+            "TRY_BUILT_IN_PLAYER": "Aucun son n'est décodé. Si cette vidéo devrait avoir du son, le lecteur web ne prend probablement pas en charge son format audio (Dolby ou DTS, par exemple). Le lecteur intégré le peut.",
             "TRY_EXTERNAL": "Aucun son n’est décodé. Si cette vidéo doit avoir du son, le lecteur du navigateur ne prend probablement pas en charge son format audio (Dolby ou DTS, par exemple). Essayez MPV ou VLC.",
             "SWITCH_TO_EMBEDDED_MPV": "Passer au MPV intégré"
         }

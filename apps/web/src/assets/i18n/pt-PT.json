@@ -1465,6 +1465,7 @@
         "REPORT_PRIVACY": "Copia dados técnicos sem URLs das transmissões, credenciais ou mensagens de erro originais.",
         "AUDIO_NOT_DECODED": {
             "TRY_EMBEDDED_MPV": "Não está a ser descodificado nenhum áudio. Se este vídeo devia ter som, o leitor do navegador provavelmente não é compatível com o formato de áudio (como Dolby ou DTS). O MPV integrado consegue reproduzi-lo.",
+            "TRY_BUILT_IN_PLAYER": "Não está a ser descodificado nenhum áudio. Se este vídeo devia ter som, o leitor web provavelmente não reproduz o seu formato de áudio (como Dolby ou DTS). O leitor integrado reproduz.",
             "TRY_EXTERNAL": "Não está a ser descodificado nenhum áudio. Se este vídeo devia ter som, o leitor do navegador provavelmente não é compatível com o formato de áudio (como Dolby ou DTS). Experimenta o MPV ou o VLC.",
             "SWITCH_TO_EMBEDDED_MPV": "Mudar para o MPV integrado"
         }

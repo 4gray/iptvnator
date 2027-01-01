@@ -6,6 +6,11 @@ import {
     NotificationService,
     type NotificationOptions,
 } from '@iptvnator/services/notifications';
+import { signal } from '@angular/core';
+import {
+    ANDROID_PLAYBACK_ACTIONS,
+    type AndroidPlaybackActions,
+} from '../player-controls/android-playback-actions';
 import { AudioDecodeNoticeDirective } from './audio-decode-notice.directive';
 import { AUDIO_DECODE_SAMPLE_MS } from './audio-decode-watch';
 import { WEB_PLAYER_EMBEDDED_MPV_MOVE } from './web-player-embedded-mpv-move';
@@ -193,6 +198,79 @@ describe('AudioDecodeNoticeDirective', () => {
             'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_EXTERNAL',
             undefined,
             { signal: expect.any(AbortSignal) }
+        );
+    });
+
+    describe('in the Android shell', () => {
+        const builtInStatus =
+            signal<ReturnType<AndroidPlaybackActions['builtInStatus']>>(
+                'ready'
+            );
+        const pending = signal(false);
+        const openBuiltIn = vi.fn();
+
+        beforeEach(() => {
+            builtInStatus.set('ready');
+            pending.set(false);
+            openBuiltIn.mockClear();
+            runtime.supportsEmbeddedMpv = false;
+            TestBed.configureTestingModule({
+                providers: [
+                    {
+                        provide: ANDROID_PLAYBACK_ACTIONS,
+                        useValue: {
+                            visible: signal(true),
+                            builtInStatus,
+                            pending,
+                            openBuiltIn,
+                        },
+                    },
+                ],
+            });
+        });
+
+        it('offers the built-in player for silent playback', async () => {
+            mount();
+            await playSeconds(6);
+
+            expect(notifications.info).toHaveBeenCalledWith(
+                'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_BUILT_IN_PLAYER',
+                undefined,
+                expect.objectContaining({ duration: 'sticky' })
+            );
+            const action = lastToastOptions()?.action;
+            expect(action?.labelKey).toBe(
+                'PLAYBACK_DIAGNOSTICS.ACTION_OPEN_BUILT_IN_PLAYER'
+            );
+
+            action?.run();
+
+            expect(openBuiltIn).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not open the built-in player twice', async () => {
+            mount();
+            await playSeconds(6);
+            pending.set(true);
+
+            lastToastOptions()?.action?.run();
+
+            expect(openBuiltIn).not.toHaveBeenCalled();
+        });
+
+        it.each(['disabled', 'unsupported'] as const)(
+            'keeps the plain notice while the built-in player is %s',
+            async (status) => {
+                builtInStatus.set(status);
+                mount();
+                await playSeconds(6);
+
+                expect(notifications.info).toHaveBeenCalledWith(
+                    'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_EXTERNAL',
+                    undefined,
+                    { signal: expect.any(AbortSignal) }
+                );
+            }
         );
     });
 
