@@ -285,7 +285,7 @@ export function expectNoElectronDbRuntimeErrors(errors: RuntimeErrors): void {
 
 async function openAddPlaylistDialog(page: Page): Promise<void> {
     const header = page.locator('[data-test-id="header-add-source"]');
-    // Touch phones add a source from the tab bar's More menu instead.
+    // Touch phones add a source from the tab bar's More sheet instead.
     const tabBarMore = page.locator('[data-test-id="workspace-tab-bar-more"]');
     await expect(header.or(tabBarMore).filter({ visible: true })).toHaveCount(
         1

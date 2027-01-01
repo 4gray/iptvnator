@@ -293,6 +293,20 @@ html {
         border: 1px solid var(--app-line-strong);
     }
 
+    // A bottom sheet (the phone tab bar's More) is the same surface with
+    // only its top corners rounded; its rows run edge to edge.
+    .mat-bottom-sheet-container {
+        @include mat.bottom-sheet-overrides(
+            (
+                container-shape: var(--app-radius-4xl),
+                container-background-color: var(--app-widget-bg),
+                container-text-color: var(--app-heading-color),
+            )
+        );
+
+        padding: 0;
+    }
+
     // ─── Destructive actions ───────────────────────────────────────────────
     // Material only emits `.mat-warn` button colors for M2 themes, so the
     // `warn` color input is a no-op with this M3 theme. Buttons that remove or

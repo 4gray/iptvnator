@@ -2365,6 +2365,9 @@ already stacked but the component has not.
   only row above the content, 48px, with Back and the drawer toggle sharing
   one slot. A narrow window with a mouse keeps the top bar. The tab bar
   carries no tooltips (`MatTooltip` pins `touch-action: none` on touch).
+  More opens a `MatBottomSheet`, not a menu: full width, rows 52px tall,
+  groups split by a hairline, no arrow to the trigger. The sheet frame is
+  themed once in `m3-theme.scss`.
 - In narrow catalog panes, Refine shares a row with the category title and
   count. Sort and filter chips wrap below when present.
 - The shell context panel (categories, filters, settings sections) is an

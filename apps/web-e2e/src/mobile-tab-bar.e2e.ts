@@ -84,21 +84,35 @@ test('@mobile @pwa @xtream touch phones navigate from a bottom tab bar', async (
     await page.screenshot({ path: testInfo.outputPath('tab-bar-source.png') });
 
     await page.locator('[data-test-id="workspace-tab-bar-more"]').click();
-    const menu = page.getByRole('menu');
+    // More is a bottom sheet: the full width, at the bottom of the screen.
+    const sheet = page.locator('[data-test-id="workspace-tab-bar-sheet"]');
     for (const name of [
         'Recently added',
         'Sources',
         'Global favorites',
         'Recently viewed',
-        'Add source',
-        'Settings',
     ]) {
         await expect(
-            menu.getByRole('menuitem', { name, exact: true })
+            sheet.getByRole('link', { name, exact: true })
         ).toBeVisible();
     }
+    await expect(
+        sheet.getByRole('button', { name: 'Add source', exact: true })
+    ).toBeVisible();
+    // It slides up: wait until it rests on the bottom edge.
+    const container = page.locator('mat-bottom-sheet-container');
+    await expect
+        .poll(async () => {
+            const box = await container.boundingBox();
+            return box ? Math.round(box.y + box.height) : 0;
+        })
+        .toBe(844);
+    const sheetBox = await container.boundingBox();
+    expect(sheetBox!.x).toBe(0);
+    expect(sheetBox!.width).toBe(390);
     await page.screenshot({ path: testInfo.outputPath('tab-bar-more.png') });
-    await menu.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+    await sheet.getByRole('link', { name: 'Settings', exact: true }).click();
+    await expect(sheet).toHaveCount(0);
     await expect(page).toHaveURL(/workspace\/settings/);
     await expect(
         page.locator('[data-test-id="workspace-tab-bar-more"]')
