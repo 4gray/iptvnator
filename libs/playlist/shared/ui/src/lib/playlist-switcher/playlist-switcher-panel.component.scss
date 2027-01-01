@@ -28,7 +28,6 @@
 .switcher__search,
 .switcher__types,
 .switcher__empty,
-.switcher__no-sources,
 .switcher__footer {
     flex: none;
 }
@@ -158,7 +157,11 @@
     color: var(--app-body-color);
 }
 
+// Shrinks and scrolls in a short window, like the list it stands in for.
 .switcher__no-sources {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
     padding: var(--app-space-2) var(--app-space-4) var(--app-space-5);
 }
 
