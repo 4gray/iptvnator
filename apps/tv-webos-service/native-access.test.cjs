@@ -429,3 +429,20 @@ test('actual socket pressure invalidates a fresh resource snapshot before later 
     assert.equal(fixture.counts().requests,2,'failed transport was not replayed');
     assert.ok(state.reads.limit>=2,'socket pressure invalidated cached soft limit');
 });
+
+test('temporary transport rollback selects original unpooled HTTP implementation',()=>{
+    const path=require.resolve('./native-library-http.cjs');
+    const previous=process.env.IPTVNATOR_DISABLE_NATIVE_HTTP_OPTIMIZATIONS;
+    try{
+        process.env.IPTVNATOR_DISABLE_NATIVE_HTTP_OPTIMIZATIONS='1';
+        delete require.cache[path];
+        assert.equal(require(path).name,'legacyNativeLibraryHttp');
+        delete process.env.IPTVNATOR_DISABLE_NATIVE_HTTP_OPTIMIZATIONS;
+        delete require.cache[path];
+        assert.equal(require(path).name,'nativeLibraryHttp');
+    }finally{
+        if(previous===undefined)delete process.env.IPTVNATOR_DISABLE_NATIVE_HTTP_OPTIMIZATIONS;
+        else process.env.IPTVNATOR_DISABLE_NATIVE_HTTP_OPTIMIZATIONS=previous;
+        delete require.cache[path];
+    }
+});
