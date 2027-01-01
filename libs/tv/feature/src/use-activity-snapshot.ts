@@ -51,7 +51,7 @@ export function useActivitySnapshot(user: ReturnType<typeof useUserData>) {
     const replacePreview = (value?: ActivitySnapshot) => {
         const next = observeActivityEpisodes(
             current(),
-            value,
+            carryVerifiedResumeMappings(current(), value, latestEarly.current),
             loadedEpisodes.current
         );
         latestEarly.current = next;

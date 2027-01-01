@@ -252,10 +252,9 @@ export function filterSupersededSeriesResumes(
     });
 }
 
-/** The full refresh may finish after the selected display page has resolved an
- * exact playable episode. Preserve only already-verified canonical mappings
- * for entries present in the new full snapshot. The FULL entry's state remains
- * authoritative; no early state, stale scope or missing address is imported. */
+/** A later page or full refresh can arrive after resolving a playable episode.
+ * Preserve verified mappings for addresses still present in the new snapshot.
+ * Only the new entries supply progress, never the earlier snapshot. */
 export function carryVerifiedResumeMappings(
     data: UserData,
     full?: ActivitySnapshot,

@@ -264,6 +264,24 @@ function resetSeries(data: UserData): UserData {
         },
     };
 }
+test('a fast playback clock cannot revive a series reset after the server committed the resume', async () => {
+    const remote = entry();
+    remote.state.positionMetadata = {
+        contentXtreamId: 201,
+        playedAt: '2026-03-01T00:00:00.000Z',
+    };
+    const local = resetSeries(data);
+    const page = verified(response([remote]));
+    assert.deepEqual(await visibleResumeEntries(local, source, page), []);
+    assert.deepEqual(
+        activityResumePreviews(local, {
+            started: local,
+            sources: [{ source, entries: [remote] }],
+        }),
+        []
+    );
+});
+
 test('newer local series reset and exact owned pending intent suppress remote peek, foreign intent cannot', async () => {
     const page = verified(response());
     assert.equal(

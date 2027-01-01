@@ -868,11 +868,11 @@ The validated activity snapshot is transient and owned by the current view and
 consent generation. It overlays resume/watched state in detail, episode and
 Home Continue watching displays and playback resume, but never rewrites the
 locally persisted positions or recently viewed history. Unknown episode IDs use
-the exact provider series response, not the displayed season number. At most 40
-series detail lookups run per refresh, two at a time, newest first per source;
-verified mappings may be reused for five minutes in the same view, source and
-incarnation. Verified groups project as they complete; the periodic refresh does
-not replace a read already in progress. Unavailable or ambiguous episodes
+the exact provider series response. With library read optimizations enabled,
+TV resolves episodes on demand. The rollback path looks up at most 40 series
+per refresh, two at a time, newest first per source. Verified mappings may be
+reused for five minutes in the same view, source and incarnation. The periodic
+refresh leaves a read already in progress alone. Unavailable or ambiguous episodes
 remain unprojected. Local playback/manual
 edits newer than the server state or made during the read take precedence,
 including manual edits whose history timestamp is unchanged. A confirmed native
@@ -1623,8 +1623,9 @@ activity. Known sequences advance to the next supplied unwatched episode after
 completion, across season boundaries, without reviving an older gap. Season-0
 extras do not displace regular seasons; an extras-only series uses its supplied
 run. A caught-up series offers explicit replay in Details. Unknown-duration
-positions remain resumable. The Continue watching rail retains up to eight titles
-using the same grouping. Retained history from a removed source remains visible
+positions remain resumable. The Continue watching rail uses the same grouping,
+mounts a window of cards and loads more as the viewer approaches the end.
+Retained history from a removed source remains visible
 as unavailable; it cannot launch through another source or gain a new successor.
 Previous/Next controls wrap on OK or pointer click; there is
 no automatic rotation or playback on focus. Changing the featured title cancels

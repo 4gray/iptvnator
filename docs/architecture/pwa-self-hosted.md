@@ -1515,7 +1515,9 @@ are required. The server walks only that source/incarnation/scope key range,
 selects the latest activity per series (or exact movie), and omits reset,
 watched and zero-position winners. Pages contain at most 32 resume entries;
 the cursor is tied to a digest of the exact scoped snapshot including resets,
-and stale cursors return 409. Nothing is persisted or mutated by this route.
+and stale cursors return 409. The server verifies the source revision before
+initializing its activity incarnation, as on a full read. The preview does
+not persist pages or change viewing progress.
 It does not establish selected-profile authorization or replace full activity
 synchronization, pending/conflict reconciliation or local consent enforcement.
 Clients without the capability keep the existing full sync.

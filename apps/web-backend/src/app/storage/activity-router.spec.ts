@@ -40,6 +40,39 @@ const headers = (instanceId: string) => ({
 });
 
 describe('activity HTTP API', () => {
+    it('rejects stale previews before initializing the source context', () =>
+        withTempStorage(async (storage) => {
+            storage.playlists.upsert(source, { keepPayload: false });
+            const context = () =>
+                storage.database.sqlite
+                    .prepare(
+                        'SELECT incarnation FROM activity_source_context WHERE source_id = ?'
+                    )
+                    .get('source');
+            expect(context()).toBeUndefined();
+            await withServer(app(storage), async (url) => {
+                const path = `${url}/v1/activity/sources/source/resume-preview?scope=shared&limit=1`;
+                const auth = headers(storage.database.instanceId);
+                const rejected = await fetch(path, {
+                    headers: { ...auth, 'if-match': '"stale"' },
+                });
+                expect(rejected.status).toBe(412);
+                expect(context()).toBeUndefined();
+                const valid = {
+                    ...auth,
+                    'if-match': storage.revisions.etag('source'),
+                };
+                const invalid = await fetch(path + '&cursor=abc', {
+                    headers: valid,
+                });
+                expect(invalid.status).toBe(400);
+                expect((await fetch(path, { headers: valid })).status).toBe(
+                    200
+                );
+                expect(context()).toBeDefined();
+            });
+        }));
+
     it('serves revision-fenced resume pages and honors latest resets before filtering', () =>
         withTempStorage(async (storage) => {
             storage.playlists.upsert(source, { keepPayload: false });
