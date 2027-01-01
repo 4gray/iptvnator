@@ -316,7 +316,7 @@ function registerNativeLibrary(service, appId, transport, lookup) {
         }
         function send(path,method,headers,body,max,timeout,callback){
             if (op.target.host) headers.Host = op.target.host;
-            try {message.cancelLibrary=(transport||nativeHttp)(op.target,path,method,headers,body,max,timeout,callback);}
+            try {message.cancelLibrary=(transport||nativeHttp)(op.target,path,method,headers,body,max,timeout,callback,true);}
             catch(_){answer(new Error('Native library connection failed.'));}
         }
         if(op.publicRequest){
