@@ -112,9 +112,7 @@ async function importPlaylist(page: Page): Promise<void> {
     await dialog.locator('textarea').fill(PLAYLIST);
     await Promise.all([
         page.waitForURL(/\/workspace\/playlists\/.+\/all$/),
-        dialog
-            .getByRole('button', { name: 'Add source', exact: true })
-            .click(),
+        dialog.getByRole('button', { name: 'Add source', exact: true }).click(),
     ]);
     await expect(page.getByText('2 channels')).toBeVisible();
 }
