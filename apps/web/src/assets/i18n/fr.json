@@ -1143,7 +1143,8 @@
                 "STALKER_SOURCE_HINT": "Ajoutez un portail Stalker, puis lancez la copie avec le bouton de synchronisation dans son en-tête.",
                 "LIBRARY_RUNTIME_HINT": "La Médiathèque lit les catalogues enregistrés par l'application de bureau.",
                 "LIBRARY_SOURCE": "Source Xtream ou Stalker",
-                "LIBRARY_SOURCE_HINT": "Ajoutez une source Xtream et laissez-la charger ses films et séries. Une source Stalker participe une fois son catalogue enregistré localement (l'expérience des catalogues Stalker locaux). Les sources M3U ne font pas encore partie de la Médiathèque."
+                "LIBRARY_SOURCE_HINT": "Ajoutez une source Xtream et laissez-la charger ses films et séries. Une source Stalker participe une fois son catalogue enregistré localement (l'expérience des catalogues Stalker locaux). Les sources M3U ne font pas encore partie de la Médiathèque.",
+                "LIVE_BACKUP_RUNTIME_HINT": "Les copies d'une chaîne sont recherchées dans les catalogues enregistrés par l'application de bureau."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Les matchs trouvés dans votre guide TV, regroupés par chaînes : ce qui est en direct, ce qui est une rediffusion et où le regarder. Fonctionne avec le guide seul, sans service sportif.",
@@ -1157,7 +1158,9 @@
             "HIDE_DETAILS": "Masquer les détails",
             "LIBRARY": "Médiathèque",
             "LIBRARY_DESCRIPTION": "Les films et séries de toutes vos sources Xtream et des sources Stalker au catalogue enregistré en un seul catalogue. Une carte par titre, avec des filtres par langue, genre, année et qualité, et les sources qui le proposent. Crée un index dans la base de l'application, qui occupe de l'espace disque.",
-            "OPEN_LIBRARY": "Ouvrir la Médiathèque"
+            "OPEN_LIBRARY": "Ouvrir la Médiathèque",
+            "LIVE_BACKUP_STREAM": "Flux de secours pour les chaînes en direct",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "Indique quelles autres sources Xtream proposent la chaîne en direct que vous regardez et permet de continuer depuis l'une d'elles quand le flux s'arrête."
         },
         "EXPLORE": {
             "TITLE": "Explorer",
@@ -2205,6 +2208,13 @@
             "WAR": "Guerre",
             "MUSIC": "Musique",
             "WESTERN": "Western"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "Sources de cette chaîne",
+            "MAIN": "Source principale",
+            "SIMILAR": "Nom similaire",
+            "SAME_PROVIDER": "Même fournisseur",
+            "PLAYING_FROM": "Lecture depuis {{name}}"
         }
     },
     "INFORMATION": "Information",

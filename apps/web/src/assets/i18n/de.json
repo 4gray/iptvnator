@@ -1143,7 +1143,8 @@
                 "STALKER_SOURCE_HINT": "Füge ein Stalker-Portal hinzu und starte die Kopie dann mit der Synchronisierungsschaltfläche in seiner Kopfzeile.",
                 "LIBRARY_RUNTIME_HINT": "Die Mediathek liest die Kataloge, die die Desktop-App gespeichert hat.",
                 "LIBRARY_SOURCE": "Xtream- oder Stalker-Quelle",
-                "LIBRARY_SOURCE_HINT": "Füge eine Xtream-Quelle hinzu und lass sie ihre Filme und Serien laden. Eine Stalker-Quelle gehört dazu, sobald ihr Katalog lokal gespeichert ist (Experiment für lokale Stalker-Kataloge). M3U-Quellen gehören noch nicht zur Mediathek."
+                "LIBRARY_SOURCE_HINT": "Füge eine Xtream-Quelle hinzu und lass sie ihre Filme und Serien laden. Eine Stalker-Quelle gehört dazu, sobald ihr Katalog lokal gespeichert ist (Experiment für lokale Stalker-Kataloge). M3U-Quellen gehören noch nicht zur Mediathek.",
+                "LIVE_BACKUP_RUNTIME_HINT": "Kopien eines Senders werden in den Katalogen gesucht, die die Desktop-App speichert."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Spiele aus deinem TV-Programm, über alle Sender gebündelt: was live läuft, was eine Wiederholung ist und wo du es sehen kannst. Arbeitet nur mit dem TV-Programm, ohne Sportdienst.",
@@ -1157,7 +1158,9 @@
             "HIDE_DETAILS": "Details ausblenden",
             "LIBRARY": "Mediathek",
             "LIBRARY_DESCRIPTION": "Filme und Serien all deiner Xtream-Quellen und der Stalker-Quellen mit gespeichertem Katalog als ein Katalog. Eine Karte pro Titel, mit Filtern nach Sprache, Genre, Jahr und Qualität und den Quellen, die ihn haben. Legt einen Index in der App-Datenbank an, der zusätzlichen Speicherplatz belegt.",
-            "OPEN_LIBRARY": "Mediathek öffnen"
+            "OPEN_LIBRARY": "Mediathek öffnen",
+            "LIVE_BACKUP_STREAM": "Ersatzstream für Live-Sender",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "Zeigt, welche anderen Xtream-Quellen den laufenden Live-Sender führen, und lässt Sie von einer davon weiterschauen, wenn der Stream stoppt."
         },
         "EXPLORE": {
             "TITLE": "Erkunden",
@@ -2205,6 +2208,13 @@
             "WAR": "Krieg",
             "MUSIC": "Musik",
             "WESTERN": "Western"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "Quellen dieses Senders",
+            "MAIN": "Hauptquelle",
+            "SIMILAR": "Ähnlicher Name",
+            "SAME_PROVIDER": "Gleicher Anbieter",
+            "PLAYING_FROM": "Läuft über {{name}}"
         }
     },
     "INFORMATION": "Information",

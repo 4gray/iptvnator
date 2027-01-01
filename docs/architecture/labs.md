@@ -74,8 +74,8 @@ never disagree. Specs provide a fake reader.
 
 Checks that exist today: `tmdb`, `network`, `library`, `epg`, `history`
 (Explore), `sports-runtime`, `sports-guide`, `sports-channels` (Sports),
-`for-you-runtime` (For you) and `stalker-catalog-runtime`, `stalker-source`
-(local copy of Stalker catalogs).
+`for-you-runtime` (For you), `stalker-catalog-runtime`, `stalker-source`
+(local copy of Stalker catalogs) and `live-backup-runtime` (backup stream).
 
 ### A setting that becomes a lab
 
@@ -156,6 +156,27 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
   frame (`grabChannelFrameSource`); the player marks it `data-playing`
   while the session plays. MPV's native-view engine and external players do
   not capture yet.
+- Backup stream for live channels (`liveBackupStream`, desktop only, read
+  through `SettingsStore.liveBackupStreamLab` by `XtreamLiveBackup`): the
+  Xtream live layout asks `DB_FIND_LIVE_CHANNEL_COPIES`
+  (`live-channel-copies.operations.ts`) for the playing channel's copies
+  in the user's Xtream sources, its own source included (an HD and an SD
+  row are copies of each other). A copy is `reliable` by the same guide id,
+  or by the same name without language and quality labels
+  (`createCatalogLabelReader`, then `normalizeEpgNameFlexibly`, so numbers
+  stay: "Sport 1" is not "Sport 2") under the same language mark, and
+  `similar` when only the name agrees. Hidden categories, categories behind
+  a closed parental lock, M3U and Stalker sources take no part. The button
+  (`app-xtream-live-sources`) sits in the guide panel's toolbar
+  (`[epgToolbarAction]`), so it is outside the video and works with every
+  engine; it shows the number of sources, or the source's name while a copy
+  plays. Choosing a copy replaces only the stream fields of the playback
+  (`streamUrl`, `liveAutoTsUrl`, headers) through `XtreamLiveBackup.connect`:
+  the session key, `catalogIdentity`, guide, favourites and history stay the
+  original channel's, and archive playback is always the original's. The copy
+  is bound to the original stream URL, so any new tune or archive start ends
+  it. Nothing switches by itself yet: automatic switching on a stalled
+  stream is the next step of the plan.
 - Catch-up in the web version (`webCatchUp`, web version only, read through
   `SettingsStore.webCatchUpLab` by `ProviderCatchUpService`): Xtream archive
   playback, copy and download from the guide in the browser and self-hosted

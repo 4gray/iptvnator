@@ -40,6 +40,7 @@ describe('normalizeLabsSettings', () => {
             stalkerCatalog: false,
             webCatchUp: false,
             channelFrames: false,
+            liveBackupStream: false,
         });
         // A lab without options keeps only its switch.
         expect(normalizeLabsSettings({ sports: true }).sports).toBe(true);

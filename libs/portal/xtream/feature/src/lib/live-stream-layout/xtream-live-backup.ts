@@ -1,0 +1,170 @@
+import {
+    computed,
+    effect,
+    inject,
+    Injectable,
+    signal,
+    untracked,
+    type Signal,
+} from '@angular/core';
+import {
+    XTREAM_DATA_SOURCE,
+    XtreamUrlService,
+} from '@iptvnator/portal/xtream/data-access';
+import { SettingsStore } from '@iptvnator/services';
+import type {
+    LiveChannelCopy,
+    ResolvedPortalPlayback,
+} from '@iptvnator/shared/interfaces';
+
+type Playback = ResolvedPortalPlayback | null;
+
+interface ActiveCopy {
+    /** The channel's own stream this copy stands in for. */
+    baseUrl: string;
+    copy: LiveChannelCopy;
+    stream: Pick<
+        ResolvedPortalPlayback,
+        'streamUrl' | 'liveAutoTsUrl' | 'userAgent' | 'referer' | 'origin'
+    >;
+}
+
+/** One copy in a list: a playlist can carry the channel more than once. */
+export function liveCopyKey(copy: LiveChannelCopy): string {
+    return `${copy.playlistId}:${copy.xtreamId}`;
+}
+
+/**
+ * Backup stream lab: the other Xtream sources that carry the playing live
+ * channel, and the copy the viewer switched to. Only the stream changes:
+ * the channel, its guide, favourites and history stay the original's. Any
+ * new tune or archive playback changes the original stream and ends the
+ * copy with it.
+ */
+@Injectable()
+export class XtreamLiveBackup {
+    private readonly settings = inject(SettingsStore);
+    private readonly dataSource = inject(XTREAM_DATA_SOURCE, {
+        optional: true,
+    });
+    private readonly urls = inject(XtreamUrlService);
+    private readonly base = signal<Signal<Playback> | null>(null);
+    private readonly active = signal<ActiveCopy | null>(null);
+    private readonly found = signal<{
+        key: string;
+        copies: LiveChannelCopy[];
+        ownName: string;
+    } | null>(null);
+
+    /** The playing live channel while the lab can look for copies. */
+    private readonly channel = computed(() => {
+        const identity = this.base()?.()?.catalogIdentity;
+        return identity?.type === 'live' &&
+            this.settings.liveBackupStreamLab?.() === true &&
+            typeof window.electron?.dbFindLiveChannelCopies === 'function'
+            ? { playlistId: identity.playlistId, xtreamId: Number(identity.id) }
+            : null;
+    });
+    private readonly channelKey = computed(() => {
+        const channel = this.channel();
+        return channel ? `${channel.playlistId}:${channel.xtreamId}` : '';
+    });
+
+    readonly copies = computed(() => {
+        const found = this.found();
+        return found && found.key === this.channelKey() ? found.copies : [];
+    });
+    readonly ownName = computed(() => this.found()?.ownName ?? '');
+    /** The copy that is playing; null on the channel's own stream. */
+    readonly activeCopy = computed(() => {
+        const active = this.active();
+        return active && active.baseUrl === this.base()?.()?.streamUrl
+            ? active
+            : null;
+    });
+    readonly activeKey = computed(() => {
+        const active = this.activeCopy();
+        return active ? liveCopyKey(active.copy) : '';
+    });
+    /** Key of the copy being opened. */
+    readonly pendingKey = signal('');
+
+    constructor() {
+        effect(() => {
+            const key = this.channelKey();
+            untracked(() => void this.load(key));
+        });
+    }
+
+    /** What the player plays: the original, or the chosen copy's stream. */
+    connect(base: Signal<Playback>): Signal<Playback> {
+        this.base.set(base);
+        return computed(() => {
+            const playback = base();
+            const active = this.activeCopy();
+            return playback && active
+                ? { ...playback, ...active.stream }
+                : playback;
+        });
+    }
+
+    /** Switches to a copy; `null` returns to the channel's own stream. */
+    async select(copy: LiveChannelCopy | null): Promise<void> {
+        const baseUrl = this.base()?.()?.streamUrl;
+        if (!copy || !baseUrl) {
+            this.pendingKey.set('');
+            this.active.set(null);
+            return;
+        }
+        const key = liveCopyKey(copy);
+        this.pendingKey.set(key);
+        const playlist = await this.playlist(copy.playlistId);
+        if (this.pendingKey() !== key) return;
+        this.pendingKey.set('');
+        if (this.base()?.()?.streamUrl !== baseUrl) return;
+        const streamUrl =
+            playlist?.serverUrl && playlist.username
+                ? this.urls.constructLiveUrl(playlist, copy.xtreamId)
+                : '';
+        if (!playlist || !streamUrl) return;
+        this.active.set({
+            baseUrl,
+            copy,
+            stream: {
+                streamUrl,
+                liveAutoTsUrl: this.urls.constructAutoLiveTsUrl(
+                    playlist,
+                    copy.xtreamId
+                ),
+                userAgent: playlist.userAgent,
+                referer: playlist.referrer,
+                origin: playlist.origin,
+            },
+        });
+    }
+
+    private async playlist(id: string) {
+        return (
+            (await this.dataSource?.getPlaylist(id).catch(() => null)) ?? null
+        );
+    }
+
+    private async load(key: string): Promise<void> {
+        const channel = this.channel();
+        if (!key || !channel) {
+            this.found.set(null);
+            return;
+        }
+        if (this.found()?.key === key) return;
+        const [copies, own] = await Promise.all([
+            window.electron.dbFindLiveChannelCopies(channel).catch(() => []),
+            this.playlist(channel.playlistId),
+        ]);
+        if (this.channelKey() !== key) return;
+        this.found.set({
+            key,
+            copies: Array.isArray(copies) ? copies : [],
+            ownName: own?.name ?? own?.title ?? '',
+        });
+    }
+}

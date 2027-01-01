@@ -1143,7 +1143,8 @@
                 "STALKER_SOURCE_HINT": "Dodaj portal Stalker, a następnie uruchom kopiowanie przyciskiem synchronizacji w jego nagłówku.",
                 "LIBRARY_RUNTIME_HINT": "Biblioteka czyta katalogi zapisane przez aplikację na komputer.",
                 "LIBRARY_SOURCE": "Źródło Xtream lub Stalker",
-                "LIBRARY_SOURCE_HINT": "Dodaj źródło Xtream i pozwól mu wczytać filmy i seriale. Źródło Stalker bierze udział, gdy jego katalog jest zapisany lokalnie (eksperyment z lokalnymi katalogami Stalker). Źródła M3U nie są jeszcze częścią Biblioteki."
+                "LIBRARY_SOURCE_HINT": "Dodaj źródło Xtream i pozwól mu wczytać filmy i seriale. Źródło Stalker bierze udział, gdy jego katalog jest zapisany lokalnie (eksperyment z lokalnymi katalogami Stalker). Źródła M3U nie są jeszcze częścią Biblioteki.",
+                "LIVE_BACKUP_RUNTIME_HINT": "Kopie kanału są wyszukiwane w katalogach zapisywanych przez aplikację na komputer."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Mecze znalezione w Twoim programie TV, zebrane z różnych kanałów: co jest na żywo, co jest powtórką i gdzie można to obejrzeć. Działa na samym programie TV, bez serwisu sportowego.",
@@ -1157,7 +1158,9 @@
             "HIDE_DETAILS": "Ukryj szczegóły",
             "LIBRARY": "Biblioteka",
             "LIBRARY_DESCRIPTION": "Filmy i seriale ze wszystkich źródeł Xtream i źródeł Stalker z zapisanym katalogiem jako jeden katalog. Jedna karta na tytuł, z filtrami języka, gatunku, roku i jakości oraz źródłami, które go mają. Tworzy indeks w bazie aplikacji, który zajmuje miejsce na dysku.",
-            "OPEN_LIBRARY": "Otwórz Bibliotekę"
+            "OPEN_LIBRARY": "Otwórz Bibliotekę",
+            "LIVE_BACKUP_STREAM": "Zapasowy strumień dla kanałów na żywo",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "Pokazuje, które inne źródła Xtream mają oglądany kanał na żywo, i pozwala kontynuować z jednego z nich, gdy strumień się zatrzyma."
         },
         "EXPLORE": {
             "TITLE": "Odkrywaj",
@@ -2205,6 +2208,13 @@
             "WAR": "Wojenny",
             "MUSIC": "Muzyczny",
             "WESTERN": "Western"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "Źródła tego kanału",
+            "MAIN": "Źródło główne",
+            "SIMILAR": "Podobna nazwa",
+            "SAME_PROVIDER": "Ten sam dostawca",
+            "PLAYING_FROM": "Odtwarzanie z {{name}}"
         }
     },
     "INFORMATION": "Informacje",

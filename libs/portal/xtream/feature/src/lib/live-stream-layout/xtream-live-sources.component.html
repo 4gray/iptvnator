@@ -1,0 +1,73 @@
+@let copies = backup.copies();
+@if (copies.length) {
+    @let active = backup.activeCopy();
+    @let tooltip =
+        active
+            ? ('PORTALS.LIVE_BACKUP.PLAYING_FROM'
+              | translate: { name: active.copy.playlistName })
+            : ('PORTALS.LIVE_BACKUP.OPEN' | translate);
+    <button
+        type="button"
+        class="live-sources-chip"
+        [class.live-sources-chip--copy]="active"
+        data-test-id="live-sources-chip"
+        [matMenuTriggerFor]="menu"
+        [matTooltip]="tooltip"
+        [attr.aria-label]="tooltip"
+    >
+        <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+        <span class="live-sources-chip__name">{{
+            active ? active.copy.playlistName : copies.length + 1
+        }}</span>
+    </button>
+    <mat-menu #menu="matMenu" xPosition="before">
+        <button
+            mat-menu-item
+            role="menuitemradio"
+            data-test-id="live-source-main"
+            [attr.aria-checked]="!active"
+            (click)="backup.select(null)"
+        >
+            <mat-icon aria-hidden="true">{{
+                active ? 'radio_button_unchecked' : 'radio_button_checked'
+            }}</mat-icon>
+            <span class="live-source">
+                <span class="live-source__name">{{ backup.ownName() }}</span>
+                <span class="live-source__note">{{
+                    'PORTALS.LIVE_BACKUP.MAIN' | translate
+                }}</span>
+            </span>
+        </button>
+        @for (copy of copies; track key(copy)) {
+            @let playing = backup.activeKey() === key(copy);
+            <button
+                mat-menu-item
+                role="menuitemradio"
+                data-test-id="live-source-copy"
+                [attr.aria-checked]="playing"
+                [disabled]="backup.pendingKey() === key(copy)"
+                (click)="backup.select(copy)"
+            >
+                <mat-icon aria-hidden="true">{{
+                    playing ? 'radio_button_checked' : 'radio_button_unchecked'
+                }}</mat-icon>
+                <span class="live-source">
+                    <span class="live-source__name">
+                        {{ copy.playlistName }}
+                        @if (copy.quality) {
+                            <span class="live-source__quality">{{
+                                copy.quality
+                            }}</span>
+                        }
+                    </span>
+                    <span class="live-source__note">
+                        {{ copy.title }}
+                        @for (note of notes(copy); track note) {
+                            · {{ note | translate }}
+                        }
+                    </span>
+                </span>
+            </button>
+        }
+    </mat-menu>
+}

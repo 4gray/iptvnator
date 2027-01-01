@@ -837,6 +837,11 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { request: vodSourceRequest },
     },
     {
+        operation: 'DB_FIND_LIVE_CHANNEL_COPIES',
+        args: [{ playlistId: 'playlist-1', xtreamId: 7 }],
+        payload: { request: { playlistId: 'playlist-1', xtreamId: 7 } },
+    },
+    {
         operation: 'DB_GET_VOD_SOURCE_PIN',
         args: [vodSourceMatchKeys],
         payload: { matchKeys: vodSourceMatchKeys },

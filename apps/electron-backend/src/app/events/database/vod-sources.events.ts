@@ -3,7 +3,10 @@
  * Cross-playlist movie discovery plus the per-movie pinned source.
  */
 
-import type { VodSourcePin } from '@iptvnator/shared/interfaces';
+import type {
+    LiveChannelCopiesRequest,
+    VodSourcePin,
+} from '@iptvnator/shared/interfaces';
 import type { FindTitleSourcesRequest } from '../../database/operations/title-sources.operations';
 import {
     handleBridgeWorkerRequest,
@@ -13,6 +16,11 @@ import {
 handleBridgeWorkerRequest(
     'DB_FIND_TITLE_SOURCES',
     (request: FindTitleSourcesRequest) => ({ request })
+);
+
+handleBridgeWorkerRequest(
+    'DB_FIND_LIVE_CHANNEL_COPIES',
+    (request: LiveChannelCopiesRequest) => ({ request })
 );
 
 handleBridgeWorkerRequest('DB_GET_VOD_SOURCE_PIN', (matchKeys: string[]) => ({

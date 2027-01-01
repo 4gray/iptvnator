@@ -439,7 +439,9 @@
             (returnToLive)="returnToLivePlayback()"
             (selectedDateChange)="epgPanel.selectDate($event)"
             (collapsedChange)="epgPanel.setCollapsed($event)"
-        />
+        >
+            <app-xtream-live-sources epgToolbarAction />
+        </app-live-epg-panel>
     </div>
 </ng-template>
 

@@ -103,6 +103,10 @@ import {
     VodSourceCandidateRow,
     VodSourcePin,
 } from './vod-source.interface';
+import type {
+    LiveChannelCopiesRequest,
+    LiveChannelCopy,
+} from './live-channel-copy.interface';
 import { Settings } from './settings.interface';
 import type {
     StalkerCatalogGenreQuery,
@@ -1522,6 +1526,10 @@ export interface ElectronBridgeApi {
         /** Also read the finished local copies of Stalker catalogs. */
         stalker?: boolean;
     }) => Promise<VodSourceCandidateRow[]>;
+    /** Backup stream lab: the same live channel in other Xtream sources */
+    dbFindLiveChannelCopies: (
+        request: LiveChannelCopiesRequest
+    ) => Promise<LiveChannelCopy[]>;
     /** Per-movie pinned source; keys are passed most-trusted first */
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;
     /** Every pin pointing at this playlist — used by playlist backup. */

@@ -1143,7 +1143,8 @@
                 "STALKER_SOURCE_HINT": "Adicione um portal Stalker e depois inicie a cópia com o botão de sincronização no cabeçalho dele.",
                 "LIBRARY_RUNTIME_HINT": "A Biblioteca lê os catálogos salvos pelo app de desktop.",
                 "LIBRARY_SOURCE": "Fonte Xtream ou Stalker",
-                "LIBRARY_SOURCE_HINT": "Adicione uma fonte Xtream e deixe que ela carregue filmes e séries. Uma fonte Stalker participa quando seu catálogo está salvo localmente (o experimento de catálogos Stalker locais). Fontes M3U ainda não fazem parte da Biblioteca."
+                "LIBRARY_SOURCE_HINT": "Adicione uma fonte Xtream e deixe que ela carregue filmes e séries. Uma fonte Stalker participa quando seu catálogo está salvo localmente (o experimento de catálogos Stalker locais). Fontes M3U ainda não fazem parte da Biblioteca.",
+                "LIVE_BACKUP_RUNTIME_HINT": "As cópias de um canal são procuradas nos catálogos salvos pelo aplicativo de desktop."
             },
             "SPORTS": "Esportes",
             "SPORTS_DESCRIPTION": "Jogos encontrados no seu guia de TV, agrupados por canais: o que está ao vivo, o que é reprise e onde você pode assistir. Funciona só com o guia, sem serviço esportivo.",
@@ -1157,7 +1158,9 @@
             "HIDE_DETAILS": "Ocultar detalhes",
             "LIBRARY": "Biblioteca",
             "LIBRARY_DESCRIPTION": "Filmes e séries de todas as suas fontes Xtream e das fontes Stalker com catálogo salvo em um só catálogo. Um cartão por título, com filtros por idioma, gênero, ano e qualidade, e as fontes que o têm. Cria um índice no banco de dados do app, que ocupa espaço em disco.",
-            "OPEN_LIBRARY": "Abrir Biblioteca"
+            "OPEN_LIBRARY": "Abrir Biblioteca",
+            "LIVE_BACKUP_STREAM": "Fluxo reserva para canais ao vivo",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "Mostra quais outras fontes Xtream têm o canal ao vivo que você está assistindo e permite continuar por uma delas quando o fluxo para."
         },
         "EXPLORE": {
             "TITLE": "Explorar",
@@ -2205,6 +2208,13 @@
             "WAR": "Guerra",
             "MUSIC": "Música",
             "WESTERN": "Faroeste"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "Fontes deste canal",
+            "MAIN": "Fonte principal",
+            "SIMILAR": "Nome parecido",
+            "SAME_PROVIDER": "Mesmo provedor",
+            "PLAYING_FROM": "Reproduzindo de {{name}}"
         }
     },
     "INFORMATION": "Informação",

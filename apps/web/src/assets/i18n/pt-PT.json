@@ -1143,7 +1143,8 @@
                 "STALKER_SOURCE_HINT": "Adicione um portal Stalker e depois inicie a cópia com o botão de sincronização no respetivo cabeçalho.",
                 "LIBRARY_RUNTIME_HINT": "A Biblioteca lê os catálogos guardados pela aplicação de computador.",
                 "LIBRARY_SOURCE": "Fonte Xtream ou Stalker",
-                "LIBRARY_SOURCE_HINT": "Adicione uma fonte Xtream e deixe que carregue os filmes e séries. Uma fonte Stalker participa quando o seu catálogo está guardado localmente (a experiência de catálogos Stalker locais). As fontes M3U ainda não fazem parte da Biblioteca."
+                "LIBRARY_SOURCE_HINT": "Adicione uma fonte Xtream e deixe que carregue os filmes e séries. Uma fonte Stalker participa quando o seu catálogo está guardado localmente (a experiência de catálogos Stalker locais). As fontes M3U ainda não fazem parte da Biblioteca.",
+                "LIVE_BACKUP_RUNTIME_HINT": "As cópias de um canal são procuradas nos catálogos guardados pela aplicação de computador."
             },
             "SPORTS": "Desporto",
             "SPORTS_DESCRIPTION": "Jogos encontrados no seu guia de TV, agrupados por canais: o que está em direto, o que é repetição e onde pode ver. Funciona só com o guia, sem serviço desportivo.",
@@ -1157,7 +1158,9 @@
             "HIDE_DETAILS": "Ocultar detalhes",
             "LIBRARY": "Biblioteca",
             "LIBRARY_DESCRIPTION": "Filmes e séries de todas as suas fontes Xtream e das fontes Stalker com catálogo guardado num só catálogo. Um cartão por título, com filtros por idioma, género, ano e qualidade, e as fontes que o têm. Cria um índice na base de dados da aplicação, que ocupa espaço em disco.",
-            "OPEN_LIBRARY": "Abrir Biblioteca"
+            "OPEN_LIBRARY": "Abrir Biblioteca",
+            "LIVE_BACKUP_STREAM": "Fluxo de reserva para canais em direto",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "Mostra que outras fontes Xtream têm o canal em direto que está a ver e permite continuar a partir de uma delas quando o fluxo para."
         },
         "EXPLORE": {
             "TITLE": "Explorar",
@@ -2205,6 +2208,13 @@
             "WAR": "Guerra",
             "MUSIC": "Música",
             "WESTERN": "Western"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "Fontes deste canal",
+            "MAIN": "Fonte principal",
+            "SIMILAR": "Nome semelhante",
+            "SAME_PROVIDER": "Mesmo fornecedor",
+            "PLAYING_FROM": "A reproduzir de {{name}}"
         }
     },
     "INFORMATION": "Informação",

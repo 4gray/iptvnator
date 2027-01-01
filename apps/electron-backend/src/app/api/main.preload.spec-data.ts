@@ -829,6 +829,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [vodSourceRequest],
     },
     {
+        method: 'dbFindLiveChannelCopies',
+        args: [{ playlistId: 'playlist-1', xtreamId: 7 }],
+        channel: 'DB_FIND_LIVE_CHANNEL_COPIES',
+        forwardedArgs: [{ playlistId: 'playlist-1', xtreamId: 7 }],
+    },
+    {
         method: 'dbGetVodSourcePin',
         args: [vodSourceMatchKeys],
         channel: 'DB_GET_VOD_SOURCE_PIN',

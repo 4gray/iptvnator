@@ -82,6 +82,9 @@ jest.mock('../database/operations/standalone-sources.operations', () =>
     mockModule()
 );
 jest.mock('../database/operations/title-match.operations', () => mockModule());
+jest.mock('../database/operations/live-channel-copies.operations', () =>
+    mockModule()
+);
 jest.mock('../database/operations/title-sources.operations', () =>
     mockModule()
 );

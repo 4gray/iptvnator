@@ -1143,7 +1143,8 @@
                 "STALKER_SOURCE_HINT": "Add a Stalker portal, then start the copy with the sync button in its header.",
                 "LIBRARY_RUNTIME_HINT": "The Library reads the catalogs saved by the desktop app.",
                 "LIBRARY_SOURCE": "Xtream or Stalker source",
-                "LIBRARY_SOURCE_HINT": "Add an Xtream source and let it load its movies and series. A Stalker source takes part once its catalog is saved locally (the lab for local Stalker catalogs). M3U sources are not part of the Library yet."
+                "LIBRARY_SOURCE_HINT": "Add an Xtream source and let it load its movies and series. A Stalker source takes part once its catalog is saved locally (the lab for local Stalker catalogs). M3U sources are not part of the Library yet.",
+                "LIVE_BACKUP_RUNTIME_HINT": "Copies of a channel are found in the catalogs saved by the desktop app."
             },
             "SPORTS": "Sports",
             "SPORTS_DESCRIPTION": "Games found in your TV guide, grouped across channels: what is live, what is a replay and where you can watch it. Works from the guide alone, without a sports service.",
@@ -1157,7 +1158,9 @@
             "HIDE_DETAILS": "Hide details",
             "LIBRARY": "Library",
             "LIBRARY_DESCRIPTION": "Movies and series of all your Xtream sources and of Stalker sources with a saved catalog as one catalog. One card per title, with filters by language, genre, year and quality, and the sources that hold it. Builds an index in the app database, which takes extra disk space.",
-            "OPEN_LIBRARY": "Open Library"
+            "OPEN_LIBRARY": "Open Library",
+            "LIVE_BACKUP_STREAM": "Backup stream for live channels",
+            "LIVE_BACKUP_STREAM_DESCRIPTION": "Shows which of your other Xtream sources carry the live channel you are watching, and lets you continue from one of them when the stream stops."
         },
         "EXPLORE": {
             "TITLE": "Explore",
@@ -2205,6 +2208,13 @@
             "WAR": "War",
             "MUSIC": "Music",
             "WESTERN": "Western"
+        },
+        "LIVE_BACKUP": {
+            "OPEN": "Sources of this channel",
+            "MAIN": "Main source",
+            "SIMILAR": "Similar name",
+            "SAME_PROVIDER": "Same provider",
+            "PLAYING_FROM": "Playing from {{name}}"
         }
     },
     "INFORMATION": "Information",

@@ -143,6 +143,10 @@ export const SettingsStore = signalStore(
         channelFramesLab: computed(() =>
             isLabEnabled(store.labs?.(), 'channelFrames')
         ),
+        /** The "Backup stream for live channels" lab (desktop only). */
+        liveBackupStreamLab: computed(() =>
+            isLabEnabled(store.labs?.(), 'liveBackupStream')
+        ),
     })),
     withMethods((store, storage = inject(StorageMap)) => {
         const epgSources = inject(EpgSourceSettingsService);

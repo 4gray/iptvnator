@@ -1,0 +1,67 @@
+@use '../../../../../../ui/styles/app-controls' as controls;
+
+:host {
+    display: inline-flex;
+    // The count never shrinks; a source's name gives way to the channel's.
+    flex: 0 1 auto;
+    min-width: 56px;
+    max-width: 180px;
+}
+
+.live-sources-chip {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    cursor: pointer;
+    font: inherit;
+    @include controls.native-secondary-button(sm);
+
+    mat-icon {
+        flex: none;
+        font-size: 14px;
+        width: 1em;
+        height: 1em;
+    }
+}
+
+// Playing from a copy is a state the viewer should be able to see at a
+// glance, so the button wears the selection colour while it lasts.
+.live-sources-chip--copy {
+    background: color-mix(in srgb, var(--app-selection-color) 16%, transparent);
+    color: var(--app-selection-text-color);
+}
+
+.live-sources-chip__name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+}
+
+.live-source {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.3;
+}
+
+.live-source__name {
+    font-weight: 600;
+}
+
+.live-source__quality {
+    margin-left: var(--app-space-1);
+    font-weight: 500;
+    font-size: var(--app-text-2xs);
+    color: var(--app-eyebrow-color);
+}
+
+.live-source__note {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--app-text-2xs);
+    color: var(--app-eyebrow-color);
+}

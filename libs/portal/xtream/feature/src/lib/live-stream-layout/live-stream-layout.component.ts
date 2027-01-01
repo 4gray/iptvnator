@@ -139,6 +139,8 @@ import {
 import { XtreamGuideExternalPlayback } from './xtream-guide-external-playback.service';
 import { scheduleKey } from './xtream-guide-schedules';
 import { retainXtreamPlayingSchedule } from './xtream-guide-now-playing';
+import { XtreamLiveBackup } from './xtream-live-backup';
+import { XtreamLiveSourcesComponent } from './xtream-live-sources.component';
 import { XtreamTuneRequests } from './xtream-tune-requests.service';
 import { readRefreshedLivePlayback } from './xtream-refreshed-live-playback';
 import { toSharedEpgProgram } from '../portal-channels-list/epg-preview-program';
@@ -162,6 +164,7 @@ interface LiveTune {
         XtreamLiveGuideService,
         XtreamGuideExternalPlayback,
         XtreamTuneRequests,
+        XtreamLiveBackup,
         { provide: EPG_GUIDE_SOURCE, useExisting: XtreamEpgGuideSourceService },
         LiveStreamAutoOpenStateService,
         XtreamLiveChannelNavigationService,
@@ -175,6 +178,7 @@ interface LiveTune {
         },
     ],
     imports: [
+        XtreamLiveSourcesComponent,
         EpgGuideComponent,
         EpgGuideNowPlayingComponent,
         EpgPanelTimelineComponent,
@@ -561,13 +565,17 @@ export class LiveStreamLayoutComponent
     private readonly panelPlayback = signal<ResolvedPortalPlayback | null>(
         null
     );
-    readonly activePlayback = computed(() => {
+    private readonly ownPlayback = computed(() => {
         const owner = this.activeOwner();
         const current = this.externalGuide.owner();
         return owner === current || sameXtreamLiveOwner(owner, current)
             ? this.panelPlayback()
             : null;
     });
+    /** The channel's own stream, or the copy chosen in the backup lab. */
+    readonly activePlayback = inject(XtreamLiveBackup).connect(
+        this.ownPlayback
+    );
     private readonly activeLiveItemId = signal<number | null>(null);
     private readonly activeGuideItem = signal<XtreamLiveChannelItem | null>(
         null

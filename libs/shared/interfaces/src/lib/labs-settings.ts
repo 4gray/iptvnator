@@ -42,6 +42,8 @@ export interface LabsSettings {
     webCatchUp: boolean;
     /** Channel frames: covers kept from live channels while watched. */
     channelFrames: boolean;
+    /** Backup stream: a live channel's copies in the other sources. */
+    liveBackupStream: boolean;
 }
 
 /** Ids of the labs: the boolean keys of the stored shape. */
@@ -359,6 +361,27 @@ const CHANNEL_FRAMES_LAB: LabDefinition = {
     searchKeywords: ['frame', 'cover', 'screenshot', 'dashboard', 'live'],
 };
 
+/**
+ * Backup stream: the live player lists the other Xtream sources that carry
+ * the playing channel and can continue from one of them. Copies are found
+ * in the local catalog, so the desktop app only.
+ */
+const LIVE_BACKUP_STREAM_LAB: LabDefinition = {
+    id: 'liveBackupStream',
+    icon: 'swap_horiz',
+    titleKey: 'SETTINGS.LABS.LIVE_BACKUP_STREAM',
+    descriptionKey: 'SETTINGS.LABS.LIVE_BACKUP_STREAM_DESCRIPTION',
+    requirements: [
+        {
+            check: 'live-backup-runtime',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.SPORTS_RUNTIME`,
+            hintKey: `${REQUIREMENTS}.LIVE_BACKUP_RUNTIME_HINT`,
+        },
+    ],
+    searchKeywords: ['backup', 'failover', 'source', 'copy', 'live', 'stream'],
+};
+
 /** Every lab, in the order the Labs page lists them. */
 export const LAB_DEFINITIONS: readonly LabDefinition[] = [
     EXPLORE_LAB,
@@ -368,6 +391,7 @@ export const LAB_DEFINITIONS: readonly LabDefinition[] = [
     STALKER_CATALOG_LAB,
     WEB_CATCHUP_LAB,
     CHANNEL_FRAMES_LAB,
+    LIVE_BACKUP_STREAM_LAB,
 ];
 
 /** The labs this runtime offers: web-only labs are left out on the desktop. */
