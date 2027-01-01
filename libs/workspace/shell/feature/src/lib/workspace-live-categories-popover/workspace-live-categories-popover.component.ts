@@ -9,6 +9,7 @@ import {
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
+    CatalogCategoriesFoldService,
     LIVE_CATEGORIES_POPOVER,
     LIVE_CATEGORY_SECTIONS,
 } from '@iptvnator/portal/shared/util';
@@ -21,7 +22,7 @@ import { WorkspaceShellRouteStateService } from '../workspace-shell/services/wor
  * `WorkspaceContextPanelComponent` the shell sidebar uses, so search, sort,
  * counts, selection and the category click handlers stay one implementation;
  * only the presentation differs (no hide chevron, a footer that restores the
- * rail). Opened by `WorkspaceLiveCategoriesPopoverService`.
+ * rail). A folded catalog rail (movies, series) opens the same popover. Opened by `WorkspaceLiveCategoriesPopoverService`.
  *
  * The trigger advertises `aria-haspopup="dialog"`, so the host is that
  * dialog: it carries the role and label, and `CdkTrapFocus` (a host
@@ -47,6 +48,9 @@ export class WorkspaceLiveCategoriesPopoverComponent {
     private readonly routeState = inject(WorkspaceShellRouteStateService);
     // The shell-provided popover bridge that hosts this component.
     private readonly popover = inject(LIVE_CATEGORIES_POPOVER);
+    private readonly catalogCategoriesFold = inject(
+        CatalogCategoriesFoldService
+    );
     readonly dialogLabel = inject(TranslateService).instant(
         'LAYOUT.CHOOSE_CATEGORY'
     );
@@ -62,12 +66,7 @@ export class WorkspaceLiveCategoriesPopoverComponent {
 
     readonly context = this.routeState.currentContext;
     readonly section = this.routeState.currentSection;
-    /**
-     * "Show categories panel" brings the live rail back. A catalog's rail is
-     * folded by the viewport alone (`CatalogCategoriesFoldService`), so there
-     * the popover is the whole way to the categories.
-     */
-    readonly offersPanel = computed(() => {
+    private readonly isLiveSection = computed(() => {
         const section = this.section();
         return section !== null && LIVE_CATEGORY_SECTIONS.has(section);
     });
@@ -90,9 +89,16 @@ export class WorkspaceLiveCategoriesPopoverComponent {
         this.closed.emit();
     }
 
+    /**
+     * Brings the rail back: the live one (and the phone drawer where the
+     * rail is one) through the shell's bridge, a catalog's through its own
+     * stored fold. The service closes this popover as part of either.
+     */
     showCategoriesPanel(): void {
-        // Restores the rail (and opens the phone drawer where the rail is
-        // one); the service closes this popover as part of it.
-        this.popover.showCategoriesPanel();
+        if (this.isLiveSection()) {
+            this.popover.showCategoriesPanel();
+        } else {
+            this.catalogCategoriesFold.show();
+        }
     }
 }

@@ -1018,17 +1018,23 @@ and operates a timeline programme from the keyboard.
   `XtreamContentGateComponent` then replaces the live layout with an error view,
   so the shell keeps the rail unfolded (`isLiveContentBlocked`) and the rail
   withholds its hide chevron, rather than hiding the only way back.
-- Catalog on a touch tablet: between the same 641px and 1100px, and only
-  with `pointer: coarse` (`CATALOG_CATEGORIES_FOLD_QUERY`,
-  `CatalogCategoriesFoldService`), the categories rail of Movies and Series
-  folds too. The catalog's title becomes the dropdown
-  (`data-test-id="catalog-category-dropdown"`) that opens the same popover,
-  without the "show categories panel" footer: the fold follows the viewport
-  and nothing is stored. A title's details then take the whole content width.
-  A mouse-driven window of that width keeps the rail. Every view under a
-  folded rail needs its own way to the categories: the "No category selected"
-  view, which has no title, offers "Choose category" as its action.
-  `tablet-catalog-categories.e2e.ts` covers it.
+- Catalog rail fold: the categories rail of Movies and Series folds like the
+  live one, on the user's choice (`CatalogCategoriesFoldService`). The rail
+  header's hide chevron, `Cmd/Ctrl+B` and the popover's "show categories
+  panel" footer write `catalog-categories-rail` (`shown` / `hidden`), kept
+  apart from the live panel levels: a folded live rail still leaves the
+  channel list, a folded catalog rail leaves nothing beside the posters.
+  Without a stored choice the rail starts folded on a touch tablet in either
+  position (`CATALOG_CATEGORIES_FOLD_QUERY`: wider than `phone`,
+  `pointer: coarse`) and open in a mouse-driven window. Never at phone
+  width, where the rail is the drawer. While folded, the catalog's title is
+  the dropdown (`data-test-id="catalog-category-dropdown"`) that opens the
+  same popover, and takes focus when the chevron folds the rail. A title's
+  details then take the whole content width. Every view under a folded rail
+  needs its own way to the categories: the "No category selected" view,
+  which has no title, offers "Choose category" as its action.
+  `catalog-categories-fold.e2e.ts` and `tablet-catalog-categories.e2e.ts`
+  cover it.
 - Compact desktop band (UI-67): between 641px and 1100px
   (`LIVE_COMPACT_VIEWPORT_QUERY`, `live-compact-viewport.ts`) the portal
   categories rail renders folded while the stored level is `expanded`, so the

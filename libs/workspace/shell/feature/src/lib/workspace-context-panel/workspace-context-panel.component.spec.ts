@@ -11,7 +11,8 @@ import { WORKSPACE_CATEGORY_SORT_STORAGE_KEY } from '@iptvnator/portal/shared/ut
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
 import { XtreamContentLoadState } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
-import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
+// prettier-ignore
+import { CatalogCategoriesFoldService, LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
 import {
     ParentalLockService,
     RuntimeCapabilitiesService,
@@ -278,18 +279,20 @@ describe('WorkspaceContextPanelComponent', () => {
             Array.from(
                 fixture.nativeElement.querySelectorAll('.rail-header__action')
             ) as HTMLButtonElement[];
-        expect(actions()).toHaveLength(3);
-        expect(actions().every((button) => button.disabled)).toBe(true);
-        expect(fixture.componentInstance.focusTarget()).toBeNull();
+        // Search, sort and manage wait for the list; hiding the rail does not.
+        expect(actions()).toHaveLength(4);
+        expect(actions().filter((b) => b.disabled)).toHaveLength(3);
+        expect(fixture.componentInstance.focusTarget()).toBe(actions()[3]);
 
         xtreamCategories.set(loaded);
         xtreamIsLoadingCategories.set(false);
         fixture.detectChanges();
 
-        expect(actions()).toHaveLength(3);
+        expect(actions()).toHaveLength(4);
         expect(actions()[0].disabled).toBe(false);
         expect(actions()[1].disabled).toBe(false);
-        expect(fixture.componentInstance.focusTarget()).toBe(actions()[0]);
+        // The hide chevron leads, as on the live rail.
+        expect(fixture.componentInstance.focusTarget()).toBe(actions()[3]);
     });
 
     it('keeps local xtream loading states quiet when no import is running', () => {
@@ -733,12 +736,16 @@ describe('WorkspaceContextPanelComponent', () => {
             }
         });
 
-        it('keeps VOD and series rails without the chevron', () => {
+        it('folds a VOD rail through the catalog fold, not the live panels', () => {
+            const hide = jest
+                .spyOn(TestBed.inject(CatalogCategoriesFoldService), 'hide')
+                .mockImplementation();
             fixture.componentRef.setInput('section', 'vod');
             xtreamSelectedCategoryId.set(1);
             fixture.detectChanges();
-
-            expect(hideButton()).toBeNull();
+            hideButton()?.click();
+            expect(hide).toHaveBeenCalledTimes(1);
+            expect(liveSidebarService.stateOf('portal')()).toBe('expanded');
         });
 
         it('renders no chevron in the popover presentation, whose footer restores the rail instead', () => {

@@ -1,15 +1,18 @@
 import {
     computed,
+    DestroyRef,
+    effect,
     ElementRef,
     inject,
     Injectable,
     Signal,
+    signal,
 } from '@angular/core';
+import { widthAbove } from '@iptvnator/ui/breakpoints';
 import { LIVE_CATEGORIES_POPOVER } from './live-categories-popover.token';
-import {
-    injectLiveCompactViewport,
-    LIVE_COMPACT_VIEWPORT_QUERY,
-} from './live-compact-viewport';
+import { focusIfFocusLost } from './focus-handoff';
+import { isLiveSidebarShortcut } from './keyboard';
+import { injectLiveCompactViewport } from './live-compact-viewport';
 import { PortalRailSection } from './navigation/portal-rail-links';
 
 /**
@@ -23,11 +26,31 @@ export const LIVE_CATEGORY_SECTIONS: ReadonlySet<PortalRailSection> = new Set([
 ]);
 
 /**
- * A touch screen in the compact band: a tablet held upright, mostly. The
- * band is the one live TV folds its categories rail in; a mouse-driven
- * window of the same width keeps the rail beside the catalog.
+ * Where a catalog's categories rail can fold at all: wider than the phone
+ * layout, whose rail is the off-canvas drawer and ignores the fold.
  */
-export const CATALOG_CATEGORIES_FOLD_QUERY = `${LIVE_COMPACT_VIEWPORT_QUERY} and (pointer: coarse)`;
+export const CATALOG_CATEGORIES_FOLDABLE_QUERY = widthAbove('phone');
+
+/**
+ * A touch screen wider than a phone: a tablet in either position. There the
+ * rail starts folded; a mouse-driven window starts with it open.
+ */
+export const CATALOG_CATEGORIES_FOLD_QUERY = `${CATALOG_CATEGORIES_FOLDABLE_QUERY} and (pointer: coarse)`;
+
+export const CATALOG_CATEGORIES_RAIL_STORAGE_KEY = 'catalog-categories-rail';
+
+type CatalogRailChoice = 'shown' | 'hidden';
+
+function restoreChoice(): CatalogRailChoice | null {
+    try {
+        const stored = localStorage.getItem(
+            CATALOG_CATEGORIES_RAIL_STORAGE_KEY
+        );
+        return stored === 'shown' || stored === 'hidden' ? stored : null;
+    } catch {
+        return null;
+    }
+}
 
 /**
  * Whether the categories rail of a movie or series catalog is folded. Beside
@@ -36,15 +59,56 @@ export const CATALOG_CATEGORIES_FOLD_QUERY = `${LIVE_COMPACT_VIEWPORT_QUERY} and
  * dropdown that opens the same rail as a popover (`LIVE_CATEGORIES_POPOVER`),
  * and a title's details take the whole width.
  *
- * Derived from the viewport and never stored: turning the tablet brings the
- * rail back.
+ * The user's choice (the rail header's hide button, the popover's "show
+ * categories panel", `Cmd/Ctrl+B`) is stored, apart from the live TV panels:
+ * a folded live rail still leaves the channel list, a folded catalog rail
+ * leaves nothing beside the posters. Until a choice exists the rail starts
+ * folded on a touch tablet and open elsewhere.
  */
 @Injectable({ providedIn: 'root' })
 export class CatalogCategoriesFoldService {
-    readonly folded = injectLiveCompactViewport(
+    private readonly choice = signal<CatalogRailChoice | null>(restoreChoice());
+    private readonly foldable = injectLiveCompactViewport(
+        undefined,
+        CATALOG_CATEGORIES_FOLDABLE_QUERY
+    );
+    private readonly touchTablet = injectLiveCompactViewport(
         undefined,
         CATALOG_CATEGORIES_FOLD_QUERY
     );
+
+    readonly folded = computed(() => {
+        if (!this.foldable()) {
+            return false;
+        }
+        const choice = this.choice();
+        return choice === null ? this.touchTablet() : choice === 'hidden';
+    });
+
+    hide(): void {
+        this.choose('hidden');
+    }
+
+    show(): void {
+        this.choose('shown');
+    }
+
+    /** Nothing to toggle where the rail is the phone drawer. */
+    toggle(): void {
+        if (!this.foldable()) {
+            return;
+        }
+        this.choose(this.folded() ? 'shown' : 'hidden');
+    }
+
+    private choose(choice: CatalogRailChoice): void {
+        this.choice.set(choice);
+        try {
+            localStorage.setItem(CATALOG_CATEGORIES_RAIL_STORAGE_KEY, choice);
+        } catch {
+            // Storage unavailable: the choice lasts for the session.
+        }
+    }
 }
 
 /**
@@ -68,8 +132,45 @@ export function injectCatalogCategoriesDropdown(): {
     const host = inject<ElementRef<HTMLElement>>(ElementRef, {
         optional: true,
     });
+    const shown = computed(() => popover !== null && fold.folded());
+    const hostElement = host?.nativeElement;
+    if (popover !== null && hostElement) {
+        // `Cmd/Ctrl+B` folds and unfolds the rail, as it does the live
+        // panels. Document-level: the shortcut works from the rail too.
+        const doc = hostElement.ownerDocument;
+        const onKeydown = (event: KeyboardEvent) => {
+            if (
+                isLiveSidebarShortcut(event, hostElement) &&
+                !event.defaultPrevented
+            ) {
+                event.preventDefault();
+                fold.toggle();
+            }
+        };
+        doc.addEventListener('keydown', onKeydown);
+        inject(DestroyRef).onDestroy(() =>
+            doc.removeEventListener('keydown', onKeydown)
+        );
+        // Folding removes the rail's hide button from under the focus: the
+        // title's dropdown, the way back, takes it once rendered.
+        let wasShown: boolean | null = null;
+        effect(() => {
+            const now = shown();
+            const folded = wasShown === false && now;
+            wasShown = now;
+            if (folded) {
+                setTimeout(() =>
+                    focusIfFocusLost(
+                        hostElement.querySelector<HTMLElement>(
+                            '[data-test-id="catalog-category-dropdown"]'
+                        )
+                    )
+                );
+            }
+        });
+    }
     return {
-        shown: computed(() => popover !== null && fold.folded()),
+        shown,
         open: (origin) => popover?.open(origin),
         openAt: (selector) => {
             const origin =
