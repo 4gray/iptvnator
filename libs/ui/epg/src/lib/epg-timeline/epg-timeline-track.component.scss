@@ -508,6 +508,7 @@
 // anchors it.
 @media (pointer: coarse) {
     .epg-timeline__block:hover .epg-timeline__info::after,
+    .epg-timeline__block.is-selected .epg-timeline__info::after,
     .epg-timeline__block:focus-within .epg-timeline__info::after {
         content: '';
         position: absolute;

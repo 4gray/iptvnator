@@ -1800,7 +1800,7 @@ export class VideoPlayerComponent
 
         this.workspaceHeaderContext.setAction({
             id: M3U_EPG_GUIDE_HEADER_ACTION_ID,
-            icon: 'grid_view',
+            icon: 'view_timeline',
             tooltipKey: 'TOP_MENU.OPEN_EPG_GUIDE',
             ariaLabelKey: 'TOP_MENU.OPEN_EPG_GUIDE',
             active: () => this.guideOpen(),

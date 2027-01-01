@@ -202,6 +202,14 @@
     }
 }
 
+// A touch screen has no arrow keys, Enter or Esc to hint at.
+@media (pointer: coarse) {
+    .switcher__hints,
+    .switcher__search kbd {
+        display: none;
+    }
+}
+
 // The Library lab: one entry for every source together, above the list.
 .switcher__library {
     flex: none;

@@ -2412,6 +2412,12 @@ already stacked but the component has not.
   no tooltip can supply there. A channel name takes up to two lines, and the
   line with the programme on air, which the grid shows beside it, is dropped
   except for "Playing".
+- Keyboard hints are for keyboards: with `pointer: coarse`, at any width, the
+  header's palette trigger shows its bolt icon in place of the shortcut label
+  (`command-trigger-as-icon`), and the source switcher and the command palette
+  drop their key legends. New key legends follow the same query.
+- The programme guide's buttons use `view_timeline`; `grid_view` stays with the
+  grid view switch and multiview, which stand beside them.
 - In narrow catalog panes, Refine shares a row with the category title and
   count. Sort and filter chips wrap below when present.
   The chips share one 32px height, whether a chip is a plain label (sort) or
