@@ -69,12 +69,17 @@ test('@a11y @mobile @xtream small controls have a 44px target on a touch tablet'
     await addXtreamPortal(page, 'Synthetic Touch Targets', pwaMocks);
     const xtream = page.url().replace(/\/vod.*$/, '');
 
-    // Catalog: a category row.
+    // Catalog: a category row. On a touch tablet the categories fold into
+    // the dropdown behind the catalog title.
+    await page.locator('[data-test-id="catalog-category-dropdown"]').tap();
+    const categories = page.locator('app-workspace-live-categories-popover');
     await expectTouchTarget(
-        page.locator('.category-item').nth(1),
+        categories.locator('.category-item').nth(1),
         'category row',
         ['up', 'down']
     );
+    await page.keyboard.press('Escape');
+    await expect(categories).toBeHidden();
 
     // Live TV: the row menu of a channel and the guide strip's day stepper.
     await page.goto(`${xtream}/live`);
