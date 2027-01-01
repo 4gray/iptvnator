@@ -23,22 +23,22 @@ describe('requirement of the server audio lab', () => {
 
     it('is ready once the server reports FFmpeg', async () => {
         const status = check({ isAvailable: async () => true });
-        expect(status()).toBe('unavailable');
+        expect(status()).toBe('missing');
 
         await settle();
 
         expect(status()).toBe('ok');
     });
 
-    it('stays unavailable when the server has no FFmpeg or does not answer', async () => {
+    it('is missing while the server has no FFmpeg or does not answer', async () => {
         const without = check({ isAvailable: async () => false });
         await settle();
-        expect(without()).toBe('unavailable');
+        expect(without()).toBe('missing');
 
         const silent = check({
             isAvailable: () => Promise.reject(new Error('offline')),
         });
         await settle();
-        expect(silent()).toBe('unavailable');
+        expect(silent()).toBe('missing');
     });
 });

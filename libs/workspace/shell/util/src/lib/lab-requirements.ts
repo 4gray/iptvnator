@@ -173,12 +173,14 @@ export const LAB_REQUIREMENT_CHECKS: Readonly<
     /** The server this page talks to has FFmpeg and conversion switched on. */
     'server-audio': () => {
         const relay = inject(AUDIO_RELAY);
-        const available = signal<boolean | null>(relay ? null : false);
+        if (!relay) return () => 'unavailable';
+        const available = signal(false);
         relay
-            ?.isAvailable()
+            .isAvailable()
             .then((value) => available.set(value))
             .catch(() => available.set(false));
-        return () => (available() ? 'ok' : 'unavailable');
+        // The user can install FFmpeg on the server: missing, not unavailable.
+        return () => (available() ? 'ok' : 'missing');
     },
     /** At least one movie or series was watched. */
     history: () => {
