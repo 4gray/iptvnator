@@ -3852,5 +3852,27 @@
         "COPY_NOT_CHECKED": "無法檢查",
         "SUBTITLES": "字幕：{{language}}",
         "SWITCHER_NOTE": "所有來源合在一起"
+    },
+    "WHATS_NEW": {
+        "TITLE": "更新內容",
+        "CARD_HEADING": "IPTVnator {{version}} 新功能",
+        "STEP": "{{current}} / {{total}}",
+        "NEXT": "下一步",
+        "DONE": "完成",
+        "ALL_CHANGES": "所有變更",
+        "ALSO": "此版本還包括",
+        "FULL_NOTES": "完整版本資訊",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "一鍵略過片頭",
+            "SKIP_INTRO_TEXT": "播放片頭時會出現一個按鈕。點擊它或按 S 鍵，正片隨即開始。",
+            "PASTE_SOURCE_TITLE": "貼上一次即可新增來源",
+            "PASTE_SOURCE_TEXT": "複製服務商傳來的整則訊息並貼上，IPTVnator 會自動找出其中的連結、使用者名稱和密碼。",
+            "COPIES_TITLE": "查看一部電影的所有副本",
+            "COPIES_TEXT": "電影頁面會列出擁有該片的來源及其畫質，選擇一個即可觀看。",
+            "THEMES_TITLE": "十六款新配色主題",
+            "THEMES_TEXT": "Nord、Dracula、Catppuccin 等，淺色深色都有，可在設定中選擇。",
+            "ALSO_PICTURE": "播放器新增亮度、對比度和色彩滑桿",
+            "ALSO_LANGUAGE": "播放器會記住您的音訊和字幕語言"
+        }
     }
 }

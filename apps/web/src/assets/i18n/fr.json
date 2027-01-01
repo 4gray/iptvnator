@@ -3852,5 +3852,27 @@
         "COPY_NOT_CHECKED": "Vérification impossible",
         "SUBTITLES": "Sous-titres : {{language}}",
         "SWITCHER_NOTE": "Toutes les sources réunies"
+    },
+    "WHATS_NEW": {
+        "TITLE": "Nouveautés",
+        "CARD_HEADING": "Nouveautés d'IPTVnator {{version}}",
+        "STEP": "{{current}} sur {{total}}",
+        "NEXT": "Suivant",
+        "DONE": "Terminé",
+        "ALL_CHANGES": "Tous les changements",
+        "ALSO": "Aussi dans cette version",
+        "FULL_NOTES": "Notes de version complètes",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "Passer l'intro d'un seul clic",
+            "SKIP_INTRO_TEXT": "Un bouton s'affiche pendant le générique de début. Cliquez dessus ou appuyez sur S, et l'épisode démarre.",
+            "PASTE_SOURCE_TITLE": "Ajouter une source par simple collage",
+            "PASTE_SOURCE_TEXT": "Copiez tout le message de votre fournisseur et collez-le. IPTVnator y trouve le lien et les identifiants.",
+            "COPIES_TITLE": "Voir toutes les copies d'un film",
+            "COPIES_TEXT": "La page du film indique lesquelles de vos sources l'ont, et en quelle qualité. Choisissez et regardez.",
+            "THEMES_TITLE": "Seize nouveaux thèmes de couleurs",
+            "THEMES_TEXT": "Nord, Dracula, Catppuccin et d'autres, clairs et sombres. À choisir dans les paramètres.",
+            "ALSO_PICTURE": "Curseurs de luminosité, de contraste et de couleur dans le lecteur",
+            "ALSO_LANGUAGE": "Le lecteur retient la langue de l'audio et des sous-titres"
+        }
     }
 }

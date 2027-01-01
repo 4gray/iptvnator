@@ -3852,5 +3852,27 @@
         "COPY_NOT_CHECKED": "Controleren mislukt",
         "SUBTITLES": "Ondertitels: {{language}}",
         "SWITCHER_NOTE": "Alle bronnen samen"
+    },
+    "WHATS_NEW": {
+        "TITLE": "Wat is nieuw",
+        "CARD_HEADING": "Nieuw in IPTVnator {{version}}",
+        "STEP": "{{current}} van {{total}}",
+        "NEXT": "Volgende",
+        "DONE": "Klaar",
+        "ALL_CHANGES": "Alle wijzigingen",
+        "ALSO": "Ook in deze versie",
+        "FULL_NOTES": "Volledige release-opmerkingen",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "Sla de intro over met één klik",
+            "SKIP_INTRO_TEXT": "Tijdens de begintitels verschijnt een knop. Klik erop of druk op S, en de aflevering begint.",
+            "PASTE_SOURCE_TITLE": "Voeg een bron toe door te plakken",
+            "PASTE_SOURCE_TEXT": "Kopieer het hele bericht van je aanbieder en plak het. IPTVnator vindt de link, de login en het wachtwoord.",
+            "COPIES_TITLE": "Alle kopieën van een film",
+            "COPIES_TEXT": "De filmpagina toont welke van je bronnen hem hebben en in welke kwaliteit. Kies er een en kijk.",
+            "THEMES_TITLE": "Zestien nieuwe kleurthema's",
+            "THEMES_TEXT": "Nord, Dracula, Catppuccin en meer, licht en donker. Kies er een in de instellingen.",
+            "ALSO_PICTURE": "Schuifregelaars voor helderheid, contrast en kleur in de speler",
+            "ALSO_LANGUAGE": "De speler onthoudt je audio- en ondertiteltaal"
+        }
     }
 }
