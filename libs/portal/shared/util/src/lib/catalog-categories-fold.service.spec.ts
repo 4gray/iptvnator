@@ -223,6 +223,22 @@ describe('CatalogCategoriesFoldService', () => {
         );
         expect(dropdown.shown()).toBe(false);
 
+        // Without a title ("no category selected") the view's action is
+        // the way back, and takes the focus instead.
+        TestBed.tick();
+        dropdownButton.remove();
+        const action = host.appendChild(document.createElement('button'));
+        action.dataset['standbyAction'] = 'action';
+        document.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'b', ctrlKey: true })
+        );
+        TestBed.tick();
+        vi.runAllTimers();
+        expect(document.activeElement).toBe(action);
+        document.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'b', ctrlKey: true })
+        );
+
         TestBed.resetTestingModule();
         expect(fold.hasDropdownHost()).toBe(false);
         document.dispatchEvent(

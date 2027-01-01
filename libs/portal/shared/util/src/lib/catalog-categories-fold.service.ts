@@ -168,17 +168,19 @@ export function injectCatalogCategoriesDropdown(): {
             releaseHost();
         });
         // Folding removes the rail's hide button from under the focus: the
-        // title's dropdown, the way back, takes it once rendered.
+        // way back takes it once rendered.
         let wasShown: boolean | null = null;
         effect(() => {
             const now = shown();
             const folded = wasShown === false && now;
             wasShown = now;
             if (folded) {
+                // The "no category selected" view has no title: its
+                // "Choose category" action is the way back there.
                 setTimeout(() =>
                     focusIfFocusLost(
                         hostElement.querySelector<HTMLElement>(
-                            '[data-test-id="catalog-category-dropdown"]'
+                            '[data-test-id="catalog-category-dropdown"], [data-standby-action=action]'
                         )
                     )
                 );
