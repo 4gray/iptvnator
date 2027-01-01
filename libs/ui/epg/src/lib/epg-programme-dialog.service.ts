@@ -1,7 +1,10 @@
 import { inject, Injectable } from '@angular/core';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { EMPTY, finalize, Observable } from 'rxjs';
-import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
+import {
+    DIALOG_PHONE_FULL_PANEL,
+    dialogSize,
+} from '@iptvnator/ui/dialog/dialog-size';
 import {
     EpgItemDescriptionComponent,
     EpgItemDialogAction,
@@ -14,8 +17,8 @@ import {
  */
 export const EPG_PROGRAMME_DIALOG_CONFIG = {
     ...dialogSize('md'),
-    panelClass: 'epg-programme-dialog-panel',
-} as const satisfies MatDialogConfig;
+    panelClass: ['epg-programme-dialog-panel', DIALOG_PHONE_FULL_PANEL],
+} satisfies MatDialogConfig;
 const OWNED_PANEL = 'epg-owned-programme-dialog';
 
 /**
@@ -49,7 +52,7 @@ export class EpgProgrammeDialogService {
             ...EPG_PROGRAMME_DIALOG_CONFIG,
             ...(signal && {
                 panelClass: [
-                    EPG_PROGRAMME_DIALOG_CONFIG.panelClass,
+                    ...EPG_PROGRAMME_DIALOG_CONFIG.panelClass,
                     OWNED_PANEL,
                 ],
             }),
