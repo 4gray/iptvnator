@@ -24,6 +24,7 @@ import {
     type PersonalScope,
 } from '@iptvnator/shared/interfaces/profiles';
 import { parkHistory } from './history-parked';
+import { receiveHistoryBase } from './history-receive-base';
 
 type HistoryCommand = Pick<
     HistoryOperation,
@@ -31,17 +32,6 @@ type HistoryCommand = Pick<
 > & {
     viewedAt?: number;
 };
-
-/** An older or identical server state leaves the stored record as it is. */
-function replacesHistoryBase(
-    { base }: HistoryRecord,
-    state: HistoryState
-): boolean {
-    return (
-        state.revision >= base.revision &&
-        JSON.stringify(state) !== JSON.stringify(base)
-    );
-}
 
 export interface HistoryOptions {
     instanceId: string;
@@ -153,20 +143,13 @@ export class HistorySyncClient {
             if (this.options.consent() !== generation)
                 throw new Error('History consent changed');
         };
-        // An idle poll only reads: committing rewrites the whole record.
-        const stored = await this.store.read(scope);
-        assertOwner();
-        if (!stored || replacesHistoryBase(stored, body.state))
-            await this.store.mutate(scope, (current) => {
-                assertOwner();
-                if (current && !replacesHistoryBase(current, body.state))
-                    return current;
-                changed = true;
-                return {
-                    ...(current ?? emptyHistoryRecord()),
-                    base: body.state,
-                };
-            });
+        changed =
+            (await receiveHistoryBase(
+                this.store,
+                scope,
+                body.state,
+                assertOwner
+            )) || changed;
         this.observed.set(sourceId, seen);
         if (changed) this.options.changed();
         return scope;

@@ -7,9 +7,14 @@ import {
 } from '@iptvnator/shared/interfaces/history-sync';
 import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import type { HistoryReadConsent } from '@iptvnator/tv/util';
+import { nativeOutbox } from './native-personal-outbox';
+import { NativeHistoryOutbox } from './native-history-outbox';
+import type { HistoryStore } from '@iptvnator/shared/interfaces/history-sync';
 
 /** Keep consent generations physically separate; never replay an old namespace. */
-export function tvHistoryStore(consent: HistoryReadConsent) {
+export function tvHistoryStore(consent: HistoryReadConsent): HistoryStore {
+    const outbox = nativeOutbox();
+    if (outbox) return new NativeHistoryOutbox(outbox, consent);
     const assertScope = (value: HistoryScope) => {
         const scope = parseHistoryScope(value);
         if (

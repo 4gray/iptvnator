@@ -66,6 +66,7 @@ export class TvActivityWriter {
     private readonly abort = new AbortController();
     private readonly cancel = () => this.abort.abort();
     private refreshing?: Promise<ActivitySnapshot['sources']>;
+    private readonly verifiedSources = new Map<string, string>();
     constructor(
         private readonly options: ActivityWriterOptions,
         store?: ActivityLocalStore,
@@ -134,6 +135,10 @@ export class TvActivityWriter {
             this.owns() &&
             sameActivitySource(this.options.current(), source) &&
             this.transport.hasContext(source) &&
+            (!this.store.requiresVerifiedSnapshot ||
+                this.verifiedSources.get(source.libraryId!) ===
+                    this.client.contexts.get(source.libraryId!)
+                        ?.sourceIncarnation) &&
             !!this.client.contexts.get(source.libraryId!)
         );
     }
@@ -172,6 +177,11 @@ export class TvActivityWriter {
         } catch (error) {
             if (error instanceof ActivitySupersededError || !this.owns())
                 return;
+            if (
+                error instanceof DOMException &&
+                error.name === 'QuotaExceededError'
+            )
+                this.options.status('local-only');
             throw error;
         }
     }
@@ -209,6 +219,16 @@ export class TvActivityWriter {
             if (!this.owns()) return [];
             await this.client.refresh(source.libraryId!);
             if (
+                this.client.completeRefreshes.has(source.libraryId!) &&
+                this.transport.completeLists.has(source.libraryId!)
+            )
+                this.verifiedSources.set(
+                    source.libraryId!,
+                    this.client.contexts.get(source.libraryId!)!
+                        .sourceIncarnation
+                );
+            if (
+                !this.client.completeRefreshes.has(source.libraryId!) ||
                 !this.owns() ||
                 !this.ready(source) ||
                 !this.transport.completeLists.has(source.libraryId!)
