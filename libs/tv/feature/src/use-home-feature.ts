@@ -7,7 +7,10 @@ import {
     type Media,
     type Progress,
 } from '@iptvnator/tv/util';
-import { storedMediaPoster } from '@iptvnator/tv/data-access';
+import {
+    filterSupersededSeriesResumes,
+    storedMediaPoster,
+} from '@iptvnator/tv/data-access';
 import type { TvModel } from './use-tv';
 
 /**
@@ -49,11 +52,16 @@ export function useHomeFeature(
     const history = useMemo(
         () =>
             mergeVisibleResumes(
-                continueWatching(tv.data, undefined, lists),
+                filterSupersededSeriesResumes(
+                    tv.data,
+                    tv.activitySync.snapshot,
+                    continueWatching(tv.data, undefined, lists)
+                ),
                 tv.activitySync.previewResumes
             ),
         [
             tv.activitySync.previewResumes,
+            tv.activitySync.snapshot,
             tv.data.history,
             tv.data.positions,
             tv.data.sources,
