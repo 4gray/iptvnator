@@ -290,7 +290,32 @@
         display: none;
     }
 
-    .guide-toolbar__input:not(.guide-toolbar__input--search) {
+    // The two fields share the last row instead of taking one each, which
+    // gives the grid below a channel row more. The spacer before them, gone
+    // since the `compact` step, comes back as the line break: a full-width
+    // item of no height.
+    .guide-toolbar__spacer {
+        display: block;
+        flex: 0 0 100%;
+        min-width: 0;
+        height: 0;
+    }
+
+    .guide-toolbar__input,
+    .guide-toolbar__input--search {
+        flex: 1 1 0;
+        min-width: 0;
         max-width: none;
+    }
+
+    // No tooltip names the switch on a touch screen, and the row has the
+    // room: undo the `compact` rule that hides its label.
+    .guide-toolbar__toggle span {
+        position: static;
+        width: auto;
+        height: auto;
+        margin: 0;
+        overflow: visible;
+        clip-path: none;
     }
 }
