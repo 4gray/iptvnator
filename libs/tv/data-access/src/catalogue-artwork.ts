@@ -1,4 +1,10 @@
-import { artwork, text, type Media, type Source } from '@iptvnator/tv/util';
+import {
+    tvStorageKey,
+    artwork,
+    text,
+    type Media,
+    type Source,
+} from '@iptvnator/tv/util';
 import {
     XTREAM_CATALOGUE_PAGE_SIZE,
     type XtreamCataloguePage,
@@ -12,7 +18,9 @@ export function catalogueArtworkEnabled(): boolean {
     try {
         return (
             typeof window === 'undefined' ||
-            window.localStorage.getItem(CATALOGUE_ARTWORK_KILL_SWITCH) !== '1'
+            window.localStorage.getItem(
+                tvStorageKey(CATALOGUE_ARTWORK_KILL_SWITCH)
+            ) !== '1'
         );
     } catch {
         return true;

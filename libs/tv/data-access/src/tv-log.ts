@@ -1,4 +1,4 @@
-import { scrubLogText } from '@iptvnator/tv/util';
+import { tvStorageKey, scrubLogText } from '@iptvnator/tv/util';
 
 export type TvLogLevel = 'info' | 'warn' | 'error';
 
@@ -11,7 +11,7 @@ export interface TvLogEntry {
 
 type LogStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-const KEY = 'iptvnator.tv.log';
+const KEY = tvStorageKey('iptvnator.tv.log');
 export const TV_LOG_LIMIT = 400;
 const SAVE_DELAY_MS = 2000;
 const LEVELS: TvLogLevel[] = ['info', 'warn', 'error'];

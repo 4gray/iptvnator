@@ -60,6 +60,7 @@ export function isWebOsHostedRequest(request: IncomingMessage): boolean {
             'null',
             'file://com.iptvnator.tv.prototype-webos',
             'file://com.iptvnator.tv.nightly-webos',
+            'file://com.iptvnator.tv.nightly.serverclient-webos',
         ].includes(request.headers.origin ?? '')
     )
         return false;

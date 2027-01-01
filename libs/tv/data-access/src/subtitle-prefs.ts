@@ -4,9 +4,10 @@ import {
     type SubtitleSetting,
     type SubtitleStyle,
 } from './subtitle-style';
+import { tvStorageKey } from '@iptvnator/tv/util';
 import { tvLog } from './tv-log';
 
-const KEY = 'iptvnator.tv.subtitles';
+const KEY = tvStorageKey('iptvnator.tv.subtitles');
 
 interface SubtitlePrefs {
     /** Off until the viewer first turns subtitles on. */
