@@ -1465,6 +1465,7 @@
         "REPORT_PRIVACY": "Kopiuje dane techniczne bez adresów strumieni, danych logowania i surowych komunikatów błędów.",
         "AUDIO_NOT_DECODED": {
             "TRY_EMBEDDED_MPV": "Nie jest dekodowany żaden dźwięk. Jeśli to wideo powinno mieć dźwięk, odtwarzacz przeglądarkowy prawdopodobnie nie obsługuje jego formatu audio (np. Dolby lub DTS). Wbudowany MPV go odtworzy.",
+            "TRY_BUILT_IN_PLAYER": "Dźwięk nie jest dekodowany. Jeśli to wideo powinno mieć dźwięk, odtwarzacz internetowy prawdopodobnie nie obsługuje jego formatu audio (na przykład Dolby lub DTS). Wbudowany odtwarzacz go obsługuje.",
             "TRY_EXTERNAL": "Nie jest dekodowany żaden dźwięk. Jeśli to wideo powinno mieć dźwięk, odtwarzacz przeglądarkowy prawdopodobnie nie obsługuje jego formatu audio (np. Dolby lub DTS). Spróbuj MPV lub VLC.",
             "SWITCH_TO_EMBEDDED_MPV": "Przełącz na Wbudowany MPV"
         }

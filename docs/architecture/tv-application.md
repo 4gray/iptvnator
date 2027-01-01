@@ -437,6 +437,23 @@ shared VOD detection.
 Groups and recognized standalone VOD are exposed. Standalone episode URLs do
 not acquire an invented series hierarchy. XMLTV and DRM are excluded.
 
+The webOS native HTTP service admits requests against measured process descriptor
+and available memory snapshots, reserving response memory at headers and enforcing
+the existing per-response byte limits for streamed bodies. Unknown OS limits use
+a conservative four-request fallback. If memory readings become unavailable,
+the last lower memory budget and live reservations still apply. Completed
+requests count only until the next resource check. A zero memory budget
+requires a fresh positive reading before requests can resume. Memory exhaustion
+during a socket operation or certificate read also resets the budget to zero.
+Opted-in library and typed linked-provider
+requests may reuse connections only within the same pinned origin, original Host
+and TLS trust bundle. Idle sockets retire on pressure. Every server identity,
+capability, token, account and source fence still runs; neither authorization nor
+response data is cached here. The temporary service environment rollback
+`IPTVNATOR_DISABLE_NATIVE_HTTP_OPTIMIZATIONS=1` restores the original HTTP
+transport. Native service diagnostics are opt-in and report only route classes,
+timings and resource counts.
+
 ### Diagnostics log
 
 Settings › Diagnostics shows what the TV did recently, newest first, so a tester
@@ -870,11 +887,11 @@ The validated activity snapshot is transient and owned by the current view and
 consent generation. It overlays resume/watched state in detail, episode and
 Home Continue watching displays and playback resume, but never rewrites the
 locally persisted positions or recently viewed history. Unknown episode IDs use
-the exact provider series response, not the displayed season number. At most 40
-series detail lookups run per refresh, two at a time, newest first per source;
-verified mappings may be reused for five minutes in the same view, source and
-incarnation. Verified groups project as they complete; the periodic refresh does
-not replace a read already in progress. Unavailable or ambiguous episodes
+the exact provider series response. With library read optimizations enabled,
+TV resolves episodes on demand. The rollback path looks up at most 40 series
+per refresh, two at a time, newest first per source. Verified mappings may be
+reused for five minutes in the same view, source and incarnation. The periodic
+refresh leaves a read already in progress alone. Unavailable or ambiguous episodes
 remain unprojected. Local playback/manual
 edits newer than the server state or made during the read take precedence,
 including manual edits whose history timestamp is unchanged. A confirmed native
@@ -1043,6 +1060,16 @@ For rollback set `iptvnator.tv.disableLibraryReadOptimizations` to `1` in
 local storage and reload the TV app. This restores per-request source checks,
 the original provider route and view-local artwork. Remove the setting and
 reload to re-enable these optimizations.
+
+The compact Continue Watching lane is an optional display-only selected-profile
+read. It verifies the identity/capability, exact scope, linked source and strong
+source ETag before reading the first visible page. Local pending and newer reset
+decisions still win, and the normal full activity refresh stays authoritative.
+The rail renders only the current viewport and requests later pages at its edge;
+canonical episode and parent artwork metadata are resolved only as demanded.
+The library-read rollback setting disables the compact lane and restores eager
+episode resolution. Server versions without the capability retain full activity
+sync. This is not pre-profile fetching or a persistent cache.
 
 ## Optional shared favorites
 
@@ -1623,8 +1650,9 @@ activity. Known sequences advance to the next supplied unwatched episode after
 completion, across season boundaries, without reviving an older gap. Season-0
 extras do not displace regular seasons; an extras-only series uses its supplied
 run. A caught-up series offers explicit replay in Details. Unknown-duration
-positions remain resumable. The Continue watching rail retains up to eight titles
-using the same grouping. Retained history from a removed source remains visible
+positions remain resumable. The Continue watching rail uses the same grouping,
+mounts a window of cards and loads more as the viewer approaches the end.
+Retained history from a removed source remains visible
 as unavailable; it cannot launch through another source or gain a new successor.
 Previous/Next controls wrap on OK or pointer click; there is
 no automatic rotation or playback on focus. Changing the featured title cancels

@@ -147,7 +147,7 @@ function decodeOperation(input, address) {
     if(parts.length>2||parts.length===2&&!parts[1]) invalid();
     var path=parts[0], rawQuery=parts[1], match, values, body=input.body;
     if(input.requireCatalogueFence!==undefined&&(input.requireCatalogueFence!==true||method!=='GET'||!/^\/v1\/playlists\/[^/]+\/catalog$/.test(path)))invalid();
-    var headers={Accept:'application/json'}, timeout=15000, categoryCapability;
+    var headers={Accept:'application/json'}, timeout=15000, categoryCapability, resumePreview;
     var target=libraryBackend(input.backend,address);
     var access=input.deviceKey!==undefined;
     if(access&&(target.protocol!=='https:'||typeof input.deviceKey!=='string'||!(/^[A-Za-z0-9_-]{43}$/).test(input.deviceKey)||typeof input.token!=='string'))invalid();
@@ -198,6 +198,15 @@ function decodeOperation(input, address) {
         } else if(method==='POST'&&path==='/v1/history/operations') {
             if(rawQuery)invalid();
             syncMutation(input,'history',false);
+        } else if(method==='GET'&&(match=/^\/v1\/activity\/sources\/([^/]+)\/resume-preview$/.exec(path))) {
+            segment(match[1]);
+            values=query(rawQuery,['scope','limit','cursor']);
+            if(!scope(values.scope)||!/^([1-9]|[12][0-9]|3[0-2])$/.test(values.limit)||
+                values.cursor!==undefined&&(!/^[A-Za-z0-9_-]{1,512}$/.test(values.cursor))||
+                !strongEtag(input.ifMatch))invalid();
+            path+=canonicalQuery(values);
+            headers['If-Match']=input.ifMatch;
+            resumePreview=true;
         } else if(method==='GET'&&(match=/^\/v1\/activity\/sources\/([^/]+)(\/items)?$/.exec(path))) {
             segment(match[1]);
             if(match[2]) {
@@ -245,7 +254,7 @@ function decodeOperation(input, address) {
         }
     }
     return {target:target,access:access,path:path,method:method,headers:headers,
-        body:body,publicRequest:publicRequest,timeout:timeout,categoryCapability:categoryCapability,
+        body:body,publicRequest:publicRequest,timeout:timeout,categoryCapability:categoryCapability,resumePreview:resumePreview,
         requireCatalogueFence:input.requireCatalogueFence===true};
 }
 function validIdentity(text, expected) {
@@ -307,7 +316,7 @@ function registerNativeLibrary(service, appId, transport, lookup) {
         }
         function send(path,method,headers,body,max,timeout,callback){
             if (op.target.host) headers.Host = op.target.host;
-            try {message.cancelLibrary=(transport||nativeHttp)(op.target,path,method,headers,body,max,timeout,callback);}
+            try {message.cancelLibrary=(transport||nativeHttp)(op.target,path,method,headers,body,max,timeout,callback,true);}
             catch(_){answer(new Error('Native library connection failed.'));}
         }
         if(op.publicRequest){
@@ -318,6 +327,7 @@ function registerNativeLibrary(service, appId, transport, lookup) {
         if(op.access)identityHeaders.Authorization=op.headers.Authorization;
 
         send('/v1/instance','GET',identityHeaders,null,65536,12000,function(error,result){
+            if(finished)return;
             if(error)return answer(error);
             if(result.status<200||result.status>=300)return answer(null,result);
             var identity=validIdentity(result.body,message.payload.instanceId);
@@ -328,6 +338,8 @@ function registerNativeLibrary(service, appId, transport, lookup) {
                 return answer(new Error('Server profiles are no longer available.'));
             if(op.categoryCapability&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf(op.categoryCapability)<0))
                 return answer(new Error('Server category selection is no longer available.'));
+            if(op.resumePreview&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('activity-resume-preview-v1')<0))
+                return answer(new Error('Server activity resume preview unavailable.'));
             if(op.requireCatalogueFence&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('xtream-catalogue-fenced-v1')<0))
                 return answer(new Error('Server catalogue fence unavailable.'));
             if(identity.auth==='token'&&!op.headers.Authorization)return answer(new Error('Library access token required.'));

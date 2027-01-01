@@ -117,7 +117,7 @@ export function ViewingCard({
                                 Details
                             </button>
                         ) : null}
-                        {serverHistory ? (
+                        {serverHistory && !item.activityPreviewKey ? (
                             <button
                                 onClick={() => {
                                     close();
@@ -128,6 +128,7 @@ export function ViewingCard({
                             </button>
                         ) : null}
                         {!historyOnly &&
+                        !item.activityPreviewKey &&
                         (item.kind === 'movie' || item.kind === 'episode') ? (
                             <WatchedButton
                                 tv={tv}

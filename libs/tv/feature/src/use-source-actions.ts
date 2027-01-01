@@ -5,12 +5,20 @@ import {
     sameSourceIntent,
     sourceActionContext,
 } from './source-action-intent';
-import { isCollectionView, isSavedView } from './navigation';
+import { isSavedView } from './navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { backspaceEdits, restoreFocus } from '@iptvnator/tv/ui';
 import { isBackKey, type Media } from '@iptvnator/tv/util';
 import { navigationOrigin, type NavigationOrigin } from './use-route-history';
 import type { TvModel } from './use-tv';
+import { performCanonicalAction } from './source-canonical-action';
+import {
+    previewStillOwned,
+    retirePreview,
+    retireStalePreview,
+    beginSourcePreview,
+    type PreviewAction,
+} from './source-preview-action';
 
 /** Saved items activate their exact source before opening or playing. */
 export function useSourceActions(
@@ -30,6 +38,7 @@ export function useSourceActions(
         controller: AbortController;
         inFlight: boolean;
     }>();
+    const preview = useRef<PreviewAction>();
     const generation = useRef(0);
     const sourceSave = useRef<{ done: boolean }>();
     const [, flushSourceSave] = useState(0);
@@ -44,6 +53,7 @@ export function useSourceActions(
     };
     const abortIntent = (restore = false) => {
         generation.current++;
+        retirePreview(preview, restore);
         const playing = playback.current;
         playback.current = undefined;
         playing?.controller.abort();
@@ -77,62 +87,38 @@ export function useSourceActions(
             restoreFocus(detail.origin.focus, 'hero', detail.origin.scroll);
         cancel(restore);
     };
-    const perform = (job: SourceRequest) => {
-        const current = latest.current;
-        if (
-            job.intent !== 'open' ||
-            (job.item.kind === 'live' &&
-                isCollectionView(current.tv.route.view))
-        ) {
-            const owned = {
-                job,
-                controller: new AbortController(),
-                inFlight: true,
-            };
-            playback.current = owned;
-            setPending(job);
-            void current.tv
-                .play(
-                    job.item,
-                    '',
-                    job.intent === 'previous'
-                        ? current.tv.playbackOrigin
-                        : job.origin,
-                    owned.controller.signal,
-                    {
-                        retry: () => {
-                            if (generation.current === job.generation)
-                                start(job.item, job.intent, job.origin);
-                        },
-                        label:
-                            job.intent === 'previous'
-                                ? job.retryLabel
-                                : undefined,
-                    },
-                    job.intent === 'previous'
-                )
-                .then((started) => {
-                    if (playback.current !== owned) return;
-                    owned.inFlight = false;
-                    // A failed resolution retains ownership of its Retry notice
-                    // until the user retries, changes title or leaves Home.
-                    if (started) {
-                        playback.current = undefined;
-                        if (job.intent === 'previous') {
-                            latest.current.tv.setSelected(job.item);
-                            latest.current.tv.setFullscreen(true);
-                            restoreFocus('player-previous', 'player-toggle');
-                        }
-                    }
-                    setPending(undefined);
-                });
-        } else if (job.item.kind === 'episode') {
-            details.current = job;
-            void current.series.open(job.item, job.origin).finally(() => {
-                if (details.current === job) details.current = undefined;
-            });
-        } else current.tv.open(job.item, job.origin);
-    };
+    const performCanonical = (job: SourceRequest) =>
+        performCanonicalAction(job, {
+            latest,
+            playback,
+            details,
+            setPending,
+            generation,
+            start,
+        });
+    const ownsPreview = (owned: PreviewAction) =>
+        preview.current === owned &&
+        previewStillOwned(
+            owned,
+            latest.current.tv,
+            latest.current.context,
+            generation.current
+        );
+    const perform = (job: SourceRequest) =>
+        job.item.activityPreviewKey
+            ? beginSourcePreview({
+                  job,
+                  preview,
+                  latest,
+                  ownsPreview,
+                  setPending,
+                  performCanonical,
+                  retry: () => {
+                      if (generation.current === job.generation)
+                          start(job.item, job.intent, job.origin);
+                  },
+              })
+            : performCanonical(job);
     const fail = (job: SourceRequest) => {
         if (request.current !== job) return;
         cancel(true);
@@ -163,7 +149,7 @@ export function useSourceActions(
                 intent,
                 request.current,
                 playback.current,
-                details.current
+                details.current ?? preview.current?.job
             )
         )
             return;
@@ -224,6 +210,7 @@ export function useSourceActions(
         }
     }
     useLayoutEffect(() => {
+        retireStalePreview(preview, ownsPreview, abortIntent);
         const launched = playback.current;
         if (
             launched &&
@@ -290,7 +277,10 @@ export function useSourceActions(
                     (request.current ?? playback.current?.job)?.intent !==
                         'previous') ||
                 document.querySelector('[data-tv-modal]') ||
-                (!request.current && !details.current && !playback.current)
+                (!request.current &&
+                    !details.current &&
+                    !playback.current &&
+                    !preview.current)
             )
                 return;
             if (!isBackKey(event)) return;
@@ -308,6 +298,8 @@ export function useSourceActions(
     useEffect(
         () => () => {
             request.current = undefined;
+            preview.current?.controller.abort();
+            preview.current = undefined;
             const playing = playback.current;
             playback.current = undefined;
             playing?.controller.abort();
