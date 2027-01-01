@@ -2357,6 +2357,17 @@ already stacked but the component has not.
   the server status and profile switcher buttons beside it (all 44px, 375px
   fits). In standalone mode, the inset for the status bar sits above the 52px
   scroller.
+- On a touch phone (`phone` width and `pointer: coarse`) that top bar is
+  hidden and `app-workspace-shell-tab-bar` takes its place at the bottom:
+  Dashboard, up to three sections of the open source (the collections when no
+  source is open) and More, which keeps every other rail destination, Add
+  source, profiles, the server status and Settings. The header is then the
+  only row above the content, 48px, with Back and the drawer toggle sharing
+  one slot. A narrow window with a mouse keeps the top bar. The tab bar
+  carries no tooltips (`MatTooltip` pins `touch-action: none` on touch).
+  More opens a `MatBottomSheet`, not a menu: full width, rows 52px tall,
+  groups split by a hairline, no arrow to the trigger. The sheet frame is
+  themed once in `m3-theme.scss`.
 - The programme guide keeps its grid on a phone but gives it the room: the
   channel column is 132px instead of 232px (`epgGuideChannelColumnPx()`, a signal
   on the phone query that the scroll maths read too) and drops the channel
