@@ -4,6 +4,7 @@ import type {
     ActivityListResponse,
     ActivityApplyResult,
     ActivityResumePreviewResponse,
+    ActivityResumePrefetchResponse,
     PersonalScope,
 } from '@iptvnator/shared/interfaces/activity-sync';
 import { createWebBackendApp } from '../web-backend-app';
@@ -192,6 +193,256 @@ describe('activity HTTP API', () => {
                     context.sourceIncarnation
                 );
                 expect(reincarnated.entries).toEqual([]);
+            });
+        }));
+
+    it('only prefetches the current unprotected adult in one read snapshot', () =>
+        withTempStorage(async (storage) => {
+            storage.playlists.upsert(source, { keepPayload: false });
+            const service = new ServerActivityService(storage);
+            const instanceId = storage.database.instanceId;
+            storage.profiles.household.setEnabled(true);
+            const adult = storage.profiles.create({
+                name: 'Synthetic adult',
+                pinHash: null,
+            });
+            const locked = storage.profiles.create({
+                name: 'Synthetic protected',
+                pinHash: 'synthetic',
+            });
+            const kid = storage.profiles.create({
+                name: 'Synthetic child',
+                pinHash: null,
+                kids: true,
+            });
+            const context = service.context('source');
+            service.states.apply(
+                {
+                    instanceId,
+                    scope: adult.scope,
+                    sourceId: 'source',
+                    sourceIncarnation: context.sourceIncarnation,
+                    content: { provider: 'xtream', kind: 'vod', id: '7' },
+                },
+                {
+                    kind: 'import',
+                    operationId: 'prefetch-test',
+                    deviceId: 'test',
+                    expectedRevision: 0,
+                    watched: false,
+                    resume: { positionSeconds: 27 },
+                    positionMetadata: {
+                        contentXtreamId: 7,
+                        playedAt: '2026-01-01T00:00:00.000Z',
+                    },
+                }
+            );
+            const snapshot = storage.profiles.snapshot.bind(storage.profiles);
+            const snapshotSpy = jest
+                .spyOn(storage.profiles, 'snapshot')
+                .mockImplementation(() => {
+                    expect(storage.database.sqlite.inTransaction).toBe(true);
+                    return snapshot();
+                });
+            const revision = () => storage.profiles.household.revision();
+            const query = (
+                profile: { id: string; scope: string },
+                rev = revision()
+            ) =>
+                new URLSearchParams({
+                    profileId: profile.id,
+                    profilesRevision: String(rev),
+                    scope: profile.scope,
+                    limit: '12',
+                }).toString();
+            await withServer(app(storage), async (url) => {
+                const endpoint =
+                    url + '/v1/activity/sources/source/resume-prefetch';
+                const auth = {
+                    ...headers(instanceId),
+                    'if-match': storage.revisions.etag('source'),
+                };
+                const path = endpoint + '?' + query(adult);
+                expect((await fetch(path)).status).toBe(401);
+                expect(
+                    (
+                        await fetch(path, {
+                            headers: {
+                                ...auth,
+                                'x-iptvnator-instance-id': 'wrong',
+                            },
+                        })
+                    ).status
+                ).toBe(409);
+                expect(
+                    (
+                        await fetch(path, {
+                            headers: {
+                                ...auth,
+                                'if-match': 'W/' + auth['if-match'],
+                            },
+                        })
+                    ).status
+                ).toBe(412);
+                expect(
+                    (await fetch(path + '&cursor=next', { headers: auth }))
+                        .status
+                ).toBe(400);
+                expect(
+                    (await fetch(path + '&limit=1', { headers: auth })).status
+                ).toBe(400);
+                expect(
+                    (
+                        await fetch(path.replace('limit=12', 'limit=33'), {
+                            headers: auth,
+                        })
+                    ).status
+                ).toBe(400);
+                expect(
+                    (
+                        await fetch(
+                            path.replace(
+                                'profilesRevision=' + revision(),
+                                'profilesRevision=9007199254740992'
+                            ),
+                            { headers: auth }
+                        )
+                    ).status
+                ).toBe(400);
+                const reply = await fetch(path, { headers: auth });
+                expect(reply.status).toBe(200);
+                expect(reply.headers.get('cache-control')).toBe('no-store');
+                const body =
+                    (await reply.json()) as ActivityResumePrefetchResponse;
+                expect(body).toMatchObject({
+                    profileId: adult.id,
+                    profilesRevision: revision(),
+                    scope: adult.scope,
+                    context,
+                    instanceId,
+                    sourceEtag: auth['if-match'],
+                });
+                expect(
+                    body.entries.map((entry) => entry.address.content.id)
+                ).toEqual(['7']);
+                expect(snapshotSpy).toHaveBeenCalled();
+                for (const profile of [
+                    locked,
+                    kid,
+                    { id: adult.id, scope: locked.scope },
+                ]) {
+                    const denied = await fetch(
+                        endpoint + '?' + query(profile),
+                        { headers: auth }
+                    );
+                    expect(denied.status).toBe(409);
+                    expect(await denied.json()).not.toHaveProperty('entries');
+                }
+                const oldRevision = revision();
+                storage.profiles.update(adult.id, { pinHash: 'synthetic' });
+                expect(
+                    (
+                        await fetch(
+                            endpoint + '?' + query(adult, oldRevision),
+                            { headers: auth }
+                        )
+                    ).status
+                ).toBe(409);
+                expect(
+                    (
+                        await fetch(endpoint + '?' + query(adult), {
+                            headers: auth,
+                        })
+                    ).status
+                ).toBe(409);
+                storage.profiles.update(adult.id, { pinHash: null });
+                storage.profiles.household.setEnabled(false);
+                expect(
+                    (
+                        await fetch(endpoint + '?' + query(adult), {
+                            headers: auth,
+                        })
+                    ).status
+                ).toBe(409);
+                storage.profiles.household.setEnabled(true);
+                storage.profiles.delete(adult.id);
+                expect(
+                    (
+                        await fetch(endpoint + '?' + query(adult), {
+                            headers: auth,
+                        })
+                    ).status
+                ).toBe(409);
+                // Default is likewise subject to current household/profile policy.
+                const defaultProfile = { id: 'default', scope: 'shared' };
+                expect(
+                    (
+                        await fetch(endpoint + '?' + query(defaultProfile), {
+                            headers: auth,
+                        })
+                    ).status
+                ).toBe(200);
+                storage.profiles.update('default', { pinHash: 'synthetic' });
+                expect(
+                    (
+                        await fetch(endpoint + '?' + query(defaultProfile), {
+                            headers: auth,
+                        })
+                    ).status
+                ).toBe(409);
+                // Speculative requests do not initialize missing source contexts.
+                storage.profiles.update('default', { pinHash: null });
+                storage.database.sqlite
+                    .prepare(
+                        'DELETE FROM activity_source_context WHERE source_id = ?'
+                    )
+                    .run('source');
+                expect(
+                    (
+                        await fetch(endpoint + '?' + query(defaultProfile), {
+                            headers: auth,
+                        })
+                    ).status
+                ).toBe(409);
+                expect(
+                    storage.database.sqlite
+                        .prepare(
+                            'SELECT 1 FROM activity_source_context WHERE source_id = ?'
+                        )
+                        .get('source')
+                ).toBeUndefined();
+                const instance = (await (
+                    await fetch(url + '/v1/instance')
+                ).json()) as ServerInstanceInfo;
+                expect(instance.capabilities).toContain(
+                    'activity-resume-prefetch-v1'
+                );
+            });
+            snapshotSpy.mockRestore();
+        }));
+
+    it('does not offer or mount speculative prefetch on a listener with no access protection', () =>
+        withTempStorage(async (storage) => {
+            const openApp = createWebBackendApp({
+                clientOrigins: ['http://localhost:4200'],
+                httpClient: new StubHttpClient(),
+                resolveHostname: resolvePublicHost,
+                storage,
+                accessToken: null,
+            });
+            await withServer(openApp, async (url) => {
+                const instance = (await (
+                    await fetch(url + '/v1/instance')
+                ).json()) as ServerInstanceInfo;
+                expect(instance.capabilities).not.toContain(
+                    'activity-resume-prefetch-v1'
+                );
+                const response = await fetch(
+                    url +
+                        '/v1/activity/sources/source/resume-prefetch?profileId=default&profilesRevision=0&scope=shared&limit=12',
+                    { headers: headers(storage.database.instanceId) }
+                );
+                expect(response.status).toBe(404);
             });
         }));
 

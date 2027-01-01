@@ -11,6 +11,7 @@ import {
 
 export const ACTIVITY_SYNC_CAPABILITY = 'activity-v1';
 export const ACTIVITY_RESUME_PREVIEW_CAPABILITY = 'activity-resume-preview-v1';
+export const ACTIVITY_RESUME_PREFETCH_CAPABILITY = 'activity-resume-prefetch-v1';
 export const ACTIVITY_RESUME_PREVIEW_MAX_LIMIT = 32;
 export interface ActivitySourceContext {
     sourceId: string;
@@ -32,6 +33,11 @@ export interface ActivityResumePreviewResponse extends ActivityListResponse {
     sourceEtag: string;
     context: ActivitySourceContext;
     revision: string;
+}
+/** First page for a verified current unprotected adult profile, before selection. */
+export interface ActivityResumePrefetchResponse extends ActivityResumePreviewResponse {
+    profileId: string;
+    profilesRevision: number;
 }
 /** Manual watched/reset decisions are ordered by commit time, not stale capture metadata. */
 export function activityResumeRecency(state: ActivityState): number {
