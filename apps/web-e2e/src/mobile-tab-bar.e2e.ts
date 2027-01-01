@@ -83,6 +83,19 @@ test('@mobile @pwa @xtream touch phones navigate from a bottom tab bar', async (
     expect(search!.x + search!.width).toBeLessThanOrEqual(390 - 8);
     await page.screenshot({ path: testInfo.outputPath('tab-bar-source.png') });
 
+    // The source switcher opens inside the screen, not past its right edge.
+    await page.locator('.playlist-switcher-trigger').click();
+    const switcherPanel = page.locator('app-playlist-switcher-panel');
+    await expect(switcherPanel.getByRole('option').first()).toBeVisible();
+    const panelBox = await switcherPanel.boundingBox();
+    expect(panelBox!.x).toBeGreaterThanOrEqual(8);
+    expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(390 - 8);
+    await page.screenshot({
+        path: testInfo.outputPath('source-switcher.png'),
+    });
+    await page.keyboard.press('Escape');
+    await expect(switcherPanel).toBeHidden();
+
     await page.locator('[data-test-id="workspace-tab-bar-more"]').click();
     // More is a bottom sheet: the full width, at the bottom of the screen.
     const sheet = page.locator('[data-test-id="workspace-tab-bar-sheet"]');
