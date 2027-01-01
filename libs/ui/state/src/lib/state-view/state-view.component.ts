@@ -4,6 +4,7 @@ import {
     computed,
     input,
     output,
+    signal,
 } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -96,6 +97,11 @@ export class StateViewComponent {
     readonly action = output<void>();
     readonly secondaryAction = output<void>();
 
+    /** A drawing that did not load gives way to the icon tile. */
+    protected readonly failedMascot = signal<string | null>(null);
+    protected readonly shownMascot = computed(() =>
+        this.mascot() === this.failedMascot() ? null : this.mascot()
+    );
     readonly resolvedIcon = computed(
         () => this.icon() || STATE_VIEW_DEFAULT_ICONS[this.variant()]
     );

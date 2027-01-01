@@ -2268,6 +2268,15 @@ the heading, one description and the host's content.
   load, and there it moves no rail already on screen (the launch journey
   guards layout shift).
 
+- **A drawing that fails to load is dropped.** `app-standby-view` removes the
+  mascot image on its `error` event (offline, server away) and keeps the waves
+  and the copy; `app-state-view` falls back to its icon tile. Never leave the
+  browser's broken-image box on screen.
+- **No sources in the source switcher.** With zero sources the popover hides
+  its search field and footer and shows a panel `app-state-view` ("No sources
+  yet") whose action opens Add source and takes the focus; "Nothing found" is
+  only for a search or filter without matches.
+
 ### Source Signal Screen
 
 A source whose server fails is not an empty list: the whole catalog is gone.
