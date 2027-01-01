@@ -31,6 +31,11 @@ import {
     ChannelListItemComponent,
     ChannelListSkeletonComponent,
 } from '@iptvnator/ui/components';
+import {
+    LIVE_OVERVIEW_VIEW_MODE_UI,
+    liveOverviewViewModes,
+    restoreLiveOverviewViewMode,
+} from '@iptvnator/portal/shared/util';
 import { SettingsStore } from '@iptvnator/services';
 
 /** Initial render window and per-`loadMore` growth over the cached list. */
@@ -38,16 +43,6 @@ const RENDER_CHUNK = 50;
 const VIEW_MODE_KEY = 'stalker-itv-overview-view';
 const VIEW_MODE = { grid: 'grid', list: 'list' } as const;
 type ViewMode = (typeof VIEW_MODE)[keyof typeof VIEW_MODE];
-
-function restoreViewMode(): ViewMode {
-    try {
-        return localStorage.getItem(VIEW_MODE_KEY) === VIEW_MODE.list
-            ? VIEW_MODE.list
-            : VIEW_MODE.grid;
-    } catch {
-        return VIEW_MODE.grid;
-    }
-}
 
 /**
  * "All channels" grid shown in the Live TV main area before a category is
@@ -103,7 +98,12 @@ export class StalkerItvAllItemsComponent {
     readonly showCategories = output<void>();
     readonly visibleChannelsChanged = output<StalkerItvChannel[]>();
     readonly previewRefreshRequested = output<void>();
-    readonly viewMode = signal<ViewMode>(restoreViewMode());
+    readonly viewMode = signal<ViewMode>(
+        restoreLiveOverviewViewMode(VIEW_MODE_KEY)
+    );
+    /** List first on a phone, where it is the view the overview opens in. */
+    readonly viewModes = liveOverviewViewModes();
+    readonly viewModeUi = LIVE_OVERVIEW_VIEW_MODE_UI;
     readonly restoreButton = viewChild('restoreButton', {
         read: ElementRef<HTMLButtonElement>,
     });

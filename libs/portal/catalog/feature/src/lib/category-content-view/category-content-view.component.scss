@@ -76,11 +76,15 @@
     justify-content: center;
     gap: var(--app-space-1-5);
     flex-shrink: 0;
-    min-height: 32px;
+    // The sort chip is a plain div and the removable ones are Material
+    // buttons, which bring their own 40px height: one height for the row.
+    box-sizing: border-box;
+    height: 32px;
     border-radius: 999px;
     color: var(--app-body-color, var(--mat-sys-on-surface-variant));
     @include mat.button-overrides(
         (
+            text-container-height: 32px,
             text-label-text-color: currentColor,
             text-state-layer-color: currentColor,
         )
