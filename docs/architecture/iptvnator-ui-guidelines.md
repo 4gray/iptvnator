@@ -2400,6 +2400,12 @@ already stacked but the component has not.
   on the phone query that the scroll maths read too) and drops the channel
   number. With `pointer: coarse` the key legend and the `Esc` label are
   hidden, and on a touch phone the zoom slider too.
+  On a touch phone the toolbar is three rows at most: the channel filter and
+  the programme search share the last one (the toolbar's spacer is the line
+  break before them), and the "Only with EPG" switch shows its label, which
+  no tooltip can supply there. A channel name takes up to two lines, and the
+  line with the programme on air, which the grid shows beside it, is dropped
+  except for "Playing".
 - In narrow catalog panes, Refine shares a row with the category title and
   count. Sort and filter chips wrap below when present.
   The chips share one 32px height, whether a chip is a plain label (sort) or
