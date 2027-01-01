@@ -9,8 +9,10 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
+import { SettingsStore } from '@iptvnator/services';
+import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterOutlet, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import {
@@ -49,12 +51,28 @@ class MockWorkspaceShellRailComponent {
 }
 
 @Component({
+    selector: 'app-workspace-shell-tab-bar',
+    template: '',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: true,
+})
+class MockWorkspaceShellTabBarComponent {
+    readonly workspaceLinks = input<unknown[]>([]);
+    readonly primaryContextLinks = input<unknown[]>([]);
+    readonly secondaryContextLinks = input<unknown[]>([]);
+    readonly selectedSection = input<string | null>(null);
+    readonly isSettingsRoute = input(false);
+    readonly addSourceRequested = output<void>();
+}
+
+@Component({
     selector: 'app-workspace-shell-header',
     template: '',
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: true,
 })
 class MockWorkspaceShellHeaderComponent {
+    readonly addSourceInTabBar = input(false);
     readonly backTarget = input<unknown>(null);
     readonly playlistTitle = input('');
     readonly playlistSubtitle = input('');
@@ -70,17 +88,20 @@ class MockWorkspaceShellHeaderComponent {
     readonly isDownloadsView = input(false);
     readonly activeDownloadsCount = input(0);
     readonly isSettingsRoute = input(false);
+    readonly isLibraryRoute = input(false);
     readonly showContextDrawerToggle = input(false);
     readonly isContextDrawerOpen = input(false);
+    readonly isFavoriteFolderDrawer = input(false);
     readonly contextDrawerToggleAriaKey = input('');
     readonly contextDrawerTooltipKey = input('');
+    readonly catalogSync = input<unknown>(null);
+    readonly catalogSyncActionRequested = output<void>();
     readonly headerSidebarToggle = input<unknown>(null);
     readonly parentalLockState = input<'off' | 'locked' | 'unlocked'>('off');
     readonly backRequested = output<void>();
     readonly searchChanged = output<string>();
     readonly searchSubmitted = output<string>();
     readonly commandPaletteRequested = output<void>();
-    readonly shortcutsRequested = output<void>();
     readonly addPlaylistRequested = output<void>();
     readonly headerShortcutRequested = output<void>();
     readonly downloadsRequested = output<void>();
@@ -105,6 +126,8 @@ class MockWorkspaceShellContextSidebarComponent {
     readonly context = input<WorkspacePortalContext | null>(null);
     readonly section = input<string | null>(null);
     readonly hasPlaylists = input(false);
+    readonly panelLabel = input('');
+    readonly frozen = input(false);
 }
 
 @Component({
@@ -144,11 +167,18 @@ class MockPlaylistDropZoneDirective {
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: true,
 })
-class MockWorkspaceShellImportOverlayComponent {}
+class MockWorkspaceShellImportOverlayComponent {
+    readonly contained = input(false);
+}
 
 class MockWorkspaceKeyboardShortcutsService {
     openShortcutsDialog = jest.fn();
 }
+
+const mockSettingsStore = {
+    provide: SettingsStore,
+    useValue: { player: signal(VideoPlayer.VideoJs) },
+};
 
 class MockWorkspaceShellFacade {
     readonly backTarget = signal(null);
@@ -159,6 +189,7 @@ class MockWorkspaceShellFacade {
     readonly currentSection = signal<string | null>(null);
     readonly railProviderClass = signal('rail-context-region');
     readonly isSettingsRoute = signal(false);
+    readonly isLibraryRoute = signal(false);
     readonly playlistTitle = signal('Playlist A');
     readonly playlistSubtitle = signal('Subtitle');
     readonly canOpenPlaylistInfo = signal(true);
@@ -182,6 +213,7 @@ class MockWorkspaceShellFacade {
     readonly parentalLockState = signal<'off' | 'locked' | 'unlocked'>('off');
     toggleParentalLock = jest.fn();
     readonly showContextPanel = signal(true);
+    readonly isContextPanelFrozen = signal(false);
     readonly hasContextPanelContent = signal(true);
     readonly contextDrawerLabelKeys = signal({
         aria: 'WORKSPACE.SHELL.CONTEXT_DRAWER_SETTINGS_TOGGLE',
@@ -192,6 +224,8 @@ class MockWorkspaceShellFacade {
     readonly showExternalPlaybackBar = signal(true);
     readonly externalPlaybackSession = signal({ id: 'session-1' });
     readonly showXtreamImportOverlay = signal(false);
+    readonly catalogSyncView = signal<unknown>(null);
+    runCatalogSyncAction = jest.fn();
     readonly xtreamImportCount = signal(0);
     readonly xtreamItemsToImport = signal(0);
     readonly xtreamActiveImportCount = signal(0);
@@ -233,6 +267,17 @@ class MockWorkspaceShellFacade {
     cancelXtreamImport = jest.fn();
 }
 
+/**
+ * The context sidebar, the import overlay and the external playback dock sit
+ * in `@defer` blocks, so they appear one async turn after their condition.
+ */
+async function deferredBlocksRendered(
+    fixture: ComponentFixture<unknown>
+): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+}
+
 describe('WorkspaceShellComponent', () => {
     it('creates and renders the shell composition with mocked children', async () => {
         const facade = new MockWorkspaceShellFacade();
@@ -241,6 +286,7 @@ describe('WorkspaceShellComponent', () => {
             imports: [WorkspaceShellComponent],
             providers: [
                 provideRouter([]),
+                mockSettingsStore,
                 {
                     provide: TranslateService,
                     useValue: {
@@ -269,6 +315,7 @@ describe('WorkspaceShellComponent', () => {
                         MockWorkspaceShellHeaderComponent,
                         MockWorkspaceShellImportOverlayComponent,
                         MockWorkspaceShellRailComponent,
+                        MockWorkspaceShellTabBarComponent,
                         MockWorkspaceShellServerBannerComponent,
                         TrafficLightsClearanceDirective,
                         LayoutSlideDirective,
@@ -297,6 +344,7 @@ describe('WorkspaceShellComponent', () => {
 
         const fixture = TestBed.createComponent(WorkspaceShellComponent);
         fixture.detectChanges();
+        await deferredBlocksRendered(fixture);
 
         expect(fixture.componentInstance).toBeTruthy();
         expect(
@@ -339,6 +387,7 @@ describe('WorkspaceShellComponent', () => {
             imports: [WorkspaceShellComponent],
             providers: [
                 provideRouter([]),
+                mockSettingsStore,
                 {
                     provide: TranslateService,
                     useValue: {
@@ -367,6 +416,7 @@ describe('WorkspaceShellComponent', () => {
                         MockWorkspaceShellHeaderComponent,
                         MockWorkspaceShellImportOverlayComponent,
                         MockWorkspaceShellRailComponent,
+                        MockWorkspaceShellTabBarComponent,
                         MockWorkspaceShellServerBannerComponent,
                         TrafficLightsClearanceDirective,
                         LayoutSlideDirective,
@@ -395,6 +445,7 @@ describe('WorkspaceShellComponent', () => {
 
         const fixture = TestBed.createComponent(WorkspaceShellComponent);
         fixture.detectChanges();
+        await deferredBlocksRendered(fixture);
 
         expect(
             fixture.nativeElement.querySelector(
@@ -404,15 +455,18 @@ describe('WorkspaceShellComponent', () => {
 
         facade.showXtreamImportOverlay.set(true);
         fixture.detectChanges();
+        await deferredBlocksRendered(fixture);
 
+        // An import or refresh covers only the content pane, so the rail
+        // and header stay usable.
         expect(
             fixture.nativeElement.querySelector(
-                'app-workspace-shell-import-overlay'
+                '.workspace-content-frame app-workspace-shell-import-overlay'
             )
         ).not.toBeNull();
     });
 
-    it('opens keyboard shortcuts when the header requests them', async () => {
+    it('restores the legacy skeleton shimmer behind its kill switch', async () => {
         const facade = new MockWorkspaceShellFacade();
 
         await TestBed.configureTestingModule({
@@ -447,6 +501,7 @@ describe('WorkspaceShellComponent', () => {
                         MockWorkspaceShellHeaderComponent,
                         MockWorkspaceShellImportOverlayComponent,
                         MockWorkspaceShellRailComponent,
+                        MockWorkspaceShellTabBarComponent,
                         MockWorkspaceShellServerBannerComponent,
                         TrafficLightsClearanceDirective,
                         LayoutSlideDirective,
@@ -473,18 +528,14 @@ describe('WorkspaceShellComponent', () => {
             })
             .compileComponents();
 
-        const fixture = TestBed.createComponent(WorkspaceShellComponent);
-        fixture.detectChanges();
-        const shortcutsService = fixture.debugElement.injector.get(
-            WorkspaceKeyboardShortcutsService
-        ) as unknown as MockWorkspaceKeyboardShortcutsService;
-        const header = fixture.debugElement.query(
-            By.directive(MockWorkspaceShellHeaderComponent)
-        ).componentInstance as MockWorkspaceShellHeaderComponent;
-
-        header.shortcutsRequested.emit();
-
-        expect(shortcutsService.openShortcutsDialog).toHaveBeenCalledTimes(1);
+        localStorage.setItem('ui:skeleton-shimmer', 'legacy');
+        try {
+            TestBed.createComponent(WorkspaceShellComponent);
+            expect(document.documentElement.dataset['legacyShimmer']).toBe('');
+        } finally {
+            localStorage.removeItem('ui:skeleton-shimmer');
+            delete document.documentElement.dataset['legacyShimmer'];
+        }
     });
 
     it('opens the routed global search and focuses header search on Ctrl/Cmd+F', async () => {
@@ -495,6 +546,7 @@ describe('WorkspaceShellComponent', () => {
             imports: [WorkspaceShellComponent],
             providers: [
                 provideRouter([]),
+                mockSettingsStore,
                 {
                     provide: TranslateService,
                     useValue: {
@@ -523,6 +575,7 @@ describe('WorkspaceShellComponent', () => {
                         MockWorkspaceShellHeaderComponent,
                         MockWorkspaceShellImportOverlayComponent,
                         MockWorkspaceShellRailComponent,
+                        MockWorkspaceShellTabBarComponent,
                         MockWorkspaceShellServerBannerComponent,
                         TrafficLightsClearanceDirective,
                         LayoutSlideDirective,
@@ -589,14 +642,12 @@ describe('WorkspaceShellComponent', () => {
         jest.useRealTimers();
     });
 
-    it('opens and closes the context drawer via the toggle, backdrop and Escape', async () => {
-        jest.useFakeTimers();
-        const facade = new MockWorkspaceShellFacade();
-
+    async function createDrawerFixture(facade: MockWorkspaceShellFacade) {
         await TestBed.configureTestingModule({
             imports: [WorkspaceShellComponent],
             providers: [
                 provideRouter([]),
+                mockSettingsStore,
                 {
                     provide: TranslateService,
                     useValue: {
@@ -625,6 +676,7 @@ describe('WorkspaceShellComponent', () => {
                         MockWorkspaceShellHeaderComponent,
                         MockWorkspaceShellImportOverlayComponent,
                         MockWorkspaceShellRailComponent,
+                        MockWorkspaceShellTabBarComponent,
                         MockWorkspaceShellServerBannerComponent,
                         TrafficLightsClearanceDirective,
                         LayoutSlideDirective,
@@ -651,7 +703,55 @@ describe('WorkspaceShellComponent', () => {
             })
             .compileComponents();
 
-        const fixture = TestBed.createComponent(WorkspaceShellComponent);
+        return TestBed.createComponent(WorkspaceShellComponent);
+    }
+
+    it('hands off the main landmark and lost focus between handheld settings pages without interrupting search', async () => {
+        const fixture = await createDrawerFixture(
+            new MockWorkspaceShellFacade()
+        );
+        const drawer = fixture.componentInstance.contextDrawer;
+        const index = signal(true);
+        jest.spyOn(drawer, 'handheldSettings').mockReturnValue(true);
+        jest.spyOn(drawer, 'settingsIndexOpen').mockImplementation(index);
+        fixture.detectChanges();
+        const root: HTMLElement = fixture.nativeElement;
+        const menu = root.querySelector<HTMLElement>(
+            '.handheld-settings-menu'
+        )!;
+        const content = root.querySelector('main')!;
+        expect(menu.getAttribute('role')).toBe('main');
+        expect(content.hasAttribute('inert')).toBe(true);
+
+        menu.focus();
+        index.set(false);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(menu.hasAttribute('role')).toBe(false);
+        expect(content.hasAttribute('inert')).toBe(false);
+        expect(document.activeElement).toBe(content);
+
+        index.set(true);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(document.activeElement).toBe(menu);
+        const search = document.createElement('input');
+        root.querySelector('app-workspace-shell-header')!.append(search);
+        search.focus();
+        index.set(false);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(document.activeElement).toBe(search);
+    });
+
+    it('opens and closes the context drawer via the toggle, backdrop and Escape', async () => {
+        jest.useFakeTimers();
+        const facade = new MockWorkspaceShellFacade();
+        const fixture = await createDrawerFixture(facade);
+        fixture.detectChanges();
+        // Fake timers are on, so `whenStable()` would wait for ever: step
+        // the deferred sidebar block in by hand.
+        await jest.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
         const sidebar = () =>
             fixture.nativeElement.querySelector(
@@ -758,6 +858,13 @@ describe('WorkspaceShellComponent', () => {
         );
         jest.runOnlyPendingTimers();
         expect(facade.openGlobalSearch).not.toHaveBeenCalled();
+
+        // A Favorites tab can hide the panel without emitting NavigationEnd.
+        facade.showContextPanel.set(false);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.contextDrawer.isOpen()).toBe(false);
+        expect(header.isContextDrawerOpen()).toBe(false);
+        expect(backdrop()).toBeNull();
 
         jest.runOnlyPendingTimers();
         jest.useRealTimers();

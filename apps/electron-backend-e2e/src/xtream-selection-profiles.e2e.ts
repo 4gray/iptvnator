@@ -21,6 +21,7 @@ import { startSourceSyncServer } from './source-sync-test-server';
 import {
     catalogActions,
     recordCatalogRequests,
+    waitForNativeXtreamSource,
 } from './xtream-selection.e2e-support';
 
 test('catalog request recorder pins its upstream host for absolute-form requests', async () => {
@@ -195,7 +196,7 @@ test('server-connected desktop refreshes cached re-enabled catalogs and exports 
             .locator('#backup')
             .getByRole('button', { name: 'Export', exact: true })
             .click();
-        await expect(page.getByText('Playlist backup exported.')).toBeVisible();
+        await expect(page.getByText('Source backup exported.')).toBeVisible();
         const exported = (
             JSON.parse(readFileSync(output, 'utf8')) as PlaylistBackupManifestV1
         ).playlists.find(
@@ -221,7 +222,7 @@ test('server-connected desktop refreshes cached re-enabled catalogs and exports 
             .getByRole('button', { name: 'Delete everything', exact: true })
             .click();
         await expect(
-            page.getByText('All playlists and playlist data were removed.')
+            page.getByText('All sources and source data were removed.')
         ).toBeVisible();
         expect(
             await page.evaluate((key) => localStorage.getItem(key), serverKey)
@@ -252,16 +253,10 @@ test('standalone Settings bulk deletion clears dormant catalog data without touc
             serverUrl: recorder.url,
             contentTypes: ['live'],
         });
+        const id = await waitForNativeXtreamSource(page, title);
         await expect(
             page.locator('.workspace-loading-overlay')
         ).not.toBeVisible();
-        const id = await page.evaluate(
-            async (title) =>
-                (await window.electron.dbGetAppPlaylists()).find(
-                    (row) => row.title === title
-                )!._id,
-            title
-        );
         const key = `xtream-catalog-restore-${id}`;
         await expect
             .poll(() =>
@@ -301,7 +296,7 @@ test('standalone Settings bulk deletion clears dormant catalog data without touc
             .getByRole('button', { name: 'Delete everything', exact: true })
             .click();
         await expect(
-            page.getByText('All playlists and playlist data were removed.')
+            page.getByText('All sources and source data were removed.')
         ).toBeVisible();
         expect(
             await page.evaluate(() => window.electron.dbGetAppPlaylists())

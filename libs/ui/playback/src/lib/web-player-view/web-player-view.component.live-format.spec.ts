@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ClipboardModule } from '@angular/cdk/clipboard';
 import {
     ComponentFixture,
@@ -19,6 +20,7 @@ import {
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
     type ExternalPlayerSession,
+    type EmbeddedMpvSession,
     STORE_KEY,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
@@ -28,7 +30,9 @@ import { of } from 'rxjs';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
 import {
     StubArtPlayerComponent,
+    StubChannelFramePosterComponent,
     StubEmbeddedMpvPlayerComponent,
+    StubSecondStreamComponent,
     StubFullscreenChannelPanelComponent,
     StubHtmlVideoPlayerComponent,
     StubVjsPlayerComponent,
@@ -36,10 +40,9 @@ import {
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
 
-jest.unstable_mockModule('video.js', () => ({ default: jest.fn() }));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('video.js', () => ({ default: vi.fn() }));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 describe('WebPlayerViewComponent live format integration', () => {
     let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
@@ -47,7 +50,7 @@ describe('WebPlayerViewComponent live format integration', () => {
     let component: WebPlayerViewComponentInstance;
     const storedSettings = { player: VideoPlayer.VideoJs };
     const storage = {
-        get: jest.fn((key: string) =>
+        get: vi.fn((key: string) =>
             of(key === STORE_KEY.Settings ? storedSettings : undefined)
         ),
     };
@@ -55,12 +58,14 @@ describe('WebPlayerViewComponent live format integration', () => {
     let activeExternalSession: ReturnType<
         typeof signal<ExternalPlayerSession | null>
     >;
-    let closeExternalSession: jest.Mock<Promise<void>, [ExternalPlayerSession]>;
+    let closeExternalSession: Mock<
+        (...args: [ExternalPlayerSession]) => Promise<void>
+    >;
     let holdHeaderHandoff: boolean;
     let headerResolvers: Array<(stillCurrent: boolean) => void>;
     let headerRejectors: Array<(reason?: unknown) => void>;
     const streamHeaders = {
-        apply: jest.fn(
+        apply: vi.fn(
             () =>
                 (holdHeaderHandoff
                     ? new Promise<boolean>((resolve, reject) => {
@@ -69,7 +74,7 @@ describe('WebPlayerViewComponent live format integration', () => {
                       })
                     : null) as Promise<boolean> | null
         ),
-        clear: jest.fn(),
+        clear: vi.fn(),
     };
 
     beforeAll(async () => {
@@ -80,7 +85,7 @@ describe('WebPlayerViewComponent live format integration', () => {
     beforeEach(async () => {
         runtime = { supportsManagedExternalPlayers: true };
         activeExternalSession = signal<ExternalPlayerSession | null>(null);
-        closeExternalSession = jest.fn(async (session) => {
+        closeExternalSession = vi.fn(async (session) => {
             activeExternalSession.set({
                 ...session,
                 status: 'closed',
@@ -115,7 +120,7 @@ describe('WebPlayerViewComponent live format integration', () => {
                     useValue: {
                         activeSession: activeExternalSession,
                         visibleSession: activeExternalSession,
-                        dismissActiveSession: jest.fn(),
+                        dismissActiveSession: vi.fn(),
                         closeSession: closeExternalSession,
                     },
                 },
@@ -130,7 +135,9 @@ describe('WebPlayerViewComponent live format integration', () => {
                         MatTooltipModule,
                         PlaybackDiagnosticPanelComponent,
                         StubArtPlayerComponent,
+                        StubChannelFramePosterComponent,
                         StubEmbeddedMpvPlayerComponent,
+                        StubSecondStreamComponent,
                         StubFullscreenChannelPanelComponent,
                         StubHtmlVideoPlayerComponent,
                         StubVjsPlayerComponent,
@@ -170,6 +177,98 @@ describe('WebPlayerViewComponent live format integration', () => {
         expect(component.reloadToken()).toBe(before + 2);
         await render();
         expect(component.vjsOptions()!.reloadToken).toBe(before + 2);
+    });
+
+    it('retries an ended stream once, without treating the replacement as ended', async () => {
+        await render();
+        const player = fixture.debugElement.query(
+            By.directive(StubVjsPlayerComponent)
+        ).componentInstance as StubVjsPlayerComponent;
+        const before = component.reloadToken();
+        expect(component.retryFailedPlayback()).toBe(false);
+        player.playbackEnded.emit();
+        expect(component.visiblePlaybackDiagnostic()).toBeNull();
+        expect(component.retryFailedPlayback()).toBe(true);
+        expect(component.reloadToken()).toBe(before + 1);
+        await render();
+        player.playbackEnded.emit();
+        expect(component.retryFailedPlayback()).toBe(false);
+        expect(component.reloadToken()).toBe(before + 1);
+    });
+
+    it('requires fresh playback confirmation after retrying the same source', async () => {
+        const playback = {
+            streamUrl: 'https://example.test/synthetic-live.m3u8',
+            title: 'Synthetic Live',
+            isLive: true,
+        };
+        fixture.componentRef.setInput('playback', playback);
+        await render();
+        const current = () =>
+            fixture.debugElement.query(By.directive(StubVjsPlayerComponent))
+                .componentInstance as StubVjsPlayerComponent;
+        const report = { currentTime: 1, duration: 0, playing: true };
+        const previous = current();
+        previous.timeUpdate.emit(report);
+        expect(component.hasStartedPlayback()).toBe(true);
+        previous.playbackIssue.emit(networkIssue('videojs'));
+        component.retryPlayback();
+        expect(component.playback()).toBe(playback);
+        expect(component.hasStartedPlayback()).toBe(false);
+        await render();
+        previous.timeUpdate.emit(report);
+        expect(component.hasStartedPlayback()).toBe(false);
+        current().timeUpdate.emit(report);
+        expect(component.hasStartedPlayback()).toBe(true);
+    });
+
+    it('waits for embedded MPV to play again after a reconnect in the same session', async () => {
+        fixture.componentRef.setInput(
+            'playerOverride',
+            VideoPlayer.EmbeddedMpv
+        );
+        await render();
+        const player = fixture.debugElement.query(
+            By.directive(StubEmbeddedMpvPlayerComponent)
+        ).componentInstance as StubEmbeddedMpvPlayerComponent;
+        const session: EmbeddedMpvSession = {
+            id: 'synthetic-native-session',
+            title: 'Synthetic Live',
+            streamUrl: 'https://example.test/synthetic.ts',
+            status: 'playing',
+            positionSeconds: 1,
+            durationSeconds: null,
+            volume: 1,
+            audioTracks: [],
+            selectedAudioTrackId: null,
+            subtitleTracks: [],
+            selectedSubtitleTrackId: null,
+            playbackSpeed: 1,
+            aspectOverride: '',
+            startedAt: '2026-04-04T10:00:00Z',
+            updatedAt: '2026-04-04T10:00:00Z',
+        };
+        const report = { currentTime: 1, duration: 0, playing: true };
+        const started = vi.fn();
+        component.playbackStarted.subscribe(started);
+        player.session.set(session);
+        player.timeUpdate.emit(report);
+        expect(component.hasStartedPlayback()).toBe(true);
+        player.session.set({
+            ...session,
+            reconnect: {
+                attempt: 1,
+                maxAttempts: 3,
+                nextAttemptAt: session.updatedAt,
+            },
+        });
+        expect(component.hasStartedPlayback()).toBe(false);
+        player.session.set({ ...session, status: 'loading' });
+        expect(component.hasStartedPlayback()).toBe(false);
+        player.session.set(session);
+        player.timeUpdate.emit(report);
+        expect(component.hasStartedPlayback()).toBe(true);
+        expect(started).toHaveBeenCalledTimes(2);
     });
 
     it.each([

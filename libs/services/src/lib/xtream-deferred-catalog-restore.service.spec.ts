@@ -247,6 +247,32 @@ describe('dormant catalog restore', () => {
         expect(() => service.prepare('p', archive(), [])).toThrow('unreadable');
     });
 
+    it('removes deferred live history by source and type without dropping a movie with the same ID', () => {
+        const saved = archive();
+        saved.recentlyViewed.push({
+            contentType: 'movie',
+            xtreamId: 10,
+            viewedAt: '2026-01-01',
+        });
+        service.prepare('p', saved, []);
+        service.prepare('q', saved, []);
+        const before = service.getSnapshot('p');
+        service.removeLiveHistory([{ playlistId: 'p', liveXtreamId: 10 }]);
+        const after = service.getSnapshot('p');
+        expect(after.generation).toBe(before.generation);
+        expect(after.state.hiddenCategories).toEqual(
+            before.state.hiddenCategories
+        );
+        expect(after.state.recentlyViewed).toEqual(
+            saved.recentlyViewed.filter(
+                ({ contentType }) => contentType !== 'live'
+            )
+        );
+        expect(service.getSnapshot('q').state.recentlyViewed).toEqual(
+            saved.recentlyViewed
+        );
+    });
+
     it('explicit history clearing and source deletion prevent resurrection while preserving unrelated settings', () => {
         service.prepare('p', archive(), []);
         service.prepare('q', archive(), []);

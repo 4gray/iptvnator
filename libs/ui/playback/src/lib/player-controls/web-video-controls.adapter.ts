@@ -13,20 +13,25 @@ import type {
     PlayerSubtitleStyle,
     PlayerTrack,
 } from './player-controls.model';
+import { WebVideoFitController } from './web-video-fit-controller';
+import { WebVideoPictureController } from './web-video-picture-filter';
+import { type PlayerPictureAdjustments } from '@iptvnator/shared/interfaces';
+import { DEFAULT_PICTURE_ADJUSTMENTS } from '@iptvnator/shared/interfaces/picture-adjustments';
 import { DEFAULT_SUBTITLE_STYLE } from './subtitle-style';
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 import {
     applyTrackSelection,
-    applyVideoCurrentTime,
     applyVideoSpeed,
     applyVideoVolume,
-    hasSeekableRange,
+    canSeekVideo,
     isVideoStalled,
     mapVideoStatus,
     normalizeVideoDuration,
     readVideoDuration,
     readVideoIsLive,
+    readVideoPosition,
     readVideoVolume,
+    seekVideoTo,
     toggleVideoPlay,
     type WebVideoMetadataOptions,
     WEB_VIDEO_EVENTS,
@@ -45,6 +50,7 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
     getAudioTracks?: () => PlayerTrack[];
     setAudioTrack?: (id: number) => void | Promise<void>;
     getSubtitleTracks?: () => PlayerTrack[];
+    discoverSubtitleTracks?: () => void;
     setSubtitleTrack?: (id: number) => void | Promise<void>;
     /** Opens the engine's subtitle file picker; loads + selects the pick. */
     addExternalSubtitleFile?: () => void;
@@ -65,6 +71,13 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
     getEngineStats?: () => WebVideoEngineStats | null;
 }
 
+/** The app-wide picture store, as far as the adapter needs it. */
+export interface WebVideoPictureSource {
+    values: Signal<PlayerPictureAdjustments>;
+    set(values: Partial<PlayerPictureAdjustments>): void;
+    commit(values: Partial<PlayerPictureAdjustments>): void;
+}
+
 interface WebVideoControlsContext {
     seriesNavigation: Signal<SeriesPlaybackNavigation | null>;
 }
@@ -75,6 +88,9 @@ interface WebVideoControlsContext {
  */
 @Injectable()
 export class WebVideoControlsAdapter implements PlayerController {
+    readonly videoFit = new WebVideoFitController();
+    private readonly picture = new WebVideoPictureController();
+    private readonly pictureSource = signal<WebVideoPictureSource | null>(null);
     private video: HTMLVideoElement | null = null;
     private opts: WebVideoControlsOptions = {};
     private detachFn: (() => void) | null = null;
@@ -143,11 +159,13 @@ export class WebVideoControlsAdapter implements PlayerController {
             subtitleStyle: typeof this.opts.setSubtitleStyle === 'function',
             qualityLevels: hasQualityLevels,
             aspectRatio: false,
+            videoFit: true,
             recording: false,
             pictureInPicture: pictureInPicture.supported,
             seriesNavigation: !isLive && this.seriesNavigation() !== null,
             // The element always knows its own size and frame counters.
             streamStats: true,
+            pictureAdjust: this.pictureSource() !== null,
         };
     });
 
@@ -175,10 +193,10 @@ export class WebVideoControlsAdapter implements PlayerController {
             status: mapVideoStatus(video),
             statusMessage: '',
             stalled: isVideoStalled(video),
-            positionSeconds: Math.max(0, video?.currentTime ?? 0),
+            positionSeconds: readVideoPosition(video, this.opts),
             durationSeconds: duration,
             isLive,
-            canSeek: !isLive && (duration ?? 0) > 0 && hasSeekableRange(video),
+            canSeek: canSeekVideo(video, this.opts, isLive, duration),
             volume: readVideoVolume(video),
             audioTracks,
             subtitleTracks,
@@ -190,6 +208,7 @@ export class WebVideoControlsAdapter implements PlayerController {
             qualityAutoEnabled: this.opts.isAutoQualityEnabled?.() ?? true,
             playbackSpeed: video?.playbackRate ?? 1,
             speedPresets: DEFAULT_SPEED_PRESETS,
+            videoFit: this.videoFit.mode(),
             aspectRatio: 'no',
             aspectPresets: DEFAULT_ASPECT_PRESETS,
             recording: { active: false, elapsedSeconds: 0, message: null },
@@ -198,20 +217,20 @@ export class WebVideoControlsAdapter implements PlayerController {
             canPreviousEpisode:
                 seriesNavCapable && seriesNav?.canPrevious === true,
             canNextEpisode: seriesNavCapable && seriesNav?.canNext === true,
+            picture:
+                this.pictureSource()?.values() ?? DEFAULT_PICTURE_ADJUSTMENTS,
         };
     });
 
     readonly commands: PlayerControlsCommands = {
         togglePlay: () => toggleVideoPlay(this.video),
-        seekTo: (seconds) =>
-            applyVideoCurrentTime(this.video, seconds, () =>
-                readVideoDuration(this.video, this.opts)
-            ),
+        seekTo: (seconds) => seekVideoTo(this.video, this.opts, seconds),
         seekBy: (delta) =>
-            applyVideoCurrentTime(
+            seekVideoTo(
                 this.video,
-                (this.video?.currentTime ?? 0) + delta,
-                () => readVideoDuration(this.video, this.opts)
+                this.opts,
+                (this.video ? readVideoPosition(this.video, this.opts) : 0) +
+                    delta
             ),
         setVolume: (value) => applyVideoVolume(this.video, value),
         setAudioTrack: (id) =>
@@ -222,6 +241,7 @@ export class WebVideoControlsAdapter implements PlayerController {
             applyTrackSelection(this.opts.setSubtitleTrack, id, () =>
                 this.refresh()
             ),
+        discoverSubtitleTracks: () => this.opts.discoverSubtitleTracks?.(),
         addExternalSubtitleFile: () => {
             try {
                 // The picker refreshes through its own callback once the
@@ -244,9 +264,16 @@ export class WebVideoControlsAdapter implements PlayerController {
                 this.refresh()
             ),
         setPlaybackSpeed: (speed) => applyVideoSpeed(this.video, speed),
+        setVideoFit: (mode) => this.videoFit.select(mode),
         setAspectRatio: () => undefined,
         toggleRecording: () => undefined,
         togglePictureInPicture: () => this.pictureInPicture.toggle(),
+        jumpToLiveEdge: () => undefined,
+        setPictureAdjustments: (values, commit) => {
+            const source = this.pictureSource();
+            if (commit) source?.commit(values);
+            else source?.set(values);
+        },
     };
 
     /** Binds to a `<video>` element and starts maintaining the state signal. */
@@ -254,6 +281,11 @@ export class WebVideoControlsAdapter implements PlayerController {
         this.detach();
         const generation = this.bindingGeneration;
         this.video = video;
+        this.videoFit.attach(video);
+        this.picture.attach(
+            video,
+            this.pictureSource()?.values() ?? DEFAULT_PICTURE_ADJUSTMENTS
+        );
         this.opts = opts;
         this.streamStats.reset();
 
@@ -286,6 +318,8 @@ export class WebVideoControlsAdapter implements PlayerController {
     /** Removes listeners and clears the bound element. Idempotent. */
     detach(): void {
         const previousVideo = this.video;
+        this.videoFit.detach();
+        this.picture.detach();
         this.bindingGeneration += 1;
         this.detachFn?.();
         this.detachFn = null;
@@ -294,6 +328,20 @@ export class WebVideoControlsAdapter implements PlayerController {
         this.streamStats.reset();
         this.pictureInPicture.release(previousVideo);
         this.refresh();
+    }
+
+    /**
+     * Connects the app-wide picture store. Hosts call it from an injection
+     * context through `injectWebVideoControls`; without it the adapter
+     * advertises no picture adjustments.
+     */
+    setPictureSource(source: WebVideoPictureSource | null): void {
+        this.pictureSource.set(source);
+    }
+
+    /** Applies picture values to the bound element (store effect). */
+    applyPicture(values: PlayerPictureAdjustments): void {
+        this.picture.apply(values);
     }
 
     /** Pushes reactive context (series navigation) used for capability gating. */

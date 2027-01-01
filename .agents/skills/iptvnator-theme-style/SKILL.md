@@ -8,15 +8,17 @@ description: Use when changing IPTVnator SCSS tokens, shared layout mixins, port
 ## Canonical Sources
 
 - Theme contexts: `apps/web/src/m3-theme.scss`; app palettes and warm Material
-  colors: `apps/web/src/_theme-palettes.scss`, `apps/web/src/_warm-theme.scss`
+  colors: `apps/web/src/_theme-palettes.scss`, `apps/web/src/_warm-theme.scss`,
+  `apps/web/src/_editor-themes.scss`
 - Shared forwarding inventory: `libs/ui/styles/_index.scss`
 - Shared partials: `libs/ui/styles/_portal-layout.scss`,
   `libs/ui/styles/_content-grid.scss`, `libs/ui/styles/_portal-sidebar.scss`,
   `libs/ui/styles/_panel-header.scss`, `libs/ui/styles/_detail-view.scss`, and
   `libs/ui/styles/_detail-view-actions.scss`
+- Scales: `libs/ui/styles/_scales.scss`, `_breakpoints.scss`
 - UI policy and migration debt: `docs/architecture/iptvnator-ui-guidelines.md`
 
-The index is a barrel; consumers `@use` partials by relative path.
+Use relative `@use` paths. Include shared SCSS in Nx hash inputs.
 
 ## Token Boundary
 
@@ -32,8 +34,7 @@ The index is a barrel; consumers `@use` partials by relative path.
   do nothing and `pnpm run styles:material-tokens:validate` rejects them.
 - Destructive buttons use `.app-destructive-button` (the `warn` color input is
   a no-op with M3); provider icons come from `SOURCE_TYPE_ICONS`.
-- Local semantic status colors are acceptable. Existing hard-coded layout,
-  selection, and EPG surface colors are migration debt, not precedent.
+- Use `--app-status-*` colors and shared spacing, radius and type scales.
 
 ## Shared Layout Rules
 

@@ -6,8 +6,17 @@ import {
 } from '@iptvnator/shared/interfaces';
 import type { PlaylistsService } from '@iptvnator/services';
 import { acquireCrossContextEditReservation } from './stalker-edit-cross-context-reservation';
-import { stalkerSessionFingerprint } from './stalker-session-store';
-import type { StalkerTokenCache } from './stalker-token-cache';
+import {
+    stalkerConfigurationFingerprint,
+    stalkerSessionFingerprint,
+} from './stalker-session-store';
+import { StalkerPortalAuthReservations } from './stalker-portal-authentication-reservations';
+import { StalkerStalePlaylistError } from './stalker-stale-playlist.error';
+import {
+    runtimeSessionFingerprint,
+    stalkerPortalKey,
+    type StalkerTokenCache,
+} from './stalker-token-cache';
 import type { StalkerWatchdogController } from './stalker-watchdog.controller';
 
 /** Opaque ownership proof for one discovery-to-persistence Edit attempt. */
@@ -21,6 +30,7 @@ interface PendingEdit {
     readonly configurationFingerprint: string;
     readonly sourceConfigurationFingerprint: string;
     readonly releaseCrossContextReservation: () => void;
+    readonly releasePortalAuthentication: () => void;
 }
 
 /** Serializes authoritative Edit results against pre-edit authentication. */
@@ -28,12 +38,18 @@ export class StalkerEditedSessionCoordinator {
     private readonly authoritativeConfigurations = new Map<string, string>();
     private readonly pendingEdits = new Map<string, PendingEdit>();
     private readonly replacements = new Map<string, Promise<Playlist>>();
+    private readonly portalAuthEdits = new StalkerPortalAuthReservations();
 
     constructor(
         private readonly tokens: StalkerTokenCache,
         private readonly watchdog: StalkerWatchdogController,
         private readonly resolvePlaylistsService: () => PlaylistsService
     ) {}
+
+    /** Returns the Edit authentication reservation covering this portal. */
+    waitIfPortalEditPending(playlist: Playlist): Promise<void> | undefined {
+        return this.portalAuthEdits.waitIfPending(playlist);
+    }
 
     markAuthoritative(playlist: Playlist): string {
         const sessionFingerprint = stalkerSessionFingerprint(playlist);
@@ -78,7 +94,7 @@ export class StalkerEditedSessionCoordinator {
         // text-only URL edit whose normalized session fingerprint is equal.
         this.assertNoPendingEdit(playlistId);
         if (stalkerSessionFingerprint(playlist) !== sessionFingerprint) {
-            throw new Error('Stale Stalker playlist configuration');
+            throw new StalkerStalePlaylistError();
         }
         const authoritative = this.authoritativeConfigurations.get(playlistId);
         if (
@@ -86,7 +102,7 @@ export class StalkerEditedSessionCoordinator {
             authoritative !==
                 stalkerConfigurationFingerprint(playlist, sessionFingerprint)
         ) {
-            throw new Error('Stale Stalker playlist configuration');
+            throw new StalkerStalePlaylistError();
         }
     }
 
@@ -104,6 +120,10 @@ export class StalkerEditedSessionCoordinator {
         }
         const configurationFingerprint =
             stalkerConfigurationFingerprint(playlist);
+        const releasePortalAuthentication = this.portalAuthEdits.reserve(
+            playlist,
+            sourcePlaylist
+        );
         const fence = { playlistId, owner: Symbol('stalker-edit') };
         this.pendingEdits.set(playlistId, {
             owner: fence.owner,
@@ -111,6 +131,7 @@ export class StalkerEditedSessionCoordinator {
             sourceConfigurationFingerprint:
                 stalkerConfigurationFingerprint(sourcePlaylist),
             releaseCrossContextReservation: () => undefined,
+            releasePortalAuthentication,
         });
 
         try {
@@ -135,14 +156,19 @@ export class StalkerEditedSessionCoordinator {
                 sourceConfigurationFingerprint:
                     stalkerConfigurationFingerprint(sourcePlaylist),
                 releaseCrossContextReservation,
+                releasePortalAuthentication,
             });
             await this.assertPersistedSourceCurrent(sourcePlaylist);
             this.assertFenceCurrent(fence, configurationFingerprint);
             await this.replacements.get(playlistId)?.catch(() => undefined);
             this.assertFenceCurrent(fence, configurationFingerprint);
-            await this.tokens
-                .getPending(playlistId)
-                ?.promise.catch(() => undefined);
+            await Promise.all(
+                [sourcePlaylist, playlist].map((configuration) =>
+                    this.tokens
+                        .getPending(stalkerPortalKey(configuration))
+                        ?.promise.catch(() => undefined)
+                )
+            );
             this.assertFenceCurrent(fence, configurationFingerprint);
             return fence;
         } catch (error) {
@@ -155,6 +181,7 @@ export class StalkerEditedSessionCoordinator {
         const pending = this.pendingEdits.get(fence.playlistId);
         if (pending?.owner === fence.owner) {
             this.pendingEdits.delete(fence.playlistId);
+            pending.releasePortalAuthentication();
             pending.releaseCrossContextReservation();
         }
     }
@@ -182,11 +209,8 @@ export class StalkerEditedSessionCoordinator {
         // Keep the same owner while discovery replaces its input-shaped
         // fingerprint with the resolved endpoint/mode fingerprint.
         this.pendingEdits.set(playlistId, {
-            owner,
+            ...pending,
             configurationFingerprint,
-            sourceConfigurationFingerprint,
-            releaseCrossContextReservation:
-                pending.releaseCrossContextReservation,
         });
         const previous = this.replacements.get(playlistId) ?? Promise.resolve();
         const replacement = previous
@@ -210,6 +234,7 @@ export class StalkerEditedSessionCoordinator {
                 const currentPending = this.pendingEdits.get(playlistId);
                 if (currentPending?.owner === owner) {
                     this.pendingEdits.delete(playlistId);
+                    currentPending.releasePortalAuthentication();
                     currentPending.releaseCrossContextReservation();
                 }
             })
@@ -230,9 +255,8 @@ export class StalkerEditedSessionCoordinator {
             { playlistId, owner },
             configurationFingerprint
         );
-        await this.tokens
-            .getPending(playlistId)
-            ?.promise.catch(() => undefined);
+        const portalKey = stalkerPortalKey(playlist);
+        await this.tokens.getPending(portalKey)?.promise.catch(() => undefined);
         this.assertFenceCurrent(
             { playlistId, owner },
             configurationFingerprint
@@ -290,20 +314,24 @@ export class StalkerEditedSessionCoordinator {
             playlistId,
             configurationFingerprint
         );
+        const runtimeFingerprint = runtimeSessionFingerprint(playlist);
         if (!sessionPatch) {
-            this.tokens.clear(playlistId);
+            this.tokens.clear(portalKey, runtimeFingerprint);
+            this.tokens.forgetPlaylist(playlistId);
             return persistedPlaylist;
         }
 
-        this.tokens.set(
-            playlistId,
-            sessionPatch.stalkerToken,
-            sessionFingerprint
-        );
-        this.watchdog.applyProfileTiming(playlistId, {
+        this.tokens.bind(playlistId, portalKey, runtimeFingerprint);
+        const timing = {
             watchdogTimeoutSeconds: playlist.stalkerWatchdogTimeout,
             timeslotSeconds: playlist.stalkerTimeslot,
-        });
+        };
+        this.tokens.set(
+            portalKey,
+            { token: sessionPatch.stalkerToken, timing },
+            runtimeFingerprint
+        );
+        this.watchdog.applyProfileTiming(playlistId, timing);
         return persistedPlaylist;
     }
 
@@ -323,7 +351,7 @@ export class StalkerEditedSessionCoordinator {
 
     private assertNoPendingEdit(playlistId: string): void {
         if (this.pendingEdits.has(playlistId)) {
-            throw new Error('Stale Stalker playlist configuration');
+            throw new StalkerStalePlaylistError();
         }
     }
 
@@ -400,15 +428,4 @@ function mergeResolvedStalkerConnection(
         stalkerTimeslot: sessionPatch?.stalkerTimeslot,
         stalkerAccountInfo: sessionPatch?.stalkerAccountInfo,
     };
-}
-
-/** In-run Edit authority also owns the observed full/simple routing mode. */
-function stalkerConfigurationFingerprint(
-    playlist: Playlist,
-    sessionFingerprint = stalkerSessionFingerprint(playlist)
-): string {
-    return JSON.stringify([
-        sessionFingerprint,
-        isFullStalkerPortalPlaylist(playlist),
-    ]);
 }

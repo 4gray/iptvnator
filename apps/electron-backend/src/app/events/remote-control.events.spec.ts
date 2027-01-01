@@ -8,6 +8,7 @@ import {
     mockHttpHandlers,
     mockIpcHandle,
     mockIpcHandlers,
+    mockIpcListeners,
     mockIpcOn,
     mockRegisterRemoteControlHandler,
     mockSecondRendererSend,
@@ -42,6 +43,20 @@ jest.mock('../services/store.service', () => ({
     },
 }));
 
+jest.mock('../services/window-couch-home', () => ({
+    setCouchHomeKeyActive: jest.fn(),
+}));
+
+jest.mock('../services/window-couch-voice', () => ({
+    setCouchVoiceButtonActive: jest.fn(),
+    startCouchDictation: jest.fn(),
+}));
+
+import { setCouchHomeKeyActive } from '../services/window-couch-home';
+import {
+    setCouchVoiceButtonActive,
+    startCouchDictation,
+} from '../services/window-couch-voice';
 import { RemoteControlEvents } from './remote-control.events';
 
 const bootstrapRemoteControl = (settings?: RemoteControlSettings) =>
@@ -95,11 +110,109 @@ describe('RemoteControlEvents bootstrap and dispatch', () => {
         expect(mockStartHttpServer).not.toHaveBeenCalled();
     });
 
+    describe('couch mode tuning', () => {
+        const send = jest.fn();
+        const tune = (request: unknown) =>
+            getIpcHandler('COUCH:TUNE')({ sender: { send } }, request);
+        const playing = (channelNumber?: number) =>
+            mockIpcListeners.get('REMOTE_CONTROL_STATUS_UPDATE')?.(
+                {},
+                { portal: 'xtream', isLiveView: true, channelNumber }
+            );
+        const selected = (number: number) => [
+            'REMOTE_CONTROL_COMMAND',
+            { type: 'channel-select-number', number },
+        ];
+
+        beforeEach(() => {
+            send.mockReset();
+            bootstrapRemoteControl();
+        });
+
+        it('selects a typed number in the window that asked', () => {
+            tune({ number: 7 });
+
+            expect(send.mock.calls).toEqual([selected(7)]);
+            expect(mockFirstRendererSend).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            [1, 'down'],
+            [-1, 'up'],
+        ])('steps %i channel to %s', (step, direction) => {
+            playing(4);
+
+            tune({ step });
+
+            expect(send.mock.calls).toEqual([
+                ['CHANNEL_CHANGE', { direction }],
+            ]);
+        });
+
+        it.each([
+            [3, 'down'],
+            [-9, 'up'],
+        ])('sends %i presses as one change to %s', (step, direction) => {
+            playing(4);
+
+            tune({ step });
+
+            expect(send.mock.calls).toEqual([
+                ['CHANNEL_CHANGE', { direction, steps: Math.abs(step) }],
+            ]);
+        });
+
+        it.each([
+            undefined,
+            {},
+            { number: 0 },
+            { number: 1.5 },
+            { step: 0 },
+            { step: '2' },
+        ])('ignores %p', (request) => {
+            tune(request);
+
+            expect(send).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('couch mode remote keys', () => {
+        const sender = {};
+
+        beforeEach(() => bootstrapRemoteControl());
+
+        it.each([
+            [true, true],
+            [false, false],
+            ['yes', false],
+        ])('reads them for the window asking: %p', (active, expected) => {
+            getIpcHandler('COUCH:SET_ACTIVE')({ sender }, active);
+
+            expect(setCouchHomeKeyActive).toHaveBeenLastCalledWith(
+                sender,
+                expected
+            );
+            expect(setCouchVoiceButtonActive).toHaveBeenLastCalledWith(
+                sender,
+                expected
+            );
+        });
+
+        it('starts dictation for the window asking', () => {
+            getIpcHandler('COUCH:START_DICTATION')({ sender });
+
+            expect(startCouchDictation).toHaveBeenLastCalledWith(sender);
+        });
+    });
+
     it('registers and dispatches both main-app channel IPC handlers', () => {
         bootstrapRemoteControl();
 
-        expect(mockIpcHandle).toHaveBeenCalledTimes(2);
+        expect(mockIpcHandle).toHaveBeenCalledTimes(5);
         expect([...mockIpcHandlers.keys()].sort()).toEqual([
+            'COUCH:SET_ACTIVE',
+            'COUCH:START_DICTATION',
+            'COUCH:TUNE',
             'REMOTE_CONTROL_CHANNEL_DOWN',
             'REMOTE_CONTROL_CHANNEL_UP',
         ]);

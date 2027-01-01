@@ -4,7 +4,7 @@
             <button
                 type="button"
                 class="similar-card"
-                [title]="item.tooltip ?? item.title"
+                [title]="item.title"
                 (click)="selected.emit(item)"
             >
                 @if (posterFor(item); as poster) {
@@ -25,6 +25,15 @@
                 <span class="similar-card__title">{{ item.title }}</span>
                 @if (item.year) {
                     <span class="similar-card__year">{{ item.year }}</span>
+                }
+                @if (showsSources()) {
+                    <span
+                        class="similar-card__source"
+                        [title]="item.source ?? ''"
+                        >{{
+                            item.source ?? ('PORTALS.THIS_PLAYLIST' | translate)
+                        }}</span
+                    >
                 }
             </button>
         }

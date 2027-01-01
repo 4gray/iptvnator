@@ -83,7 +83,10 @@ body.resizing-active {
         top: 0;
         bottom: 0;
         width: 1px;
-        transition: all 0.2s ease;
+        transition:
+            width 0.2s ease,
+            background 0.2s ease,
+            box-shadow 0.2s ease;
     }
 
     &:hover &__line {
@@ -113,7 +116,9 @@ body.resizing-active {
             height: 4px;
             border-radius: 50%;
             background: rgba(255, 255, 255, 0.4);
-            transition: all 0.15s ease;
+            transition:
+                background 0.15s ease,
+                transform 0.15s ease;
         }
     }
 

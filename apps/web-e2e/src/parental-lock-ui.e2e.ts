@@ -2,11 +2,13 @@ import type { Locator, Page } from '@playwright/test';
 import { join } from 'path';
 import { expect, test } from './pwa-mock.fixture';
 import { pressTab, surfaceContrast } from './e2e-helpers';
+import { applyUiTheme } from './ui-consistency.fixture';
 import {
     addStalkerPortal,
     addXtreamPortal,
     interceptPwaProviderRequests,
 } from './sources-pwa.helpers';
+import { openAddSourceForm } from './add-source-form';
 
 /**
  * Parental lock UI on app tokens (PWA).
@@ -22,8 +24,8 @@ import {
  *   2. The rail rows' dashed border and the lock list's border are painted.
  *   3. The PIN error is a red with >= 4.5:1 contrast on the dialog.
  *   4. The lock dialogs fit a 375px viewport without sideways overflow.
- *   5. In the PWA the Xtream dialog shows lock controls only — hide/show is
- *      Electron-only — and its clear-search button has a name.
+ *   5. In the PWA the Xtream editor exposes independent lock and visibility
+ *      controls, and its clear-search button has a name.
  *
  * Tag: @parental — run only this spec with:
  *   pnpm nx run web-e2e:e2e-ci--src/parental-lock-ui.e2e.ts
@@ -35,10 +37,7 @@ const PHONE = { width: 375, height: 812 };
 const THEMES = ['light', 'dark'] as const;
 
 async function setTheme(page: Page, theme: (typeof THEMES)[number]) {
-    await page.evaluate(
-        (dark) => document.body.classList.toggle('dark-theme', dark),
-        theme === 'dark'
-    );
+    await applyUiTheme(page, theme === 'dark');
 }
 
 async function enableParentalLock(page: Page): Promise<void> {
@@ -158,8 +157,8 @@ async function tabTo(
  * The ring sits inside the row (offset -2px), so it must stand out from the
  * row's own fill and from the surface around the row.
  */
-async function expectFocusRing(row: Locator): Promise<void> {
-    await expect(row).toBeFocused();
+async function expectFocusRing(row: Locator, focused = row): Promise<void> {
+    await expect(focused).toBeFocused();
     await expect(row).toHaveCSS('outline-style', 'solid');
     await expect(row).toHaveCSS('outline-width', '2px');
     const inside = await contrastBehind(row, 'outlineColor', true);
@@ -249,12 +248,14 @@ test.describe('Parental lock UI', () => {
         const toggles = dialog.locator('[data-test-id^="category-lock-"]');
         await expect(toggles.first()).toBeVisible();
 
-        // PWA: locks only, no hide/show selection controls.
         await expect(
             dialog.locator('[data-test-id="category-locked-count"]')
         ).toBeVisible();
-        await expect(dialog.locator('.bulk-actions')).toHaveCount(0);
-        await expect(dialog.locator('mat-checkbox')).toHaveCount(0);
+        await expect(
+            dialog.getByRole('button', { name: 'Deselect all', exact: true })
+        ).toBeEnabled();
+        const visibility = dialog.getByRole('checkbox').first();
+        await expect(visibility).toBeChecked();
 
         await dialog.locator('.search-inline input').fill('a');
         await dialog.getByRole('button', { name: 'Clear search' }).click();
@@ -263,6 +264,7 @@ test.describe('Parental lock UI', () => {
         // Locked reads as a state, not only as another glyph.
         await toggles.first().click();
         await expect(toggles.first()).toHaveAttribute('aria-pressed', 'true');
+        await expect(visibility).toBeChecked();
         expect(await toggleLook(toggles.first())).not.toBe(
             await toggleLook(toggles.nth(1))
         );
@@ -333,24 +335,26 @@ test.describe('Parental lock UI', () => {
             'app-stalker-category-lock-dialog'
         );
         await expect(dialog.locator('.bulk-actions button').last()).toHaveCSS(
-            'border-top-left-radius', '8px'
+            'border-top-left-radius',
+            '8px'
         );
         const rows = dialog.locator('.category-item');
         await expect(rows.first()).toBeVisible();
 
         const search = dialog.locator('.search-inline input');
-        await tabTo(page, browserName, search, rows.first());
+        const checkbox = rows.first().getByRole('checkbox');
+        await tabTo(page, browserName, search, checkbox);
         for (const theme of THEMES) {
             await setTheme(page, theme);
-            await expectFocusRing(rows.first());
+            await expectFocusRing(rows.first(), checkbox);
             await expectPaintedBorder(
                 dialog.locator('.categories-list'),
                 'solid'
             );
         }
-        // The next row takes the ring over when Tab moves on.
+        // Tab moves from the visibility checkbox to the independent lock toggle.
         await pressTab(page, browserName);
-        await expectFocusRing(rows.nth(1));
+        await expectFocusRing(rows.first().getByRole('button'));
 
         await search.fill('a');
         await dialog.getByRole('button', { name: 'Clear search' }).click();
@@ -366,32 +370,32 @@ test.describe('Parental lock UI', () => {
             /^https?:\/\/(?:channel\.icons\.url|example\.channels|xml-url)\//,
             (route) => route.abort()
         );
-        await page.getByRole('button', { name: 'Add playlist' }).click();
+        await page.locator('[data-test-id="header-add-source"]').click();
         const addDialog = page.locator('mat-dialog-container');
-        await addDialog.getByRole('radio', { name: /M3U file/i }).click();
+        await openAddSourceForm(addDialog, 'file');
         await page.setInputFiles('input[type="file"]', M3U_FIXTURE);
         await Promise.all([
             page.waitForURL(/\/workspace\/playlists\/.+\/all$/),
             addDialog
-                .getByRole('button', { name: 'Add playlist', exact: true })
+                .getByRole('button', { name: 'Add source', exact: true })
                 .click(),
         ]);
         const groupsUrl = page.url().replace(/\/all$/, '/groups');
         await enableParentalLock(page);
         await page.goto(groupsUrl);
 
-        const manage = page.locator('.groups-nav-action--manage');
+        const manage = page.locator('[data-test-id="m3u-manage-groups"]');
         await expect(manage).toBeVisible({ timeout: 15_000 });
         await manage.click();
         await enterPin(page);
 
         const dialog = await openedDialog(page, 'app-group-management-dialog');
-        const toggle = dialog.locator('[data-test-id="group-lock-News"]');
+        const toggle = dialog.locator('[data-test-id="category-lock-News"]');
         await toggle.click();
         await expect(toggle).toHaveAttribute('aria-pressed', 'true');
         expect(await toggleLook(toggle)).not.toBe(
             await toggleLook(
-                dialog.locator('[data-test-id="group-lock-Sport"]')
+                dialog.locator('[data-test-id="category-lock-Sport"]')
             )
         );
         await dialog.getByRole('button', { name: 'Save' }).click();

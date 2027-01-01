@@ -4,12 +4,12 @@
         "allowJs": true,
         "emitDecoratorMetadata": false,
         "outDir": "../../../dist/out-tsc",
-        "module": "commonjs",
-        "moduleResolution": "node10",
-        "types": ["jest", "node"]
+        "module": "preserve",
+        "moduleResolution": "bundler",
+        "types": ["vitest/globals", "node"]
     },
+    "files": ["../../../global.d.ts"],
     "include": [
-        "jest.config.ts",
         "src/**/*.test.ts",
         "src/**/*.spec.ts",
         "src/**/*.d.ts"

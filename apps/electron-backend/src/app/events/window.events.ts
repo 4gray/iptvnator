@@ -7,14 +7,10 @@
 
 import { BrowserWindow, ipcMain } from 'electron';
 import {
-    WINDOW_CLOSE,
-    WINDOW_GET_STATE,
     WINDOW_GET_ZOOM_LEVEL,
-    WINDOW_MINIMIZE,
     WINDOW_ZOOM_LEVEL_APPLIED,
-    WINDOW_TOGGLE_FULLSCREEN,
-    WINDOW_TOGGLE_MAXIMIZE,
 } from '@iptvnator/shared/interfaces';
+import { handleBridgeInvoke } from './bridge-invoke-handler';
 import { toggleFullScreen } from '../services/native-fullscreen-transitions';
 import {
     markZoomLevelApplied,
@@ -46,11 +42,11 @@ export default class WindowEvents {
     }
 }
 
-ipcMain.handle(WINDOW_MINIMIZE, (event) => {
+handleBridgeInvoke(ipcMain, 'minimizeWindow', (event) => {
     getSenderWindow(event)?.minimize();
 });
 
-ipcMain.handle(WINDOW_TOGGLE_MAXIMIZE, (event): WindowState => {
+handleBridgeInvoke(ipcMain, 'toggleMaximizeWindow', (event): WindowState => {
     const win = getSenderWindow(event);
 
     if (!win) {
@@ -82,7 +78,7 @@ ipcMain.handle(WINDOW_TOGGLE_MAXIMIZE, (event): WindowState => {
 // flight, so two quick presses stay an enter-then-exit. Like the maximize
 // toggle it reports the requested state and leaves WINDOW:STATE_CHANGED
 // authoritative.
-ipcMain.handle(WINDOW_TOGGLE_FULLSCREEN, (event): WindowState => {
+handleBridgeInvoke(ipcMain, 'toggleFullScreenWindow', (event): WindowState => {
     const win = getSenderWindow(event);
 
     if (!win) {
@@ -97,11 +93,11 @@ ipcMain.handle(WINDOW_TOGGLE_FULLSCREEN, (event): WindowState => {
 
 // win.close() (instead of app.quit()) so the window's 'close' handler still
 // persists the window bounds before shutdown.
-ipcMain.handle(WINDOW_CLOSE, (event) => {
+handleBridgeInvoke(ipcMain, 'closeWindow', (event) => {
     getSenderWindow(event)?.close();
 });
 
-ipcMain.handle(WINDOW_GET_STATE, (event): WindowState => {
+handleBridgeInvoke(ipcMain, 'getWindowState', (event): WindowState => {
     return getWindowState(getSenderWindow(event));
 });
 

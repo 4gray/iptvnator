@@ -6,6 +6,8 @@ import {
     type APIRequestContext,
 } from '@playwright/test';
 import {
+    backFromPlayback,
+    fillTvField,
     chooseTv,
     addSource,
     backend,
@@ -43,10 +45,11 @@ async function connect(page: Page) {
         .getByRole('tab', { name: 'Library & sync', exact: false })
         .click();
     const pane = page.getByRole('region', { name: 'Server library' });
-    await pane.getByLabel('Library server URL').fill(server);
-    await pane
-        .getByLabel('Library access token (if required)')
-        .fill('tv-library-test');
+    await fillTvField(pane.getByLabel('Library server URL'), server);
+    await fillTvField(
+        pane.getByLabel('Library access token (if required)'),
+        'tv-library-test'
+    );
     await pane
         .getByRole('button', { name: 'Connect library', exact: true })
         .click();
@@ -86,7 +89,7 @@ test('source replacement leaves stale details and keeps new playback under the r
             password: 'pass1',
         });
     await start(page);
-    await page.getByLabel('IPTVnator backend URL').fill(backend);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
     await page.getByRole('button', { name: 'Check and connect' }).click();
     await connect(page);
     await nav(page, 'Sources');
@@ -123,7 +126,7 @@ test('source replacement leaves stale details and keeps new playback under the r
     await expect
         .poll(async () => (await snapshot(page)).history[0]?.item.sourceId)
         .toBe(replacement);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('[data-focus="detail-play"]')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(
@@ -147,7 +150,7 @@ test('library removal of the active source resets Live categories for the replac
         macAddress: '00:1a:79:00:00:03',
     });
     await start(page);
-    await page.getByLabel('IPTVnator backend URL').fill(backend);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
     await page.getByRole('button', { name: 'Check and connect' }).click();
     await connect(page);
     await nav(page, 'Sources');
@@ -160,7 +163,9 @@ test('library removal of the active source resets Live categories for the replac
     const original = (await snapshot(page)).activeId;
     await nav(page, 'TV', false);
     await page.locator('.live-category').nth(1).click();
-    await expect(page.locator('.channel-pane-header')).toBeVisible();
+    await expect(
+        page.locator('.channel-pane .channel-pane-header')
+    ).toBeVisible();
     expect(
         (
             await request.delete(`${server}/v1/playlists/xtream`, { headers })
@@ -176,9 +181,9 @@ test('library removal of the active source resets Live categories for the replac
     await expect(page.locator('[data-focus="live-category:"]')).toBeFocused();
     await page.locator('[data-focus="live-category:"]').click();
     await expect(page.locator('.channel').first()).toBeVisible();
-    await expect(page.locator('.channel-pane-header')).toContainText(
-        'All channels'
-    );
+    await expect(
+        page.locator('.channel-pane .channel-pane-header')
+    ).toContainText('All channels');
 });
 test('renaming a retained server source preserves MAG identity; an explicit MAC edit normalizes it', async ({
     page,
@@ -214,7 +219,10 @@ test('renaming a retained server source preserves MAG identity; an explicit MAC 
         .click();
     await page.getByLabel('MAC address').focus();
     await page.keyboard.press('Tab');
-    await page.getByLabel('Name', { exact: true }).fill('Renamed portal');
+    await fillTvField(
+        page.getByLabel('Name', { exact: true }),
+        'Renamed portal'
+    );
     await page.getByRole('button', { name: 'Save and connect' }).click();
     await expect
         .poll(
@@ -237,7 +245,7 @@ test('renaming a retained server source preserves MAG identity; an explicit MAC 
     expect(
         (await snapshot(page)).sources.find((s) => s.name === 'Renamed portal')
     ).toMatchObject(identity);
-    await page.getByLabel('MAC address').fill('00-1a-79-19-44-04');
+    await fillTvField(page.getByLabel('MAC address'), '00-1a-79-19-44-04');
     await page.getByRole('button', { name: 'Save and connect' }).click();
     await expect
         .poll(
@@ -359,8 +367,11 @@ test('auth/offline/replaced instance preserve cache; disconnect restores origina
     await pane.getByRole('button', { name: 'Disconnect library' }).click();
     await expect(pane.getByRole('status')).toContainText('Disconnected');
     expect((await snapshot(page)).sources[0].name).toBe('TV xtream');
-    await pane.getByLabel('Library server URL').fill(server);
-    await pane.getByLabel('Library access token (if required)').fill('wrong');
+    await fillTvField(pane.getByLabel('Library server URL'), server);
+    await fillTvField(
+        pane.getByLabel('Library access token (if required)'),
+        'wrong'
+    );
     await pane
         .getByRole('button', { name: 'Connect library', exact: true })
         .click();
@@ -459,7 +470,7 @@ test('a library reply cannot interrupt playback or reconnect after disconnect', 
     await expect
         .poll(async () => (await snapshot(page)).sources[0].name)
         .toBe('Shared xtream');
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await nav(page, 'Settings');
     await page
         .getByRole('tab', { name: 'Library & sync', exact: false })
@@ -517,7 +528,7 @@ test('repointing a server row separates old favorites and resume from the new ac
     await expect
         .poll(async () => (await snapshot(page)).history[0]?.item.sourceId)
         .toBe(original);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('.detail-hero')).toBeVisible();
     const savedFavorite = (await snapshot(page)).favorites[0];
     await put(request, 'account', {
@@ -555,4 +566,144 @@ test('repointing a server row separates old favorites and resume from the new ac
         .poll(async () => (await snapshot(page)).activeId)
         .toBe(replacement);
     expect((await snapshot(page)).favorites[0]).toEqual(savedFavorite);
+});
+
+test('linked M3U keeps ungrouped and blank group choices distinct after reload', async ({
+    page,
+    request,
+}, testInfo) => {
+    const groups = ['', ' ', '  ', 'Group A', 'Group A ', 'open'];
+    await put(request, 'synthetic-m3u', {
+        count: groups.length,
+        playlist: {
+            items: groups.map((title, index) => ({
+                name: 'Synthetic item ' + index,
+                url: 'https://media.example.test/live/' + index + '.ts',
+                ...(title ? { group: { title } } : {}),
+            })),
+        },
+    });
+    await start(page);
+    await connect(page);
+    const tab = page.getByRole('tab', { name: 'Category selections' });
+    await tab.click();
+    const toggle = page.getByRole('button', { name: /^Choose categories/ });
+    const rows = page.locator('[data-focus^="category-selection:"]');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(rows).toHaveCount(0);
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(rows).toHaveCount(groups.length);
+    await expect(rows.nth(0)).toContainText('Ungrouped');
+    await expect(rows.nth(1)).toContainText('␠');
+    await expect(rows.nth(2)).toContainText('␠␠');
+    await expect(rows.nth(4)).toContainText('Group A␠');
+    await rows.nth(0).focus();
+    await page.keyboard.press('Enter');
+    await rows.nth(2).click();
+    const save = page.getByRole('button', { name: /^Save selections/ });
+    const patch = page.waitForRequest(
+        (r) =>
+            r.method() === 'PATCH' && r.url().includes('/category-selection?')
+    );
+    await save.click();
+    expect((await patch).postDataJSON().changes).toEqual([
+        { categoryId: '', enabled: false },
+        { categoryId: '  ', enabled: false },
+    ]);
+    await expect(save).toBeDisabled();
+    await expect(page.getByRole('tabpanel').getByRole('status')).toHaveText(
+        'Category selections saved.'
+    );
+    await page.reload();
+    await nav(page, 'Settings');
+    await tab.click();
+    await toggle.click();
+    await expect(toggle).toHaveText('Choose categories (4/6)');
+    for (const [i, id] of groups.entries()) {
+        await expect(rows.nth(i)).toHaveAttribute(
+            'aria-pressed',
+            String(id !== '' && id !== '  ')
+        );
+    }
+    await rows.first().focus();
+    await page.screenshot({ path: testInfo.outputPath('tv-m3u-groups.png') });
+});
+
+test('linked Stalker shows only the verified movie group and rejects an unverified second page', async ({
+    page,
+    request,
+}, testInfo) => {
+    // The local marketing-demo portal has 17 synthetic titles in this group.
+    await put(request, 'stalker', {
+        portalUrl: `${stalker}/server/load.php`,
+        macAddress: '00:1A:79:00:00:07',
+    });
+    const instance = await (await request.get(`${server}/v1/instance`)).json();
+    const auth = {
+        ...headers,
+        'x-iptvnator-instance-id': instance.instanceId,
+    };
+    const url = `${server}/v1/playlists/stalker/category-selection?section=movie&scope=shared`;
+    const current = await request.get(url, { headers: auth });
+    expect(current.ok()).toBeTruthy();
+    const { address, etag } = await current.json();
+    const saved = await request.patch(url, {
+        headers: { ...auth, 'If-Match': etag },
+        data: {
+            sourceIncarnation: address.sourceIncarnation,
+            defaultEnabled: false,
+            changes: [{ categoryId: '2904', enabled: true }],
+        },
+    });
+    expect(saved.ok()).toBeTruthy();
+
+    await start(page);
+    const groups = new Set<string | null>();
+    await page.route(`${backend}/stalker?**`, async (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        if (
+            params.get('type') !== 'vod' ||
+            params.get('action') !== 'get_ordered_list'
+        )
+            return route.fallback();
+        groups.add(params.get('category'));
+        if (params.get('sortby') !== 'name' || params.get('p') !== '2')
+            return route.fallback();
+        const response = await route.fetch();
+        const json = await response.json();
+        delete json.payload.js.data[0].category_id;
+        await route.fulfill({ response, json });
+    });
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
+    await page.getByRole('button', { name: 'Check and connect' }).click();
+    await connect(page);
+    await nav(page, 'Movies');
+    const grid = page.locator('.virtual-collection');
+    await expect(grid).toHaveAttribute('data-loaded', '17');
+    await page.getByRole('combobox', { name: 'Category' }).click();
+    const options = page
+        .getByRole('dialog', { name: 'Category' })
+        .getByRole('option');
+    await expect(options).toHaveCount(2);
+    await options.filter({ hasText: 'Documentary & Drama' }).click();
+    await expect(grid).toHaveAttribute('data-loaded', '17');
+    await expect(page.locator('.poster-card').first()).toBeVisible();
+    await expect
+        .poll(() =>
+            page
+                .locator('.poster-art img')
+                .first()
+                .evaluate((img: HTMLImageElement) => img.naturalWidth)
+        )
+        .toBeGreaterThan(0);
+    await page.screenshot({ path: testInfo.outputPath('tv-stalker.png') });
+
+    await chooseTv(page, 'Sort by', 'title');
+    await expect(grid.getByRole('alert')).toContainText(
+        'cannot safely combine'
+    );
+    await expect(page.locator('.poster-card')).toHaveCount(0);
+    expect([...groups]).toEqual(['2904']);
 });

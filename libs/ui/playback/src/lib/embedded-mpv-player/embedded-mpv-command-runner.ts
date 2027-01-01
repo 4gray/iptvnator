@@ -2,6 +2,7 @@ import { Signal, WritableSignal } from '@angular/core';
 import {
     EmbeddedMpvSession,
     EmbeddedMpvSubtitleStyle,
+    PlayerPictureAdjustments,
     RecordingStartMetadata,
 } from '@iptvnator/shared/interfaces';
 
@@ -150,6 +151,18 @@ export class EmbeddedMpvCommandRunner {
         await this.run(id, () => setSubtitleStyle(id, style));
     }
 
+    async setPictureAdjustments(
+        values: PlayerPictureAdjustments
+    ): Promise<void> {
+        const id = this.ctx.sessionId();
+        const electron = this.bridge();
+        if (!id || !electron?.setEmbeddedMpvPictureAdjustments) {
+            return;
+        }
+        const setPicture = electron.setEmbeddedMpvPictureAdjustments;
+        await this.run(id, () => setPicture(id, values));
+    }
+
     async setSpeed(speed: number): Promise<void> {
         const id = this.ctx.sessionId();
         const electron = this.bridge();
@@ -158,6 +171,14 @@ export class EmbeddedMpvCommandRunner {
         }
         const setSpeed = electron.setEmbeddedMpvSpeed;
         await this.run(id, () => setSpeed(id, speed));
+    }
+
+    async setVideoFit(mode: 'original' | 'crop' | 'stretch'): Promise<void> {
+        const id = this.ctx.sessionId();
+        const electron = this.bridge();
+        if (!id || !electron?.setEmbeddedMpvVideoFit) return;
+        const setVideoFit = electron.setEmbeddedMpvVideoFit;
+        await this.run(id, () => setVideoFit(id, mode));
     }
 
     async setAspect(aspect: string): Promise<void> {

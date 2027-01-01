@@ -1,4 +1,4 @@
-import type { DownloadStartInput } from '@iptvnator/services';
+import type { DownloadStartInput } from '@iptvnator/services/downloads';
 import type { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
 import type { EpisodeDownloadIdentity } from '@iptvnator/portal/shared/util';
 

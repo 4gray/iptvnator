@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import {
     EmbeddedMpvSession,
@@ -18,36 +19,36 @@ import { EmbeddedMpvSessionController } from './embedded-mpv-session-controller'
 describe('EmbeddedMpvSessionController position drift poll', () => {
     let electron: {
         platform: string;
-        getEmbeddedMpvSupport: jest.Mock;
-        prepareEmbeddedMpv: jest.Mock;
-        createEmbeddedMpvSession: jest.Mock;
-        loadEmbeddedMpvPlayback: jest.Mock;
-        disposeEmbeddedMpvSession: jest.Mock;
-        setEmbeddedMpvBounds: jest.Mock;
-        onEmbeddedMpvSessionUpdate: jest.Mock;
-        attachEmbeddedMpvFrameView?: jest.Mock;
-        detachEmbeddedMpvFrameView?: jest.Mock;
+        getEmbeddedMpvSupport: Mock;
+        prepareEmbeddedMpv: Mock;
+        createEmbeddedMpvSession: Mock;
+        loadEmbeddedMpvPlayback: Mock;
+        disposeEmbeddedMpvSession: Mock;
+        setEmbeddedMpvBounds: Mock;
+        onEmbeddedMpvSessionUpdate: Mock;
+        attachEmbeddedMpvFrameView?: Mock;
+        detachEmbeddedMpvFrameView?: Mock;
     };
 
     beforeEach(() => {
         // See `waitFor`: the startup chain is drained on a virtual clock so a
         // loaded machine cannot change the outcome.
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         electron = {
             platform: 'linux',
-            getEmbeddedMpvSupport: jest
+            getEmbeddedMpvSupport: vi
                 .fn()
                 .mockResolvedValue({ supported: true, platform: 'linux' }),
-            prepareEmbeddedMpv: jest
+            prepareEmbeddedMpv: vi
                 .fn()
                 .mockResolvedValue({ supported: true, platform: 'linux' }),
-            createEmbeddedMpvSession: jest
+            createEmbeddedMpvSession: vi
                 .fn()
                 .mockResolvedValue(createSession()),
-            loadEmbeddedMpvPlayback: jest.fn().mockResolvedValue(undefined),
-            disposeEmbeddedMpvSession: jest.fn().mockResolvedValue(undefined),
-            setEmbeddedMpvBounds: jest.fn().mockResolvedValue(undefined),
-            onEmbeddedMpvSessionUpdate: jest.fn(() => jest.fn()),
+            loadEmbeddedMpvPlayback: vi.fn().mockResolvedValue(undefined),
+            disposeEmbeddedMpvSession: vi.fn().mockResolvedValue(undefined),
+            setEmbeddedMpvBounds: vi.fn().mockResolvedValue(undefined),
+            onEmbeddedMpvSessionUpdate: vi.fn(() => vi.fn()),
         };
         Object.defineProperty(window, 'electron', {
             configurable: true,
@@ -56,8 +57,8 @@ describe('EmbeddedMpvSessionController position drift poll', () => {
         Object.defineProperty(globalThis, 'ResizeObserver', {
             configurable: true,
             value: class MockResizeObserver {
-                observe = jest.fn();
-                disconnect = jest.fn();
+                observe = vi.fn();
+                disconnect = vi.fn();
             },
         });
         Object.defineProperty(window, 'requestAnimationFrame', {
@@ -79,15 +80,15 @@ describe('EmbeddedMpvSessionController position drift poll', () => {
     afterEach(() => {
         TestBed.resetTestingModule();
         delete (window as unknown as { electron?: unknown }).electron;
-        jest.useRealTimers();
-        jest.restoreAllMocks();
+        vi.useRealTimers();
+        vi.restoreAllMocks();
     });
 
     it('re-syncs when the host moves without resizing, and stays silent otherwise', async () => {
         const rect = { left: 10, top: 20, width: 640, height: 360 };
-        const host = {
+        const host = Object.assign(document.createElement('div'), {
             getBoundingClientRect: () => ({ ...rect }),
-        } as HTMLElement;
+        });
 
         const controller = TestBed.inject(EmbeddedMpvSessionController);
         const teardown = controller.startSession(host, createPlayback(), 0.5);
@@ -103,13 +104,13 @@ describe('EmbeddedMpvSessionController position drift poll', () => {
         electron.setEmbeddedMpvBounds.mockClear();
 
         // A stationary host must not produce any IPC across several ticks.
-        await jest.advanceTimersByTimeAsync(2000);
+        await vi.advanceTimersByTimeAsync(2000);
         expect(electron.setEmbeddedMpvBounds).not.toHaveBeenCalled();
 
         // Position-only shift: getBoundingClientRect changes while nothing
         // fires ResizeObserver, window resize, or scroll.
         rect.left = 29;
-        await jest.advanceTimersByTimeAsync(600);
+        await vi.advanceTimersByTimeAsync(600);
         await waitFor(
             () => electron.setEmbeddedMpvBounds.mock.calls.length > 0,
             'bounds re-sync after position drift'
@@ -121,17 +122,28 @@ describe('EmbeddedMpvSessionController position drift poll', () => {
 
         // Once synced, the settled position produces no further IPC.
         electron.setEmbeddedMpvBounds.mockClear();
-        await jest.advanceTimersByTimeAsync(2000);
+        await vi.advanceTimersByTimeAsync(2000);
         expect(electron.setEmbeddedMpvBounds).not.toHaveBeenCalled();
 
-        // Teardown stops the poll: later drift must not reach the bridge.
+        // A native child follows an ancestor scroll before the next poll.
+        rect.top = 50;
+        document.dispatchEvent(new Event('scroll'));
+        await vi.advanceTimersByTimeAsync(16);
+        expect(electron.setEmbeddedMpvBounds).toHaveBeenLastCalledWith(
+            'mpv-1',
+            { x: 29, y: 50, width: 640, height: 360 }
+        );
+        electron.setEmbeddedMpvBounds.mockClear();
+
+        // Teardown stops the poll and the scroll listener.
         teardown();
         rect.left = 100;
-        await jest.advanceTimersByTimeAsync(2000);
+        document.dispatchEvent(new Event('scroll'));
+        await vi.advanceTimersByTimeAsync(2000);
         expect(electron.setEmbeddedMpvBounds).not.toHaveBeenCalled();
     });
 
-    it('skips drift measurement for the frame-copy engine', async () => {
+    it('skips scroll and drift measurements for frame-copy, but still sends size changes', async () => {
         // Frame-copy paints into a DOM canvas that moves with the layout, so
         // a position-only shift needs no re-sync (size changes still arrive
         // through ResizeObserver).
@@ -140,13 +152,14 @@ describe('EmbeddedMpvSessionController position drift poll', () => {
             platform: 'linux',
             engine: 'frame-copy',
         });
-        electron.attachEmbeddedMpvFrameView = jest.fn().mockResolvedValue(true);
-        electron.detachEmbeddedMpvFrameView = jest.fn();
+        electron.attachEmbeddedMpvFrameView = vi.fn().mockResolvedValue(true);
+        electron.detachEmbeddedMpvFrameView = vi.fn();
 
         const rect = { left: 10, top: 20, width: 640, height: 360 };
-        const host = {
-            getBoundingClientRect: () => ({ ...rect }),
-        } as HTMLElement;
+        const measure = vi.fn(() => ({ ...rect }));
+        const host = Object.assign(document.createElement('div'), {
+            getBoundingClientRect: measure,
+        });
 
         const controller = TestBed.inject(EmbeddedMpvSessionController);
         await waitFor(
@@ -163,24 +176,37 @@ describe('EmbeddedMpvSessionController position drift poll', () => {
             'initial bounds sync'
         );
         electron.setEmbeddedMpvBounds.mockClear();
+        measure.mockClear();
 
         rect.left = 29;
-        await jest.advanceTimersByTimeAsync(2000);
+        document.dispatchEvent(new Event('scroll'));
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(measure).not.toHaveBeenCalled();
         expect(electron.setEmbeddedMpvBounds).not.toHaveBeenCalled();
 
+        rect.width = 320;
+        rect.height = 180;
+        window.dispatchEvent(new Event('resize'));
+        await vi.advanceTimersByTimeAsync(16);
+        expect(electron.setEmbeddedMpvBounds).toHaveBeenCalledWith('mpv-1', {
+            x: 29,
+            y: 20,
+            width: 320,
+            height: 180,
+        });
         teardown();
     });
 });
 
 function createHost(): HTMLElement {
-    return {
+    return Object.assign(document.createElement('div'), {
         getBoundingClientRect: () => ({
             left: 10,
             top: 20,
             width: 640,
             height: 360,
         }),
-    } as HTMLElement;
+    });
 }
 
 function createPlayback(): ResolvedPortalPlayback {
@@ -229,7 +255,7 @@ async function waitFor(
             return;
         }
         await Promise.resolve();
-        await jest.advanceTimersByTimeAsync(1);
+        await vi.advanceTimersByTimeAsync(1);
     }
     throw new Error(`Timed out waiting for ${description}`);
 }

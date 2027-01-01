@@ -19,8 +19,8 @@ describe('HtmlVideoPlayerControlsBridge HLS tracks', () => {
         const { adapter, bridge } = bindHls(hls);
 
         expect(adapter.state().audioTracks).toEqual([
-            { id: 0, label: 'English', selected: false },
-            { id: 1, label: 'de', selected: true },
+            { id: 0, label: 'English', selected: false, title: 'English' },
+            { id: 1, label: 'de', selected: true, language: 'de' },
             { id: 2, label: 'Audio 3', selected: false },
         ]);
         bridge.destroy();
@@ -38,8 +38,13 @@ describe('HtmlVideoPlayerControlsBridge HLS tracks', () => {
         const { adapter, bridge } = bindHls(hls);
 
         expect(adapter.state().subtitleTracks).toEqual([
-            { id: 0, label: 'English CC', selected: false },
-            { id: 1, label: 'fr', selected: false },
+            {
+                id: 0,
+                label: 'English CC',
+                selected: false,
+                title: 'English CC',
+            },
+            { id: 1, label: 'fr', selected: false, language: 'fr' },
             { id: 2, label: 'Subtitle 3', selected: false },
         ]);
 
@@ -212,7 +217,7 @@ describe('HtmlVideoPlayerControlsBridge HLS listener lifecycle', () => {
     it('refreshes from every relevant HLS event with one callback reference', () => {
         const hls = new FakeHls();
         const adapter = new WebVideoControlsAdapter();
-        const refreshSpy = jest.spyOn(adapter, 'refresh');
+        const refreshSpy = vi.spyOn(adapter, 'refresh');
         const bridge = new HtmlVideoPlayerControlsBridge({
             video: createVideo(),
             adapter,

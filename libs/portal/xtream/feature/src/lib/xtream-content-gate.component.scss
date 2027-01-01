@@ -1,17 +1,13 @@
-@use '../../../../../ui/styles/app-controls' as controls;
-
 .xtream-content-gate {
-    display: grid;
-    gap: 16px;
-    justify-items: center;
-    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
     overflow: auto;
+    overflow-wrap: anywhere;
 }
 
-.xtream-content-gate__actions {
-    display: flex;
-    justify-content: center;
-}
-.xtream-content-gate__actions button {
-    @include controls.accent-button;
+// The signal screen fills the pane edge to edge and never scrolls.
+.xtream-content-gate--signal {
+    overflow: hidden;
 }

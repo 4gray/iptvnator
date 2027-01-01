@@ -1,3 +1,4 @@
+import type { ElectronBridgeRecentItemsBatchItem } from '@iptvnator/shared/interfaces';
 import { Injectable } from '@angular/core';
 import { sourceProfileStorageKey } from './source-sync/source-profile-storage';
 import {
@@ -333,6 +334,34 @@ export class XtreamDeferredCatalogRestoreService {
         for (const id of this.ids()) this.clear(id);
     }
 
+    removeLiveHistory(
+        items: readonly ElectronBridgeRecentItemsBatchItem[]
+    ): void {
+        const sources = new Map<string, Set<number>>();
+        for (const item of items) {
+            if ('contentId' in item) continue;
+            const ids = sources.get(item.playlistId) ?? new Set<number>();
+            ids.add(item.liveXtreamId);
+            sources.set(item.playlistId, ids);
+        }
+        for (const [id, ids] of sources) {
+            const snapshot = this.read(id);
+            const { state } = snapshot;
+            const recentlyViewed = state.recentlyViewed.filter(
+                (row) => row.contentType !== 'live' || !ids.has(row.xtreamId)
+            );
+            if (recentlyViewed.length !== state.recentlyViewed.length)
+                this.write(id, {
+                    ...state,
+                    catalogSnapshot: state.catalogSnapshot ?? {
+                        key: snapshot.key,
+                        generation: snapshot.generation,
+                    },
+                    recentlyViewed,
+                });
+        }
+    }
+
     /** Explicit history clearing must not resurrect dormant history later. */
     clearHistory(playlistId?: string): void {
         for (const id of this.ids(playlistId)) {
@@ -349,11 +378,18 @@ export class XtreamDeferredCatalogRestoreService {
     }
 }
 
+export function updateDeferredHistory(
+    scope?: string | ElectronBridgeRecentItemsBatchItem[]
+): void {
+    const deferred = new XtreamDeferredCatalogRestoreService();
+    if (Array.isArray(scope)) deferred.removeLiveHistory(scope);
+    else deferred.clearHistory(scope);
+}
+
 export {
     prepareLegacyCatalogHistoryRecovery,
     readCatalogRecoveryVisibility,
     captureCatalogCacheRecoveryState,
-    exportCatalogRecoveryState,
     beginCatalogHistoryRecovery,
     clearCatalogHistoryRecovery,
     completeCatalogHistoryRecovery,
@@ -364,7 +400,6 @@ export {
 
 export { resolveAvailableCatalogs } from './xtream-catalog-availability';
 export {
-    readExplicitCatalogVisibility,
     clearExplicitCatalogVisibility,
     explicitCategoryVisibilityForReplay,
 } from './xtream-explicit-category-visibility';

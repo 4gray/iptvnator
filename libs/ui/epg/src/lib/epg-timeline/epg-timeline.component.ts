@@ -19,7 +19,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { normalizeDateLocale } from '@iptvnator/pipes';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -28,6 +28,7 @@ import {
     parseEpgDateKey,
     shiftEpgDateKey,
 } from '../epg-date';
+import { runEpgViewClock } from '../epg-today';
 import { EpgItemDialogAction } from '../epg-item-description/epg-item-description.component';
 import type { EpgProgramActivationEvent } from '../epg-program-activation-event';
 import { EpgProgrammeDialogService } from '../epg-programme-dialog.service';
@@ -45,6 +46,10 @@ import {
     EpgTimelineEmptyReason,
     EpgTimelineEmptyStateComponent,
 } from './epg-timeline-empty-state.component';
+import {
+    EPG_SCHEDULE_ONLY_NOTICE_KEY,
+    EPG_TIMELINE_TOOLBAR_IMPORTS,
+} from './epg-schedule-notice.component';
 import { TimelineScrollController } from './epg-timeline-scroll.controller';
 import { TimelineWindowController } from './epg-timeline-window.controller';
 import {
@@ -83,6 +88,7 @@ export type { EpgTimelineSummary } from './epg-summary.util';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         DatePipe,
+        ...EPG_TIMELINE_TOOLBAR_IMPORTS,
         EpgTimelineEmptyStateComponent,
         EpgTimelineTrackComponent,
         MatIcon,
@@ -94,8 +100,11 @@ export class EpgTimelineComponent {
     readonly programs = input<EpgProgram[]>([]);
     readonly channelName = input('');
     readonly channelLogo = input('');
-    readonly sourceLabel = input('Timeline');
+    /** Defaults to the translated "Programme guide". */
+    readonly sourceLabel = input('');
     readonly archivePlaybackAvailable = input(false);
+    /** Text of the notice shown when archive playback is unavailable. */
+    readonly archiveNoticeKey = input(EPG_SCHEDULE_ONLY_NOTICE_KEY);
     /** Source/channel identity captured by programme details, independent of playback. */
     readonly archiveDownloadAvailable = input(false);
     readonly archiveContextKey = input<string | null>(null);
@@ -157,12 +166,8 @@ export class EpgTimelineComponent {
         nowMs: () => this.nowMs(),
         viewDayKey: () => this.viewDayKey(),
         commitDay: (dayKey) => this.commitDay(dayKey),
-        hasProgramsForDay: (dayKey) =>
-            hasProgramsForDateKey(
-                this.programs(),
-                dayKey,
-                this.offsetMinutes()
-            ),
+        hasProgramsForDay: (key) =>
+            hasProgramsForDateKey(this.programs(), key, this.offsetMinutes()),
     });
 
     private readonly languageTick = injectTranslationTick();
@@ -229,8 +234,15 @@ export class EpgTimelineComponent {
     readonly nowLabel = computed(() => formatClockTime(this.nowMs()));
 
     readonly viewDate = computed(() => parseEpgDateKey(this.viewDayKey()));
+    private readonly todayKey = runEpgViewClock(this.nowMs, 30_000, {
+        viewDayKey: () => this.viewDayKey(),
+        commit: (dayKey) => {
+            this.commitDay(dayKey);
+            this.scroll.focusCurrentTime();
+        },
+    });
     readonly isViewToday = computed(
-        () => this.viewDayKey() === getTodayEpgDateKey()
+        () => this.viewDayKey() === this.todayKey()
     );
 
     readonly renderState = computed<RenderState>(() => {
@@ -301,14 +313,6 @@ export class EpgTimelineComponent {
     );
 
     constructor() {
-        effect((onCleanup) => {
-            const intervalId = window.setInterval(
-                () => this.nowMs.set(Date.now()),
-                30_000
-            );
-            onCleanup(() => clearInterval(intervalId));
-        });
-
         // Auto-focus the current programme whenever a channel's EPG (re)loads
         // or the ribbon (re)mounts — this is what makes selecting a channel land
         // on "now" without the user pressing the Now button. Tracked deps are
@@ -317,7 +321,11 @@ export class EpgTimelineComponent {
         effect(() => {
             const scroller = this.ribbon()?.nativeElement;
             const programs = this.programs();
-            untracked(() => this.scroll.maybeAutoFocus(scroller, programs));
+            untracked(() => {
+                // Refresh even if the ribbon is not mounted yet.
+                if (programs.length) this.nowMs.set(Date.now());
+                this.scroll.maybeAutoFocus(scroller, programs);
+            });
         });
     }
 
@@ -415,11 +423,7 @@ export class EpgTimelineComponent {
                         type: result,
                     });
                 } else if (result === 'timeshift') {
-                    this.selectedKey.set(block.key);
-                    this.programActivated.emit({
-                        program: block.program,
-                        type: 'timeshift',
-                    });
+                    this.onWatch(block);
                 }
             });
     }
@@ -431,6 +435,7 @@ export class EpgTimelineComponent {
     }
 
     jumpToNow(): void {
+        this.nowMs.set(Date.now());
         this.commitDay(getTodayEpgDateKey());
         // Deliberate user action → animate so the movement reads.
         this.scroll.focusCurrentProgram(true);

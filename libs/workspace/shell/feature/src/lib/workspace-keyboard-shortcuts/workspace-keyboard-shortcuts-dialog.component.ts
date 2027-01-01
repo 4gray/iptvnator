@@ -1,6 +1,5 @@
 import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { KeyboardShortcutDisplayGroup } from '@iptvnator/portal/shared/util';
 import {
@@ -10,18 +9,12 @@ import {
 
 export interface WorkspaceKeyboardShortcutsDialogData {
     groups: readonly KeyboardShortcutDisplayGroup[];
-    platformIcon: string;
     platformLabelKey: string;
 }
 
 @Component({
     selector: 'app-workspace-keyboard-shortcuts-dialog',
-    imports: [
-        DialogHeaderEndDirective,
-        DialogShellComponent,
-        MatIconModule,
-        TranslatePipe,
-    ],
+    imports: [DialogHeaderEndDirective, DialogShellComponent, TranslatePipe],
     templateUrl: './workspace-keyboard-shortcuts-dialog.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrl: './workspace-keyboard-shortcuts-dialog.component.scss',

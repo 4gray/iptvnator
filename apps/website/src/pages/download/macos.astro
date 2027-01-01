@@ -156,7 +156,6 @@ const jsonLd = buildDownloadPageSchema({
 >
   <DownloadHero
     platform="macos"
-    eyebrow="Download · macOS"
     titleLead="IPTVnator for"
     titleAccent="macOS"
     lede="A free, open-source IPTV player for Apple Silicon and Intel Macs. Load M3U/M3U8 playlists, sign in to Xtream Codes providers or Stalker portals, and watch live TV, movies and series with a full program guide. Builds are signed and notarized, so they open like any other Mac app."
@@ -170,12 +169,12 @@ const jsonLd = buildDownloadPageSchema({
       height: 1100,
     }}
   >
-    <p slot="after-buttons" class="mt-4 max-w-xl text-sm leading-relaxed text-surface-500">
+    <p slot="after-buttons" class="mt-4 max-w-xl text-sm leading-relaxed text-surface-300">
       Not sure which build? Open the Apple menu › About This Mac. "Chip: Apple M…" means Apple Silicon, "Processor: Intel…" means Intel.
     </p>
   </DownloadHero>
 
-  <DownloadSection id="install" eyebrow="Installation" title="Drag, drop," accent="done" lead="A standard disk image, or one Homebrew command. Either way you get the same signed and notarized app.">
+  <DownloadSection id="install" title="Drag, drop," accent="done" lead="A standard disk image, or one Homebrew command. Either way you get the same signed and notarized app.">
     <div class="grid gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start">
       <StepRail title="Install on macOS" steps={installSteps} />
       <div>
@@ -185,28 +184,28 @@ const jsonLd = buildDownloadPageSchema({
             Releases before v0.20 (April 2026) were not code-signed, and macOS could refuse to open them with
             "IPTVnator is damaged and can't be opened". If you still run one of those builds, update to the current
             release or follow the one-command fix in{' '}
-            <a href="/iptvnator/blog/macos-arm-app-damaged-fix/" class="text-accent-300 underline decoration-accent-500/30 underline-offset-4">this post</a>.
+            <a href="/iptvnator/blog/macos-arm-app-damaged-fix/" class="text-link">this post</a>.
           </p>
         </Alert>
       </div>
     </div>
   </DownloadSection>
 
-  <DownloadSection id="features" eyebrow="On macOS" title="What you get" accent="on your Mac" lead="The complete desktop feature set. Everything below works in the macOS build without add-ons.">
+  <DownloadSection id="features" title="What you get" accent="on your Mac" lead="The complete desktop feature set. Everything below works in the macOS build without add-ons.">
     <FeatureList items={features} />
   </DownloadSection>
 
-  <DownloadSection id="requirements" eyebrow="Requirements" title="What you" accent="need">
+  <DownloadSection id="requirements" title="What you" accent="need">
     <SpecList items={specs} />
   </DownloadSection>
 
-  <DownloadSection id="faq" eyebrow="FAQ" title="Questions about" accent="IPTVnator on macOS">
+  <DownloadSection id="faq" title="Questions about" accent="IPTVnator on macOS">
     <div class="max-w-3xl">
       <FaqAccordion items={faq} />
     </div>
   </DownloadSection>
 
-  <DownloadSection id="guides" eyebrow="Keep reading" title="Guides and" accent="background">
+  <DownloadSection id="guides" title="Guides and" accent="background">
     <RelatedPosts slugs={['m3u-playlist-epg-setup-guide', 'xtream-codes-setup-guide', 'stalker-portal-setup-guide']} />
     <div class="mt-10">
       <OfficialSourcesNote />

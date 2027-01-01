@@ -22,10 +22,18 @@
     </div>
 
     @if (sharedControls) {
+        @if (interactionEnabled()) {
+            <!-- The Video.js tech cancels touchend, suppressing the tap's click. -->
+            <div
+                class="vjs-player-interaction-capture"
+                aria-hidden="true"
+            ></div>
+        }
         <app-player-controls
             [controller]="controlsAdapter"
             [playerSurface]="playerRoot"
             [fullscreenTarget]="fullscreenTarget()"
+            [nativeFullscreenSurface]="playerRoot"
             [mediaTitle]="mediaTitle()"
             [upNext]="upNext()"
             [timelineSegments]="timelineSegments()"
@@ -35,6 +43,10 @@
             (nextEpisodeRequested)="nextEpisodeRequested.emit()"
         />
     } @else {
+        <app-player-video-fit
+            [surface]="playerRoot"
+            [floating]="true"
+        />
         <app-series-playback-navigation-controls
             [navigation]="seriesNavigation()"
             (previousEpisodeRequested)="previousEpisodeRequested.emit()"

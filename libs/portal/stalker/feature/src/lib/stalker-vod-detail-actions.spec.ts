@@ -1,10 +1,43 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { signal } from '@angular/core';
 import type {
     ExternalPlayerSession,
     PlaybackPositionData,
     VodDetailsItem,
 } from '@iptvnator/shared/interfaces';
-import { createStalkerVodDetailActions } from './stalker-vod-detail-actions';
+import {
+    beginTrackedExternalLaunch,
+    createStalkerVodDetailActions,
+} from './stalker-vod-detail-actions';
+
+describe('catalog external launch profile ownership', () => {
+    afterEach(() => setActivePersonalScope('shared'));
+    it.each([false, true])(
+        'retires a menu start across a profile switch, rebase=%s',
+        (rebase) => {
+            const host = {
+                pendingStart: {
+                    begin: jest.fn().mockReturnValue(1),
+                    settle: jest.fn(),
+                },
+                playbackOwnerKey: () => 'source:42',
+                playbackRequestId: 0,
+            };
+            const launch = beginTrackedExternalLaunch(host);
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            setActivePersonalScope('shared');
+            if (rebase) {
+                host.playbackRequestId++;
+                launch.rebase();
+            }
+            expect(launch.isCurrent()).toBe(false);
+            launch.settle();
+            expect(host.pendingStart.settle).toHaveBeenCalledWith(1);
+        }
+    );
+});
 
 const MOVIE = {
     type: 'stalker',
@@ -55,7 +88,7 @@ describe('createStalkerVodDetailActions openExternal', () => {
             selectedVodId,
             selectedVodPosition: signal(null),
             beforeExternalLaunch,
-            snackBar: { open },
+            notifications: { success: open, error: open } as never,
             translate: { instant: (key: string) => key },
             logError,
         });
@@ -290,11 +323,7 @@ describe('createStalkerVodDetailActions openExternal', () => {
         await launch;
 
         expect(t.logError).toHaveBeenCalledTimes(1);
-        expect(t.open).toHaveBeenCalledWith(
-            'PORTALS.PLAYBACK_ERROR',
-            undefined,
-            expect.anything()
-        );
+        expect(t.open).toHaveBeenCalledWith('PORTALS.PLAYBACK_ERROR');
     });
 
     it('drops the stream once another movie was selected meanwhile', async () => {
@@ -347,7 +376,7 @@ describe('createStalkerVodDetailActions resetProgress', () => {
             discardPendingPositionLoad,
             beginPendingStart,
             afterProgressReset,
-            snackBar: { open },
+            notifications: { success: open, error: open } as never,
             translate: { instant: (key: string) => key },
             logError: jest.fn(),
         });
@@ -362,6 +391,35 @@ describe('createStalkerVodDetailActions resetProgress', () => {
             settlePendingStart,
         };
     }
+
+    it.each([false, true])(
+        'retires a reset completion after a profile change (return=%s)',
+        async (returnToDefault) => {
+            const t = setup(() => 42);
+            let finish!: () => void;
+            t.clearPlaybackPositionOrThrow.mockImplementationOnce(
+                () => new Promise<void>((resolve) => (finish = resolve))
+            );
+            const reset = t.actions.resetProgress(MOVIE);
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            if (returnToDefault) setActivePersonalScope('shared');
+            const incoming = { ...POSITION, positionSeconds: 93 };
+            t.selectedVodPosition.set(incoming);
+            try {
+                finish();
+                await reset;
+                expect(t.selectedVodPosition()).toBe(incoming);
+                expect(t.discardPendingPositionLoad).not.toHaveBeenCalled();
+                expect(t.afterProgressReset).not.toHaveBeenCalled();
+                expect(t.open).not.toHaveBeenCalled();
+                expect(t.settlePendingStart).toHaveBeenCalledTimes(1);
+            } finally {
+                setActivePersonalScope('shared');
+            }
+        }
+    );
 
     it("holds the movie's starts until the clear landed", async () => {
         const t = setup(() => 42);
@@ -394,11 +452,7 @@ describe('createStalkerVodDetailActions resetProgress', () => {
         expect(t.discardPendingPositionLoad).toHaveBeenCalledTimes(1);
         expect(t.selectedVodPosition()).toBeNull();
         expect(t.afterProgressReset).toHaveBeenCalledWith('portal-1');
-        expect(t.open).toHaveBeenCalledWith(
-            'PORTALS.DETAIL.PROGRESS_RESET',
-            undefined,
-            expect.anything()
-        );
+        expect(t.open).toHaveBeenCalledWith('PORTALS.DETAIL.PROGRESS_RESET');
     });
 
     it('leaves the position of a movie selected meanwhile untouched', async () => {

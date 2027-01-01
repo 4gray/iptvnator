@@ -145,7 +145,7 @@ export async function verifyConcurrentSourceProjection(
             });
         }
         await status
-            .getByRole('button', { name: 'Refresh', exact: true })
+            .getByRole('button', { name: 'Retry connection', exact: true })
             .click();
         await expect(status).toHaveCount(0);
         await second.reload();
@@ -218,7 +218,7 @@ export async function verifyCachedSourcesDuringMaterialization(
         await providerStarted!;
         await page
             .locator('[data-test-id="source-sync-status"]')
-            .getByRole('link', { name: 'Server', exact: true })
+            .getByRole('link', { name: 'Connectivity', exact: true })
             .click();
         await expect(page).toHaveURL(/\/workspace\/settings\/server/);
         await expect(page.locator('app-settings-server-section')).toBeVisible();

@@ -1,17 +1,22 @@
+import type { LabId } from '@iptvnator/shared/interfaces';
+
 /**
  * Runtime capabilities a settings row can depend on. The settings search
  * index must hide rows the settings page itself never renders on this
  * runtime, otherwise search would "find" settings the user cannot reach.
  */
-export type SettingsSearchRequirement =
+type SettingsSearchRequirement =
     | 'desktop'
     /** XMLTV sources: import and data management (desktop today). */
     | 'epg'
     /** Any guide, XMLTV or a portal's own: the EPG page's display rows. */
     | 'epg-display'
     | 'remote-control'
+    | 'android-settings'
     | 'startup-window-mode'
+    | 'custom-window-controls'
     | 'portal-connectivity-guard'
+    | 'couch-mode'
     | 'managed-external-players'
     | 'external-player-paths'
     | 'vod-multi-source'
@@ -19,14 +24,24 @@ export type SettingsSearchRequirement =
     | 'embedded-mpv'
     | 'embedded-mpv-frame-copy'
     /** The PWA runs against self-hosted server storage. */
-    | 'server-storage';
+    | 'server-storage'
+    /** Household profiles: a connected server supports them, whether they are off or on. */
+    | 'profiles'
+    /** The desktop measures and cleans its own disk usage. */
+    | 'storage-usage'
+    /** The browser PWA or self-hosted web version, not the desktop app. */
+    | 'web-version'
+    /** Household profiles are turned on. */
+    | 'profiles-on'
+    /** A Settings → Labs experiment is on: its options page exists. */
+    | `lab-${LabId}`;
 
 export type SettingsSearchCapabilities = Readonly<
     Record<SettingsSearchRequirement, boolean>
 >;
 
 /** Settings navigation groups; About has none and sits in the footer. */
-export type SettingsNavGroup = 'app' | 'library' | 'devices' | 'data';
+export type SettingsNavGroup = 'app' | 'library' | 'devices' | 'labs' | 'data';
 
 /** One routed settings section page (`/workspace/settings/:id`). */
 export interface SettingsSectionDefinition {

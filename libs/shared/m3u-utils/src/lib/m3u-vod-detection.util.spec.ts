@@ -1,3 +1,4 @@
+import { SEASON_WORD_ALTERNATIVES } from '@iptvnator/shared/interfaces';
 import {
     hasEpisodeMarker,
     isLikelyM3uMovie,
@@ -11,6 +12,13 @@ const movie = (url: string, name = 'Some Movie', radio = '') => ({
 });
 
 describe('isLikelyM3uVod', () => {
+    it.each(SEASON_WORD_ALTERNATIVES.split('|'))(
+        'keeps the static episode marker aligned with %s',
+        (word) => {
+            expect(hasEpisodeMarker('Synthetic ' + word + ' 2')).toBe(true);
+            expect(hasEpisodeMarker('Synthetic 2 ' + word)).toBe(true);
+        }
+    );
     it.each([
         'http://host/movie.mp4',
         'http://host/episode.MKV?token=test',
@@ -46,6 +54,44 @@ describe('isLikelyM3uVod', () => {
         '',
     ])('preserves the existing mode for %s even with a series name', (url) => {
         expect(isLikelyM3uVod(movie(url, 'Show S01E02'))).toBe(false);
+    });
+
+    it.each([
+        'http://host/live/user/pass/1234.mp4',
+        'http://host/live/user/pass/1234?format=mp4',
+        'http://host/live/user/pass/1234?ext=mkv',
+        'http://host/live/user/pass/1234.mkv',
+        'http://host/live/1234.webm',
+    ])(
+        'treats an Xtream-style live path %s as live, not VOD (#2429)',
+        (url) => {
+            expect(isLikelyM3uVod(movie(url))).toBe(false);
+        }
+    );
+
+    it('still recognizes a genuine /movie/ path with a VOD extension (#2429)', () => {
+        expect(
+            isLikelyM3uVod(movie('http://host/movie/user/pass/1234.mp4'))
+        ).toBe(true);
+    });
+
+    // `live` winning on any segment would turn these movies into live
+    // channels, because Xtream credentials can read `live`
+    // (`/movie/<user>/<pass>/<id>`). The route is the first path segment, so
+    // `live` must only win when it precedes the movie/series route (#2641).
+    it.each([
+        'http://host/movie/live/pass/1234.mp4',
+        'http://host/movies/live/pass/1234.mp4',
+        'http://host/vod/live/pass/1234.mp4',
+        'http://host/series/live/pass/1234.mp4',
+    ])('keeps %s as VOD when live is only a credential (#2641)', (url) => {
+        expect(isLikelyM3uVod(movie(url))).toBe(true);
+    });
+
+    it('still recognizes a movie whose credential reads live as a movie (#2641)', () => {
+        expect(
+            isLikelyM3uMovie(movie('http://host/movie/live/pass/1234.mp4'))
+        ).toBe(true);
     });
 
     it('excludes radio and missing channels', () => {

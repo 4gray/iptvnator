@@ -138,7 +138,7 @@ describe('createPortalRequestError', () => {
         [403, undefined, 'HTTP Error 403'],
         [403, '  ', 'HTTP Error 403'],
     ])(
-        'turns an HTTP %s refusal into the message the classifiers parse',
+        'turns an HTTP %s refusal (%o) into the message the classifiers parse',
         (status, statusText, message) => {
             const error = createPortalRequestError(
                 { kind: 'http', status, statusText },

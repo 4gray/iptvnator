@@ -1,7 +1,8 @@
+import type { MockedFunction } from 'vitest';
 import { signal, type WritableSignal } from '@angular/core';
+import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import {
     type InterpolatableTranslationObject,
@@ -18,7 +19,7 @@ import {
     DownloadsService,
     type DownloadItem,
     type DownloadStartInput,
-} from '@iptvnator/services';
+} from '@iptvnator/services/downloads';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { of } from 'rxjs';
@@ -28,21 +29,30 @@ import {
 } from './episode-info-dialog.component';
 import { SeasonContainerComponent } from './season-container.component';
 
+const ERROR_TOAST = expect.objectContaining({
+    politeness: 'assertive',
+    panelClass: expect.arrayContaining(['app-notification--error']),
+});
+const INFO_TOAST = expect.objectContaining({
+    politeness: 'polite',
+    panelClass: expect.arrayContaining(['app-notification--info']),
+});
+
 interface DownloadsServiceStub {
     readonly isAvailable: WritableSignal<boolean>;
     readonly hasAuthoritativeDownloadList: WritableSignal<boolean>;
     readonly hasLoadedDownloads: WritableSignal<boolean>;
     readonly downloads: WritableSignal<DownloadItem[]>;
-    readonly startDownload: jest.MockedFunction<
+    readonly startDownload: MockedFunction<
         DownloadsService['startDownload']
     >;
-    readonly loadDownloads: jest.MockedFunction<
+    readonly loadDownloads: MockedFunction<
         DownloadsService['loadDownloads']
     >;
-    readonly resumeDownload: jest.MockedFunction<
+    readonly resumeDownload: MockedFunction<
         DownloadsService['resumeDownload']
     >;
-    readonly playDownload: jest.MockedFunction<
+    readonly playDownload: MockedFunction<
         DownloadsService['playDownload']
     >;
 }
@@ -154,7 +164,7 @@ function deferred<T>(): Deferred<T> {
     return { promise, resolve };
 }
 
-const dialogOpen = jest.fn();
+const dialogOpen = vi.fn();
 
 describe('SeasonContainerComponent', () => {
     let fixture: ComponentFixture<SeasonContainerComponent>;
@@ -162,7 +172,7 @@ describe('SeasonContainerComponent', () => {
     let downloadsServiceStub: DownloadsServiceStub;
     let downloadAdapter: SeasonEpisodeDownloadAdapter;
     let emittedSeasons: string[];
-    const snackBarOpen = jest.fn();
+    const snackBarOpen = vi.fn().mockResolvedValue(null);
 
     /** The season download, as the hero "…" menu drives it through the presenter. */
     const seasonDownload = () => component.downloadPresenter;
@@ -201,13 +211,13 @@ describe('SeasonContainerComponent', () => {
             hasAuthoritativeDownloadList: signal(false),
             hasLoadedDownloads: signal(false),
             downloads: signal<DownloadItem[]>([]),
-            startDownload: jest.fn().mockResolvedValue({ success: true }),
-            loadDownloads: jest.fn().mockResolvedValue(undefined),
-            resumeDownload: jest.fn().mockResolvedValue({ success: true }),
-            playDownload: jest.fn().mockResolvedValue({ success: true }),
+            startDownload: vi.fn().mockResolvedValue({ success: true }),
+            loadDownloads: vi.fn().mockResolvedValue(undefined),
+            resumeDownload: vi.fn().mockResolvedValue({ success: true }),
+            playDownload: vi.fn().mockResolvedValue({ success: true }),
         };
         downloadAdapter = createDownloadAdapter();
-        snackBarOpen.mockReset();
+        snackBarOpen.mockReset().mockResolvedValue(null);
         await TestBed.configureTestingModule({
             imports: [
                 NoopAnimationsModule,
@@ -225,7 +235,7 @@ describe('SeasonContainerComponent', () => {
                 },
                 SeasonDownloadCoordinator,
                 {
-                    provide: MatSnackBar,
+                    provide: LazySnackBar,
                     useValue: { open: snackBarOpen },
                 },
             ],
@@ -329,6 +339,9 @@ describe('SeasonContainerComponent', () => {
             '2': [createEpisode({ id: '201', season: 2 })],
         });
         fixture.detectChanges();
+        const row = () =>
+            fixture.nativeElement.querySelector('app-episode-item');
+        const firstSeasonRow = row();
 
         const pills =
             fixture.nativeElement.querySelectorAll('.season-tabs__pill');
@@ -337,6 +350,8 @@ describe('SeasonContainerComponent', () => {
 
         expect(component.selectedSeason()).toBe('2');
         expect(emittedSeasons).toEqual(['1', '2']);
+        // A new row, not the old one re-filled: no still lingers from S1.
+        expect(row()).not.toBe(firstSeasonRow);
         expect(
             fixture.nativeElement.querySelector('[data-episode-id="201"]')
         ).not.toBeNull();
@@ -614,6 +629,7 @@ describe('SeasonContainerComponent', () => {
         setRequiredInputs({ '1': [first, second] });
         fixture.detectChanges();
 
+        const enqueue = vi.spyOn(seasonDownload(), 'enqueueOne');
         episodeAction(101).click();
         fixture.detectChanges();
 
@@ -627,10 +643,9 @@ describe('SeasonContainerComponent', () => {
         );
 
         start.resolve({ success: true });
-        await Promise.resolve();
-        await Promise.resolve();
+        expect(enqueue).toHaveBeenCalledTimes(1);
+        await enqueue.mock.results[0].value;
         await fixture.whenStable();
-        fixture.detectChanges();
         expect(episodeAction(101).disabled).toBe(false);
     });
 
@@ -659,7 +674,7 @@ describe('SeasonContainerComponent', () => {
         expect(snackBarOpen).toHaveBeenCalledWith(
             'Added 1 · Skipped 1',
             undefined,
-            { duration: 5000 }
+            INFO_TOAST
         );
     });
 
@@ -777,20 +792,20 @@ describe('SeasonContainerComponent', () => {
         setRequiredInputs({ '1': [createEpisode()] });
         fixture.detectChanges();
 
-        void seasonDownload().enqueueSeason();
+        const submission = seasonDownload().enqueueSeason();
         fixture.detectChanges();
 
         expect(seasonDownload().batchRunning()).toBe(true);
 
         start.resolve({ success: true });
-        await Promise.resolve();
-        await Promise.resolve();
-        fixture.detectChanges();
+        await vi.waitFor(() => {
+            expect(downloadsServiceStub.loadDownloads).toHaveBeenCalledTimes(1);
+        });
         expect(seasonDownload().batchRunning()).toBe(true);
 
         refresh.resolve(undefined);
+        await submission;
         await fixture.whenStable();
-        fixture.detectChanges();
         expect(seasonDownload().batchRunning()).toBe(false);
         expect(seasonDownload().eligibleEpisodeCount()).toBe(1);
     });
@@ -895,7 +910,7 @@ describe('SeasonContainerComponent', () => {
                     'downloading',
                 ],
                 [104, false, 'Resume Paused', 'play_arrow'],
-                [105, false, 'Play Local: Local', 'folder_open'],
+                [105, false, 'Play local: Local', 'folder_open'],
                 [106, true, 'Download Unknown', 'block'],
                 [107, true, 'Download N/A', 'block'],
                 [108, false, 'Download Failed', 'download'],
@@ -934,9 +949,9 @@ describe('SeasonContainerComponent', () => {
                 filePath: '/authorized/downloads/local.mp4',
             }),
         ]);
-        const candidateSpy = jest.spyOn(downloadAdapter, 'createCandidate');
+        const candidateSpy = vi.spyOn(downloadAdapter, 'createCandidate');
         const coordinator = TestBed.inject(SeasonDownloadCoordinator);
-        const resolveDownloadSpy = jest.spyOn(coordinator, 'resolveDownload');
+        const resolveDownloadSpy = vi.spyOn(coordinator, 'resolveDownload');
         enableDownloads();
         setRequiredInputs({ '1': [paused, local] });
 
@@ -1038,8 +1053,8 @@ describe('SeasonContainerComponent', () => {
 
         expect(snackBarOpen).toHaveBeenCalledWith(
             'The episode could not be added to downloads.',
-            undefined,
-            { duration: 5000 }
+            'CLOSE',
+            ERROR_TOAST
         );
         expect(JSON.stringify(snackBarOpen.mock.calls)).not.toContain('alice');
         expect(JSON.stringify(snackBarOpen.mock.calls)).not.toContain(
@@ -1132,7 +1147,7 @@ describe('SeasonContainerComponent', () => {
         expect(snackBarOpen).toHaveBeenCalledWith(
             'Added 1 · Skipped 0 · Failed 1',
             undefined,
-            { duration: 5000 }
+            INFO_TOAST
         );
     });
 

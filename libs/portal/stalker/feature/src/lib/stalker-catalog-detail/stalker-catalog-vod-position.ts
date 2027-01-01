@@ -32,6 +32,15 @@ export class StalkerCatalogVodPosition {
     private unsubscribePositionUpdates: (() => void) | null = null;
     private stopActivityUpdates?: () => void;
     private loadGeneration = 0;
+    private readonly switched = () => {
+        this.discardPendingLoad();
+        this.position.set(null);
+        this.loaded.set(false);
+        const id = this.config.playlistId();
+        const item = this.config.selectedItem();
+        if (id && item && !this.config.isSeriesDetail())
+            void this.load(id, Number(item.id)).catch(() => undefined);
+    };
 
     constructor(private readonly config: StalkerCatalogVodPositionConfig) {}
 
@@ -40,6 +49,7 @@ export class StalkerCatalogVodPosition {
      * effect, so the host calls it from its constructor.
      */
     connect(): void {
+        window.addEventListener('iptvnator-profile-switched', this.switched);
         this.stopActivityUpdates = observeActivityChanges(() => {
             const id = this.config.playlistId();
             const item = this.config.selectedItem();
@@ -81,6 +91,8 @@ export class StalkerCatalogVodPosition {
     }
 
     disconnect(): void {
+        this.discardPendingLoad();
+        window.removeEventListener('iptvnator-profile-switched', this.switched);
         this.stopActivityUpdates?.();
         this.unsubscribePositionUpdates?.();
     }

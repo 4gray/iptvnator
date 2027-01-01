@@ -85,13 +85,15 @@ async function installUpdateFixture(
     );
 }
 
-test('keeps an unseen native close guarded until install IPC arrives @electron @settings', async ({
+test('keeps an unseen native close guarded until install IPC arrives @electron @settings @window', async ({
     dataDir,
 }) => {
     const app = await launchElectronApp(dataDir);
     try {
         await openSettings(app.mainWindow);
+        await openSettingsSection(app.mainWindow, 'appearance');
         await app.mainWindow
+            .getByTestId('select-theme')
             .getByRole('radio', { name: 'Dark', exact: true })
             .click();
         await installUpdateFixture(app, 'downloaded', true);
@@ -145,14 +147,16 @@ test('keeps an update error visible and retries from the notification @electron 
 });
 
 for (const entry of ['panel', 'about'] as const) {
-    test(`confirms unsaved settings before an update from ${entry} @electron @settings @persistence`, async ({
+    test(`confirms unsaved settings before an update from ${entry} @electron @settings @persistence @window`, async ({
         dataDir,
     }, info) => {
         let app = await launchElectronApp(dataDir);
         try {
             const page = app.mainWindow;
             await openSettings(page);
+            await openSettingsSection(page, 'appearance');
             await page
+                .getByTestId('select-theme')
                 .getByRole('radio', { name: 'Dark', exact: true })
                 .click();
             await expect(page.getByTestId('save-settings')).toBeVisible();
@@ -209,8 +213,11 @@ for (const entry of ['panel', 'about'] as const) {
             await closeElectronApp(app);
             app = await launchElectronApp(dataDir);
             await openSettings(app.mainWindow);
+            await openSettingsSection(app.mainWindow, 'appearance');
             await expect(
-                app.mainWindow.getByRole('radio', { name: 'Dark', exact: true })
+                app.mainWindow
+                    .getByTestId('select-theme')
+                    .getByRole('radio', { name: 'Dark', exact: true })
             ).toBeChecked();
         } finally {
             await closeElectronApp(app);

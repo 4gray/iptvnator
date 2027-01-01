@@ -9,32 +9,27 @@ import type {
 } from './keyboard-shortcut-definitions';
 
 export { APP_KEYBOARD_SHORTCUTS };
-export type { KeyboardShortcutGroupId };
-
-export interface KeyboardShortcutDisplayItem {
+interface KeyboardShortcutDisplayItem {
     id: string;
     labelKey: string;
-    icon: string;
     chords: readonly KeyboardShortcutDisplayChord[];
 }
 
-export interface KeyboardShortcutDisplayChord {
+interface KeyboardShortcutDisplayChord {
     id: string;
     ariaLabel: string;
     keys: readonly KeyboardShortcutDisplayKey[];
 }
 
-export interface KeyboardShortcutDisplayKey {
+interface KeyboardShortcutDisplayKey {
     id: string;
     label: string;
     ariaLabel: string;
-    isModifier: boolean;
 }
 
 export interface KeyboardShortcutDisplayGroup {
     id: KeyboardShortcutGroupId;
     labelKey: string;
-    icon: string;
     items: readonly KeyboardShortcutDisplayItem[];
 }
 
@@ -43,6 +38,8 @@ const KEY_LABELS = new Map<string, string>([
     ['ArrowRight', '→'],
     ['ArrowUp', '↑'],
     ['ArrowDown', '↓'],
+    ['PageUp', 'PgUp'],
+    ['PageDown', 'PgDn'],
     ['Escape', 'Esc'],
     ['Plus', '+'],
     ['Minus', '−'],
@@ -55,11 +52,11 @@ const KEY_ARIA_LABELS = new Map<string, string>([
     ['ArrowRight', 'Right arrow'],
     ['ArrowUp', 'Up arrow'],
     ['ArrowDown', 'Down arrow'],
+    ['PageUp', 'Page Up'],
+    ['PageDown', 'Page Down'],
     ['Escape', 'Escape'],
     ['[', 'Left bracket'],
 ]);
-
-const MODIFIER_KEYS = new Set(['Cmd', 'Ctrl', 'Alt', 'Shift']);
 
 export function getKeyboardShortcutGroups(options: {
     isMac: boolean;
@@ -76,7 +73,6 @@ export function getKeyboardShortcutGroups(options: {
             .map((shortcut) => ({
                 id: shortcut.id,
                 labelKey: shortcut.labelKey,
-                icon: shortcut.icon,
                 chords: shortcut.keys.map((key) =>
                     resolveShortcutChord(key, options.isMac)
                 ),
@@ -90,6 +86,17 @@ export function isKeyboardShortcutHelpTrigger(event: KeyboardEvent): boolean {
     }
 
     return event.key === '?' || (event.key === '/' && event.shiftKey);
+}
+
+/** True for the mini player key: a plain `I`, on any layout that has it. */
+export function isMiniPlayerShortcut(event: KeyboardEvent): boolean {
+    return (
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !event.repeat &&
+        event.key.toLowerCase() === 'i'
+    );
 }
 
 /**
@@ -181,7 +188,6 @@ function resolveShortcutChord(
             id: shortcutKey.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
             label: KEY_LABELS.get(shortcutKey) ?? shortcutKey,
             ariaLabel: KEY_ARIA_LABELS.get(shortcutKey) ?? shortcutKey,
-            isModifier: MODIFIER_KEYS.has(shortcutKey),
         })),
     };
 }

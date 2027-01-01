@@ -7,7 +7,7 @@ interface RouteScopedExternalLaunch {
     readonly content: PlayerContentInfo;
 }
 
-export interface ExternalLaunchRouteIdentity {
+interface ExternalLaunchRouteIdentity {
     readonly playlistId: string;
     readonly contentId: number;
 }

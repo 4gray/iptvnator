@@ -1,6 +1,21 @@
 {
     "$schema": "./node_modules/@angular/service-worker/config/schema.json",
     "index": "/index.html",
+    "navigationUrls": [
+        "/**",
+        "!/**/*.*",
+        "!/**/*__*",
+        "!/**/*__*/**",
+        "!/pair-device",
+        "!/approve-device",
+        "!/approve-device/**",
+        "!/approve-tv",
+        "!/api/v1/device-pairing/tv-oauth/callback",
+        "!/cdn-cgi",
+        "!/cdn-cgi/**",
+        "!/.well-known",
+        "!/.well-known/**"
+    ],
     "assetGroups": [
         {
             "name": "app",
@@ -11,6 +26,7 @@
                     "/index.html",
                     "/manifest.webmanifest",
                     "/assets/i18n/en.json",
+                    "/assets/images/mascot/profiles-offline.webp",
                     "/*.css",
                     "/*.js"
                 ]

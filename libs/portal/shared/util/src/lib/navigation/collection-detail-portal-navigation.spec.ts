@@ -256,11 +256,6 @@ describe('getUnifiedCollectionDetailNavigation', () => {
     });
 
     it('pins a usable id so an alternate-id row still gets history return', () => {
-        // buildStalkerSelectedVodItem() derives `id` from `id ?? stream_id`,
-        // so a movie_id-only row would open with an empty identity and the
-        // marker would have nothing to bind to. Pinning the resolved id keeps
-        // these rows on the history return instead of degrading to a
-        // re-navigation that resets the collection's tab.
         const navigation = getUnifiedCollectionDetailNavigation(
             {
                 uid: 'stalker::stalker-1::movie-5',
@@ -384,11 +379,27 @@ describe('resolveStalkerBackNavigation', () => {
         expect(
             resolveStalkerBackNavigation(handoff, { stream_id: 'movie-5' })
         ).toEqual({ kind: 'history-back' });
-        // series_id/movie_id do not survive normalization, so the builder
-        // pins a usable `id` instead of binding to them; a selection that
-        // still reports only movie_id cannot match.
+        // The raw row needs its ID pinned before it can match the marker.
         expect(
             resolveStalkerBackNavigation(handoff, { movie_id: 'movie-5' })
+        ).toEqual({ kind: 'none' });
+    });
+
+    it('leads back to the Library where a title of it would only close', () => {
+        const url = '/workspace/stalker/p/vod/5?from=library&item=9#x';
+        const library = { kind: 'navigate', url: '/workspace/library' };
+        expect(resolveStalkerBackNavigation(null, { id: '9' }, url)).toEqual(
+            library
+        );
+        expect(resolveStalkerBackNavigation(handoff, { id: '9' }, url)).toEqual(
+            library
+        );
+        expect(
+            resolveStalkerBackNavigation(
+                null,
+                { id: '9' },
+                '/workspace/stalker/p/vod/5?item=9'
+            )
         ).toEqual({ kind: 'none' });
     });
 

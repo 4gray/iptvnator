@@ -32,11 +32,11 @@ function fixture(t) {
     return { root, app };
 }
 
-test('TV build metadata follows the manifests and remains usable without Git', (t) => {
+test('TV version follows the workspace even with a stale app manifest and no Git', (t) => {
     const { root, app } = fixture(t);
-    assert.deepEqual(tvBuildInfo(root, '2026-01-02T03:04:05.000Z'), {
+    assert.deepEqual(tvBuildInfo(root, '2026-01-02T03:04:05.000Z', '', ''), {
         title: app.title,
-        version: app.version,
+        version: '0.30.0',
         vendor: app.vendor,
         appId: app.id,
         releaseVersion: '0.30.0',
@@ -46,6 +46,29 @@ test('TV build metadata follows the manifests and remains usable without Git', (
         modified: false,
         builtAt: '2026-01-02T03:04:05.000Z',
     });
+});
+
+test('Nightly uses a separate application and an increasing numeric webOS version', (t) => {
+    const { root } = fixture(t);
+    const version = '0.30.1-nightly.20260102.99';
+    const first = tvBuildInfo(root, undefined, version, '');
+    const next = tvBuildInfo(
+        root,
+        undefined,
+        '0.30.1-nightly.20260102.100',
+        ''
+    );
+    assert.equal(first.title, 'Synthetic TV Nightly');
+    assert.equal(first.appId, 'com.iptvnator.tv.nightly');
+    assert.equal(first.releaseVersion, version);
+    assert.equal(first.version, '0.30.99');
+    assert.equal(next.version, '0.30.100');
+    assert.equal(next.appId, first.appId);
+    for (const invalid of ['0.30.0', version + '-test', version + '00000000'])
+        assert.throws(
+            () => tvBuildInfo(root, undefined, invalid, ''),
+            /TV_NIGHTLY_VERSION/
+        );
 });
 
 test('a new revision and local changes invalidate the build identity cache key', (t) => {
@@ -93,4 +116,19 @@ test('a new revision and local changes invalidate the build identity cache key',
         ),
         { ...next, modified: true }
     );
+});
+
+test('explicit server client is separate and cannot reinterpret stable or nightly upgrades', (t) => {
+    const { root, app } = fixture(t);
+    const stable = tvBuildInfo(root, undefined, '', '');
+    const optIn = tvBuildInfo(root, undefined, '', '0.30.100');
+    assert.equal(stable.appId, app.id);
+    assert.equal(stable.serverClient, undefined);
+    assert.equal(optIn.appId, 'com.iptvnator.tv.serverclient');
+    assert.equal(optIn.serverClient, true);
+    assert.equal(optIn.version, '0.30.100');
+    assert.throws(() =>
+        tvBuildInfo(root, undefined, '0.30.1-nightly.20260102.99', '0.30.100')
+    );
+    assert.throws(() => tvBuildInfo(root, undefined, '', 'invalid'));
 });

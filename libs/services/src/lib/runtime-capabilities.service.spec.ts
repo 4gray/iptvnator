@@ -1,3 +1,4 @@
+import { TestBed } from '@angular/core/testing';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
 
 describe('RuntimeCapabilitiesService', () => {
@@ -11,7 +12,7 @@ describe('RuntimeCapabilitiesService', () => {
     });
 
     it('offers the portal cooldown setting only with both desktop bridge methods', () => {
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
         testWindow.electron = { updateSettings: jest.fn() };
         expect(service.supportsPortalConnectivityGuard).toBe(false);
         testWindow.electron['resetHostConnectivityGuard'] = jest.fn();
@@ -20,8 +21,22 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsPortalConnectivityGuard).toBe(false);
     });
 
+    it('offers storage usage only with the whole storage bridge', () => {
+        const service = TestBed.inject(RuntimeCapabilitiesService);
+        testWindow.electron = {
+            storageGetUsage: jest.fn(),
+            storageCompactDatabase: jest.fn(),
+            storageClearImageCache: jest.fn(),
+        };
+        expect(service.supportsStorageUsage).toBe(false);
+        testWindow.electron['storageRevealDataDirectory'] = jest.fn();
+        expect(service.supportsStorageUsage).toBe(true);
+        testWindow.electron = undefined;
+        expect(service.supportsStorageUsage).toBe(false);
+    });
+
     it('offers the parental lock worker filter only with both bridge methods', () => {
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
         testWindow.electron = { setParentalLockState: jest.fn() };
         expect(service.supportsParentalLockSqliteFilter).toBe(false);
         testWindow.electron['dbSetCategoryLocks'] = jest.fn();
@@ -30,10 +45,20 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsParentalLockSqliteFilter).toBe(false);
     });
 
+    it('offers built-in hosting only when both Electron server methods are available', () => {
+        const service = TestBed.inject(RuntimeCapabilitiesService);
+        testWindow.electron = undefined;
+        expect(service.supportsHostedServer).toBe(false);
+        testWindow.electron = { hostedServerControl: jest.fn() };
+        expect(service.supportsHostedServer).toBe(false);
+        testWindow.electron['hostedServerAccessCode'] = jest.fn();
+        expect(service.supportsHostedServer).toBe(true);
+    });
+
     it('reports browser PWA capabilities when the Electron bridge is absent', () => {
         testWindow.electron = undefined;
 
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.environment).toBe('pwa');
         expect(service.isPwa).toBe(true);
@@ -66,6 +91,7 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsEpgDataManagement).toBe(false);
         expect(service.supportsEpgGuide).toBe(false);
         expect(service.supportsEpgProgramSearch).toBe(false);
+        expect(service.supportsEpgCancel).toBe(false);
     });
 
     it('reports Electron capabilities from the available preload bridge methods', () => {
@@ -165,7 +191,7 @@ describe('RuntimeCapabilitiesService', () => {
             searchEpgPrograms: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.environment).toBe('electron');
         expect(service.isElectron).toBe(true);
@@ -212,7 +238,7 @@ describe('RuntimeCapabilitiesService', () => {
             updateRemoteControlStatus: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.environment).toBe('electron');
         expect(service.platform).toBeUndefined();
@@ -242,11 +268,17 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsEpgDataManagement).toBe(false);
         expect(service.supportsEpgGuide).toBe(false);
         expect(service.supportsEpgProgramSearch).toBe(false);
+        expect(service.supportsEpgCancel).toBe(false);
+
+        testWindow.electron = {
+            cancelEpgFetch: jest.fn(),
+        };
+        expect(service.supportsEpgCancel).toBe(true);
     });
 
     it('reads the bridge dynamically so tests and late preload setup stay accurate', () => {
         testWindow.electron = undefined;
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.isPwa).toBe(true);
 
@@ -259,7 +291,7 @@ describe('RuntimeCapabilitiesService', () => {
     it('keeps the Xtream SQLite data source disabled when only generic SQLite methods exist', () => {
         testWindow.electron = createPlaylistStorageBridge();
 
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.supportsSqlite).toBe(true);
         expect(service.supportsAppStateStorage).toBe(true);
@@ -271,7 +303,7 @@ describe('RuntimeCapabilitiesService', () => {
             dbGetAppState: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsAppStateStorage).toBe(false);
@@ -290,7 +322,7 @@ describe('RuntimeCapabilitiesService', () => {
             dbGetPlaylist: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsStalkerPlaylistSqliteSync).toBe(false);
@@ -306,7 +338,7 @@ describe('RuntimeCapabilitiesService', () => {
 
     it('offers the startup window mode only with both the settings mirror and the F11 toggle', () => {
         testWindow.electron = undefined;
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.supportsStartupWindowMode).toBe(false);
 
@@ -325,8 +357,21 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsStartupWindowMode).toBe(true);
     });
 
+    it('offers the couch mode only where the window forwards Back', () => {
+        const service = TestBed.inject(RuntimeCapabilitiesService);
+
+        testWindow.electron = undefined;
+        expect(service.supportsCouchMode).toBe(false);
+
+        testWindow.electron = { updateSettings: jest.fn() };
+        expect(service.supportsCouchMode).toBe(false);
+
+        testWindow.electron = { onWindowBackRequested: jest.fn() };
+        expect(service.supportsCouchMode).toBe(true);
+    });
+
     it('offers window Back gestures only with their push subscription', () => {
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         testWindow.electron = undefined;
         expect(service.supportsWindowBackGestures).toBe(false);
@@ -347,7 +392,7 @@ describe('RuntimeCapabilitiesService', () => {
             openInVlc: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsManagedExternalPlayers).toBe(true);
@@ -371,7 +416,7 @@ describe('RuntimeCapabilitiesService', () => {
             checkEpgFreshness: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsEpg).toBe(false);
@@ -405,7 +450,7 @@ describe('RuntimeCapabilitiesService', () => {
             searchEpgPrograms: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.supportsEpg).toBe(true);
         expect(service.supportsEpgImport).toBe(true);
@@ -436,13 +481,13 @@ describe('RuntimeCapabilitiesService', () => {
             getEpgProgramsForChannels: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.supportsEpgGuide).toBe(false);
     });
 
     it('offers provider EPG wherever the portal transport exists, independently of XMLTV', () => {
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         // PWA: PwaService forwards XTREAM_REQUEST and STALKER_REQUEST to the
         // backend proxy, so portal guides work without any XMLTV support.
@@ -470,7 +515,7 @@ describe('RuntimeCapabilitiesService', () => {
     });
 
     it('offers provider catch-up playback only in the desktop app', () => {
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         testWindow.electron = undefined;
         expect(service.supportsProviderCatchUp).toBe(false);
@@ -484,7 +529,7 @@ describe('RuntimeCapabilitiesService', () => {
             downloadsGetList: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsDownloads).toBe(false);
@@ -521,7 +566,7 @@ describe('RuntimeCapabilitiesService', () => {
             recordingsGetList: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsRecordings).toBe(false);
@@ -554,7 +599,7 @@ describe('RuntimeCapabilitiesService', () => {
             saveFileDialog: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsDesktopFileSave).toBe(false);
@@ -572,7 +617,7 @@ describe('RuntimeCapabilitiesService', () => {
             refreshPlaylist: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsPlaylistRefresh).toBe(false);
@@ -594,7 +639,7 @@ describe('RuntimeCapabilitiesService', () => {
             dbSetAppState: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsSqlite).toBe(false);
@@ -614,7 +659,7 @@ describe('RuntimeCapabilitiesService', () => {
             dbClearAllPlaybackPositions: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.supportsPlaybackPositionStorage).toBe(false);
         expect(service.supportsPlaybackPositionUpdates).toBe(false);
@@ -651,7 +696,7 @@ describe('RuntimeCapabilitiesService', () => {
             xtreamRequest: jest.fn(),
         };
 
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsXtreamSqliteDataSource).toBe(false);
@@ -661,7 +706,7 @@ describe('RuntimeCapabilitiesService', () => {
     it('requires the durable favorite backup reader in the Xtream SQLite contract', () => {
         const bridge = createXtreamSqliteBridge();
         testWindow.electron = bridge;
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
         expect(service.supportsXtreamSqliteDataSource).toBe(true);
         delete bridge['dbGetFavoritesForBackup'];
         expect(service.supportsXtreamSqliteDataSource).toBe(false);
@@ -669,10 +714,26 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsXtreamSqliteDataSource).toBe(true);
     });
 
+    it('requires the guarded startup protocol in addition to Xtream SQLite', () => {
+        const service = TestBed.inject(RuntimeCapabilitiesService);
+        testWindow.electron = createXtreamSqliteBridge();
+        expect(service.supportsXtreamSqliteDataSource).toBe(true);
+        expect(service.supportsXtreamStartupRefresh).toBe(false);
+
+        testWindow.electron = {
+            ...testWindow.electron,
+            xtreamStartupRefreshVersion: 1,
+        };
+        expect(service.supportsXtreamStartupRefresh).toBe(true);
+
+        delete testWindow.electron['dbDeleteXtreamContent'];
+        expect(service.supportsXtreamStartupRefresh).toBe(false);
+    });
+
     it('keeps Xtream SQLite and ordinary position storage when atomic restore is unavailable', () => {
         const bridge = createXtreamSqliteBridge();
         testWindow.electron = bridge;
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
         expect(service.supportsXtreamSqliteDataSource).toBe(true);
         delete bridge['dbReplaceAllPlaybackPositions'];
         expect(service.supportsXtreamSqliteDataSource).toBe(true);
@@ -684,7 +745,7 @@ describe('RuntimeCapabilitiesService', () => {
     it('supports Xtream section navigation in Electron when only the SQLite data source is available', () => {
         testWindow.electron = createXtreamSqliteBridge();
 
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
 
         expect(service.isElectron).toBe(true);
         expect(service.supportsXtreamSqliteDataSource).toBe(true);

@@ -1,16 +1,22 @@
-import { inject, Signal } from '@angular/core';
+import {
+    captureHistoryOwner,
+    captureHistorySource,
+    XtreamHistoryOrder,
+} from '@iptvnator/services/history-events';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import { DestroyRef, inject, Signal } from '@angular/core';
 import {
     patchState,
     signalStoreFeature,
+    type,
     withMethods,
     withState,
 } from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
-import { pipe, switchMap, tap } from 'rxjs';
+import { pipe, switchMap } from 'rxjs';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
     ContentMetadataPatch,
-    normalizeContentMetadataPatch,
     PortalRecentItem,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -19,223 +25,224 @@ import {
 } from './data-sources/xtream-data-source.interface';
 
 export interface RecentlyViewedItem extends PortalRecentItem {
-    /** @deprecated Redundant — always equals `id`. Retained for compat. */
-    content_id: number | string;
+    /** @deprecated Native row ID; absent for received history without a catalog row. */
+    content_id: number | string | null;
 }
 
-function mapDbRecentItem(
-    item: {
-        id: number;
-        title: string;
-        type: string;
-        poster_url: string;
-        backdrop_url?: string | null;
-        viewed_at?: string;
-        xtream_id: number;
-        category_id: number | string;
-    },
-    playlistId: string
-): RecentlyViewedItem {
-    return {
-        id: item.id,
-        title: item.title,
-        type: item.type as 'live' | 'movie' | 'series',
-        poster_url: item.poster_url,
-        backdrop_url: item.backdrop_url ?? undefined,
-        content_id: item.id,
-        playlist_id: playlistId,
-        viewed_at: item.viewed_at || '',
-        xtream_id: item.xtream_id,
-        category_id: item.category_id,
-    };
-}
+const recentOperations = () => import('./xtream-recent-operations');
+const captureRecentOwner = (playlistId: string) =>
+    captureHistoryOwner(
+        sourceConnection()?.instanceId,
+        playlistId,
+        () => sourceConnection()?.instanceId,
+        'history'
+    );
 
 export const withRecentItems = function () {
     return signalStoreFeature(
+        { state: type<{ playlistId: string | null }>() },
         withState<{ recentItems: RecentlyViewedItem[] }>({
             recentItems: [],
         }),
-        withMethods((store, dataSource = inject(XTREAM_DATA_SOURCE)) => ({
-            loadRecentItems: rxMethod<{ id: string }>(
-                pipe(
-                    switchMap(async (playlist) => {
-                        const items = await dataSource.getRecentItems(
-                            playlist.id
-                        );
-                        return items.map((item) =>
-                            mapDbRecentItem(item, playlist.id)
-                        );
-                    }),
-                    tap((items: RecentlyViewedItem[]) =>
-                        patchState(store, { recentItems: items })
-                    )
-                )
-            ),
-        })),
         withMethods(
             (
                 store,
                 dataSource = inject(XTREAM_DATA_SOURCE),
-                runtime = inject(RuntimeCapabilitiesService)
-            ) => ({
-                addRecentItem: rxMethod<{
-                    xtreamId: number | string;
-                    contentType: 'live' | 'movie' | 'series';
-                    playlist: Signal<{ id: string } | null | undefined>;
-                    backdropUrl?: string;
-                    playedContent?: XtreamPlayedContent;
-                }>(
-                    pipe(
-                        switchMap(
-                            async ({
-                                xtreamId,
-                                contentType,
-                                playlist,
-                                backdropUrl,
-                                playedContent,
-                            }) => {
-                                const playlistId = playlist()?.id;
-                                const normalizedXtreamId = Number(xtreamId);
-                                if (
-                                    !playlistId ||
-                                    !Number.isFinite(normalizedXtreamId) ||
-                                    normalizedXtreamId <= 0
-                                ) {
-                                    return;
-                                }
-
-                                const identity = playedContent
-                                    ? normalizeContentMetadataPatch({
-                                          tmdbId:
-                                              playedContent.tmdbId ?? undefined,
-                                          releaseYear:
-                                              playedContent.releaseYear ??
-                                              undefined,
-                                      })
-                                    : null;
-                                const content =
-                                    await dataSource.getContentByXtreamId(
-                                        normalizedXtreamId,
-                                        playlistId,
-                                        contentType,
-                                        ...(runtime.supportsXtreamSqliteDataSource &&
-                                        identity
-                                            ? [identity]
-                                            : [])
-                                    );
-                                const contentId =
-                                    content?.id ??
-                                    (!runtime.supportsXtreamSqliteDataSource
-                                        ? normalizedXtreamId
-                                        : null);
-
-                                if (contentId != null) {
-                                    await dataSource.addRecentItem(
-                                        { id: contentId, type: contentType },
-                                        playlistId,
-                                        backdropUrl,
-                                        ...(playedContent
-                                            ? ([playedContent] as const)
-                                            : [])
-                                    );
-
-                                    // Reload after add/update so re-watched items
-                                    // immediately move to the top in recently-viewed.
-                                    const items =
-                                        await dataSource.getRecentItems(
-                                            playlistId
-                                        );
-                                    patchState(store, {
-                                        recentItems: items.map((item) =>
-                                            mapDbRecentItem(item, playlistId)
-                                        ),
-                                    });
-                                }
-                            }
-                        )
-                    )
-                ),
-                async backfillContentMetadata({
-                    xtreamId,
-                    contentType,
-                    playlist,
-                    patch,
-                }: {
-                    xtreamId: number | string;
-                    contentType: 'live' | 'movie' | 'series';
-                    playlist: Signal<{ id: string } | null | undefined>;
-                    patch: ContentMetadataPatch;
-                }): Promise<void> {
-                    const playlistId = playlist()?.id;
-                    const normalizedXtreamId = Number(xtreamId);
-                    const normalized = normalizeContentMetadataPatch(patch);
-                    if (
-                        !playlistId ||
-                        !Number.isFinite(normalizedXtreamId) ||
-                        normalizedXtreamId <= 0 ||
-                        !normalized
-                    ) {
-                        return;
-                    }
-
-                    const content = await dataSource.getContentByXtreamId(
-                        normalizedXtreamId,
-                        playlistId,
-                        contentType,
-                        ...(runtime.supportsXtreamSqliteDataSource &&
-                        (normalized.tmdbId != null ||
-                            normalized.releaseYear != null)
-                            ? [normalized]
-                            : [])
-                    );
-                    const contentId =
-                        content?.id ??
-                        (!runtime.supportsXtreamSqliteDataSource
-                            ? normalizedXtreamId
-                            : null);
-                    if (contentId == null) return;
-
-                    await dataSource.setContentMetadataIfMissing(
-                        { id: contentId, type: contentType },
-                        playlistId,
-                        normalized
-                    );
-                },
-                clearRecentItems: rxMethod<{ id: string }>(
+                runtime = inject(RuntimeCapabilitiesService),
+                historyOrder = inject(XtreamHistoryOrder)
+            ) => {
+                const publish = (
+                    id: string,
+                    current: () => boolean,
+                    items: RecentlyViewedItem[]
+                ) => {
+                    if (current() && store.playlistId() === id)
+                        patchState(store, { recentItems: items });
+                };
+                let loadSequence = 0;
+                let refresh: (() => void) | undefined;
+                const changes = new AbortController();
+                window.addEventListener(
+                    'iptvnator-history-changed',
+                    () => refresh?.(),
+                    { signal: changes.signal }
+                );
+                window.addEventListener(
+                    'iptvnator-profile-switched',
+                    () => {
+                        patchState(store, { recentItems: [] });
+                        refresh?.();
+                    },
+                    { signal: changes.signal }
+                );
+                inject(DestroyRef).onDestroy(() => {
+                    loadSequence++;
+                    changes.abort();
+                });
+                const loadRecentItems = rxMethod<{ id: string }>(
                     pipe(
                         switchMap(async (playlist) => {
-                            await dataSource.clearRecentItems(playlist.id);
-                            patchState(store, { recentItems: [] });
+                            const requestId = ++loadSequence;
+                            const sourceCurrent = captureHistorySource(
+                                sourceConnection()?.instanceId,
+                                playlist.id,
+                                () => sourceConnection()?.instanceId
+                            );
+                            const current = captureRecentOwner(playlist.id);
+                            refresh = () => {
+                                if (
+                                    sourceCurrent() &&
+                                    store.playlistId() === playlist.id
+                                )
+                                    loadRecentItems(playlist);
+                            };
+                            let items: RecentlyViewedItem[];
+                            try {
+                                const { loadXtreamRecent } =
+                                    await recentOperations();
+                                items = await loadXtreamRecent(
+                                    dataSource,
+                                    playlist.id
+                                );
+                            } catch {
+                                // A retired/offline read must not terminate this mounted rxMethod.
+                                return;
+                            }
+                            if (requestId === loadSequence)
+                                publish(playlist.id, current, items);
                         })
                     )
-                ),
-                removeRecentItem: rxMethod<{
-                    itemId: number;
-                    contentType?: 'live' | 'movie' | 'series';
-                    playlistId: string;
-                }>(
-                    pipe(
-                        switchMap(
-                            async ({ itemId, playlistId, contentType }) => {
-                                await dataSource.removeRecentItem(
-                                    contentType
-                                        ? { id: itemId, type: contentType }
-                                        : itemId,
-                                    playlistId
-                                );
-                                // Reload recent items to update UI
-                                const items =
-                                    await dataSource.getRecentItems(playlistId);
-                                patchState(store, {
-                                    recentItems: items.map((item) =>
-                                        mapDbRecentItem(item, playlistId)
-                                    ),
-                                });
-                            }
+                );
+                return {
+                    loadRecentItems,
+                    async prepareRecentActions(): Promise<void> {
+                        await recentOperations();
+                    },
+                    addRecentItem: rxMethod<{
+                        xtreamId: number | string;
+                        contentType: 'live' | 'movie' | 'series';
+                        playlist: Signal<{ id: string } | null | undefined>;
+                        backdropUrl?: string;
+                        playedContent?: XtreamPlayedContent;
+                        viewedAt?: string;
+                    }>(
+                        pipe(
+                            switchMap(async ({ playlist, ...item }) => {
+                                const playlistId = playlist()?.id;
+                                if (!playlistId) return;
+                                const current = captureRecentOwner(playlistId);
+                                const sqlite =
+                                    runtime.supportsXtreamSqliteDataSource;
+                                const write = async () => {
+                                    const { recordXtreamRecent } =
+                                        await recentOperations();
+                                    return recordXtreamRecent(
+                                        dataSource,
+                                        sqlite,
+                                        { ...item, playlistId },
+                                        current
+                                    );
+                                };
+                                let items: RecentlyViewedItem[] | undefined;
+                                try {
+                                    items = sqlite
+                                        ? await historyOrder.run(
+                                              playlistId,
+                                              write,
+                                              item.contentType === 'live'
+                                                  ? playlistId
+                                                  : undefined
+                                          )
+                                        : await write();
+                                } catch {
+                                    // One refused/offline confirmation must not end the long-lived rxMethod.
+                                    return;
+                                }
+                                if (items) publish(playlistId, current, items);
+                            })
                         )
-                    )
-                ),
-            })
+                    ),
+                    async backfillContentMetadata({
+                        xtreamId,
+                        contentType,
+                        playlist,
+                        patch,
+                    }: {
+                        xtreamId: number | string;
+                        contentType: 'live' | 'movie' | 'series';
+                        playlist: Signal<{ id: string } | null | undefined>;
+                        patch: ContentMetadataPatch;
+                    }): Promise<void> {
+                        const playlistId = playlist()?.id;
+                        if (!playlistId) return;
+                        const current = captureRecentOwner(playlistId);
+                        const { backfillXtreamRecentMetadata } =
+                            await recentOperations();
+                        if (!current()) return;
+                        await backfillXtreamRecentMetadata(
+                            dataSource,
+                            runtime.supportsXtreamSqliteDataSource,
+                            {
+                                playlistId,
+                                xtreamId,
+                                contentType,
+                                patch,
+                            },
+                            current
+                        );
+                    },
+                    clearRecentItems: rxMethod<{ id: string }>(
+                        pipe(
+                            switchMap(async (playlist) => {
+                                const current = captureRecentOwner(playlist.id);
+                                const clear = async () => {
+                                    if (!current()) return;
+                                    await dataSource.clearRecentItems(
+                                        playlist.id
+                                    );
+                                    publish(playlist.id, current, []);
+                                };
+                                try {
+                                    if (runtime.supportsXtreamSqliteDataSource)
+                                        await historyOrder.run(
+                                            playlist.id,
+                                            clear,
+                                            playlist.id
+                                        );
+                                    else await clear();
+                                } catch {
+                                    // A refused edit leaves later explicit choices subscribed.
+                                }
+                            })
+                        )
+                    ),
+                    removeRecentItem: rxMethod<{
+                        itemId: number;
+                        contentType?: 'live' | 'movie' | 'series';
+                        playlistId: string;
+                    }>(
+                        pipe(
+                            switchMap(async (item) => {
+                                try {
+                                    const current = captureRecentOwner(
+                                        item.playlistId
+                                    );
+                                    const { removeXtreamRecent } =
+                                        await recentOperations();
+                                    if (!current()) return;
+                                    const items = await removeXtreamRecent(
+                                        dataSource,
+                                        item
+                                    );
+                                    publish(item.playlistId, current, items);
+                                } catch {
+                                    // A refused edit leaves later explicit choices subscribed.
+                                }
+                            })
+                        )
+                    ),
+                };
+            }
         )
     );
 };

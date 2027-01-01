@@ -36,6 +36,7 @@ import { WorkspaceShellRouteStateService } from '../workspace-shell/services/wor
         role: 'dialog',
         'aria-modal': 'true',
         '[attr.aria-label]': 'dialogLabel',
+        '(keydown)': 'onKeydown($event)',
     },
 })
 export class WorkspaceLiveCategoriesPopoverComponent {
@@ -59,6 +60,18 @@ export class WorkspaceLiveCategoriesPopoverComponent {
     readonly section = this.routeState.currentSection;
     /** Fired when the popover wants to be closed by its host. */
     readonly closed = output<void>();
+
+    /**
+     * Escape from anywhere in the panel. The service also listens on the
+     * overlay, but a header action's tooltip is an overlay of its own,
+     * stacked above this one, and takes that keydown stream while it lives.
+     */
+    onKeydown(event: KeyboardEvent): void {
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+            event.preventDefault();
+            this.closed.emit();
+        }
+    }
 
     onCategorySelected(): void {
         this.closed.emit();

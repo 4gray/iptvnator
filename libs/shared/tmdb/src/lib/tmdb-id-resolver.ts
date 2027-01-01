@@ -2,12 +2,7 @@ import { loadTmdbMatcher } from './tmdb-matcher-loader';
 import { TmdbMediaType } from '@iptvnator/shared/interfaces';
 import { TmdbApiClient } from './tmdb-api-client';
 import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
-import {
-    TMDB_MATCH_CACHE_TTL_MS,
-    TMDB_NEGATIVE_MATCH_CACHE_TTL_MS,
-    tmdbSearchLanguagesForTitle,
-} from './tmdb-config';
-import type { SearchTitleVariant } from './tmdb-matcher';
+import { TMDB_NEGATIVE_MATCH_CACHE_TTL_MS } from './tmdb-config';
 import { TmdbEnrichmentQuery } from './tmdb.types';
 
 /**
@@ -40,111 +35,21 @@ export class TmdbIdResolver {
      */
     async resolveBySearch(
         mediaType: TmdbMediaType,
-        query: TmdbEnrichmentQuery
+        query: TmdbEnrichmentQuery,
+        missingIds?: readonly number[]
     ): Promise<number | null> {
-        // Try the original title, the display title, then language-prefix-
-        // stripped fallbacks; the first confident match wins.
-        const { buildSearchTitleVariants, extractYear } =
-            await loadTmdbMatcher();
-        const variants = buildSearchTitleVariants(
-            query.title,
-            query.originalTitle
-        );
-        const year = query.year ?? extractYear(null, query.title);
-
-        for (const variant of variants) {
-            const resolved = await this.resolveVariant(
-                mediaType,
-                variant,
-                year
-            );
-            if (resolved !== null) {
-                return resolved;
-            }
-        }
-
-        return null;
-    }
-
-    /** One variant's cached or freshly searched verdict; null on a miss. */
-    private async resolveVariant(
-        mediaType: TmdbMediaType,
-        variant: SearchTitleVariant,
-        year: number | null
-    ): Promise<number | null> {
-        const languages = tmdbSearchLanguagesForTitle(
-            variant.normalized,
-            this.runtime.appLanguage()
-        );
-        for (const language of languages) {
-            const resolved = await this.resolveVariantInLanguage(
-                mediaType,
-                variant,
-                year,
-                language
-            );
-            if (resolved !== null) {
-                return resolved;
-            }
-        }
-        return null;
-    }
-
-    /** Cache each language independently, including confirmed misses. */
-    private async resolveVariantInLanguage(
-        mediaType: TmdbMediaType,
-        variant: SearchTitleVariant,
-        year: number | null,
-        language: string
-    ): Promise<number | null> {
-        const { buildSearchLookupKey, pickConfidentMatch } =
-            await loadTmdbMatcher();
-        const lookupKey = buildSearchLookupKey(variant.query, year);
-
-        const cached = await this.cache.get(mediaType, lookupKey, language);
-        const ttl =
-            cached?.tmdbId !== null && cached?.tmdbId !== undefined
-                ? TMDB_MATCH_CACHE_TTL_MS
-                : TMDB_NEGATIVE_MATCH_CACHE_TTL_MS;
-        if (this.cache.isFresh(cached, ttl)) {
-            return cached?.tmdbId ?? null;
-        }
-
-        // Search by title only: TMDB's year params filter strictly; the
-        // ±1/season tolerance lives in pickConfidentMatch instead. The wire
-        // query is the provider's own spelling (`variant.query`), never the
-        // folded comparison key: TMDB does not fold Cyrillic "й" the way
-        // the key does, and a folded query finds nothing.
-        const results =
-            mediaType === 'movie'
-                ? await this.api.searchMovie(
-                      variant.query,
-                      null,
-                      language,
-                      this.runtime.apiKey()
-                  )
-                : await this.api.searchTv(
-                      variant.query,
-                      null,
-                      language,
-                      this.runtime.apiKey()
-                  );
-
-        const match = pickConfidentMatch(
-            results,
-            { title: variant.normalized, year },
-            mediaType
-        );
-
-        await this.cache.set({
+        const { resolveTmdbTitle } = await import('./tmdb-title-lookup');
+        return resolveTmdbTitle(
+            {
+                runtime: this.runtime,
+                api: this.api,
+                cache: this.cache,
+                isRemoved: (id) => this.isKnownBadProviderId(mediaType, id),
+            },
             mediaType,
-            lookupKey,
-            language,
-            tmdbId: match?.id ?? null,
-            payload: null,
-        });
-
-        return match?.id ?? null;
+            query,
+            missingIds
+        );
     }
 
     /**
@@ -168,7 +73,10 @@ export class TmdbIdResolver {
             buildBadProviderIdLookupKey(tmdbId),
             BAD_ID_CACHE_LANGUAGE
         );
-        return this.cache.isFresh(cached, TMDB_NEGATIVE_MATCH_CACHE_TTL_MS);
+        return (
+            cached?.tmdbId === null &&
+            this.cache.isFresh(cached, TMDB_NEGATIVE_MATCH_CACHE_TTL_MS)
+        );
     }
 
     async rememberBadProviderId(

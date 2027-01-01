@@ -9,27 +9,49 @@ export interface EmbeddedMpvBounds {
     y: number;
     width: number;
     height: number;
+    /**
+     * Height at the bottom edge the video leaves uncovered for the controls,
+     * without moving or resizing the picture. Only engines with the
+     * `controlsOverlay` capability read it.
+     */
+    controlsInset?: number;
 }
 
 export interface EmbeddedMpvCapabilities {
     subtitles: boolean;
     playbackSpeed: boolean;
     aspectOverride: boolean;
+    /** Requires rebuilt addon/helper; older runtimes hide the fit menu. */
+    videoFit?: boolean;
     screenshot: boolean;
     recording: boolean;
-    /** Loading an external subtitle file via `sub-add` (frame-copy engine). */
+    /** Loading an external subtitle file via `sub-add` (frame-copy, macOS native-view). */
     externalSubtitles?: boolean;
-    /** Adjusting `sub-delay` at runtime (frame-copy engine). */
+    /** Adjusting `sub-delay` at runtime (frame-copy, macOS native-view). */
     subtitleDelay?: boolean;
-    /** Adjusting `sub-scale`/`sub-color` at runtime (frame-copy engine). */
+    /** Adjusting `sub-scale`/`sub-color` at runtime (frame-copy, macOS native-view). */
     subtitleStyle?: boolean;
+    /** Adjusting `sub-pos` at runtime (frame-copy, macOS native-view). */
+    subtitlePosition?: boolean;
+    /**
+     * Live `brightness`/`contrast`/`saturation`/`gamma`/`hue` (video
+     * equalizer). Requires a rebuilt addon/helper; older runtimes hide it.
+     */
+    pictureAdjust?: boolean;
+    /**
+     * `controlsInset` in the bounds is honoured (macOS native-view), so the
+     * video fills the player and controls cover it only while shown. Without
+     * it a native view reserves a strip for them.
+     */
+    controlsOverlay?: boolean;
 }
 
 /**
  * Subtitle presentation preferences forwarded to mpv: `sizePercent` maps to
  * `sub-scale` (100 = 1.0); `color` maps to `sub-color`, null restores mpv's
- * default. Alias of the canonical shared shape so the renderer controls and
- * the IPC contract cannot drift structurally.
+ * default; `raisePercent` maps to `sub-pos` (100 - value). Alias of the
+ * canonical shared shape so the renderer controls and the IPC contract cannot
+ * drift structurally.
  */
 export type EmbeddedMpvSubtitleStyle = PlayerSubtitleStyle;
 
@@ -125,6 +147,11 @@ export interface EmbeddedMpvStreamStats {
     audioSampleRateHz?: number;
     /** mpv `file-format`, e.g. `mpegts` or `hls`. */
     container?: string;
+    /**
+     * mpv `hwdec-current`, e.g. `videotoolbox`; `no` means software
+     * decoding. Frame-copy helper only.
+     */
+    hardwareDecoder?: string;
     /** mpv `demuxer-cache-duration`: media buffered ahead, in seconds. */
     bufferedAheadSeconds?: number;
     /** mpv `frame-drop-count` plus `decoder-frame-drop-count`. */

@@ -1,4 +1,5 @@
 import { computed, signal } from '@angular/core';
+import { parentalLockLogger as logger } from './parental-lock-logger';
 
 /**
  * Playlists whose SQLite `categories.locked` index may lag behind the lock
@@ -24,9 +25,11 @@ export class ParentalLockStaleIndex {
     }
 
     /** Stale and retryable (a failed stamp or rollback). */
-    mark(playlistId: string): void {
-        this.inFlight.delete(playlistId);
-        this.playlists.add(playlistId);
+    mark(...playlistIds: string[]): void {
+        for (const playlistId of playlistIds) {
+            this.inFlight.delete(playlistId);
+            this.playlists.add(playlistId);
+        }
         this.count.set(this.playlists.size);
     }
 
@@ -63,7 +66,7 @@ export class ParentalLockStaleIndex {
                     restamped.push(playlistId);
                 }
             } catch (error) {
-                console.error(
+                logger.error(
                     'Failed to reconcile the parental lock index.',
                     error
                 );

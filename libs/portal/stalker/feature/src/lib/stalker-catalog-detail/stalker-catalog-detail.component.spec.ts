@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { Location } from '@angular/common';
 import {
     Component,
@@ -17,14 +18,16 @@ import {
     PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
 import {
-    DownloadsService,
     PlaybackPositionRuntimeBridgeService,
     PlaylistsService,
 } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import { VodDetailsComponent } from '@iptvnator/ui/playback';
 import { EMPTY, of } from 'rxjs';
 import { buildStalkerSelectedVodItem } from '@iptvnator/portal/stalker/data-access';
 import { StalkerCatalogFacadeService } from '../stalker-catalog-facade.service';
+import { StalkerDetailSimilar } from '../stalker-detail-similar';
+import { StalkerVodSources } from '../stalker-vod-sources/stalker-vod-sources.service';
 import { StalkerSeriesViewComponent } from '../stalker-series-view/stalker-series-view.component';
 import { StalkerCatalogDetailComponent } from './stalker-catalog-detail.component';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
@@ -97,7 +100,12 @@ describe('StalkerCatalogDetailComponent provider presentation', () => {
     const applyPlaybackPosition = jest.fn();
     const getPlaybackPosition = jest.fn().mockResolvedValue(null);
     const savePlaybackPositionOrThrow = jest.fn().mockResolvedValue(undefined);
-    const routerMock = { navigateByUrl: jest.fn() };
+    const routerMock = {
+        navigateByUrl: jest.fn(),
+        lastSuccessfulNavigation: jest.fn((): { id: number } | null => null),
+    };
+    const saveCatalogSimilarReturn = jest.fn(() => false);
+    let bindSimilar: jest.SpyInstance;
     const locationMock = { back: jest.fn() };
     const originalHistoryState = window.history.state;
     const selectedItem = signal<unknown>({
@@ -122,6 +130,9 @@ describe('StalkerCatalogDetailComponent provider presentation', () => {
         getPlaybackPosition.mockReset().mockResolvedValue(null);
         savePlaybackPositionOrThrow.mockClear().mockResolvedValue(undefined);
         routerMock.navigateByUrl.mockReset();
+        routerMock.lastSuccessfulNavigation.mockReset().mockReturnValue(null);
+        saveCatalogSimilarReturn.mockReset().mockReturnValue(false);
+        bindSimilar = jest.spyOn(StalkerDetailSimilar.prototype, 'bind');
         locationMock.back.mockReset();
 
         await TestBed.configureTestingModule({
@@ -137,6 +148,7 @@ describe('StalkerCatalogDetailComponent provider presentation', () => {
                         resolveVodPlayback,
                         refreshPositions,
                         applyPlaybackPosition,
+                        saveCatalogSimilarReturn,
                     },
                 },
                 {
@@ -198,7 +210,29 @@ describe('StalkerCatalogDetailComponent provider presentation', () => {
 
     afterEach(() => {
         fixture.destroy();
+        bindSimilar.mockRestore();
         window.history.replaceState(originalHistoryState, '');
+    });
+
+    it('adds the catalog return id only when there is a snapshot to restore', () => {
+        const [bindings] = bindSimilar.mock.calls[0] as Parameters<
+            StalkerDetailSimilar['bind']
+        >;
+        const origin = {
+            playlistId: 'stalker-1',
+            catalog: 'vod',
+            item: { id: '42' },
+        } as const;
+        expect(bindings.origin?.(origin)).toEqual(origin);
+        expect(saveCatalogSimilarReturn).not.toHaveBeenCalled();
+
+        routerMock.lastSuccessfulNavigation.mockReturnValue({ id: 14 });
+        saveCatalogSimilarReturn.mockReturnValue(true);
+        expect(bindings.origin?.(origin)).toEqual({
+            ...origin,
+            catalogReturnId: 14,
+        });
+        expect(saveCatalogSimilarReturn).toHaveBeenCalledWith(14);
     });
 
     it('passes provider-only mode to the matching regular VOD', async () => {
@@ -352,6 +386,42 @@ describe('StalkerCatalogDetailComponent provider presentation', () => {
         fixture.detectChanges();
         expect(child.playbackStartPending()).toBe(false);
     });
+
+    it.each([false, true])(
+        'retires the catalog player and gate on profile switch (resolving=%s)',
+        async (resolving) => {
+            let finish!: (value: { streamUrl: string }) => void;
+            resolveVodPlayback.mockReturnValueOnce(
+                new Promise((resolve) => (finish = resolve))
+            );
+            fixture.detectChanges();
+            await fixture.whenStable();
+            const component = fixture.componentInstance;
+            if (resolving)
+                component.onVodPlay({
+                    type: 'stalker',
+                    cmd: '/media/42',
+                    data: selectedItem(),
+                } as never);
+            else
+                component.inlinePlayback.set({
+                    streamUrl: 'https://media.example.test/movie',
+                    title: 'Synthetic movie',
+                });
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            try {
+                expect(component.playbackStartPending()).toBe(false);
+                expect(component.inlinePlayback()).toBeNull();
+            } finally {
+                finish({ streamUrl: 'https://media.example.test/old' });
+                await fixture.whenStable();
+                setActivePersonalScope('shared');
+            }
+        }
+    );
 
     it('does not carry a pending start over to the next selected movie', async () => {
         let resolve!: (value: { streamUrl: string }) => void;
@@ -651,5 +721,39 @@ describe('StalkerCatalogDetailComponent provider presentation', () => {
         );
         fixture.componentInstance.onVodBack();
         expect(fixture.componentInstance.inlinePlayback()).toBeNull();
+    });
+
+    it('plays a copy from another source without taking its position over', async () => {
+        const bind = jest.spyOn(StalkerVodSources.prototype, 'bind');
+        fixture.destroy();
+        fixture = TestBed.createComponent(StalkerCatalogDetailComponent);
+        const [host] = bind.mock.calls[0];
+        bind.mockRestore();
+        await fixture.whenStable();
+        expect(host.playlist()).toMatchObject({ id: 'stalker-1' });
+
+        const copy = {
+            streamUrl: 'https://other.example.test/movie.webm',
+            title: 'Portal movie',
+            contentInfo: {
+                playlistId: 'other',
+                contentXtreamId: 7,
+                contentType: 'vod' as const,
+            },
+        };
+        host.mount(copy);
+        expect(fixture.componentInstance.inlinePlayback()).toBe(copy);
+        fixture.componentInstance.handleInlineTimeUpdate({
+            currentTime: 95,
+            duration: 100,
+        });
+        expect(applyPlaybackPosition).not.toHaveBeenCalled();
+        expect(host.position()).toBeNull();
+
+        host.closeInlinePlayer();
+        expect(fixture.componentInstance.inlinePlayback()).toBeNull();
+        const pending = host.beginStart();
+        expect(pending.isCurrent()).toBe(true);
+        pending.settle();
     });
 });

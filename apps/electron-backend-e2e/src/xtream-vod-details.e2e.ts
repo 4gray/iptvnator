@@ -58,6 +58,7 @@ test.describe('Xtream VOD Details', () => {
         const app = await launchElectronApp(dataDir);
 
         try {
+            await app.mainWindow.clock.install();
             await addXtreamPortal(app.mainWindow, {
                 ...emptyMetadataCredentials,
                 name: 'Xtream Empty Metadata',
@@ -83,12 +84,15 @@ test.describe('Xtream VOD Details', () => {
                 app.mainWindow.locator(
                     '[data-testid="xtream-vod-fallback-status"]'
                 )
-            ).toContainText('Portal metadata unavailable');
+            ).toContainText('Source metadata unavailable');
             await expect(
                 app.mainWindow.locator('[data-testid="xtream-vod-fallback"]')
             ).toContainText(
-                'Extended metadata was not provided by this portal.'
+                'Extended metadata was not provided by this source.'
             );
+            await expect(
+                app.mainWindow.locator('app-vod-source-line')
+            ).toContainText('Xtream Empty Metadata');
 
             const playButton = app.mainWindow
                 .locator('button.play-btn')
@@ -129,6 +133,32 @@ test.describe('Xtream VOD Details', () => {
                     'app-portal-inline-player .player-shell__title'
                 )
             ).toContainText(movieTitle);
+
+            const page = app.mainWindow;
+            const player = page.locator('app-portal-inline-player');
+            const header = player.locator('.player-shell__header');
+            const copy = player.getByRole('button', {
+                name: 'Copy stream URL',
+            });
+            const close = player.getByRole('button', { name: 'Close player' });
+            // Exercise the real button without overwriting the host clipboard.
+            await page.evaluate(() => {
+                document.execCommand = () => true;
+            });
+            await player
+                .locator('.player-shell')
+                .hover({ position: { x: 8, y: 8 } });
+            await copy.click();
+            await expect(copy).toBeFocused();
+            await page.clock.fastForward(3500);
+            // The header lies on the picture and fades with the controls,
+            // but not while one of its own buttons is under the pointer.
+            await expect(copy).toHaveCSS('pointer-events', 'auto');
+            await expect(header).toHaveCSS('opacity', '1');
+
+            await page.keyboard.press('Tab');
+            await expect(close).toBeFocused();
+            await expect(header).toHaveCSS('opacity', '1');
         } finally {
             await closeElectronApp(app);
         }
@@ -159,9 +189,7 @@ for (const theme of ['light', 'dark']) {
             ]) {
                 await page.locator('app-grid-list mat-card').first().click();
                 const shell = page.locator('app-portal-detail-shell');
-                await expect(
-                    shell.getByRole('heading', { level: 1 })
-                ).toBeVisible();
+                await expect(shell.locator('.details__title')).toBeVisible();
                 const button = shell.locator(`[data-testid="${action}"]`);
                 await button.focus();
                 await button.hover();

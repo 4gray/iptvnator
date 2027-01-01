@@ -60,7 +60,9 @@ export function deriveM3uImportPhaseMetrics(
         return deriveM3uImportPhaseMetricsStrict(input);
     } catch (error: unknown) {
         const detail = error instanceof Error ? error.message : String(error);
-        throw new Error(`m3u-import-phase-attribution-invalid:${detail}`);
+        throw new Error(`m3u-import-phase-attribution-invalid:${detail}`, {
+            cause: error,
+        });
     }
 }
 
@@ -183,11 +185,7 @@ function deriveM3uImportPhaseMetricsStrict(
             request.playlistId === playlistId &&
             request.success
     );
-    if (
-        gets.length !== 1 ||
-        !gets[0] ||
-        databaseWorker.requests.length !== 2
-    ) {
+    if (gets.length !== 1 || !gets[0] || databaseWorker.requests.length !== 2) {
         throw new Error('database-get-correlation');
     }
     const get = gets[0];

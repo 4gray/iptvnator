@@ -14,12 +14,13 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
-import type { DownloadItem } from '@iptvnator/services';
+import type { DownloadItem } from '@iptvnator/services/downloads';
 import type {
     DownloadItemAction,
     DownloadItemActionType,
 } from './download-actions';
 import type { DownloadListItemViewModel } from './download-manager.viewmodel';
+import { downloadErrorReasonKey } from './download-error-reason';
 import { DownloadSourceMenuHeaderComponent } from './download-source-menu-header.component';
 
 type DownloadProgressMode = 'determinate' | 'indeterminate';
@@ -218,5 +219,10 @@ export class DownloadQueueComponent {
 
     formatBytes(bytes: number | undefined): string {
         return formatDownloadBytes(bytes);
+    }
+
+    /** A translated reason; the stored failure text is never rendered. */
+    errorReasonKey(item: DownloadItem): string | null {
+        return downloadErrorReasonKey(item.errorMessage);
     }
 }

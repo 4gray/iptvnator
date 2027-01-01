@@ -6,7 +6,11 @@ import { parse } from 'yaml';
 
 const EXACT_SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
-export function validateNxVersionSync({ packageJson, lockfile }) {
+function isNxPackage(name) {
+    return name === 'nx' || name.startsWith('@nx/');
+}
+
+export function validateNxVersionSync({ packageJson, lockfile, workspace }) {
     const diagnostics = [];
     const expectedVersion = packageJson.devDependencies?.nx;
 
@@ -30,14 +34,22 @@ export function validateNxVersionSync({ packageJson, lockfile }) {
     ]) {
         const section = packageJson[sectionName] ?? {};
         for (const [packageName, specifier] of Object.entries(section)) {
-            if (
-                (packageName === 'nx' || packageName.startsWith('@nx/')) &&
-                specifier !== expectedVersion
-            ) {
+            if (isNxPackage(packageName) && specifier !== expectedVersion) {
                 diagnostics.push(
                     `package.json: ${sectionName}["${packageName}"] must match nx@${expectedVersion}, found "${specifier}"`
                 );
             }
+        }
+    }
+
+    const allowedVersions = workspace?.peerDependencyRules?.allowedVersions ?? {};
+    for (const [selector, version] of Object.entries(allowedVersions)) {
+        // A scoped rule names the consumer first, then the allowed peer.
+        const peer = selector.split('>').at(-1);
+        if (isNxPackage(peer) && version !== expectedVersion) {
+            diagnostics.push(
+                `pnpm-workspace.yaml: peerDependencyRules.allowedVersions["${selector}"] must match nx@${expectedVersion}, found "${version}"`
+            );
         }
     }
 
@@ -88,9 +100,13 @@ if (isMain) {
     const lockfile = parse(
         await readFile(resolve(rootDir, 'pnpm-lock.yaml'), 'utf8')
     );
+    const workspace = parse(
+        await readFile(resolve(rootDir, 'pnpm-workspace.yaml'), 'utf8')
+    );
     const { diagnostics, expectedVersion } = validateNxVersionSync({
         packageJson,
         lockfile,
+        workspace,
     });
 
     if (diagnostics.length > 0) {

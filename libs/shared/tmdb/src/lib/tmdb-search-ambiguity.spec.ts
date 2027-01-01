@@ -3,7 +3,7 @@ import { TmdbIdResolver } from './tmdb-id-resolver';
 import { TmdbMemoryCache } from './tmdb-memory-cache';
 import { TmdbMetadataClient } from './tmdb-metadata-client';
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
 it('ignores a fresh v4 wrong match, caches the ambiguous verdict and never fetches its details', async () => {
     const runtime = {
@@ -21,7 +21,7 @@ it('ignores a fresh v4 wrong match, caches the ambiguous verdict and never fetch
         tmdbId: 900102,
         payload: null,
     });
-    const fetch = jest
+    const fetch = vi
         .spyOn(globalThis, 'fetch')
         .mockImplementation(async (input) => {
             if (!new URL(String(input)).pathname.includes('/search/')) {

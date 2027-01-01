@@ -1,5 +1,7 @@
 import { computed, Signal } from '@angular/core';
 import { CollectionMode } from '@iptvnator/portal/shared/data-access';
+import { APP_ICONS } from '@iptvnator/ui/components/app-icons';
+import { StandbyMascot } from '@iptvnator/ui/state';
 
 export interface CollectionModeLabels {
     readonly title: Signal<string>;
@@ -7,6 +9,12 @@ export interface CollectionModeLabels {
     readonly emptyStateIcon: Signal<string>;
     readonly emptyStateTitleKey: Signal<string>;
     readonly emptyStateBodyKey: Signal<string>;
+    /** The standby screen of a collection with nothing saved yet. */
+    readonly emptyStateMascot: Signal<StandbyMascot>;
+    readonly emptyStatePlateKey: Signal<string>;
+    /** "This playlist" is empty; other sources may not be. */
+    readonly playlistEmptyTitleKey: Signal<string>;
+    readonly playlistEmptyBodyKey: Signal<string>;
 }
 
 /**
@@ -25,7 +33,10 @@ export function createCollectionModeLabels(
             'WORKSPACE.SHELL.CLEAR_FAVORITES_TYPE',
             'WORKSPACE.SHELL.CLEAR_RECENTLY_VIEWED_TYPE'
         ),
-        emptyStateIcon: byMode('favorite_border', 'history_toggle_off'),
+        emptyStateIcon: byMode<string>(
+            APP_ICONS.favoriteOutline,
+            'history_toggle_off'
+        ),
         emptyStateTitleKey: byMode(
             'WORKSPACE.GLOBAL_FAVORITES.NO_ITEMS_TITLE',
             'WORKSPACE.GLOBAL_RECENT.NO_ITEMS_TITLE'
@@ -33,6 +44,19 @@ export function createCollectionModeLabels(
         emptyStateBodyKey: byMode(
             'WORKSPACE.GLOBAL_FAVORITES.NO_ITEMS_BODY',
             'WORKSPACE.GLOBAL_RECENT.NO_ITEMS_BODY'
+        ),
+        emptyStateMascot: byMode<StandbyMascot>('favorites', 'history'),
+        emptyStatePlateKey: byMode(
+            'WORKSPACE.GLOBAL_FAVORITES.EMPTY_PLATE',
+            'WORKSPACE.GLOBAL_RECENT.EMPTY_PLATE'
+        ),
+        playlistEmptyTitleKey: byMode(
+            'WORKSPACE.GLOBAL_FAVORITES.PLAYLIST_EMPTY_TITLE',
+            'WORKSPACE.GLOBAL_RECENT.PLAYLIST_EMPTY_TITLE'
+        ),
+        playlistEmptyBodyKey: byMode(
+            'WORKSPACE.GLOBAL_FAVORITES.PLAYLIST_EMPTY_BODY',
+            'WORKSPACE.GLOBAL_RECENT.PLAYLIST_EMPTY_BODY'
         ),
     };
 }

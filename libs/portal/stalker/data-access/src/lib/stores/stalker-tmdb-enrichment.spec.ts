@@ -1,9 +1,7 @@
-import { TmdbMatchService } from '@iptvnator/services/tmdb-match';
-import {
-    type TmdbEnrichmentService,
-    type TmdbSelectionQuery,
-} from '@iptvnator/services';
+import { TmdbMatchService } from '@iptvnator/shared/tmdb-runtime/match';
+import type { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import type { StalkerVodSource } from '../models';
+import { mergeStalkerDisplayInfo } from '../stalker-display-info';
 import { enrichStalkerSelectionWithTmdb } from './stalker-tmdb-enrichment';
 
 const identity = {
@@ -26,11 +24,11 @@ const original = {
 
 afterEach(() => localStorage.clear());
 
-function fixture(name = original.name) {
+function fixture(name = original.name, description = original.description) {
     let selected: StalkerVodSource = {
         id: '42',
         is_series: true,
-        info: { ...original, name },
+        info: { ...original, name, description },
     };
     let playlistId = 'source';
     let catalog = 'vod';
@@ -43,23 +41,20 @@ function fixture(name = original.name) {
     const apply = jest.fn((next: StalkerVodSource) => {
         selected = next;
     });
-    const enrichTv = jest.fn(async (query?: TmdbSelectionQuery) => {
-        const choice = matches.read(query?.matchIdentity ?? identity);
-        return choice?.mode === 'provider'
-            ? null
-            : {
-                  id: choice?.mode === 'manual' ? choice.tmdbId : 900102,
-                  overview:
-                      choice?.mode === 'manual'
-                          ? 'Chosen plot'
-                          : 'Automatic plot',
-                  poster_path: '/poster.jpg',
-              };
-    });
+    const enrichTv = jest.fn(async () => ({
+        id: 900102,
+        overview: 'Automatic plot',
+        poster_path: '/poster.jpg',
+    }));
     const enrichment = {
         isEnabled: () => true,
         getMatches: async () => matches,
         enrichTv,
+        getDetailsForMatch: async (_mediaType: string, id: number) => ({
+            id,
+            overview: 'Chosen plot',
+            poster_path: '/poster.jpg',
+        }),
     } as unknown as TmdbEnrichmentService;
     return {
         store,
@@ -170,12 +165,16 @@ it('restores original Stalker metadata and preserves it through enriched snapsho
     expect(context.store.selectedItem().info?.tmdb_provider_info).toEqual(
         original
     );
+    expect(context.store.selectedItem().info?.tmdb_match_mode).toBe(
+        'automatic'
+    );
     await context.matches.save(identity, {
         mode: 'manual',
         tmdbId: 900101,
         title: 'Синтетический сериал Альфа',
     });
     expect(context.store.selectedItem().info?.description).toBe('Chosen plot');
+    expect(context.store.selectedItem().info?.tmdb_match_mode).toBe('manual');
     await context.run(); // Reopen the enriched snapshot.
     expect(context.store.selectedItem().info?.tmdb_provider_info).toEqual(
         original
@@ -187,6 +186,69 @@ it('restores original Stalker metadata and preserves it through enriched snapsho
     expect(context.store.selectedItem().info?.description).toBe(
         'Automatic plot'
     );
+});
+
+it('keeps a late portal synopsis when TMDB is run again without an overview', async () => {
+    const context = fixture(original.name, '');
+    context.enrichTv.mockResolvedValue({
+        id: 900102,
+        overview: '',
+        poster_path: '/poster.jpg',
+    });
+    await context.run();
+    context.apply(
+        mergeStalkerDisplayInfo(context.store.selectedItem(), original)
+    );
+    await context.run();
+    expect(context.store.selectedItem().info).toMatchObject({
+        description: original.description,
+        tmdb_id: 900102,
+        tmdb_provider_info: { description: original.description },
+    });
+});
+
+it('restores the late portal synopsis when switching from TMDB to provider metadata', async () => {
+    const context = fixture(original.name, '');
+    await context.run();
+    context.apply(
+        mergeStalkerDisplayInfo(context.store.selectedItem(), {
+            info: {
+                ...original,
+                description: 'Synthetic alternate TMDB overview',
+                tmdb_id: 900101,
+                tmdb_provider_info: original,
+            },
+        })
+    );
+    expect(context.store.selectedItem().info?.description).toBe(
+        'Automatic plot'
+    );
+    await context.matches.save(identity, { mode: 'provider' });
+    expect(context.store.selectedItem().info).toEqual(original);
+});
+
+it('keeps the portal synopsis when an already pending TMDB lookup finishes', async () => {
+    const context = fixture(original.name, '');
+    let resume!: () => void;
+    const response = new Promise<void>((resolve) => (resume = resolve));
+    let started!: () => void;
+    const requested = new Promise<void>((resolve) => (started = resolve));
+    context.enrichTv.mockImplementationOnce(async () => {
+        started();
+        await response;
+        return { id: 900102, overview: '', poster_path: '/poster.jpg' };
+    });
+    const pending = context.run();
+    await requested;
+    context.apply(
+        mergeStalkerDisplayInfo(context.store.selectedItem(), original)
+    );
+    resume();
+    await pending;
+    expect(context.store.selectedItem().info).toMatchObject({
+        description: original.description,
+        tmdb_provider_info: { description: original.description },
+    });
 });
 
 it('does not apply an old source choice to a different source with the same provider id', async () => {

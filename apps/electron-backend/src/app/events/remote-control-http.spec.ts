@@ -329,7 +329,10 @@ describe('RemoteControlEvents HTTP endpoints', () => {
             ).resolves.toMatchObject({
                 response: SUCCESS_RESPONSE,
             });
-            expect(consoleWarn).toHaveBeenCalledWith(warning);
+            expect(consoleWarn).toHaveBeenCalledWith(
+                '[Remote control]',
+                warning
+            );
             expect(mockFirstRendererSend).not.toHaveBeenCalled();
             expect(mockSecondRendererSend).not.toHaveBeenCalled();
         }

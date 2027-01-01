@@ -1,15 +1,7 @@
 :root {
-    --tv-bg: #0b100f;
-    --tv-surface: #171f1d;
-    --tv-text: #eef3ef;
-    --tv-muted: #9aa9a3;
-    --tv-accent: #8ee5c2;
-    --app-focus-ring-color: var(--tv-accent);
-    --tv-line: #2a3832;
-    --tv-scroll-thumb: #526b5c;
     color-scheme: dark;
-    font-family: 'Trebuchet MS', sans-serif;
-    font-size: 22px;
+    font-family: var(--tv-font-sans);
+    font-size: var(--tv-type-body);
     color: var(--tv-text);
     background: var(--tv-bg);
 }
@@ -42,64 +34,53 @@ summary {
 }
 button {
     color: inherit;
-    background: var(--tv-surface);
+    background: var(--tv-control);
     border: 2px solid transparent;
-    padding: 14px 22px;
-    border-radius: 8px;
+    padding: 12px 28px;
+    border-radius: var(--tv-control-radius);
     text-align: left;
-    min-height: 56px;
+    min-height: var(--tv-control-height);
+    line-height: 1.25;
 }
 button:hover {
-    background: #26362e;
-}
-button:focus,
-input:focus,
-select:focus,
-summary:focus,
-[data-tv-scroll]:focus {
-    outline: 3px solid var(--app-focus-ring-color);
-    outline-offset: 4px;
+    background: var(--tv-control-hover);
 }
 button:disabled {
-    opacity: 0.35;
     cursor: default;
 }
-button[aria-pressed='true'] {
-    border-color: var(--tv-accent);
-}
+/* Primary is the heavier tonal button; only focus takes the light plate. */
 button.primary {
-    background: var(--tv-accent);
-    color: #0b2117;
+    background: var(--tv-control-hover);
     font-weight: 700;
 }
 input,
 select {
-    background: #17211d;
+    background: var(--tv-surface);
     color: var(--tv-text);
-    border: 1px solid #40554a;
-    border-radius: 6px;
-    min-height: 56px;
-    padding: 12px 16px;
+    border: 2px solid var(--tv-field-line);
+    border-radius: var(--tv-control-radius);
+    min-height: var(--tv-control-height);
+    padding: 12px 24px;
     min-width: 0;
     max-width: 100%;
 }
 input[type='checkbox'] {
     min-height: auto;
-    width: 24px;
-    height: 24px;
+    width: 32px;
+    height: 32px;
 }
 input[type='range'] {
     padding: 0;
-    min-height: 24px;
+    min-height: 32px;
     width: 100%;
 }
 label {
     display: flex;
     flex-direction: column;
-    font-size: 18px;
+    font-size: var(--tv-type-meta);
     color: var(--tv-muted);
-    line-height: 1.7;
-    margin-bottom: 18px;
+    line-height: 1.6;
+    margin-bottom: var(--tv-space-3);
 }
 h1,
 h2,
@@ -108,23 +89,23 @@ p {
     margin-top: 0;
 }
 h1 {
-    font-size: 52px;
+    font-size: var(--tv-type-title);
     line-height: 1.1;
-    letter-spacing: -1.5px;
-    margin-bottom: 20px;
-    font-weight: 500;
+    letter-spacing: -1px;
+    margin-bottom: var(--tv-space-3);
+    font-weight: 600;
 }
 h2 {
-    font-size: 29px;
-    letter-spacing: -0.5px;
+    font-size: var(--tv-type-heading);
+    letter-spacing: -0.25px;
     font-weight: 500;
-    margin-bottom: 24px;
+    margin-bottom: 22px;
 }
 p {
-    line-height: 1.65;
+    line-height: 1.5;
 }
 section {
-    margin-bottom: 44px;
+    margin-bottom: var(--tv-row-gap);
 }
 [hidden] {
     display: none !important;
@@ -137,85 +118,216 @@ small {
     display: block;
 }
 .eyebrow {
-    color: var(--tv-accent);
-    font-size: 16px;
-    letter-spacing: 3px;
+    color: var(--tv-muted);
+    font-size: var(--tv-type-eyebrow);
+    letter-spacing: var(--tv-tracking-eyebrow);
+    text-transform: uppercase;
     display: block;
-    margin-bottom: 20px;
+    margin-bottom: var(--tv-space-2);
 }
 .tv-app {
     height: 100vh;
     overflow: hidden;
 }
+/*
+ * Compact icon rail, so the page keeps the width. While focus is in it (or the
+ * pointer is over it) the labels fly out over the page. Under remote focus
+ * only the icons take the pointer, so the labels never cover a control; under
+ * a pointer the rail widens (below). The page never moves; only opacity
+ * animates (Chromium 68).
+ */
 aside {
+    position: absolute;
+    /* Above the page, below its modals (20 and up). */
+    z-index: 10;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: var(--tv-rail);
+    padding: var(--tv-safe-y) var(--tv-rail-inset);
+    display: flex;
+    flex-direction: column;
+}
+aside::before {
+    content: '';
     position: absolute;
     left: 0;
     top: 0;
     bottom: 0;
-    width: 230px;
-    padding: 52px 22px;
-    background: #0d1411;
-    display: flex;
-    flex-direction: column;
+    width: calc(var(--tv-rail-open) + 8px);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s;
+    background: linear-gradient(
+        90deg,
+        var(--tv-bg) 93%,
+        rgba(var(--tv-bg-rgb), 0) 100%
+    );
+}
+aside:focus-within::before,
+.tv-pointer aside.rail-open::before {
+    opacity: 1;
 }
 .wordmark {
-    font-size: 31px;
+    position: relative;
+    height: 76px;
+    line-height: 76px;
+    padding-left: 6px;
+    margin-bottom: var(--tv-space-2);
+    font-family: var(--tv-font-display);
+    font-size: 26px;
     font-weight: 700;
-    letter-spacing: -1.7px;
-    padding: 0 14px;
-    margin-bottom: 56px;
+    letter-spacing: -1.2px;
+    white-space: nowrap;
+    pointer-events: none;
     color: var(--tv-accent);
 }
 .wordmark span {
     color: var(--tv-text);
 }
-.wordmark small {
-    font-size: 11px;
-    letter-spacing: 5px;
-    margin-top: 8px;
+/* The rest of the name appears with the labels. */
+.wordmark::after {
+    content: 'nator';
+}
+.wordmark::after,
+.nav-label {
+    opacity: 0;
+    transition: opacity 0.18s;
+}
+aside:focus-within .wordmark::after,
+aside:focus-within .nav-label,
+.tv-pointer aside.rail-open .wordmark::after,
+.tv-pointer aside.rail-open .nav-label {
+    opacity: 1;
 }
 nav {
+    position: relative;
     display: flex;
     flex-direction: column;
+    flex: 1 1 auto;
 }
 nav button {
+    position: relative;
+    z-index: 0;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
     background: transparent;
-    margin-bottom: 9px;
+    margin-bottom: var(--tv-space-1);
     color: var(--tv-muted);
-    font-size: 21px;
-    padding: 14px;
+    font-size: 22px;
+    border: 0;
+    padding: 0 var(--tv-nav-inset);
+    min-height: 76px;
+    border-radius: 38px;
+    white-space: nowrap;
+}
+/* The button's own fill, stretched under its label while the rail is open. */
+nav button::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 100%;
+    border-radius: inherit;
+    background: inherit;
+    pointer-events: none;
+}
+aside:focus-within nav button::before,
+.tv-pointer aside.rail-open nav button::before {
+    width: calc(var(--tv-rail-open) - 2 * var(--tv-rail-inset));
+    top: var(--tv-rail-open-plate-inset);
+    bottom: var(--tv-rail-open-plate-inset);
+    background-clip: border-box;
+}
+/* Compact the visible open plate, not its hit target: pointer/remote
+ * entry must never move an existing row underneath the cursor. */
+.tv-app aside:focus-within nav button,
+.tv-pointer aside.rail-open nav button {
+    padding-top: var(--tv-rail-open-plate-inset);
+    padding-bottom: var(--tv-rail-open-plate-inset);
+    background-clip: content-box;
+}
+/* Sources and Settings sit apart, at the bottom of the rail. */
+nav button[data-focus='nav:sources'] {
+    margin-top: auto;
 }
 nav button[aria-current='page'] {
-    color: var(--tv-accent);
-    background: #1a2d24;
+    color: var(--tv-text);
+    background: var(--tv-surface);
 }
 .nav-icon {
-    width: 38px;
-    display: inline-block;
-    font-size: 27px;
-    vertical-align: middle;
+    flex: 0 0 32px;
+    height: 32px;
 }
-.side-caption {
-    margin-top: auto;
-    padding: 20px 14px 0;
-    font-size: 12px;
-    color: #74897e;
-    line-height: 1.9;
-    letter-spacing: 3px;
+.nav-icon svg {
+    display: block;
+    width: 32px;
+    height: 32px;
+}
+.nav-label {
+    flex-shrink: 0;
+    margin-left: 6px;
+    max-width: calc(
+        var(--tv-rail-open) - 2 * var(--tv-rail-inset) - var(--tv-nav-inset) -
+            var(--tv-nav-icon) - 10px
+    );
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
+.nav-icon .nav-profile-avatar {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 25%;
+    font-size: 20px;
+    line-height: var(--tv-nav-icon);
+    text-align: center;
+    color: #fff;
+    overflow: hidden;
+    font-weight: 700;
+}
+/*
+ * With a pointer the rail opens under the cursor, not while focus rests in it,
+ * and takes its open width: the whole row is the target and the cursor can
+ * travel over a label without leaving the rail. `.rail-open` comes from
+ * MainRail, which also closes the rail once a section is chosen.
+ */
+.tv-pointer aside.rail-open {
+    width: var(--tv-rail-open);
+}
+.tv-pointer aside:not(.rail-open) nav button::before {
+    width: 100%;
+    top: 0;
+    bottom: 0;
+}
+.tv-pointer aside:not(.rail-open) nav button {
+    padding-top: 0;
+    padding-bottom: 0;
+    background-clip: border-box;
+}
+.tv-pointer aside:not(.rail-open)::before,
+.tv-pointer aside:not(.rail-open) .wordmark::after,
+.tv-pointer aside:not(.rail-open) .nav-label {
+    opacity: 0;
 }
 main {
     position: relative;
-    margin-left: 230px;
+    margin-left: var(--tv-rail);
     height: 100vh;
     overflow: auto;
-    padding: 32px 56px 38px;
+    padding: var(--tv-safe-y) var(--tv-safe-x) var(--tv-safe-y)
+        var(--tv-content-left);
 }
 .page-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    min-height: 56px;
-    margin-bottom: 24px;
+    min-height: var(--tv-control-height);
+    margin-bottom: var(--tv-space-4);
 }
 .page-heading {
     display: flex;
@@ -229,14 +341,55 @@ main {
 }
 .catalog-count {
     color: var(--tv-muted);
-    font-size: 18px;
+    font-size: var(--tv-type-meta);
     white-space: nowrap;
 }
-header .tv-select {
-    max-width: 360px;
+/* Between the title and the source picker; the text shrinks before the picker. */
+.catalog-sync {
+    display: flex;
+    align-items: center;
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 0 var(--tv-space-3) 0 auto;
+}
+/* The title takes only the room left, wrapping its count before the status shrinks. */
+.page-header.has-sync .page-heading {
+    flex: 1 1 0;
+    min-width: auto;
+}
+.catalog-sync-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    min-width: 0;
+    margin-right: var(--tv-space-2);
+    color: var(--tv-muted);
+    font-size: var(--tv-type-eyebrow);
+    line-height: 1.3;
+}
+.catalog-sync-text span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.catalog-sync.failed .catalog-sync-state {
+    color: var(--tv-text);
+}
+.catalog-sync button {
     flex-shrink: 0;
-    font-size: 24px;
-    background: rgba(11, 16, 15, 0.8);
+    font-size: var(--tv-type-meta);
+}
+@media (max-width: 1100px) {
+    .catalog-sync {
+        display: none;
+    }
+}
+header .tv-select {
+    max-width: 400px;
+    flex-shrink: 0;
+    font-size: var(--tv-type-meta);
+    background: rgba(var(--tv-bg-rgb), 0.8);
 }
 .cinematic-page > * {
     position: relative;
@@ -250,7 +403,7 @@ header .tv-select {
     right: 0;
     height: 880px;
     pointer-events: none;
-    background: linear-gradient(135deg, #1c382d, var(--tv-bg) 80%);
+    background: linear-gradient(135deg, var(--tv-raised), var(--tv-bg) 80%);
 }
 .page-backdrop img,
 .backdrop-scrim {
@@ -269,32 +422,73 @@ header .tv-select {
         linear-gradient(
             0deg,
             var(--tv-bg) 0%,
-            rgba(11, 16, 15, 0.88) 12%,
-            rgba(11, 16, 15, 0) 64%
+            rgba(var(--tv-bg-rgb), 0.88) 12%,
+            rgba(var(--tv-bg-rgb), 0) 64%
         ),
         linear-gradient(
             90deg,
-            rgba(11, 16, 15, 0.96) 0%,
-            rgba(11, 16, 15, 0.78) 33%,
-            rgba(11, 16, 15, 0.18) 75%
+            rgba(var(--tv-bg-rgb), 0.96) 0%,
+            rgba(var(--tv-bg-rgb), 0.78) 33%,
+            rgba(var(--tv-bg-rgb), 0.18) 75%
         );
 }
 .shelf .home-page > .page-backdrop {
-    height: 690px;
+    height: 560px;
+}
+/*
+ * Home: the hero stays put and shows the card in focus; the rows scroll under
+ * it in their own scroller, one row at a time.
+ */
+main.home-page {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 0;
+}
+.home-page > * {
+    flex-shrink: 0;
+}
+.home-page > .page-backdrop {
+    height: 760px;
+}
+.home-page > .page-backdrop img {
+    animation: backdrop-in 0.4s ease-out;
+}
+@keyframes backdrop-in {
+    from {
+        opacity: 0;
+    }
+}
+.home-page > .page-header {
+    position: absolute;
+    z-index: 2;
+    top: var(--tv-safe-y);
+    right: var(--tv-safe-x);
+    margin: 0;
+}
+.home-page > .home-rows {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    margin: 0 calc(-1 * var(--tv-safe-x)) 0 calc(-1 * var(--tv-content-left));
+    padding: 0 var(--tv-safe-x) var(--tv-safe-y) var(--tv-content-left);
+}
+.home-rows::-webkit-scrollbar {
+    display: none;
 }
 .metadata-notice {
     color: var(--tv-muted);
-    font-size: 18px;
-    margin-bottom: 16px;
+    font-size: var(--tv-type-meta);
+    margin-bottom: var(--tv-space-2);
 }
 .metadata-notice button {
     margin-left: 18px;
 }
 .hero {
-    min-height: 490px;
-    padding: 52px 0 72px;
+    height: 448px;
     position: relative;
-    margin-bottom: 44px;
+    margin-bottom: var(--tv-space-3);
     display: flex;
     align-items: center;
 }
@@ -304,30 +498,31 @@ header .tv-select {
     z-index: 1;
 }
 .hero h1 {
-    font-family: Georgia, serif;
-    font-size: 68px;
-    font-weight: 400;
-    letter-spacing: -2px;
-    max-width: 720px;
+    font-family: var(--tv-font-display);
+    font-size: 72px;
+    font-weight: 600;
+    letter-spacing: -1.5px;
+    max-width: 900px;
     line-height: 1.05;
+    margin-bottom: var(--tv-space-2);
 }
 .hero p {
-    max-width: 550px;
-    font-size: 22px;
-    color: #becbc3;
+    max-width: 720px;
+    font-size: var(--tv-type-body);
+    color: var(--tv-muted);
     display: -webkit-box;
-    -webkit-line-clamp: 3;
+    -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
 .hero-position {
-    color: var(--tv-accent);
-    font-size: 19px;
+    color: var(--tv-text);
+    font-size: var(--tv-type-body);
 }
 .hero-position progress {
     display: block;
-    width: 280px;
-    height: 4px;
+    width: 360px;
+    height: 6px;
     margin-top: 12px;
     border: 0;
     -webkit-appearance: none;
@@ -338,66 +533,37 @@ header .tv-select {
 .hero-position progress::-webkit-progress-value {
     background: var(--tv-accent);
 }
-.hero-switcher {
-    display: flex;
-    align-items: center;
-    margin-top: 24px;
-}
-.hero-switcher button {
-    min-width: 64px;
-    padding: 10px 18px;
-}
-.hero-switcher span {
-    padding: 0 24px;
-    font-size: 18px;
-    color: var(--tv-muted);
-}
 .hero h1 {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
-.hero-number {
-    position: absolute;
-    right: 42px;
-    bottom: 48px;
-    color: #8ba996;
-    font-size: 27px;
-    letter-spacing: 2px;
-}
-.hero-number span {
-    color: #b9cbbf;
-}
-.hero-number small {
-    font-size: 10px;
-    letter-spacing: 6px;
-    margin-top: 8px;
-}
 .hero.compact {
-    min-height: 320px;
-    padding: 36px 0;
+    height: 300px;
 }
 .hero.compact h1 {
-    font-size: 48px;
+    font-size: var(--tv-type-title);
 }
 .hero.compact p {
-    font-size: 19px;
-    max-height: 62px;
+    font-size: var(--tv-type-meta);
+    max-height: 72px;
     overflow: hidden;
 }
 .rail {
     display: flex;
     overflow: auto;
-    padding: 7px 6px 16px;
-    margin: -7px -6px 0;
+    /* Room for the focused card's 1.06 scale plus its 10px ring. */
+    padding: 24px 16px;
+    margin: -24px -16px 0;
 }
 .rail > .poster-card {
     width: 192px;
     min-width: 192px;
-    margin-right: 24px;
+    margin-right: var(--tv-card-gap);
 }
-.poster-card {
+.poster-card,
+.resume-card {
     background: none;
     padding: 0;
     min-width: 0;
@@ -406,14 +572,19 @@ header .tv-select {
     display: block;
     position: relative;
 }
-.poster-card:hover {
+.poster-card:hover,
+.resume-card:hover {
     background: transparent;
 }
 .poster-art {
     height: 0;
     padding-top: 150%;
     display: block;
-    background: linear-gradient(145deg, #263e31, #141e1a);
+    background: linear-gradient(
+        145deg,
+        var(--tv-control-hover),
+        var(--tv-surface)
+    );
     position: relative;
     overflow: hidden;
     border-radius: 6px;
@@ -433,141 +604,157 @@ header .tv-select {
     bottom: 44px;
     left: 20px;
     right: 15px;
-    font:
-        26px Georgia,
-        serif;
-    color: #b9cbbf;
+    font: 600 26px var(--tv-font-display);
+    color: var(--tv-muted);
 }
 .poster-art small {
     position: absolute;
     z-index: 2;
-    bottom: 14px;
-    left: 16px;
-    background: #0b100fe6;
-    padding: 3px 6px;
-    font-size: 11px;
-    letter-spacing: 2px;
-    color: #cbd9d0;
+    bottom: 12px;
+    left: 12px;
+    background: rgba(var(--tv-bg-rgb), 0.9);
+    padding: 2px 8px;
+    font-size: var(--tv-type-eyebrow);
+    letter-spacing: 0.08em;
+    color: var(--tv-text);
 }
-.poster-card > strong {
-    font-size: 20px;
+.poster-card > strong,
+.resume-card > strong {
+    font-size: var(--tv-type-meta);
     font-weight: 500;
     display: block;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.poster-card > .muted {
-    font-size: 15px;
+.poster-card > .muted,
+.resume-card > .muted {
+    font-size: var(--tv-type-eyebrow);
     display: block;
-    margin-top: 8px;
+    margin-top: 4px;
 }
 .poster-grid {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    grid-gap: 32px 24px;
-    padding: 8px 5px;
+    grid-gap: 40px var(--tv-card-gap);
+    padding: 16px;
+    margin: 0 -16px;
 }
 .poster-grid .poster-art {
     height: 0;
     padding-top: 150%;
 }
+.resume-entry {
+    min-width: 0;
+    flex: none;
+}
+.rail > .resume-entry {
+    width: 192px;
+    min-width: 192px;
+    margin-right: var(--tv-card-gap);
+}
 .resume-card {
-    width: 400px;
-    min-width: 400px;
-    min-height: 220px;
-    margin-right: 24px;
-    padding: 0;
-    display: flex;
-    align-items: stretch;
-    background: var(--tv-surface);
+    width: 100%;
 }
-.resume-art {
-    width: 120px;
-    min-width: 120px;
-    height: 180px;
-    align-self: center;
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--tv-accent);
-    background: #263e31;
-}
-.resume-art > svg {
-    width: 40px;
-    height: 40px;
-}
-.resume-art img {
+.resume-fallback {
     position: absolute;
     top: 0;
     left: 0;
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--tv-accent);
 }
-.resume-copy {
-    min-width: 0;
-    padding: 18px;
-    flex: 1;
-}
-.resume-copy strong {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    font-size: 20px;
-    font-weight: 500;
-    line-height: 1.2;
+.resume-fallback svg {
+    width: 48px;
     height: 48px;
-    margin-bottom: 8px;
+}
+.resume-options {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 2;
+    display: flex;
+    padding: 6px;
+    border-radius: 4px;
+    color: var(--tv-text);
+    background: var(--tv-bg);
 }
 .resume-position,
+.resume-date,
 .resume-action {
     display: block;
-    font-size: 15px;
+    font-size: var(--tv-type-eyebrow);
+    margin-top: 4px;
     color: var(--tv-muted);
 }
 .resume-action {
     color: var(--tv-accent);
-    margin-top: 10px;
 }
-.resume-card progress {
-    display: block;
+.resume-card > .muted {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.resume-card .resume-progress {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    z-index: 3;
     width: 100%;
-    height: 4px;
+    height: 6px;
     border: 0;
-    margin-top: 12px;
+    margin: 0;
     -webkit-appearance: none;
 }
-.resume-card progress::-webkit-progress-bar {
+.resume-progress::-webkit-progress-bar {
     background: var(--tv-line);
 }
-.resume-card progress::-webkit-progress-value {
+.resume-progress::-webkit-progress-value {
     background: var(--tv-accent);
+}
+.history-list {
+    margin-top: 24px;
+}
+.tv-card-options button {
+    width: 100%;
+    display: block;
+    margin-top: 12px;
+    font-size: var(--tv-type-body);
+    min-height: var(--tv-control-height);
+}
+.tv-dialog.tv-card-menu {
+    width: 640px;
+}
+.tv-card-menu .tv-dialog-header h2 {
+    min-width: 0;
+    overflow: hidden;
+    overflow-wrap: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
 }
 .favorite-types {
     display: flex;
-    margin: 0 0 28px;
+    margin: 0 0 var(--tv-space-4);
 }
 .favorite-types button {
-    margin-right: 12px;
-    min-width: 150px;
+    margin-right: var(--tv-space-2);
+    min-width: 168px;
 }
 .favorite-types span {
     color: var(--tv-muted);
     margin-left: 14px;
-    font-size: 17px;
-}
-.favorite-types button[aria-pressed='true'] {
-    background: #1a2d24;
-    color: var(--tv-accent);
+    font-size: var(--tv-type-meta);
 }
 .station-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-gap: 24px;
-    padding: 6px;
+    grid-gap: var(--tv-space-3);
+    padding: 16px;
+    margin: 0 -16px;
 }
 .channel-card {
     display: flex;
@@ -590,31 +777,55 @@ header .tv-select {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 21px;
-    font-weight: 500;
+    font-family: var(--tv-font-display);
+    font-size: var(--tv-type-body);
+    font-weight: 600;
 }
 .channel-card small {
-    margin-top: 8px;
-    font-size: 15px;
+    margin-top: 4px;
+    font-size: var(--tv-type-meta);
 }
 .rail > .channel-card {
     width: 320px;
     min-width: 320px;
     margin-right: 24px;
 }
+/* One row of filled controls that name their own value, not a form. */
 .catalog-filters {
     display: flex;
-    align-items: end;
-    margin: 0 0 20px;
+    align-items: center;
+    margin: 0 0 var(--tv-space-4);
 }
 .catalog-filters label {
+    position: relative;
     margin-bottom: 0;
+    margin-right: 16px;
+    min-width: 0;
+    max-width: 30%;
+}
+.catalog-filters .catalog-search {
     width: 30%;
-    margin-right: 24px;
+    flex-shrink: 0;
+}
+.filter-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
 }
 .catalog-filters input,
 .catalog-filters .tv-select {
     width: 100%;
+    border-color: transparent;
+}
+/* Unfocused only: the focus plate must keep its own background. */
+.catalog-filters input:not(:focus),
+.catalog-filters .tv-select:not(:focus) {
+    background: var(--tv-control);
+}
+.catalog-filters input::placeholder {
+    color: var(--tv-muted);
 }
 .pager {
     display: flex;
@@ -624,7 +835,7 @@ header .tv-select {
 }
 .pager span {
     margin: 0 28px;
-    font-size: 17px;
+    font-size: var(--tv-type-meta);
     color: var(--tv-muted);
 }
 .filters {
@@ -658,8 +869,11 @@ details {
     margin: 24px 0;
 }
 summary {
-    padding: 18px;
-    background: var(--tv-surface);
+    padding: 0 24px;
+    min-height: var(--tv-control-height);
+    line-height: var(--tv-control-height);
+    background: var(--tv-control);
+    border-radius: var(--tv-control-radius);
     margin-bottom: 18px;
 }
 .source-row {
@@ -683,7 +897,7 @@ summary {
     padding: 20px;
     background: #45261f;
     margin-bottom: 24px;
-    font-size: 19px;
+    font-size: var(--tv-type-meta);
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -693,16 +907,16 @@ summary {
 }
 .error button {
     margin: 5px 8px;
-    font-size: 17px;
+    font-size: var(--tv-type-meta);
 }
-.loading {
-    color: var(--tv-accent);
+div.loading {
+    color: var(--tv-muted);
     padding: 12px 0 24px;
-    font-size: 18px;
+    font-size: var(--tv-type-meta);
 }
 .detail-hero {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     margin-top: 32px;
     min-height: 430px;
 }
@@ -710,11 +924,16 @@ summary {
     min-width: 240px;
     width: 240px;
     height: 360px;
-    background: #1d3025;
+    background: var(--tv-control);
     margin-right: 55px;
     display: flex;
     align-items: center;
     padding: 0;
+}
+/* Artwork arrival must not move the title's primary controls under a pointer.
+ * Keep the poster column stable even when the backdrop paints late. */
+.page-backdrop.has-art ~ .detail-hero .detail-poster {
+    visibility: hidden;
 }
 .detail-poster img {
     width: 100%;
@@ -725,9 +944,15 @@ summary {
     max-width: 880px;
     min-width: 0;
 }
+.detail-hero h1 {
+    font-family: var(--tv-font-display);
+    font-size: var(--tv-type-display);
+    line-height: 1.05;
+    letter-spacing: -2px;
+}
 .detail-hero p {
-    color: #becbc3;
-    max-height: 180px;
+    color: var(--tv-muted);
+    max-height: 168px;
     overflow: auto;
 }
 .metadata-chips {
@@ -743,9 +968,9 @@ summary {
     color: var(--tv-text);
     background: var(--tv-surface);
     border-radius: 20px;
-    font-size: 18px;
+    font-size: var(--tv-type-meta);
     line-height: 1.4;
-    padding: 6px 14px;
+    padding: 4px 16px;
     margin: 0 8px 8px 0;
 }
 .tmdb-settings {
@@ -755,7 +980,7 @@ summary {
 .tmdb-attribution {
     margin-top: 26px;
     color: var(--tv-muted);
-    font-size: 16px;
+    font-size: var(--tv-type-eyebrow);
 }
 .tmdb-attribution img {
     width: 110px;
@@ -787,29 +1012,6 @@ summary {
 .section-title .tv-select {
     margin-left: 20px;
 }
-.episode-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-gap: 22px;
-}
-.episode {
-    padding: 30px;
-    min-height: 155px;
-}
-.episode strong {
-    display: block;
-    margin: 12px 0;
-    font-weight: 500;
-}
-.episode small {
-    font-size: 16px;
-}
-.episode-number {
-    color: var(--tv-accent);
-    font:
-        36px Georgia,
-        serif;
-}
 main.live-page {
     display: flex;
     flex-direction: column;
@@ -823,11 +1025,39 @@ main.live-page {
 }
 .live-layout {
     display: grid;
-    grid-template-columns: 38% minmax(0, 1fr);
-    grid-gap: 42px;
+    grid-template-columns: 57% minmax(0, 1fr);
+    grid-gap: 36px;
     flex: 1;
     min-height: 0;
 }
+/* Categories and channels sit side by side; the drawer shows one at a time. */
+.live-browse {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+}
+.category-pane {
+    width: 36%;
+    flex-shrink: 0;
+    margin-right: 20px;
+}
+.live-browse .channel-pane {
+    flex: 1;
+}
+.live-browse .channel-pane-header h2 {
+    display: block;
+    line-height: 56px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.category-pane .channel-pane-header h2 {
+    color: var(--tv-muted);
+}
+.category-pane .live-category > span {
+    display: none;
+}
+.category-pane,
 .channel-pane,
 .live-information {
     min-width: 0;
@@ -836,6 +1066,7 @@ main.live-page {
     display: flex;
     flex-direction: column;
 }
+.category-list,
 .channels,
 .programme-list {
     flex: 1;
@@ -854,6 +1085,16 @@ main.live-page {
     display: flex;
     align-items: center;
 }
+.channel-search {
+    display: block;
+    min-width: 0;
+    width: 100%;
+}
+.channel-search input {
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+}
 .channel-pane-header button {
     width: 100%;
     overflow: hidden;
@@ -862,12 +1103,12 @@ main.live-page {
 }
 .channel-pane-header > span {
     display: block;
-    font-size: 16px;
+    font-size: var(--tv-type-eyebrow);
     margin-top: 12px;
 }
 .live-category {
     width: 100%;
-    min-height: 80px;
+    min-height: var(--tv-list-row);
     margin-bottom: 9px;
     display: flex;
     align-items: center;
@@ -875,7 +1116,7 @@ main.live-page {
     background: transparent;
 }
 .live-category strong {
-    font-size: 22px;
+    font-size: var(--tv-type-body);
     font-weight: 500;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -883,26 +1124,26 @@ main.live-page {
 }
 .live-category > span {
     margin-left: 18px;
-    color: var(--tv-accent);
+    color: var(--tv-muted);
 }
 .live-category[aria-pressed='true'] {
-    background: #1c2a23;
+    background: var(--tv-surface);
 }
 .channel {
     width: 100%;
     display: flex;
     align-items: center;
     background: transparent;
+    /* 9px matches the channel step the virtual list assumes. */
     margin-bottom: 9px;
-    padding: 16px 14px;
-    min-height: 86px;
+    padding: 8px 16px;
+    min-height: var(--tv-list-row);
 }
 .channel[aria-pressed='true'] {
-    background: #1c2a23;
-    border-color: #52695c;
+    background: var(--tv-surface);
 }
 .channel.is-playing {
-    background: #234334;
+    background: var(--tv-raised);
 }
 .channel-logo {
     width: 48px;
@@ -916,7 +1157,7 @@ main.live-page {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #283e31;
+    background: var(--tv-line);
     color: var(--tv-accent);
 }
 .channel-logo img {
@@ -926,12 +1167,13 @@ main.live-page {
     width: 100%;
     height: 100%;
     object-fit: contain;
-    background: #283e31;
+    background: var(--tv-line);
 }
 .channel-number {
-    font-size: 14px;
+    font-size: var(--tv-type-eyebrow);
     color: var(--tv-muted);
-    margin-right: 14px;
+    margin-right: 16px;
+    min-width: 28px;
 }
 .channel > span:last-child {
     min-width: 0;
@@ -941,12 +1183,13 @@ main.live-page {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-weight: 500;
-    font-size: 20px;
+    font-family: var(--tv-font-display);
+    font-weight: 600;
+    font-size: var(--tv-type-body);
 }
 .channel small {
-    font-size: 14px;
-    margin-top: 7px;
+    font-size: var(--tv-type-eyebrow);
+    margin-top: 4px;
 }
 .channel-pane label {
     margin-bottom: 14px;
@@ -956,9 +1199,8 @@ main.live-page {
     width: 100%;
     height: 0;
     padding-bottom: 56.25%;
-    background: #050806;
+    background: #050608;
     position: relative;
-    border: 1px solid var(--tv-line);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -967,18 +1209,20 @@ main.live-page {
 .preview-placeholder > span {
     position: absolute;
     top: 46%;
-    font-size: 19px;
+    font-size: var(--tv-type-meta);
 }
 .preview-open {
     position: absolute;
     bottom: 18px;
     right: 18px;
     z-index: 5;
-    font-size: 17px;
-    background: #17251ee6;
+    font-size: var(--tv-type-meta);
+    background: var(--tv-surface);
 }
 .live-information .section-title h2 {
-    font-size: 26px;
+    font-family: var(--tv-font-display);
+    font-weight: 600;
+    font-size: var(--tv-type-heading);
     min-width: 0;
     white-space: nowrap;
     overflow: hidden;
@@ -990,7 +1234,7 @@ main.live-page {
     margin: 14px 0;
 }
 .live-information .section-title button {
-    font-size: 16px;
+    font-size: var(--tv-type-meta);
     flex-shrink: 0;
 }
 .programme {
@@ -1000,16 +1244,36 @@ main.live-page {
 }
 .programme time {
     color: var(--tv-muted);
-    font-size: 19px;
-    min-width: 85px;
+    font-size: var(--tv-type-meta);
+    min-width: 136px;
 }
 .programme strong {
-    font-size: 20px;
+    font-size: var(--tv-type-body);
     font-weight: 500;
 }
 .programme small {
-    font-size: 15px;
-    margin-top: 8px;
+    font-size: var(--tv-type-eyebrow);
+    margin-top: 4px;
+}
+.programme > div {
+    flex: 1;
+    min-width: 0;
+}
+.programme.is-now small {
+    color: var(--tv-accent);
+}
+.programme-progress {
+    display: block;
+    height: 6px;
+    margin-top: 12px;
+    border-radius: 3px;
+    background: var(--tv-line);
+    overflow: hidden;
+}
+.programme-progress i {
+    display: block;
+    height: 100%;
+    background: var(--tv-accent);
 }
 .native-player {
     position: fixed;
@@ -1039,63 +1303,71 @@ main.live-page {
     top: 0;
     bottom: 0;
     background: linear-gradient(#0009, transparent 30%, transparent 45%, #000e);
-    padding: 54px;
+    padding: var(--tv-safe-y) var(--tv-safe-x);
 }
 .player-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
 }
-.player-top > span {
-    font-size: 15px;
-    letter-spacing: 4px;
+.player-live {
+    color: var(--tv-live);
 }
 .player-bottom {
     position: absolute;
-    bottom: 60px;
-    left: 65px;
-    right: 65px;
+    bottom: var(--tv-safe-y);
+    left: var(--tv-safe-x);
+    right: var(--tv-safe-x);
 }
 .player-bottom h1 {
-    font-family: Georgia, serif;
-    font-size: 50px;
-}
-.player-bottom .seek {
-    margin: 25px 0 0;
-    font-size: 15px;
-}
-.player-bottom .actions > span {
-    font-size: 19px;
-    margin-right: 25px;
+    font-family: var(--tv-font-display);
+    font-size: var(--tv-type-title);
 }
 .player-bottom .error {
     margin-top: 25px;
 }
-.seek input {
-    margin-top: 12px;
-}
 .player-controls.dormant {
     opacity: 0;
     pointer-events: none;
+}
+@media (max-height: 800px) {
+    :root {
+        --tv-rail-open-plate-inset: 2px;
+    }
+    .wordmark {
+        height: 52px;
+        line-height: 52px;
+        margin-bottom: 8px;
+    }
+    nav button {
+        min-height: 52px;
+        margin-bottom: 4px;
+    }
 }
 @media (max-width: 1400px) {
     :root {
         font-size: 19px;
     }
     aside {
-        width: 190px;
-        padding: 32px 16px;
+        padding: 28px var(--tv-rail-inset);
     }
     .wordmark {
-        font-size: 27px;
+        font-size: 24px;
+        padding-left: 5px;
     }
     nav button {
-        font-size: 18px;
-        padding: 10px;
+        padding: 0 var(--tv-nav-inset);
+        border-radius: 26px;
+        font-size: var(--tv-type-meta);
+    }
+    .nav-icon,
+    .nav-icon svg {
+        flex-basis: 28px;
+        width: 28px;
+        height: 28px;
     }
     main {
-        margin-left: 190px;
-        padding: 28px 35px 30px;
+        padding: 28px 35px 30px var(--tv-content-left);
     }
     header .tv-select {
         max-width: 280px;
@@ -1104,11 +1376,13 @@ main.live-page {
         font-size: 40px;
     }
     .hero {
-        min-height: 380px;
-        padding: 40px 0;
+        height: 330px;
+    }
+    .hero.compact {
+        height: 230px;
     }
     .hero h1 {
-        font-size: 56px;
+        font-size: 48px;
     }
     .hero-copy {
         max-width: 540px;
@@ -1116,13 +1390,11 @@ main.live-page {
     .hero p {
         font-size: 20px;
     }
-    .hero-number {
-        display: none;
-    }
     .poster-grid {
         grid-template-columns: repeat(5, minmax(0, 1fr));
     }
-    .rail > .poster-card {
+    .rail > .poster-card,
+    .rail > .resume-entry {
         min-width: 170px;
         width: 170px;
     }
@@ -1158,30 +1430,8 @@ main.live-page {
     }
 }
 @media (max-width: 900px) {
-    aside {
-        width: 90px;
-        padding: 28px 10px;
-    }
-    .wordmark {
-        font-size: 17px;
-        padding: 0;
-        letter-spacing: -1px;
-    }
-    .wordmark small,
-    .side-caption {
-        display: none;
-    }
-    nav button {
-        font-size: 0;
-        text-align: center;
-    }
-    .nav-icon {
-        font-size: 29px;
-        width: auto;
-    }
     main {
-        margin-left: 90px;
-        padding: 24px 24px 25px;
+        padding: 24px 24px 25px var(--tv-content-left);
     }
     .page-header {
         align-items: flex-start;
@@ -1198,10 +1448,6 @@ main.live-page {
     .station-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .hero {
-        padding: 30px;
-        min-height: 340px;
-    }
     .hero h1 {
         font-size: 42px;
     }
@@ -1212,11 +1458,11 @@ main.live-page {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .live-layout {
-        grid-template-columns: 42% minmax(0, 1fr);
+        grid-template-columns: 60% minmax(0, 1fr);
         grid-gap: 18px;
     }
-    .episode-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    .category-pane {
+        margin-right: 12px;
     }
     .source-row button:first-child {
         min-width: 0;
@@ -1224,8 +1470,11 @@ main.live-page {
     .catalog-filters {
         flex-wrap: wrap;
     }
-    .catalog-filters label {
+    .catalog-filters label,
+    .catalog-filters .catalog-search {
         width: 45%;
+        max-width: 45%;
+        margin-bottom: 12px;
     }
     .detail-poster {
         display: none;
@@ -1258,12 +1507,11 @@ main.live-page {
 .connection-status {
     display: flex;
     align-items: center;
-    gap: 12px;
     color: var(--tv-muted);
     margin-bottom: 18px;
 }
 .connection-status.connected {
-    color: var(--tv-accent);
+    color: var(--tv-text);
 }
 .connection-dot {
     display: inline-block;
@@ -1278,8 +1526,10 @@ main.live-page {
 .backend-results {
     display: flex;
     flex-direction: column;
-    gap: 12px;
     margin-top: 18px;
+}
+.backend-results > * {
+    margin-bottom: 12px;
 }
 .phone-setup {
     margin: 28px 0;
@@ -1293,7 +1543,6 @@ main.live-page {
 .phone-pairing {
     display: flex;
     align-items: center;
-    gap: 32px;
     flex-wrap: wrap;
 }
 .pairing-qr {
@@ -1325,70 +1574,20 @@ main.live-page {
 .load-more-status {
     padding: 20px 0;
     color: var(--tv-muted);
-}
-.virtual-collection .episode {
-    height: 260px;
-    display: flex;
-    align-items: flex-start;
-    text-align: left;
-    padding: 20px;
-    overflow: hidden;
-}
-.episode-still {
-    width: 120px;
-    height: 75px;
-    object-fit: cover;
-    flex-shrink: 0;
-    margin: 0 16px 12px 0;
-}
-.episode-copy {
-    min-width: 0;
-}
-.episode-copy .episode-number {
-    font: inherit;
-    color: var(--tv-accent);
-}
-.episode-description {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    color: var(--tv-muted);
-    font-size: 16px;
-    margin-bottom: 8px;
-}
-.rich-episodes .episode-grid {
-    grid-auto-rows: 480px;
-    align-items: start;
-}
-.rich-episodes .virtual-collection .episode.with-still {
-    height: 480px;
-    flex-direction: column;
-    padding: 0;
-}
-.with-still .episode-still {
-    width: 100%;
-    height: 200px;
-    margin: 0;
-}
-.with-still .episode-copy {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 20px;
-}
-.with-still .episode-description {
-    -webkit-line-clamp: 3;
+    font-size: var(--tv-type-meta);
 }
 .people-list {
     display: flex;
     overflow-x: auto;
     list-style: none;
-    padding: 8px;
+    padding: 16px;
+    margin-left: -16px;
+    margin-right: -16px;
 }
 .people-list li {
-    flex: 0 0 164px;
-    width: 164px;
-    margin: 0 20px 20px 0;
+    flex: 0 0 180px;
+    width: 180px;
+    margin: 0 var(--tv-space-3) 20px 0;
 }
 .person-chip {
     display: flex;
@@ -1428,12 +1627,13 @@ main.live-page {
     display: block;
 }
 .people-list strong {
-    font-size: 20px;
+    font-size: var(--tv-type-meta);
+    font-weight: 500;
 }
 .people-list small {
     color: var(--tv-muted);
-    font-size: 16px;
-    margin-top: 6px;
+    font-size: var(--tv-type-eyebrow);
+    margin-top: 4px;
 }
 .person-profile {
     display: flex;
@@ -1450,7 +1650,8 @@ main.live-page {
     min-width: 0;
 }
 .person-profile h1 {
-    font-size: 52px;
+    font-family: var(--tv-font-display);
+    font-size: var(--tv-type-title);
     line-height: 1.15;
     margin: 10px 0 20px;
 }
@@ -1476,16 +1677,10 @@ main.live-page {
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
-.virtual-collection .episode strong {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-}
 
 .home-source-name {
     color: var(--tv-muted);
-    font-size: 20px;
+    font-size: var(--tv-type-meta);
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1493,10 +1688,10 @@ main.live-page {
 }
 .hero .home-source-name {
     margin: 12px 0;
-    font-size: 20px;
+    font-size: var(--tv-type-meta);
 }
 .home-scope {
-    font-size: 22px;
+    font-size: var(--tv-type-eyebrow);
     color: var(--tv-muted);
     background: var(--tv-bg);
     padding: 14px 18px;
@@ -1509,4 +1704,136 @@ main.live-page {
     background: var(--tv-surface);
     padding: 18px 24px;
     margin-bottom: 24px;
+}
+
+/* Older TV WebKit needs a block wrapper and an explicit search icon. */
+label.tv-search-field {
+    display: block;
+    position: relative;
+    min-width: 0;
+}
+.tv-search-field input[type='search'] {
+    display: block;
+    width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+    padding-left: 52px;
+}
+.tv-search-field .tv-search-icon {
+    position: absolute;
+    top: 50%;
+    left: 16px;
+    transform: translateY(-50%);
+    color: var(--tv-text);
+    pointer-events: none;
+}
+/* Search progress is paint-only: never shift the retained rows or the field. */
+.tv-search-field input[aria-busy='true'] {
+    padding-right: 112px;
+}
+.tv-search-pending {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--tv-muted);
+    font-size: 14px;
+    line-height: 20px;
+    pointer-events: none;
+}
+.tv-search-field input:focus + .tv-search-icon,
+.tv-search-field input:focus ~ .tv-search-pending {
+    color: var(--tv-on-focus);
+}
+.catalogue-page .catalog-filters label.catalog-search {
+    /* Match the other flexed filters after margins consume available space. */
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+}
+@media (max-width: 900px) {
+    .catalogue-page .catalog-filters label.catalog-search {
+        min-width: 0;
+        flex: 0 0 calc(50% - 6px);
+    }
+}
+
+/* Catalogue parity: reclaim the TV page edges while reserving the 12px gutter
+ * for the existing focus lift. This also keeps the header and filters aligned
+ * with the first and last covers, independent of the rail's expanded overlay. */
+main.catalogue-page {
+    --tv-catalogue-gutter: 12px;
+    --tv-card-gap: 24px;
+    --tv-control-height: 56px;
+    padding: 24px var(--tv-catalogue-gutter) 12px;
+}
+.catalogue-page .page-header {
+    margin-bottom: 16px;
+}
+.catalogue-page .catalog-filters {
+    margin-bottom: 20px;
+}
+.catalogue-page .catalog-filters label {
+    flex: 1 1 0;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    margin-right: 12px;
+}
+.catalogue-page .catalog-filters label:last-child {
+    margin-right: 0;
+}
+.catalogue-page .catalog-filters input,
+.catalogue-page .catalog-filters .tv-select {
+    height: var(--tv-control-height);
+}
+.catalogue-page .catalog-filters input,
+.catalogue-page .catalog-filters .tv-select,
+.catalogue-page .page-header button {
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+.catalogue-page .poster-grid {
+    grid-gap: 24px var(--tv-card-gap);
+    margin: 0 calc(-1 * var(--tv-catalogue-gutter));
+    padding: 0 var(--tv-catalogue-gutter);
+}
+.catalogue-page .poster-art {
+    margin-bottom: 8px;
+}
+/* Retain supplementary metadata in the accessible button name while letting
+ * the cover and title lead visually. Mixed-kind badges remain meaningful in
+ * Search and for a provider that lists a series among films. */
+.catalogue-page .poster-card > .muted {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    margin: 0;
+}
+@media (min-width: 1401px) {
+    .catalogue-page .poster-grid {
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+}
+@media (max-width: 900px) {
+    main.catalogue-page {
+        --tv-card-gap: 16px;
+        --tv-control-height: 52px;
+        padding-top: 16px;
+    }
+    .catalogue-page .catalog-filters label {
+        flex: 0 0 calc(50% - 6px);
+        margin-bottom: 12px;
+    }
+    .catalogue-page .catalog-filters label:nth-child(2n) {
+        margin-right: 0;
+    }
+}
+@media (min-width: 2200px) {
+    main.catalogue-page {
+        --tv-catalogue-gutter: 24px;
+    }
 }

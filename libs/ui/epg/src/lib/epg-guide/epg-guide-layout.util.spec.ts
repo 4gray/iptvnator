@@ -1,9 +1,13 @@
+import { TestBed } from '@angular/core/testing';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import {
     buildGuideDayAxis,
     buildGuideRowBlocks,
     buildGuideTicks,
+    EPG_GUIDE_CHANNEL_COLUMN_PX,
+    EPG_GUIDE_PHONE_CHANNEL_COLUMN_PX,
     EPG_GUIDE_ZOOM_DEFAULT,
+    epgGuideChannelColumnPx,
     guideNowLeftPx,
     guideTrackWidthPx,
     guideXForMs,
@@ -105,6 +109,32 @@ describe('epg-guide-layout.util', () => {
         expect(blocks[2].widthPx).toBe(17);
     });
 
+    it('pulls a card that began before the axis to the lane edge on request', () => {
+        const options = {
+            axis,
+            hourWidthPx: EPG_GUIDE_ZOOM_DEFAULT,
+            nowMs: axis.startMs + 10 * 60_000,
+            offsetMinutes: 0,
+        };
+        const crosser = [
+            program(axis.startMs - HOUR, axis.startMs + 15 * 60_000, 'Crosser'),
+        ];
+        const [kept] = buildGuideRowBlocks(crosser, options);
+        const [clamped] = buildGuideRowBlocks(crosser, {
+            ...options,
+            clampToStart: true,
+        });
+
+        expect(kept.leftPx).toBe(-240);
+        expect(clamped.leftPx).toBe(0);
+        expect(clamped.widthPx).toBe(kept.widthPx - 240);
+        expect(clamped.tier).toBe('narrow');
+        expect(clamped.block.startMs).toBe(kept.block.startMs);
+        // 10 of the 15 visible minutes have aired, not 70 of 75.
+        expect(kept.nowFillPercent).toBeCloseTo((70 / 75) * 100, 3);
+        expect(clamped.nowFillPercent).toBeCloseTo((10 / 15) * 100, 3);
+    });
+
     it('reports "narrow" just above the micro cutoff', () => {
         // 15 min at 240px/h = 60px raw, in the [30, 70) "narrow" band.
         const blocks = buildGuideRowBlocks(
@@ -153,5 +183,52 @@ describe('epg-guide-layout.util', () => {
             { axis, hourWidthPx: 240, nowMs: axis.startMs, offsetMinutes: 60 }
         );
         expect(blocks[0].leftPx).toBe(11 * 240);
+    });
+});
+
+describe('epgGuideChannelColumnPx', () => {
+    const original = window.matchMedia;
+    let listener: (() => void) | undefined;
+    const query = {
+        matches: false,
+        addEventListener: vi.fn((_: string, fn: () => void) => {
+            listener = fn;
+        }),
+        removeEventListener: vi.fn(),
+    };
+
+    beforeEach(() => {
+        query.matches = false;
+        window.matchMedia = (() => query) as never;
+    });
+
+    afterEach(() => {
+        window.matchMedia = original;
+        TestBed.resetTestingModule();
+    });
+
+    it('keeps the wide channel column above the phone breakpoint', () => {
+        const column = TestBed.runInInjectionContext(epgGuideChannelColumnPx);
+        expect(column()).toBe(EPG_GUIDE_CHANNEL_COLUMN_PX);
+    });
+
+    it('follows a rotation into the phone layout and back out', () => {
+        const column = TestBed.runInInjectionContext(epgGuideChannelColumnPx);
+
+        query.matches = true;
+        listener?.();
+        expect(column()).toBe(EPG_GUIDE_PHONE_CHANNEL_COLUMN_PX);
+
+        TestBed.resetTestingModule();
+        expect(query.removeEventListener).toHaveBeenCalledWith(
+            'change',
+            listener
+        );
+    });
+
+    it('uses the wide column where there is no matchMedia', () => {
+        window.matchMedia = undefined as never;
+        const column = TestBed.runInInjectionContext(epgGuideChannelColumnPx);
+        expect(column()).toBe(EPG_GUIDE_CHANNEL_COLUMN_PX);
     });
 });

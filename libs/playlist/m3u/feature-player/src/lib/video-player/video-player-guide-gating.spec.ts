@@ -13,8 +13,8 @@ import {
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
-    TmdbEnrichmentService,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { Settings, VideoPlayer } from '@iptvnator/shared/interfaces';
 import type { VideoPlayerComponent as VideoPlayerComponentInstance } from './video-player.component';
 import {
@@ -40,7 +40,6 @@ import {
 jest.unstable_mockModule('video.js', () => ({
     default: jest.fn(),
 }));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
 jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
 jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 

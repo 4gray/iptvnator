@@ -12,6 +12,9 @@ import {
     transferToPartialFile,
     TruncatedTransferError,
 } from './download-transfer';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 /**
  * An attempt must end at least this far past the previous attempt to reset
@@ -98,8 +101,8 @@ export async function transferWithReconnects(
             }
             lastBytes = attemptBytes;
 
-            console.warn(
-                `[Downloads] ${describeError(interruption)}; reconnecting ${task.fileName} at ${attemptBytes} bytes`
+            logger.warn(
+                `${describeError(interruption)}; reconnecting ${task.fileName} at ${attemptBytes} bytes`
             );
             await sleep(delayMs);
             if (task.cancelRequested || task.pauseRequested) {

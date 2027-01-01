@@ -5,6 +5,9 @@ import {
     sameArchiveFileIdentity,
     type ArchiveFileIdentity,
 } from './download-catchup-output';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 /** Capture the directory entry atomically before inspecting or removing it. */
 export async function cleanupCatchupFile(
@@ -29,10 +32,7 @@ export async function cleanupCatchupFile(
                     `Archive cleanup preserved an unrelated recovery file: ${captured}`
                 );
             } catch (error) {
-                console.warn(
-                    '[Downloads] Replaced file retained for recovery:',
-                    captured
-                );
+                logger.warn('Replaced file retained for recovery:', captured);
                 throw error;
             }
         }

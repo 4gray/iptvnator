@@ -1,5 +1,6 @@
 import { sourceAuthorization } from './source-authorization';
 import {
+    isChannelVisibilityState,
     type Playlist,
     type SourceServerConnection,
 } from '@iptvnator/shared/interfaces';
@@ -11,6 +12,14 @@ import type { PlaylistDocumentStore } from '../playlist-storage-backend';
 import { assertSourceInstance } from './source-connection';
 import { requestSourceServer } from './source-api';
 import { wasLegacySourceClient } from './legacy-source-client';
+
+function storedChannelVisibility({
+    channelVisibility,
+}: Pick<Playlist, 'channelVisibility'>) {
+    return isChannelVisibilityState(channelVisibility)
+        ? { channelVisibility }
+        : {};
+}
 
 /** One-time upgrade of old playlist activity; new devices never read this API. */
 export async function migrateLegacyPlaylistActivity(
@@ -65,6 +74,7 @@ export async function migrateLegacyPlaylistActivity(
             favorites: row.favorites ?? [],
             recentlyViewed: row.recentlyViewed ?? [],
             hiddenGroupTitles: row.hiddenGroupTitles,
+            ...storedChannelVisibility(row),
             position: row.position,
             detectedEpgUrls: row.detectedEpgUrls,
             epgUrls: row.epgUrls,

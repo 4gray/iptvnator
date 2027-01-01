@@ -12,69 +12,127 @@ on:
             - '.codex/**'
             - '.claude/**'
             - 'apps/website/**'
-    pull_request:
-        branches:
-            - master
-        paths-ignore:
-            - '**/*.md'
-            - 'docs/**'
-            - '.plans/**'
-            - '.agents/**'
-            - '.codex/**'
-            - '.claude/**'
-            - 'apps/website/**'
+    # The whole Electron suite on all three systems, once a week: every other
+    # run gives macOS and Windows only the platform subset.
+    schedule:
+        - cron: '23 3 * * 0'
+    workflow_call:
+        inputs:
+            cross_platform:
+                description: 'Run the platform subset on macOS/Windows and the Windows hosted-server smoke in addition to Ubuntu'
+                type: boolean
+                required: false
+                default: true
+            full_matrix:
+                description: 'Run the whole Electron suite on macOS and Windows too (the weekly schedule does this)'
+                type: boolean
+                required: false
+                default: false
     workflow_dispatch:
+        inputs:
+            cross_platform:
+                description: 'Run the platform subset on macOS/Windows and the Windows hosted-server smoke in addition to Ubuntu'
+                type: boolean
+                required: false
+                default: true
+            full_matrix:
+                description: 'Run the whole Electron suite on macOS and Windows too (the weekly schedule does this)'
+                type: boolean
+                required: false
+                default: false
 
+# CI calls PR E2E only after fast validation. Its group must differ from the
+# caller: github.workflow is inherited by reusable workflows.
 # Superseded PR pushes cancel their still-running E2E matrix (the most
-# expensive per-PR runner time). Non-PR runs get a unique group (run_id):
-# GitHub keeps at most one pending run per group even with
-# cancel-in-progress: false, so a shared ref group could silently drop a
-# queued master run between two rapid pushes.
+# expensive per-PR runner time). Master pushes share one group without
+# cancellation: GitHub keeps one running and at most one pending run per
+# group, so a burst of merges finishes the run in progress and then tests
+# only the newest commit instead of queuing the full matrix for each merge.
+# Every merge was already tested as a PR merge tree, and CI (lint, unit)
+# still records each master commit. Manual runs keep a unique group (run_id).
 concurrency:
-    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+    group: e2e-${{ github.event.pull_request.number || (github.event_name == 'push' && 'master') || github.run_id }}
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
     contents: read
 
+# A stalled git fetch fails after 60 s below 1000 B/s instead of hanging for
+# 10+ minutes; actions/checkout then retries it (3 attempts). Healthy checkouts
+# took at most 41 s, full history included. Keep in sync with ci.yml:
+# a caller's env does not reach a reusable workflow.
+env:
+    GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+    GIT_HTTP_LOW_SPEED_TIME: '60'
+    WIP_ELECTRON_PAIR: >-
+        ${{ github.repository == '4gray/iptvnator' &&
+            github.event_name == 'pull_request' &&
+            github.event.pull_request.number > 0 &&
+            github.event.number == github.event.pull_request.number &&
+            github.event.pull_request.head.repo.full_name != '' &&
+            github.event.pull_request.head.ref != '' &&
+            github.event.pull_request.head.ref == github.head_ref &&
+            github.event.pull_request.base.repo.full_name == '4gray/iptvnator' &&
+            github.event.pull_request.base.ref == 'master' &&
+            github.base_ref == 'master' &&
+            github.ref == format('refs/pull/{0}/merge', github.event.pull_request.number) }}
+
+# Bound final test failures per Playwright invocation on PRs. Successful retries
+# do not count; master/manual runs use 0 (unlimited) for complete diagnostics.
+# Keep matrix fail-fast disabled so independent OS/shard failures remain visible.
 jobs:
-    electron-e2e-tests:
-        name: Electron E2E on ${{ matrix.os }} (${{ matrix.shard }}/${{ matrix.shard-total }})
-        runs-on: ${{ matrix.os }}
-        # The sequential Electron suite is split into Playwright shards (one
-        # runner each, split by spec file). Windows uses four shards: with
-        # three, different shards reached the 30-minute job limit on slower
-        # runners, including setup, without test failures. Linux uses three.
-        # macOS uses two shards because its runners are the scarcest:
-        # three macOS shards per run queued for 45-57 minutes on master.
-        # A passing macOS shard took 46 minutes before setup/build/artifact time.
-        # Reserve 60 minutes for the complete job, including report upload.
-        timeout-minutes: ${{ matrix.os == 'macos-latest' && 60 || 30 }}
+    # Builds the platform-independent Electron E2E JS/renderer/worker assets
+    # once and resolves the OS shard matrix so each shard downloads `dist/`
+    # instead of rebuilding 10 Nx targets from scratch.
+    build-electron-e2e:
+        name: Build Electron E2E bundle
+        # The weekly schedule belongs to the upstream repository, not forks.
+        if: github.event_name != 'schedule' || github.repository == '4gray/iptvnator'
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        outputs:
+            matrix: ${{ steps.plan.outputs.matrix }}
+            cross-platform: ${{ steps.plan.outputs.cross-platform }}
         env:
-            IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS: '1'
+            CI: true
             NX_SKIP_NX_CACHE: true
-        strategy:
-            fail-fast: false
-            matrix:
-                include:
-                    - { os: ubuntu-latest, shard: 1, shard-total: 3 }
-                    - { os: ubuntu-latest, shard: 2, shard-total: 3 }
-                    - { os: ubuntu-latest, shard: 3, shard-total: 3 }
-                    - { os: macos-latest, shard: 1, shard-total: 2 }
-                    - { os: macos-latest, shard: 2, shard-total: 2 }
-                    - { os: windows-latest, shard: 1, shard-total: 4 }
-                    - { os: windows-latest, shard: 2, shard-total: 4 }
-                    - { os: windows-latest, shard: 3, shard-total: 4 }
-                    - { os: windows-latest, shard: 4, shard-total: 4 }
+            NX_TASKS_RUNNER_DYNAMIC_OUTPUT: false
 
         steps:
+            # Ubuntu always runs the whole suite in four shards. macOS and
+            # Windows run apps/electron-backend-e2e/platform-specs.json in one
+            # shard each (about nine minutes of tests on Ubuntu) on master
+            # pushes and labeled PRs, and the whole suite (three and four
+            # shards) only on the weekly schedule or a full_matrix dispatch.
+            - name: Resolve Electron E2E matrix
+              id: plan
+              env:
+                  EVENT_NAME: ${{ github.event_name }}
+                  INPUT_CROSS_PLATFORM: ${{ inputs.cross_platform }}
+                  INPUT_FULL_MATRIX: ${{ inputs.full_matrix }}
+              run: |
+                  set -euo pipefail
+                  ubuntu='{"os":"ubuntu-latest","suite":"full","shard":1,"shard-total":4},{"os":"ubuntu-latest","suite":"full","shard":2,"shard-total":4},{"os":"ubuntu-latest","suite":"full","shard":3,"shard-total":4},{"os":"ubuntu-latest","suite":"full","shard":4,"shard-total":4}'
+                  if [ "${EVENT_NAME}" = "schedule" ] || [ "${INPUT_FULL_MATRIX}" = "true" ]; then
+                      cross_platform="true"
+                      others=',{"os":"macos-latest","suite":"full","shard":1,"shard-total":3},{"os":"macos-latest","suite":"full","shard":2,"shard-total":3},{"os":"macos-latest","suite":"full","shard":3,"shard-total":3},{"os":"windows-latest","suite":"full","shard":1,"shard-total":4},{"os":"windows-latest","suite":"full","shard":2,"shard-total":4},{"os":"windows-latest","suite":"full","shard":3,"shard-total":4},{"os":"windows-latest","suite":"full","shard":4,"shard-total":4}'
+                  elif [ "${EVENT_NAME}" = "push" ] || [ "${INPUT_CROSS_PLATFORM}" = "true" ]; then
+                      cross_platform="true"
+                      others=',{"os":"macos-latest","suite":"platform","shard":1,"shard-total":1},{"os":"windows-latest","suite":"platform","shard":1,"shard-total":1}'
+                  else
+                      cross_platform="false"
+                      others=''
+                  fi
+                  echo "cross-platform=${cross_platform}" >> "$GITHUB_OUTPUT"
+                  echo "matrix={\"include\":[${ubuntu}${others}]}" >> "$GITHUB_OUTPUT"
+
             - uses: actions/checkout@v7
 
             - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
+              uses: pnpm/action-setup@v6.1.1
 
             - name: Setup Node.js
-              uses: actions/setup-node@v7
+              uses: actions/setup-node@v7.2.0
               with:
                   node-version-file: '.nvmrc'
                   cache: 'pnpm'
@@ -82,25 +140,123 @@ jobs:
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
 
-            # Window-selection and process-lifecycle checks are independent of the shard split;
-            # run them once per OS.
-            - name: Verify Electron window readiness and process cleanup
-              if: matrix.shard == 1
-              run: pnpm exec tsx --test apps/electron-backend-e2e/src/performance/electron-main-window.spec.ts apps/electron-backend-e2e/src/performance/electron-process-lifecycle.spec.ts apps/electron-backend-e2e/src/performance/electron-process-termination.spec.ts
+            - name: Build Electron E2E assets
+              run: pnpm nx run electron-backend:build-e2e
+
+            - name: Verify Electron E2E bundle
+              run: |
+                  test -f dist/apps/electron-backend/main.js
+                  test -f dist/apps/web/index.html
+                  test -d dist/apps/remote-control-web
+
+            - name: Discover full WIP Linux eight-way partition
+              if: env.WIP_ELECTRON_PAIR == 'true'
+              run: |
+                  set -euo pipefail
+                  test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+                  root="$GITHUB_WORKSPACE/dist/electron-e2e-discovery"
+                  mkdir -p "$root/discovery"
+                  PLAYWRIGHT_JSON_OUTPUT_FILE="$root/discovery-all.json" \
+                      pnpm exec playwright test --config=apps/electron-backend-e2e/playwright.config.ts --workers=1 --list --reporter=json
+                  export PWTEST_SHARD_WEIGHTS='53:106:74:61:77:70:45:43'
+                  for shard in $(seq 1 8); do
+                      mkdir -p "$root/discovery/shard-$shard"
+                      PLAYWRIGHT_JSON_OUTPUT_FILE="$root/discovery/shard-$shard/results.json" \
+                          pnpm exec playwright test --config=apps/electron-backend-e2e/playwright.config.ts --workers=1 --list --reporter=json --shard="$shard/8"
+                  done
+                  node tools/testing/electron/e2e-parallel-experiment.mjs --verify-discovery "$root"
+                  printf '%s\n' "$GITHUB_SHA" > "$root/merge-sha.txt"
+
+            - name: Upload Electron E2E bundle
+              uses: actions/upload-artifact@v7
+              with:
+                  name: electron-e2e-build
+                  path: |
+                      dist/apps/electron-backend/
+                      dist/apps/web/
+                      dist/apps/remote-control-web/
+                      dist/libs/
+                      ${{ env.WIP_ELECTRON_PAIR == 'true' && 'dist/electron-e2e-discovery/' || '' }}
+                  if-no-files-found: error
+                  retention-days: 1
+
+    electron-e2e-tests:
+        name: Electron E2E on ${{ matrix.os }} (${{ matrix.suite == 'platform' && 'platform subset' || format('{0}/{1}', matrix.shard, matrix.shard-total) }})
+        needs: build-electron-e2e
+        runs-on: ${{ matrix.os }}
+        # The sequential Electron suite is split into Playwright shards (one
+        # runner each, split by spec file). Windows uses four shards: with
+        # three, different shards reached the 30-minute job limit on slower
+        # runners, including setup, without test failures. Linux uses four:
+        # Playwright splits by test count, not by time, so with three the
+        # slowest ran 22-24 minutes of tests against 16 for the fastest and
+        # set the wall time of every pull request. The Linux step below also
+        # weights its shards (PWTEST_SHARD_WEIGHTS) to even out their time.
+        # macOS uses three shards now that PR E2E scoping keeps macOS runner
+        # queues short: two shards ran 50-54 minutes against the 60-minute
+        # timeout. Reserve 60 minutes on macOS as headroom for slower runners.
+        # Those counts apply to the whole suite (weekly and full_matrix runs);
+        # the platform subset on macOS and Windows is a single shard.
+        timeout-minutes: ${{ matrix.os == 'macos-latest' && 60 || 30 }}
+        env:
+            IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS: '1'
+            NX_SKIP_NX_CACHE: true
+        strategy:
+            fail-fast: false
+            matrix: ${{ fromJson(needs.build-electron-e2e.outputs.matrix) }}
+
+        steps:
+            - uses: actions/checkout@v7
+              if: runner.os != 'Linux' || env.WIP_ELECTRON_PAIR != 'true'
+
+            - uses: actions/checkout@v7
+              if: runner.os == 'Linux' && env.WIP_ELECTRON_PAIR == 'true'
+              with:
+                  ref: ${{ github.sha }}
+                  persist-credentials: false
+                  fetch-depth: 0
+
+            - name: Verify exact WIP merge provenance
+              if: runner.os == 'Linux' && env.WIP_ELECTRON_PAIR == 'true'
+              run: |
+                  set -euo pipefail
+                  git fetch --no-tags https://github.com/4gray/iptvnator.git refs/heads/master:refs/remotes/pilot-upstream/master
+                  node tools/testing/electron/e2e-parallel-experiment.mjs --verify-wip-context
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.1
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7.2.0
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Download Electron E2E bundle
+              uses: actions/download-artifact@v8
+              with:
+                  name: electron-e2e-build
+                  path: dist
+
+            - name: Verify downloaded Electron E2E bundle
+              run: |
+                  node -e "const fs = require('node:fs'); for (const p of ['dist/apps/electron-backend/main.js', 'dist/apps/web/index.html', 'dist/apps/remote-control-web']) { if (!fs.existsSync(p)) throw new Error('Missing prebuilt E2E output: ' + p); }"
 
             # The suite drives Electron through Playwright's _electron API and
             # never launches a Playwright browser (or records video, which
             # would need Playwright's ffmpeg), so no `playwright install`.
             # The Ubuntu runner image already ships Electron's shared
-            # libraries and xvfb; fail fast with a clear message if an image
-            # update ever drops one. Electron 42+ downloads its binary on the
-            # first `require('electron')` (previously inside
-            # `_electron.launch()`), so resolve it the same way first.
+            # libraries and xvfb; check them before executing the binary.
             - name: Check Electron runtime dependencies
               if: runner.os == 'Linux'
+              env:
+                  GH_TOKEN: ${{ github.token }}
               run: |
                   command -v xvfb-run || { echo "::error::xvfb-run is missing on the runner"; exit 1; }
-                  node -e "require('electron')" || { echo "::error::Electron binary download failed"; exit 1; }
+                  node tools/testing/electron/ensure-electron-binary.mjs --download-only
                   electron_bin="$(node -p "require('electron')")"
                   [ -x "$electron_bin" ] || { echo "::error::Electron binary not found at $electron_bin"; exit 1; }
                   ldd_status=0
@@ -113,22 +269,74 @@ jobs:
                   fi
                   [ "$ldd_status" -eq 0 ] || { echo "::error::ldd failed on $electron_bin (exit $ldd_status)"; exit 1; }
 
+            - name: Prepare Electron binary
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: node tools/testing/electron/ensure-electron-binary.mjs
+
+            # Window-selection and process-lifecycle checks are independent of the shard split;
+            # run them once per OS.
+            - name: Verify Electron window readiness and process cleanup
+              if: matrix.shard == 1
+              run: pnpm exec tsx --test apps/electron-backend-e2e/src/performance/electron-main-window.spec.ts apps/electron-backend-e2e/src/performance/electron-process-lifecycle.spec.ts apps/electron-backend-e2e/src/performance/electron-process-termination.spec.ts
+
+            - name: Run isolated WIP Linux pair
+              if: runner.os == 'Linux' && env.WIP_ELECTRON_PAIR == 'true'
+              env:
+                  IPTVNATOR_EXPERIMENTAL_E2E: '1'
+                  PAIR: ${{ matrix.shard }}
+              run: |
+                  set -euo pipefail
+                  test "$(cat dist/electron-e2e-discovery/merge-sha.txt)" = "$GITHUB_SHA"
+                  node tools/testing/electron/e2e-parallel-experiment.mjs --verify-discovery dist/electron-e2e-discovery
+                  node tools/testing/electron/e2e-parallel-experiment.mjs "$PAIR" parallel
+
             - name: Run Electron E2E Tests (Linux)
-              if: runner.os == 'Linux'
-              run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" pnpm nx run electron-backend-e2e:e2e -- --shard=${{ matrix.shard }}/${{ matrix.shard-total }}
+              if: runner.os == 'Linux' && env.WIP_ELECTRON_PAIR != 'true'
+              run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" pnpm exec playwright test --config=apps/electron-backend-e2e/${{ matrix.suite == 'platform' && 'playwright.platform.config.ts' || 'playwright.config.ts' }} --shard=${{ matrix.shard }}/${{ matrix.shard-total }} --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
               env:
                   CI: true
+                  # Share of tests per shard. With equal shares the 4th shard
+                  # was the slowest in 76 of 80 runs, because its specs take
+                  # longer (measured 2026-12-24 to 2026-12-26).
+                  # Refit: sum the spec durations per file from the shards'
+                  # results.json over recent runs, keep the file order, and
+                  # pick the weights with the lowest slowest-shard time.
+                  # Undocumented Playwright variable: if a release drops it,
+                  # shards return to equal shares and every test still runs.
+                  # The number of weights must equal shard-total, otherwise
+                  # Playwright fails the run. An empty value is ignored.
+                  PWTEST_SHARD_WEIGHTS: ${{ matrix.suite == 'full' && '29:25:30:16' || '' }}
 
             - name: Run Electron E2E Tests (Windows/Mac)
               if: runner.os != 'Linux'
-              run: pnpm nx run electron-backend-e2e:e2e -- --shard=${{ matrix.shard }}/${{ matrix.shard-total }}
+              run: pnpm exec playwright test --config=apps/electron-backend-e2e/${{ matrix.suite == 'platform' && 'playwright.platform.config.ts' || 'playwright.config.ts' }} --shard=${{ matrix.shard }}/${{ matrix.shard-total }} --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
               env:
                   CI: true
 
             # Each shard's results.json carries config.shard; the summary job
             # below merges the shards of one OS into a single semantic summary.
+            - name: Keep discovery evidence for summary
+              if: always() && runner.os == 'Linux' && env.WIP_ELECTRON_PAIR == 'true' && matrix.shard == 1
+              run: |
+                  set -euo pipefail
+                  root=dist/electron-e2e-experiment/parallel/pair-1
+                  test -d "$root"
+                  cp dist/electron-e2e-discovery/discovery-all.json "$root/discovery-all.json"
+                  for shard in $(seq 1 8); do
+                      cp "dist/electron-e2e-discovery/discovery/shard-$shard/results.json" "$root/discovery-shard-$shard.json"
+                  done
+
+            - name: Upload paired Electron Test Results
+              if: always() && runner.os == 'Linux' && env.WIP_ELECTRON_PAIR == 'true'
+              uses: actions/upload-artifact@v7
+              with:
+                  name: playwright-report-electron-${{ matrix.os }}-${{ matrix.shard }}
+                  path: dist/electron-e2e-experiment/parallel/pair-${{ matrix.shard }}/
+                  retention-days: 7
+
             - name: Upload Electron Test Results
-              if: always()
+              if: always() && (runner.os != 'Linux' || env.WIP_ELECTRON_PAIR != 'true')
               uses: actions/upload-artifact@v7
               with:
                   name: playwright-report-electron-${{ matrix.os }}-${{ matrix.shard }}
@@ -137,19 +345,190 @@ jobs:
                       dist/test-results/electron-backend-e2e/
                   retention-days: 7
 
-    electron-e2e-summary:
-        name: Electron E2E summary
-        runs-on: ubuntu-latest
-        needs: electron-e2e-tests
-        # Summarize failed shards too, but not a cancelled (superseded) run.
-        if: ${{ !cancelled() }}
-        timeout-minutes: 10
-
+    hosted-server-smoke:
+        name: Hosted server smoke on Windows
+        needs: build-electron-e2e
+        if: >-
+            ${{ !cancelled() &&
+                needs.build-electron-e2e.result == 'success' &&
+                needs.build-electron-e2e.outputs.cross-platform == 'true' }}
+        runs-on: windows-latest
+        timeout-minutes: 30
+        env:
+            CI: true
+            NX_SKIP_NX_CACHE: true
         steps:
             - uses: actions/checkout@v7
 
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.1
+
             - name: Setup Node.js
-              uses: actions/setup-node@v7
+              uses: actions/setup-node@v7.2.0
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Prepare Electron binary
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: node tools/testing/electron/ensure-electron-binary.mjs
+
+            - name: Install Playwright Chromium
+              run: pnpm exec playwright install chromium
+
+            - name: Run hosted server smoke
+              run: pnpm nx run electron-backend-e2e:hosted-server -- --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
+
+            - name: Upload hosted server test results
+              if: always()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: playwright-report-hosted-server-windows
+                  path: |
+                      dist/playwright-report/electron-backend-e2e/
+                      dist/test-results/electron-backend-e2e/
+                  retention-days: 7
+
+    # The self-hosted source-sync specs (including profiles-ipc) skip
+    # themselves unless their own config sets IPTVNATOR_E2E_SOURCE_SYNC, so
+    # the sharded run above never runs them. They need their own mock
+    # servers and web server, so they get one Ubuntu job.
+    electron-source-sync-e2e:
+        name: Electron source-sync E2E on Ubuntu
+        needs: build-electron-e2e
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        env:
+            IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS: '1'
+            NX_SKIP_NX_CACHE: true
+
+        steps:
+            - uses: actions/checkout@v7
+              if: env.WIP_ELECTRON_PAIR != 'true'
+
+            - uses: actions/checkout@v7
+              if: env.WIP_ELECTRON_PAIR == 'true'
+              with:
+                  ref: ${{ github.sha }}
+                  persist-credentials: false
+                  fetch-depth: 0
+
+            - name: Fetch exact upstream witness for source-sync qualification
+              if: env.WIP_ELECTRON_PAIR == 'true'
+              run: git fetch --no-tags https://github.com/4gray/iptvnator.git refs/heads/master:refs/remotes/pilot-upstream/master
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.1
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7.2.0
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Download Electron E2E bundle
+              uses: actions/download-artifact@v8
+              with:
+                  name: electron-e2e-build
+                  path: dist
+
+            - name: Prepare Electron binary
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: node tools/testing/electron/ensure-electron-binary.mjs
+
+            # history-sync.e2e.ts drives a Playwright browser next to Electron.
+            - name: Install Playwright Chromium
+              run: pnpm exec playwright install --with-deps chromium
+
+            - name: Qualify paired source-sync E2E
+              if: env.WIP_ELECTRON_PAIR == 'true'
+              env:
+                  IPTVNATOR_EXPERIMENTAL_SOURCE_PAIR: '1'
+              run: |
+                  export PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright"
+                  node tools/testing/electron/e2e-source-sync-pair.mjs
+
+            - name: Run source-sync E2E Tests
+              if: env.WIP_ELECTRON_PAIR != 'true'
+              run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" pnpm exec playwright test --config=apps/electron-backend-e2e/playwright.source-sync.config.ts --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
+              env:
+                  CI: true
+
+            - name: Upload source-sync test results
+              if: always() && env.WIP_ELECTRON_PAIR != 'true'
+              uses: actions/upload-artifact@v7
+              with:
+                  name: playwright-report-electron-source-sync
+                  path: |
+                      dist/playwright-report/electron-backend-e2e/
+                      dist/test-results/electron-backend-e2e/
+                  retention-days: 7
+            - name: Upload paired source-sync test results
+              if: always() && env.WIP_ELECTRON_PAIR == 'true'
+              uses: actions/upload-artifact@v7
+              with:
+                  name: playwright-report-electron-source-sync
+                  path: dist/source-sync-pair/
+                  retention-days: 7
+
+    electron-e2e-summary:
+        name: Electron E2E summary
+        runs-on: ubuntu-latest
+        needs: [build-electron-e2e, electron-e2e-tests]
+        # Summarize failed shards too, but not a cancelled run or a failed build.
+        if: ${{ !cancelled() && needs.build-electron-e2e.result == 'success' }}
+        timeout-minutes: 10
+
+        steps:
+            # Bound a stalled checkout without changing the history required for
+            # paired ancestry verification or the exact GitHub event commit.
+            - name: Checkout Electron summary source
+              id: electron-summary-checkout
+              uses: actions/checkout@v7
+              timeout-minutes: 3
+              continue-on-error: true
+              with:
+                  ref: ${{ github.sha }}
+                  persist-credentials: false
+                  fetch-depth: ${{ env.WIP_ELECTRON_PAIR == 'true' && '0' || '1' }}
+
+            - name: Retry Electron summary checkout once
+              id: electron-summary-checkout-retry
+              if: ${{ !cancelled() && steps.electron-summary-checkout.outcome == 'failure' }}
+              uses: actions/checkout@v7
+              timeout-minutes: 3
+              with:
+                  ref: ${{ github.sha }}
+                  persist-credentials: false
+                  fetch-depth: ${{ env.WIP_ELECTRON_PAIR == 'true' && '0' || '1' }}
+
+            - name: Verify exact Electron summary checkout
+              if: ${{ !cancelled() }}
+              env:
+                  FIRST_CHECKOUT: ${{ steps.electron-summary-checkout.outcome }}
+                  RETRY_CHECKOUT: ${{ steps.electron-summary-checkout-retry.outcome }}
+              run: |
+                  set -euo pipefail
+                  test "$FIRST_CHECKOUT" = success || test "$RETRY_CHECKOUT" = success
+                  test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+                  if [ "$WIP_ELECTRON_PAIR" = true ]; then
+                      test "$(git rev-parse --is-shallow-repository)" = false
+                  fi
+
+            - name: Verify exact upstream witness for WIP summary
+              if: env.WIP_ELECTRON_PAIR == 'true'
+              run: git fetch --no-tags https://github.com/4gray/iptvnator.git refs/heads/master:refs/remotes/pilot-upstream/master
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7.2.0
               with:
                   node-version-file: '.nvmrc'
 
@@ -162,12 +541,14 @@ jobs:
                   path: dist/e2e-shards/ubuntu-latest
 
             - name: Download shard reports (macOS)
+              if: needs.build-electron-e2e.outputs.cross-platform == 'true'
               uses: actions/download-artifact@v8
               with:
                   pattern: playwright-report-electron-macos-latest-*
                   path: dist/e2e-shards/macos-latest
 
             - name: Download shard reports (Windows)
+              if: needs.build-electron-e2e.outputs.cross-platform == 'true'
               uses: actions/download-artifact@v8
               with:
                   pattern: playwright-report-electron-windows-latest-*
@@ -176,9 +557,19 @@ jobs:
             # The script fails when a shard's results.json is missing or
             # duplicated, so a partial run is never summarized as complete.
             - name: Summarize Electron E2E semantic coverage per OS
+              env:
+                  CROSS_PLATFORM: ${{ needs.build-electron-e2e.outputs.cross-platform }}
               run: |
+                  set -euo pipefail
+                  oses=(ubuntu-latest)
+                  if [ "${CROSS_PLATFORM}" = "true" ]; then
+                      oses+=(macos-latest windows-latest)
+                  fi
                   status=0
-                  for os in ubuntu-latest macos-latest windows-latest; do
+                  if [ "$WIP_ELECTRON_PAIR" = true ]; then
+                      node tools/testing/electron/e2e-parallel-experiment.mjs --verify-qualified dist/e2e-shards/ubuntu-latest || status=1
+                  fi
+                  for os in "${oses[@]}"; do
                       echo "## Electron E2E on $os" >> "$GITHUB_STEP_SUMMARY"
                       node tools/coverage/e2e-semantic-summary.mjs --project=electron-backend-e2e --input="dist/e2e-shards/$os" --output-dir="coverage/e2e/$os" || status=1
                   done
@@ -193,19 +584,54 @@ jobs:
                   retention-days: 7
 
     web-e2e-tests:
-        name: Web E2E on Ubuntu Chromium
+        name: Web E2E on Ubuntu Chromium (${{ matrix.shard }}/3)
+        if: github.event_name != 'schedule' || github.repository == '4gray/iptvnator'
         runs-on: ubuntu-latest
+        timeout-minutes: 25
         env:
             NX_SKIP_NX_CACHE: true
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [1, 2, 3]
 
         steps:
-            - uses: actions/checkout@v7
+            # The Git low-speed guard catches stalled connections, but a slow
+            # successful fetch can still consume most of this job's 25 minutes.
+            # Retry only the checkout, on the same event ref/SHA, never the tests.
+            - name: Checkout Web source
+              id: web-checkout
+              uses: actions/checkout@v7
+              timeout-minutes: 3
+              continue-on-error: true
+              with:
+                  fetch-depth: 1
+                  persist-credentials: false
+
+            - name: Retry Web checkout once
+              id: web-checkout-retry
+              if: ${{ !cancelled() && steps.web-checkout.outcome == 'failure' }}
+              uses: actions/checkout@v7
+              timeout-minutes: 3
+              with:
+                  fetch-depth: 1
+                  persist-credentials: false
+
+            - name: Verify exact Web checkout
+              if: ${{ !cancelled() }}
+              env:
+                  FIRST_CHECKOUT: ${{ steps.web-checkout.outcome }}
+                  RETRY_CHECKOUT: ${{ steps.web-checkout-retry.outcome }}
+              run: |
+                  set -euo pipefail
+                  test "$FIRST_CHECKOUT" = success || test "$RETRY_CHECKOUT" = success
+                  test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
             - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
+              uses: pnpm/action-setup@v6.1.1
 
             - name: Setup Node.js
-              uses: actions/setup-node@v7
+              uses: actions/setup-node@v7.2.0
               with:
                   node-version-file: '.nvmrc'
                   cache: 'pnpm'
@@ -213,32 +639,104 @@ jobs:
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
 
+            - name: Use Ubuntu archive for Web E2E dependencies
+              run: |
+                  # The Azure mirror can stall both Chromium dependencies and CJK fonts.
+                  for source_file in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
+                      if [[ -f "${source_file}" ]]; then
+                          sudo sed -i 's|mirror+file:/etc/apt/apt-mirrors.txt|https://archive.ubuntu.com/ubuntu|g' "${source_file}"
+                      fi
+                  done
+
             - name: Install Chromium
               run: pnpm exec playwright install --with-deps chromium
 
+            # The apt package took over five minutes per shard. Keep the font
+            # files in a user font directory and cache that instead; apt runs
+            # only when the cache is empty.
+            - name: Restore fonts for vertical CJK text
+              id: cjk-fonts
+              uses: actions/cache@v6
+              with:
+                  path: ~/.local/share/fonts/noto-cjk
+                  key: fonts-noto-cjk-${{ runner.os }}-${{ runner.arch }}-v1
+
             - name: Install fonts for vertical CJK text
-              run: sudo apt-get install -y fonts-noto-cjk
+              if: steps.cjk-fonts.outputs.cache-hit != 'true'
+              run: |
+                  set -euo pipefail
+                  sudo apt-get install -y fonts-noto-cjk
+                  mkdir -p ~/.local/share/fonts/noto-cjk
+                  dpkg -L fonts-noto-cjk | grep -E '\.(ttc|ttf|otf)$' |
+                      xargs -r cp -t ~/.local/share/fonts/noto-cjk
+
+            - name: Register fonts for vertical CJK text
+              run: |
+                  set -euo pipefail
+                  fc-cache -f ~/.local/share/fonts
+                  fc-list :lang=ja family | grep -q . ||
+                      { echo "::error::No CJK font is registered"; exit 1; }
 
             - name: Run Web E2E Tests
-              run: pnpm nx run web-e2e:e2e -- --project=chromium --workers=2
+              run: pnpm nx run web-e2e:e2e -- --project=chromium --workers=2 --shard=${{ matrix.shard }}/3 --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
               env:
                   CI: true
 
+            # Production PWA update recovery runs its own standalone config and
+            # does not shard; run it once on shard 1 and keep its unsharded
+            # results.json in a separate artifact so web-e2e-summary merges
+            # only the three sharded web-e2e reports.
             - name: Run production PWA update recovery
-              run: pnpm nx run web-e2e:pwa-updates
-
-            - name: Summarize Web E2E semantic coverage
-              if: always()
-              run: pnpm run coverage:e2e:summary -- --project=web-e2e
+              if: matrix.shard == 1
+              run: pnpm nx run web-e2e:pwa-updates -- --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
 
             - name: Upload Web Test Results
               if: always()
               uses: actions/upload-artifact@v7
               with:
-                  name: playwright-report-web-ubuntu
+                  name: playwright-report-web-ubuntu-${{ matrix.shard }}
                   path: |
                       dist/playwright-report/web-e2e/
                       dist/test-results/web-e2e/
-                      dist/test-results/pwa-updates/
-                      coverage/e2e/
+                  retention-days: 7
+
+            - name: Upload PWA update recovery results
+              if: always() && matrix.shard == 1
+              uses: actions/upload-artifact@v7
+              with:
+                  name: playwright-report-pwa-updates-ubuntu
+                  path: dist/test-results/pwa-updates/
+                  if-no-files-found: ignore
+                  retention-days: 7
+
+    web-e2e-summary:
+        name: Web E2E summary
+        runs-on: ubuntu-latest
+        needs: web-e2e-tests
+        if: ${{ !cancelled() && needs.web-e2e-tests.result != 'skipped' }}
+        timeout-minutes: 10
+
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7.2.0
+              with:
+                  node-version-file: '.nvmrc'
+
+            - name: Download Web E2E shard reports
+              uses: actions/download-artifact@v8
+              with:
+                  pattern: playwright-report-web-ubuntu-*
+                  path: dist/e2e-shards/web-e2e
+
+            - name: Summarize Web E2E semantic coverage
+              run: node tools/coverage/e2e-semantic-summary.mjs --project=web-e2e --input=dist/e2e-shards/web-e2e --output-dir=coverage/e2e/web-e2e
+
+            - name: Upload Web semantic summary
+              if: always()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: e2e-semantic-summary-web
+                  path: coverage/e2e/web-e2e/
                   retention-days: 7

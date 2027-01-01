@@ -1,11 +1,12 @@
 @use '@angular/material' as mat;
 @use '../../../../styles/app-controls' as controls;
+@use '../../../../styles/breakpoints' as bp;
 
 :host {
     // Status colours: the app's accent, success and danger text; the queue
     // keeps a violet no token covers yet.
     --epg-accent: var(--app-selection-color);
-    --epg-success: var(--app-success-color);
+    --epg-success: var(--app-status-success);
     --epg-error: var(--app-danger-text);
     --epg-queued: #a78bfa;
 }
@@ -17,7 +18,7 @@
     left: 76px;
     width: 300px;
     max-width: calc(100vw - 96px);
-    z-index: 900;
+    z-index: var(--app-z-floating);
     animation: slideInFromLeft 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -39,7 +40,7 @@
         @include controls.floating-panel-title;
 
         .minimized-summary {
-            font-size: 12.5px;
+            font-size: var(--app-text-sm);
             font-weight: 500;
             text-transform: none;
             letter-spacing: normal;
@@ -73,18 +74,18 @@
     // Never scroll sideways: every row truncates or wraps instead.
     overflow: hidden auto;
     overscroll-behavior: contain;
-    padding: 4px 0;
+    padding: var(--app-space-1) 0;
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--app-muted-color) 55%, transparent)
         transparent;
 }
 
 .import-item {
-    padding: 6px 10px;
+    padding: var(--app-space-1-5) var(--app-space-2-5);
     transition: background 0.15s ease;
     position: relative;
 
-    &:not(:last-child) {
+    &:has(+ .import-item) {
         border-bottom: 1px solid var(--app-separator);
     }
 
@@ -95,8 +96,8 @@
     .item-header {
         display: flex;
         align-items: center;
-        gap: 8px;
-        margin-bottom: 4px;
+        gap: var(--app-space-2);
+        margin-bottom: var(--app-space-1);
 
         mat-icon {
             font-size: 16px;
@@ -108,7 +109,7 @@
         .item-url {
             flex: 1;
             min-width: 0;
-            font-size: 12.5px;
+            font-size: var(--app-text-sm);
             font-weight: 500;
             white-space: nowrap;
             overflow: hidden;
@@ -119,6 +120,7 @@
         // Kit ghost icon buttons: the row stays as tall as its text, and the
         // list never grows a horizontal scrollbar from a 48px touch target.
         .dismiss-btn,
+        .cancel-btn,
         .retry-btn {
             @include controls.ghost-icon-button(24px, 16px);
         }
@@ -126,6 +128,14 @@
         .dismiss-btn {
             opacity: 0;
             transition: opacity 0.15s ease;
+        }
+
+        .cancel-btn:not([disabled]):hover {
+            @include mat.icon-button-overrides(
+                (
+                    icon-color: var(--epg-error),
+                )
+            );
         }
 
         // Retry is a deliberate action: always visible, in the accent colour,
@@ -180,18 +190,26 @@
 
 .item-stats {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    padding-left: 24px;
+    gap: var(--app-space-1) var(--app-space-1-5);
+    padding-left: var(--app-space-6);
     min-height: 20px;
+
+    .phase-label {
+        font-size: var(--app-text-2xs);
+        font-weight: 500;
+        color: var(--app-muted-color);
+    }
 
     .stat-badge {
         display: inline-flex;
         align-items: center;
         gap: 3px;
-        font-size: 11px;
+        font-size: var(--app-text-2xs);
         font-weight: 500;
         color: var(--app-muted-color);
+        font-variant-numeric: tabular-nums;
 
         mat-icon {
             font-size: 12px;
@@ -202,7 +220,7 @@
 
     .error-text {
         min-width: 0;
-        font-size: 11.5px;
+        font-size: var(--app-text-xs);
         line-height: 1.35;
         color: var(--epg-error);
         overflow-wrap: anywhere;
@@ -210,8 +228,8 @@
 }
 
 .queue-section {
-    margin: 2px 0 0;
-    padding: 6px 10px 8px;
+    margin: var(--app-space-0-5) 0 0;
+    padding: var(--app-space-1-5) var(--app-space-2-5) var(--app-space-2);
     border-top: 1px solid var(--app-separator);
 
     // When queue is the only content (no active imports above),
@@ -226,9 +244,9 @@
 .queue-header {
     display: flex;
     align-items: center;
-    gap: 6px;
-    margin-bottom: 4px;
-    font-size: 11.5px;
+    gap: var(--app-space-1-5);
+    margin-bottom: var(--app-space-1);
+    font-size: var(--app-text-xs);
     font-weight: 600;
     color: var(--app-muted-color);
     text-transform: uppercase;
@@ -245,21 +263,21 @@
 .queue-list {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--app-space-0-5);
 }
 
 .queue-item {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 3px 6px;
+    gap: var(--app-space-2);
+    padding: 3px var(--app-space-1-5);
     border-radius: 6px;
     color: var(--app-muted-color);
 
     .queue-position {
         width: 16px;
         text-align: center;
-        font-size: 11px;
+        font-size: var(--app-text-2xs);
         font-weight: 700;
         color: var(--epg-queued);
     }
@@ -267,14 +285,23 @@
     .queue-url {
         flex: 1;
         min-width: 0;
-        font-size: 11.5px;
+        font-size: var(--app-text-xs);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
     }
 
-    .dismiss-btn {
+    .dismiss-btn,
+    .cancel-btn {
         @include controls.ghost-icon-button(22px, 14px);
+    }
+
+    .cancel-btn:not([disabled]):hover {
+        @include mat.icon-button-overrides(
+            (
+                icon-color: var(--epg-error),
+            )
+        );
     }
 }
 
@@ -288,7 +315,7 @@
     }
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .epg-progress-panel {
         left: 12px;
     }

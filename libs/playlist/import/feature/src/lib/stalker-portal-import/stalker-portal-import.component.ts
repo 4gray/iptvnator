@@ -19,10 +19,8 @@ import {
 } from '@angular/forms';
 import { MatIconButton } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { NotificationService } from '@iptvnator/services/notifications';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PlaylistActions } from '@iptvnator/m3u-state';
@@ -30,10 +28,9 @@ import {
     legacyTransformStalkerPortalUrl,
     normalizeStalkerPortalInputUrl,
     parseStalkerDate,
-    STALKER_WATCHDOG_DEFAULT_PERIOD_SECONDS,
     StalkerPortalDiscoveryService,
+    StalkerSessionService,
     normalizeStalkerPortalIdentity,
-    stalkerSessionFingerprint,
 } from '@iptvnator/portal/stalker/data-access';
 import {
     createRandomId,
@@ -49,10 +46,21 @@ import { PasswordVisibilityToggleDirective } from '@iptvnator/ui/components/pass
 import {
     type StalkerImportFeedback,
     toStalkerImportFeedback,
-    toStalkerPlaylistIdentityFields,
 } from './stalker-import-identity';
+import {
+    resolvedStalkerConnection,
+    type StalkerImportConnection,
+    stalkerImportFields,
+} from './stalker-import-playlist';
+import { StalkerSerialPrefill } from './stalker-serial-prefill';
 import { RevealDetailsDirective } from '@iptvnator/ui/components/reveal-details';
-import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('StalkerImport');
 
 /**
  * A MAC and the device IDs that belong to exactly it. Kept together because
@@ -70,16 +78,15 @@ interface StalkerSettledIdentity {
         RevealDetailsDirective,
         FormsModule,
         MatCheckboxModule,
-        MatFormFieldModule,
+        FieldComponent,
+        FieldControlDirective,
         MatIcon,
         MatIconButton,
-        MatInputModule,
         PasswordVisibilityToggleDirective,
         ReactiveFormsModule,
         TranslatePipe,
     ],
     selector: 'app-stalker-portal-import',
-    providers: [provideFormFieldDefaults()],
     templateUrl: './stalker-portal-import.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrl: './stalker-portal-import.component.scss',
@@ -111,11 +118,11 @@ export class StalkerPortalImportComponent {
     });
 
     private readonly portalDiscovery = inject(StalkerPortalDiscoveryService);
+    private readonly stalkerSession = inject(StalkerSessionService);
     private readonly destroyRef = inject(DestroyRef);
     private importController: AbortController | null = null;
     private readonly store = inject(Store);
-    private readonly snackBar = inject(MatSnackBar);
-    readonly translate = inject(TranslateService);
+    private readonly notifications = inject(NotificationService);
 
     readonly isLoading = signal(false);
 
@@ -137,6 +144,8 @@ export class StalkerPortalImportComponent {
 
     /** Stamps each derivation so a late one cannot overwrite a newer one. */
     private deriveGeneration = 0;
+
+    private readonly serialPrefill = new StalkerSerialPrefill();
 
     constructor() {
         this.destroyRef.onDestroy(() => this.cancelPendingImport());
@@ -253,6 +262,10 @@ export class StalkerPortalImportComponent {
         // import actually runs, so correcting a typo must correct the ID it
         // would otherwise bind the account to forever.
         const derived = await this.applyDerivedDeviceIds(macAddress);
+        // A requested serial prefill must land before the import snapshots
+        // the form, or discovery authenticates without it and the portal
+        // pins that.
+        if (this.serialPrefill.pending) await this.serialPrefill.pending;
 
         return {
             macAddress,
@@ -340,10 +353,16 @@ export class StalkerPortalImportComponent {
         return derived;
     }
 
+    /** Explicit prefill only; see `StalkerSerialPrefill`. */
+    deriveSerialNumber(): Promise<void> {
+        return this.serialPrefill.run(this.form.controls);
+    }
+
     clearForm(): void {
         // Same hazard as unticking the box: a digest still in flight would
         // resolve into the freshly cleared form.
         this.invalidatePendingDerivation();
+        this.serialPrefill.invalidate();
         this.derivesDeviceIds.set(false);
         this.feedback.set(null);
         // A cleared form is a fresh entry: the next password starts masked.
@@ -435,59 +454,25 @@ export class StalkerPortalImportComponent {
             );
             if (controller.signal.aborted || this.destroyRef.destroyed) return;
 
-            let portalUrl: string;
-            let isFullStalkerPortal: boolean;
-            let stalkerToken: string | undefined;
-            let stalkerAccountInfo: Playlist['stalkerAccountInfo'] | undefined;
-            // The import profile is the only get_profile some portals ever
-            // see: later starts reuse the token and skip it, so the cadence
-            // it advertises has to be persisted here or the watchdog would
-            // stay on the 120 s default forever. Effective values, so stored
-            // absence keeps meaning "never profiled".
-            let stalkerWatchdogTimeout: number | undefined;
-            let stalkerTimeslot: number | undefined;
+            let connection: StalkerImportConnection;
 
             if (discovery.status === 'resolved') {
-                portalUrl = discovery.portalUrl;
-                isFullStalkerPortal = discovery.isFullStalkerPortal;
-                stalkerToken = discovery.token;
-                if (stalkerToken) {
-                    stalkerWatchdogTimeout =
-                        discovery.watchdogTimeoutSeconds ??
-                        STALKER_WATCHDOG_DEFAULT_PERIOD_SECONDS;
-                    stalkerTimeslot = discovery.timeslotSeconds ?? 0;
-                }
-
-                if (discovery.accountInfo) {
-                    stalkerAccountInfo = {
-                        login: discovery.accountInfo.login,
-                        expireDate: discovery.accountInfo.expire_date,
-                        tariffPlanName: discovery.accountInfo.tariff_plan_name,
-                        status: discovery.accountInfo.status,
-                    };
-                }
+                connection = resolvedStalkerConnection(discovery);
 
                 // The raw value may be a date string or an "unlimited"
                 // sentinel (-1, "0"), so read it like every other consumer.
                 const expiresAt = parseStalkerDate(
-                    stalkerAccountInfo?.expireDate
+                    connection.stalkerAccountInfo?.expireDate
                 );
                 if (expiresAt) {
                     const expireDate = new Date(expiresAt * 1000);
-                    this.snackBar.open(
-                        this.translate.instant(
-                            'HOME.STALKER_PORTAL.VALIDATED_EXPIRES',
-                            { date: expireDate.toLocaleDateString() }
-                        ),
-                        undefined,
-                        { duration: 3000 }
+                    this.notifications.success(
+                        'HOME.STALKER_PORTAL.VALIDATED_EXPIRES',
+                        { date: expireDate.toLocaleDateString() }
                     );
                 }
             } else if (discovery.status === 'auth-rejected') {
-                console.error(
-                    '[StalkerImport] Authentication failed:',
-                    discovery.error
-                );
+                logger.error('Authentication failed:', discovery.error);
                 // The portal explains its own refusals — a demanded login, a
                 // rejected one, a device conflict — so relay those words
                 // instead of the generic "check URL and MAC".
@@ -518,16 +503,15 @@ export class StalkerPortalImportComponent {
                 // portal repair re-probes on the first real failure.
                 // Normalized first: the legacy suffix rewrites run on the
                 // path, so a query/fragment must not hide a trailing `/c`.
-                portalUrl = legacyTransformStalkerPortalUrl(
-                    normalizeStalkerPortalInputUrl(originalUrl) ?? originalUrl
-                );
-                isFullStalkerPortal = false;
-                this.snackBar.open(
-                    this.translate.instant(
-                        'HOME.STALKER_PORTAL.ADDED_WITHOUT_VALIDATION'
+                connection = {
+                    portalUrl: legacyTransformStalkerPortalUrl(
+                        normalizeStalkerPortalInputUrl(originalUrl) ??
+                            originalUrl
                     ),
-                    undefined,
-                    { duration: 5000 }
+                    isFullStalkerPortal: false,
+                };
+                this.notifications.info(
+                    'HOME.STALKER_PORTAL.ADDED_WITHOUT_VALIDATION'
                 );
             }
 
@@ -540,38 +524,21 @@ export class StalkerPortalImportComponent {
                 ...playlistFormValue
             } = formValue;
 
-            const playlist: Playlist = {
+            const playlist = {
                 ...playlistFormValue,
-                // Canonical form, so the stored MAC is the one that was
-                // validated against the portal a moment ago.
-                macAddress,
-                portalUrl,
-                isFullStalkerPortal,
-                stalkerToken,
-                // What this token was negotiated for: endpoint, identity AND
-                // credentials. Reuse is refused when any of them no longer
-                // matches — and the credentials must be included here, or the
-                // first runtime `ensureToken()` would compute a fingerprint
-                // WITH them, mismatch this one, and throw away the session
-                // the import just established.
-                ...(stalkerToken
-                    ? {
-                          stalkerSessionIdentity: stalkerSessionFingerprint({
-                              portalUrl,
-                              macAddress,
-                              username: formValue.username ?? '',
-                              password: formValue.password ?? '',
-                              ...toStalkerPlaylistIdentityFields(
-                                  stalkerIdentity
-                              ),
-                          } as Playlist),
-                      }
-                    : {}),
-                stalkerWatchdogTimeout,
-                stalkerTimeslot,
-                stalkerAccountInfo,
-                ...toStalkerPlaylistIdentityFields(stalkerIdentity),
+                ...stalkerImportFields(connection, stalkerIdentity, {
+                    // Canonical form, so the stored MAC is the one that was
+                    // validated against the portal a moment ago.
+                    macAddress,
+                    username: formValue.username ?? '',
+                    password: formValue.password ?? '',
+                }),
             } as Playlist;
+
+            // Publish before the row can be used: otherwise a duplicate's
+            // older shared cache entry wins even though this import may have
+            // invalidated it on a strict portal.
+            this.stalkerSession.publishImportedSession(playlist);
 
             this.store.dispatch(PlaylistActions.addPlaylist({ playlist }));
             this.addClicked.emit();

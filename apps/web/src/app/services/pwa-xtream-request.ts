@@ -1,6 +1,6 @@
 import type { HttpClient } from '@angular/common/http';
 import type { TranslateService } from '@ngx-translate/core';
-import type { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
+import type { NotificationService } from '@iptvnator/services/notifications';
 import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import type { ProviderTargetClient } from './provider-target-client';
 import {
@@ -29,6 +29,7 @@ export interface PwaXtreamRequest {
 }
 
 interface PwaXtreamResponse {
+    readonly code?: string;
     readonly payload?: unknown;
     readonly status?: number;
 }
@@ -40,6 +41,7 @@ interface PwaXtreamResult {
 }
 
 interface PwaErrorResult {
+    readonly code?: string;
     readonly message: string;
     readonly status: number;
     readonly type: typeof ERROR;
@@ -51,7 +53,7 @@ interface XtreamTransport {
     providerTargets: ProviderTargetClient;
     logger: ReturnType<typeof createLogger>;
     translate: Pick<TranslateService, 'instant'>;
-    snackBar: Pick<LazySnackBar, 'open'>;
+    notifications: Pick<NotificationService, 'error'>;
     errorStatus: (error: unknown) => number | undefined;
 }
 
@@ -142,6 +144,14 @@ export async function forwardPwaXtreamRequest(
                 )
             );
             logPortalDebugEvent(createPortalDebugErrorEvent(context, response));
+            result = {
+                type: ERROR,
+                status: response.status ?? 500,
+                message: normalizedMessage,
+                ...(typeof response.code === 'string'
+                    ? { code: response.code }
+                    : {}),
+            };
             if (
                 payload.suppressErrorLog === true ||
                 silentXtreamActions.has(action)
@@ -150,17 +160,8 @@ export async function forwardPwaXtreamRequest(
                     `Background Xtream action failed (${action ?? 'unknown'}):`,
                     normalizedMessage
                 );
-                return {
-                    type: ERROR,
-                    status: response.status ?? 500,
-                    message: normalizedMessage,
-                };
+                return result;
             }
-            result = {
-                type: ERROR,
-                status: response.status ?? 500,
-                message: normalizedMessage,
-            };
             window.postMessage(result);
         } else {
             result = {
@@ -201,13 +202,8 @@ export async function forwardPwaXtreamRequest(
             return result;
         }
         transport.logger.error('Xtream request error:', normalizedMessage);
-        void transport.snackBar.open(
-            transport.translate.instant('PORTALS.REQUEST_ERRORS.XTREAM', {
-                message: normalizedMessage,
-            }),
-            transport.translate.instant('CLOSE'),
-            { duration: 5000 }
-        );
+        // The provider's own text stays in the log above.
+        transport.notifications.error('PORTALS.REQUEST_ERRORS.XTREAM_FAILED');
         return result;
     }
 }

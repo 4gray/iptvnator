@@ -1,3 +1,4 @@
+import { removeCollectionCard } from './collection-page.helpers';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -222,7 +223,9 @@ export function collisionCollectionItem(page: Page, item: CollisionItem) {
               has: page.locator('.channel-name', { hasText: item.title }),
           })
         : page.locator('app-content-card').filter({
-              has: page.getByRole('heading', { name: item.title, exact: true }),
+              has: page
+                  .getByText(item.title, { exact: true })
+                  .and(page.locator('.card-title')),
           });
 }
 
@@ -236,10 +239,12 @@ export async function addCollisionFavorite(
         const channel = collisionCollectionItem(page, item);
         const favorite = channel.locator('.favorite-button').first();
         // Other content sharing this ID must not preselect the channel.
-        await expect(favorite.locator('mat-icon')).toHaveText('star_outline');
+        await expect(favorite.locator('mat-icon')).toHaveText(
+            'favorite_border'
+        );
         await channel.hover();
         await favorite.click();
-        await expect(favorite.locator('mat-icon')).toHaveText('star');
+        await expect(favorite.locator('mat-icon')).toHaveText('favorite');
         return;
     }
     const addButton = page.getByRole('button', { name: /add to favorites/i });
@@ -308,11 +313,12 @@ export async function removeCollisionFavorite(
         await selectCollectionType(page, item);
     }
     const row = collisionCollectionItem(page, item);
+    if (item.type !== 'live') {
+        await removeCollectionCard(page, row.first());
+        return;
+    }
     await row.hover();
-    await row
-        .locator(item.type === 'live' ? '.favorite-button' : '.remove-button')
-        .first()
-        .click();
+    await row.locator('.favorite-button').first().click();
 }
 
 export async function selectCollectionType(
@@ -347,7 +353,11 @@ export async function expectCollisionCollection(
         await expect(toggles.filter({ hasText: removed.label })).toHaveCount(0);
     }
     if (items.length === 0) {
-        await expect(page.locator('app-empty-state')).toBeVisible();
+        // Nothing saved is the standby screen; a narrower scope with others
+        // holding items keeps the plain empty state.
+        await expect(
+            page.locator('app-standby-view, app-state-view').first()
+        ).toBeVisible();
     }
 }
 

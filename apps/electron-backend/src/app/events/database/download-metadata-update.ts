@@ -8,6 +8,9 @@ import {
     decodeDownloadMetadataSnapshot,
     encodeDownloadMetadataSnapshot,
 } from './download-metadata-snapshot';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 interface DownloadMetadataResult {
     success: boolean;
@@ -139,7 +142,7 @@ export async function updateDownloadMetadataRequest(
     } catch (error) {
         const safeError = getSafeUpdateError(error);
         if (safeError === 'Could not update download metadata') {
-            console.error('[Downloads] Error updating metadata:', error);
+            logger.error('Error updating metadata:', error);
         }
         return { error: safeError, success: false };
     }

@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {
     createProvider,
     findFilmographyTitle,
+    findParentSeries,
     ProviderTransport,
 } from '@iptvnator/tv/data-access';
-import type { Source } from '@iptvnator/tv/util';
+import { identity, type Media, type Source } from '@iptvnator/tv/util';
 
 class Transport extends ProviderTransport {
     constructor() {
@@ -143,6 +144,81 @@ test('M3U release tags reject the wrong remake without treating canonical numeri
             ).status,
             'found'
         );
+    } finally {
+        client.dispose();
+    }
+});
+
+test('the real Xtream adapter supplies all 1200 matching rows to title lookups on forty-title pages', async () => {
+    let moviePages = 0;
+    let seriesPages = 0;
+    class LongCatalogTransport extends ProviderTransport {
+        async request(
+            _source: Source,
+            _route: 'xtream' | 'stalker' | 'parse',
+            params: Record<string, string | number>
+        ) {
+            if (params.action === 'get_vod_streams')
+                return Array.from({ length: 1200 }, (_, i) => ({
+                    stream_id: i + 1,
+                    name:
+                        i === 1199
+                            ? 'Synthetic Film'
+                            : 'Synthetic Film extra ' + i,
+                    year: '2020',
+                }));
+            if (params.action === 'get_series')
+                return Array.from({ length: 1200 }, (_, i) => ({
+                    series_id: i + 1,
+                    name: 'Synthetic Series',
+                }));
+            if (params.action === 'get_vod_categories') moviePages++;
+            if (params.action === 'get_series_categories') seriesPages++;
+            return [];
+        }
+    }
+    const source: Source = {
+        id: 'lookup-boundary',
+        name: 'Synthetic provider',
+        provider: 'xtream',
+        url: 'https://provider.invalid',
+    };
+    const client = createProvider(
+        source,
+        new LongCatalogTransport('https://backend.invalid'),
+        async () => undefined
+    );
+    const signal = new AbortController().signal;
+    try {
+        const match = await findFilmographyTitle(
+            client,
+            source.id,
+            {
+                tmdbId: 42,
+                title: 'Synthetic Film',
+                mediaType: 'movie',
+                year: 2020,
+                character: null,
+                crewJob: null,
+                posterUrl: null,
+            },
+            signal
+        );
+        assert.equal(match.status === 'found' && match.item.providerId, '1200');
+        assert.equal(moviePages, 30);
+        const episode: Media = {
+            id: identity(source, 'episode', '1200:1:123'),
+            parentId: identity(source, 'series', '1200'),
+            providerId: '123',
+            sourceId: source.id,
+            kind: 'episode',
+            title: 'Synthetic episode',
+            seriesTitle: 'Synthetic Series',
+            raw: {},
+        };
+        const parent = await findParentSeries(client, source, episode, signal);
+        assert.equal(parent?.id, episode.parentId);
+        assert.equal(seriesPages, 30);
     } finally {
         client.dispose();
     }

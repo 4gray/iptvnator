@@ -1,6 +1,7 @@
 <div
     #playerRoot
     class="embedded-mpv-player"
+    [class.embedded-mpv-player--frame-copy]="isFrameCopyEngine()"
     [class.embedded-mpv-player--fullscreen]="isFullscreen()"
     [class.embedded-mpv-player--controls-enabled]="
         !isFrameCopyEngine() && showControls() && isSupported()
@@ -8,9 +9,11 @@
     [class.embedded-mpv-player--controls-visible]="
         !isFrameCopyEngine() && controlsAreVisible()
     "
+    [class.embedded-mpv-player--controls-overlay]="controlsOverlay()"
     [class.embedded-mpv-player--cursor-hidden]="
         !isFrameCopyEngine() && hideCursor()
     "
+    [class.embedded-mpv-player--dock-compact]="dockLayout.plan().compact"
     (pointerenter)="onPlayerInteraction()"
     (pointermove)="onPlayerInteraction()"
     (click)="onPlayerInteraction()"
@@ -29,6 +32,7 @@
             <canvas
                 class="embedded-mpv-player__frame-canvas"
                 data-embedded-mpv-frame
+                [attr.data-playing]="isPlaying() ? '' : null"
             ></canvas>
         }
         @if (isErrored() || isReconnecting() || isLiveEnded()) {
@@ -42,7 +46,13 @@
                     isReconnecting() ? 'sync' : 'error_outline'
                 }}</mat-icon>
                 <p>{{ statusLabel() }}</p>
-                <button mat-stroked-button type="button" (click)="retry()">
+                <button
+                    mat-flat-button
+                    class="embedded-mpv-player__retry"
+                    type="button"
+                    [disabled]="!retryEnabled()"
+                    (click)="retry()"
+                >
                     <mat-icon>refresh</mat-icon>
                     <span>{{ 'EMBEDDED_MPV.PLAYER.RETRY' | translate }}</span>
                 </button>
@@ -55,7 +65,7 @@
             >
                 <mat-progress-spinner
                     mode="indeterminate"
-                    diameter="48"
+                    diameter="40"
                     strokeWidth="3"
                 />
                 @if (statusLabel()) {
@@ -70,7 +80,13 @@
             >
                 <mat-icon>warning_amber</mat-icon>
                 <p>{{ 'EMBEDDED_MPV.PLAYER.STALLED' | translate }}</p>
-                <button mat-stroked-button type="button" (click)="retry()">
+                <button
+                    mat-flat-button
+                    class="embedded-mpv-player__retry"
+                    type="button"
+                    [disabled]="!retryEnabled()"
+                    (click)="retry()"
+                >
                     <mat-icon>refresh</mat-icon>
                     <span>{{ 'EMBEDDED_MPV.PLAYER.RETRY' | translate }}</span>
                 </button>
@@ -104,8 +120,12 @@
             [fullscreenTarget]="fullscreenTarget()"
             [mediaTitle]="mediaTitle()"
             [upNext]="upNext()"
+            [skipSegments]="skipSegments()"
             [timelineSegments]="controlsTimelineSegments()"
             [showControls]="showControls()"
+            [canOpenMultiview]="canOpenMultiview()"
+            (multiviewAddRequested)="multiviewAddRequested.emit()"
+            (multiviewLayoutRequested)="multiviewLayoutRequested.emit($event)"
             [shortcutsEnabled]="sharedShortcutsEnabled()"
             (previousEpisodeRequested)="requestPreviousEpisode()"
             (nextEpisodeRequested)="requestNextEpisode()"
@@ -119,15 +139,39 @@
                 controlsAreVisible()
             "
             [class.embedded-mpv-player__controls--panel]="
-                dockPanels.active() !== null
+                dockPanels.active() !== null || menus.pictureOpen()
             "
         >
-            @if (dockPanels.active(); as dockPanel) {
+            @if (menus.pictureOpen() && capabilities().pictureAdjust) {
+                <div
+                    class="embedded-mpv-player__picture-dock"
+                    data-test-id="embedded-mpv-picture-dock"
+                    (keydown.escape)="dockPanels.close()"
+                >
+                    <button
+                        mat-icon-button
+                        type="button"
+                        class="embedded-mpv-player__control-button"
+                        data-test-id="embedded-mpv-dock-panel-back"
+                        (click)="dockPanels.close()"
+                        [attr.aria-label]="dockPanelBackLabel()"
+                        [matTooltip]="dockPanelBackLabel()"
+                        matTooltipPosition="above"
+                    >
+                        <mat-icon>arrow_back</mat-icon>
+                    </button>
+                    <app-player-picture-settings
+                        mode="strip"
+                        [values]="sharedControls.state().picture"
+                        (changed)="changePicture($event)"
+                    />
+                </div>
+            } @else if (dockPanels.active(); as dockPanel) {
                 <app-embedded-mpv-dock-panel
                     [panel]="dockPanel"
                     [backLabel]="dockPanelBackLabel()"
                     (chipSelected)="dockPanels.select($event)"
-                    (closed)="dockPanels.close()"
+                    (closed)="dockPanels.back()"
                 />
             } @else {
                 <div class="embedded-mpv-player__transport">
@@ -155,6 +199,25 @@
                             isPaused() ? 'play_arrow' : 'pause'
                         }}</mat-icon>
                     </button>
+
+                    @if (sharedControls.capabilities().liveEdge) {
+                        <button
+                            mat-icon-button
+                            type="button"
+                            class="embedded-mpv-player__control-button"
+                            data-test-id="embedded-mpv-jump-to-live"
+                            (click)="jumpToLiveEdge()"
+                            [attr.aria-label]="
+                                'EMBEDDED_MPV.PLAYER.JUMP_TO_LIVE' | translate
+                            "
+                            [matTooltip]="
+                                'EMBEDDED_MPV.PLAYER.JUMP_TO_LIVE' | translate
+                            "
+                            matTooltipPosition="above"
+                        >
+                            <mat-icon>fast_forward</mat-icon>
+                        </button>
+                    }
 
                     @if (showSeriesNavigation()) {
                         <button
@@ -196,61 +259,74 @@
                         </button>
                     }
 
-                    <button
-                        mat-icon-button
-                        type="button"
-                        class="embedded-mpv-player__control-button"
-                        [disabled]="!canSeek()"
-                        (click)="seekBy(-10)"
-                        [attr.aria-label]="
-                            'EMBEDDED_MPV.PLAYER.BACK_10_SECONDS' | translate
-                        "
-                        [matTooltip]="
-                            'EMBEDDED_MPV.PLAYER.BACK_10_SECONDS' | translate
-                        "
-                        matTooltipPosition="above"
-                    >
-                        <mat-icon>replay_10</mat-icon>
-                    </button>
+                    <!-- Live has nothing to seek; a very narrow dock leaves
+                         seeking to the seek bar and the arrow keys. -->
+                    @if (dockLayout.plan().seekButtons) {
+                        <button
+                            mat-icon-button
+                            type="button"
+                            class="embedded-mpv-player__control-button"
+                            [disabled]="!canSeek()"
+                            (click)="seekBy(-10)"
+                            [attr.aria-label]="
+                                'EMBEDDED_MPV.PLAYER.BACK_10_SECONDS'
+                                    | translate
+                            "
+                            [matTooltip]="
+                                'EMBEDDED_MPV.PLAYER.BACK_10_SECONDS'
+                                    | translate
+                            "
+                            matTooltipPosition="above"
+                        >
+                            <mat-icon>replay_10</mat-icon>
+                        </button>
 
-                    <button
-                        mat-icon-button
-                        type="button"
-                        class="embedded-mpv-player__control-button"
-                        [disabled]="!canSeek()"
-                        (click)="seekBy(10)"
-                        [attr.aria-label]="
-                            'EMBEDDED_MPV.PLAYER.FORWARD_10_SECONDS' | translate
-                        "
-                        [matTooltip]="
-                            'EMBEDDED_MPV.PLAYER.FORWARD_10_SECONDS' | translate
-                        "
-                        matTooltipPosition="above"
-                    >
-                        <mat-icon>forward_10</mat-icon>
-                    </button>
+                        <button
+                            mat-icon-button
+                            type="button"
+                            class="embedded-mpv-player__control-button"
+                            [disabled]="!canSeek()"
+                            (click)="seekBy(10)"
+                            [attr.aria-label]="
+                                'EMBEDDED_MPV.PLAYER.FORWARD_10_SECONDS'
+                                    | translate
+                            "
+                            [matTooltip]="
+                                'EMBEDDED_MPV.PLAYER.FORWARD_10_SECONDS'
+                                    | translate
+                            "
+                            matTooltipPosition="above"
+                        >
+                            <mat-icon>forward_10</mat-icon>
+                        </button>
+                    }
                 </div>
 
                 <div class="embedded-mpv-player__timeline">
-                    <input
-                        class="embedded-mpv-player__slider"
-                        [style.--slider-progress.%]="
-                            canSeek()
-                                ? (timelineValue() /
-                                      ((session()?.durationSeconds ?? 0) ||
-                                          1)) *
-                                  100
-                                : 0
-                        "
-                        type="range"
-                        min="0"
-                        [max]="session()?.durationSeconds ?? 0"
-                        [value]="timelineValue()"
-                        [disabled]="!canSeek()"
-                        [attr.aria-valuetext]="formatTime(timelineValue())"
-                        (input)="onTimelineInput($event)"
-                        (change)="onTimelineCommit($event)"
-                    />
+                    <!-- Live has nothing to scrub, and a disabled bar beside
+                         the mute button reads as the volume slider. The shared
+                         dock omits it on live too. -->
+                    @if (!isLivePlayback()) {
+                        <input
+                            class="embedded-mpv-player__slider embedded-mpv-player__seek"
+                            [style.--slider-progress.%]="
+                                canSeek()
+                                    ? (timelineValue() /
+                                          ((session()?.durationSeconds ?? 0) ||
+                                              1)) *
+                                      100
+                                    : 0
+                            "
+                            type="range"
+                            min="0"
+                            [max]="session()?.durationSeconds ?? 0"
+                            [value]="timelineValue()"
+                            [disabled]="!canSeek()"
+                            [attr.aria-valuetext]="formatTime(timelineValue())"
+                            (input)="onTimelineInput($event)"
+                            (change)="onTimelineCommit($event)"
+                        />
+                    }
                     <div class="embedded-mpv-player__time">
                         <span>{{ formatTime(timelineValue()) }}</span>
                         @if (canSeek()) {
@@ -274,7 +350,9 @@
                                     class="embedded-mpv-player__live-dot"
                                     aria-hidden="true"
                                 ></span>
-                                {{ 'EMBEDDED_MPV.PLAYER.LIVE_BADGE' | translate }}
+                                {{
+                                    'EMBEDDED_MPV.PLAYER.LIVE_BADGE' | translate
+                                }}
                             </span>
                         } @else {
                             <span
@@ -363,7 +441,7 @@
                         }
                     </div>
 
-                    @if (hasAudioTracks()) {
+                    @if (hasAudioTracks() && !dockLayout.isFolded('audio')) {
                         <button
                             mat-icon-button
                             type="button"
@@ -383,7 +461,9 @@
                         </button>
                     }
 
-                    @if (capabilities().subtitles && hasSubtitleTracks()) {
+                    @if (
+                        canChooseSubtitles() && !dockLayout.isFolded('subtitle')
+                    ) {
                         <button
                             mat-icon-button
                             type="button"
@@ -407,7 +487,10 @@
                         </button>
                     }
 
-                    @if (capabilities().playbackSpeed) {
+                    @if (
+                        capabilities().playbackSpeed &&
+                        !dockLayout.isFolded('speed')
+                    ) {
                         <button
                             mat-icon-button
                             type="button"
@@ -436,7 +519,56 @@
                         </button>
                     }
 
-                    @if (capabilities().aspectOverride) {
+                    @if (videoFitCommand() && !dockLayout.isFolded('fit')) {
+                        <button
+                            mat-icon-button
+                            type="button"
+                            class="embedded-mpv-player__control-button"
+                            data-embedded-mpv-menu-button="fit"
+                            data-test-id="player-controls-video-fit"
+                            (click)="toggleFitMenu()"
+                            [attr.aria-expanded]="menus.fitOpen()"
+                            [attr.aria-label]="
+                                ('EMBEDDED_MPV.PLAYER.SETTINGS' | translate) +
+                                ': ' +
+                                ('PLAYER_VIDEO_FIT.' +
+                                    videoFitMode().toUpperCase() | translate)
+                            "
+                            [matTooltip]="
+                                'EMBEDDED_MPV.PLAYER.SETTINGS' | translate
+                            "
+                            matTooltipPosition="above"
+                        >
+                            <mat-icon>tune</mat-icon>
+                        </button>
+                    }
+
+                    @if (
+                        capabilities().pictureAdjust &&
+                        !dockLayout.isFolded('picture')
+                    ) {
+                        <button
+                            mat-icon-button
+                            type="button"
+                            class="embedded-mpv-player__control-button"
+                            data-embedded-mpv-menu-button="picture"
+                            data-test-id="embedded-mpv-picture-button"
+                            (click)="togglePictureMenu()"
+                            [attr.aria-expanded]="menus.pictureOpen()"
+                            [attr.aria-label]="
+                                'PLAYER_PICTURE.TITLE' | translate
+                            "
+                            [matTooltip]="'PLAYER_PICTURE.TITLE' | translate"
+                            matTooltipPosition="above"
+                        >
+                            <mat-icon>tonality</mat-icon>
+                        </button>
+                    }
+
+                    @if (
+                        capabilities().aspectOverride &&
+                        !dockLayout.isFolded('aspect')
+                    ) {
                         <button
                             mat-icon-button
                             type="button"
@@ -465,7 +597,7 @@
                         </button>
                     }
 
-                    @if (canRecord()) {
+                    @if (canRecord() && !dockLayout.isFolded('record')) {
                         <button
                             mat-icon-button
                             type="button"
@@ -498,11 +630,28 @@
                         </button>
                     }
 
+                    @if (dockLayout.plan().folded.length > 0) {
+                        <button
+                            mat-icon-button
+                            type="button"
+                            class="embedded-mpv-player__control-button"
+                            data-embedded-mpv-menu-button="more"
+                            (click)="toggleMoreMenu()"
+                            [attr.aria-expanded]="menus.moreOpen()"
+                            [attr.aria-label]="'SHOW_MORE' | translate"
+                            [matTooltip]="'SHOW_MORE' | translate"
+                            matTooltipPosition="above"
+                        >
+                            <mat-icon>more_horiz</mat-icon>
+                        </button>
+                    }
+
                     <button
                         mat-icon-button
                         type="button"
                         class="embedded-mpv-player__control-button"
                         [disabled]="!canFullscreen()"
+                        data-player-fullscreen-toggle
                         (click)="toggleFullscreen()"
                         [attr.aria-label]="fullscreenLabel()"
                         [matTooltip]="fullscreenLabel()"

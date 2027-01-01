@@ -1,4 +1,6 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatMenuModule } from '@angular/material/menu';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
 import {
@@ -63,6 +65,33 @@ describe('EpisodeItemComponent', () => {
         expect(q('.episode-item__progress')).toBeNull();
     });
 
+    it('ends the meta line with the resolution the provider states', () => {
+        const video = { codec_name: 'hevc', width: 3840, height: 2160 };
+        fixture.componentRef.setInput('episode', episode({ video }));
+        fixture.detectChanges();
+
+        expect(q('[data-testid="episode-quality"]')?.textContent).toBe(
+            '4K · HEVC'
+        );
+        expect(q('.episode-item__meta')?.textContent).toMatch(
+            /DURATION_MINUTES\s*·\s*4K · HEVC/
+        );
+
+        fixture.componentRef.setInput(
+            'episode',
+            episode({ video, duration_secs: undefined })
+        );
+        fixture.detectChanges();
+        expect(q('.episode-item__meta')?.textContent?.trim()).toBe('4K · HEVC');
+
+        fixture.componentRef.setInput(
+            'episode',
+            episode({ video: { codec_name: 'hevc' } })
+        );
+        fixture.detectChanges();
+        expect(q('[data-testid="episode-quality"]')).toBeNull();
+    });
+
     it('shows the bar and the time left for a started episode', () => {
         fixture.componentRef.setInput('position', position(900));
         fixture.detectChanges();
@@ -92,7 +121,7 @@ describe('EpisodeItemComponent', () => {
     });
 
     it('plays from the stretched target, but not while launching', () => {
-        const played = jest.fn();
+        const played = vi.fn();
         fixture.componentInstance.played.subscribe(played);
         fixture.detectChanges();
 
@@ -108,9 +137,22 @@ describe('EpisodeItemComponent', () => {
         expect(target.getAttribute('aria-disabled')).toBe('true');
     });
 
+    it('releases pointer focus for playback shortcuts but keeps keyboard focus', () => {
+        fixture.detectChanges();
+        const target = q(
+            '[data-testid="episode-play-target"]'
+        ) as HTMLButtonElement;
+        target.focus();
+        target.click();
+        expect(document.activeElement).toBe(target);
+
+        target.dispatchEvent(new MouseEvent('click', { detail: 1 }));
+        expect(document.activeElement).not.toBe(target);
+    });
+
     it('emits the watched toggle without playing', () => {
-        const played = jest.fn();
-        const toggled = jest.fn();
+        const played = vi.fn();
+        const toggled = vi.fn();
         fixture.componentInstance.played.subscribe(played);
         fixture.componentInstance.watchedToggled.subscribe(toggled);
         fixture.detectChanges();
@@ -211,5 +253,80 @@ describe('EpisodeItemComponent', () => {
                 q('.episode-item__number mat-progress-spinner')
             ).not.toBeNull();
         });
+    });
+});
+
+@Component({
+    imports: [EpisodeItemComponent, MatMenuModule],
+    template: `
+        <app-episode-item
+            [episode]="episode"
+            [showWatchedToggle]="false"
+            [showInfoAction]="false"
+            numberLabel="?"
+            [moreMenu]="hostMenu"
+        >
+            <span episodeItemMeta class="host-meta">1.2 GB</span>
+            <button episodeItemActions type="button" class="host-action">
+                play
+            </button>
+            <mat-menu episodeItemMenu #hostMenu="matMenu">
+                <button mat-menu-item class="host-menu-item">Reveal</button>
+            </mat-menu>
+        </app-episode-item>
+    `,
+})
+class OfflineHostComponent {
+    readonly episode = episode();
+}
+
+describe('EpisodeItemComponent hosted outside the season container', () => {
+    let fixture: ComponentFixture<OfflineHostComponent>;
+    const q = (selector: string) =>
+        (fixture.nativeElement as HTMLElement).querySelector(selector);
+
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({
+            imports: [
+                OfflineHostComponent,
+                NoopAnimationsModule,
+                TranslateModule.forRoot(),
+            ],
+        }).compileComponents();
+        fixture = TestBed.createComponent(OfflineHostComponent);
+        fixture.detectChanges();
+    });
+
+    it('works without a download presenter and hides the watch actions', () => {
+        expect(q('[data-testid="episode-watched-toggle"]')).toBeNull();
+        expect(q('.download-btn')).toBeNull();
+        expect(q('.episode-item__number')?.textContent?.trim()).toBe('?');
+        expect(
+            q('[data-testid="episode-play-target"]')?.getAttribute('aria-label')
+        ).toBe('XTREAM.PLAY_EPISODE: Episode 3');
+    });
+
+    it('projects facts after the meta and actions before the menu button', () => {
+        expect(q('.episode-item__title-row .host-meta')?.textContent).toBe(
+            '1.2 GB'
+        );
+        const actions = q('.episode-item__actions');
+        expect(actions?.firstElementChild?.classList).toContain('host-action');
+        expect(
+            actions
+                ?.querySelector('.host-action')
+                ?.nextElementSibling?.getAttribute('data-testid')
+        ).toBe('episode-more-button');
+    });
+
+    it('opens the host menu instead of the built-in one', async () => {
+        (q('[data-testid="episode-more-button"]') as HTMLElement).click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(document.querySelector('.host-menu-item')).not.toBeNull();
+        expect(
+            document.querySelector('[data-testid="episode-info-button"]')
+        ).toBeNull();
     });
 });

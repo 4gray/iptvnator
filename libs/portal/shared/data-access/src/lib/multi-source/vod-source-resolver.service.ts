@@ -3,6 +3,7 @@ import {
     XTREAM_DATA_SOURCE,
     XtreamApiService,
     XtreamUrlService,
+    loadXtreamVodDetailsRequest,
     type IXtreamDataSource,
     type XtreamCredentials,
 } from '@iptvnator/portal/xtream/data-access';
@@ -10,7 +11,8 @@ import type {
     ResolvedPortalPlayback,
     VodSourceCandidate,
 } from '@iptvnator/shared/interfaces';
-import { createLogger } from '@iptvnator/portal/shared/util';
+import { createLogger, readStreamInfo } from '@iptvnator/portal/shared/util';
+import { StalkerVodSourceService } from './stalker-vod-source.service';
 import {
     applyApiMetadata,
     type ProviderVodMetadata,
@@ -25,8 +27,11 @@ import {
  * FOREIGN playlist's credentials — which is exactly why resolution is lazy and
  * never fanned out on page load.
  *
- * That same call is also the first moment real facts about a source exist, so
- * resolution doubles as the metadata upgrade from `parsed` to `api`.
+ * A Stalker copy costs a `create_link` instead, which states no facts; see
+ * `StalkerVodSourceService`.
+ *
+ * That same Xtream call is also the first moment real facts about a source
+ * exist, so resolution doubles as the metadata upgrade from `parsed` to `api`.
  */
 
 export interface ResolvedVodSource {
@@ -80,12 +85,15 @@ export class VodSourceResolverService {
 
     async resolve(
         candidate: VodSourceCandidate,
-        options: { startTime?: number } = {}
+        options: {
+            startTime?: number;
+            categoryId?: string | number;
+            isCurrent?: () => boolean;
+        } = {}
     ): Promise<ResolvedVodSource | null> {
+        if (options.isCurrent?.() === false) return null;
         if (candidate.portalType !== 'xtream') {
-            // v1 discovers Xtream only; the guard keeps a future Stalker
-            // candidate from silently resolving to a broken Xtream URL.
-            return null;
+            return this.resolveStalker(candidate, options);
         }
 
         const deps = this.getXtreamDeps();
@@ -97,7 +105,7 @@ export class VodSourceResolverService {
             deps.dataSource,
             candidate.playlistId
         );
-        if (!playlist) {
+        if (!playlist || options.isCurrent?.() === false) {
             return null;
         }
 
@@ -114,14 +122,43 @@ export class VodSourceResolverService {
             credentials,
             candidate
         );
-        if (!details) {
+        if (!details || options.isCurrent?.() === false) {
             return null;
         }
 
-        const streamUrl = deps.urlService.constructVodUrl(
-            credentials,
-            details.vodDetails
+        const { buildXtreamVodSelection, resolveXtreamVodDetailsSelection } =
+            await loadXtreamVodDetailsRequest();
+        if (options.isCurrent?.() === false) return null;
+
+        const selection = buildXtreamVodSelection(
+            details.vodDetails,
+            undefined,
+            candidate.contentId
         );
+        let streamUrl = deps.urlService.constructVodUrl(credentials, selection);
+        if (!streamUrl && options.categoryId != null && details.vodDetails) {
+            const categoryId = options.categoryId;
+            const { recovery } = resolveXtreamVodDetailsSelection({
+                apiService: deps.api,
+                credentials,
+                dataSource: deps.dataSource,
+                isCurrent: options.isCurrent ?? (() => true),
+                playlistId: candidate.playlistId,
+                routeCategoryId: categoryId,
+                vodId: candidate.contentId,
+                currentCategories: [{ category_id: categoryId }],
+                currentCategoriesPlaylistId: candidate.playlistId,
+                currentStreams: [],
+                currentStreamsPlaylistId: undefined,
+                vodDetails: details.vodDetails,
+            });
+            const recovered = await recovery;
+            if (recovered)
+                streamUrl = deps.urlService.constructVodUrl(
+                    credentials,
+                    recovered.selection
+                );
+        }
         if (!streamUrl) {
             return null;
         }
@@ -146,6 +183,27 @@ export class VodSourceResolverService {
             },
             candidate: applyApiMetadata(candidate, details.metadata),
         };
+    }
+
+    /**
+     * Lazily, as the Xtream chain: most movie pages never need it. Null for a
+     * copy without a Stalker row, which nothing here can play.
+     */
+    private async resolveStalker(
+        candidate: VodSourceCandidate,
+        options: { startTime?: number; isCurrent?: () => boolean }
+    ): Promise<ResolvedVodSource | null> {
+        try {
+            const playback = await this.injector
+                .get(StalkerVodSourceService)
+                .resolve(candidate, options);
+            return playback && options.isCurrent?.() !== false
+                ? { playback, candidate }
+                : null;
+        } catch (error) {
+            this.logger.warn('Resolving a Stalker copy failed:', error);
+            return null;
+        }
     }
 
     private async loadPlaylist(
@@ -214,15 +272,6 @@ export class VodSourceResolverService {
 }
 
 /**
- * Xtream panels disagree about `info.video` / `info.audio`.
- *
- * The declared shape is a string array (`['H.264']`), and that is what the
- * mock server and many panels return; others return the ffprobe object with
- * `codec_name`/`width`/`height`. Reading only the object shape silently lost
- * the codec on every array-shaped response — so the source rows showed no
- * provider-stated codec and the "dub may differ" warning could never fire.
- */
-/**
  * The provider's own stated facts about one movie, in the shape
  * `applyApiMetadata` consumes.
  *
@@ -241,8 +290,7 @@ export function providerVodMetadataOf(
     const info = Array.isArray(vodDetails?.info)
         ? undefined
         : (vodDetails?.info as
-              | { video?: unknown; audio?: unknown }
-              | undefined);
+              { video?: unknown; audio?: unknown } | undefined);
     const video = readStreamInfo(info?.video);
     const audio = readStreamInfo(info?.audio);
 
@@ -255,26 +303,4 @@ export function providerVodMetadataOf(
         width: video?.width ?? null,
         height: video?.height ?? null,
     };
-}
-
-export function readStreamInfo(value: unknown):
-    | {
-          codec_name?: string;
-          width?: number;
-          height?: number;
-          language?: string;
-          tags?: { language?: string };
-      }
-    | undefined {
-    if (Array.isArray(value)) {
-        const codec = value.find(
-            (entry): entry is string =>
-                typeof entry === 'string' && entry.trim() !== ''
-        );
-        return codec ? { codec_name: codec.trim() } : undefined;
-    }
-
-    return typeof value === 'object' && value !== null
-        ? (value as { codec_name?: string; width?: number; height?: number })
-        : undefined;
 }

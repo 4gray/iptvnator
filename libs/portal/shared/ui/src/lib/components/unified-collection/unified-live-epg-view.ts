@@ -1,4 +1,4 @@
-import { computed, inject, Signal, signal } from '@angular/core';
+import { computed, inject, Signal } from '@angular/core';
 import {
     applyChannelNameStrip,
     getM3uArchiveDays,
@@ -6,24 +6,10 @@ import {
     isM3uCatchupPlaybackSupported,
 } from '@iptvnator/shared/m3u-utils';
 import { ResolvedLiveCollectionDetail } from '@iptvnator/portal/shared/data-access';
-import {
-    LiveEpgPanelState,
-    persistLiveEpgPanelState,
-    restoreLiveEpgPanelState,
-    UnifiedCollectionItem,
-} from '@iptvnator/portal/shared/util';
-import {
-    EpgDateNavigationDirection,
-    getTodayEpgDateKey,
-    shiftEpgDateKey,
-} from '@iptvnator/ui/epg';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
-import {
-    Channel,
-    EpgItem,
-    EpgProgram,
-    EpgViewMode,
-} from '@iptvnator/shared/interfaces';
+import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
+import { SettingsStore } from '@iptvnator/services';
+import { ProviderCatchUpService } from '@iptvnator/services/provider-catch-up';
+import { Channel, EpgItem, EpgProgram } from '@iptvnator/shared/interfaces';
 import {
     buildCatchupTimelineSegments,
     type PlayerTimelineSegment,
@@ -37,29 +23,22 @@ import {
 import { UnifiedLiveTimeshift } from './unified-live-catchup';
 
 /**
- * The EPG panel under the live player: its collapsed/expanded state, the
- * day it is showing, and the programme data the timeline and list views
- * render for whichever channel is selected.
+ * The programme data the EPG panel under the live player renders for
+ * whichever channel is selected. The panel's own state (collapsed, day,
+ * view) is the shared `createLiveEpgPanelState()`.
  */
 export interface UnifiedLiveEpgView {
-    readonly panelState: Signal<LiveEpgPanelState>;
-    readonly isPanelCollapsed: Signal<boolean>;
-    readonly selectedDate: Signal<string>;
-    /** Live EPG panel layout chosen in settings; hosts swap timeline ↔ list. */
-    readonly viewMode: Signal<EpgViewMode>;
     readonly offsetMinutes: Signal<number>;
     readonly timelinePrograms: Signal<EpgProgram[]>;
     readonly timelineChannelName: Signal<string>;
     readonly timelineChannelLogo: Signal<string>;
     readonly timelineArchiveAvailable: Signal<boolean>;
+    readonly timelineArchiveNoticeKey: Signal<string>;
     readonly timelineArchiveDays: Signal<number>;
     /** The archive window's programmes as seek-bar segments; null live. */
     readonly catchupTimelineSegments: Signal<PlayerTimelineSegment[] | null>;
     readonly panelSummary: Signal<LiveEpgPanelSummary | null>;
     readonly panelSummaryLabelKey: Signal<string>;
-    setPanelCollapsed(collapsed: boolean): void;
-    navigateDate(direction: EpgDateNavigationDirection): void;
-    selectDate(selectedDate: string): void;
 }
 
 /**
@@ -78,9 +57,7 @@ export function createUnifiedLiveEpgView(options: {
     progressTick: Signal<number>;
 }): UnifiedLiveEpgView {
     const settingsStore = inject(SettingsStore);
-    const runtime = inject(RuntimeCapabilitiesService);
-    const panelState = signal<LiveEpgPanelState>(restoreLiveEpgPanelState());
-    const selectedDate = signal(getTodayEpgDateKey());
+    const providerCatchUp = inject(ProviderCatchUpService);
     const offsetMinutes = settingsStore.resolvedEpgOffsetMinutes;
 
     const currentM3uArchivePlaybackAvailable = computed(() =>
@@ -94,26 +71,23 @@ export function createUnifiedLiveEpgView(options: {
               options.currentPortalEpgItems().map((item) => toEpgProgram(item))
     );
 
-    const timelineArchiveAvailable = computed(() => {
-        if (options.isM3uSelection()) {
-            return currentM3uArchivePlaybackAvailable();
-        }
-
-        // Portal archive: tvArchive === 1 means the provider has
-        // timeshift / archive enabled for this channel.
+    // Portal archive: tvArchive === 1 means the provider has
+    // timeshift / archive enabled for this channel.
+    const portalChannelHasArchive = computed(() => {
         const item = options.activeItem();
         return (
-            runtime.supportsProviderCatchUp &&
             Number(item?.tvArchive ?? 0) === 1 &&
             Number(item?.tvArchiveDuration ?? 0) > 0
         );
     });
 
+    const timelineArchiveAvailable = computed(() =>
+        options.isM3uSelection()
+            ? currentM3uArchivePlaybackAvailable()
+            : providerCatchUp.enabled() && portalChannelHasArchive()
+    );
+
     return {
-        panelState: panelState.asReadonly(),
-        isPanelCollapsed: computed(() => panelState() === 'collapsed'),
-        selectedDate: selectedDate.asReadonly(),
-        viewMode: settingsStore.resolvedEpgViewMode,
         offsetMinutes,
         timelinePrograms,
         timelineChannelName: computed(() =>
@@ -130,6 +104,11 @@ export function createUnifiedLiveEpgView(options: {
                 ''
         ),
         timelineArchiveAvailable,
+        timelineArchiveNoticeKey: computed(() =>
+            providerCatchUp.archiveNoticeKey(
+                !options.isM3uSelection() && portalChannelHasArchive()
+            )
+        ),
         /**
          * Catch-up window (days) for the active channel, so the timeline can
          * gate "Watch" to programmes inside it. Without this the timeline
@@ -182,18 +161,5 @@ export function createUnifiedLiveEpgView(options: {
                 ? 'EPG.ARCHIVE_PLAYBACK'
                 : 'EPG.CURRENT_PROGRAM'
         ),
-        setPanelCollapsed(collapsed: boolean): void {
-            const state: LiveEpgPanelState = collapsed
-                ? 'collapsed'
-                : 'expanded';
-            panelState.set(state);
-            persistLiveEpgPanelState(state);
-        },
-        navigateDate(direction: EpgDateNavigationDirection): void {
-            selectedDate.set(shiftEpgDateKey(selectedDate(), direction));
-        },
-        selectDate(nextDate: string): void {
-            selectedDate.set(nextDate);
-        },
     };
 }

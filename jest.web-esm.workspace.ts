@@ -23,6 +23,10 @@ export default {
     // that is merely slow, with no defect behind it. Raised as headroom only —
     // a spec that genuinely hangs still fails, just later.
     testTimeout: 15_000,
+    // jsdom lacks structuredClone; see the file for why Node's is not reused.
+    setupFiles: [
+        '<rootDir>/libs/shared/testing/src/lib/structured-clone-polyfill.ts',
+    ],
     setupFilesAfterEnv: ['<rootDir>/apps/web/src/test-setup.ts'],
     resolver: nxPreset.resolver,
     moduleFileExtensions: Array.from(
@@ -43,6 +47,8 @@ export default {
             '<rootDir>/apps/web/src/test-stubs/iptv-playlist-parser.mjs',
         '^@package$': '<rootDir>/apps/web/src/test-stubs/package.mjs',
         '^shaka-player$': '<rootDir>/apps/web/src/test-stubs/shaka-player.js',
+        '^video\\.js/dist/video-js\\.min\\.css$':
+            '<rootDir>/apps/web/src/test-stubs/video-js-styles.mjs',
         '^rxjs': '<rootDir>/node_modules/rxjs/dist/bundles/rxjs.umd.js',
         '^uuid$': '<rootDir>/node_modules/uuid/wrapper.mjs',
     },

@@ -125,20 +125,20 @@ const jsonLd = buildFeaturePageSchema({
     }}
   />
 
-  <DownloadSection id="guide" eyebrow="What you get" title="The guide," accent="everywhere" lead="One schedule, shown wherever a channel appears.">
+  <DownloadSection id="guide" title="The guide," accent="everywhere" lead="One schedule, shown wherever a channel appears.">
     <FeatureList items={guide} />
   </DownloadSection>
 
-  <DownloadSection id="sources" eyebrow="Sources" title="Where the guide" accent="comes from">
+  <DownloadSection id="sources" title="Where the guide" accent="comes from">
     <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start">
       <SpecList items={sources} />
-      <figure class="overflow-hidden rounded-xl border border-surface-600/60 bg-surface-900/60 p-2">
+      <figure class="overflow-hidden rounded-xl">
         <img
           src="/iptvnator/blog/guides/screenshots/guide-epg-settings-dark.png"
           alt="Settings with the EPG section open, a source URL entered and its status chip"
           width={2560}
           height={1440}
-          class="h-auto w-full rounded-lg"
+          class="h-auto w-full"
           loading="lazy"
           decoding="async"
         />
@@ -146,13 +146,13 @@ const jsonLd = buildFeaturePageSchema({
     </div>
   </DownloadSection>
 
-  <DownloadSection id="faq" eyebrow="FAQ" title="Questions about" accent="the program guide">
+  <DownloadSection id="faq" title="Questions about" accent="the program guide">
     <div class="max-w-3xl">
       <FaqAccordion items={faq} />
     </div>
   </DownloadSection>
 
-  <DownloadSection id="guides" eyebrow="Keep reading" title="Guides and" accent="background">
+  <DownloadSection id="guides" title="Guides and" accent="background">
     <RelatedPosts slugs={['m3u-programme-guide', 'm3u-playlist-epg-setup-guide', 'epg-guide']} />
     <div class="mt-10">
       <OfficialSourcesNote />

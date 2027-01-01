@@ -1,4 +1,7 @@
-import type { StalkerRequestOptions } from './stalker-request-options';
+import {
+    type StalkerRequestOptions,
+    StalkerPortalError,
+} from '@iptvnator/portal/stalker/client';
 import {
     extractStalkerAuthFailureBody,
     isFullStalkerPortalPlaylist,
@@ -6,7 +9,6 @@ import {
     STALKER_REQUEST,
 } from '@iptvnator/shared/interfaces';
 import type { DataService } from '@iptvnator/services';
-import { StalkerPortalError } from './stalker-portal-error';
 import { isStalkerAuthorizationFailure } from './stalker-response-classification';
 import { stalkerSessionFingerprint } from './stalker-session-store';
 import type { StalkerTokenCache } from './stalker-token-cache';
@@ -74,7 +76,7 @@ export class StalkerAuthenticatedRequestClient {
                 throw error;
             }
             if (isStalkerAuthorizationFailure(error)) {
-                this.tokens.retireFailed(configuration._id, token);
+                this.tokens.retireFailed(configuration, token);
                 if (
                     retryOnAuthFailure &&
                     isFullStalkerPortalPlaylist(configuration)
@@ -101,7 +103,7 @@ export class StalkerAuthenticatedRequestClient {
         retryOnAuthFailure: boolean,
         options: StalkerRequestOptions
     ): Promise<T> {
-        this.tokens.retireFailed(playlist._id, failedToken);
+        this.tokens.retireFailed(playlist, failedToken);
         if (retryOnAuthFailure && isFullStalkerPortalPlaylist(playlist)) {
             return this.request<T>(playlist, params, false, options);
         }

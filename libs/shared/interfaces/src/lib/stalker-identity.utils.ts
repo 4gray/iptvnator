@@ -24,10 +24,7 @@ export function normalizeStalkerSerialNumber(
     serialNumber: string | undefined | null
 ): string | undefined {
     const trimmed = normalizeStalkerIdentityValue(serialNumber);
-    if (
-        !trimmed ||
-        trimmed.toUpperCase() === LEGACY_DEFAULT_STALKER_SERIAL
-    ) {
+    if (!trimmed || trimmed.toUpperCase() === LEGACY_DEFAULT_STALKER_SERIAL) {
         return undefined;
     }
 
@@ -112,6 +109,29 @@ export async function deriveStalkerDeviceIdsFromMac(
     ]);
 
     return { deviceId1, deviceId2 };
+}
+
+/**
+ * The serial StbEmu-style clients send: the first 13 hex characters of the
+ * uppercase MD5 of the canonical MAC. A PREFILL helper like the device-ID
+ * pair above — the portal pins the first serial it sees, so the user must see
+ * and confirm it. Returns `null` for an invalid MAC.
+ */
+export async function deriveStalkerSerialNumberFromMac(
+    macAddress: string | null | undefined
+): Promise<string | null> {
+    const normalizedMac = normalizeStalkerMacAddress(macAddress);
+    if (!normalizedMac) {
+        return null;
+    }
+
+    const { hashStalkerProtocolValue, STALKER_HASH_ALGORITHM } =
+        await loadStalkerProtocolHash();
+    const digest = await hashStalkerProtocolValue(
+        normalizedMac,
+        STALKER_HASH_ALGORITHM.MD5
+    );
+    return digest.slice(0, 13);
 }
 
 export function buildStalkerSerialCfduid(serialNumber: string): string {

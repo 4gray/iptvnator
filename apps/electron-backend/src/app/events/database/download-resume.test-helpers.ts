@@ -11,7 +11,7 @@ export interface ResumeHarness {
     runtime: typeof import('./download-runtime');
 }
 
-export type ResumeHarnessResponse =
+type ResumeHarnessResponse =
     | {
           data: Readable;
           headers: Record<string, string>;
@@ -31,7 +31,9 @@ export interface ResumeHarnessOptions {
     finalSize: number | 'enoent';
 }
 
-export function createTask(overrides: Partial<DownloadTask> = {}): DownloadTask {
+export function createTask(
+    overrides: Partial<DownloadTask> = {}
+): DownloadTask {
     return {
         directory: '/downloads',
         fileName: 'movie.mp4',
@@ -45,7 +47,10 @@ export function createTask(overrides: Partial<DownloadTask> = {}): DownloadTask 
 // 5 s test timeout flakes there.
 jest.setTimeout(20_000);
 
-export async function waitForStatus(set: jest.Mock, status: string): Promise<void> {
+export async function waitForStatus(
+    set: jest.Mock,
+    status: string
+): Promise<void> {
     // Reconnect attempts interleave zero-delay timers between transfers, so
     // poll on a timer (not setImmediate) with headroom for several attempts.
     for (let attempt = 0; attempt < 1000; attempt++) {

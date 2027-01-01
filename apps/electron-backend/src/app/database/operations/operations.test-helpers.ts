@@ -61,6 +61,7 @@ export function mockDrizzleOrmModule() {
             {
                 placeholder: (name: string) =>
                     mockDrizzle.sql.placeholder(name),
+                raw: (text: string) => ({ kind: 'sql', strings: [text] }),
             }
         ),
     };
@@ -76,7 +77,7 @@ export function resetDrizzleMocks() {
     mockDrizzle.sql.placeholder.mockClear();
 }
 
-export type QueryMock = {
+type QueryMock = {
     from: jest.Mock;
     innerJoin: jest.Mock;
     where: jest.Mock;

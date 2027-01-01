@@ -6,6 +6,7 @@ import {
     buildCurrentEpgItem,
     createDeferred,
 } from './unified-live-tab.spec-data';
+import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -18,13 +19,10 @@ import {
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
 import {
-    EpgListViewComponent,
     EpgProgramActivationEvent,
-    EpgTimelineComponent,
     getTodayEpgDateKey,
     shiftEpgDateKey,
 } from '@iptvnator/ui/epg';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { ResizableDirective } from '@iptvnator/ui/components';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
@@ -41,6 +39,7 @@ import { createPlaybackSessionKey as sessionKey } from '@iptvnator/playback/util
 import {
     StubAudioPlayerComponent,
     StubEpgTimelineComponent,
+    EPG_PANEL_STUB,
     StubGlobalFavoritesListComponent,
     StubResizableDirective,
     StubWebPlayerViewComponent,
@@ -106,7 +105,7 @@ describe('UnifiedLiveTabComponent', () => {
             openResolvedPlayback: jest.fn(),
             openExternalPlayback: jest.fn(),
         };
-        snackBar = { open: jest.fn() };
+        snackBar = { open: jest.fn().mockResolvedValue(null) };
 
         await TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot(), UnifiedLiveTabComponent],
@@ -134,15 +133,13 @@ describe('UnifiedLiveTabComponent', () => {
                     },
                 },
                 { provide: PORTAL_PLAYER, useValue: portalPlayer },
-                { provide: MatSnackBar, useValue: snackBar },
+                { provide: LazySnackBar, useValue: snackBar },
             ],
         })
             .overrideComponent(UnifiedLiveTabComponent, {
                 remove: {
                     imports: [
                         AudioPlayerComponent,
-                        EpgListViewComponent,
-                        EpgTimelineComponent,
                         GlobalFavoritesListComponent,
                         ResizableDirective,
                         WebPlayerViewComponent,
@@ -158,6 +155,7 @@ describe('UnifiedLiveTabComponent', () => {
                     ],
                 },
             })
+            .overrideComponent(...EPG_PANEL_STUB)
             .compileComponents();
 
         fixture = TestBed.createComponent(UnifiedLiveTabComponent);
@@ -471,7 +469,7 @@ describe('UnifiedLiveTabComponent', () => {
         timeline.selectedDateChange.emit(nextDate);
         fixture.detectChanges();
 
-        expect(component.selectedLiveEpgDate()).toBe(nextDate);
+        expect(component.epgPanel.selectedDate()).toBe(nextDate);
         expect(timeline.selectedDate()).toBe(nextDate);
     });
 
@@ -553,7 +551,7 @@ describe('UnifiedLiveTabComponent', () => {
         timeline.collapsedChange.emit(true);
         fixture.detectChanges();
 
-        expect(component.isLiveEpgPanelCollapsed()).toBe(true);
+        expect(component.epgPanel.isCollapsed()).toBe(true);
         expect(localStorage.getItem('live-epg-panel-state')).toBe('collapsed');
         expect(timeline.collapsed()).toBe(true);
     });
@@ -845,7 +843,10 @@ describe('UnifiedLiveTabComponent', () => {
         expect(setUserAgent).toHaveBeenLastCalledWith(
             undefined,
             undefined,
-            'https://example.com/jazz.mp3'
+            'https://example.com/jazz.mp3',
+            undefined,
+            undefined,
+            true
         );
     });
 

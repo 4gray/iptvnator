@@ -11,11 +11,13 @@ Xtream API playlists often contain many categories, some of which may be empty, 
 3. Clicking it opens the **Category Management Dialog**
 4. User sees all categories with checkboxes (checked = visible, unchecked = hidden)
 5. User can:
-    - Individually toggle categories
+    - Individually toggle categories, or Shift-click a second box to give every category between the two its state (`checkboxRange`)
     - Use "Select All" / "Deselect All" for the whole list, or "Select Filtered" / "Deselect Filtered" for search results
     - Search/filter categories by name
 6. On save, visibility preferences are persisted to the database
 7. Hidden categories disappear from the sidebar, and their content disappears from section lists, section searches, and Recently Added
+
+"Edit channels" in the live dialog opens the [channel editor](channel-visibility.md), which hides single channels.
 
 ## Technical Implementation
 
@@ -71,11 +73,15 @@ ALTER TABLE categories ADD COLUMN hidden INTEGER DEFAULT 0
 - The workspace context panel lazy-loads `CategoryManagementDialogComponent`
   from `@iptvnator/portal/xtream/feature`, opens it with playlist ID, content
   type, and item counts, then calls `xtreamStore.reloadCategories()` after a
-  successful dialog save.
+  successful dialog save. On desktop, both the save and the sidebar reload
+  wait for source activity and hold the source while they run. A startup
+  replacement can then restore retained SQLite category IDs before a sidebar
+  cache miss can fetch categories. A delayed reload checks the current source
+  and lock version before reading.
 
 ### Store
 
-**File**: `libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts`
+**File**: `libs/portal/xtream/data-access/src/lib/stores/features/with-content.reload.ts` (wired in `with-content.feature.ts`)
 
 `reloadCategories()` (exposed on the `XtreamStore` facade via feature composition) refreshes categories from the database after visibility changes, ensuring the sidebar updates immediately.
 
@@ -87,6 +93,13 @@ ALTER TABLE categories ADD COLUMN hidden INTEGER DEFAULT 0
 - **No content deletion**: The category and its content remain in the database. Hiding filters section browsing/search and Recently Added; global advanced search retains its separate "visible categories only" option and its existing default.
 - **Runtime scope**: Section visibility filtering uses `supportsXtreamSqliteDataSource`, matching data-source selection. API-backed sources, including a partial Electron bridge using the PWA source, retain uncategorized and unknown-category items.
 - **Reactive updates**: Section lists and the Xtream Recently Added rails share the visible-content selector in `withSelection()`. Reloading categories after Save updates both, including hiding every category and subsequently restoring one. SQLite content references local category IDs, not provider `xtream_id` values.
+- Linked Xtream edits reload both categories and their filtered content on
+  desktop so that enabling a previously hidden category restores its items
+  immediately. Local changes only need to reload the categories.
+- **Dashboard Recently Added** uses the linked profile's effective Xtream
+  selection before each movie and series SQL limit. Uninitialized sections
+  and other providers keep their saved local visibility. The dashboard clears
+  the rail on a profile switch and discards late results for the previous profile.
 - **Display order**: The sidebar defaults to server order. Users can switch the
   category panel to `A-Z` or `Z-A` from the sort menu next to category search.
 - **Selection scrolling**: After a selection change the panel reads the
@@ -122,8 +135,8 @@ The counter is explicitly labelled "Total selected" and always uses the full
 catalog for both numerator and denominator.
 
 Save writes the complete draft using local database category IDs; closing the
-dialog without saving discards it. The existing PWA path does not expose this
-SQLite-backed dialog. Regression coverage lives in the dialog component spec
+dialog without saving discards it. Xtream in the PWA uses the same editor
+for parental locks. Its visibility controls require SQLite. Regression coverage lives in the dialog component spec
 and `apps/electron-backend-e2e/src/category-management.e2e.ts` (all three types,
 save/reopen, discard, no matches, and both existing refresh paths).
 
@@ -163,10 +176,24 @@ dialog renders a lock toggle per row and the whole dialog opens only after the
 PIN. Locks are a separate concept from `hidden`: they live in the renderer's
 lock store keyed by provider category id and are mirrored into
 `categories.locked` through `DB_SET_CATEGORY_LOCKS`, so a refresh keeps them
-the same way it keeps `hidden`. The dialog is the one entry point on every
-portal type (Stalker's "Manage categories" button opens its lock-only
-dialog); a right-click on a category row offers a single-row Lock/Unlock
-through the same lock store. Contract: [parental lock](parental-lock.md).
+the same way it keeps `hidden`. Stalker and Xtream share the category editor. A right-click on a category
+row offers a single-row Lock/Unlock through the same lock store. Contract: [parental lock](parental-lock.md).
+
+## Stalker category visibility
+
+Manage Categories is available in Stalker Live TV, Radio, Movies and Series on
+Electron and the PWA, including Android/Fire TV Shell. The editor lists all
+provider genres for the current section. The synthetic All category stays in
+the rail and cannot be hidden. Unchecking a genre removes it and its identified
+items from section browsing, All and portal search. The existing **Visible
+categories only** option controls Stalker matches in the desktop global search.
+
+The playlist stores hidden provider category IDs per section. An absent
+preference means all categories are visible. A rename keeps the preference
+when the ID is stable. New IDs are visible. Ordinary visibility changes leave
+favorites, history and playback progress available. A row without a category
+ID remains visible under ordinary hide/show rules. Parental locks still apply
+independently, including while the app cannot read the lock store.
 
 ## Files Changed
 
@@ -196,15 +223,15 @@ libs/workspace/shell/feature/src/lib/
     └── workspace-context-panel.component.ts # Tune button; lazy-loads the dialog, calls reloadCategories()
 
 libs/portal/xtream/feature/src/lib/
-└── category-management-dialog/        # Dialog component
-    ├── category-management-dialog.component.ts
-    ├── category-management-dialog.component.html
-    └── category-management-dialog.component.scss
+└── category-management-dialog/        # Xtream loading and persistence
+
+libs/portal/shared/ui/src/lib/components/
+└── category-editor/                   # Shared Xtream and Stalker form, list and styles
 
 libs/portal/xtream/data-access/src/lib/
 ├── data-sources/
 │   └── electron-xtream-data-source.ts # Reads/passes hidden categories on save
-└── stores/features/with-content.feature.ts # reloadCategories() (exposed on XtreamStore)
+└── stores/features/with-content.reload.ts # reloadCategories() (exposed on XtreamStore)
 
 apps/web/src/assets/i18n/
 └── en.json                      # Added translation keys

@@ -1,57 +1,49 @@
-import {
-    ComponentFixture,
-    DeferBlockBehavior,
-    TestBed,
-} from '@angular/core/testing';
-import { ClipboardModule } from '@angular/cdk/clipboard';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatTooltipModule } from '@angular/material/tooltip';
+import type { Mock } from 'vitest';
+import { configureWebPlayerViewTest } from './web-player-view.spec-setup';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { VodSourceRowComponent } from '@iptvnator/ui/components';
 import { StorageMap } from '@ngx-pwa/local-storage';
-import { TranslateModule } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { ErrorDetails, ErrorTypes } from 'hls.js';
+import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
 import {
     PlaybackDiagnostic,
     PlaybackDiagnosticCode,
     PlaybackDiagnosticSource,
 } from '@iptvnator/playback/util';
-import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
 import {
     getDiagnosticCodecHint,
     getDiagnosticDescriptionKey as resolveDiagnosticDescriptionKey,
     getDiagnosticDetails,
-    getDiagnosticMeta,
+    getDiagnosticFacts,
     getDiagnosticTitleKey,
 } from '../playback-diagnostic-panel/playback-diagnostic-view.util';
 import {
     StubArtPlayerComponent,
     StubEmbeddedMpvPlayerComponent,
+    StubSecondStreamComponent,
     StubFullscreenChannelPanelComponent,
     StubHtmlVideoPlayerComponent,
     StubVjsPlayerComponent,
 } from './web-player-view.spec-stubs';
 
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
+vi.doMock('video.js', () => ({
+    default: vi.fn(),
 }));
 
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 describe('WebPlayerViewComponent', () => {
     let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
     let fixture: ComponentFixture<WebPlayerViewComponentInstance>;
     let component: WebPlayerViewComponentInstance;
     const storageMap = {
-        get: jest.fn(() => of({ player: VideoPlayer.VideoJs })),
-        set: jest.fn(() => of(undefined)),
+        get: vi.fn(() => of({ player: VideoPlayer.VideoJs })),
+        set: vi.fn(() => of(undefined)),
     };
     let runtimeCapabilities: { supportsManagedExternalPlayers: boolean };
 
@@ -63,39 +55,13 @@ describe('WebPlayerViewComponent', () => {
     beforeEach(async () => {
         runtimeCapabilities = { supportsManagedExternalPlayers: false };
 
-        await TestBed.configureTestingModule({
-            // @defer blocks render their main content synchronously in tests.
-            deferBlockBehavior: DeferBlockBehavior.Playthrough,
-            imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
-            providers: [
-                { provide: StorageMap, useValue: storageMap },
-                {
-                    provide: RuntimeCapabilitiesService,
-                    useValue: runtimeCapabilities,
-                },
-            ],
-        })
-            .overrideComponent(WebPlayerViewComponent, {
-                set: {
-                    imports: [
-                        StubArtPlayerComponent,
-                        StubEmbeddedMpvPlayerComponent,
-                        StubFullscreenChannelPanelComponent,
-                        StubHtmlVideoPlayerComponent,
-                        StubVjsPlayerComponent,
-                        PlaybackDiagnosticPanelComponent,
-                        // Real, not stubbed: the point of the test below is
-                        // that this row's Check action reaches the host.
-                        VodSourceRowComponent,
-                        ClipboardModule,
-                        MatButtonModule,
-                        MatIconModule,
-                        MatTooltipModule,
-                        TranslateModule,
-                    ],
-                },
-            })
-            .compileComponents();
+        await configureWebPlayerViewTest(WebPlayerViewComponent, [
+            { provide: StorageMap, useValue: storageMap },
+            {
+                provide: RuntimeCapabilitiesService,
+                useValue: runtimeCapabilities,
+            },
+        ]);
 
         storageMap.get.mockReturnValue(of({ player: VideoPlayer.VideoJs }));
         fixture = TestBed.createComponent(WebPlayerViewComponent);
@@ -110,6 +76,11 @@ describe('WebPlayerViewComponent', () => {
 
     afterEach(() => {
         fixture.destroy();
+    });
+
+    it('does not expose the Android player menu in ordinary browsers', () => {
+        fixture.detectChanges();
+        expect(component.androidMenu.visible()).toBe(false);
     });
 
     it('anchors overlay UI to the player view host', () => {
@@ -227,9 +198,6 @@ describe('WebPlayerViewComponent', () => {
         expect(banner.nativeElement.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.UNSUPPORTED_CONTAINER.TITLE'
         );
-        expect(banner.nativeElement.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.NATIVE_FALLBACK_TITLE'
-        );
         mpvButton.nativeElement.click();
 
         expect(requests).toEqual([
@@ -263,7 +231,7 @@ describe('WebPlayerViewComponent', () => {
 
         expect(banner.nativeElement.textContent).toContain('HTTP 404');
         expect(mpvButton).toBeNull();
-        expect(getDiagnosticMeta(issue)).toBe('HTTP 404');
+        expect(getDiagnosticFacts(issue)).toEqual([{ value: 'HTTP 404' }]);
         expect(getDiagnosticDetails(issue)).toEqual(
             expect.arrayContaining([
                 {
@@ -300,10 +268,6 @@ describe('WebPlayerViewComponent', () => {
 
             const banner = fixture.debugElement.query(
                 By.css('[data-test-id="playback-diagnostic-banner"]')
-            );
-
-            expect(banner.nativeElement.textContent).toContain(
-                'PLAYBACK_DIAGNOSTICS.UNTRANSFERABLE_FAILURE_TITLE'
             );
             expect(banner.nativeElement.textContent).toContain(
                 'PLAYBACK_DIAGNOSTICS.UNTRANSFERABLE_DESCRIPTION'
@@ -410,7 +374,7 @@ describe('WebPlayerViewComponent', () => {
         const details = getDiagnosticDetails(issue);
         const renderedDetails = details.map(({ value }) => value).join(' ');
 
-        expect(getDiagnosticMeta(issue)).toBe('HTTP 404');
+        expect(getDiagnosticFacts(issue)).toEqual([{ value: 'HTTP 404' }]);
         expect(details).toEqual(
             expect.arrayContaining([
                 {
@@ -683,7 +647,7 @@ describe('WebPlayerViewComponent', () => {
         fixture.detectChanges();
         component.playbackDiagnostic.set(createUnsupportedCodecDiagnostic());
         fixture.detectChanges();
-        component.requestRecommendedPlayer('mpv');
+        component.recoveryActions.requestRecommendedPlayer('mpv');
 
         expect(component.visiblePlaybackDiagnostic()).toBeNull();
         expect(
@@ -707,6 +671,67 @@ describe('WebPlayerViewComponent', () => {
             )
         ).toBeNull();
         expect(requests).toEqual([]);
+    });
+
+    it('reserves stage space only after entering Multiview and keeps the primary player', async () => {
+        fixture.componentRef.setInput(
+            'playerOverride',
+            VideoPlayer.EmbeddedMpv
+        );
+        fixture.detectChanges();
+        const player = fixture.debugElement.query(
+            By.directive(StubEmbeddedMpvPlayerComponent)
+        ).componentInstance as StubEmbeddedMpvPlayerComponent;
+        const companion = fixture.debugElement.query(
+            By.directive(StubSecondStreamComponent)
+        ).componentInstance as StubSecondStreamComponent;
+        player.support.set({
+            supported: true,
+            engine: 'frame-copy',
+            platform: 'test',
+        });
+        fixture.detectChanges();
+
+        const host = fixture.nativeElement as HTMLElement;
+        const stage = host.querySelector<HTMLElement>('.embedded-mpv-pair');
+        const primary = host.querySelector('[data-multiview-slot="1"]');
+        const trigger = host.querySelector<HTMLElement>(
+            '[data-multiview-trigger]'
+        );
+        expect(trigger).not.toBeNull();
+        expect(stage?.classList).not.toContain('embedded-mpv-pair--with-strip');
+        expect(host.querySelector('.second-stream__strip')).toBeNull();
+
+        trigger?.focus();
+        player.multiviewAddRequested.emit();
+        trigger?.blur();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(host.querySelector('.second-stream__strip')).toBeNull();
+        expect(document.activeElement).toBe(trigger);
+
+        player.multiviewLayoutRequested.emit('grid');
+        fixture.detectChanges();
+        expect(stage?.classList).toContain('embedded-mpv-pair--with-strip');
+        expect(stage?.classList).toContain('embedded-mpv-pair--grid');
+        expect(stage?.getAttribute('tabindex')).toBe('0');
+        expect(host.querySelector('[data-multiview-trigger]')).toBeNull();
+        expect(document.activeElement).toBe(stage);
+
+        const exit = host.querySelector<HTMLElement>(
+            '.second-stream__strip button'
+        );
+        exit?.focus();
+        exit?.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(companion.layout()).toBe('single');
+        expect(stage?.classList).not.toContain('embedded-mpv-pair--with-strip');
+        expect(host.querySelector('[data-multiview-trigger]')).not.toBeNull();
+        expect(host.querySelector('[data-multiview-slot="1"]')).toBe(primary);
+        expect(document.activeElement).toBe(
+            host.querySelector('[data-multiview-trigger]')
+        );
     });
 
     it('passes series navigation to embedded MPV and forwards episode navigation events', () => {
@@ -754,6 +779,12 @@ describe('WebPlayerViewComponent', () => {
         player.previousEpisodeRequested.emit();
         player.nextEpisodeRequested.emit();
 
+        expect(events).toEqual(['ended', 'previous', 'next']);
+        const companion = fixture.debugElement.query(
+            By.directive(StubSecondStreamComponent)
+        ).componentInstance as StubSecondStreamComponent;
+        companion.active.set(true);
+        player.playbackEnded.emit();
         expect(events).toEqual(['ended', 'previous', 'next']);
     });
 
@@ -867,7 +898,7 @@ describe('WebPlayerViewComponent', () => {
         );
     });
 
-    it('uses an inline recovery headline when external fallback actions are unavailable', () => {
+    it('names the problem in the heading when external fallback actions are unavailable', () => {
         fixture.detectChanges();
         emitPlaybackIssue(createNetworkDiagnostic());
         fixture.detectChanges();
@@ -882,9 +913,6 @@ describe('WebPlayerViewComponent', () => {
         expect(mpvButton).toBeNull();
         expect(banner.nativeElement.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.NETWORK_ERROR.TITLE'
-        );
-        expect(banner.nativeElement.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.INLINE_FAILURE_TITLE'
         );
     });
 
@@ -984,10 +1012,10 @@ describe('WebPlayerViewComponent', () => {
                 Authorization: 'Bearer TOKEN123',
             },
         };
-        let setUserAgent: jest.Mock;
+        let setUserAgent: Mock;
 
         beforeEach(() => {
-            setUserAgent = jest.fn().mockResolvedValue(true);
+            setUserAgent = vi.fn().mockResolvedValue(true);
             (window as unknown as { electron?: unknown }).electron = {
                 setUserAgent,
             };
@@ -1043,6 +1071,11 @@ describe('WebPlayerViewComponent', () => {
         });
 
         it('applies only the newest playback when a switch supersedes a pending header IPC', async () => {
+            // Angular stability does not track the Electron promise chain.
+            const apply = vi.spyOn(
+                TestBed.inject(ElectronStreamHeadersService),
+                'apply'
+            );
             const resolvers: Array<() => void> = [];
             setUserAgent.mockImplementation(
                 () =>
@@ -1063,10 +1096,12 @@ describe('WebPlayerViewComponent', () => {
 
             // The stale IPC completion must not hand the old source over.
             resolvers[0]();
+            await apply.mock.results[0].value;
             await fixture.whenStable();
             expect(component.channel()).toBeUndefined();
 
             resolvers[1]();
+            await apply.mock.results[1].value;
             await fixture.whenStable();
             expect(component.channel()?.url).toBe(
                 'http://portal.example:8080/live/ch2.ts'
@@ -1084,7 +1119,10 @@ describe('WebPlayerViewComponent', () => {
             expect(setUserAgent).toHaveBeenCalledWith(
                 undefined,
                 undefined,
-                GATED_STREAM_URL
+                GATED_STREAM_URL,
+                undefined,
+                undefined,
+                true
             );
         });
     });

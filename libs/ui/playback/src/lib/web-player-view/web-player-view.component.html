@@ -4,12 +4,13 @@
             @defer (on immediate) {
                 @if (vjsOptions(); as options) {
                     <app-vjs-player
+                        appAudioDecodeNotice
                         [options]="options"
                         [fullscreenTarget]="fullscreenSurface"
                         [mediaTitle]="resolvedMediaTitle()"
                         [upNext]="upNext()"
                         [timelineSegments]="timelineSegments()"
-                        [volume]="volume()"
+                        [volume]="androidPlayback.webVolume()"
                         [showCaptions]="showCaptions()"
                         [interactionEnabled]="playbackInteractionEnabled()"
                         [startTime]="effectiveStartTime()"
@@ -18,6 +19,9 @@
                         (playbackIssue)="handlePlaybackIssue($event, binding)"
                         (playbackStarted)="handlePlaybackStarted(binding)"
                         (retryRequested)="retryPlayback(binding)"
+                        (hevcSegmentsFound)="
+                            recoveryActions.switchToHlsJs(binding)
+                        "
                         (playbackEnded)="handleActivityEnded(application)"
                         (previousEpisodeRequested)="
                             previousEpisodeRequested.emit()
@@ -35,12 +39,14 @@
             @defer (on immediate) {
                 @if (channel(); as channel) {
                     <app-html-video-player
+                        appAudioDecodeNotice
                         [channel]="$any(channel)"
+                        [archiveSeek]="vjsOptions()?.archiveSeek ?? null"
                         [fullscreenTarget]="fullscreenSurface"
                         [mediaTitle]="resolvedMediaTitle()"
                         [upNext]="upNext()"
                         [timelineSegments]="timelineSegments()"
-                        [volume]="volume()"
+                        [volume]="androidPlayback.webVolume()"
                         [showCaptions]="showCaptions()"
                         [isLive]="resolvedIsLive()"
                         [interactionEnabled]="playbackInteractionEnabled()"
@@ -66,12 +72,14 @@
             @defer (on immediate) {
                 @if (channel(); as channel) {
                     <app-art-player
+                        appAudioDecodeNotice
                         [channel]="$any(channel)"
+                        [archiveSeek]="vjsOptions()?.archiveSeek ?? null"
                         [fullscreenTarget]="fullscreenSurface"
                         [mediaTitle]="resolvedMediaTitle()"
                         [upNext]="upNext()"
                         [timelineSegments]="timelineSegments()"
-                        [volume]="volume()"
+                        [volume]="androidPlayback.webVolume()"
                         [showCaptions]="showCaptions()"
                         [isLive]="resolvedIsLive()"
                         [interactionEnabled]="playbackInteractionEnabled()"
@@ -95,22 +103,103 @@
             }
         }
     } @else if (application.embeddedMpv) {
-        <app-embedded-mpv-player
-            #embeddedMpvPlayer
-            [playback]="resolvedPlayback()"
-            [fullscreenTarget]="fullscreenSurface"
-            [mediaTitle]="resolvedMediaTitle()"
-            [upNext]="upNext()"
-            [timelineSegments]="timelineSegments()"
-            [recordingFolder]="recordingFolder()"
-            [recordingMetadata]="recordingMetadata()"
-            [seriesNavigation]="seriesNavigation()"
-            (timeUpdate)="handleTimeUpdate($event, application)"
-            (playbackEnded)="handleActivityEnded(application)"
-            (previousEpisodeRequested)="previousEpisodeRequested.emit()"
-            (nextEpisodeRequested)="nextEpisodeRequested.emit()"
-            (recordingStopped)="recordingStopped.emit($event)"
-        />
+        <div
+            class="embedded-mpv-pair"
+            [class.embedded-mpv-pair--swapped]="companion.swapped()"
+            [class.embedded-mpv-pair--side-by-side]="
+                companion.layout() === 'side-by-side'
+            "
+            [class.embedded-mpv-pair--grid]="companion.layout() === 'grid'"
+            [class.embedded-mpv-pair--focus]="companion.layout() === 'focus'"
+            [class.embedded-mpv-pair--multiview]="companion.multiviewOpen()"
+            [class.embedded-mpv-pair--with-strip]="companion.stripVisible()"
+            [attr.data-multiview-stage]="companion.multiviewOpen() ? '' : null"
+            [attr.role]="companion.multiviewOpen() ? 'group' : null"
+            [attr.tabindex]="
+                companion.fourWindowLayout()
+                    ? 0
+                    : companion.multiviewOpen()
+                      ? -1
+                      : null
+            "
+            [attr.aria-label]="
+                companion.multiviewOpen()
+                    ? ('TWO_STREAMS.MULTIVIEW' | translate)
+                    : null
+            "
+            (keydown)="companion.selectControlsFromKey($event)"
+            [style.--multiview-split.%]="companion.split.value()"
+            [style.--pip-left.px]="companion.placement.geometry().left"
+            [style.--pip-top.px]="companion.placement.geometry().top"
+            [style.--pip-width.px]="companion.placement.geometry().width"
+            [style.--pip-height.px]="companion.placement.geometry().height"
+        >
+            <app-embedded-mpv-player
+                #embeddedMpvPlayer
+                data-multiview-slot="1"
+                [canOpenMultiview]="
+                    companion.available() && !companion.multiviewOpen()
+                "
+                (multiviewAddRequested)="
+                    companion.focus.pick(companion.openPicker(2))
+                "
+                (multiviewLayoutRequested)="
+                    companion.setLayout($event);
+                    companion.focus.enterMultiview()
+                "
+                [appSecondStreamFloating]="companion.swapped()"
+                [style.grid-area]="companion.focusGridArea(1)"
+                [class.embedded-mpv-player-host--selected]="
+                    companion.tiled() && companion.controlsSlot() === 1
+                "
+                [class.embedded-mpv-player-host--audible]="
+                    companion.tiled() && companion.audioSlot() === 1
+                "
+                [class.embedded-mpv-player-host--muted]="
+                    companion.audibleVolume() === 0
+                "
+                [class.embedded-mpv-player-host--flash]="
+                    companion.flashSlot() === 1
+                "
+                [showControls]="
+                    !companion.busy() && companion.controlsSlot() === 1
+                "
+                [sharedVolumeController]="companion.audioController()"
+                (inactiveSurfaceClicked)="companion.selectControls(1)"
+                [initialVolumeOverride]="
+                    companion.audioSlot() !== 1
+                        ? 0
+                        : companion.multiviewOpen() || companion.error()
+                          ? companion.audibleVolume()
+                          : null
+                "
+                [retryEnabled]="!companion.busy()"
+                [(liveSubtitlesOff)]="embeddedMpvLiveSubtitlesOff"
+                [showCaptions]="showCaptions()"
+                [playback]="embeddedMpvMove.playback()"
+                [fullscreenTarget]="fullscreenSurface"
+                [mediaTitle]="resolvedMediaTitle()"
+                [upNext]="companion.active() ? null : upNext()"
+                [timelineSegments]="timelineSegments()"
+                [recordingFolder]="recordingFolder()"
+                [recordingMetadata]="recordingMetadata()"
+                [seriesNavigation]="seriesNavigation()"
+                (timeUpdate)="handleTimeUpdate($event, application)"
+                (playbackEnded)="
+                    handleActivityEnded(application, !companion.active())
+                "
+                (previousEpisodeRequested)="previousEpisodeRequested.emit()"
+                (nextEpisodeRequested)="nextEpisodeRequested.emit()"
+                (recordingStopped)="recordingStopped.emit($event)"
+            />
+            <app-second-stream
+                #companion
+                [class.second-stream--tiled]="companion.tiled()"
+                [primary]="embeddedMpvPlayer"
+                [fullscreenTarget]="fullscreenSurface"
+                (recordingStopped)="recordingStopped.emit($event)"
+            />
+        </div>
     }
 }
 
@@ -120,21 +209,103 @@
 <app-fullscreen-channel-panel
     [stage]="fullscreenSurface"
     [enabled]="channelPanelAvailable()"
+    [framePlaylistId]="resolvedPlayback()?.catalogIdentity?.playlistId"
 />
 
+@let androidLinkStatus = recoveryActions.androidLinkStatus();
+@if (androidPlayback.isShell) {
+    <span
+        class="visually-hidden"
+        role="status"
+        data-test-id="android-playback-link-announcement"
+    >
+        {{ androidLinkStatus ? (androidLinkStatus | translate) : '' }}
+    </span>
+}
+
+@if (!visiblePlaybackDiagnostic()) {
+    <app-channel-frame-poster
+        [playback]="resolvedPlayback()"
+        [host]="fullscreenSurface"
+    />
+}
 @if (visiblePlaybackDiagnostic(); as issue) {
     <app-playback-diagnostic-panel
         [diagnostic]="issue"
         [recommendations]="recommendations()"
         [playback]="resolvedPlayback()"
-        [supportsManagedExternalPlayers]="supportsManagedExternalPlayers"
+        [supportsManagedExternalPlayers]="
+            runtime.supportsManagedExternalPlayers
+        "
         [playbackExternallyTransferable]="playbackExternallyTransferable()"
         [alternativeSources]="alternativeSources()"
         [externalStates]="externalRecoveryState()"
         [pending]="recoveryPending()"
+        [androidLinkStatus]="androidLinkStatus"
+        [androidRecovery]="
+            androidPlayback.isShell
+                ? {
+                      builtIn:
+                          androidPlayback.canOpen(resolvedPlayback()) &&
+                          !androidPlayback.failed() &&
+                          !androidPlayback.unavailable(),
+                      external: androidExternal.available(),
+                      bothFailed: androidPlayback.failed(),
+                      opening: androidPlayback.pending(),
+                      returning: androidPlayback.suspended(),
+                      returnPending: androidPlayback.refreshingWeb(),
+                  }
+                : null
+        "
+        (androidBuiltInRequested)="
+            androidPlayback.open(
+                resolvedPlayback(),
+                resolvedIsLive(),
+                effectiveStartTime(),
+                showCaptions(),
+                fullscreenSurface,
+                true
+            )
+        "
+        (androidExternalRequested)="androidExternal.choose()"
         (retryRequested)="retryPlayback()"
-        (playerRequested)="requestRecommendedPlayer($event)"
+        (playerRequested)="recoveryActions.requestRecommendedPlayer($event)"
         (alternativeSourceRequested)="alternativeSourceRequested.emit($event)"
         (sourceCheckRequested)="sourceCheckRequested.emit($event)"
     />
+}
+
+@if (!visiblePlaybackDiagnostic() && androidMenu.visible()) {
+    <div
+        class="web-player-android-actions"
+        [class.web-player-android-actions--hidden]="
+            sharedControls &&
+            !androidMenu.controlsVisible() &&
+            !androidMenu.menuOpen() &&
+            !androidPlayback.suspended()
+        "
+    >
+        @if (androidLinkStatus) {
+            <span
+                class="web-player-android-actions__status"
+                aria-hidden="true"
+                data-test-id="android-playback-link-status"
+                >{{ androidLinkStatus | translate }}</span
+            >
+        }
+        @if (androidPlayback.suspended()) {
+            <button
+                mat-flat-button
+                type="button"
+                [attr.aria-disabled]="androidPlayback.refreshingWeb() || null"
+                (click)="recoveryActions.returnToWeb()"
+            >
+                {{
+                    'PLAYBACK_DIAGNOSTICS.ACTION_RETURN_TO_WEB_PLAYER'
+                        | translate
+                }}
+            </button>
+        }
+        <app-android-player-menu />
+    </div>
 }

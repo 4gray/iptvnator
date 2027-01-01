@@ -43,7 +43,7 @@ export function toStalkerPlaylistIdentityFields(
 }
 
 /** Headline shown for each way a portal can refuse the import. */
-export const STALKER_IMPORT_ERROR_KEY_BY_KIND: Readonly<
+const STALKER_IMPORT_ERROR_KEY_BY_KIND: Readonly<
     Record<StalkerPortalErrorKind, string>
 > = {
     'login-required': 'HOME.STALKER_PORTAL.LOGIN_REQUIRED',

@@ -3,6 +3,7 @@ import {
     normalizeSourceServerUrl,
     sameSource,
     sourceFingerprint,
+    sourceImportFingerprint,
     sourceFromPlaylist,
     validateSource,
 } from './source-definition.util';
@@ -120,6 +121,28 @@ describe('portable source definitions', () => {
         };
         expect(sameSource(raw, { ...raw, rawM3u: '#EXTM3U' })).toBe(false);
     });
+    it('distinguishes M3U imports without changing stored activity keys', () => {
+        const source = {
+            id: 'a',
+            title: 'Demo',
+            kind: 'm3u-url' as const,
+            url: 'https://host.test/list',
+        };
+        for (const suffix of ['/', '#section']) {
+            const other = { ...source, url: source.url + suffix };
+            expect(sourceImportFingerprint(other)).not.toBe(
+                sourceImportFingerprint(source)
+            );
+            expect(sourceFingerprint(other)).toBe(sourceFingerprint(source));
+        }
+        const text = {
+            ...source,
+            kind: 'm3u-text' as const,
+            rawM3u: '#EXTM3U',
+        };
+        expect(sourceImportFingerprint(text)).toBe(sourceFingerprint(text));
+    });
+
     it('keeps a trailing slash inside a signed query value when deduplicating sources', () => {
         const source = {
             id: 'a',

@@ -44,10 +44,10 @@ function createVideo(
     define(
         'play',
         overrides.playRejects
-            ? jest.fn().mockRejectedValue(new Error('blocked'))
-            : jest.fn().mockResolvedValue(undefined)
+            ? vi.fn().mockRejectedValue(new Error('blocked'))
+            : vi.fn().mockResolvedValue(undefined)
     );
-    define('pause', jest.fn());
+    define('pause', vi.fn());
     return video;
 }
 
@@ -154,7 +154,7 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
             currentTime: 20,
             volume: 0.5,
         });
-        const getDuration = jest.fn(() => 100);
+        const getDuration = vi.fn(() => 100);
         adapter.attach(video, { getDuration });
         getDuration.mockClear();
 
@@ -230,7 +230,7 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
 
     it('detach is idempotent and re-attach rebinds listeners once', () => {
         const first = createVideo();
-        const removeSpy = jest.spyOn(first, 'removeEventListener');
+        const removeSpy = vi.spyOn(first, 'removeEventListener');
         adapter.attach(first);
         adapter.detach();
         adapter.detach();
@@ -275,7 +275,7 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
     });
 
     it('clears engine callbacks on detach', () => {
-        const setAudioTrack = jest.fn();
+        const setAudioTrack = vi.fn();
         adapter.attach(createVideo(), { setAudioTrack });
         adapter.detach();
 
@@ -351,6 +351,41 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
     it('normalizes a zero duration to null', () => {
         adapter.attach(createVideo({ duration: 0 }), { isLive: () => false });
         expect(adapter.state().durationSeconds).toBeNull();
+        expect(adapter.state().canSeek).toBe(false);
+    });
+
+    it('reads and seeks on an engine-owned timeline when there is one', () => {
+        const video = createVideo({ currentTime: 3, seekableLength: 0 });
+        let timelineActive = true;
+        const timeline = {
+            position: vi.fn(() => 1803),
+            duration: vi.fn(() => 3600),
+            seekTo: vi.fn(),
+        };
+        adapter.attach(video, {
+            isLive: () => false,
+            getDuration: () => 180,
+            getTimeline: () => (timelineActive ? timeline : null),
+        });
+
+        const state = adapter.state();
+        expect(state.positionSeconds).toBe(1803);
+        expect(state.durationSeconds).toBe(3600);
+        // The element has no seekable range; the timeline seeks anywhere.
+        expect(state.canSeek).toBe(true);
+
+        adapter.commands.seekTo(5000);
+        expect(timeline.seekTo).toHaveBeenLastCalledWith(3600);
+        adapter.commands.seekBy(-10);
+        expect(timeline.seekTo).toHaveBeenLastCalledWith(1793);
+        adapter.commands.seekTo(Number.NaN);
+        expect(timeline.seekTo).toHaveBeenCalledTimes(2);
+        expect(video.currentTime).toBe(3);
+
+        timelineActive = false;
+        adapter.refresh();
+        expect(adapter.state().positionSeconds).toBe(3);
+        expect(adapter.state().durationSeconds).toBe(180);
         expect(adapter.state().canSeek).toBe(false);
     });
 });

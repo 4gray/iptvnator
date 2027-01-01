@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from './fixtures';
+import { openAddSourceForm } from './add-source-form';
 
 /**
  * A one-channel M3U playlist whose only stream is the local test clip, served
@@ -55,7 +56,8 @@ export async function selectPlayer(
 ): Promise<void> {
     await page.goto('/workspace/settings/playback');
     const select = page.locator('[data-test-id="select-video-player"]');
-    await expect(select).toBeVisible();
+    // The first navigation waits for library startup before settings render.
+    await expect(select).toBeVisible({ timeout: 20_000 });
     const previous = await select.innerText();
     await select.click();
     await page.getByRole('option', { name: player, exact: true }).click();
@@ -67,20 +69,32 @@ export async function selectPlayer(
 }
 
 /** Imports the playlist and returns the URL of its channel list. */
-export async function importPlaylist(page: Page): Promise<string> {
+export async function importPlaylist(
+    page: Page,
+    secondChannel = false
+): Promise<string> {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Add playlist' }).click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
-    await dialog.getByLabel('Insert m3u(8) playlist as text').fill(PLAYLIST);
+    await openAddSourceForm(dialog, 'text');
+    const playlist = secondChannel
+        ? [
+              PLAYLIST,
+              '#EXTINF:-1,Second Clip',
+              `${FIXTURE_HOST}/second.mp4`,
+          ].join('\n')
+        : PLAYLIST;
+    await dialog.getByLabel('Insert m3u(8) playlist as text').fill(playlist);
     await Promise.all([
         page.waitForURL(/\/workspace\/playlists\/.+\/all$/),
-        dialog
-            .getByRole('button', { name: 'Add playlist', exact: true })
-            .click(),
+        dialog.getByRole('button', { name: 'Add source', exact: true }).click(),
     ]);
-    await expect(page.getByText('1 channel', { exact: false })).toBeVisible();
+    await expect(
+        page.getByText(secondChannel ? '2 channels' : '1 channel', {
+            exact: false,
+        })
+    ).toBeVisible();
     return page.url();
 }
 

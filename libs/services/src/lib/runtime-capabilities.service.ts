@@ -1,5 +1,12 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { ElectronBridgeApi } from '@iptvnator/shared/interfaces';
+import { EPG_RUNTIME_BACKEND } from './epg-runtime-backend.token';
+import { EpgRuntimeCapabilities } from './epg-runtime-capabilities';
+
+/** Available before the root injector exists, including the server storage probe. */
+export function isElectronRuntime(): boolean {
+    return !!globalThis.window?.electron;
+}
 
 export type RuntimeEnvironment = 'electron' | 'pwa';
 
@@ -23,6 +30,18 @@ const playbackPositionStorageMethods = [
 
 @Injectable({ providedIn: 'root' })
 export class RuntimeCapabilitiesService {
+    private readonly epg = new EpgRuntimeCapabilities(inject(EPG_RUNTIME_BACKEND));
+
+    get supportsHostedServer(): boolean {
+        return (
+            this.hasElectronMethod('hostedServerControl') &&
+            this.hasElectronMethod('hostedServerAccessCode')
+        );
+    }
+
+    get supportsHistoryStorage(): boolean {
+        return this.isPwa || this.hasElectronMethod('historyLocalRequest');
+    }
     get supportsFavoritesStorage(): boolean {
         return this.isPwa || this.hasElectronMethod('favoritesLocalRequest');
     }
@@ -34,7 +53,7 @@ export class RuntimeCapabilitiesService {
     }
 
     get isElectron(): boolean {
-        return !!this.electronBridge;
+        return isElectronRuntime();
     }
 
     get isPwa(): boolean {
@@ -100,6 +119,11 @@ export class RuntimeCapabilitiesService {
      * escapable on Windows/Linux, where the title bar is hidden — so the
      * setting is offered only when both halves exist.
      */
+    /** The remote's Back key reaches the couch mode through this gesture. */
+    get supportsCouchMode(): boolean {
+        return this.hasElectronMethod('onWindowBackRequested');
+    }
+
     get supportsStartupWindowMode(): boolean {
         return (
             this.hasElectronMethod('updateSettings') &&
@@ -115,72 +139,55 @@ export class RuntimeCapabilitiesService {
     }
 
     get supportsEpg(): boolean {
-        return (
-            this.supportsEpgImport &&
-            this.supportsEpgProgramLookup &&
-            this.supportsEpgSourceFreshness &&
-            this.supportsEpgDataManagement &&
-            this.supportsEpgGuide &&
-            this.supportsEpgProgramSearch
-        );
+        return this.epg.supportsEpg;
     }
 
     get supportsEpgImport(): boolean {
-        return this.hasElectronMethod('fetchEpg');
+        return this.epg.supportsEpgImport;
     }
 
-    /** Native file picker for local XMLTV sources (Settings → EPG, playlist dialog). */
     get supportsEpgFilePicker(): boolean {
-        return this.hasElectronMethod('openEpgFileDialog');
+        return this.epg.supportsEpgFilePicker;
     }
 
     get supportsEpgProgress(): boolean {
-        return this.hasElectronMethod('onEpgProgress');
+        return this.epg.supportsEpgProgress;
+    }
+
+    get supportsEpgCancel(): boolean {
+        return this.epg.supportsEpgCancel;
     }
 
     get supportsEpgProgramLookup(): boolean {
-        return this.hasElectronMethod('getChannelPrograms');
+        return this.epg.supportsEpgProgramLookup;
     }
 
     get supportsEpgCurrentProgramBatch(): boolean {
-        return this.hasElectronMethod('getCurrentProgramsBatch');
+        return this.epg.supportsEpgCurrentProgramBatch;
     }
 
     get supportsEpgChannelMetadata(): boolean {
-        return this.hasElectronMethod('getEpgChannelMetadata');
+        return this.epg.supportsEpgChannelMetadata;
     }
 
     get supportsEpgSourceFreshness(): boolean {
-        return this.hasElectronMethod('checkEpgFreshness');
+        return this.epg.supportsEpgSourceFreshness;
     }
 
     get supportsEpgDataManagement(): boolean {
-        return (
-            this.hasElectronMethod('forceFetchEpg') &&
-            this.hasElectronMethod('clearEpgData') &&
-            this.hasElectronMethod('clearEpgDataForSource')
-        );
+        return this.epg.supportsEpgDataManagement;
     }
 
-    /** Both guide reads exist: programmes for a channel batch and coverage. */
     get supportsEpgGuide(): boolean {
-        return (
-            this.hasElectronMethod('getEpgProgramsForChannels') &&
-            this.hasElectronMethod('getEpgProgramCoverage')
-        );
+        return this.epg.supportsEpgGuide;
     }
 
     get supportsEpgProgramSearch(): boolean {
-        return this.hasElectronMethod('searchEpgPrograms');
+        return this.epg.supportsEpgProgramSearch;
     }
 
     get supportsEpgMapping(): boolean {
-        return (
-            this.hasElectronMethod('getEpgMapping') &&
-            this.hasElectronMethod('setEpgMapping') &&
-            this.hasElectronMethod('deleteEpgMapping') &&
-            this.hasElectronMethod('searchEpgChannels')
-        );
+        return this.epg.supportsEpgMapping;
     }
 
     /**
@@ -205,6 +212,31 @@ export class RuntimeCapabilitiesService {
      */
     get supportsProviderCatchUp(): boolean {
         return this.isElectron;
+    }
+
+    get supportsM3uFavoriteMutations(): boolean {
+        return (
+            this.supportsSqlite &&
+            this.electronBridge?.['compactM3uFavoritesEnabled'] === true &&
+            this.hasElectronMethod('dbMutateM3uFavorites')
+        );
+    }
+
+    get supportsM3uDocumentMeta(): boolean {
+        return (
+            this.supportsSqlite &&
+            this.electronBridge?.['compactM3uMetadataEnabled'] === true &&
+            this.hasElectronMethod('dbGetM3uDocumentMeta') &&
+            this.hasElectronMethod('dbSaveM3uDocumentMeta')
+        );
+    }
+
+    get supportsM3uHistoryMutations(): boolean {
+        return (
+            this.supportsSqlite &&
+            this.electronBridge?.['compactM3uHistoryEnabled'] === true &&
+            this.hasElectronMethod('dbTouchM3uHistory')
+        );
     }
 
     get supportsSqlite(): boolean {
@@ -267,6 +299,14 @@ export class RuntimeCapabilitiesService {
         ].every((methodName) => this.hasElectronMethod(methodName));
     }
 
+    get supportsXtreamStartupRefresh(): boolean {
+        // Legacy bridges expose these methods but discard startup-only args.
+        return (
+            this.electronBridge?.xtreamStartupRefreshVersion === 1 &&
+            this.supportsXtreamSqliteDataSource
+        );
+    }
+
     get supportsPlaybackPositionStorage(): boolean {
         return playbackPositionStorageMethods.every((methodName) =>
             this.hasElectronMethod(methodName)
@@ -295,6 +335,21 @@ export class RuntimeCapabilitiesService {
             'downloadsClearCompleted',
             'onDownloadsUpdate',
         ].every((methodName) => this.hasElectronMethod(methodName));
+    }
+
+    /** Settings → Storage: the desktop measures and cleans its own files. */
+    get supportsStorageUsage(): boolean {
+        return [
+            'storageGetUsage',
+            'storageCompactDatabase',
+            'storageClearImageCache',
+            'storageRevealDataDirectory',
+        ].every((methodName) => this.hasElectronMethod(methodName));
+    }
+
+    /** Settings → Storage may delete finished download files. */
+    get supportsDeletingDownloadFiles(): boolean {
+        return this.hasElectronMethod('downloadsDeleteWithFile');
     }
 
     // Deliberately separate from supportsDownloads: that allowlist is

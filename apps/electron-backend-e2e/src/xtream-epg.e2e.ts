@@ -22,6 +22,7 @@ import {
 import {
     fetchStalkerCategoryFixture,
     fetchXtreamEpgFixture,
+    fetchXtreamLiveFixture,
 } from './portal-mock-fixtures';
 
 const epgPortalName = 'Xtream EPG Fixture';
@@ -29,6 +30,133 @@ const epgCredentials = {
     username: 'epg',
     password: 'epg',
 };
+
+test('@epg @xtream @electron opens the multi-channel guide without remounting the player', async ({
+    dataDir,
+    request,
+}) => {
+    test.setTimeout(120000);
+    await resetMockServers(request, ['xtream']);
+    const fixture = await fetchXtreamEpgFixture(request, epgCredentials);
+    const live = await fetchXtreamLiveFixture(request, epgCredentials);
+    const [first, second] = live.items;
+    const app = await launchElectronApp(dataDir);
+    const page = app.mainWindow;
+    try {
+        await app.electronApp.evaluate(({ BrowserWindow }) =>
+            BrowserWindow.getAllWindows()[0].setSize(1600, 1000)
+        );
+        await addXtreamPortal(page, {
+            name: 'Synthetic Guide Portal',
+            ...epgCredentials,
+        });
+        await waitForXtreamWorkspaceReady(page);
+        await openWorkspaceSection(page, 'Live TV');
+        await clickCategoryByNameExact(page, fixture.categoryName);
+        const shortcut = page.getByTestId('xtream-epg-guide');
+        await expect(shortcut).toBeEnabled();
+        await channelItemByTitle(page, first.name ?? '')
+            .first()
+            .click();
+        const player = page.locator(
+            'app-live-stream-layout app-web-player-view'
+        );
+        await player.evaluate((element) =>
+            element.setAttribute('data-guide-test-player', 'original')
+        );
+        const sidebar = page.locator(
+            'app-live-stream-layout .sidebar app-portal-channels-list'
+        );
+        await sidebar.evaluate((element) =>
+            element.setAttribute('data-guide-test-sidebar', 'original')
+        );
+        const categoryPanel = page.locator(
+            'app-workspace-shell-context-sidebar'
+        );
+        await categoryPanel
+            .getByRole('button', { name: 'Search', exact: true })
+            .click();
+        const categorySearch = categoryPanel.getByRole('searchbox', {
+            name: 'Search categories',
+        });
+        await categorySearch.fill(fixture.categoryName);
+        await categorySearch.blur();
+        await expect(page.locator('body')).toBeFocused();
+        await page.keyboard.press('g');
+
+        const guide = page.locator('app-epg-guide');
+        await expect(categoryPanel).toHaveAttribute('inert', '');
+        await expect(categoryPanel).toBeHidden();
+        const firstRow = guide.getByRole('button', {
+            name: first.name,
+            exact: true,
+        });
+        const secondRow = guide.getByRole('button', {
+            name: second.name,
+            exact: true,
+        });
+        const currentTitle = fixture.shortEpg[0].title;
+        await expect(firstRow).toBeVisible();
+        await expect(secondRow).toBeVisible();
+        await expect(
+            // The card's name is its visible text: the time, then the title.
+            guide.locator('.epg-guide-row__card', { hasText: currentTitle })
+        ).toBeVisible();
+        await expect(player).toHaveAttribute(
+            'data-guide-test-player',
+            'original'
+        );
+        await expect(shortcut).toHaveAttribute('aria-pressed', 'true');
+
+        const onlyWithEpg = guide.locator('.guide-toolbar__toggle');
+        await onlyWithEpg.click();
+        await expect(secondRow).toHaveCount(0);
+        await onlyWithEpg.click();
+        await expect(secondRow).toBeVisible();
+
+        await guide.getByPlaceholder('Search programmes').fill(currentTitle);
+        await expect(
+            guide.getByRole('option').filter({ hasText: currentTitle })
+        ).toBeVisible();
+        await guide.getByPlaceholder('Search programmes').clear();
+        await guide.getByRole('button', { name: /Channels shown:/i }).click();
+        await page
+            .getByRole('menuitemradio', { name: 'All channels', exact: true })
+            .click();
+        const anotherGroup = guide.getByRole('button', {
+            name: 'Overflow Live 1',
+            exact: true,
+        });
+        await anotherGroup.click();
+        await expect(page.locator('app-epg-guide-now-playing')).toContainText(
+            'Overflow Live 1'
+        );
+        await expect(player).toHaveAttribute(
+            'data-guide-test-player',
+            'original'
+        );
+        await anotherGroup.press('Escape');
+        await expect(guide).toHaveCount(0);
+        await expect(player).toHaveAttribute(
+            'data-guide-test-player',
+            'original'
+        );
+        await expect(shortcut).toBeFocused();
+        await expect(categorySearch).toBeVisible();
+        await expect(categorySearch).toHaveValue(fixture.categoryName);
+        await expect(sidebar).toHaveAttribute(
+            'data-guide-test-sidebar',
+            'original'
+        );
+        await expect(
+            channelItemByTitle(page, first.name ?? '').first()
+        ).toBeVisible();
+        await openWorkspaceSection(page, 'Movies');
+        await expect(shortcut).toHaveCount(0);
+    } finally {
+        await closeElectronApp(app);
+    }
+});
 
 test('@epg @xtream @electron removes uploaded guide data and restores provider EPG without restarting', async ({
     dataDir,
@@ -490,7 +618,12 @@ test('@radio @stalker @electron keeps radio rows compact at narrow widths', asyn
 
         await expect(radioRow.locator('.channel-name')).toBeVisible();
         await expect(radioRow.locator('.channel-logo-shell')).toBeHidden();
-        await expect(radioRow.locator('.favorite-button')).toBeHidden();
+        // The actions wait for the pointer, so the name keeps the row.
+        await app.mainWindow.mouse.move(0, 0);
+        await expect(radioRow.locator('.action-buttons')).toHaveCSS(
+            'opacity',
+            '0'
+        );
         await expectCompactRadioRowHeightAndStride(radioRow, secondTitle);
     } finally {
         await closeElectronApp(app);
@@ -811,9 +944,15 @@ async function expectNarrowRowContentFits(
 
     expectBoxContainedWithin(detailsBox, rowBox);
     expectBoxContainedWithin(actionsBox, rowBox);
-    expect(boxRight(detailsBox)).toBeLessThanOrEqual(
-        actionsBox.x + contentGeometryTolerance
-    );
+    // The actions lie over the end of the name line; the programme and its
+    // times keep the full width below them.
+    const timeline = row.locator('.epg-timeline');
+    if ((await timeline.count()) > 0) {
+        const timelineBox = await timeline.first().boundingBox();
+        expect(boxBottom(actionsBox)).toBeLessThanOrEqual(
+            (timelineBox?.y ?? 0) + contentGeometryTolerance
+        );
+    }
     await expectVisibleElementsContainedWithin(
         row.locator(
             '.channel-details > .channel-name:visible, .channel-details > .epg-title:visible, .channel-details > .epg-placeholder:visible, .channel-details > .epg-timeline:visible'
@@ -946,7 +1085,10 @@ function isContiguousRun(run: string[], all: string[]): boolean {
 async function getProgressWidthPercent(
     row: ReturnType<typeof channelItemByTitle>
 ) {
+    // The fill scales with transform; the width bar is the kill switch's.
     const style = await row.locator('.epg-progress-fill').getAttribute('style');
+    const scale = style?.match(/scaleX\(([\d.]+)\)/)?.[1];
+    if (scale !== undefined) return Number.parseFloat(scale) * 100;
     const width = style?.match(/width:\s*([\d.]+)%/)?.[1] ?? '0';
     return Number.parseFloat(width);
 }

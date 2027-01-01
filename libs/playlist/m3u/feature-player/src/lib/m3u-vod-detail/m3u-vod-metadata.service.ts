@@ -1,16 +1,18 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { TmdbEnrichmentService, TmdbMovieDetails } from '@iptvnator/services';
+import {
+    TmdbEnrichmentService,
+    TmdbMovieDetails,
+} from '@iptvnator/shared/tmdb-runtime';
 import { Channel, releaseTagYear } from '@iptvnator/shared/interfaces';
 
-export type M3uVodMetadataStatus = 'idle' | 'loading' | 'matched' | 'none';
+type M3uVodMetadataStatus = 'idle' | 'loading' | 'matched' | 'none';
 
 export interface M3uVodMetadataState {
     /**
      * The lookup this state belongs to — the staleness anchor. Both the id
      * AND the title, because the title is what is actually looked up: an id
      * alone would assume it determines the name, and nothing guarantees
-     * that (`createChannel` falls back to the URL for a missing id, so two
-     * entries pointing at one stream would share it).
+     * that. Two entries for one stream can share its URL as their id.
      */
     lookupKey: string | null;
     status: M3uVodMetadataStatus;

@@ -4,6 +4,7 @@ import {
     getRegisteredProviderUrl,
     interceptProviderTargetRegistration,
 } from './provider-target-route';
+import { openAddSourceForm } from './add-source-form';
 
 const providerUrl = 'https://panel.example:8443/base';
 const playlistUrl = `${providerUrl}/get.php?username=demo&password=p%26ss&type=m3u_plus&output=ts`;
@@ -34,10 +35,9 @@ for (const available of [true, false]) {
             });
         });
         await page.goto('/');
-        await page
-            .getByRole('button', { name: 'Add playlist', exact: true })
-            .click();
+        await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.getByRole('dialog');
+        await openAddSourceForm(dialog, 'url');
         const urlInput = dialog.locator('[formcontrolname="playlistUrl"]');
         await urlInput.fill(sourceUrl);
         await dialog
@@ -53,7 +53,7 @@ for (const available of [true, false]) {
             dialog.getByText('Xtream may be available', { exact: true })
         ).toBeVisible();
         await expect(
-            dialog.getByRole('button', { name: 'Add playlist', exact: true })
+            dialog.getByRole('button', { name: 'Add source', exact: true })
         ).toBeEnabled();
         expect(requested).toEqual([]);
 
@@ -84,7 +84,7 @@ for (const available of [true, false]) {
             .click();
         await expect(dialog.getByRole('status')).toContainText(
             available
-                ? 'Connected. The portal is active.'
+                ? 'Connected. The account is active.'
                 : 'Could not establish a secure connection'
         );
         expect(requested).toEqual([providerUrl]);
@@ -101,17 +101,15 @@ for (const available of [true, false]) {
             dialog.locator('app-url-upload [formcontrolname="userAgent"]')
         ).toHaveValue('VLC/3.0.21');
         await expect(
-            dialog.getByRole('button', { name: 'Add playlist', exact: true })
+            dialog.getByRole('button', { name: 'Add source', exact: true })
         ).toBeEnabled();
 
-        await dialog
-            .getByRole('button', { name: 'Clear', exact: true })
-            .click();
+        await urlInput.fill('');
         await expect(
             dialog.getByRole('button', { name: 'Set up Xtream', exact: true })
         ).toHaveCount(0);
         await expect(
-            dialog.getByRole('button', { name: 'Add playlist', exact: true })
+            dialog.getByRole('button', { name: 'Add source', exact: true })
         ).toBeDisabled();
     });
 }
@@ -120,10 +118,9 @@ test('@web @m3u plain and tokenized playlist URLs stay on the M3U path', async (
     page,
 }) => {
     await page.goto('/');
-    await page
-        .getByRole('button', { name: 'Add playlist', exact: true })
-        .click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
+    await openAddSourceForm(dialog, 'url');
     for (const url of [
         'https://lists.example/main.m3u',
         `${playlistUrl}&token=provider-specific`,
@@ -133,7 +130,7 @@ test('@web @m3u plain and tokenized playlist URLs stay on the M3U path', async (
             dialog.getByRole('button', { name: 'Set up Xtream', exact: true })
         ).toHaveCount(0);
         await expect(
-            dialog.getByRole('button', { name: 'Add playlist', exact: true })
+            dialog.getByRole('button', { name: 'Add source', exact: true })
         ).toBeEnabled();
     }
 });
@@ -142,25 +139,28 @@ test('@web @m3u @xtream optional settings and server details are disclosed only 
     page,
 }) => {
     await page.goto('/');
-    await page
-        .getByRole('button', { name: 'Add playlist', exact: true })
-        .click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.locator('.app-dialog__subtitle')).toHaveCount(0);
+    // Every dialog carries a subtitle; waiting for it also makes sure the
+    // dialog is open before the "not visible" checks below can pass.
+    await expect(dialog.locator('.app-dialog__subtitle')).toBeVisible();
+    await openAddSourceForm(dialog, 'url');
     const userAgent = dialog.locator(
         'app-url-upload [formcontrolname="userAgent"]'
     );
     await expect(userAgent).not.toBeVisible();
-    await expect(dialog.locator('.url-server-info > summary')).toBeVisible();
+    // The backend note is in view; its warning is with the other settings.
+    await expect(
+        dialog.locator('.url-server-note:not(.cors-note)')
+    ).toBeVisible();
     await expect(dialog.locator('.cors-note')).not.toBeVisible();
-    await dialog.locator('.url-server-info > summary').press('Enter');
+    await dialog
+        .locator('[data-test-id="url-advanced-settings"] > summary')
+        .press('Enter');
     await expect(dialog.locator('.cors-note')).toBeVisible();
     await expect(dialog.locator('.cors-note')).toContainText(
         'Only use a backend you trust'
     );
-    await dialog
-        .locator('[data-test-id="url-advanced-settings"] > summary')
-        .press('Space');
     await expect(userAgent).toBeVisible();
     await dialog
         .locator('[data-test-id="url-advanced-settings"] > summary')

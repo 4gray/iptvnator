@@ -1,7 +1,7 @@
 # SQLite DB Worker
 
-This document records the current non-EPG SQLite worker implementation in the
-Electron app.
+This document covers Electron's writable database worker and the read-only
+EPG workers that reuse its bundle.
 
 Related:
 
@@ -10,9 +10,9 @@ Related:
 
 ## Summary
 
-- Heavy non-EPG SQLite work no longer runs on Electron's main thread. The
-  explicitly lightweight download and EPG-specific SQLite handlers remain in
-  main.
+- Main retains lightweight download handlers and EPG coordination. Programme
+  search and current-programme batches run on separate read-only workers.
+  The XMLTV parser/import worker has its own bundle.
 - A dedicated long-lived database worker now handles the slow Xtream and
   playlist database operations that were freezing the UI.
 - Renderer APIs stay stable. The main change is that progress and long-running
@@ -48,6 +48,7 @@ These files own worker lifecycle and IPC bridging:
 4. `apps/electron-backend/src/app/events/database/playlist.events.ts`
 5. `apps/electron-backend/src/app/events/database/xtream.events.ts`
 6. `apps/electron-backend/src/main.ts`
+7. `apps/electron-backend/src/app/startup/database-worker-prewarm.ts`
 
 ### Worker runtime
 
@@ -59,7 +60,9 @@ entire packaged worker from starting, even when no server is connected.
 standalone import with SQLite available only under `app.asar.unpacked`.
 
 `DB_GET_STANDALONE_SOURCES` reads the retained standalone database read-only
-for explicit server import. The worker opens that separate file without
+for explicit server import. Connectivity also passes `countOnly: true` to
+count playlist rows without loading documents or sending credentials to the
+renderer. The worker opens that separate file without
 changing/migrating it, maps historical column names through the shared playlist
 codec, and closes it after the read. The active server-profile connection is
 unaffected. Source projection writes/deletes use the existing worker playlist
@@ -83,12 +86,13 @@ Keep SQL-heavy logic here so the worker entry remains a thin dispatcher:
 5. `apps/electron-backend/src/app/database/operations/favorites.operations.ts`
 6. `apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts`
 7. `apps/electron-backend/src/app/database/operations/playback-position.operations.ts`
-8. `apps/electron-backend/src/app/database/operations/content-backdrop.operations.ts`
+8. `apps/electron-backend/src/app/database/operations/content-metadata.operations.ts`
 9. `apps/electron-backend/src/app/database/operations/title-match.operations.ts`
 10. `apps/electron-backend/src/app/database/operations/tmdb.operations.ts`
 11. `apps/electron-backend/src/app/database/operations/epg-mapping.operations.ts`
 12. `apps/electron-backend/src/app/database/operations/title-sources.operations.ts`
 13. `apps/electron-backend/src/app/database/operations/vod-source-pin.operations.ts`
+14. `apps/electron-backend/src/app/database/operations/storage-usage.operations.ts`
 
 Focused helpers in the same directory keep the operation modules and dispatcher
 small:
@@ -113,8 +117,10 @@ Worker operations use the shared table contract in
    `apps/electron-backend/src/app/events/database/`.
 3. `ipcMain.handle(...)` builds a payload and delegates to
    `DatabaseWorkerClient`.
-4. `DatabaseWorkerClient` lazily starts one long-lived `worker_threads` worker
-   and correlates requests with a generated `requestId`.
+4. `DatabaseWorkerClient` owns one long-lived `worker_threads` worker and
+   correlates requests with a generated `requestId`. The worker is started
+   ahead of the first request (see [Startup prewarm](#startup-prewarm)); a
+   request that finds none starts one.
 5. The protocol reaches the worker dispatcher, which obtains the worker
    connection and delegates SQL work to an operation module using the shared
    schema.
@@ -134,12 +140,124 @@ Worker operations use the shared table contract in
    events and cooperative cancellation use that stable identity across the
    renderer, preload, main process, and worker.
 
-### Why one long-lived worker
+### Startup prewarm
+
+`bootstrapDeferredEvents()` ends with `prewarmDatabaseWorker()`
+(`app/startup/database-worker-prewarm.ts`), which calls
+`DatabaseWorkerClient.prewarm()` on the writable worker. The thread then
+starts and evaluates its bundle while the renderer loads, instead of inside
+the renderer's first read. Rules that keep this a pure timing change:
+
+- The worker opens SQLite on its first request only
+  (`getWorkerDatabase()`), and every request still waits for the main-process
+  schema in `handleWorkerRequest()`. A prewarmed worker therefore holds no
+  file handle while `initDatabase()` or a startup recovery runs.
+- A worker takes the parental lock state of the moment it is created, so the
+  call stays after `bootstrapParentalLockEvents()`, which sets the state a
+  renderer that has not announced itself must get.
+- `prewarm()` never throws and reports nothing: a start that fails is
+  attempted again by the first request, which carries the error as before.
+- Only the writable worker is prewarmed. The EPG search and "now playing"
+  workers need the open database's file path and still start with their first
+  request.
+
+`IPTVNATOR_DISABLE_DB_WORKER_PREWARM=1` starts the worker with the first
+request again (kill switch, remove in 0.29). Numbers:
+[startup work before the first card](performance-journeys.md#startup-work-before-the-first-card).
+
+### Why one long-lived writer
 
 - It avoids worker startup cost on every search/delete/import.
 - It centralizes failure handling and restart behavior.
 - It mirrors the existing EPG worker approach without multiplying writable
   SQLite owners.
+
+EPG programme search reuses the worker bundle with a separate read-only
+connection. Long scans leave the writable worker available for its own requests.
+The search worker opens the file from the initialized main SQLite connection.
+It keeps that profile during disconnect, even after the profile selector is
+cleared for relaunch.
+
+When the final search result lacks an end time, the lookup for a timed copy
+keeps the lowest matching row ID. `ORDER BY +p.id` preserves integer order
+while allowing the planner to seek by source and channel. Plain rowid order
+can make SQLite scan all listings for a source to satisfy `LIMIT 1`.
+
+"Now playing" for a channel list (`GET_CURRENT_PROGRAMS_BATCH`) runs on a
+second read-only worker of the same kind, `epgReadWorkerClient`, as the
+operation `DB_GET_CURRENT_EPG_PROGRAMS`. It is separate from the search worker
+so a short lookup never queues behind a search scanning the guide. Main still
+resolves manual channel mappings first, then sends the resolved ids; the
+operation has no renderer channel of its own. On the main-process connection
+this read blocked the window for its whole duration (10,000 channels over 1.5
+million programmes: 349 ms; through the worker the main thread stalls 4 ms).
+If the worker cannot answer or its query fails, the handler reads on the main
+connection (the worker runs the service with `onFailure: throw`), and
+`IPTVNATOR_DISABLE_EPG_READ_WORKER=1` forces that path (kill switch, remove
+after 0.27).
+
+For unscoped current programmes the dedicated reader uses
+`idx_epg_programs_time_range` when available. It can check `stop` in the
+index before looking up the full row. Without planner statistics a newly
+migrated guide can otherwise use the deduplication index and visit every
+historical row in the start range. The reader checks the schema once per
+connection. The indexed query first excludes out-of-window canonical UTC
+strings. It still checks normalized instants, including offset and legacy
+timestamps. It ranks active rows by start and title within each channel,
+keeping the latest valid end and its metadata for duplicate slots before
+applying the channel limit. Source-scoped reads and legacy catalogues keep
+planner selection.
+`IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` also restores planner selection here.
+
+EPG source settings read the oldest retained programme through
+`DB_GET_OLDEST_EPG_PROGRAM_STARTS` on the search worker instead: unlike the
+short "now playing" lookup, that scan can walk a large source, so it must not
+queue ahead of guide lookups or run on the main thread. The detail badge is
+advisory, so a failed worker read returns no date rather than falling back to a
+main-thread scan.
+
+Explore's "On air" (`DB_FIND_EPG_AIRINGS`) runs there for the same reason: it
+scans up to 300,000 programmes of the next days and indexes their titles.
+The Sports lab (`DB_FIND_SPORTS_GUIDE`) runs there too: it reads the
+programmes of up to three days plus a week of context and the saved live
+channel lists, inside one read transaction, and returns no source address.
+
+`EpgQueryService` therefore takes its connection as a constructor argument and
+must not import `database/connection`: the worker bundle would load the
+main-process connection module. `epg-query.main.ts` owns the main instance.
+Both workers accept only the operations in `EPG_READ_WORKER_OPERATIONS`, and
+the writable worker rejects them. Any SQL function a moved query needs
+(`epg_fold_channel_key`, `xmltv_legacy_epoch`) must be registered on the worker
+connection too; `database-worker-packaged.spec.ts` runs the lookup in a real
+worker with a non-ASCII key.
+
+### Shutdown on quit
+
+Quit and the source-server relaunch close the writable worker with
+`DatabaseWorkerClient.drainAndShutdown()`, never with a bare terminate.
+It waits up to `DB_WORKER_DRAIN_TIMEOUT_MS` (2 s) for every request the client
+already accepted, including one still waiting for worker readiness and a write
+sent while the drain runs (the renderer's `pagehide` flush of a held resume
+position). Then it posts `close`, so the worker closes SQLite and checkpoints
+the WAL, and terminates it after `DB_WORKER_CLOSE_TIMEOUT_MS` (1 s) at the
+latest. Requests after that are rejected instead of starting a new worker.
+`shutdown()` still stops the worker at once. Quit discards pending read-only EPG
+searches and current-programme lookups without waiting for their workers, so
+those reads cannot delay the writable worker's drain.
+
+`app/startup/quit-teardown.ts` holds the first `will-quit` while
+`shutdownDeferredServices()` drains. The windows are already closed, so the
+close guard and the `quitAndInstall()` path see nothing new.
+`QUIT_TEARDOWN_TIMEOUT_MS` (4 s) caps the database wait. An active Cloudflare
+setup session releases its temporary credentials in parallel with a separate
+30 s deadline. Quit resumes as soon as both tasks settle or reach their
+respective deadlines. The teardown stays on
+`will-quit` because the close guard can still cancel a quit at `before-quit`.
+A request that misses the budget is cut off between transactions, never
+inside one: a single-transaction write is lost whole, while a batched write
+(for example `writeXtreamContentValues()`, which commits per batch) keeps the
+batches it committed. `quit-write-durability.e2e.ts` relaunches on the same
+profile to check both writes.
 
 ### Packaged worker bootstrap
 
@@ -211,10 +329,14 @@ Initial M3U import profiling requires exact operation-specific phase pairs:
 
 - `DB_UPSERT_APP_PLAYLIST`: `serialize.playlist`, then `sqlite.write`. The
   first covers playlist JSON serialization; the second covers the SQLite
-  upsert and its autocommit.
+  upsert and its autocommit. A save that arrives as text (below) reports the
+  same pair; the worker's parse of the text comes before both and belongs to
+  neither.
 - `DB_GET_APP_PLAYLIST`: `sqlite.read`, then `deserialize.playlist`. The first
   covers the awaited single-row SQLite select; the second covers
   `parseAppPlaylist`, including JSON parsing and persisted-field hydration.
+  The two-part read (below) reports the same pair: its select also cuts the
+  channels out of the document, and its `parseAppPlaylist` sees the rest.
 
 Missing, partial, reordered, or cross-operation phase sequences fail closed.
 Markers carry item counts only and do not scan or copy the payload to compute
@@ -240,7 +362,8 @@ operations:
 - `DB_SEARCH_CONTENT`: `sqlite.search.query`, then `normalize.search-rank`
 - `DB_DELETE_XTREAM_CONTENT`:
   `sqlite.xtream-delete.collect-user-data`, then
-  `sqlite.xtream-delete.write-transactions`
+  `sqlite.xtream-delete.write-transactions` (with `retainRows` the pair is
+  still emitted, with zero items: the rows stay for the saves to merge into)
 - `DB_DELETE_PLAYLIST`: `sqlite.playlist-delete.collect-ids`, then
   `sqlite.playlist-delete.write-transactions`
 
@@ -278,17 +401,32 @@ same with and without profiling. `DB_GLOBAL_SEARCH` is deliberately not
 instrumented: it interleaves queries and ranking across sources, so these
 single-query phases would be misleading.
 
+### Shared history sidecar
+
+`DB_HISTORY_LOCAL` is a fixed read/compare-and-swap request, verified against the
+selected instance in main and validated again in the worker. Its additive history
+sidecar stores the projection, local-only choices and pending operations together.
+It does not write the legacy recently-viewed table or its recovery journal.
+Expected serialized bytes are captured before invoking renderer mutation logic.
+
 ### Cache history recovery
 
 The internal `xtream-history-recovery:` keys in `app_state` register Xtream cache
 recovery through `DB_SET_APP_STATE`. Registration atomically captures live history
 and newly available archived entries. Native history mutations update that journal
 in their own transactions, including removal tombstones and explicit clears.
+`DB_ADD_RECENT_ITEM` accepts an optional confirmation timestamp so a delayed
+write preserves playback order. An older confirmation cannot replace a newer
+timestamp for the same row. Global and per-playlist indexes order ISO and
+legacy SQLite timestamps chronologically without rewriting existing rows.
 `DB_RESTORE_XTREAM_USER_DATA` replays the current journal in one transaction so a
 watch or removal cannot be overwritten between replay chunks. This transaction
-contains saved history only; catalog writes keep the row budgets below. The
-renderer acknowledges the journal after deferred state completes, and source
-deletion removes its journal. Explicit backup import resets it before replay.
+contains saved history only; catalog writes keep the row budgets below. For live
+entries the journal remembers the provider category so replay can prefer the
+original copy of a channel listed in multiple categories. If that copy is gone,
+a single match can take its place. The renderer acknowledges the journal after
+deferred state completes, and source deletion removes its journal. Explicit
+backup import resets it before replay.
 
 ### Catalog write batching
 
@@ -327,6 +465,13 @@ the main-process and EPG-worker connections give up after their 5 s
 - Category imports use at most 1,000 rows per `INSERT` to stay below SQLite's
   bound-parameter limit. All statements remain in one transaction, preserving
   provider order and rolling back earlier batches if a later batch fails.
+  Startup live refresh checks the source connection, opt-in, catalog selection
+  and previous refresh date in the transaction that resets its import marker.
+  If any condition changed, invalidation returns before collecting or deleting
+  rows. Startup refresh reuses the prior row ID of each retained provider
+  category from that source. New categories use the SQLite sequence. Startup
+  refresh persists the current provider position so sorting by server order
+  continues to match the response. Older rows use the insertion order.
 - A cold content save persists its type's `importing` marker before committing
   any content rows. Failure to persist the marker prevents all content writes;
   only the import owner records completion after the save succeeds.
@@ -428,7 +573,8 @@ Current shipped operation names:
 All five are tracked. Save content, delete Xtream content, restore Xtream user
 data, and delete playlist are cancellable. Delete all playlists deliberately
 uses `cancellable: false`: its renderer-visible progress is tracked, but a
-cancel request does not interrupt it.
+cancel request does not interrupt it. Like a single source delete, it leaves
+the `downloads` table and its archive-finalization proofs alone.
 
 The event is forwarded to the renderer as `DB_OPERATION_EVENT`.
 
@@ -466,6 +612,23 @@ lifecycle, only the terminal
 `completed`, `error`, or `cancelled` event settles UI state. The UI may set a
 separate cancel-requested flag immediately so the cancel action cannot be
 clicked twice while it waits for the authoritative terminal event.
+
+A cancelled source delete (`delete-playlist`) keeps the source, so the order
+of its commits is chosen for what a cancel leaves behind
+(`playlist-delete.operations.ts`). Before the first catalog commit it records
+favorite identity evidence and sets `xtream-import-status:*` to `importing`
+for every type that has categories, keyed or not (a catalog imported before
+the keys existed reads as `idle`, a usable cache). That is the marker an
+interrupted import leaves, so the next startup's bootstrap clears and
+re-imports a partly deleted catalog instead of showing it as complete; until
+then the running renderer keeps the catalog it already loaded. Content then goes in row-budgeted
+category groups, then the categories. Favorites, playback positions, the
+remaining history and the playlist row are deleted together in one final
+transaction after the last checkpoint. Favorites survive their content with
+`content_id` NULL and are linked again when the re-import completes;
+positions are keyed by provider IDs. Recently viewed rows cascade with their
+content, so a cancelled source loses its watch history, as an interrupted
+import does; keeping it would need the refresh flow's pending-restore record.
 
 With the exact `IPTVNATOR_PERF_WORKER_PROFILING=1` opt-in, receipt of a cancel
 for a correlated active request also emits a
@@ -532,6 +695,18 @@ acknowledgement/import settlement, with renderer tracing both on and off.
 subscribes to `onDbOperationEvent`, filters by that `operationId`, and only
 falls back to the legacy progress API if the newer event channel is missing.
 
+It sends catalog items reduced to `XTREAM_CONTENT_STREAM_FIELDS`
+(`libs/shared/interfaces/src/lib/xtream-content-stream-fields.ts`), the fields
+`toXtreamContentValue` stores. Provider items carry much more (plot, cast,
+trailer), and every item is cloned twice on the way: renderer to main, main to
+worker. For 200,000 synthetic movies the two clones drop from about 544 ms to
+245 ms including the projection, and the payload from 166 MB to 43 MB; live
+items have few extra fields and gain little. An import that reads a new item
+field must add it to that list: `content-stream-projection.spec.ts` imports
+whole and projected items and fails when the stored rows differ. Rollback:
+`localStorage['xtream-import:project-content-fields'] = 'off'` (remove within
+two releases).
+
 `DatabaseService` also owns:
 
 1. `createOperationId(...)`
@@ -556,8 +731,9 @@ EPG-specific is not migrated incidentally:
 3. `apps/electron-backend/src/app/events/epg-fetch.service.ts`,
    `apps/electron-backend/src/app/events/epg-mapping.service.ts`, and
    `apps/electron-backend/src/app/events/epg-query.service.ts` keep EPG
-   freshness, mapping, and lookup behavior in their focused main-process
-   owners, while EPG parsing/import remains in its dedicated worker.
+   freshness orchestration, mapping and guide connection selection in Electron.
+   The shared store owns the SQL. EPG parsing and import stay in the dedicated
+   worker.
 
 Do not move these paths as part of unrelated database work. Reassess the
 boundary if a handler becomes heavy enough to block the main process.
@@ -569,16 +745,126 @@ boundary if a handler becomes heavy enough to block the main process.
 3. `DB_SAVE_CATEGORIES`
 4. `DB_GET_ALL_CATEGORIES`
 5. `DB_UPDATE_CATEGORY_VISIBILITY`
+6. `DB_RECOVER_XTREAM_CATEGORY_IDS`
+7. `DB_READ_STANDALONE_CATEGORY_SELECTION`
+
+The last two requests require the connected instance and its active database
+profile in main. ID recovery only updates evidence outside a catalogue
+merge. A null raw ID can be recovered with a unique provider ID and exact
+name. An empty string records conflicting evidence until a complete reimport.
+A changed witness invalidates retained content IDs. Recovery never prunes the
+catalogue. The standalone reader uses a fixed read-only database path in the
+worker. It verifies both accounts and returns only category IDs, names and
+visibility for [desktop import](category-selection.md#importing-desktop-xtream-choices).
 
 ### Content
 
 1. `DB_HAS_CONTENT`
 2. `DB_GET_CONTENT`
-3. `DB_SAVE_CONTENT`
-4. `DB_GET_CONTENT_BY_XTREAM_ID`
-5. `DB_SEARCH_CONTENT`
-6. `DB_GLOBAL_SEARCH`
-7. `DB_GET_GLOBAL_RECENTLY_ADDED`
+3. `DB_GET_CONTENT_HEAD`
+4. `DB_SAVE_CONTENT`
+5. `DB_GET_CONTENT_BY_XTREAM_ID`
+6. `DB_SEARCH_CONTENT`
+7. `DB_GLOBAL_SEARCH`
+8. `DB_GET_GLOBAL_RECENTLY_ADDED`
+
+`DB_GET_CONTENT` (`content-list.ts`) returns one source's saved rows of a
+content type: live in row order, movies and series newest first, equal
+`added` values newest row first. `content` has no source column, so the
+query names the join order itself: `FROM categories CROSS JOIN content`
+makes the source's categories the outer loop, and the read costs the rows it
+returns. Left to the planner, the join started from
+`idx_content_type_added (type)` and walked that type's rows of every source.
+A 60,000-movie source in a library of 900,000 rows took 878 ms on a 4-core
+Linux VM and takes 229 ms now (20,000 series: 233 ms and 72 ms; 20,000 live
+channels: 57 ms either way). `content-list.sqlite.spec.ts` holds the row
+order and the join order on real SQLite. Restart Electron with
+`IPTVNATOR_DISABLE_SOURCE_FIRST_CATALOG_READ=1` for the type-first read;
+remove the switch after 0.28.
+
+`DB_GET_CONTENT` takes an optional `{ text: true }` from the renderer and
+then answers `{ rowsText, count }` (`XtreamContentTextRead`,
+`libs/shared/interfaces/src/lib/xtream-content-text-read.ts`): the same rows
+as one JSON array, built in the worker with `JSON.stringify`
+(`contentRowsAsText`), and how many there are. A list of row objects is
+copied row by row three times on its way to the page: by the structured
+clone from the worker to the main process, by the one from the main process
+to the window, and by the context bridge between the preload and the page.
+For 60,000 movies those copies took about 0.55 s of a 1.06 s read; the same
+rows as 22 MB of text cross in about 0.05 s and the page parses them in
+0.045 s.
+
+- Same bridge method, IPC channel and worker operation with one more
+  argument (`dbGetContent(id, type, { text: true })`), so traces, the preload
+  performance markers and the Xtream benchmark inventories keyed on those
+  names cover both forms, and the worker reports the same
+  `sqlite.content.read` phase with the same row count. The main process
+  forwards the flag only when it is exactly `true`.
+- Callers do not pass the argument themselves: `readXtreamContent` asks for
+  text when the bridge sets `xtreamContentTextReadEnabled`, parses it and
+  compares the row count with `count`. `DatabaseService.getXtreamContent`,
+  the only reader of the list in the app, goes through it and imports it on
+  demand (`xtream-content-read-join.ts`), so the helper loads with the first
+  list read and stays out of `launch/renderer.initialBytes`. A direct
+  `window.electron.dbGetContent(id, type)` still answers with the rows. The
+  bridge type (`XtreamContentRead`) keeps the two forms apart: a call
+  without the argument is typed as rows, a call with it as text or rows.
+- The helper keeps an answer that already is a list of rows, so a handler
+  that drops the third argument (some E2E wrap the handler that way) keeps
+  working. If the text does not parse, is not a list or has another row
+  count, the helper reads the rows as objects.
+- The rows hold numbers, strings and `null` only, so the parse gives the same
+  objects with the same keys in the same order;
+  `database-worker-content-text-read.spec.ts` holds that on real SQLite and
+  `xtream-list-text-read.e2e.ts` in the app.
+- A debug trace reports `rowsText` by its length only (`summarizeForTrace`).
+  The first rows of a list of objects are summarized field by field; the
+  head of the text would be cut at an arbitrary place.
+- The first page (`DB_GET_CONTENT_HEAD`), the write path
+  (`DB_SAVE_CONTENT`), the self-hosted server and the PWA are unchanged.
+
+`dbGetContent` called from the page to rows the page can use, both forms in
+alternating rounds of one build (cloud VM, median of ten rounds from two
+runs; the VM is four to five times slower than an Apple Silicon Mac; one
+source of a 900,000-row library):
+
+| List | Rows as objects | Rows as text | Text size |
+| --- | --- | --- | --- |
+| 60,000 movies | 1,060 ms | 598 ms | 22.6 MB |
+| 20,000 series | 300 ms | 186 ms | 7.3 MB |
+| 20,000 live channels | 274 ms | 150 ms | 5.8 MB |
+
+What is left for 60,000 movies is the read itself: about 0.46 s in the
+worker for the query and its row objects, 0.045 s to build the text, 0.05 s
+to hand it over and 0.045 s to parse it. Transport is no longer where the
+time goes; a further gain has to come from the query or from not reading
+the whole list at once.
+
+`IPTVNATOR_DISABLE_XTREAM_LIST_TEXT_READ=1` at Electron launch makes the
+preload stop offering the text read (`xtreamContentTextReadEnabled` is
+`false`) and the rows cross as objects again. Temporary kill switch,
+registered in `tools/kill-switches/kill-switches.json`; remove it with the
+flag in 0.29.0.
+
+`DB_GET_CONTENT_HEAD` (`getContentHead` in `content-list.ts`) returns the
+first rows of a saved movie or series list, at most 200, in the order the
+catalog screen shows by default: `catalog_added`, or `added` in milliseconds
+for a row from before that column, newest first, then
+`coalesce(provider_order, id)`. The optional fourth argument carries the
+verified category selection for this source and profile. The query applies
+that selection in place of local category visibility before limiting rows.
+The three-argument call retains local visibility. Both paths exclude locked
+categories and disabled content types. Live channels and imports without
+`completed` status return no rows.
+The Xtream store shows these rows while `DB_GET_CONTENT` reads the list
+([first page before the list](xtream-portal-compatibility.md#store-composition-and-catalog-windowing)).
+The query is the list query with a limit: SQLite still sorts the source's
+rows of that type, but only the page is turned into objects and crosses the
+two process boundaries. For 60,000 movies in a library of 900,000 rows the
+list query limited to 60 rows took 31 ms where the whole list takes 310 ms
+in the worker and 138 ms per boundary (4-core Linux VM).
+`content-list-head.sqlite.spec.ts` compares the page with the first page the
+renderer's own sort gives for the same rows, on real SQLite.
 
 `DB_GLOBAL_SEARCH` returns a shared global-search result union rather than an
 Xtream-only row shape:
@@ -597,6 +883,11 @@ Xtream-only row shape:
    diacritics rebuild records that marker too, so it is never rebuilt twice;
    see [VOD multi-source](vod-multi-source.md#short-titles-and-unicode)); fresh
    inserts, deletes, and title updates stay synchronized through SQLite triggers.
+   On a catalog above 50,000 titles that rebuild runs in this worker after
+   startup, in 5,000-row transactions between requests, after main posts the
+   `content-title-fts-build` control message
+   (`workers/content-title-fts-build.ts`; contract in the
+   [database README](../../libs/shared/database/README.md#title-index-rebuild)).
 2. `source_type = "m3u"` rows come from M3U playlist payloads stored in
    `playlists.payload`. The worker uses SQL `payload LIKE` against channel
    `name`/`title` JSON fields only as a coarse candidate prefilter, then parses
@@ -615,6 +906,18 @@ Xtream-only row shape:
    lazy loading without requiring a separate count query. Candidate selection
    uses a stable max-size pool for every page so score-based in-memory ranking
    cannot shift already-rendered items into later pages.
+   The Xtream pool is the 5,000 best matches by FTS rank, ordered by `rank`
+   alone (`content-search-order.ts`). FTS5 serves that order itself, so the
+   worker joins and filters only the rows the pool needs; with a second order
+   term SQLite joined and sorted every match. A three-letter fragment that
+   matches 88,000 of 900,000 titles took 324 ms through `globalSearch` on a
+   4-core Linux VM and takes 167 ms now, and a search with fewer matches than
+   the pool returns the same rows as before. Above the pool size, rows that
+   tie on rank at the cut are no longer picked by title.
+   `content-search-order.sqlite.spec.ts` holds the query plan and the result
+   order on real SQLite. Restart Electron with
+   `IPTVNATOR_DISABLE_FTS_RANKED_SEARCH_POOL=1` for the previous order;
+   remove the switch after 0.28.
 5. Candidate rows are ranked in the worker after the coarse SQL prefilter.
    Exact and prefix matches sort ahead of word-prefix and substring matches;
    short first tokens such as `tv` stay anchored to the start of the title, so
@@ -672,6 +975,15 @@ document (`PlaylistsService` reads, patches and writes the whole row); a
 column-only change goes through `DB_UPDATE_PLAYLIST`. The self-hosted web
 backend's playlist repository uses the same conflict update.
 
+`DB_UPSERT_APP_PLAYLIST` also takes the document as text from the renderer:
+`{ _id, document, channels }` in place of the playlist object. An object of
+100,000 channels is copied three times on its way from the page to the
+worker and a string is not, so this is how the window saves a playlist. The
+worker parses the text and runs the same write; a text that is not that
+playlist is answered with `{ success: false, textRejected: true }` and
+nothing is written. Contract, fallbacks and numbers are in the
+[M3U contract](m3u-playlist-module.md#m3u-document-save-as-text-electron).
+
 `DB_GET_APP_PLAYLIST_METAS` is the preferred path for summary surfaces such as
 the workspace sidebar and dashboard source rail. It selects playlist metadata
 columns only and deliberately skips the large `payload` column, which can
@@ -679,16 +991,71 @@ contain full parsed M3U channel lists. Full playlist reads must continue using
 `DB_GET_APP_PLAYLIST` for one playlist or `DB_GET_APP_PLAYLISTS` for legacy
 full-data workflows.
 
+`DB_GET_APP_PLAYLIST` takes an optional `{ split: true }` from the renderer
+and then answers `{ playlist, document }`: the playlist without its channels
+and the stored document as text, which the page parses itself. An object of
+100,000 channels is copied three times on its way to the page and a string
+is not, so this is how the window reads an M3U playlist; contract, fallbacks
+and numbers are in the
+[M3U contract](m3u-playlist-module.md#m3u-document-read-in-two-parts-electron).
+The main process forwards the flag only when it is exactly `true`.
+
 `DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS` is a dashboard-oriented M3U fast path.
 It resolves a playlist's favorite IDs to matching channel payloads inside the
 DB worker and returns only the matched channels plus favorite order metadata.
 Renderer code must still fall back to `DB_GET_APP_PLAYLIST` when the fast path
 is unavailable or the SQLite playlist migration has not completed.
+It answers with the first entry of a URL listed twice; the Favorites page
+shows the last one, so it does not use this operation.
+
+`DB_GET_M3U_FAVORITES_DOCUMENT(playlistId)` returns `{ favorites, updateDate,
+playlist: { items } }` with only the channels whose id or URL is a favorite,
+every entry of a repeated URL included, or `null` when the playlist is missing
+or has no channel list. The Favorites page resolves it like a whole playlist:
+[M3U favorites without the other channels](m3u-playlist-module.md#m3u-favorites-without-the-other-channels-electron).
+
+`DB_TOUCH_M3U_HISTORY(playlistId, item)` is the same kind of write for the
+watch history: it moves the watched channel to the front of
+`playlists.recently_viewed` in one synchronous worker transaction and answers
+with `_id` and `recentlyViewed`. Neither operation selects the document.
+M3U documents are stored in `playlist_payloads`, not in the `playlists` row
+(see "M3U document storage (Electron)" in the M3U contract). Operations that
+need a document select it through `selectPlaylistRows` /
+`storedPlaylistPayload`; operations that change one go through
+`writePlaylistRow`. A write to another `playlists` column of an M3U row no
+longer rewrites the document.
+
+`DB_GET_M3U_DOCUMENT_META(playlistId)` and `DB_SAVE_M3U_DOCUMENT_META(playlist)`
+read and save an M3U playlist's document without `playlist.items`, so a
+settings, favorites or history change neither sends the channels across
+IPC nor writes them again. The saved fields live in `playlist_document_meta`
+and supersede the stored document's fields on every read; both operations
+return `null` for a playlist they do not cover. Contract and measurements:
+[M3U document fields without the channels](m3u-playlist-module.md#m3u-document-fields-without-the-channels-electron).
+
+`DB_MUTATE_M3U_FAVORITES(playlistId, mutation)` is the compact standalone
+M3U write path. Explicit add/remove URL + optional legacy channel ID, or a
+requested order, is applied to the latest `playlists.favorites` in one
+synchronous worker transaction using `.run()`. Missing/non-M3U sources and
+invalid requests reject; a failed write rolls back and never reports success.
+The response contains only `_id` and `favorites`. No catalog is selected,
+parsed, serialized or returned by this operation. Existing readers prefer the
+favorites column over stale copies in the payload. Physical storage remains
+unchanged: a growing/shrinking favorites value can still rewrite the large
+SQLite record and generate substantial WAL.
 
 ### Xtream refresh helpers
 
 1. `DB_DELETE_XTREAM_CONTENT`
 2. `DB_RESTORE_XTREAM_USER_DATA`
+
+`DB_DELETE_XTREAM_CONTENT` takes an optional fifth argument `retainRows`.
+With it the worker invalidates the listed types and returns the same user
+state, but keeps the rows and arms a merge for each type; the next
+`DB_SAVE_CATEGORIES` and `DB_SAVE_CONTENT` of that type then write only what
+differs from the saved rows. The calls, their order and their phases are the
+same as for a replacement. See
+[Xtream compatibility](./xtream-portal-compatibility.md#runtime-selection-and-ownership).
 
 ### Favorites
 
@@ -718,6 +1085,10 @@ lookup behavior when evidence is omitted. Favorite status/actions use the select
 internal row ID consistently. Import completion reconciles links and saved
 metadata; detail enrichment also updates the snapshot. Known identity conflicts
 remain unresolved. See [Xtream compatibility](./xtream-portal-compatibility.md#durable-electron-favorites).
+
+The lookup returns the catalog row's `tmdb_id` and `release_year` with its
+title and poster. Synchronized Xtream history uses those returned fields to
+confirm the match before showing the catalog title and artwork.
 
 The lookup also accepts an optional local `categoryId` restriction, independent
 of TMDB/year evidence. Cold detail Back uses it to verify route membership before
@@ -769,6 +1140,18 @@ switch ordinary Xtream storage or backup export away from SQLite. Deferred
 catalog import can still seed newly imported categories from pending visibility
 state before that restore pass runs.
 
+### Storage usage and compaction
+
+1. `DB_GET_STORAGE_USAGE`
+2. `DB_COMPACT_DATABASE`
+
+Both are main-dispatched: the renderer calls `STORAGE_GET_USAGE` and
+`STORAGE_COMPACT_DATABASE`, and `events/storage.events.ts` forwards them to the
+worker. Measurement reads `dbstat` in aggregate mode and never writes.
+Compaction runs `VACUUM` and a truncating WAL checkpoint on the writer
+connection, so it queues behind other worker operations like any write. See
+[Storage usage](storage-usage.md).
+
 ## SQLite Concurrency Rules
 
 EPG remains on its own worker, so both workers must use compatible SQLite
@@ -776,9 +1159,43 @@ pragmas.
 
 Applied now in both the shared connection path and worker-owned connections:
 
-1. `foreign_keys = ON`
-2. `journal_mode = WAL`
-3. `busy_timeout = 5000`
+1. `foreign_keys = ON`. The private connections that clear all guide rows
+   during handoff or a full reset disable checks and delete child tables
+   first so SQLite can truncate each table in bulk.
+2. `journal_mode = WAL` on published files. A new guide file uses the
+   rollback journal during its initial copy.
+3. `busy_timeout = 5000`, except the writable database worker, which waits
+   60 s (`database-worker-busy-timeout.ts`). The longer timeout still covers
+   legacy single-file operation. The normal XMLTV writer uses a separate
+   [guide file](../../libs/shared/database/README.md#desktop-xmltv-cache).
+   Only the initial reservation and handoff write to the catalogue. Publication
+   uses IMMEDIATE on the guide alone. A guide lookup retries once if the
+   active connection changes during the read. Worker admission serializes
+   clears with the initial handoff, then releases the slot before downloads.
+   The optional small-guide search index is retried on the active file.
+   The M3U favorites and watch history mutations use BEGIN IMMEDIATE before
+   reading. This lets SQLite wait for a concurrent handoff before taking a
+   snapshot that would otherwise be stale at the first UPDATE.
+   `IPTVNATOR_DISABLE_DB_WORKER_LONG_BUSY_TIMEOUT=1` restores 5 s; remove the
+   switch after 0.27.
+
+The XMLTV writer uses an 8 MiB SQLite page cache and disables memory mapping
+on its own connection. During publication of at least 100,000 staged programmes
+in the dedicated guide, the default writer budget rises to 32 MiB. Commit
+and rollback both restore 8 MiB. Temporary tables keep their separate 2 MiB
+budget. Other connections keep their independent read budgets.
+`IPTVNATOR_DISABLE_EPG_WAL_TUNING=1` skips the writer's optional WAL tuning.
+
+For diagnostics, `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` restores the former
+worker young generation and writer cache settings, uses SAX for all XML,
+stages one row per statement and uses SQL windows for interval merging.
+It also restores programme writes in batches of 1,000, full channel
+enumeration and plain rowid order for the search boundary lookup.
+It disables compact date acceleration, timestamp
+memoization, HTTP revalidation and incremental publication. It keeps
+unmigrated profiles on the legacy file.
+A started or completed move always uses the dedicated cache to avoid
+divergent data. Remove the switch after 0.27.
 
 Current sources:
 
@@ -797,16 +1214,25 @@ Main-process EPG ownership is split across focused event modules:
 4. `apps/electron-backend/src/app/events/epg-worker.service.ts` owns EPG
    worker creation, renderer progress updates, fetch worker lifecycle, and
    clear-worker lifecycle.
-5. `apps/electron-backend/src/app/events/epg-query.service.ts` owns EPG
-   channel/program database lookups, metadata resolution, and DB row mapping.
+5. `apps/electron-backend/src/app/events/epg-query.service.ts` supplies the
+   active connection, desktop mapping lookup, clock and redacting logger to
+   `EpgQueries`. Keep playlist and Xtream catalogue joins in this adapter.
+6. `@iptvnator/shared/epg-store/queries` owns schedule, current programme,
+   metadata, guide window, coverage, search and source freshness queries.
+   A dedicated guide can be queried without a catalogue. The host resolves
+   batch and window mappings before each call. Electron still applies access
+   checks and retries failed read-worker requests on the main connection.
 
-Keep worker lifecycle state out of the IPC registration layer. Add new EPG DB
-lookup behavior to `epg-query.service.ts`; add new EPG worker/progress behavior
-to `epg-worker.service.ts`.
+Keep worker lifecycle state out of IPC registration. Extend reusable reads
+under `libs/shared/epg-store/src/queries`. Keep worker progress and lifecycle
+changes in `epg-worker.service.ts`.
 
-EPG fetch workers use an inactivity watchdog, not a fixed maximum import
-duration. `EpgWorkerService` starts the watchdog when the worker is created,
-refreshes it when the worker becomes ready, and refreshes it again whenever an
+EPG fetch workers use an inactivity watchdog. `EpgWorkerService` starts it
+when the worker is created. Fetch and clear workers pause their deadlines
+while waiting for database admission. The runtime rechecks outstanding
+shutdowns after each wait. Sending the command starts a fresh deadline.
+The fetch handler refreshes it on migration checkpoints, even after a
+failed cancellation, and whenever an
 `EPG_PROGRESS` event increases the channel or program counters. This lets very
 large XMLTV imports continue for longer than the nominal timeout as long as the
 parser/database pipeline is still making progress, while still terminating a
@@ -815,6 +1241,22 @@ worker that stops emitting progress.
 ## UI Behavior Changes
 
 ### Search
+
+Electron resolves [linked category selections](category-selection.md) for
+the requested sources and sections before sending search to the worker.
+Apply the effective predicate before candidate limits on every search path.
+For Xtream the exact provider ID must agree on category and content rows.
+Do not infer it from numeric keys on upgrade. Until refresh, rows without
+that evidence are omitted from selected results. Other sources remain
+searchable. M3U compares the original group key in both indexed and fallback
+reads. Independent locks and channel visibility still apply.
+
+One- and two-character Xtream title prefixes are shorter than a trigram.
+For Latin letters with common accents, generate disjoint GLOB variants
+including composed and decomposed forms. Each arm uses `idx_content_title`.
+Apply visibility rules and any remaining tokens once to the combined candidates
+before ordering and pagination. Other scripts keep the existing prefix path.
+This read uses the existing schema and worker messages.
 
 Xtream search now guards against stale async responses:
 
@@ -825,6 +1267,20 @@ Xtream search now guards against stale async responses:
 
 This prevents an older worker response from repainting over a newer query or a
 cleared search state.
+
+Global M3U search reads a channel index (`m3u_search_fts`) that the worker
+builds in the background from the stored documents, and falls back to the
+document of any playlist whose index is not ready: a raw JSON prefilter
+(SQLite LIKE) selects those documents, the worker parses them and scores
+the channel name, `tvg.name` and group title. Either way it keeps the first
+5,000 scored channels in playlist name, ID and channel order, in one SQL
+statement per search. Contract, measurements and the
+`IPTVNATOR_DISABLE_M3U_SEARCH_INDEX=1` switch:
+[M3U channel search index](m3u-playlist-module.md#m3u-channel-search-index-electron).
+
+Restart Electron with `IPTVNATOR_DISABLE_M3U_BROAD_PREFILTER=1` to use the
+field-wrapped SQL patterns in the document prefilter. Remove this
+switch within two releases of its introduction.
 
 ### Xtream type-aware content lookup
 
@@ -897,6 +1353,21 @@ renderer can actually paint the loading state instead of freezing.
 3. `apps/electron-backend/src/app/workers/playlist-refresh.worker.ts` →
    `dist/apps/electron-backend/workers/playlist-refresh.worker.js`
 
+It also writes `workers/sports-team-dictionary.js`, the Sports team
+dictionary (`sports/team-dictionary.data.ts`, 3.7 MB of source). An esbuild
+plugin (`build-worker.sports-dictionary.js`) keeps that module out of the
+worker bundles and points its `require` at the sibling file, which
+`sports/match.ts` loads on the first sports guide request. Inside
+`database.worker.js` (6.5 MB with it, 0.5 MB without) every start of the
+writable worker and of the two EPG read workers read it and kept it in
+memory: the main process held 24 MB more on a small profile and 41 MB more
+on the large-library profile (Linux, resident set seven seconds after
+launch). It changes no launch time once the worker is prewarmed.
+`extraResources` packages the whole `workers` directory, so the file ships
+next to the worker without a packaging rule, and
+`sports-team-dictionary-bundle.spec.ts` builds the worker with the same
+plugin and starts it without the file.
+
 The worker build also aliases:
 
 1. `@iptvnator/shared/database/schema`
@@ -927,6 +1398,7 @@ The verifier's `workerFiles` list currently checks:
 
 1. `epg-parser.worker.js`
 2. `database.worker.js`
+3. `sports-team-dictionary.js`, which the database worker requires at run time
 
 The playlist refresh bundle is produced by the worker build, but is not yet a
 third explicit `workerFiles` check. The verifier also checks:
@@ -1034,6 +1506,9 @@ covers:
 6. worker exit recovery and fresh worker startup
 7. stale message/error/exit events cannot change a replacement worker's state;
    shutdown rejects requests still waiting for readiness
+8. `drainAndShutdown()` waits for accepted requests (including one sent during
+   the drain) before `close` and terminate, gives up on a stuck request or a
+   worker that never exits, and starts no new worker afterwards
 
 `apps/electron-backend/src/app/events/epg.events.spec.ts` covers:
 
@@ -1187,13 +1662,22 @@ When adding another heavy SQLite operation:
 
 1. Put SQL-heavy logic in `apps/electron-backend/src/app/database/operations/`.
 2. Add the channel name to `database-worker.types.ts`.
-3. Handle it in `database.worker.ts`.
+3. Add one handler entry to the matching domain table:
+   `database-worker-catalog-operations.ts` (local sync, categories, content,
+   EPG reads, search), `database-worker-playlist-operations.ts` (playlists,
+   app state, tracked delete/restore) or
+   `database-worker-library-operations.ts` (TMDB, titles, VOD pins,
+   favorites, recent items, playback positions).
+   `database-worker-operations.ts` merges them and `executeRequest` only looks
+   the operation up (own keys only), so there is no switch to extend.
+   `database-worker-operations.spec.ts` runs every entry. Whole-file storage
+   work goes to `STORAGE_OPERATIONS`, M3U document work to
+   `database-worker-m3u-document.ts`.
 4. Proxy the IPC handler through `DatabaseWorkerClient`.
 5. If the renderer needs progress, emit a request-scoped `DbOperationEvent`.
 6. Reuse existing preload/service APIs where possible instead of creating a new
    renderer-facing contract.
 7. Re-run the worker unit test and at least one Electron runtime smoke.
-
 
 ### Optional favorites projection
 

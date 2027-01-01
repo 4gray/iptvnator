@@ -1,0 +1,128 @@
+---
+title: Watch What You Missed - Catch-up and the Programme Guide in IPTVnator
+description: Many Xtream providers and some M3U playlists keep an archive of past programmes. Find the channels that have one, play a programme from the start, browse the Xtream programme guide, copy an archive link or download a programme for later.
+pubDate: 2026-12-18
+author: 4gray
+heroImage: /iptvnator/blog/guides/screenshots/guide-catchup-timeline.webp
+tags:
+    - guide
+    - epg
+    - xtream-codes
+draft: false
+faq:
+    - q: Why can't I play a past programme on some channels?
+      a: Catch-up is a provider feature. IPTVnator can only play what the provider records. Channels with an archive carry a small archive badge; on a channel without one, past programmes are shown for reference but cannot be played.
+    - q: How far back can I go?
+      a: As far as the provider's archive window, usually between one and seven days. Hover the archive badge to see the number of days for that channel.
+    - q: The guide shows the right shows, but at the wrong time. What now?
+      a: Set the EPG time offset in Settings → EPG. It only shifts the displayed times. Catch-up requests keep the provider's own times, so the offset never breaks archive playback.
+    - q: Does catch-up work in the browser and Docker versions?
+      a: The programme guide that Xtream providers send works there too. Playing Xtream programmes from the archive, copying archive URLs and downloading programmes need the desktop app.
+    - q: Does it work with M3U playlists?
+      a: Yes, when the playlist declares catch-up for a channel (catchup attributes) and you have an EPG for it. The guide and the player then work the same way as for Xtream.
+---
+
+import Alert from '../../components/blog/Alert.astro';
+import ContentDisclaimer from '../../components/blog/ContentDisclaimer.astro';
+import StepRail from '../../components/blog/StepRail.astro';
+import LinkCards from '../../components/blog/LinkCards.astro';
+
+You sat down ten minutes late, or the match was yesterday. If your provider keeps an
+**archive** of what it broadcast, IPTVnator can play it: from the programme list under the
+player, from the multi-channel programme guide, and even from Favorites and Recently viewed.
+Archive playback is a feature of the desktop app for Windows, macOS and Linux. The browser
+and Docker versions show the programme guide but not the archive.
+
+<ContentDisclaimer />
+
+## 1. Find the channels with an archive
+
+Catch-up is something the provider has to offer for each channel. In Live TV, channels that
+have it carry a small **archive badge** next to their name. Hover it to see how many days back
+the archive goes, for example "Catchup available — 3 days".
+
+![Live TV channel list with archive badges next to some channels](/iptvnator/blog/guides/screenshots/guide-catchup-badge.webp)
+
+You see the same badge in Favorites, Recently viewed and on the channel grid.
+
+## 2. Play a programme from the archive
+
+Open the channel. Under the player you see the day's programmes. On a channel with an archive,
+past programmes have a **Watch** button.
+
+<StepRail
+  title="Play a past programme"
+  steps={[
+    'Open a channel that has the archive badge.',
+    'In the programme list under the player, pick a past programme.',
+    'Choose Watch. Playback starts at the beginning of that programme, which is now marked From archive.',
+    'Choose Return to live to go back to the live stream.',
+  ]}
+/>
+
+![Programme timeline under the player with past programmes from the archive](/iptvnator/blog/guides/screenshots/guide-catchup-timeline.webp)
+
+Late for something that is on right now? Open the current programme and choose
+**Watch from start**. The details of a past programme offer the same button.
+
+![Details of a past programme with Watch from start, Copy archive URL and Download programme](/iptvnator/blog/guides/screenshots/guide-catchup-details.webp)
+
+## 3. Jump between programmes on the seek bar
+
+During archive playback the seek bar shows each programme of the archive window as its own
+segment. Hover the bar to see the programme title and its time, then click to jump there.
+This is handy when one recording covers several shows.
+
+![Seek bar with programme segments and a hover tooltip](/iptvnator/blog/guides/screenshots/guide-catchup-seekbar.webp)
+
+## 4. Browse the programme guide for all channels
+
+Since 0.26 Xtream sources have the multi-channel **programme guide** too. Open it with the
+**Programme guide** button (grid icon) at the top right of Live TV, or with the grid icon in the
+toolbar above the programme list. Your stream keeps playing above the grid.
+
+- Click a channel to switch to it.
+- Search for a programme by name, or filter by category, favorites or channels that have EPG.
+- On the desktop app, past programmes on archived channels have a replay icon. Click it to
+  watch the programme.
+
+![Xtream programme guide with channels, a now line and past programmes](/iptvnator/blog/guides/screenshots/guide-catchup-xtream-guide.webp)
+
+The same guide works for M3U playlists. Since 0.26 past programmes on M3U channels with
+catch-up can be played from it as well, within each channel's archive window.
+
+## 5. Copy the link or download the programme
+
+The programme details have two more actions:
+
+- **Copy archive URL** copies a link you can open in another player or download tool, without
+  stopping what is playing. The link can contain your account details, so don't share it.
+- **Download programme (TS)** (desktop app, for programmes that have ended) saves the programme to Downloads with the channel
+  name and broadcast date, so you can watch it offline. This works for TS streams. An
+  interrupted download starts again from the beginning.
+
+![Downloads with a saved programme from the archive](/iptvnator/blog/guides/screenshots/guide-catchup-downloads.webp)
+
+## When something doesn't add up
+
+<Alert type="info" title="Schedule only">
+Some providers send the schedule of past days but no archive. IPTVnator then says
+"Schedule only" in the guide: you can read what was on, but you can't play it.
+</Alert>
+
+- **Programmes are shifted by an hour or two.** Set **Settings → EPG → EPG time offset**. It
+  changes only what is displayed, never the archive request.
+- **A channel shows no programmes at all.** For M3U the channel may not be matched to your
+  EPG. See [EPG shows the wrong program or nothing?](/iptvnator/blog/epg-wrong-program-fix/)
+- **Archive playback fails right away.** Your provider may need its own User-Agent or Referer.
+  Since 0.26 the headers you set for an Xtream source are also used for catch-up.
+
+## Related
+
+<LinkCards
+  links={[
+    { label: 'Browse the TV guide without leaving your channel', href: '/iptvnator/blog/m3u-programme-guide/', hint: 'The multi-channel guide in detail: filters, keys and empty grids.', icon: 'docs' },
+    { label: 'Fix EPG mapping and time offset', href: '/iptvnator/blog/epg-wrong-program-fix/', hint: 'When the guide is empty, shifted or shows another channel.', icon: 'docs' },
+    { label: 'Download for offline viewing', href: '/iptvnator/blog/offline-downloads-guide/', hint: 'Where downloads go and how to play them later.', icon: 'docs' },
+  ]}
+/>

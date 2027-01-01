@@ -1,10 +1,10 @@
-export type PlaylistRefreshPhase =
+type PlaylistRefreshPhase =
     | 'fetching'
     | 'reading-file'
     | 'parsing'
     | 'saving';
 
-export type PlaylistRefreshStatus =
+type PlaylistRefreshStatus =
     | 'started'
     | 'progress'
     | 'completed'
@@ -27,6 +27,12 @@ export interface PlaylistRefreshPayload {
     url?: string;
     userAgent?: string;
     trustedInsecureTlsHosts?: string[];
+    /**
+     * Asks for the playlist as text (`PlaylistRefreshTextResult`). Set only
+     * while the bridge has `textPlaylistRefreshEnabled`; the answer can
+     * still be an object.
+     */
+    textResult?: true;
 }
 
 export const PLAYLIST_REFRESH_CANCELLED_RESULT_TYPE =

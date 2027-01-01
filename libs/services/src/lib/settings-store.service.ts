@@ -1,14 +1,13 @@
 import {
     EpgSourceSettingsService,
     epgSourceUrlsChanged,
+    normalizeEpgSourceUrls,
 } from './epg-source-settings.service';
-import {
-    coerceProvidedDefaultOnSettings,
-    resolveDefaultOnSettings,
-} from './settings-opt-out.util';
-import { computed, inject } from '@angular/core';
+import { resolveDefaultOnSettings } from './settings-opt-out.util';
+import { computed, DestroyRef, inject } from '@angular/core';
 import { EpgPreferencesService } from './epg-preferences.service';
 import {
+    getState,
     patchState,
     signalStore,
     withComputed,
@@ -19,41 +18,106 @@ import {
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { firstValueFrom } from 'rxjs';
 import {
-    DEFAULT_DASHBOARD_RAILS_SETTINGS,
     DEFAULT_TMDB_SETTINGS,
     ElectronBridgeTrustOptions,
     EpgViewMode,
-    Language,
     Settings,
-    StartupBehavior,
     STORE_KEY,
-    StreamFormat,
-    Theme,
     VideoPlayer,
-    normalizeAppUpdateChannel,
     normalizeAppLanguage,
     normalizeTheme,
     normalizeEpgOffsetMinutes,
     normalizeDashboardRailsSettings,
     normalizeParentalLockRelockMinutes,
-    normalizeStartupWindowMode,
-    DEFAULT_PARENTAL_LOCK_RELOCK_MINUTES,
+    isLabEnabled,
+    labsWithLegacySwitches,
+    normalizeLabsSettings,
 } from '@iptvnator/shared/interfaces';
 
 import {
     DEFAULT_SETTINGS,
-    scheduleEmbeddedMpvPrepare,
+    normalizeSettingsPatch,
+    notifyTmdbKeyChange,
     SettingsStorageState,
-    verifySavedEmbeddedMpvPlayer,
+    snapshotSettings,
+    TMDB_KEY_CHANGE,
 } from './settings-store.defaults';
+import {
+    afterPlayerSaved,
+    mirrorLoadedPlayer,
+} from './settings-store.player-mirror';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Settings');
 
 export type { SettingsStorageFailure } from './settings-store.defaults';
+
+export interface SettingsUpdateOptions {
+    retryEpgCleanup?: boolean;
+    /** Merge the form draft with sources that actually reached storage. */
+    mergeEpgUrls?: (saved: Settings['epgUrl'] | undefined) => string[];
+}
+
+const pickEpg = ({ epgUrl, epgEnabled }: Settings) => ({ epgUrl, epgEnabled });
+const settingsStorage = () => import('./settings-storage');
+const failedInitialRead = {
+    initialReadComplete: true,
+    storageFailure: 'load',
+} as const;
+
+async function readStoredSettings(storage: StorageMap) {
+    const stored = await firstValueFrom(storage.get(STORE_KEY.Settings));
+    return stored
+        ? settingsFromStorage(stored as Partial<Settings>)
+        : undefined;
+}
+
+/** Stored settings over the defaults, each field brought to a valid value. */
+function settingsFromStorage(storedSettings: Partial<Settings>): Settings {
+    // Read the old switch before normalization drops retired Labs keys.
+    const { labs } = storedSettings;
+    const legacyMiniPlayer =
+        labs && typeof labs === 'object' && 'miniPlayer' in labs
+            ? labs.miniPlayer
+            : undefined;
+    return {
+        ...DEFAULT_SETTINGS,
+        ...storedSettings,
+        epgUrl: normalizeEpgSourceUrls(storedSettings.epgUrl),
+        language: normalizeAppLanguage(storedSettings.language),
+        theme: normalizeTheme(storedSettings.theme),
+        epgOffsetMinutes: normalizeEpgOffsetMinutes(
+            storedSettings.epgOffsetMinutes
+        ),
+        ...resolveDefaultOnSettings({
+            ...storedSettings,
+            miniPlayerEnabled:
+                storedSettings.miniPlayerEnabled ?? legacyMiniPlayer !== false,
+        }),
+        dashboardRails: normalizeDashboardRailsSettings(
+            storedSettings.dashboardRails
+        ),
+        labs: normalizeLabsSettings(labsWithLegacySwitches(storedSettings)),
+        parentalLockEnabled: storedSettings.parentalLockEnabled === true,
+        parentalLockRelockMinutes: normalizeParentalLockRelockMinutes(
+            storedSettings.parentalLockRelockMinutes
+        ),
+    };
+}
 
 export const SettingsStore = signalStore(
     { providedIn: 'root' },
     withState<Settings>(DEFAULT_SETTINGS),
-    withState<SettingsStorageState>({ storageFailure: null }),
+    withState<SettingsStorageState>({
+        initialReadComplete: false,
+        storageFailure: null,
+        savedTmdbApiKey: undefined,
+    }),
     withComputed((store) => ({
+        // Wait for the saved preference, but not for EPG reconciliation.
+        showWindowControls: computed(
+            () => store.initialReadComplete() && !store.hideWindowControls?.()
+        ),
         /**
          * Live EPG panel layout with the `'timeline'` default applied — the
          * single source of truth for the four live hosts, so the fallback is
@@ -65,13 +129,30 @@ export const SettingsStore = signalStore(
         resolvedEpgOffsetMinutes: computed(() =>
             normalizeEpgOffsetMinutes(store.epgOffsetMinutes?.())
         ),
+        /** Settings → Labs with defaults applied; every lab off when unset. */
+        resolvedLabs: computed(() => normalizeLabsSettings(store.labs?.())),
+        /** The "Local copy of Stalker catalogs" lab (desktop only). */
+        stalkerCatalogLab: computed(() =>
+            isLabEnabled(store.labs?.(), 'stalkerCatalog')
+        ),
+        /** The "Catch-up in the web version" lab (browser and server only). */
+        webCatchUpLab: computed(() =>
+            isLabEnabled(store.labs?.(), 'webCatchUp')
+        ),
+        /** The "Covers from watched channels" lab. */
+        channelFramesLab: computed(() =>
+            isLabEnabled(store.labs?.(), 'channelFrames')
+        ),
     })),
     withMethods((store, storage = inject(StorageMap)) => {
         const epgSources = inject(EpgSourceSettingsService);
         const epgPreferences = inject(EpgPreferencesService);
         let settingsLoadPromise: Promise<void> | undefined;
+        let tmdbKeyRevision = 0;
         let epgSaveRevision = 0;
-        let committedEpgUrls: Settings['epgUrl'];
+        let pendingSettingsWrites = 0;
+        let pendingStorageWrite: Promise<void> | undefined;
+        let committedEpg = pickEpg(DEFAULT_SETTINGS);
 
         return {
             loadSettings() {
@@ -81,36 +162,17 @@ export const SettingsStore = signalStore(
 
                 epgPreferences.beginLoad();
                 settingsLoadPromise = (async () => {
-                    const stored = await firstValueFrom(
-                        storage.get(STORE_KEY.Settings)
-                    );
-                    patchState(store, { storageFailure: null });
+                    const stored = await readStoredSettings(storage);
+                    patchState(store, {
+                        ...stored,
+                        storageFailure: null,
+                        initialReadComplete: true,
+                    });
                     if (stored) {
-                        const storedSettings = stored as Partial<Settings>;
-                        patchState(store, {
-                            ...DEFAULT_SETTINGS,
-                            ...storedSettings,
-                            language: normalizeAppLanguage(
-                                storedSettings.language
-                            ),
-                            theme: normalizeTheme(storedSettings.theme),
-                            epgOffsetMinutes: normalizeEpgOffsetMinutes(
-                                storedSettings.epgOffsetMinutes
-                            ),
-                            ...resolveDefaultOnSettings(storedSettings),
-                            dashboardRails: normalizeDashboardRailsSettings(
-                                storedSettings.dashboardRails
-                            ),
-                            parentalLockEnabled:
-                                storedSettings.parentalLockEnabled === true,
-                            parentalLockRelockMinutes:
-                                normalizeParentalLockRelockMinutes(
-                                    storedSettings.parentalLockRelockMinutes
-                                ),
-                        });
+                        committedEpg = pickEpg(this.getSettings());
                         void this.sanitizeEmbeddedMpvSelection().catch(
                             (error) => {
-                                console.warn(
+                                logger.warn(
                                     'Failed to verify embedded MPV support while loading settings.',
                                     error
                                 );
@@ -123,7 +185,7 @@ export const SettingsStore = signalStore(
                             this.getSettings().epgEnabled !== false
                         )
                         .catch((error) => {
-                            console.warn(
+                            logger.warn(
                                 'Could not reconcile cached EPG sources on startup.',
                                 error
                             );
@@ -131,11 +193,11 @@ export const SettingsStore = signalStore(
                 })()
                     .catch((error) => {
                         settingsLoadPromise = undefined;
-                        console.error('Failed to load settings:', error);
+                        logger.error('Failed to load settings:', error);
                         // Keep default settings if loading fails, but remember
                         // that they are defaults-by-failure rather than by choice
                         // so the settings UI can warn about it.
-                        patchState(store, { storageFailure: 'load' });
+                        patchState(store, failedInitialRead);
                     })
                     .finally(() =>
                         epgPreferences.apply(store.epgEnabled?.() !== false)
@@ -144,186 +206,134 @@ export const SettingsStore = signalStore(
                 return settingsLoadPromise;
             },
 
+            /** Calls onPersisted after storage succeeds, before runtime side effects. */
             async updateSettings(
                 settings: Partial<Settings>,
-                options: { retryEpgCleanup?: boolean } = {}
+                options: SettingsUpdateOptions = {},
+                onPersisted?: () => void
             ) {
-                const previousEpgUrls = store.epgUrl();
-                const previousEpgEnabled = store.epgEnabled?.();
+                if (!pendingSettingsWrites++)
+                    committedEpg = pickEpg(getState(store));
                 patchState(store, {
-                    ...settings,
-                    ...('theme' in settings
-                        ? { theme: normalizeTheme(settings.theme) }
-                        : {}),
-                    ...(settings.language !== undefined
-                        ? { language: normalizeAppLanguage(settings.language) }
-                        : {}),
-                    ...coerceProvidedDefaultOnSettings(settings),
-                    ...(settings.dashboardRails !== undefined
-                        ? {
-                              dashboardRails: normalizeDashboardRailsSettings(
-                                  settings.dashboardRails
-                              ),
-                          }
-                        : {}),
-                    ...(settings.epgOffsetMinutes !== undefined
-                        ? {
-                              epgOffsetMinutes: normalizeEpgOffsetMinutes(
-                                  settings.epgOffsetMinutes
-                              ),
-                          }
-                        : {}),
-                    ...(settings.parentalLockEnabled !== undefined
-                        ? {
-                              parentalLockEnabled:
-                                  settings.parentalLockEnabled === true,
-                          }
-                        : {}),
-                    ...(settings.parentalLockRelockMinutes !== undefined
-                        ? {
-                              parentalLockRelockMinutes:
-                                  normalizeParentalLockRelockMinutes(
-                                      settings.parentalLockRelockMinutes
-                                  ),
-                          }
-                        : {}),
+                    ...normalizeSettingsPatch(settings),
+                    ...(settings.tmdb && {
+                        tmdb: { ...store.tmdb?.(), ...settings.tmdb },
+                    }),
                 });
                 // Save the complete settings object, not just the partial update
                 const completeSettings = this.getSettings();
+                const mergeEpgUrls =
+                    options.mergeEpgUrls ??
+                    (settings.epgUrl === undefined
+                        ? normalizeEpgSourceUrls
+                        : undefined);
+                let storageFailure: 'save' | null = null;
+                let previousEpgUrls: Settings['epgUrl'];
                 try {
-                    await firstValueFrom(
-                        storage.set(STORE_KEY.Settings, completeSettings)
-                    );
-                    patchState(store, { storageFailure: null });
-                    if (completeSettings.player === VideoPlayer.EmbeddedMpv) {
-                        scheduleEmbeddedMpvPrepare();
+                    const preserveTmdbKey = settings.tmdb?.apiKey === undefined;
+                    let apiKey = completeSettings.tmdb?.apiKey ?? '';
+                    if (storage.backingEngine === 'indexedDB') {
+                        const { writeSettings } = await settingsStorage();
+                        apiKey = await writeSettings(
+                            storage,
+                            completeSettings,
+                            preserveTmdbKey,
+                            mergeEpgUrls
+                        );
+                    } else {
+                        const previousWrite = pendingStorageWrite;
+                        const write = async () => {
+                            if (previousWrite)
+                                await previousWrite.catch(() => undefined);
+                            if (mergeEpgUrls)
+                                completeSettings.epgUrl = mergeEpgUrls(
+                                    committedEpg.epgUrl
+                                );
+                            await firstValueFrom(
+                                storage.set(
+                                    STORE_KEY.Settings,
+                                    completeSettings
+                                )
+                            );
+                        };
+                        pendingStorageWrite = write();
+                        await pendingStorageWrite;
                     }
+                    this.applySavedTmdbKey(apiKey);
+                    if (!preserveTmdbKey) notifyTmdbKeyChange();
+                    previousEpgUrls = committedEpg.epgUrl;
+                    committedEpg = pickEpg(completeSettings);
                 } catch (error) {
-                    console.error('Failed to save settings:', error);
-                    // The in-memory patch above already applied, so without
-                    // this flag the change looks saved until the next restart.
-                    patchState(store, {
-                        storageFailure: 'save',
-                        epgUrl: previousEpgUrls,
-                        epgEnabled: previousEpgEnabled,
-                    });
+                    logger.error('Failed to save settings:', error);
+                    storageFailure = 'save';
                     throw error;
+                } finally {
+                    // Keep a newer write visible while it is pending. Once
+                    // writes settle, roll back to the last committed values.
+                    patchState(store, {
+                        storageFailure,
+                        ...(--pendingSettingsWrites === 0 && committedEpg),
+                    });
                 }
-                // Failed writes cannot retire an earlier committed preference.
                 const epgSave = ++epgSaveRevision;
-                committedEpgUrls = completeSettings.epgUrl;
+                onPersisted?.();
+                await afterPlayerSaved(settings.player, completeSettings);
                 const enableEpg = completeSettings.epgEnabled !== false;
-                const wasEpgEnabled = epgPreferences.enabled();
                 if (!enableEpg) await epgPreferences.apply(false);
                 if (
-                    epgSourceUrlsChanged(previousEpgUrls, settings.epgUrl) ||
+                    epgSourceUrlsChanged(
+                        previousEpgUrls,
+                        completeSettings.epgUrl
+                    ) ||
                     options.retryEpgCleanup ||
-                    (enableEpg && !wasEpgEnabled)
+                    (enableEpg && !epgPreferences.enabled())
                 ) {
                     // A native acknowledgement may arrive after a newer save.
-                    await epgSources.synchronize(committedEpgUrls);
+                    await epgSources.synchronize(committedEpg.epgUrl);
                 }
                 if (enableEpg && epgSave === epgSaveRevision)
                     await epgPreferences.apply(true);
             },
 
+            applySavedTmdbKey(apiKey: string): void {
+                tmdbKeyRevision++;
+                patchState(store, {
+                    savedTmdbApiKey: apiKey,
+                    tmdb: {
+                        ...(store.tmdb?.() ?? DEFAULT_TMDB_SETTINGS),
+                        apiKey,
+                    },
+                });
+            },
+
+            async refreshSavedTmdbKey(): Promise<void> {
+                const revision = ++tmdbKeyRevision;
+                const { readSavedTmdbKey } = await settingsStorage();
+                const key = await readSavedTmdbKey(storage);
+                if (revision === tmdbKeyRevision) this.applySavedTmdbKey(key);
+            },
+
+            async saveTransferredTmdbKey(
+                apiKey: string,
+                expectedKey: string,
+                isCurrent: () => boolean
+            ): Promise<boolean> {
+                const { saveTransferredTmdbKey } = await settingsStorage();
+                return saveTransferredTmdbKey(
+                    storage,
+                    this,
+                    apiKey,
+                    expectedKey,
+                    isCurrent
+                );
+            },
+
+            getCommittedEpgUrls() {
+                return committedEpg.epgUrl;
+            },
+
             getSettings() {
-                return {
-                    player: store.player(),
-                    webPlayerSharedControls:
-                        store.webPlayerSharedControls?.() !== false,
-                    playerAmbientMode:
-                        store.playerAmbientMode?.() ??
-                        DEFAULT_SETTINGS.playerAmbientMode,
-                    detailTrailerBackdrop:
-                        store.detailTrailerBackdrop?.() ??
-                        DEFAULT_SETTINGS.detailTrailerBackdrop,
-                    playerUpNextRail:
-                        store.playerUpNextRail?.() ??
-                        DEFAULT_SETTINGS.playerUpNextRail,
-                    playerUpNextCard:
-                        store.playerUpNextCard?.() ??
-                        DEFAULT_SETTINGS.playerUpNextCard,
-                    fullscreenChannelPanel:
-                        store.fullscreenChannelPanel?.() ??
-                        DEFAULT_SETTINGS.fullscreenChannelPanel,
-                    vodAutoFailover:
-                        store.vodAutoFailover?.() ??
-                        DEFAULT_SETTINGS.vodAutoFailover,
-                    m3uVodDetails:
-                        store.m3uVodDetails?.() ??
-                        DEFAULT_SETTINGS.m3uVodDetails,
-                    streamFormat: store.streamFormat(),
-                    openStreamOnDoubleClick: store.openStreamOnDoubleClick(),
-                    language: store.language(),
-                    showCaptions: store.showCaptions(),
-                    showDashboard: store.showDashboard(),
-                    startupBehavior: store.startupBehavior(),
-                    startupWindowMode: normalizeStartupWindowMode(
-                        store.startupWindowMode?.()
-                    ),
-                    updateChannel: normalizeAppUpdateChannel(
-                        store.updateChannel?.()
-                    ),
-                    showExternalPlaybackBar:
-                        store.showExternalPlaybackBar?.() ??
-                        DEFAULT_SETTINGS.showExternalPlaybackBar,
-                    stripCountryPrefix:
-                        store.stripCountryPrefix?.() ??
-                        DEFAULT_SETTINGS.stripCountryPrefix,
-                    theme: store.theme(),
-                    mpvPlayerPath: store.mpvPlayerPath(),
-                    mpvPlayerArguments: store.mpvPlayerArguments(),
-                    mpvReuseInstance: store.mpvReuseInstance(),
-                    vlcPlayerPath: store.vlcPlayerPath(),
-                    vlcPlayerArguments: store.vlcPlayerArguments(),
-                    vlcReuseInstance: store.vlcReuseInstance(),
-                    remoteControl: store.remoteControl(),
-                    remoteControlPort: store.remoteControlPort(),
-                    epgEnabled: store.epgEnabled?.() !== false,
-                    epgUrl: store.epgUrl(),
-                    downloadFolder:
-                        store.downloadFolder?.() ??
-                        DEFAULT_SETTINGS.downloadFolder,
-                    recordingFolder:
-                        store.recordingFolder?.() ??
-                        DEFAULT_SETTINGS.recordingFolder,
-                    embeddedMpvFrameCopy:
-                        store.embeddedMpvFrameCopy?.() ?? false,
-                    embeddedMpvExtraOptions:
-                        store.embeddedMpvExtraOptions?.() ?? '',
-                    portalConnectivityGuard:
-                        store.portalConnectivityGuard?.() !== false,
-                    embeddedMpvAutoReconnect:
-                        store.embeddedMpvAutoReconnect?.() !== false,
-                    coverSize:
-                        store.coverSize?.() ?? DEFAULT_SETTINGS.coverSize,
-                    showCoverTitles: store.showCoverTitles?.() !== false,
-                    epgViewMode:
-                        store.epgViewMode?.() ?? DEFAULT_SETTINGS.epgViewMode,
-                    epgOffsetMinutes: normalizeEpgOffsetMinutes(
-                        store.epgOffsetMinutes?.()
-                    ),
-                    dashboardRails: normalizeDashboardRailsSettings(
-                        store.dashboardRails?.()
-                    ),
-                    preferUploadedEpgOverXtream:
-                        store.preferUploadedEpgOverXtream?.() ??
-                        DEFAULT_SETTINGS.preferUploadedEpgOverXtream,
-                    trustedPrivateNetworkEpgUrls:
-                        store.trustedPrivateNetworkEpgUrls?.() ??
-                        DEFAULT_SETTINGS.trustedPrivateNetworkEpgUrls,
-                    trustedInsecureTlsHosts:
-                        store.trustedInsecureTlsHosts?.() ??
-                        DEFAULT_SETTINGS.trustedInsecureTlsHosts,
-                    tmdb: store.tmdb?.() ?? DEFAULT_SETTINGS.tmdb,
-                    ageRatingCountry: store.ageRatingCountry?.() ?? 'auto',
-                    parentalLockEnabled: store.parentalLockEnabled?.() === true,
-                    parentalLockRelockMinutes:
-                        normalizeParentalLockRelockMinutes(
-                            store.parentalLockRelockMinutes?.()
-                        ),
-                };
+                return snapshotSettings(getState(store));
             },
 
             getDownloadFolder() {
@@ -366,6 +376,9 @@ export const SettingsStore = signalStore(
                 const isSaved = () =>
                     store.player() === VideoPlayer.EmbeddedMpv;
                 if (isSaved()) {
+                    const { verifySavedEmbeddedMpvPlayer } =
+                        await import('./settings-store.embedded-mpv');
+                    if (!isSaved()) return;
                     await verifySavedEmbeddedMpvPlayer(isSaved, () =>
                         this.updateSettings({
                             player: DEFAULT_SETTINGS.player,
@@ -377,7 +390,17 @@ export const SettingsStore = signalStore(
     }),
     withHooks({
         onInit(store) {
-            store.loadSettings();
+            void store
+                .loadSettings()
+                .then(() => mirrorLoadedPlayer(store.player()));
+            const refresh = (event: StorageEvent) => {
+                if (event.key === TMDB_KEY_CHANGE && event.newValue !== null)
+                    void store.refreshSavedTmdbKey().catch(() => undefined);
+            };
+            globalThis.addEventListener?.('storage', refresh);
+            inject(DestroyRef).onDestroy(() =>
+                globalThis.removeEventListener?.('storage', refresh)
+            );
         },
     })
 );

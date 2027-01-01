@@ -1,7 +1,7 @@
 <div class="actor-view">
     @if (isLoading()) {
         <div class="actor-view__loading">
-            <mat-spinner diameter="48" />
+            <mat-spinner diameter="40" />
         </div>
     } @else if (profile(); as person) {
         <header class="actor-view__header">
@@ -38,6 +38,17 @@
                 }
                 @if (person.biography) {
                     <p class="actor-view__bio">{{ person.biography }}</p>
+                }
+                @if (exploreQuery(); as query) {
+                    <a
+                        class="actor-view__explore"
+                        data-test-id="actor-explore"
+                        routerLink="/workspace/explore"
+                        [queryParams]="query"
+                    >
+                        <mat-icon aria-hidden="true">hub</mat-icon>
+                        {{ 'EXPLORE.MENU_ACTION' | translate }}
+                    </a>
                 }
             </div>
         </header>

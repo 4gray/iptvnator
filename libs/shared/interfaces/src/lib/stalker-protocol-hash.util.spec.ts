@@ -56,7 +56,7 @@ describe('Stalker protocol hashes', () => {
         const failure = new Error('Native hashing failed');
         Object.defineProperty(globalThis, 'crypto', {
             configurable: true,
-            value: { subtle: { digest: jest.fn().mockRejectedValue(failure) } },
+            value: { subtle: { digest: vi.fn().mockRejectedValue(failure) } },
         });
 
         await expect(

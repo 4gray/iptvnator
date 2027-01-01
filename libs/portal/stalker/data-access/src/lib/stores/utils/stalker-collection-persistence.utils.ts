@@ -1,7 +1,10 @@
 import { Store } from '@ngrx/store';
 import { PlaylistActions } from '@iptvnator/m3u-state';
-import { PlaylistMeta, StalkerPortalItem } from '@iptvnator/shared/interfaces';
-import { firstNonBlankStalkerIdText } from '../../stalker-vod.utils';
+import {
+    PlaylistMeta,
+    StalkerPortalItem,
+    stalkerProviderId,
+} from '@iptvnator/shared/interfaces';
 import {
     StalkerContentType,
     StalkerRecentlyViewedItem,
@@ -23,7 +26,7 @@ export function resolveStalkerCategoryId(
     return normalized || fallback;
 }
 
-export function getStalkerSeriesRecentMetadata(
+function getStalkerSeriesRecentMetadata(
     selectedContentType: StalkerContentType
 ): {
     category_id?: 'series';
@@ -43,13 +46,14 @@ export function buildStalkerRecentlyViewedPayload(
 ): StalkerRecentlyViewedItem {
     return {
         ...item,
+        favoriteContentType: item.favoriteContentType ?? selectedContentType,
         category_id: resolveStalkerCategoryId(
             item.category_id,
             selectedContentType
         ),
         ...getStalkerSeriesRecentMetadata(selectedContentType),
         added_at: Date.now(),
-        id: firstNonBlankStalkerIdText(item.id, item.stream_id),
+        id: stalkerProviderId(item),
         title: item.title ?? item.name ?? item.o_name ?? '',
     };
 }

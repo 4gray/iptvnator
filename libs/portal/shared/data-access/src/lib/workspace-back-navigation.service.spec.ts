@@ -49,6 +49,7 @@ class FakeHistory extends EventTarget {
 
 describe('WorkspaceBackNavigationService', () => {
     const back = jest.fn();
+    const historyGo = jest.fn();
     const navigate = jest.fn().mockResolvedValue(true);
     const navigateByUrl = jest.fn().mockResolvedValue(true);
     let routerEvents = new Subject<RouterEvent>();
@@ -90,6 +91,7 @@ describe('WorkspaceBackNavigationService', () => {
         history: FakeHistory | null = null
     ): WorkspaceBackNavigationService {
         back.mockReset();
+        historyGo.mockReset();
         navigate.mockClear();
         navigateByUrl.mockClear();
         routerEvents = new Subject<RouterEvent>();
@@ -97,7 +99,7 @@ describe('WorkspaceBackNavigationService', () => {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
-                { provide: Location, useValue: { back } },
+                { provide: Location, useValue: { back, historyGo } },
                 {
                     provide: Router,
                     useValue: {
@@ -498,6 +500,51 @@ describe('WorkspaceBackNavigationService', () => {
 
                 expect(back).toHaveBeenCalledTimes(1);
                 expect(parent).not.toHaveBeenCalled();
+            });
+        });
+    });
+
+    describe('backBefore', () => {
+        it('skips every entry the page pushed for its own steps', () => {
+            const history = new FakeHistory([true, true]);
+            const service = createService(history);
+            const opened = service.currentIndex();
+            history.push();
+            history.push();
+
+            service.backBefore(opened, () => '/workspace/sources');
+
+            expect(historyGo).toHaveBeenCalledWith(-3);
+            expect(back).not.toHaveBeenCalled();
+        });
+
+        it('opens the parent when the page opened the session', async () => {
+            const history = new FakeHistory([false, true]);
+            const service = createService(history);
+            const opened = service.currentIndex();
+            history.push();
+
+            service.backBefore(opened, () => '/workspace/sources');
+            await Promise.resolve();
+
+            expect(historyGo).not.toHaveBeenCalled();
+            expect(navigateByUrl).toHaveBeenCalledWith('/workspace/sources', {
+                replaceUrl: true,
+            });
+        });
+
+        it('opens the parent without the Navigation API', async () => {
+            const service = createService(null);
+
+            service.backBefore(
+                service.currentIndex(),
+                () => '/workspace/sources'
+            );
+            await Promise.resolve();
+
+            expect(historyGo).not.toHaveBeenCalled();
+            expect(navigateByUrl).toHaveBeenCalledWith('/workspace/sources', {
+                replaceUrl: true,
             });
         });
     });

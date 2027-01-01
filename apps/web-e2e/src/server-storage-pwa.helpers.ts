@@ -1,6 +1,7 @@
 import type { APIRequestContext, Browser, Page } from '@playwright/test';
 import { expect } from './fixtures';
 import {
+    addM3uUrlPlaylist,
     openSources,
     sourceRowByTitle,
     openSourceEditor,
@@ -13,8 +14,16 @@ export const STORAGE_BACKEND_URL = `http://localhost:${
     process.env['STORAGE_BACKEND_PORT'] ?? '3334'
 }`;
 
+/** The server of profiles.e2e.ts, which turns household profiles on and off. */
+export const PROFILES_BACKEND_URL = `http://localhost:${
+    process.env['PROFILES_BACKEND_PORT'] ?? '3335'
+}`;
+
 /** A fresh browser profile (a "device") whose runtime config points at it. */
-export async function newServerPage(browser: Browser): Promise<Page> {
+export async function newServerPage(
+    browser: Browser,
+    backendUrl: string = STORAGE_BACKEND_URL
+): Promise<Page> {
     // Runtime configuration and instance replacement are routed by Playwright.
     // Real Service Worker coverage lives in pwa-styles.e2e.ts.
     const context = await browser.newContext({ serviceWorkers: 'block' });
@@ -22,7 +31,7 @@ export async function newServerPage(browser: Browser): Promise<Page> {
     await page.route('**/assets/app-config.js', (route) =>
         route.fulfill({
             contentType: 'application/javascript',
-            body: `window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: ${JSON.stringify(STORAGE_BACKEND_URL)} };\n`,
+            body: `window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: ${JSON.stringify(backendUrl)} };\n`,
         })
     );
     return page;
@@ -101,6 +110,34 @@ export async function seedBrowserPlaylist(
             }),
         [id, title] as const
     );
+}
+
+/** A playlist added on one device appears, then a rename, on another. */
+export async function verifyCrossDeviceSourceRename(
+    browser: Browser
+): Promise<void> {
+    const first = await newServerPage(browser);
+    await openSources(first);
+    await addM3uUrlPlaylist(first, 'Shared M3U');
+
+    const second = await newServerPage(browser);
+    await openSources(second);
+    await expect(sourceRowByTitle(second, 'Shared M3U')).toBeVisible();
+
+    await first.locator('a[href="/workspace/sources"]').first().click();
+    const editor = await openSourceEditor(first, 'Shared M3U');
+    await updateSourceDialog(editor, { title: 'Renamed shared M3U' });
+    await editor
+        .locator('mat-dialog-actions')
+        .getByRole('button', { name: 'Save', exact: true })
+        .click();
+    await expect(editor).toBeHidden();
+    await expect(sourceRowByTitle(second, 'Renamed shared M3U')).toBeVisible({
+        timeout: 25000,
+    });
+
+    await first.context().close();
+    await second.context().close();
 }
 
 /** Editor regression: the writing client must replace its own parsed cache. */

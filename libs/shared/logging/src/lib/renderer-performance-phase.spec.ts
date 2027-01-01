@@ -79,11 +79,11 @@ function setHook(hook: RendererPerformancePhaseHook | null): void {
 describe('renderer performance phases', () => {
     afterEach(() => {
         setHook(null);
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('does not evaluate metadata while the global opt-in hook is absent', () => {
-        const metadata = jest.fn(() => ({ items: 3 }));
+        const metadata = vi.fn(() => ({ items: 3 }));
         const resultIdentity = { imported: true };
 
         const result = measure(

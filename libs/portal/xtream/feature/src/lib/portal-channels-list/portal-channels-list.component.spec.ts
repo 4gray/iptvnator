@@ -1,3 +1,4 @@
+import { ChannelVisibilityService } from '@iptvnator/m3u-state';
 import {
     EpgPreferencesService,
     EpgSourceSettingsService,
@@ -14,36 +15,21 @@ import {
     FavoriteItem,
     EpgQueueService,
     FavoritesService,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { ChannelListItemComponent } from '@iptvnator/ui/components';
 import { PortalChannelsListComponent } from './portal-channels-list.component';
 import { XtreamFavoriteMarksService } from './xtream-favorite-marks.service';
 import { EpgRefreshCoordinator } from './epg-refresh-coordinator.service';
 
-function buildEpgItem(params: {
-    id: string;
-    title: string;
-    start: string;
-    stop: string;
-    startTimestamp: number;
-    stopTimestamp: number;
-}) {
-    return {
-        id: params.id,
-        epg_id: `epg-${params.id}`,
-        title: params.title,
-        description: `${params.title} description`,
-        lang: 'en',
-        start: params.start,
-        end: params.stop,
-        stop: params.stop,
-        channel_id: 'channel-1',
-        start_timestamp: String(params.startTimestamp),
-        stop_timestamp: String(params.stopTimestamp),
-    };
-}
+import {
+    buildEpgItem,
+    demoPlaylist,
+    outgoingFavorite,
+    incomingFavorite,
+    createTranslateStub,
+} from './test-stubs/portal-channels-list';
 
 describe('PortalChannelsListComponent', () => {
     const testWindow = window as unknown as { electron?: unknown };
@@ -67,7 +53,11 @@ describe('PortalChannelsListComponent', () => {
         setSelectedCategory: jest.fn(),
         toggleFavorite: jest.fn().mockResolvedValue(true),
     };
-    const epgResults$ = new Subject<{ streamId: number; items: unknown[] }>();
+    const epgResults$ = new Subject<{
+        streamId: number;
+        items: unknown[];
+        ownerKey?: string;
+    }>();
     const favoritesService = {
         getFavorites: jest.fn().mockReturnValue(of([] as FavoriteItem[])),
     };
@@ -76,6 +66,15 @@ describe('PortalChannelsListComponent', () => {
         getCached: jest.fn().mockReturnValue(null),
         enqueue: jest.fn().mockResolvedValue(undefined),
         invalidate: jest.fn(),
+        // The queue keys results by account; the mock by server URL.
+        isResultFor: jest.fn(
+            (
+                result: { ownerKey?: string },
+                credentials: { serverUrl: string }
+            ) =>
+                result.ownerKey === undefined ||
+                result.ownerKey === credentials.serverUrl
+        ),
     };
     let providerEpgAvailable = true;
 
@@ -95,7 +94,9 @@ describe('PortalChannelsListComponent', () => {
         selectedContentType.set('live');
         currentPlaylist.set(null);
         selectedCategoryId.set(1);
-        favoritesService.getFavorites.mockReturnValue(of([] as FavoriteItem[]));
+        favoritesService.getFavorites
+            .mockReset()
+            .mockReturnValue(of([] as FavoriteItem[]));
         epgQueueService.getCached.mockReturnValue(null);
         epgQueueService.enqueue.mockClear();
         epgQueueService.invalidate.mockClear();
@@ -103,31 +104,10 @@ describe('PortalChannelsListComponent', () => {
         await TestBed.configureTestingModule({
             imports: [PortalChannelsListComponent, NoopAnimationsModule],
             providers: [
+                { provide: ChannelVisibilityService, useValue: {} },
                 {
                     provide: TranslateService,
-                    useValue: {
-                        instant: (key: string) =>
-                            key === 'CHANNELS.LOADING'
-                                ? 'Loading channels...'
-                                : key,
-                        get: (key: string) =>
-                            of(
-                                key === 'CHANNELS.LOADING'
-                                    ? 'Loading channels...'
-                                    : key
-                            ),
-                        stream: (key: string) =>
-                            of(
-                                key === 'CHANNELS.LOADING'
-                                    ? 'Loading channels...'
-                                    : key
-                            ),
-                        onLangChange: new Subject(),
-                        onTranslationChange: new Subject(),
-                        onDefaultLangChange: new Subject(),
-                        currentLang: 'en',
-                        defaultLang: 'en',
-                    },
+                    useValue: createTranslateStub(),
                 },
                 {
                     provide: XtreamStore,
@@ -195,7 +175,7 @@ describe('PortalChannelsListComponent', () => {
             fixture.nativeElement.querySelector('.channels-loading-state')
         ).not.toBeNull();
         expect(
-            fixture.nativeElement.querySelector('.empty-search-state')
+            fixture.nativeElement.querySelector('app-state-view')
         ).toBeNull();
     });
 
@@ -208,7 +188,7 @@ describe('PortalChannelsListComponent', () => {
             fixture.nativeElement.querySelector('.channels-loading-state')
         ).toBeNull();
         expect(
-            fixture.nativeElement.querySelector('.empty-search-state')
+            fixture.nativeElement.querySelector('app-state-view')
         ).not.toBeNull();
     });
 
@@ -286,12 +266,7 @@ describe('PortalChannelsListComponent', () => {
                 xtream_id: 50,
             },
         ]);
-        currentPlaylist.set({
-            id: 'playlist-1',
-            password: 'secret',
-            serverUrl: 'http://demo.example',
-            username: 'demo',
-        });
+        currentPlaylist.set(demoPlaylist);
 
         fixture.detectChanges();
 
@@ -376,12 +351,7 @@ describe('PortalChannelsListComponent', () => {
                 xtream_id: 50,
             },
         ]);
-        currentPlaylist.set({
-            id: 'playlist-1',
-            password: 'secret',
-            serverUrl: 'http://demo.example',
-            username: 'demo',
-        });
+        currentPlaylist.set(demoPlaylist);
 
         fixture.detectChanges();
         await renderViewport(fixture);
@@ -433,6 +403,79 @@ describe('PortalChannelsListComponent', () => {
         expect(epgQueueService.enqueue).not.toHaveBeenCalled();
     });
 
+    it("drops another playlist's preview and asks for the new account's guide", async () => {
+        // Panels number streams from 1: stream 50 exists on both playlists.
+        jest.useFakeTimers();
+        jest.setSystemTime(new Date('2026-04-05T05:45:00.000Z'));
+        selectedTypeContentLoading.set(false);
+        selectedChannels.set([{ title: 'Synthetic Fifty', xtream_id: 50 }]);
+        currentPlaylist.set(demoPlaylist);
+        fixture.detectChanges();
+        await renderViewport(fixture);
+        epgResults$.next({
+            streamId: 50,
+            items: [
+                buildEpgItem({
+                    id: 'old',
+                    title: 'Other Playlist Show',
+                    start: '2026-04-05T05:30:00.000Z',
+                    stop: '2026-04-05T06:30:00.000Z',
+                    startTimestamp:
+                        Date.parse('2026-04-05T05:30:00.000Z') / 1000,
+                    stopTimestamp:
+                        Date.parse('2026-04-05T06:30:00.000Z') / 1000,
+                }),
+            ],
+        });
+        const component = fixture.componentInstance;
+        expect(component.epgPrograms.get(50)?.title).toBe(
+            'Other Playlist Show'
+        );
+
+        const other = {
+            ...demoPlaylist,
+            id: 'playlist-2',
+            serverUrl: 'http://other.example',
+        };
+        currentPlaylist.set(other);
+        epgQueueService.enqueue.mockClear();
+        jest.advanceTimersByTime(60 * 1000);
+        fixture.detectChanges();
+
+        expect(component.epgPrograms.has(50)).toBe(false);
+        // The rendered row lets go of it too, with no replacement yet.
+        expect(
+            fixture.debugElement
+                .query(By.directive(ChannelListItemComponent))
+                .injector.get(ChannelListItemComponent)
+                .epgProgram()
+        ).toBeNull();
+        expect(epgQueueService.enqueue).toHaveBeenCalledWith(
+            [expect.objectContaining({ streamId: 50 })],
+            expect.any(Set),
+            expect.objectContaining({ serverUrl: other.serverUrl })
+        );
+
+        // A late answer for the playlist shown before stays off the row.
+        epgResults$.next({
+            streamId: 50,
+            ownerKey: demoPlaylist.serverUrl,
+            items: [
+                buildEpgItem({
+                    id: 'late',
+                    title: 'Late Other Playlist Show',
+                    start: '2026-04-05T05:30:00.000Z',
+                    stop: '2026-04-05T06:30:00.000Z',
+                    startTimestamp:
+                        Date.parse('2026-04-05T05:30:00.000Z') / 1000,
+                    stopTimestamp:
+                        Date.parse('2026-04-05T06:30:00.000Z') / 1000,
+                }),
+            ],
+        });
+        expect(component.epgPrograms.has(50)).toBe(false);
+    });
+
     it('re-fetches EPG on the refresh tick once the cache has expired, without blanking the row (#767)', async () => {
         // The queue's own cache is short-lived (a 5 minute TTL); a channel
         // left on screen without a scroll event needs the periodic refresh
@@ -447,12 +490,7 @@ describe('PortalChannelsListComponent', () => {
                 xtream_id: 50,
             },
         ]);
-        currentPlaylist.set({
-            id: 'playlist-1',
-            password: 'secret',
-            serverUrl: 'http://demo.example',
-            username: 'demo',
-        });
+        currentPlaylist.set(demoPlaylist);
 
         fixture.detectChanges();
         await renderViewport(fixture);
@@ -526,12 +564,7 @@ describe('PortalChannelsListComponent', () => {
                 xtream_id: index + 1,
             }))
         );
-        currentPlaylist.set({
-            id: 'playlist-1',
-            password: 'secret',
-            serverUrl: 'http://demo.example',
-            username: 'demo',
-        });
+        currentPlaylist.set(demoPlaylist);
 
         fixture.detectChanges();
         epgQueueService.enqueue.mockClear();
@@ -559,12 +592,7 @@ describe('PortalChannelsListComponent', () => {
         jest.setSystemTime(new Date(nowIso));
         selectedTypeContentLoading.set(false);
         selectedChannels.set([{ title: 'Cartoon Network', xtream_id: 50 }]);
-        currentPlaylist.set({
-            id: 'playlist-1',
-            password: 'secret',
-            serverUrl: 'http://demo.example',
-            username: 'demo',
-        });
+        currentPlaylist.set(demoPlaylist);
 
         fixture.detectChanges();
         await renderViewport(fixture);
@@ -745,6 +773,64 @@ describe('PortalChannelsListComponent', () => {
         );
     });
 
+    it('loads the first viewport of a list that opened while its content was loading', async () => {
+        jest.useFakeTimers();
+        // First render shows the loading skeleton: there is no viewport yet.
+        fixture.detectChanges();
+        expect(fixture.componentInstance.viewport()).toBeUndefined();
+
+        selectedTypeContentLoading.set(false);
+        selectedChannels.set([
+            { title: 'Sample One', xtream_id: 61 },
+            { title: 'Sample Two', xtream_id: 62 },
+        ]);
+        currentPlaylist.set(demoPlaylist);
+        fixture.detectChanges();
+        await renderViewport(fixture);
+
+        // Well before the one-minute refresh tick.
+        expect(epgQueueService.enqueue).toHaveBeenCalledWith(
+            [
+                expect.objectContaining({ streamId: 61 }),
+                expect.objectContaining({ streamId: 62 }),
+            ],
+            new Set([61, 62]),
+            expect.objectContaining({ serverUrl: 'http://demo.example' })
+        );
+    });
+
+    it('loads a new category whose rows keep the same index range at once', async () => {
+        await renderSingleChannel(fixture, '2026-04-05T06:03:00.000Z');
+
+        selectedChannels.set([{ title: 'Sample Other', xtream_id: 78 }]);
+        fixture.detectChanges();
+        jest.advanceTimersByTime(300);
+
+        expect(epgQueueService.enqueue).toHaveBeenCalledWith(
+            [expect.objectContaining({ streamId: 78 })],
+            new Set([78]),
+            expect.objectContaining({ serverUrl: 'http://demo.example' })
+        );
+    });
+
+    it('keeps loading after the viewport is recreated', async () => {
+        await renderSingleChannel(fixture, '2026-04-05T06:03:00.000Z');
+
+        // Back to the skeleton and out again: a new viewport instance.
+        selectedTypeContentLoading.set(true);
+        fixture.detectChanges();
+        selectedTypeContentLoading.set(false);
+        selectedChannels.set([{ title: 'Sample Again', xtream_id: 79 }]);
+        fixture.detectChanges();
+        await renderViewport(fixture);
+
+        expect(epgQueueService.enqueue).toHaveBeenCalledWith(
+            [expect.objectContaining({ streamId: 79 })],
+            new Set([79]),
+            expect.objectContaining({ serverUrl: 'http://demo.example' })
+        );
+    });
+
     it('refreshes nothing while a search shows no results', async () => {
         // A search with no matches destroys the viewport, so there is no
         // rendered range at all; naming the rows it used to hold would keep
@@ -752,9 +838,25 @@ describe('PortalChannelsListComponent', () => {
         await renderSingleChannel(fixture, '2026-04-05T06:03:00.000Z');
         epgQueueService.getCached.mockReturnValue(null);
 
+        const counts: number[] = [];
+        fixture.componentInstance.visibleCountChange.subscribe((count) =>
+            counts.push(count)
+        );
         fixture.componentRef.setInput('searchTermInput', 'no-such-channel');
         fixture.detectChanges();
         epgQueueService.enqueue.mockClear();
+        // The layout words its header count and prompt from this.
+        expect(counts.at(-1)).toBe(0);
+        const state = (): HTMLElement | null =>
+            fixture.nativeElement.querySelector('[data-test-id$="no-matches"]');
+        expect(state()).toBeNull();
+        // A host that owns the search gets the term and the way out here.
+        const cleared = jest.fn();
+        fixture.componentInstance.clearSearchRequested.subscribe(cleared);
+        fixture.componentRef.setInput('searchClearable', true);
+        fixture.detectChanges();
+        state()?.querySelector('button')?.click();
+        expect(cleared).toHaveBeenCalledTimes(1);
 
         jest.advanceTimersByTime(5 * 60 * 1000);
 
@@ -945,20 +1047,8 @@ describe('PortalChannelsListComponent', () => {
     });
 
     it('refreshes live hearts on synchronization and discards superseded loads', () => {
-        const old: FavoriteItem = {
-            content_id: 50,
-            playlist_id: 'synthetic-playlist',
-            type: 'live',
-            title: 'Synthetic old channel',
-            category_id: 1,
-            xtream_id: 50,
-        };
-        const next: FavoriteItem = {
-            ...old,
-            content_id: 51,
-            xtream_id: 51,
-            title: 'Synthetic new channel',
-        };
+        const old = outgoingFavorite;
+        const next = incomingFavorite;
         favoritesService.getFavorites.mockReturnValue(of([old]));
         currentPlaylist.set({
             id: 'synthetic-playlist',
@@ -987,6 +1077,55 @@ describe('PortalChannelsListComponent', () => {
         expect(favoritesService.getFavorites).toHaveBeenCalledTimes(calls);
     });
 
+    it.each([false, true])(
+        'clears mounted hearts and waits for incoming membership (failure=%s)',
+        (failure) => {
+            const old = outgoingFavorite;
+            const incoming = new Subject<FavoriteItem[]>();
+            favoritesService.getFavorites
+                .mockReturnValueOnce(of([old]))
+                .mockReturnValueOnce(incoming);
+            currentPlaylist.set({ id: 'synthetic-playlist' });
+            fixture.detectChanges();
+            const component = fixture.componentInstance;
+            expect(component.favorites.has('live:50')).toBe(true);
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            expect(component.favorites.size).toBe(0);
+            component.toggleFavorite(new MouseEvent('click'), {
+                xtream_id: 50,
+                type: 'live',
+            } as never);
+            expect(storeSignals.toggleFavorite).not.toHaveBeenCalled();
+            if (failure) {
+                incoming.error(
+                    new Error('Synthetic unavailable incoming favorites')
+                );
+                expect(component.favorites.size).toBe(0);
+                const next = new Subject<FavoriteItem[]>();
+                favoritesService.getFavorites.mockReturnValueOnce(next);
+                window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+                next.next([{ ...old, xtream_id: 51 }]);
+            } else incoming.next([{ ...old, xtream_id: 51 }]);
+            expect(component.favorites.has('live:50')).toBe(false);
+            expect(component.favorites.has('live:51')).toBe(true);
+            const calls = favoritesService.getFavorites.mock.calls.length;
+            fixture.destroy();
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            expect(favoritesService.getFavorites).toHaveBeenCalledTimes(calls);
+        }
+    );
+
+    it('loads favorite readiness when the playlist arrives after the list mounts', () => {
+        fixture.detectChanges();
+        favoritesService.getFavorites.mockReturnValueOnce(
+            of([outgoingFavorite])
+        );
+        currentPlaylist.set({ id: 'synthetic-playlist' });
+        fixture.detectChanges();
+        expect(fixture.componentInstance.favorites.get('live:50')).toBe(true);
+        expect(fixture.componentInstance.favoritesReady).toBe(true);
+    });
+
     it('does not mark a live item as favorite when only a colliding movie ID is favorited', () => {
         favoritesService.getFavorites.mockReturnValue(
             of([
@@ -1008,12 +1147,7 @@ describe('PortalChannelsListComponent', () => {
                 xtream_id: 290,
             },
         ]);
-        currentPlaylist.set({
-            id: 'playlist-1',
-            password: 'secret',
-            serverUrl: 'http://demo.example',
-            username: 'demo',
-        });
+        currentPlaylist.set(demoPlaylist);
 
         fixture.detectChanges();
 
@@ -1036,12 +1170,7 @@ describe('PortalChannelsListComponent', () => {
         favoritesService.getFavorites.mockReturnValue(favorites$);
         selectedTypeContentLoading.set(false);
         selectedChannels.set([{ title: 'Cartoon Network', xtream_id: 50 }]);
-        currentPlaylist.set({
-            id: 'playlist-1',
-            password: 'secret',
-            serverUrl: 'http://demo.example',
-            username: 'demo',
-        });
+        currentPlaylist.set(demoPlaylist);
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -1218,12 +1347,7 @@ describe('PortalChannelsListComponent', () => {
 
     it('passes the live content type when toggling a channel favorite', async () => {
         selectedTypeContentLoading.set(false);
-        currentPlaylist.set({
-            id: 'playlist-1',
-            password: 'secret',
-            serverUrl: 'http://demo.example',
-            username: 'demo',
-        });
+        currentPlaylist.set(demoPlaylist);
 
         fixture.detectChanges();
 
@@ -1245,12 +1369,7 @@ describe('PortalChannelsListComponent', () => {
         // The sidebar and the fullscreen channel panel each mount their own
         // instance; a heart toggled in one must flip in the other too.
         selectedTypeContentLoading.set(false);
-        currentPlaylist.set({
-            id: 'playlist-1',
-            password: 'secret',
-            serverUrl: 'http://demo.example',
-            username: 'demo',
-        });
+        currentPlaylist.set(demoPlaylist);
         fixture.detectChanges();
 
         const marks = TestBed.inject(XtreamFavoriteMarksService);
@@ -1258,14 +1377,18 @@ describe('PortalChannelsListComponent', () => {
         marks.changes$.subscribe((change) => published.push(change));
 
         // A toggle here is announced to every instance.
-        fixture.componentInstance.toggleFavorite(new MouseEvent('click'), {
-            title: 'Cartoon Network',
-            xtream_id: 253,
-        });
+        const item = { title: 'Synthetic live channel', xtream_id: 253 };
+        fixture.componentInstance.toggleFavorite(new MouseEvent('click'), item);
         await Promise.resolve();
         expect(published).toEqual([
             { playlistId: 'playlist-1', key: 'live:253', isFavorite: true },
         ]);
+
+        storeSignals.toggleFavorite.mockResolvedValueOnce(undefined);
+        fixture.componentInstance.toggleFavorite(new MouseEvent('click'), item);
+        await Promise.resolve();
+        expect(fixture.componentInstance.favorites.get('live:253')).toBe(true);
+        expect(published).toHaveLength(1);
 
         // A toggle announced by another instance lands here …
         marks.notify({

@@ -5,17 +5,26 @@
 :host {
     --diagnostic-utility-text: #c0c8d4;
     --diagnostic-utility-hover: #e7ecf3;
-    --app-focus-ring: var(--diagnostic-utility-hover);
 
     position: absolute;
     inset: 0;
     z-index: 5;
     container: playback-diagnostic / size;
+    /* Shows in the strip the panel leaves free for a header laid over the
+     * player (see the inset below). */
+    background: rgb(0 0 0 / 96%);
+}
+
+.web-player-diagnostic:not(.web-player-diagnostic--android) {
+    --app-focus-ring: var(--diagnostic-utility-hover);
 }
 
 .web-player-diagnostic {
     position: absolute;
-    inset: 0;
+    /* A host that lays its own header over the player (the inline player's
+     * title and Close) names its height, so the message starts under that
+     * header instead of behind it. */
+    inset: var(--playback-diagnostic-inset-top, 0px) 0 0;
     display: flex;
     align-items: flex-start;
     padding: clamp(24px, 9cqb, 92px) clamp(20px, 18cqi, 216px);
@@ -44,45 +53,29 @@
     margin-block: auto;
 }
 
-.web-player-diagnostic__badge {
-    display: inline-flex;
-    max-width: 100%;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 11px;
-    border: 1px solid rgb(255 174 66 / 42%);
-    border-radius: 6px;
-    background: rgb(255 148 35 / 15%);
-    color: #ffb24c;
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0;
-    line-height: 1.1;
-    text-transform: uppercase;
-}
-
-.web-player-diagnostic__badge mat-icon {
-    width: 16px;
-    height: 16px;
-    flex: 0 0 16px;
-    font-size: 16px;
-}
-
-.web-player-diagnostic__badge span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 .web-player-diagnostic__headline {
+    display: grid;
     max-width: 660px;
-    margin: 20px 0 0;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    margin: 0;
     color: #fff;
     font-size: 1.65rem;
     font-weight: 700;
     letter-spacing: 0;
-    line-height: 1.05;
+    line-height: 1.15;
+    text-wrap: balance;
+}
+
+.web-player-diagnostic__headline mat-icon {
+    width: 1em;
+    /* As tall as one line of the title, so the glyph centres on the first
+     * line of a title that wraps. */
+    height: 1lh;
+    color: #ffb24c;
+    font-size: inherit;
+    line-height: inherit;
 }
 
 .web-player-diagnostic__description {
@@ -93,12 +86,26 @@
     line-height: 1.48;
 }
 
-.web-player-diagnostic__meta {
+.web-player-diagnostic__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-1) var(--app-space-4);
     margin-top: 9px;
     color: rgb(255 255 255 / 48%);
-    font-family: monospace;
-    font-size: 0.82rem;
+    font-size: var(--app-text-sm);
     line-height: 1.35;
+}
+
+.web-player-diagnostic__fact {
+    display: inline-flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: var(--app-space-1);
+}
+
+.web-player-diagnostic__meta {
+    color: rgb(255 255 255 / 73%);
+    font-family: var(--app-font-mono, monospace);
     overflow-wrap: anywhere;
 }
 
@@ -111,7 +118,7 @@
     border-radius: 6px;
     background: rgb(255 255 255 / 5%);
     color: rgb(255 255 255 / 68%);
-    font-size: 0.78rem;
+    font-size: var(--app-text-xs);
     font-weight: 600;
     line-height: 1.3;
     overflow-wrap: anywhere;
@@ -140,20 +147,21 @@
     --playback-diagnostic-source-hover: #252d3b;
     --playback-diagnostic-source-selected: #243b5c;
     --playback-diagnostic-source-border: #657086;
-    --playback-diagnostic-source-ok-foreground: #4ade80;
-    --playback-diagnostic-source-ok-surface: #173928;
-    --playback-diagnostic-source-warn-foreground: #ffcf99;
-    --playback-diagnostic-source-warn-surface: #422e1d;
-    --playback-diagnostic-source-bad-foreground: #ff9aa6;
-    --playback-diagnostic-source-bad-surface: #451f27;
+    /* The dark status hues whatever the app theme: `status-dark` in
+     * libs/ui/styles/_scales.scss, written out because the spec loads this
+     * stylesheet as raw CSS, where a Sass module cannot be used. */
+    --app-status-success: #4ade80;
+    --app-status-warning: #fbbf24;
+    --app-status-danger: #ff8d9b;
     --app-on-surface: var(--playback-diagnostic-source-foreground);
-    --app-eyebrow-color: var(--playback-diagnostic-source-muted);
+    --app-heading-color: var(--playback-diagnostic-source-foreground);
+    --app-body-color: var(--playback-diagnostic-source-muted);
     --app-card-hover-bg: var(--playback-diagnostic-source-hover);
     --app-selection-color: var(--playback-diagnostic-source-accent);
-    --app-selection-surface: var(--playback-diagnostic-source-selected);
+    --app-selection-on-color: var(--playback-diagnostic-source-on-accent);
+    --app-list-selected-bg: var(--playback-diagnostic-source-selected);
     --app-widget-bg: var(--playback-diagnostic-source-surface);
     --app-widget-border: var(--playback-diagnostic-source-border);
-    --mat-sys-on-primary: var(--playback-diagnostic-source-on-accent);
     width: min(420px, 100%);
     min-width: 0;
     grid-column: 1 / -1;
@@ -165,17 +173,6 @@
     text-align: left;
     max-height: min(46cqb, 320px);
     overflow-y: auto;
-}
-
-/* VodSourceRow defines status variables on its own host. This more-specific,
- * panel-owned mapping keeps those tags on the same dark-overlay contract. */
-.web-player-diagnostic__alternatives app-vod-source-row {
-    --vod-source-ok-fg: var(--playback-diagnostic-source-ok-foreground);
-    --vod-source-ok-bg: var(--playback-diagnostic-source-ok-surface);
-    --vod-source-warn-fg: var(--playback-diagnostic-source-warn-foreground);
-    --vod-source-warn-bg: var(--playback-diagnostic-source-warn-surface);
-    --vod-source-bad-fg: var(--playback-diagnostic-source-bad-foreground);
-    --vod-source-bad-bg: var(--playback-diagnostic-source-bad-surface);
 }
 
 .web-player-diagnostic__alternatives--primary {
@@ -191,14 +188,14 @@
     margin: 0;
     padding: 6px 12px 8px;
     color: var(--diagnostic-utility-text);
-    font-size: 0.75rem;
+    font-size: var(--app-text-xs);
 }
 
 .web-player-diagnostic__alternatives-title {
     margin: 0;
     padding: 8px 12px 4px;
     color: rgb(255 255 255 / 55%);
-    font-size: 0.594rem;
+    font-size: var(--app-text-2xs);
     font-weight: 600;
     letter-spacing: 0.12em;
     overflow-wrap: anywhere;
@@ -218,6 +215,9 @@
     background: rgb(0 0 0 / 22%);
     color: #f5f5f5;
     cursor: pointer;
+    /* Buttons do not inherit the font by default; without this the cards
+     * render in the user agent's system font instead of the app font. */
+    font: inherit;
     text-align: left;
     transition:
         background-color 140ms ease,
@@ -256,14 +256,16 @@
 }
 
 .web-player-diagnostic__player-card--primary {
-    border-color: transparent;
-    background: #fff;
-    color: #151515;
+    /* The theme's call-to-action pair. The overlay stays dark in every theme,
+     * so the edge keeps a light theme's dark CTA distinct from the backdrop. */
+    border-color: rgb(255 255 255 / 28%);
+    background: var(--app-cta-bg);
+    color: var(--app-cta-fg);
 }
 
 .web-player-diagnostic__player-card--primary:hover {
-    border-color: transparent;
-    background: rgb(255 255 255 / 88%);
+    border-color: rgb(255 255 255 / 40%);
+    background: var(--app-cta-hover-bg, var(--app-cta-bg));
 }
 
 .web-player-diagnostic__player-card mat-icon {
@@ -282,7 +284,7 @@
  * card column, so the label wraps instead of ellipsizing the action. */
 .web-player-diagnostic__player-label {
     min-width: 0;
-    font-size: 0.95rem;
+    font-size: var(--app-text-lg);
     font-weight: 700;
     line-height: 1.15;
     overflow-wrap: anywhere;
@@ -294,8 +296,8 @@
     overflow: visible;
     overflow-wrap: anywhere;
     color: currentColor;
-    font-size: 0.78rem;
-    line-height: 1.1;
+    font-size: var(--app-text-xs);
+    line-height: 1.35;
     opacity: 0.62;
     text-overflow: clip;
     white-space: normal;
@@ -304,9 +306,9 @@
 .web-player-diagnostic__player-status {
     min-width: 0;
     color: currentColor;
-    font-size: 0.78rem;
+    font-size: var(--app-text-xs);
     font-weight: 600;
-    line-height: 1.1;
+    line-height: 1.3;
     opacity: 0.82;
     overflow-wrap: anywhere;
 }
@@ -340,7 +342,7 @@
     color: inherit;
     cursor: pointer;
     font: inherit;
-    font-size: 0.86rem;
+    font-size: var(--app-text-md);
     font-weight: 600;
     line-height: 1.2;
 }
@@ -392,7 +394,7 @@
     border-radius: 8px;
     background: rgb(255 255 255 / 5%);
     color: rgb(255 255 255 / 68%);
-    font-size: 0.78rem;
+    font-size: var(--app-text-xs);
     line-height: 1.3;
 }
 
@@ -421,13 +423,7 @@
         margin-block: 0;
     }
 
-    .web-player-diagnostic__badge,
-    .web-player-diagnostic__badge span {
-        white-space: normal;
-    }
-
     .web-player-diagnostic__headline {
-        margin-top: 16px;
         font-size: 1.48rem;
     }
 
@@ -461,18 +457,16 @@
     }
 
     .web-player-diagnostic__headline {
-        margin-top: 14px;
-        font-size: 1.35rem;
-        line-height: 1.08;
+        font-size: var(--app-text-2xl);
     }
 
     .web-player-diagnostic__description {
         margin-top: 8px;
-        font-size: 0.9rem;
+        font-size: var(--app-text-md);
         line-height: 1.38;
     }
 
-    .web-player-diagnostic__meta {
+    .web-player-diagnostic__facts {
         margin-top: 6px;
     }
 
@@ -504,37 +498,24 @@
         width: 100%;
     }
 
-    .web-player-diagnostic__badge {
-        gap: 6px;
-        padding: 4px 8px;
-        font-size: 0.7rem;
-        white-space: normal;
-    }
-
-    .web-player-diagnostic__badge span {
-        white-space: nowrap;
-    }
-
     .web-player-diagnostic__headline {
-        margin-top: 14px;
-        font-size: 1.35rem;
-        line-height: 1.08;
+        font-size: var(--app-text-2xl);
     }
 
     .web-player-diagnostic__description {
         margin-top: 10px;
-        font-size: 0.9rem;
+        font-size: var(--app-text-md);
         line-height: 1.38;
     }
 
-    .web-player-diagnostic__meta {
+    .web-player-diagnostic__facts {
         margin-top: 8px;
-        font-size: 0.74rem;
+        font-size: var(--app-text-xs);
     }
 
     .web-player-diagnostic__codec-hint {
         margin-top: 10px;
-        font-size: 0.72rem;
+        font-size: var(--app-text-xs);
     }
 
     .web-player-diagnostic__recommendations {
@@ -566,7 +547,7 @@
     .web-player-diagnostic__details summary {
         width: fit-content;
         min-height: 22px;
-        font-size: 0.82rem;
+        font-size: var(--app-text-sm);
     }
 
     .web-player-diagnostic__details[open] {
@@ -580,7 +561,7 @@
         gap: 6px;
         margin-top: 8px;
         padding: 10px;
-        font-size: 0.72rem;
+        font-size: var(--app-text-xs);
     }
 
     .web-player-diagnostic__detail-row {
@@ -603,10 +584,257 @@
     }
 
     .web-player-diagnostic__description {
-        font-size: 0.84rem;
+        font-size: var(--app-text-sm);
     }
 
     .web-player-diagnostic__player-label {
-        font-size: 0.88rem;
+        font-size: var(--app-text-md);
+    }
+}
+
+/* Phone-sized players: 16:9 across a 390px screen is 219px tall. The message
+ * has to fit that box without scrolling, so the title and the explanation
+ * keep two lines each, the facts stay in Details and the actions sit in a row
+ * of compact buttons. */
+@container playback-diagnostic (max-height: 300px) {
+    .web-player-diagnostic {
+        padding: var(--app-space-2-5) var(--app-space-3);
+    }
+
+    .web-player-diagnostic__headline {
+        font-size: var(--app-text-lg);
+        line-height: 1.2;
+    }
+
+    .web-player-diagnostic__headline span,
+    .web-player-diagnostic__description {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+
+    .web-player-diagnostic__description {
+        margin-top: var(--app-space-1);
+        font-size: var(--app-text-sm);
+        line-height: 1.3;
+    }
+
+    .web-player-diagnostic__facts,
+    .web-player-diagnostic__codec-hint,
+    .web-player-diagnostic__player-hint {
+        display: none;
+    }
+
+    .web-player-diagnostic__recommendations {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--app-space-1-5);
+        margin-top: var(--app-space-2);
+    }
+
+    .web-player-diagnostic__player-card {
+        min-height: 36px;
+        grid-template-columns: 18px minmax(0, 1fr);
+        gap: var(--app-space-1-5);
+        padding: var(--app-space-1-5) var(--app-space-3);
+    }
+
+    .web-player-diagnostic__player-label {
+        font-size: var(--app-text-sm);
+    }
+
+    .web-player-diagnostic__utilities {
+        display: flex;
+        align-items: center;
+        gap: var(--app-space-1) var(--app-space-3);
+        margin-top: var(--app-space-2);
+    }
+
+    .web-player-diagnostic__utility-button,
+    .web-player-diagnostic__details summary {
+        min-height: 20px;
+        font-size: var(--app-text-xs);
+    }
+
+    /* Three text links share one line of a phone only without their icons. */
+    .web-player-diagnostic__utilities mat-icon,
+    .web-player-diagnostic__divider {
+        display: none;
+    }
+}
+
+/* The thumbnail player docked beside the guide: room for the title only. */
+@container playback-diagnostic (max-height: 150px) {
+    .web-player-diagnostic {
+        padding: var(--app-space-2);
+    }
+
+    .web-player-diagnostic__headline {
+        font-size: var(--app-text-xs);
+    }
+
+    .web-player-diagnostic__headline span {
+        -webkit-line-clamp: 3;
+    }
+
+    .web-player-diagnostic__description,
+    .web-player-diagnostic__recommendations,
+    .web-player-diagnostic__utilities {
+        display: none;
+    }
+}
+
+.web-player-diagnostic--android {
+    --diagnostic-utility-text: var(--app-eyebrow-color);
+    --diagnostic-utility-hover: var(--app-on-surface);
+
+    padding: 16px;
+    padding: clamp(12px, 4cqi, 36px);
+    background: rgb(0 0 0 / 96%);
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__content {
+    box-sizing: border-box;
+    width: min(100%, 36rem);
+    margin: auto;
+    padding: 20px;
+    padding: clamp(14px, 4cqi, 28px);
+    border-radius: 14px;
+    background: var(--app-widget-bg);
+    color: var(--app-on-surface);
+}
+
+.web-player-diagnostic__android-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.web-player-diagnostic__android-header mat-icon {
+    flex: 0 0 24px;
+    color: var(--mat-sys-error);
+}
+
+.web-player-diagnostic__android-header h2 {
+    min-width: 0;
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+
+.web-player-diagnostic__recommendations--android {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.web-player-diagnostic__android-action {
+    min-height: 48px;
+}
+
+.web-player-diagnostic__android-action .web-player-diagnostic__player-label {
+    font-size: 1rem;
+    line-height: 1.25;
+    text-wrap: wrap;
+}
+
+.web-player-diagnostic__android-action:not(
+    .web-player-diagnostic__player-card--primary
+) {
+    border-color: var(--app-separator);
+    background: transparent;
+    color: var(--app-on-surface);
+}
+
+.web-player-diagnostic__android-action:not(
+        .web-player-diagnostic__player-card--primary
+    ):hover {
+    background: var(--app-card-hover-bg);
+}
+
+.web-player-diagnostic__android-action--wide {
+    grid-column: 1 / -1;
+}
+
+.web-player-diagnostic__android-action.web-player-diagnostic__player-card--primary {
+    min-height: 54px;
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__utilities {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 16px;
+    padding-block-start: 6px;
+    border-block-start: 1px solid var(--app-separator);
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__copy-status {
+    order: 1;
+    flex-basis: 100%;
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__copy-status:empty {
+    position: absolute;
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__utility-button,
+.web-player-diagnostic--android .web-player-diagnostic__details summary {
+    min-height: 44px;
+    overflow-wrap: anywhere;
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__utility-button mat-icon,
+.web-player-diagnostic--android
+    .web-player-diagnostic__details
+    summary
+    mat-icon {
+    flex: 0 0 16px;
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__details[open] {
+    flex-basis: 100%;
+}
+
+.web-player-diagnostic--android
+    .web-player-diagnostic__details[open]
+    summary
+    mat-icon {
+    transform: rotate(180deg);
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__details dl {
+    max-height: none;
+    overflow: visible;
+    border-color: var(--app-separator);
+    background: var(--app-card-hover-bg);
+    color: var(--app-on-surface);
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__detail-row dt {
+    color: var(--app-eyebrow-color);
+}
+
+.web-player-diagnostic--android
+    .web-player-diagnostic__player-card:focus-visible,
+.web-player-diagnostic--android
+    .web-player-diagnostic__utility-button:focus-visible,
+.web-player-diagnostic--android
+    .web-player-diagnostic__details
+    summary:focus-visible {
+    outline-color: var(--app-focus-ring);
+}
+
+@container playback-diagnostic (max-width: 35rem) {
+    .web-player-diagnostic__android-header h2 {
+        font-size: var(--app-text-xl);
+    }
+
+    .web-player-diagnostic__recommendations--android {
+        grid-template-columns: minmax(0, 1fr);
+        margin-top: 14px;
     }
 }

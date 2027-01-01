@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import type {
     ExternalPlayerSession,
     PlaybackPositionData,
@@ -288,6 +289,76 @@ describe('SerialDetailsPlaybackPositionState', () => {
 
         beforeEach(() => {
             save = jest.fn().mockResolvedValue(undefined);
+        });
+
+        it.each([false, true])(
+            'does not save a retired fallback launch (return=%s)',
+            async (returnToDefault) => {
+                let finish!: (value: ExternalPlayerSession) => void;
+                const pending = state.recordExternalLaunch(
+                    playback(2001, { startTime: 75 }),
+                    new Promise<ExternalPlayerSession>(
+                        (resolve) => (finish = resolve)
+                    ),
+                    save
+                );
+                setActivePersonalScope(
+                    'profile:11111111-1111-4111-8111-111111111111'
+                );
+                if (returnToDefault) setActivePersonalScope('shared');
+                try {
+                    finish(session);
+                    await pending;
+                    expect(save).not.toHaveBeenCalled();
+                    expect(state.positions().size).toBe(0);
+                } finally {
+                    setActivePersonalScope('shared');
+                }
+            }
+        );
+
+        it('does not save a fallback launch after leaving its page', async () => {
+            await state.recordExternalLaunch(
+                playback(2001),
+                Promise.resolve(session),
+                save,
+                () => false
+            );
+            expect(save).not.toHaveBeenCalled();
+        });
+
+        it('absorbs a scope refusal during the save without publishing into the incoming view', async () => {
+            let reject!: (error: Error) => void;
+            save.mockImplementationOnce(
+                () => new Promise<void>((_resolve, fail) => (reject = fail))
+            );
+            const pending = state.recordExternalLaunch(
+                playback(2001),
+                Promise.resolve(session),
+                save
+            );
+            await Promise.resolve();
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            try {
+                reject(new Error('Synthetic retired scope'));
+                await expect(pending).resolves.toBeUndefined();
+                expect(state.positions().size).toBe(0);
+            } finally {
+                setActivePersonalScope('shared');
+            }
+        });
+
+        it('reports a storage failure for the current launch', async () => {
+            save.mockRejectedValueOnce(new Error('Synthetic storage failure'));
+            await expect(
+                state.recordExternalLaunch(
+                    playback(2001),
+                    Promise.resolve(session),
+                    save
+                )
+            ).rejects.toThrow('Synthetic storage failure');
         });
 
         it('ignores launches that do not produce a session', async () => {

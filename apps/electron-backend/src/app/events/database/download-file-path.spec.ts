@@ -196,9 +196,9 @@ describe('partial download helpers', () => {
         const directory = mkdtempSync(join(tmpdir(), 'iptvnator-part-'));
 
         try {
-            expect(
-                getPartialDownloadSize(join(directory, 'missing.mp4'))
-            ).toBe(0);
+            expect(getPartialDownloadSize(join(directory, 'missing.mp4'))).toBe(
+                0
+            );
         } finally {
             rmSync(directory, { force: true, recursive: true });
         }

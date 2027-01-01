@@ -67,28 +67,13 @@ const jsonLd = [
   keywords={[`IPTVnator ${meta.label.toLowerCase()}`, meta.label, 'IPTVnator blog']}
   jsonLd={jsonLd}
 >
-  <section class="pt-36 pb-24">
-    <div class="mx-auto max-w-6xl px-6">
-      <a
-        href="/iptvnator/blog/"
-        class="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.1em] text-surface-500 transition-colors hover:text-accent-400"
-      >
-        <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-        </svg>
-        Back to blog
-      </a>
+  <section class="pb-24 pt-28 lg:pt-32">
+    <div class="wrap">
+      <a href="/iptvnator/blog/" class="inline-flex min-h-11 items-center text-base text-surface-300 transition-colors hover:text-surface-50">Back to blog</a>
 
-      <div class="mt-10 max-w-2xl">
-        <span class="font-mono text-xs uppercase tracking-[0.2em] text-accent-500">
-          Blog topic
-        </span>
-        <h1 class="mt-4 font-display text-3xl font-bold tracking-tight text-surface-50 sm:text-4xl">
-          {meta.label}
-        </h1>
-        <p class="mt-4 text-lg text-surface-400">{meta.description}</p>
-        <p class="mt-3 font-mono text-xs text-surface-500">{countLabel}</p>
-      </div>
+      <h1 class="mt-5 font-display text-5xl font-extrabold text-surface-50 sm:text-6xl">{meta.label}</h1>
+      <p class="mt-5 max-w-[62ch] text-lg text-surface-200">{meta.description}</p>
+      <p class="mt-2 text-base text-surface-300">{countLabel}</p>
 
       <BlogTagRail posts={allPosts} current={tag} class="mt-8" />
 

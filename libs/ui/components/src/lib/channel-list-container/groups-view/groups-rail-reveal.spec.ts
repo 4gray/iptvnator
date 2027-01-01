@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Component, ElementRef, inject, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { createGroupsRailReveal } from './groups-rail-reveal';
@@ -17,12 +18,16 @@ import { createGroupsRailReveal } from './groups-rail-reveal';
 class GroupsRailRevealHarnessComponent {
     readonly rows = signal(['Alpha', 'Middle', 'Zulu', 'Omega']);
     readonly selectedGroupKey = signal<string | null>(null);
+    readonly listShown = signal(true);
 
     constructor() {
+        const host = inject(ElementRef<HTMLElement>).nativeElement;
         createGroupsRailReveal({
-            host: inject(ElementRef<HTMLElement>).nativeElement,
             selectedGroupKey: this.selectedGroupKey,
             rowsChanged: () => this.rows(),
+            // null while the list is not on screen (rail folded, popover
+            // closed); showing it again is a new presentation.
+            listRoot: () => (this.listShown() ? host : null),
         });
     }
 }
@@ -30,7 +35,7 @@ class GroupsRailRevealHarnessComponent {
 describe('createGroupsRailReveal', () => {
     let fixture: ComponentFixture<GroupsRailRevealHarnessComponent>;
     let component: GroupsRailRevealHarnessComponent;
-    let scrollTo: jest.Mock;
+    let scrollTo: Mock;
 
     beforeEach(async () => {
         await TestBed.configureTestingModule({
@@ -55,7 +60,7 @@ describe('createGroupsRailReveal', () => {
         });
         container.scrollTop = 500;
         container.getBoundingClientRect = () => new DOMRect(0, 100, 200, 400);
-        scrollTo = jest.fn();
+        scrollTo = vi.fn();
         container.scrollTo = scrollTo;
         const rows = Array.from(
             container.querySelectorAll<HTMLElement>('[data-group-key]')
@@ -114,6 +119,27 @@ describe('createGroupsRailReveal', () => {
         container.scrollTop = 0;
 
         component.selectedGroupKey.set('Omega');
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(scrollTo).toHaveBeenCalledWith({
+            behavior: 'smooth',
+            top: 1920,
+        });
+    });
+
+    it('reveals the selected group again when its list is shown anew', async () => {
+        const container = mockRailGeometry([150, 250, 350, 2200]);
+        component.selectedGroupKey.set('Omega');
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        scrollTo.mockClear();
+        component.listShown.set(false);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        container.scrollTop = 0;
+        component.listShown.set(true);
         fixture.detectChanges();
         await fixture.whenStable();
 

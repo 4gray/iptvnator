@@ -16,7 +16,7 @@ describe('Xtream renderer console error evidence', () => {
     it('accepts only the exact three current IPC cancellation errors', () => {
         const exact = createXtreamRendererConsoleErrorBreakdown();
         for (const message of [
-            `Error saving Xtream content: ${cancelledInvoke}`,
+            `[Database] Error saving Xtream content: ${cancelledInvoke}`,
             `[withContent] Error fetching content ${cancelledInvoke}`,
             `[withContent] Error initializing content ${cancelledInvoke}`,
         ]) {
@@ -47,21 +47,21 @@ describe('Xtream renderer console error evidence', () => {
         for (const messages of [
             ['generic error', 'generic error', 'generic error'],
             [
-                `Error saving Xtream content: ${cancelledInvoke}`,
+                `[Database] Error saving Xtream content: ${cancelledInvoke}`,
                 `[withContent] Error fetching content ${cancelledInvoke}`,
             ],
             [
-                `Error saving Xtream content: ${cancelledInvoke}`,
+                `[Database] Error saving Xtream content: ${cancelledInvoke}`,
                 `[withContent] Error fetching content ${cancelledInvoke}`,
                 `[withContent] Error fetching content ${cancelledInvoke}`,
             ],
             [
-                'Error saving Xtream content: request failed',
+                '[Database] Error saving Xtream content: request failed',
                 '[withContent] Error fetching content request failed',
                 '[withContent] Error initializing content request failed',
             ],
             [
-                `Error saving Xtream content: ${cancelledInvoke}`,
+                `[Database] Error saving Xtream content: ${cancelledInvoke}`,
                 `[withContent] Error fetching content ${cancelledInvoke}`,
                 `[withContent] Error initializing content ${cancelledInvoke}`,
                 'unexpected fourth error',

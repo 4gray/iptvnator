@@ -1,7 +1,8 @@
+import { ChannelVisibilityService } from '@iptvnator/m3u-state';
 import { signal } from '@angular/core';
+import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, of } from 'rxjs';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
@@ -10,7 +11,7 @@ import {
     LiveLayoutSidebarStateService,
     PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     PlaylistsService,
     RuntimeCapabilitiesService,
@@ -19,6 +20,11 @@ import {
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import { ElectronStreamHeadersService } from '@iptvnator/ui/playback';
 import { StalkerLiveStreamLayoutComponent } from './stalker-live-stream-layout.component';
+
+const ERROR_TOAST = expect.objectContaining({
+    politeness: 'assertive',
+    panelClass: expect.arrayContaining(['app-notification--error']),
+});
 
 function deferred<T>() {
     let resolve!: (value: T) => void;
@@ -50,12 +56,13 @@ describe('StalkerLiveStreamLayoutComponent playback session ownership', () => {
             logo: 'two.png',
         },
     ];
+    const channelVisibility = { hideChannel: jest.fn() };
     const itvChannels = signal(channels);
     const selectedItvId = signal<string | undefined>(channels[0].id);
     const selectedItem = signal<(typeof channels)[number] | null>(channels[0]);
     const selectedContentType = signal<'itv' | 'radio'>('itv');
     const resolveItvPlayback = jest.fn();
-    const snackBar = { open: jest.fn() };
+    const snackBar = { open: jest.fn().mockResolvedValue(null) };
     const store = {
         getSelectedCategoryLabel: signal({ name: 'All', labelKey: null }),
         currentPlaylist: playlist,
@@ -64,6 +71,7 @@ describe('StalkerLiveStreamLayoutComponent playback session ownership', () => {
         selectedItvId,
         selectedItem,
         itvChannels,
+        visibleItvChannels: itvChannels,
         radioChannels: signal([]),
         searchPhrase: signal(''),
         hasMoreChannels: signal(false),
@@ -100,11 +108,15 @@ describe('StalkerLiveStreamLayoutComponent playback session ownership', () => {
         selectedItvId.set(channels[0].id);
         selectedItem.set(channels[0]);
         resolveItvPlayback.mockReset();
-        snackBar.open.mockReset();
+        snackBar.open.mockReset().mockResolvedValue(null);
         store.setSelectedItem.mockClear();
         await TestBed.configureTestingModule({
             imports: [StalkerLiveStreamLayoutComponent],
             providers: [
+                {
+                    provide: ChannelVisibilityService,
+                    useValue: channelVisibility,
+                },
                 { provide: StalkerStore, useValue: store },
                 {
                     provide: RuntimeCapabilitiesService,
@@ -147,7 +159,7 @@ describe('StalkerLiveStreamLayoutComponent playback session ownership', () => {
                 },
                 { provide: EpgRuntimeBridgeService, useValue: {} },
                 { provide: MatDialog, useValue: { open: jest.fn() } },
-                { provide: MatSnackBar, useValue: snackBar },
+                { provide: LazySnackBar, useValue: snackBar },
                 {
                     provide: TranslateService,
                     useValue: {
@@ -320,8 +332,8 @@ describe('StalkerLiveStreamLayoutComponent playback session ownership', () => {
 
         expect(snackBar.open).toHaveBeenCalledWith(
             'PORTALS.PLAYBACK_ERROR',
-            undefined,
-            { duration: 3000 }
+            'CLOSE',
+            ERROR_TOAST
         );
     });
 

@@ -1,7 +1,9 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import {
+    addStalkerPortal,
     addXtreamPortal,
     channelItemByTitle,
+    clickCategoryById,
     clickCategoryByNameExact,
     clickFirstGridListCard,
     closeElectronApp,
@@ -14,9 +16,18 @@ import {
     resetMockServers,
     saveSettings,
     test,
+    waitForStalkerCatalog,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import { fetchXtreamLiveFixture, getXtreamTitle } from './portal-mock-fixtures';
+import {
+    routePlayableStreams,
+    startAndConfirmPlayback,
+} from './playable-stream-fixture';
+import {
+    fetchStalkerCategoryFixture,
+    fetchXtreamLiveFixture,
+    getXtreamTitle,
+} from './portal-mock-fixtures';
 import { applyTheme } from './theme-contrast';
 
 // Fictional metadata and local artwork keep the attached focus report synthetic.
@@ -28,9 +39,9 @@ const SYNTHETIC_ACCOUNT = { username: 'marketing', password: 'marketing' };
 // ring on `:focus-visible`, and a component with an indicator of its own
 // keeps it. Every Tab stop below must show exactly one ring, on itself or on
 // the ancestor or sibling that draws it for it (a content card, a checkbox,
-// a select's form-field outline), in both themes, at 3:1 against what it
-// sits on where that is a flat colour, and not cut by an ancestor's
-// `overflow: hidden`. A mouse click leaves no ring.
+// a select's form-field outline, a compact field's box), in both themes, at
+// 3:1 against what it sits on where that is a flat colour, and not cut by an
+// ancestor's `overflow: hidden`. A mouse click leaves no ring.
 // ---------------------------------------------------------------------------
 
 type Ring = {
@@ -238,6 +249,11 @@ async function installProbe(page: Page): Promise<void> {
                     .closest('.mat-mdc-form-field')
                     ?.querySelector('.mdc-notched-outline__leading');
                 if (fieldOutline) candidates.push(fieldOutline);
+                // A compact field (`app-field`) rings its box, which sits
+                // further up than a select's own form field.
+                const fieldBox = el.closest('.app-field__box');
+                if (fieldBox && !candidates.includes(fieldBox))
+                    candidates.push(fieldBox);
                 // Geometry is read while focused: moving on may scroll.
                 pending = {
                     candidates,
@@ -478,6 +494,73 @@ async function openCommandPalette(page: Page): Promise<Locator> {
 }
 
 test.describe('Keyboard focus ring', () => {
+    test('@electron @stalker seeking keeps the detail shell ring off after a click', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['stalker']);
+        const series = await fetchStalkerCategoryFixture(request, 'series');
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await routePlayableStreams(page);
+            await openSettings(page);
+            await openSettingsSection(page, 'playback');
+            await page.getByTestId('select-video-player').click();
+            await page
+                .getByRole('option', {
+                    name: 'HTML5 video player',
+                    exact: true,
+                })
+                .click();
+            await saveSettings(page);
+            await page.keyboard.press('Escape');
+            await addStalkerPortal(page);
+            await waitForStalkerCatalog(page);
+            await openWorkspaceSection(page, 'Series');
+            await clickCategoryById(page, series.categoryId);
+            await clickFirstGridListCard(page);
+
+            const shell = page.locator('app-portal-detail-shell');
+            const episode = shell
+                .locator('.episode-card, .episode-list-item')
+                .first();
+            await startAndConfirmPlayback(page, () => episode.click(), 0.25);
+            const video = shell.locator('app-html-video-player video');
+            await expect(video).toBeVisible();
+            await video.evaluate((element: HTMLVideoElement) =>
+                element.pause()
+            );
+            const time = () =>
+                video.evaluate(
+                    (element: HTMLVideoElement) => element.currentTime
+                );
+            const clickShell = () => shell.click({ position: { x: 8, y: 28 } });
+
+            await clickShell();
+            await expect(shell).toBeFocused();
+            const beforeSeek = await time();
+            await page.keyboard.press('ArrowRight');
+            await expect.poll(time).toBeGreaterThan(beforeSeek + 4);
+            await expect(shell).toHaveCSS('outline-style', 'none');
+
+            await page.keyboard.press('Tab');
+            await expect(shell).not.toBeFocused();
+            await page.keyboard.press('Shift+Tab');
+            await expect(shell).toBeFocused();
+            await expect(shell).toHaveCSS('outline-style', 'solid');
+
+            await clickShell();
+            await expect(shell).toBeFocused();
+            await expect(shell).toHaveCSS('outline-style', 'none');
+            await page.keyboard.press('ArrowLeft');
+            await expect.poll(time).toBeLessThan(beforeSeek + 1);
+            await expect(shell).toHaveCSS('outline-style', 'none');
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
     test('@electron @theme every Tab stop shows one visible ring in both themes, a click none', async ({
         dataDir,
         request,
@@ -556,32 +639,32 @@ test.describe('Keyboard focus ring', () => {
             await expect(
                 page.locator('app-workspace-sources app-source-row').first()
             ).toBeVisible();
-            // Add, the Type and Status rows, Clean up, Sort, then the first
-            // row and its actions; Check again lives in the row's menu.
+            // Add, the Type and Status rows, Clean up, Edit channels, Sort,
+            // then the first row and its actions; Check again lives in the row's menu.
             await walk(
                 'sources list',
                 page.locator('app-workspace-shell'),
                 page
                     .locator('app-workspace-sources-filters-panel button')
                     .first(),
-                16
+                17
             );
             expect(
                 report['sources list (dark)'].map((stop) => stop.label)
-            ).toContain('Playlist actions');
+            ).toContain('Source actions');
 
-            // The live EPG list: its rows are Tab stops (`role="button"`)
-            // with their own inset ring, then the row's info button.
+            // The live EPG list: each row's main button is a Tab stop whose
+            // inset ring the row draws, then the row's info button.
             const guide = await openLiveEpgList(page, request);
             await walk(
                 'epg list',
                 guide,
-                guide.locator('app-epg-list-view-row').first(),
+                guide.locator('app-epg-list-view-row .main').first(),
                 4
             );
             expect(
                 report['epg list (dark)'].map((stop) => stop.element)
-            ).toContainEqual(expect.stringMatching(/^app-epg-list-view-row\b/));
+            ).toContainEqual(expect.stringMatching(/^button\.main$/));
 
             // Settings: the section navigation, then the first page's
             // controls (selects, switches, the theme switcher).

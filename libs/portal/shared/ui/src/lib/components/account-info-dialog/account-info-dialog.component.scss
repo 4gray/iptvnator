@@ -1,0 +1,21 @@
+@use '../../../../../../../ui/styles/account-dialog';
+@use '../../../../../../../ui/styles/breakpoints' as bp;
+
+:host {
+    display: block;
+}
+
+// Stalker shows three hero stats (days left / tariff / MAC), not four.
+.account-dialog__hero-stats--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@include bp.width-below(compact) {
+    .account-dialog__hero-stats--three {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+        .account-stat:last-child:nth-child(odd) {
+            grid-column: 1 / -1;
+        }
+    }
+}

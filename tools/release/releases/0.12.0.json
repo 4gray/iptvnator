@@ -1,0 +1,219 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.12.0",
+  "date": "2023-03-11",
+  "tag": "v0.12.0",
+  "source": {
+    "kind": "changelog",
+    "path": "CHANGELOG.md",
+    "digest": "b2c2aff22b8a20c5f2bb8f55577ad5b4360fcfd06e931c200a4ef96f8751e3a5"
+  },
+  "entries": [
+    {
+      "id": "changelog:6:a3b893169f59e9b8",
+      "type": "breaking",
+      "area": null,
+      "body": "The storage location of playlists has been changed, now everything is stored in IndexedDB. So after the update you will see a panel offering to migrate playlists.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 6,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:10:40167099f7604ec9",
+      "type": "fix",
+      "area": null,
+      "body": "macos related window management improvements ([b336680](https://github.com/4gray/iptvnator/commit/**b336680ec93b6c2a78af08bf1847f6e133895719**))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "b336680ec93b6c2a78af08bf1847f6e133895719"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 10,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:11:a658149ccd08b0cd",
+      "type": "fix",
+      "area": null,
+      "body": "set epgSource as not required field ([049ed6b](https://github.com/4gray/iptvnator/commit/049ed6be519df602fd8eb5071fb17efe1a850000)), closes [#175](https://github.com/4gray/iptvnator/issues/175)",
+      "issues": [
+        175
+      ],
+      "pullRequests": [],
+      "commits": [
+        "049ed6be519df602fd8eb5071fb17efe1a850000"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 11,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:16:b7f7968b3be32a2f",
+      "type": "feature",
+      "area": null,
+      "body": "add cmd+q hotkey to close the app (macOS) ([f3e00e7](https://github.com/4gray/iptvnator/commit/f3e00e78aa65b64d058c27b616b0d11d1a374015)), closes [#181](https://github.com/4gray/iptvnator/issues/181)",
+      "issues": [
+        181
+      ],
+      "pullRequests": [],
+      "commits": [
+        "f3e00e78aa65b64d058c27b616b0d11d1a374015"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 16,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:17:d716253d74ea18eb",
+      "type": "feature",
+      "area": null,
+      "body": "add dockerfile and docker-compose ([4b97e3d](https://github.com/4gray/iptvnator/commit/4b97e3d4b3b84a57c5c09cc25c0c362de341e2ba))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "4b97e3d4b3b84a57c5c09cc25c0c362de341e2ba"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 17,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:18:90829128ed542b65",
+      "type": "feature",
+      "area": null,
+      "body": "add italian language ([3e3f18c](https://github.com/4gray/iptvnator/commit/3e3f18cabf3784bcfee17e54771ca0a5dbcbbf33))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "3e3f18cabf3784bcfee17e54771ca0a5dbcbbf33"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 18,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:19:fe29b89c99ac2ae5",
+      "type": "feature",
+      "area": null,
+      "body": "draggable channels in favorites list ([ba41c8d](https://github.com/4gray/iptvnator/commit/ba41c8dae5e82bd1f39fb9a6cd8518e25dcdb894))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "ba41c8dae5e82bd1f39fb9a6cd8518e25dcdb894"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 19,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:20:06a21b147b619f98",
+      "type": "feature",
+      "area": null,
+      "body": "export playlist as m3u ([7e4d6b1](https://github.com/4gray/iptvnator/commit/7e4d6b171fa87ffb7084344a10d653dd2cb30ea2))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "7e4d6b171fa87ffb7084344a10d653dd2cb30ea2"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 20,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:21:f3c06cb152609d93",
+      "type": "feature",
+      "area": null,
+      "body": "persist window size ([2ce60e0](https://github.com/4gray/iptvnator/commit/2ce60e0a205dd8034626f35bfea1632fcac56529)), closes [#205](https://github.com/4gray/iptvnator/issues/205)",
+      "issues": [
+        205
+      ],
+      "pullRequests": [],
+      "commits": [
+        "2ce60e0a205dd8034626f35bfea1632fcac56529"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 21,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:22:e200532361051021",
+      "type": "feature",
+      "area": "pwa",
+      "body": "load a m3u playlist as a URL parameter [#176](https://github.com/4gray/iptvnator/issues/176) ([344bd75](https://github.com/4gray/iptvnator/commit/344bd75c876ff3d26e5721e64e7b35cf7547950a))",
+      "issues": [
+        176
+      ],
+      "pullRequests": [],
+      "commits": [
+        "344bd75c876ff3d26e5721e64e7b35cf7547950a"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 22,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath"
+      ]
+    }
+  ]
+}

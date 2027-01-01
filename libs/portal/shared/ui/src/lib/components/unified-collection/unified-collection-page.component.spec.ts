@@ -6,9 +6,9 @@ import {
     signal,
     ViewChild,
 } from '@angular/core';
+import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonToggleGroup } from '@angular/material/button-toggle';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
@@ -19,7 +19,6 @@ import {
     CollectionScope,
     FavoritesChannelSortMode,
     OPEN_COLLECTION_DETAIL_STATE_KEY,
-    ScopeToggleService,
     UnifiedCollectionItem,
     WorkspaceViewCommandService,
     LiveLayoutSidebarStateService,
@@ -34,8 +33,8 @@ import {
     selectAllPlaylistsMeta,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import { BehaviorSubject } from 'rxjs';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { EMPTY, BehaviorSubject } from 'rxjs';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { COLLECTION_RELOAD_INDICATOR_DELAY_MS } from '@iptvnator/portal/shared/data-access';
 import { UnifiedCollectionPageComponent } from './unified-collection-page.component';
@@ -43,6 +42,7 @@ import { UnifiedCollectionDetailDirective } from './unified-collection-detail.di
 import { UnifiedGridTabComponent } from './unified-grid-tab.component';
 import { UnifiedLiveTabComponent } from './unified-live-tab.component';
 
+const ERR = expect.objectContaining({ politeness: 'assertive' });
 @Component({
     selector: 'app-unified-live-tab',
     template: '',
@@ -50,6 +50,7 @@ import { UnifiedLiveTabComponent } from './unified-live-tab.component';
 })
 class StubUnifiedLiveTabComponent {
     readonly items = input.required<UnifiedCollectionItem[]>();
+    readonly folderView = input<unknown>(null);
     readonly mode = input<'favorites' | 'recent'>('favorites');
     readonly searchTerm = input('');
     readonly autoOpenItem = input<unknown>(null);
@@ -161,13 +162,14 @@ describe('UnifiedCollectionPageComponent', () => {
     const dialogService = {
         openConfirmDialog: jest.fn(),
     };
-    const snackBar = { open: jest.fn() };
+    const snackBar = { open: jest.fn().mockResolvedValue(null) };
     const workspaceViewCommands = {
         registerCommand: jest.fn(),
     };
     const router = {
         navigate: jest.fn().mockResolvedValue(true),
         url: '/workspace/global-favorites',
+        events: EMPTY,
     };
 
     function toParamMapRecord(
@@ -262,7 +264,7 @@ describe('UnifiedCollectionPageComponent', () => {
                 TranslateModule.forRoot(),
             ],
             providers: [
-                { provide: MatSnackBar, useValue: snackBar },
+                { provide: LazySnackBar, useValue: snackBar },
                 {
                     provide: ActivatedRoute,
                     useValue: route,
@@ -286,11 +288,8 @@ describe('UnifiedCollectionPageComponent', () => {
                     },
                 },
                 {
-                    provide: ScopeToggleService,
-                    useValue: {
-                        getScope: jest.fn(() => signal<CollectionScope>('all')),
-                        setScope: jest.fn(),
-                    },
+                    provide: SettingsStore,
+                    useValue: { collectionScope: signal('switch') },
                 },
                 {
                     provide: UnifiedFavoritesDataService,
@@ -358,9 +357,7 @@ describe('UnifiedCollectionPageComponent', () => {
             await expect(
                 fixture.componentInstance.onFavoriteToggled(item)
             ).resolves.toBeUndefined();
-            expect(snackBar.open).toHaveBeenCalledWith(message, undefined, {
-                duration: 6000,
-            });
+            expect(snackBar.open).toHaveBeenCalledWith(message, 'CLOSE', ERR);
             const data = fixture.debugElement.injector.get(
                 UnifiedCollectionDataService
             );

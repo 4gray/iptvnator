@@ -54,6 +54,20 @@
         "description": "Tier A projects collect and trend source coverage. Tier B projects are validated without percentage coverage. Tier C projects are excluded from the source coverage baseline.",
         "tierA": [
             {
+                "name": "shared-epg-store",
+                "root": "libs/shared/epg-store",
+                "sourceRoot": "libs/shared/epg-store/src",
+                "validationCommand": "pnpm nx test shared-epg-store",
+                "e2eTags": ["@epg"]
+            },
+            {
+                "name": "shared-epg-parser",
+                "root": "libs/shared/epg-parser",
+                "sourceRoot": "libs/shared/epg-parser/src",
+                "validationCommand": "pnpm nx test shared-epg-parser",
+                "e2eTags": ["@epg"]
+            },
+            {
                 "name": "shared-epg",
                 "root": "libs/shared/epg",
                 "sourceRoot": "libs/shared/epg/src",
@@ -95,6 +109,34 @@
                 "sourceRoot": "libs/services/src",
                 "validationCommand": "pnpm nx test services",
                 "e2eTags": ["@m3u", "@persistence", "@settings"]
+            },
+            {
+                "name": "shared-server-storage",
+                "root": "libs/shared/server-storage",
+                "sourceRoot": "libs/shared/server-storage/src",
+                "validationCommand": "pnpm nx test shared-server-storage",
+                "e2eTags": ["@self-hosted"]
+            },
+            {
+                "name": "shared-sync",
+                "root": "libs/shared/sync",
+                "sourceRoot": "libs/shared/sync/src",
+                "validationCommand": "pnpm nx test shared-sync",
+                "e2eTags": ["@persistence", "@self-hosted"]
+            },
+            {
+                "name": "shared-sync-storage",
+                "root": "libs/shared/sync-storage",
+                "sourceRoot": "libs/shared/sync-storage/src",
+                "validationCommand": "pnpm nx test shared-sync-storage",
+                "e2eTags": ["@persistence", "@self-hosted"]
+            },
+            {
+                "name": "shared-tmdb-runtime",
+                "root": "libs/shared/tmdb-runtime",
+                "sourceRoot": "libs/shared/tmdb-runtime/src",
+                "validationCommand": "pnpm nx test shared-tmdb-runtime",
+                "e2eTags": ["@tmdb"]
             },
             {
                 "name": "epg-data-access",
@@ -160,6 +202,13 @@
                 "e2eTags": ["@xtream", "@stalker"]
             },
             {
+                "name": "portal-channel-editor-feature",
+                "root": "libs/portal/channel-editor/feature",
+                "sourceRoot": "libs/portal/channel-editor/feature/src",
+                "validationCommand": "pnpm nx test portal-channel-editor-feature",
+                "e2eTags": ["@m3u", "@xtream", "@stalker"]
+            },
+            {
                 "name": "portal-downloads-feature",
                 "root": "libs/portal/downloads/feature",
                 "sourceRoot": "libs/portal/downloads/feature/src",
@@ -188,6 +237,13 @@
                 "e2eTags": ["@xtream", "@stalker"]
             },
             {
+                "name": "portal-stalker-client",
+                "root": "libs/portal/stalker/client",
+                "sourceRoot": "libs/portal/stalker/client/src",
+                "validationCommand": "pnpm nx test portal-stalker-client",
+                "e2eTags": ["@stalker"]
+            },
+            {
                 "name": "portal-stalker-data-access",
                 "root": "libs/portal/stalker/data-access",
                 "sourceRoot": "libs/portal/stalker/data-access/src",
@@ -200,6 +256,13 @@
                 "sourceRoot": "libs/portal/stalker/feature/src",
                 "validationCommand": "pnpm nx test portal-stalker-feature",
                 "e2eTags": ["@stalker"]
+            },
+            {
+                "name": "portal-xtream-client",
+                "root": "libs/portal/xtream/client",
+                "sourceRoot": "libs/portal/xtream/client/src",
+                "validationCommand": "pnpm nx test portal-xtream-client",
+                "e2eTags": ["@xtream"]
             },
             {
                 "name": "portal-xtream-data-access",
@@ -258,11 +321,46 @@
                 "e2eTags": ["@m3u", "@search", "@persistence"]
             },
             {
+                "name": "ui-dialog",
+                "root": "libs/ui/dialog",
+                "sourceRoot": "libs/ui/dialog/src",
+                "validationCommand": "pnpm nx test ui-dialog",
+                "e2eTags": ["@settings", "@m3u"]
+            },
+            {
+                "name": "ui-breakpoints",
+                "root": "libs/ui/breakpoints",
+                "sourceRoot": "libs/ui/breakpoints/src",
+                "validationCommand": "pnpm nx test ui-breakpoints",
+                "e2eTags": ["@mobile", "@electron"]
+            },
+            {
+                "name": "ui-motion",
+                "root": "libs/ui/motion",
+                "sourceRoot": "libs/ui/motion/src",
+                "validationCommand": "pnpm nx test ui-motion",
+                "e2eTags": ["@a11y"]
+            },
+            {
+                "name": "ui-state",
+                "root": "libs/ui/state",
+                "sourceRoot": "libs/ui/state/src",
+                "validationCommand": "pnpm nx test ui-state",
+                "e2eTags": ["@m3u", "@xtream", "@stalker"]
+            },
+            {
                 "name": "ui-epg",
                 "root": "libs/ui/epg",
                 "sourceRoot": "libs/ui/epg/src",
                 "validationCommand": "pnpm nx test ui-epg",
                 "e2eTags": ["@epg"]
+            },
+            {
+                "name": "shared-portals",
+                "root": "libs/ui/shared-portals",
+                "sourceRoot": "libs/ui/shared-portals/src",
+                "validationCommand": "pnpm nx test shared-portals",
+                "e2eTags": ["@stalker", "@xtream"]
             },
             {
                 "name": "@iptvnator/pipes",
@@ -284,6 +382,41 @@
                 "sourceRoot": "libs/workspace/dashboard/data-access/src",
                 "validationCommand": "pnpm nx test workspace-dashboard-data-access",
                 "e2eTags": ["@dashboard", "@persistence"]
+            },
+            {
+                "name": "workspace-runtime-data-access",
+                "root": "libs/workspace/runtime/data-access",
+                "sourceRoot": "libs/workspace/runtime/data-access/src",
+                "validationCommand": "pnpm nx test workspace-runtime-data-access",
+                "e2eTags": ["@settings", "@persistence", "@pwa"]
+            },
+            {
+                "name": "workspace-settings-feature",
+                "root": "libs/workspace/settings/feature",
+                "sourceRoot": "libs/workspace/settings/feature/src",
+                "validationCommand": "pnpm nx test workspace-settings-feature",
+                "e2eTags": ["@settings", "@persistence"]
+            },
+            {
+                "name": "workspace-profiles-ui",
+                "root": "libs/workspace/profiles/ui",
+                "sourceRoot": "libs/workspace/profiles/ui/src",
+                "validationCommand": "pnpm nx test workspace-profiles-ui",
+                "e2eTags": ["@settings", "@pwa"]
+            },
+            {
+                "name": "workspace-profiles-util",
+                "root": "libs/workspace/profiles/util",
+                "sourceRoot": "libs/workspace/profiles/util/src",
+                "validationCommand": "pnpm nx test workspace-profiles-util",
+                "e2eTags": ["@settings", "@pwa"]
+            },
+            {
+                "name": "workspace-release-notes-ui",
+                "root": "libs/workspace/release-notes/ui",
+                "sourceRoot": "libs/workspace/release-notes/ui/src",
+                "validationCommand": "pnpm nx test workspace-release-notes-ui",
+                "e2eTags": ["@settings"]
             },
             {
                 "name": "workspace-dashboard-feature",
@@ -312,19 +445,19 @@
                 "name": "tv",
                 "root": "apps/tv",
                 "validationCommand": "pnpm nx run tv:verify-build",
-                "reason": "Independent Preact runtime: Node contracts run in tv-tests and browser workflows in tv-e2e. This target audits the browser build; the existing Tier A coverage collector is Jest-specific."
+                "reason": "Audit the independent Preact browser build and its package inputs."
             },
             {
                 "name": "tv-tests",
                 "root": "libs/tv/testing",
-                "validationCommand": "pnpm nx test tv-tests",
-                "reason": "Framework-free TV contracts use node:test. Percentage coverage is not integrated with the Jest-only Tier A collector; these tests remain an explicit validation gate without changing existing thresholds."
+                "validationCommand": "pnpm nx test tv",
+                "reason": "The tv test target runs the application suites and depends on tv-tests:test for the shared node:test contracts."
             },
             {
                 "name": "tv-e2e",
                 "root": "apps/tv-e2e",
                 "validationCommand": "pnpm nx e2e tv-e2e",
-                "reason": "Playwright semantic TV workflows are validated separately from source percentage coverage."
+                "reason": "Run TV Playwright locally for affected changes. The PR workflow runs web and Electron suites."
             },
             {
                 "name": "website",
@@ -391,6 +524,12 @@
                 "root": "apps/tv-setup",
                 "validationCommand": "pnpm nx build tv-setup",
                 "reason": "Small phone-only companion UI; browser pairing flows in tv-e2e validate its behavior. No Jest unit target."
+            },
+            {
+                "name": "tv-webos-service",
+                "root": "apps/tv-webos-service",
+                "validationCommand": "pnpm nx test tv-webos-service",
+                "reason": "The LG webOS provider service runs on the TV's Node 8. Its node:test specs and verify-runtime.mjs exercise the built bundle against local HTTP servers; percentage coverage is not integrated with the Jest-only Tier A collector."
             }
         ],
         "tierC": [
@@ -413,11 +552,6 @@
                 "name": "remote-control",
                 "root": "libs/ui/remote-control",
                 "reason": "Small phone UI: focused specs cover its labels and language choice; validate the rest through remote-control flows."
-            },
-            {
-                "name": "shared-portals",
-                "root": "libs/ui/shared-portals",
-                "reason": "Type-only library after the dead epg-view/live-epg-panel components were removed; only the LiveEpgPanelSummary interface remains, so there is no runtime code to unit test."
             }
         ]
     },

@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
 import {
     DB_WORKER_OPERATIONS,
     DbOperationEvent,
+    MAIN_DISPATCHED_DB_WORKER_OPERATIONS,
 } from '../../workers/database-worker.types';
 import {
     operationId,
@@ -23,6 +25,7 @@ const mockRegisteredHandlers = new Map<string, IpcHandler>();
 const mockWorkerRequest = jest.fn();
 const mockWorkerCancel = jest.fn();
 const mockGetDatabase = jest.fn();
+const epgDatabasePath = '/synthetic/profile/iptvnator.db';
 
 jest.mock('electron', () => ({
     ipcMain: {
@@ -33,6 +36,9 @@ jest.mock('electron', () => ({
 }));
 
 jest.mock('../../services/database-worker-client', () => ({
+    epgSearchWorkerClient: {
+        request: (...args: unknown[]) => mockWorkerRequest(...args),
+    },
     databaseWorkerClient: {
         request: (...args: unknown[]) => mockWorkerRequest(...args),
         cancel: (...args: unknown[]) => mockWorkerCancel(...args),
@@ -50,10 +56,12 @@ jest.mock('../../database/connection', () => ({
 async function importDatabaseEventModules(): Promise<void> {
     await import('./category.events');
     await import('./content.events');
+    await import('./epg-db.events');
     await import('./favorites.events');
     await import('./playback-position.events');
     await import('./playlist.events');
     await import('./recently-viewed.events');
+    await import('./stalker-catalog.events');
     await import('./tmdb.events');
     await import('./vod-sources.events');
     await import('./xtream.events');
@@ -84,6 +92,10 @@ function getLastWorkerRequestCall(): unknown[] {
         mockWorkerRequest.mock.calls.length - 1
     ];
 }
+
+const rendererOperations = DB_WORKER_OPERATIONS.filter(
+    (operation) => !MAIN_DISPATCHED_DB_WORKER_OPERATIONS.includes(operation)
+);
 
 describe('database worker IPC contract', () => {
     it('flushes parked DOM recovery before native catalog deletion', async () => {
@@ -157,6 +169,17 @@ describe('database worker IPC contract', () => {
         }
     );
 
+    it('flushes deferred live history removals before writing the native batch', async () => {
+        const event = createIpcEvent();
+        await getHandler('DB_REMOVE_RECENT_ITEMS_BATCH')(event, [
+            { playlistId, liveXtreamId: 42 },
+        ]);
+        expect(event.sender.session.flushStorageData).toHaveBeenCalledTimes(1);
+        expect(
+            event.sender.session.flushStorageData.mock.invocationCallOrder[0]
+        ).toBeLessThan(mockWorkerRequest.mock.invocationCallOrder[0]);
+    });
+
     it.each(['DB_CLEAR_RECENTLY_VIEWED', 'DB_CLEAR_PLAYLIST_RECENT_ITEMS'])(
         '%s does not acknowledge a clear when dormant state cannot be persisted',
         async (channel) => {
@@ -171,12 +194,26 @@ describe('database worker IPC contract', () => {
         }
     );
 
+    const previousProfile = process.env['IPTVNATOR_SOURCE_PROFILE'];
+    beforeAll(() => {
+        process.env['IPTVNATOR_SOURCE_PROFILE'] = createHash('sha256')
+            .update('activity-test-instance')
+            .digest('hex');
+    });
+    afterAll(() => {
+        if (previousProfile === undefined)
+            delete process.env['IPTVNATOR_SOURCE_PROFILE'];
+        else process.env['IPTVNATOR_SOURCE_PROFILE'] = previousProfile;
+    });
+
     beforeEach(async () => {
         jest.resetModules();
         mockRegisteredHandlers.clear();
         mockWorkerRequest.mockReset().mockResolvedValue({ success: true });
         mockWorkerCancel.mockReset().mockResolvedValue({ success: true });
-        mockGetDatabase.mockReset().mockResolvedValue({});
+        mockGetDatabase.mockReset().mockResolvedValue({
+            $client: { name: epgDatabasePath },
+        });
 
         await importDatabaseEventModules();
     });
@@ -192,11 +229,26 @@ describe('database worker IPC contract', () => {
             )
             .sort();
 
-        expect(registeredDbChannels).toEqual([...DB_WORKER_OPERATIONS].sort());
+        expect(registeredDbChannels).toEqual([...rendererOperations].sort());
+        expect(
+            mockRegisteredHandlers.has('DB_READ_STANDALONE_CATEGORY_SELECTION')
+        ).toBe(true);
         expect(mockRegisteredHandlers.has('DB_CANCEL_OPERATION')).toBe(true);
         expect(mockRegisteredHandlers.has('DB_RECOVER_LEGACY_PLAYLISTS')).toBe(
             true
         );
+    });
+
+    it('rejects a standalone category import for another instance before dispatch', async () => {
+        await expect(
+            getHandler('DB_READ_STANDALONE_CATEGORY_SELECTION')(
+                createIpcEvent(),
+                playlistId,
+                'live',
+                'other-instance'
+            )
+        ).rejects.toThrow('No verified connected category import owner');
+        expect(mockWorkerRequest).not.toHaveBeenCalled();
     });
 
     it.each(workerIpcContractCases)(
@@ -207,7 +259,13 @@ describe('database worker IPC contract', () => {
 
             await handler(ipcEvent, ...args);
 
-            if (forwardsEvents) {
+            if (operation === 'DB_SEARCH_EPG_PROGRAMS') {
+                expect(mockWorkerRequest).toHaveBeenLastCalledWith(
+                    operation,
+                    payload,
+                    { epgDatabasePath }
+                );
+            } else if (forwardsEvents) {
                 expect(mockWorkerRequest).toHaveBeenLastCalledWith(
                     operation,
                     payload,
@@ -260,7 +318,7 @@ describe('database worker IPC contract', () => {
     it('covers every worker operation in the payload contract cases', () => {
         expect(
             new Set(workerIpcContractCases.map(({ operation }) => operation))
-        ).toEqual(new Set(DB_WORKER_OPERATIONS));
+        ).toEqual(new Set(rendererOperations));
     });
 
     it('forwards request-scoped worker events only while the renderer exists', async () => {
@@ -308,5 +366,52 @@ describe('database worker IPC contract', () => {
 
         expect(mockWorkerCancel).toHaveBeenCalledWith(operationId);
         expect(result).toEqual({ success: true });
+    });
+
+    it.each([
+        ['DB_DELETE_PLAYLIST', [playlistId, operationId]],
+        ['DB_DELETE_ALL_PLAYLISTS', [operationId]],
+        ['DB_DELETE_XTREAM_CONTENT', [playlistId, operationId]],
+        ['DB_RESTORE_XTREAM_USER_DATA', [playlistId, [], [], operationId]],
+        ['DB_SAVE_CONTENT', [playlistId, streams, 'movie', operationId]],
+    ])(
+        '%s logs a failed worker request under the Database scope and rethrows',
+        async (channel, args) => {
+            const consoleError = jest
+                .spyOn(console, 'error')
+                .mockImplementation(() => undefined);
+            mockWorkerRequest.mockRejectedValue(new Error('worker broke'));
+            try {
+                await expect(
+                    getHandler(channel)(createIpcEvent(), ...args)
+                ).rejects.toThrow('worker broke');
+                expect(consoleError).toHaveBeenCalledWith(
+                    '[Database]',
+                    `Error handling ${channel}:`,
+                    expect.objectContaining({ message: 'worker broke' })
+                );
+            } finally {
+                consoleError.mockRestore();
+            }
+        }
+    );
+
+    it('logs a failed cancellation under the Database scope and rethrows', async () => {
+        const consoleError = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
+        mockWorkerCancel.mockRejectedValue(new Error('cancel broke'));
+        try {
+            await expect(
+                getHandler('DB_CANCEL_OPERATION')(createIpcEvent(), operationId)
+            ).rejects.toThrow('cancel broke');
+            expect(consoleError).toHaveBeenCalledWith(
+                '[Database]',
+                'Error handling DB_CANCEL_OPERATION:',
+                expect.objectContaining({ message: 'cancel broke' })
+            );
+        } finally {
+            consoleError.mockRestore();
+        }
     });
 });

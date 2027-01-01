@@ -3,7 +3,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { LazyMatDialog } from './lazy-mat-dialog';
 
 describe('LazyMatDialog', () => {
-    const dialog = { open: jest.fn() };
+    const dialog = { open: vi.fn() };
 
     beforeEach(() => {
         TestBed.configureTestingModule({
@@ -13,7 +13,7 @@ describe('LazyMatDialog', () => {
 
     it('resolves the root MatDialog from the dialog chunk once', async () => {
         const service = TestBed.inject(LazyMatDialog);
-        const load = jest.spyOn(service, 'loadDialogModule');
+        const load = vi.spyOn(service, 'loadDialogModule');
 
         await expect(service.resolve()).resolves.toBe(dialog);
         await expect(service.resolve()).resolves.toBe(dialog);
@@ -24,7 +24,7 @@ describe('LazyMatDialog', () => {
     it('retries the chunk load after a failure instead of caching it', async () => {
         const service = TestBed.inject(LazyMatDialog);
         const original = service.loadDialogModule;
-        service.loadDialogModule = jest
+        service.loadDialogModule = vi
             .fn()
             .mockRejectedValueOnce(new Error('chunk failed'))
             .mockImplementation(original);

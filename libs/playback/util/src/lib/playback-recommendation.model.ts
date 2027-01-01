@@ -60,7 +60,7 @@ export type PlaybackTargetCapability =
           readonly available: boolean;
       };
 
-export interface PlaybackRecommendationSourceContext {
+interface PlaybackRecommendationSourceContext {
     readonly kind: PlaybackSourceKind;
     readonly isLive: boolean;
     readonly drm: 'none' | 'untransferable';

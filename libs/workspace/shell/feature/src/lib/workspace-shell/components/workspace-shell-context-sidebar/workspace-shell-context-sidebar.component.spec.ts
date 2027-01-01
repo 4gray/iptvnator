@@ -6,15 +6,21 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { NgComponentOutlet } from '@angular/common';
 import { By } from '@angular/platform-browser';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
-import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { NEVER, of } from 'rxjs';
+import {
+    LiveLayoutSidebarStateService,
+    WorkspaceFavoriteFoldersPanel,
+} from '@iptvnator/portal/shared/util';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { WorkspaceShellContextSidebarComponent } from './workspace-shell-context-sidebar.component';
+import { WorkspaceContextPanelLoader } from './workspace-context-panel-loader.service';
+import { loadProvidedPortalStores } from '../../services/portal-stores/portal-stores.testing';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
+import { WorkspaceFavoriteFoldersPanelComponent } from '../../../workspace-context-panel/workspace-favorite-folders-panel.component';
 
 @Directive({
     selector: '[appResizable]',
@@ -66,30 +72,39 @@ class MockWorkspaceSourcesFiltersPanelComponent {}
 describe('WorkspaceShellContextSidebarComponent', () => {
     let fixture: ComponentFixture<WorkspaceShellContextSidebarComponent>;
     let liveSidebarService: LiveLayoutSidebarStateService;
-    const xtreamSelectedCategoryId = signal<number | null>(1);
-    const stalkerSelectedCategoryId = signal<string | null>('7');
     const drawerOpen = signal(false);
+    const xtreamBlocked = signal(false);
+
+    /** The panels inside the sidebar are deferred; let them render. */
+    async function panelLoaded(): Promise<void> {
+        await fixture.whenStable();
+        fixture.detectChanges();
+    }
 
     beforeEach(async () => {
         localStorage.removeItem('live-sidebar-state:portal');
-        xtreamSelectedCategoryId.set(1);
-        stalkerSelectedCategoryId.set('7');
         drawerOpen.set(false);
+        xtreamBlocked.set(false);
 
         await TestBed.configureTestingModule({
             imports: [WorkspaceShellContextSidebarComponent],
             providers: [
+                {
+                    provide: WorkspaceContextPanelLoader,
+                    useValue: {
+                        component: signal(MockWorkspaceContextPanelComponent),
+                        load: jest.fn(() => Promise.resolve()),
+                    },
+                },
                 {
                     provide: WorkspaceShellContextDrawerService,
                     useValue: { close: jest.fn(), isOpen: drawerOpen },
                 },
                 {
                     provide: XtreamStore,
-                    useValue: { selectedCategoryId: xtreamSelectedCategoryId },
-                },
-                {
-                    provide: StalkerStore,
-                    useValue: { selectedCategoryId: stalkerSelectedCategoryId },
+                    useValue: {
+                        isContentBlocked: xtreamBlocked,
+                    },
                 },
                 {
                     provide: TranslateService,
@@ -97,9 +112,9 @@ describe('WorkspaceShellContextSidebarComponent', () => {
                         instant: (key: string) => key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
-                        onLangChange: of(null),
-                        onTranslationChange: of(null),
-                        onDefaultLangChange: of(null),
+                        onLangChange: NEVER,
+                        onTranslationChange: NEVER,
+                        onDefaultLangChange: NEVER,
                         currentLang: 'en',
                         defaultLang: 'en',
                     },
@@ -109,10 +124,11 @@ describe('WorkspaceShellContextSidebarComponent', () => {
             .overrideComponent(WorkspaceShellContextSidebarComponent, {
                 set: {
                     imports: [
+                        NgComponentOutlet,
                         MatIcon,
                         MockResizableDirective,
-                        MockWorkspaceContextPanelComponent,
                         MockWorkspaceCollectionContextPanelComponent,
+                        WorkspaceFavoriteFoldersPanelComponent,
                         MockWorkspaceSettingsContextPanelComponent,
                         MockWorkspaceSourcesFiltersPanelComponent,
                         TranslatePipe,
@@ -126,6 +142,7 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         );
         liveSidebarService = TestBed.inject(LiveLayoutSidebarStateService);
         liveSidebarService.setState('portal', 'expanded');
+        await loadProvidedPortalStores({ xtream: true });
     });
 
     it('closes the phone drawer from its always-available close button', () => {
@@ -146,9 +163,31 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         expect(drawer.close).toHaveBeenCalledTimes(1);
     });
 
-    it('renders the settings panel for the settings variant', () => {
+    it.each(['settings', 'category', 'collection', 'sources'] as const)(
+        'names the %s panel landmark',
+        (variant) => {
+            fixture.componentRef.setInput('variant', variant);
+            fixture.componentRef.setInput('panelLabel', 'Panel name');
+            fixture.componentRef.setInput('context', {
+                provider: 'xtreams',
+                playlistId: 'pl-1',
+            });
+            fixture.componentRef.setInput('section', 'vod');
+            fixture.detectChanges();
+
+            const panels: HTMLElement[] = [
+                ...fixture.nativeElement.querySelectorAll('aside'),
+            ];
+            expect(
+                panels.map((panel) => panel.getAttribute('aria-label'))
+            ).toEqual(['Panel name']);
+        }
+    );
+
+    it('renders the settings panel for the settings variant', async () => {
         fixture.componentRef.setInput('variant', 'settings');
         fixture.detectChanges();
+        await panelLoaded();
 
         expect(
             fixture.nativeElement.querySelector(
@@ -157,7 +196,7 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         ).not.toBeNull();
     });
 
-    it('renders the route context panel for category routes', () => {
+    it('renders the route context panel for category routes', async () => {
         fixture.componentRef.setInput('variant', 'category');
         fixture.componentRef.setInput('context', {
             provider: 'xtreams',
@@ -165,21 +204,137 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         });
         fixture.componentRef.setInput('section', 'vod');
         fixture.detectChanges();
+        await panelLoaded();
 
         expect(
             fixture.nativeElement.querySelector('app-workspace-context-panel')
         ).not.toBeNull();
     });
 
-    it('renders the shared collection panel for collection routes', () => {
+    it('renders the shared collection panel for collection routes', async () => {
         fixture.componentRef.setInput('variant', 'collection');
         fixture.detectChanges();
+        await panelLoaded();
 
         expect(
             fixture.nativeElement.querySelector(
                 'app-workspace-collection-context-panel'
             )
         ).not.toBeNull();
+    });
+
+    it('renders folder counts and valid drag targets and closes the drawer on selection', async () => {
+        const onSelect = jest.fn();
+        const onCreate = jest.fn();
+        TestBed.inject(WorkspaceFavoriteFoldersPanel).set({
+            entries: [
+                { id: 'all', name: 'All channels', count: 3 },
+                { id: 'unfiled', name: 'Without folder', count: 3 },
+                { id: 'folder-1', name: 'Example folder', count: 0 },
+            ],
+            selectedId: 'all',
+            dragOriginId: 'unfiled',
+            dragTargetId: 'folder-1',
+            onSelect,
+            onCreate,
+            onCollapse: jest.fn(),
+            onRename: jest.fn(),
+            onRemove: jest.fn(),
+        });
+        fixture.componentRef.setInput('variant', 'favorite-folders');
+        fixture.detectChanges();
+        await panelLoaded();
+
+        const article = fixture.nativeElement as HTMLElement;
+        const selected = article.querySelector('[aria-pressed="true"]');
+        const origin = article.querySelector(
+            '[data-favorite-folder-target="unfiled"]'
+        );
+        const target = article.querySelector<HTMLButtonElement>(
+            '[data-favorite-folder-target="folder-1"]'
+        );
+
+        expect(selected?.textContent).toContain('All channels');
+        expect(selected?.hasAttribute('data-favorite-folder-target')).toBe(
+            false
+        );
+        expect(origin?.classList.contains('folder-row--drop-ready')).toBe(
+            false
+        );
+        expect(target?.textContent).toContain('0');
+        expect(target?.classList.contains('folder-row--drag-over')).toBe(true);
+
+        target?.click();
+        expect(onSelect).toHaveBeenCalledWith('folder-1');
+        expect(
+            TestBed.inject(WorkspaceShellContextDrawerService).close
+        ).toHaveBeenCalled();
+
+        article
+            .querySelector<HTMLButtonElement>('[data-favorite-folder-create]')
+            ?.click();
+        expect(onCreate).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the keyboard folder menu only for a named folder and targets its actions by id', async () => {
+        const onRename = jest.fn();
+        const onRemove = jest.fn();
+        const panel = TestBed.inject(WorkspaceFavoriteFoldersPanel);
+        panel.set({
+            entries: [
+                { id: 'all', name: 'All channels', count: 1 },
+                { id: 'unfiled', name: 'Without folder', count: 0 },
+                { id: 'weather', name: 'Weather', count: 1 },
+            ],
+            selectedId: 'all',
+            onSelect: jest.fn(),
+            onCreate: jest.fn(),
+            onCollapse: jest.fn(),
+            onRename,
+            onRemove,
+        });
+        fixture.componentRef.setInput('variant', 'favorite-folders');
+        fixture.detectChanges();
+        await panelLoaded();
+
+        const article = fixture.nativeElement as HTMLElement;
+        const named = article.querySelector<HTMLButtonElement>(
+            '[data-favorite-folder-row="weather"]'
+        )!;
+        const unfiled = article.querySelector<HTMLButtonElement>(
+            '[data-favorite-folder-row="unfiled"]'
+        )!;
+        function openMenu(row: HTMLButtonElement) {
+            return row.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key: 'F10',
+                    shiftKey: true,
+                    bubbles: true,
+                    cancelable: true,
+                })
+            );
+        }
+        openMenu(unfiled);
+        expect(document.querySelector('[role="menu"]')).toBeNull();
+        expect(openMenu(named)).toBe(false);
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        const menuItems = Array.from(
+            document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')
+        );
+        expect(menuItems).toHaveLength(2);
+        const rename = menuItems.find((item) =>
+            item.textContent?.includes('RENAME_TITLE')
+        );
+        expect(rename).toBeDefined();
+        rename?.click();
+        expect(onRename).toHaveBeenCalledWith('weather');
+        expect(onRemove).not.toHaveBeenCalled();
+
+        panel.clear();
+        fixture.detectChanges();
+        expect(article.querySelector('[data-favorite-folder-row]')).toBeNull();
     });
 
     describe('live sidebar collapse', () => {
@@ -221,8 +376,7 @@ describe('WorkspaceShellContextSidebarComponent', () => {
             );
         });
 
-        it('keeps the rail on the live root (no selected category) at categories-hidden, since no channels rail exists to host the way back', () => {
-            xtreamSelectedCategoryId.set(null);
+        it('folds the rail on the live root (no selected category) at categories-hidden too, since the all-items view carries the way back', () => {
             setupLiveCategory('live');
 
             liveSidebarService.setState('portal', 'categories-hidden');
@@ -232,12 +386,30 @@ describe('WorkspaceShellContextSidebarComponent', () => {
                 'aside.context-panel--route'
             );
             expect(aside.classList.contains('context-panel--collapsed')).toBe(
+                true
+            );
+
+            liveSidebarService.setState('portal', 'expanded');
+            fixture.detectChanges();
+            expect(aside.classList.contains('context-panel--collapsed')).toBe(
+                false
+            );
+        });
+
+        it('keeps the rail visible while the Xtream content gate blocks the live layout, which would carry the way back', () => {
+            setupLiveCategory('live');
+            liveSidebarService.setState('portal', 'categories-hidden');
+            xtreamBlocked.set(true);
+            fixture.detectChanges();
+
+            const aside = fixture.nativeElement.querySelector(
+                'aside.context-panel--route'
+            );
+            expect(aside.classList.contains('context-panel--collapsed')).toBe(
                 false
             );
 
-            // Player-only still folds it: the floating restore handle lives
-            // in the content area and stays reachable there.
-            liveSidebarService.setState('portal', 'collapsed');
+            xtreamBlocked.set(false);
             fixture.detectChanges();
             expect(aside.classList.contains('context-panel--collapsed')).toBe(
                 true
@@ -264,17 +436,37 @@ describe('WorkspaceShellContextSidebarComponent', () => {
             expect(aside.hasAttribute('inert')).toBe(false);
         });
 
-        it('hands focus to the panel whenever the rail actually unfolds, including from player-only on the live root', async () => {
-            xtreamSelectedCategoryId.set(null);
-            liveSidebarService.setState('portal', 'categories-hidden');
+        it('freezes only the category list while a refresh replaces it', () => {
             setupLiveCategory('live');
+            const host: HTMLElement = fixture.nativeElement;
+            const aside = host.querySelector('aside.context-panel--route');
+
+            fixture.componentRef.setInput('frozen', true);
+            drawerOpen.set(true);
+            fixture.detectChanges();
+
+            expect(aside?.hasAttribute('inert')).toBe(true);
+            expect(aside?.classList).toContain('context-panel--frozen');
+            // The phone drawer must stay dismissible.
+            expect(
+                host.querySelector('.context-drawer-close')?.closest('[inert]')
+            ).toBeNull();
+
+            fixture.componentRef.setInput('frozen', false);
+            fixture.detectChanges();
+            expect(aside?.hasAttribute('inert')).toBe(false);
+        });
+
+        it('hands focus to the panel whenever the rail actually unfolds, including from player-only on the live root', async () => {
+            liveSidebarService.setState('portal', 'expanded');
+            setupLiveCategory('live');
+            await panelLoaded();
             const panel = fixture.debugElement.query(
                 By.directive(MockWorkspaceContextPanelComponent)
             ).componentInstance as MockWorkspaceContextPanelComponent;
 
             (document.activeElement as HTMLElement | null)?.blur();
 
-            // Root at categories-hidden: the rail is visible, no transition.
             liveSidebarService.collapse('portal');
             fixture.detectChanges();
             liveSidebarService.expand('portal');
@@ -287,16 +479,18 @@ describe('WorkspaceShellContextSidebarComponent', () => {
             // rail itself takes focus.
             expect(panel.focusTarget).toHaveBeenCalledTimes(1);
             expect(document.activeElement).toBe(
-                fixture.nativeElement.querySelector('aside.context-panel--route')
+                fixture.nativeElement.querySelector(
+                    'aside.context-panel--route'
+                )
             );
 
             const control = document.createElement('button');
             fixture.nativeElement.appendChild(control);
             panel.focusTarget.mockReturnValue(control);
             (document.activeElement as HTMLElement | null)?.blur();
-            liveSidebarService.collapse('portal');
+            liveSidebarService.setState('portal', 'categories-hidden');
             fixture.detectChanges();
-            liveSidebarService.expand('portal');
+            liveSidebarService.showCategories('portal');
             fixture.detectChanges();
             await new Promise<void>((resolve) =>
                 queueMicrotask(() => resolve())

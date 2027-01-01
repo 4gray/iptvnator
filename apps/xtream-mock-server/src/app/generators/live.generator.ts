@@ -1,3 +1,4 @@
+import { generateSyntheticEpg } from '@iptvnator/shared/marketing-fixtures';
 import { faker } from '@faker-js/faker';
 import { RawCategory } from './categories.generator.js';
 
@@ -20,7 +21,7 @@ export interface RawLiveStream {
 export interface RawEpgListing {
     id: string;
     epg_id: string;
-    title: string;       // base64-encoded
+    title: string; // base64-encoded
     lang: string;
     start: string;
     end: string;
@@ -31,12 +32,6 @@ export interface RawEpgListing {
 }
 
 const LIVE_STREAM_ID_BASE = 10_000;
-const EPG_SLOT_MINUTES = 30;
-const EPG_PREVIOUS_DAYS = 2;
-const EPG_NEXT_DAYS = 3;
-const EPG_SLOTS =
-    ((EPG_PREVIOUS_DAYS + EPG_NEXT_DAYS) * 24 * 60) / EPG_SLOT_MINUTES;
-
 type BuildLiveStreamOptions = {
     num: number;
     name: string;
@@ -84,29 +79,23 @@ export function generateLiveStreams(
 
 /** Generate EPG listings for a single stream_id. Returns base64-encoded title/description. */
 export function generateEpgListings(streamId: number): RawEpgListing[] {
-    const listings: RawEpgListing[] = [];
-    const nowSec = Math.floor(Date.now() / 1000);
-    const startOffset = -EPG_PREVIOUS_DAYS * 24 * 60 * 60;
-
-    for (let i = 0; i < EPG_SLOTS; i++) {
-        const startTs = nowSec + startOffset + i * EPG_SLOT_MINUTES * 60;
-        const stopTs = startTs + EPG_SLOT_MINUTES * 60;
-        const title = faker.company.catchPhrase();
-        const description = faker.lorem.sentence();
-
-        listings.push(
-            buildEpgListing({
-                id: String(streamId * 100 + i),
-                epgId: `channel-${streamId}.mock`,
-                title,
-                description,
-                startTimestamp: startTs,
-                stopTimestamp: stopTs,
-                channelId: `channel-${streamId}.mock`,
-            })
-        );
-    }
-    return listings;
+    const now = Math.floor(Date.now() / 1000);
+    const channelId = `channel-${streamId}.mock`;
+    return generateSyntheticEpg(
+        channelId,
+        now - 2 * 86_400,
+        now + 3 * 86_400
+    ).map((programme) =>
+        buildEpgListing({
+            id: programme.id,
+            epgId: channelId,
+            title: programme.title,
+            description: `${programme.title}, part of the fictional IPTVnator schedule.`,
+            startTimestamp: programme.start,
+            stopTimestamp: programme.stop,
+            channelId,
+        })
+    );
 }
 
 export function buildLiveStream(
@@ -159,9 +148,7 @@ export function buildEpgListing(
         epg_id: epgId,
         title: Buffer.from(title).toString('base64'),
         lang,
-        start: formatXtreamDateTime(
-            startTimestamp + rawStringOffsetSeconds
-        ),
+        start: formatXtreamDateTime(startTimestamp + rawStringOffsetSeconds),
         end: formatXtreamDateTime(stopTimestamp + rawStringOffsetSeconds),
         description: Buffer.from(description).toString('base64'),
         channel_id: channelId,

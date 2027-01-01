@@ -106,11 +106,11 @@ describe('EpgEvents', () => {
                 }),
             });
             const result = await checkEpgFreshness(['shared-source'], 12);
-            expect(result).toEqual(
-                state === 'fresh'
-                    ? { freshUrls: ['shared-source'], staleUrls: [] }
-                    : { freshUrls: [], staleUrls: ['shared-source'] }
-            );
+            expect(result).toEqual({
+                freshUrls: state === 'fresh' ? ['shared-source'] : [],
+                staleUrls: state === 'fresh' ? [] : ['shared-source'],
+                oldestProgrammeStartByUrl: {},
+            });
         }
     );
 
@@ -133,7 +133,9 @@ describe('EpgEvents', () => {
             });
             const clear = jest.spyOn(service, 'clearEpgData');
             const clearSource = jest.spyOn(service, 'clearEpgDataForSource');
-            expect(await handleFetchEpg([url])).toMatchObject({ skipped: [url] });
+            expect(await handleFetchEpg([url])).toMatchObject({
+                skipped: [url],
+            });
             expect(service.hasFetchedUrl(url)).toBe(true);
             await service.setEnabled(false);
             if (state === 'stale') updatedAt = '2000-01-01T00:00:00Z';
@@ -143,7 +145,9 @@ describe('EpgEvents', () => {
             await flushPromises();
             expect(mockWorkerInstances).toHaveLength(state === 'stale' ? 1 : 0);
             if (state === 'stale')
-                mockWorkerInstances[0].emit('message', { type: 'EPG_COMPLETE' });
+                mockWorkerInstances[0].emit('message', {
+                    type: 'EPG_COMPLETE',
+                });
             await expect(resumed).resolves.toMatchObject({ success: true });
             expect(clear).not.toHaveBeenCalled();
             expect(clearSource).not.toHaveBeenCalled();
@@ -191,6 +195,39 @@ describe('EpgEvents', () => {
         }
     );
 
+    it('delegates EPG_CANCEL_FETCH to epgWorkerService.cancelFetch', async () => {
+        const { ipcMain } = await import('electron');
+        const { epgWorkerService } = await import('./epg-worker.service');
+        const cancelSpy = jest
+            .spyOn(epgWorkerService, 'cancelFetch')
+            .mockResolvedValue(undefined);
+        try {
+            EpgEvents.bootstrapEpgEvents();
+            const handler = (ipcMain.handle as jest.Mock).mock.calls.find(
+                ([channel]) => channel === 'EPG_CANCEL_FETCH'
+            )?.[1];
+            expect(handler).toBeDefined();
+
+            await expect(
+                handler({}, { url: 'https://example.com/guide.xml' })
+            ).resolves.toEqual({ success: true });
+            await expect(
+                handler({}, 'https://example.com/other.xml')
+            ).resolves.toEqual({ success: true });
+
+            expect(cancelSpy).toHaveBeenNthCalledWith(
+                1,
+                'https://example.com/guide.xml'
+            );
+            expect(cancelSpy).toHaveBeenNthCalledWith(
+                2,
+                'https://example.com/other.xml'
+            );
+        } finally {
+            cancelSpy.mockRestore();
+        }
+    });
+
     it('uses the shared worker bootstrap and passes native module search paths to the EPG worker', async () => {
         const fetchPromise = (EpgEvents as unknown as Record<string, any>)[
             'fetchEpgFromUrl'
@@ -207,12 +244,15 @@ describe('EpgEvents', () => {
         expect(Worker).toHaveBeenCalledWith(expect.any(URL), {
             resourceLimits: {
                 maxOldGenerationSizeMb: 4096,
-                maxYoungGenerationSizeMb: 512,
+                maxYoungGenerationSizeMb: 16,
             },
             workerData: {
                 nativeModuleSearchPaths: [
                     '/mock/resources/app.asar.unpacked/node_modules',
                 ],
+                cancelSignal: expect.any(SharedArrayBuffer),
+                manualProxy: undefined,
+                proxyMode: 'system',
             },
         });
 
@@ -651,7 +691,8 @@ describe('EpgEvents', () => {
             undefined,
             undefined,
             undefined,
-            expect.any(Number)
+            expect.any(Number),
+            { importId: expect.any(Number) }
         );
         progress.mockRestore();
         fetch.mockRestore();
@@ -853,6 +894,7 @@ describe('EpgEvents', () => {
             chain.where = jest.fn().mockReturnValue(chain);
             chain.innerJoin = jest.fn().mockReturnValue(chain);
             chain.groupBy = jest.fn().mockReturnValue(chain);
+            chain.having = jest.fn().mockReturnValue(chain);
             chain.orderBy = jest.fn().mockReturnValue(chain);
             chain.limit = jest.fn().mockResolvedValue(data);
             return chain;
@@ -864,7 +906,9 @@ describe('EpgEvents', () => {
             .mockReturnValueOnce(queryChain([])) // 1. getMapping: epgChannelMappings
             .mockReturnValueOnce(queryChain([])) // 2. getMapping: content table
             // Test expectations below
-            .mockReturnValueOnce(queryChain([])) // 3. selectChannelPrograms (bbc.one.uk → empty)
+            // 3. selectChannelPrograms (bbc.one.uk → empty): upcoming, past
+            .mockReturnValueOnce(queryChain([]))
+            .mockReturnValueOnce(queryChain([]))
             .mockReturnValueOnce(
                 queryChain([{ id: 'BBC.ONE.UK', displayName: 'BBC One' }])
             ) // 4. selectChannelById → channel found
@@ -884,7 +928,8 @@ describe('EpgEvents', () => {
                         episodeNum: null,
                     },
                 ])
-            );
+            )
+            .mockReturnValueOnce(queryChain([])); // 5b. … and its past half
 
         select.mockImplementation(() => ({ from }));
 
@@ -951,7 +996,7 @@ describe('EpgEvents', () => {
         select.mockImplementation(() => ({ from }));
         from.mockReturnValue({ where });
         where.mockReturnValue({ groupBy });
-        groupBy.mockReturnValue({ orderBy });
+        groupBy.mockReturnValue({ having: () => ({ orderBy }) });
         orderBy.mockReturnValue({ limit });
         limit.mockResolvedValue([
             {

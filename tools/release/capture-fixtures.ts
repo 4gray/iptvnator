@@ -18,6 +18,7 @@ import { FICTIONAL_STALKER_MAC } from './screenshot-guards.mjs';
 export const XTREAM_MOCK_ORIGIN = 'http://localhost:3211';
 export const XTREAM_FIXTURE_TITLE = 'Fictional Xtream Demo';
 export const M3U_FIXTURE_TITLE = 'release-demo';
+export const CINEMATIC_MOVIE_TITLE = 'The Bellora Job';
 
 export const STALKER_MOCK_ORIGIN = 'http://localhost:3210';
 export const STALKER_FIXTURE_TITLE = 'Fictional Stalker Demo';
@@ -59,7 +60,7 @@ export const CAPTURE_REMOTE_CONTROL_URL = `http://127.0.0.1:${CAPTURE_REMOTE_CON
  */
 export const CAPTURE_DOWNLOAD_FOLDER_NAME = 'IPTVnator downloads';
 
-/** Fictional playlist and guide addresses typed into forms for the M3U guide shots; never fetched. */
+/** Working mock addresses shown in the M3U guide shots. */
 export const M3U_FIXTURE_PLAYLIST_URL = `${XTREAM_MOCK_ORIGIN}/demo/channels.m3u8`;
 export const M3U_FIXTURE_PLAYLIST_TITLE = 'Fictional TV playlist';
 export const EPG_FIXTURE_URL = `${XTREAM_MOCK_ORIGIN}/demo/guide.xml.gz`;
@@ -77,32 +78,30 @@ export const AUTO_DETECT_FIXTURE_MESSAGE = [
     'Use these details in any Xtream Codes compatible player.',
 ].join('\n');
 
-/** Entirely synthetic channels; streams and logos point at the mock. */
-export function writeM3uFixture(dataDir: string): string {
-    const channels = [
-        ['Newsroom', 'Aurora Local', 'aurora-local'],
-        ['Newsroom', 'Civic Pulse', 'civic-pulse'],
-        ['Sports', 'Fieldside One', 'fieldside-one'],
-        ['Sports', 'Motion Arena', 'motion-arena'],
-        ['Kids', 'Horizon Kids', 'horizon-kids'],
-        ['Kids', 'Story Lantern', 'story-lantern'],
-        ['Culture', 'Atlas Culture', 'atlas-culture'],
-        ['Culture', 'Night Music', 'night-music'],
-    ];
-    const lines = ['#EXTM3U'];
-
-    channels.forEach(([group, title, slug], index) => {
-        // Distinct URLs keep the player from highlighting every demo channel
-        // as the current one when a fullscreen list is captured.
-        const stream = `${XTREAM_MOCK_ORIGIN}/live/marketing/marketing/${52000 + index}.m3u8`;
-        lines.push(
-            `#EXTINF:-1 tvg-id="demo-${index + 1}" tvg-name="${title}" tvg-logo="${XTREAM_MOCK_ORIGIN}/assets/marketing/logo/${slug}.svg?size=256x256" group-title="${group}",${title}`,
-            stream
-        );
+/** Leave guide IDs unmatched for the manual EPG mapping walkthrough. */
+export async function writeM3uFixture(dataDir: string): Promise<string> {
+    const response = await fetch(`${XTREAM_MOCK_ORIGIN}/demo/manual.m3u8`, {
+        signal: AbortSignal.timeout(10_000),
+        redirect: 'error',
     });
-
+    if (!response.ok) throw new Error('Manual demo playlist unavailable');
+    const playlist = await response.text();
+    const streams = playlist
+        .split(/\r?\n/)
+        .filter((line) => line && !line.startsWith('#'));
+    if (
+        !playlist.startsWith('#EXTM3U\n') ||
+        new Set(streams).size < 12 ||
+        streams.some(
+            (line) => !line.startsWith(`${XTREAM_MOCK_ORIGIN}/live/`)
+        ) ||
+        (playlist.match(/https?:\/\/[^"\s]+/g) ?? []).some(
+            (url) => new URL(url).origin !== XTREAM_MOCK_ORIGIN
+        )
+    ) {
+        throw new Error('Invalid local marketing playlist');
+    }
     const filePath = path.join(dataDir, `${M3U_FIXTURE_TITLE}.m3u`);
-    writeFileSync(filePath, `${lines.join('\n')}\n`, 'utf8');
-
+    writeFileSync(filePath, playlist, 'utf8');
     return filePath;
 }

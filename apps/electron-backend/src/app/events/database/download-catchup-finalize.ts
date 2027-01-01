@@ -104,7 +104,8 @@ export async function finalizeCatchupPartial(
                     );
                     if (bytesRead === 0)
                         throw new Error(
-                            'Archive partial ended during promotion'
+                            'Archive partial ended during promotion',
+                            { cause: error }
                         );
                     let written = 0;
                     while (written < bytesRead) {
@@ -117,7 +118,8 @@ export async function finalizeCatchupPartial(
                         );
                         if (bytesWritten === 0)
                             throw new Error(
-                                'Archive promotion made no progress'
+                                'Archive promotion made no progress',
+                                { cause: error }
                             );
                         written += bytesWritten;
                     }

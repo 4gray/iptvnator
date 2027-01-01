@@ -68,7 +68,9 @@ describe('WorkspaceShellImportOverlayComponent', () => {
     });
 
     it('renders the progress copy when the service exposes one', () => {
-        importService.xtreamImportProgressLabel.set('Movies imported: 20 / 12,323');
+        importService.xtreamImportProgressLabel.set(
+            'Movies imported: 20 / 12,323'
+        );
 
         const fixture = TestBed.createComponent(
             WorkspaceShellImportOverlayComponent
@@ -91,9 +93,8 @@ describe('WorkspaceShellImportOverlayComponent', () => {
         );
         fixture.detectChanges();
 
-        const progress = fixture.nativeElement.querySelector(
-            'mat-progress-bar'
-        );
+        const progress =
+            fixture.nativeElement.querySelector('mat-progress-bar');
         expect(progress).not.toBeNull();
         expect(progress.getAttribute('mode')).toBe('determinate');
     });
@@ -104,9 +105,8 @@ describe('WorkspaceShellImportOverlayComponent', () => {
         );
         fixture.detectChanges();
 
-        const progress = fixture.nativeElement.querySelector(
-            'mat-progress-bar'
-        );
+        const progress =
+            fixture.nativeElement.querySelector('mat-progress-bar');
         expect(progress.getAttribute('mode')).toBe('indeterminate');
     });
 

@@ -1,0 +1,328 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { BLOCK_WIDTH, LANES, PX_PER_DAY, dayOffset, laneOf, packRows } from '../lib/programme';
+
+/**
+ * Every post as a programme guide: one lane per topic, one block per post at
+ * its publication date, and a red line at today. Below 1024px the same markup
+ * is a plain list grouped by lane. The filter is a radio group resolved in CSS,
+ * so it works without JavaScript; search needs the script and hides without it.
+ */
+interface Props {
+  posts: CollectionEntry<'blog'>[];
+}
+
+const { posts } = Astro.props;
+const DAY_MS = 86_400_000;
+const NEW_DAYS = 14;
+const now = new Date();
+
+const dates = posts.map((post) => post.data.pubDate.valueOf());
+const first = new Date(Math.min(...dates));
+const start = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 1));
+const lastLeft = dayOffset(new Date(Math.max(...dates)), start);
+const width = Math.max(lastLeft + BLOCK_WIDTH, dayOffset(now, start)) + 48;
+
+const months: { label: string; x: number }[] = [];
+for (let month = new Date(start); dayOffset(month, start) < width; month = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1))) {
+  const isJanuary = month.getUTCMonth() === 0;
+  months.push({
+    label: month.toLocaleDateString('en-US', { month: 'long', year: isJanuary ? 'numeric' : undefined, timeZone: 'UTC' }),
+    x: dayOffset(month, start),
+  });
+}
+
+const lanes = LANES.map((lane) => {
+  const ascending = posts.filter((post) => laneOf({ id: post.id, ...post.data }) === lane.id).sort((a, b) => a.data.pubDate.valueOf() - b.data.pubDate.valueOf());
+  const lefts = ascending.map((post) => dayOffset(post.data.pubDate, start));
+  const rows = packRows(lefts);
+  return {
+    ...lane,
+    rows: Math.max(...rows, 0) + 1,
+    blocks: ascending
+      .map((post, i) => ({
+        id: post.id,
+        title: post.data.title,
+        search: `${post.data.title} ${post.data.description} ${post.data.tags.join(' ')}`.toLowerCase(),
+        date: post.data.pubDate,
+        x: lefts[i],
+        row: rows[i],
+        isNew: now.valueOf() - post.data.pubDate.valueOf() < NEW_DAYS * DAY_MS,
+      }))
+      .reverse(),
+  };
+}).filter((lane) => lane.blocks.length > 0);
+
+const filters = [
+  { id: 'all', label: 'Everything' },
+  { id: 'guides', label: 'Guides' },
+  { id: 'releases', label: 'Releases' },
+  { id: 'notices', label: 'Notices' },
+];
+const formatDate = (date: Date) =>
+  date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: date.getUTCFullYear() === now.getUTCFullYear() ? undefined : 'numeric',
+    timeZone: 'UTC',
+  });
+---
+
+<div class="programme" data-programme>
+  <div class="wrap flex flex-wrap items-center gap-x-6 gap-y-4">
+    <fieldset class="segments max-w-full overflow-x-auto rounded-lg bg-surface-900 p-1">
+      <legend class="sr-only">Show</legend>
+      <div class="flex">
+        {
+          filters.map((filter, i) => (
+            <label class="segment">
+              <input type="radio" name="programme" value={filter.id} checked={i === 0} class="sr-only" />
+              {filter.label}
+            </label>
+          ))
+        }
+      </div>
+    </fieldset>
+    <label class="search w-full sm:w-72">
+      <span class="sr-only">Search posts</span>
+      <input
+        type="search"
+        placeholder="Search posts"
+        class="min-h-11 w-full rounded-lg border border-surface-500 bg-surface-950 px-4 text-base text-surface-50 placeholder:text-surface-300"
+        data-programme-search
+      />
+    </label>
+    <p class="text-base text-surface-200" role="status" data-programme-status></p>
+  </div>
+
+  <div class="scroller mt-6" data-programme-scroller>
+    <div class="grid-area wrap lg:max-w-none" style={`--width:${width}px`}>
+      <div class="months" aria-hidden="true">
+        {months.map((month) => <span style={`--x:${month.x}px`}>{month.label}</span>)}
+      </div>
+      {
+        lanes.map((lane) => (
+          <section class="lane" data-kind={lane.kind} style={`--rows:${lane.rows}`} aria-labelledby={`lane-${lane.id}`}>
+            <div class="lane-name">
+              <h2 id={`lane-${lane.id}`} class="font-display text-2xl font-bold leading-tight text-surface-50 lg:text-xl">{lane.title}</h2>
+              <p class="text-sm text-surface-300">{lane.note}</p>
+            </div>
+            <ol class="blocks">
+              {lane.blocks.map((block) => (
+                <li style={`--x:${block.x}px;--row:${block.row}`} data-search={block.search}>
+                  <a href={`/iptvnator/blog/${block.id}/`} class:list={['block-link', block.isNew && 'is-new']} title={block.title}>
+                    <span class="block-title">{block.title}</span>
+                    <span class="block-date">
+                      <time datetime={block.date.toISOString()}>{formatDate(block.date)}</time>
+                      {block.isNew && <span class="font-semibold">New</span>}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))
+      }
+      <div class="now" style={`--x:${dayOffset(now, start)}px`} data-programme-now={start.toISOString()} data-px-per-day={PX_PER_DAY} aria-hidden="true">
+        <span>Now</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-programme]');
+  const scroller = root?.querySelector<HTMLElement>('[data-programme-scroller]');
+  const line = root?.querySelector<HTMLElement>('[data-programme-now]');
+
+  // The page may have been built days ago: put the line at the reader's today.
+  if (line && scroller) {
+    const start = Date.parse(line.dataset.programmeNow ?? '');
+    const x = ((Date.now() - start) / 86_400_000) * Number(line.dataset.pxPerDay);
+    line.style.setProperty('--x', `${Math.round(Math.min(x, line.parentElement!.scrollWidth - 260))}px`);
+    scroller.scrollLeft = scroller.scrollWidth;
+  }
+
+  const status = root?.querySelector('[data-programme-status]');
+  const items = [...(root?.querySelectorAll<HTMLElement>('[data-search]') ?? [])];
+  const search = root?.querySelector<HTMLInputElement>('[data-programme-search]');
+  const refresh = () => {
+    const words = (search?.value ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+    items.forEach((item) => { item.hidden = !words.every((word) => item.dataset.search?.includes(word)); });
+    root?.querySelectorAll<HTMLElement>('.lane').forEach((lane) => { lane.hidden = !lane.querySelector('[data-search]:not([hidden])'); });
+    const shown = items.filter((item) => item.getClientRects().length > 0);
+    if (status) status.textContent = words.length === 0 ? '' : shown.length === 0 ? 'Nothing matches. Try another word.' : `${shown.length} ${shown.length === 1 ? 'post' : 'posts'}`;
+    if (words.length > 0) shown[0]?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  };
+  search?.addEventListener('input', refresh);
+  root?.querySelector('fieldset')?.addEventListener('change', refresh);
+</script>
+
+<style>
+  .segments {
+    min-width: 0;
+    scrollbar-width: none;
+  }
+  .segment {
+    @apply inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-md px-3 text-base font-semibold text-surface-200 sm:px-4 transition-colors hover:text-surface-50;
+  }
+  .segment:has(:checked) {
+    @apply bg-accent-500 text-accent-950;
+  }
+  .segment:has(:focus-visible) {
+    outline: 2px solid theme('colors.accent.300');
+    outline-offset: -4px;
+  }
+  .programme:has([value='guides']:checked) .lane:not([data-kind='guides']),
+  .programme:has([value='releases']:checked) .lane:not([data-kind='releases']),
+  .programme:has([value='notices']:checked) .lane:not([data-kind='notices']),
+  .lane[hidden],
+  li[hidden] {
+    display: none;
+  }
+
+  /* Phones and tablets: the same lanes as lists. */
+  .months,
+  .now {
+    display: none;
+  }
+  .lane {
+    @apply py-5;
+  }
+  .blocks {
+    @apply mt-3 grid gap-1.5;
+  }
+  .block-link {
+    @apply flex flex-col justify-between gap-1 rounded-lg bg-surface-800 px-4 py-3 text-surface-50 transition-colors duration-200 hover:bg-surface-700;
+  }
+  .block-title {
+    @apply text-base font-semibold leading-snug;
+  }
+  .block-date {
+    @apply flex gap-3 text-sm text-surface-300;
+  }
+  .block-link.is-new .block-date {
+    @apply text-surface-100;
+  }
+  [data-kind='releases'] .block-link {
+    background: #23405f;
+  }
+  [data-kind='releases'] .block-link:hover {
+    background: #2b4e74;
+  }
+  [data-kind='releases'] .block-date {
+    @apply text-surface-100;
+  }
+  [data-kind='guides'] .block-link.is-new {
+    background: #3a3565;
+  }
+  [data-kind='guides'] .block-link.is-new:hover {
+    background: #474179;
+  }
+  [data-kind='notices'] .block-link {
+    background: #453a20;
+  }
+  [data-kind='notices'] .block-link:hover {
+    background: #554828;
+  }
+  [data-kind='notices'] .block-date {
+    @apply text-surface-100;
+  }
+
+  @media (min-width: 1024px) {
+    .scroller {
+      --names: 190px;
+      --block: 64px;
+      overflow-x: auto;
+      scrollbar-color: theme('colors.surface.500') transparent;
+      @apply bg-surface-900;
+    }
+    .grid-area {
+      position: relative;
+      width: calc(var(--names) + var(--width));
+      max-width: none;
+      margin: 0;
+      padding: 0 0 12px;
+    }
+    .months {
+      display: block;
+      position: relative;
+      height: 44px;
+    }
+    .months span {
+      position: absolute;
+      left: calc(var(--names) + var(--x));
+      @apply top-3 text-sm font-semibold text-surface-300;
+    }
+    .lane {
+      display: grid;
+      grid-template-columns: var(--names) 1fr;
+      padding: 0;
+      height: calc(var(--rows) * (var(--block) + 6px) + 14px);
+    }
+    .lane:nth-of-type(odd) {
+      @apply bg-surface-850;
+    }
+    .lane-name {
+      position: sticky;
+      left: 0;
+      z-index: 3;
+      background: inherit;
+      @apply bg-surface-900 px-5 pt-4;
+    }
+    .lane:nth-of-type(odd) .lane-name {
+      @apply bg-surface-850;
+    }
+    .blocks {
+      display: block;
+      position: relative;
+      margin: 0;
+    }
+    .blocks li {
+      position: absolute;
+      left: var(--x);
+      top: calc(10px + var(--row) * (var(--block) + 6px));
+      width: 236px;
+      height: var(--block);
+      z-index: 1;
+    }
+    .block-link {
+      height: 100%;
+      @apply px-3 py-1.5;
+    }
+    .block-title {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      @apply text-sm leading-tight;
+    }
+    .block-date {
+      @apply text-xs;
+    }
+    .block-link:focus-visible {
+      outline-offset: -2px;
+    }
+    .now {
+      display: block;
+      position: absolute;
+      inset-block: 8px 12px;
+      left: calc(var(--names) + var(--x));
+      width: 2px;
+      pointer-events: none;
+      @apply bg-live;
+    }
+    .now span {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 2;
+      @apply rounded-r bg-live px-2 py-0.5 text-sm font-bold text-surface-950;
+    }
+  }
+  @media (scripting: none) {
+    .search {
+      display: none;
+    }
+  }
+</style>

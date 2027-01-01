@@ -21,7 +21,7 @@ const sliderId = `slider-${Math.random().toString(36).slice(2, 10)}`;
     data-blog-slider={sliderId}
     tabindex="0"
   >
-    <div class="group relative overflow-hidden rounded-xl border border-surface-700/70 bg-surface-900/50">
+    <div class="group relative overflow-hidden rounded-xl bg-surface-900">
       <img
         src={images[0].src}
         alt={images[0].alt}
@@ -34,7 +34,7 @@ const sliderId = `slider-${Math.random().toString(36).slice(2, 10)}`;
         <>
           <button
             type="button"
-            class="slider-prev absolute left-2 top-1/2 -translate-y-1/2 rounded-md border border-surface-700/70 bg-surface-950/70 px-2 py-1.5 text-surface-200 transition-colors hover:text-accent-300"
+            class="slider-prev absolute left-2 top-1/2 -translate-y-1/2 rounded-md bg-surface-950 px-2 py-1.5 text-surface-200 transition-colors hover:text-accent-300"
             aria-label="Previous image"
           >
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -43,7 +43,7 @@ const sliderId = `slider-${Math.random().toString(36).slice(2, 10)}`;
           </button>
           <button
             type="button"
-            class="slider-next absolute right-2 top-1/2 -translate-y-1/2 rounded-md border border-surface-700/70 bg-surface-950/70 px-2 py-1.5 text-surface-200 transition-colors hover:text-accent-300"
+            class="slider-next absolute right-2 top-1/2 -translate-y-1/2 rounded-md bg-surface-950 px-2 py-1.5 text-surface-200 transition-colors hover:text-accent-300"
             aria-label="Next image"
           >
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -54,7 +54,7 @@ const sliderId = `slider-${Math.random().toString(36).slice(2, 10)}`;
       )}
     </div>
 
-    <p data-slider-caption class="mt-2 text-sm text-surface-500">{images[0].caption ?? ''}</p>
+    <p data-slider-caption class="mt-2 text-sm text-surface-300">{images[0].caption ?? ''}</p>
 
     {images.length > 1 && (
       <div class="mt-3 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Image thumbnails">
@@ -66,7 +66,7 @@ const sliderId = `slider-${Math.random().toString(36).slice(2, 10)}`;
             data-src={image.src}
             data-alt={image.alt}
             data-caption={image.caption ?? ''}
-            class={`shrink-0 overflow-hidden rounded-md border ${index === 0 ? 'border-accent-500/60' : 'border-surface-700/70'} bg-surface-900/50 transition-all duration-200 hover:border-accent-500/50`}
+            class={`shrink-0 overflow-hidden rounded-md bg-surface-900 transition-opacity duration-200 ${index === 0 ? '' : 'opacity-50'} hover:opacity-100`}
             aria-label={`Show image ${index + 1}`}
             aria-selected={index === 0 ? 'true' : 'false'}
           >
@@ -107,8 +107,7 @@ const sliderId = `slider-${Math.random().toString(36).slice(2, 10)}`;
         thumbs.forEach((btn, i) => {
           const selected = i === current;
           btn.setAttribute('aria-selected', selected ? 'true' : 'false');
-          btn.classList.toggle('border-accent-500/60', selected);
-          btn.classList.toggle('border-surface-700/70', !selected);
+          btn.classList.toggle('opacity-50', !selected);
         });
       };
 

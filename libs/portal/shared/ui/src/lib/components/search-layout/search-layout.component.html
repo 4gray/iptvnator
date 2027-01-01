@@ -7,7 +7,7 @@
             <div class="header sticky-header">
                 <div class="header-top">
                     <div class="header-left">
-                        <h2>{{ title() | translate }}</h2>
+                        <h1>{{ title() | translate }}</h1>
 
                         <!-- Filters slot -->
                         <div class="type-filters">
@@ -19,8 +19,10 @@
                         @if (showResultsCount() && resultsCount() > 0) {
                             <div class="results-count">
                                 {{
-                                    'PORTALS.SEARCH_VIEW.RESULTS_FOUND'
-                                        | translate: { count: resultsCount() }
+                                    (resultsCount() === 1
+                                        ? 'PORTALS.SEARCH_VIEW.RESULTS_FOUND_ONE'
+                                        : 'PORTALS.SEARCH_VIEW.RESULTS_FOUND'
+                                    ) | translate: { count: resultsCount() }
                                 }}
                             </div>
                         }
@@ -41,76 +43,60 @@
                 [infiniteAppending]="nearEndAppending()"
                 [infiniteItemCount]="nearEndRenderedCount() ?? resultsCount()"
                 [infiniteResetKey]="nearEndResetKey() ?? searchTerm()"
+                [infiniteThresholdPx]="nearEndThresholdPx()"
                 (infiniteLoadMore)="nearEnd.emit()"
             >
+                <div class="results-prefix">
+                    <ng-content select="[results-prefix]" />
+                </div>
                 @if (isLoading()) {
                     <div class="loading-state">
-                        <mat-spinner diameter="48" />
+                        <mat-spinner diameter="40" />
                     </div>
                 } @else if (hasError()) {
-                    <div class="no-items search-error" role="alert">
-                        <mat-icon aria-hidden="true">cloud_off</mat-icon>
-                        <div class="no-items-content">
-                            <h3>
-                                {{
-                                    'PORTALS.SEARCH_VIEW.ERROR_TITLE'
-                                        | translate
-                                }}
-                            </h3>
-                            <p>
-                                {{
-                                    'PORTALS.SEARCH_VIEW.ERROR_DESCRIPTION'
-                                        | translate
-                                }}
-                            </p>
-                        </div>
-                        <button
-                            type="button"
-                            mat-flat-button
-                            (click)="retryClick.emit()"
-                        >
-                            {{ 'PORTALS.GRID.RETRY' | translate }}
-                        </button>
-                    </div>
+                    <app-state-view
+                        class="search-error"
+                        variant="error"
+                        icon="cloud_off"
+                        [heading]="
+                            'PORTALS.SEARCH_VIEW.ERROR_TITLE' | translate
+                        "
+                        [description]="
+                            'PORTALS.SEARCH_VIEW.ERROR_DESCRIPTION' | translate
+                        "
+                        [retryable]="true"
+                        (retry)="retryClick.emit()"
+                    />
                 } @else if (showResults) {
                     <!-- Results slot -->
                     <ng-content select="[results]" />
                 } @else if (showNoResults) {
-                    <div class="no-items">
-                        <mat-icon>search_off</mat-icon>
-                        <div class="no-items-content">
-                            <h3>
-                                {{
-                                    'PORTALS.EMPTY_LIST_VIEW.TITLE' | translate
-                                }}
-                            </h3>
-                            <p>
-                                {{
-                                    'PORTALS.EMPTY_LIST_VIEW.NO_SEARCH_RESULTS'
-                                        | translate
-                                }}
-                            </p>
-                            <p class="search-term-note">
-                                {{
-                                    'PORTALS.SEARCH_VIEW.NO_RESULTS_FOR'
-                                        | translate: { term: searchTerm() }
-                                }}
-                            </p>
-                        </div>
-                    </div>
+                    <app-standby-view
+                        role="status"
+                        mascot="no-results"
+                        [plate]="title() | translate"
+                        [heading]="
+                            'PORTALS.SEARCH_VIEW.NO_RESULTS_FOR'
+                                | translate: { term: searchTerm() }
+                        "
+                        [description]="
+                            'PORTALS.EMPTY_LIST_VIEW.NO_SEARCH_RESULTS'
+                                | translate
+                        "
+                    >
+                        <!-- Ways to widen the search the host knows about. -->
+                        <ng-content select="[no-results-actions]" />
+                    </app-standby-view>
                 } @else if (showInitialState) {
-                    <div class="no-items initial-state">
-                        <mat-icon>search</mat-icon>
-                        <div class="no-items-content">
-                            <h3>
-                                {{
-                                    'PORTALS.SEARCH_VIEW.INITIAL_TITLE'
-                                        | translate
-                                }}
-                            </h3>
-                            <p>{{ initialDescriptionKey() | translate }}</p>
-                        </div>
-                    </div>
+                    <app-standby-view
+                        role="status"
+                        mascot="search"
+                        [plate]="title() | translate"
+                        [heading]="
+                            'PORTALS.SEARCH_VIEW.INITIAL_TITLE' | translate
+                        "
+                        [description]="initialDescriptionKey() | translate"
+                    />
                 }
                 <!-- Custom empty state slot (optional override) -->
                 <ng-content select="[empty]" />

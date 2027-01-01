@@ -3,7 +3,7 @@ import type { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { PORTAL_SHELL_ACTIONS } from '@iptvnator/portal/shared/util/tokens';
 import { LazyMatDialog } from '@iptvnator/ui/components/lazy-dialog';
-import { dialogSize } from '@iptvnator/ui/components/dialog-size';
+import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import {
     WORKSPACE_SHELL_ACTIONS,
     WorkspaceAccountInfoData,
@@ -18,11 +18,11 @@ import {
  * is imported on first use.
  */
 @Injectable({ providedIn: 'root' })
-export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
+class AppWorkspaceShellActionsService implements WorkspaceShellActions {
     private readonly lazyDialog = inject(LazyMatDialog);
     private readonly router = inject(Router);
 
-    openAddPlaylistDialog(type?: WorkspacePlaylistType): void {
+    openAddPlaylistDialog(type?: WorkspacePlaylistType, paste?: string): void {
         this.openDialog(
             import('@iptvnator/playlist/import/feature'),
             (dialog, { AddPlaylistDialogComponent }) => {
@@ -30,7 +30,10 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
                     // The method-card grid collapses through its own
                     // breakpoints inside the large preset.
                     ...dialogSize('lg'),
-                    data: type ? { type } : {},
+                    data: {
+                        ...(type ? { type } : {}),
+                        ...(paste ? { paste } : {}),
+                    },
                 });
             }
         );

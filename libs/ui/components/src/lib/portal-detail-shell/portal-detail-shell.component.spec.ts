@@ -103,9 +103,70 @@ describe('PortalDetailShellComponent', () => {
         expect(document.activeElement).not.toBe(shell);
     });
 
+    it('keeps a pointer-focused shell ringless after later keypresses (#2170)', () => {
+        const shell = requiredQuery('app-portal-detail-shell');
+        let focusVisible = false;
+        vi.spyOn(shell, 'matches').mockImplementation((selector: string) =>
+            selector === ':focus-visible' ? focusVisible : false
+        );
+        shell.blur();
+        // Mouse focus: Chromium does not match :focus-visible yet.
+        shell.dispatchEvent(new FocusEvent('focus'));
+        fixture.detectChanges();
+        expect(shell.classList).toContain('shell-host--pointer-focus');
+        // Keyboard focus (Tab) keeps the ring.
+        focusVisible = true;
+        shell.dispatchEvent(new FocusEvent('focus'));
+        fixture.detectChanges();
+        expect(shell.classList).not.toContain('shell-host--pointer-focus');
+    });
+
+    it('switches an already keyboard-focused shell to pointer focus on a primary press', () => {
+        const shell = requiredQuery('app-portal-detail-shell');
+        vi.spyOn(shell, 'matches').mockImplementation(
+            (selector) => selector === ':focus-visible'
+        );
+        const pressPointer = (button: number) => {
+            shell.dispatchEvent(new MouseEvent('pointerdown', { button }));
+            fixture.detectChanges();
+        };
+
+        requiredQuery('.play-btn').focus();
+        pressPointer(0);
+        expect(shell.classList).not.toContain('shell-host--pointer-focus');
+
+        shell.focus();
+        pressPointer(2);
+        expect(shell.classList).not.toContain('shell-host--pointer-focus');
+
+        pressPointer(0);
+        expect(document.activeElement).toBe(shell);
+        expect(shell.classList).toContain('shell-host--pointer-focus');
+    });
+
+    it('keeps the pointer verdict when the window loses and regains focus', () => {
+        const shell = requiredQuery('app-portal-detail-shell');
+        let focusVisible = false;
+        vi.spyOn(shell, 'matches').mockImplementation((selector: string) =>
+            selector === ':focus-visible' ? focusVisible : false
+        );
+        shell.focus();
+        shell.dispatchEvent(new FocusEvent('focus'));
+        fixture.detectChanges();
+        expect(shell.classList).toContain('shell-host--pointer-focus');
+        // Window blur: the shell stays the document's active element, and
+        // the key pressed before it has promoted the focus to :focus-visible.
+        expect(document.activeElement).toBe(shell);
+        shell.dispatchEvent(new FocusEvent('blur'));
+        focusVisible = true;
+        shell.dispatchEvent(new FocusEvent('focus'));
+        fixture.detectChanges();
+        expect(shell.classList).toContain('shell-host--pointer-focus');
+    });
+
     it('keeps native scrolling on the shell without forwarding keys to the player', () => {
         const shell = requiredQuery('app-portal-detail-shell');
-        const globalKey = jest.fn();
+        const globalKey = vi.fn();
         document.addEventListener('keydown', globalKey);
         try {
             const event = new KeyboardEvent('keydown', {
@@ -140,7 +201,7 @@ describe('PortalDetailShellComponent', () => {
     });
 
     it.each([{ isLoading: true }, { errorMessage: 'Unavailable' }])(
-        'keeps the generic Back available in loading/error states',
+        'keeps the generic Back available for %o',
         (state) => {
             fixture.destroy();
             const shellFixture = TestBed.createComponent(
@@ -151,7 +212,7 @@ describe('PortalDetailShellComponent', () => {
             shellFixture.detectChanges();
             // No host label: the header falls back to the translated "Back".
             expect(backTarget()?.label()).toBeNull();
-            const back = jest.fn();
+            const back = vi.fn();
             shellFixture.componentInstance.backClicked.subscribe(back);
             backTarget()?.run();
             expect(back).toHaveBeenCalledTimes(1);

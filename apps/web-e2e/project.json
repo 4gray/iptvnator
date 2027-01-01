@@ -15,7 +15,7 @@
             "executor": "nx:run-commands",
             "inputs": [
                 "default",
-                "{workspaceRoot}/patches/@angular__service-worker@22.2.2.patch",
+                "{workspaceRoot}/patches/@angular__service-worker@22.3.4.patch",
                 "{workspaceRoot}/pnpm-lock.yaml"
             ],
             "options": {

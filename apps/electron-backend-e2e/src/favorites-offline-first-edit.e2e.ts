@@ -55,6 +55,10 @@ for (const enabled of [false, true])
             );
             await page.goto(`${frontendUrl}/workspace/sources`);
             if (enabled) {
+                // No successful favorites context exists before the first offline action.
+                await page.route(`${server.apiUrl}/v1/favorites/**`, (route) =>
+                    route.abort()
+                );
                 await openSettings(page);
                 await openSettingsSection(page, 'server');
                 await page
@@ -63,7 +67,7 @@ for (const enabled of [false, true])
                     .check();
                 await expect(
                     page.getByTestId('favorites-sync-state')
-                ).toContainText('Favorites synchronized');
+                ).toContainText('unavailable');
             }
             const open = async () => {
                 await openSources(page);
@@ -74,9 +78,10 @@ for (const enabled of [false, true])
             };
             await open();
             await page.route('**/*.js', (route) => route.abort());
-            await page.route(`${server.apiUrl}/v1/favorites/**`, (route) =>
-                route.abort()
-            );
+            if (!enabled)
+                await page.route(`${server.apiUrl}/v1/favorites/**`, (route) =>
+                    route.abort()
+                );
             await page
                 .getByTestId('channel-item')
                 .locator('.favorite-button')
@@ -258,16 +263,15 @@ test('persists the first offline Stalker removal after opening unified favorites
             );
         expect(await localCount(true)).toBe(1);
         await page.goto(`${frontendUrl}/workspace/global-favorites`);
-        const remove = page.getByRole('button', {
-            name: 'Remove from favorites',
-            exact: true,
-        });
+        // Each poster's ⋮ menu holds its remove action.
+        const remove = page.locator('[data-test-id="collection-item-actions"]');
         await expect(remove).toHaveCount(1);
         scriptsAvailable = false;
         await page.route(`${server.apiUrl}/v1/favorites/**`, (route) =>
             route.abort()
         );
         await remove.click();
+        await page.locator('[data-test-id="collection-item-remove"]').click();
         await expect.poll(() => localCount()).toBe(0);
         await expect(remove).toHaveCount(0);
         scriptsAvailable = true;

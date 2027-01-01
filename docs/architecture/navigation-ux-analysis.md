@@ -113,7 +113,6 @@ The command palette already has the right model: **explicit scope labels**. Appl
 
 - `libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html`
 - `libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts`
-- `libs/portal/shared/ui/src/lib/navigation/portal-rail-links.component.ts`
 - `libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts`
 - `libs/playlist/shared/ui/src/lib/playlist-switcher/playlist-switcher.component.ts`
 - `libs/workspace/shell/feature/src/lib/workspace-command-palette/workspace-command-palette.component.ts`

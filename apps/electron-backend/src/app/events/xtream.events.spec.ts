@@ -617,10 +617,11 @@ describe('XtreamEvents expected outcomes', () => {
             });
 
             expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
-            expect(consoleWarnSpy.mock.calls[0][0]).toBe(
-                '[XTREAM_REQUEST] Refused'
-            );
-            expect(consoleWarnSpy.mock.calls[0][1]).toMatchObject({
+            expect(consoleWarnSpy.mock.calls[0].slice(0, 2)).toEqual([
+                '[XTREAM_REQUEST]',
+                'Refused',
+            ]);
+            expect(consoleWarnSpy.mock.calls[0][2]).toMatchObject({
                 action: 'get_live_streams',
                 host: 'panel.example.com:8080',
                 pathname: '/player_api.php',
@@ -661,9 +662,10 @@ describe('XtreamEvents expected outcomes', () => {
 
         await expect(request()).rejects.toMatchObject({ status: 404 });
         expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
-        expect(consoleErrorSpy.mock.calls[0][0]).toBe(
-            '[XTREAM_REQUEST] Failed'
-        );
+        expect(consoleErrorSpy.mock.calls[0].slice(0, 2)).toEqual([
+            '[XTREAM_REQUEST]',
+            'Failed',
+        ]);
         expect(consoleWarnSpy).not.toHaveBeenCalled();
     });
 
@@ -697,9 +699,10 @@ describe('XtreamEvents expected outcomes', () => {
 
             await expect(request()).rejects.toMatchObject(shape);
             expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
-            expect(consoleErrorSpy.mock.calls[0][0]).toBe(
-                '[XTREAM_REQUEST] Failed'
-            );
+            expect(consoleErrorSpy.mock.calls[0].slice(0, 2)).toEqual([
+                '[XTREAM_REQUEST]',
+                'Failed',
+            ]);
             expect(consoleWarnSpy).not.toHaveBeenCalled();
         }
     );

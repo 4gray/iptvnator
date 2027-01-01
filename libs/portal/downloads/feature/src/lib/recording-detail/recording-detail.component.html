@@ -159,12 +159,12 @@
                 class="recording-detail__programs"
                 data-testid="recording-programs"
             >
-                <h3>
+                <h2>
                     {{ 'DOWNLOADS.RECORDING_DETAIL.PROGRAMS' | translate }}
                     <span class="app-count-badge" aria-hidden="true">
                         {{ coveredPrograms().length }}
                     </span>
-                </h3>
+                </h2>
                 <ol class="recording-detail__program-list">
                     @for (program of coveredPrograms(); track program.start) {
                         <li class="recording-detail__program">

@@ -1,5 +1,6 @@
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
+import type { XtreamContentType } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import { isParentalLockActive } from '../parental-lock-state';
 
@@ -94,43 +95,34 @@ export async function reconcileCompletedFavoriteCatalog(
     if (value !== 'completed') return;
     const match = /^xtream-import-status:(.+):(live|movie|series)$/.exec(key);
     if (!match) return;
-    db.transaction((tx) => {
-        reconcileFavoriteIdentity(
-            tx,
+    db.transaction((tx) =>
+        reconcileFavoriteCatalog(tx, match[1], match[2] as XtreamContentType)
+    );
+}
+
+export function reconcileFavoriteCatalog(
+    db: Pick<AppDatabase, 'update'>,
+    playlistId: string,
+    type: XtreamContentType
+): void {
+    const scope = and(
+        eq(schema.favorites.playlistId, playlistId),
+        eq(schema.favorites.type, type)
+    );
+    reconcileFavoriteIdentity(db, scope);
+    db.update(schema.favorites)
+        .set({ contentId: resolvedFavoriteContentId(true) })
+        .where(scope)
+        .run();
+    db.update(schema.favorites)
+        .set(favoriteSnapshotFromContent(sql`favorites.content_id`))
+        .where(
             and(
-                eq(schema.favorites.playlistId, match[1]),
-                eq(
-                    schema.favorites.type,
-                    match[2] as 'live' | 'movie' | 'series'
-                )
+                scope,
+                sql`EXISTS (SELECT 1 FROM content WHERE id = favorites.content_id AND ${favoriteSnapshotMatchesContent()})`
             )
-        );
-        tx.update(schema.favorites)
-            .set({ contentId: resolvedFavoriteContentId(true) })
-            .where(
-                and(
-                    eq(schema.favorites.playlistId, match[1]),
-                    eq(
-                        schema.favorites.type,
-                        match[2] as 'live' | 'movie' | 'series'
-                    )
-                )
-            )
-            .run();
-        tx.update(schema.favorites)
-            .set(favoriteSnapshotFromContent(sql`favorites.content_id`))
-            .where(
-                and(
-                    sql`EXISTS (SELECT 1 FROM content WHERE id = favorites.content_id AND ${favoriteSnapshotMatchesContent()})`,
-                    eq(schema.favorites.playlistId, match[1]),
-                    eq(
-                        schema.favorites.type,
-                        match[2] as 'live' | 'movie' | 'series'
-                    )
-                )
-            )
-            .run();
-    });
+        )
+        .run();
 }
 
 /** Every duplicate category row represents the same typed provider identity. */
@@ -156,7 +148,10 @@ export function favoriteMatchesContentId(
 }
 
 /** Full confirmation outranks conflicting duplicates; absence/partial evidence retains the latch. */
-export function reconcileFavoriteIdentity(db: AppDatabase, scope?: SQL) {
+export function reconcileFavoriteIdentity(
+    db: Pick<AppDatabase, 'update'>,
+    scope?: SQL
+) {
     const candidate = (
         evidence: SQL
     ) => sql`EXISTS (SELECT 1 FROM content candidate

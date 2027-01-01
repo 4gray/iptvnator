@@ -21,6 +21,13 @@ export function createCatalogItemSubtitle<C, I, S>(
             };
         if (catalog.isPaginatedContentLoading())
             return { key: 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING', params: {} };
+        // Items of a saved list are on screen and the rest is being read:
+        // the count comes with it.
+        if (catalog.isItemCountPending?.())
+            return {
+                key: 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING_CACHED',
+                params: {},
+            };
         const count = catalog.categoryItemCount();
         if (hideWatched.active())
             return {

@@ -2,6 +2,10 @@
 /**
  * Feature matrix. A cell is `true` (supported), `false` (not supported) or a
  * string when the honest answer is a qualifier rather than a yes or a no.
+ *
+ * Below 640px every row becomes a block: the capability, then one labelled
+ * verdict per column. The explicit ARIA roles keep the table a table for
+ * screen readers, which drop the semantics once `display` is no longer table.
  */
 export type ComparisonCell = boolean | string;
 
@@ -24,48 +28,40 @@ const { columns, rowHeader = 'Capability', rows, caption } = Astro.props;
 ---
 
 <figure class="not-prose">
-  <div class="overflow-x-auto rounded-lg border border-surface-600/60 bg-surface-900/40">
-    <table class="w-full min-w-[720px] border-collapse text-left">
-      <thead>
-        <tr class="border-b border-surface-700/60">
-          <th scope="col" class="px-5 py-4 font-mono text-[10px] uppercase tracking-[0.15em] text-surface-500">{rowHeader}</th>
-          {columns.map((column) => (
-            <th scope="col" class="px-5 py-4 font-mono text-[10px] uppercase tracking-[0.15em] text-accent-400">{column}</th>
+  <table role="table" class="block w-full border-collapse text-left text-base sm:table">
+    <thead role="rowgroup" class="sr-only sm:not-sr-only sm:table-header-group">
+      <tr role="row" class="sm:bg-surface-800">
+        <th role="columnheader" scope="col" class="rounded-l-lg px-5 py-4 font-semibold text-surface-200">{rowHeader}</th>
+        {columns.map((column) => (
+          <th role="columnheader" scope="col" class="px-5 py-4 font-semibold text-surface-50 last:rounded-r-lg">{column}</th>
+        ))}
+      </tr>
+    </thead>
+    <tbody role="rowgroup" class="block space-y-3 sm:table-row-group">
+      {rows.map((row) => (
+        <tr role="row" class="block rounded-xl bg-surface-900 p-5 sm:table-row sm:bg-transparent sm:p-0 sm:even:bg-surface-900">
+          <th role="rowheader" scope="row" class="block text-left align-top font-semibold text-surface-50 sm:table-cell sm:px-5 sm:py-4 lg:w-[32%]">
+            {row.label}
+            {row.note && <span class="mt-1 block text-sm font-normal leading-relaxed text-surface-300">{row.note}</span>}
+          </th>
+          {row.cells.map((cell, i) => (
+            <td role="cell" class="mt-3 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 align-top text-surface-200 sm:table-cell sm:px-5 sm:py-4">
+              <span class="text-surface-300 sm:hidden" aria-hidden="true">{columns[i]}</span>
+              {cell === true && (
+                <span class="inline-flex items-center gap-1.5 font-semibold text-accent-400">
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                  </svg>
+                  Yes
+                </span>
+              )}
+              {cell === false && <span class="text-surface-300">No</span>}
+              {typeof cell === 'string' && <span class="leading-relaxed">{cell}</span>}
+            </td>
           ))}
         </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr class="border-b border-surface-700/40 last:border-b-0 transition-colors hover:bg-surface-900/60">
-            <th scope="row" class="px-5 py-4 text-left align-top text-sm font-semibold text-surface-100">
-              {row.label}
-              {row.note && <span class="mt-1 block text-xs font-normal leading-relaxed text-surface-500">{row.note}</span>}
-            </th>
-            {row.cells.map((cell) => (
-              <td class="px-5 py-4 align-top text-sm text-surface-300">
-                {cell === true && (
-                  <span class="inline-flex items-center gap-1.5 text-accent-300">
-                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                    </svg>
-                    <span class="sr-only">Yes</span>
-                  </span>
-                )}
-                {cell === false && (
-                  <span class="inline-flex items-center gap-1.5 text-surface-600">
-                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" />
-                    </svg>
-                    <span class="sr-only">No</span>
-                  </span>
-                )}
-                {typeof cell === 'string' && <span class="leading-relaxed">{cell}</span>}
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
-  {caption && <figcaption class="mt-3 text-xs leading-relaxed text-surface-500">{caption}</figcaption>}
+      ))}
+    </tbody>
+  </table>
+  {caption && <figcaption class="mt-4 max-w-[70ch] text-sm leading-relaxed text-surface-300">{caption}</figcaption>}
 </figure>

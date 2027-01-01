@@ -129,13 +129,13 @@ async function openGroupManagement(page: Page): Promise<Locator> {
         .getByRole('button', { name: 'Manage groups', exact: true })
         .click();
     const dialog = page.locator('mat-dialog-container').last();
-    await expect(dialog.locator('.group-item')).toHaveCount(3);
+    await expect(dialog.locator('.category-item')).toHaveCount(3);
     return dialog;
 }
 
 function groupCheckbox(dialog: Locator, group: string): Locator {
     return dialog
-        .locator('.group-item')
+        .locator('.category-item')
         .filter({ hasText: group })
         .getByRole('checkbox');
 }
@@ -170,9 +170,9 @@ async function importAndHideGroups(
     await waitForM3uCatalog(app.mainWindow);
     await openWorkspaceSection(app.mainWindow, 'Groups');
     await expect(groupNavLabels(app.mainWindow)).toHaveText([
-        'Movies',
         'News',
         'Sports',
+        'Movies',
     ]);
 
     const dialog = await openGroupManagement(app.mainWindow);
@@ -225,6 +225,109 @@ async function recordVisibleHiddenGroups(
 }
 
 test.describe('Electron M3U group management', () => {
+    test('preserves numeric playlist group order and saved sorting with hidden groups @m3u @persistence', async ({
+        dataDir,
+    }) => {
+        const app = await launchElectronApp(dataDir);
+        try {
+            const filePath = writeTemporaryM3uFile(
+                dataDir,
+                'group-sort-source.m3u',
+                ['Sports', '10', '2'].map((group, index) => ({
+                    groupTitle: group,
+                    name: `Channel ${index + 1}`,
+                    url: `https://streams.example.test/sort-${index + 1}.m3u8`,
+                }))
+            );
+            await importM3uPlaylistFromNativeDialog(app, filePath);
+            await waitForM3uCatalog(app.mainWindow);
+            await openWorkspaceSection(app.mainWindow, 'Groups');
+            const sortButton = () =>
+                app.mainWindow.locator('[data-test-id="category-rail-sort"]');
+            const chooseSort = async (label: string) => {
+                await sortButton().click();
+                await app.mainWindow
+                    .getByRole('menuitemradio', { name: label })
+                    .click();
+            };
+            const expectManagementOrder = async (order: string[]) => {
+                const dialog = await openGroupManagement(app.mainWindow);
+                await expect(dialog.locator('.category-name')).toHaveText(
+                    order
+                );
+                await dialog
+                    .getByRole('button', { name: 'Close', exact: true })
+                    .click();
+            };
+
+            await expect(groupNavLabels(app.mainWindow)).toHaveText([
+                'Sports',
+                '10',
+                '2',
+            ]);
+            await expectManagementOrder(['Sports', '10', '2']);
+            await chooseSort('Name A-Z');
+            await expect(groupNavLabels(app.mainWindow)).toHaveText([
+                '2',
+                '10',
+                'Sports',
+            ]);
+            await expectManagementOrder(['2', '10', 'Sports']);
+            await chooseSort('Name Z-A');
+            await expect(groupNavLabels(app.mainWindow)).toHaveText([
+                'Sports',
+                '10',
+                '2',
+            ]);
+            await expectManagementOrder(['Sports', '10', '2']);
+            await chooseSort('Name A-Z');
+
+            const dialog = await openGroupManagement(app.mainWindow);
+            await groupCheckbox(dialog, '10').uncheck();
+            await dialog
+                .getByRole('button', { name: 'Save', exact: true })
+                .click();
+            await expect(groupNavLabels(app.mainWindow)).toHaveText([
+                '2',
+                'Sports',
+            ]);
+            await openWorkspaceSection(app.mainWindow, 'All channels');
+            await expect(
+                app.mainWindow.locator(
+                    'app-all-channels-view app-channel-list-item'
+                )
+            ).toHaveCount(2);
+            await openWorkspaceSection(app.mainWindow, 'Groups');
+            await expect(groupNavLabels(app.mainWindow)).toHaveText([
+                '2',
+                'Sports',
+            ]);
+            await expectManagementOrder(['2', '10', 'Sports']);
+
+            const restarted = await restartElectronApp(app, dataDir);
+            app.electronApp = restarted.electronApp;
+            app.mainWindow = restarted.mainWindow;
+            await openSources(app.mainWindow);
+            await sourceRowByTitle(app.mainWindow, 'group-sort-source')
+                .first()
+                .click();
+            await waitForM3uCatalog(app.mainWindow);
+            await openWorkspaceSection(app.mainWindow, 'Groups');
+            await expect(groupNavLabels(app.mainWindow)).toHaveText([
+                '2',
+                'Sports',
+            ]);
+            await expectManagementOrder(['2', '10', 'Sports']);
+            await chooseSort('Playlist order');
+            await expect(groupNavLabels(app.mainWindow)).toHaveText([
+                'Sports',
+                '2',
+            ]);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
     test('keeps groups hidden in Manage groups after a restart (#1894)', async ({
         dataDir,
     }) => {
@@ -255,6 +358,49 @@ test.describe('Electron M3U group management', () => {
                 .getByRole('button', { name: 'Close', exact: true })
                 .click();
             await expect(reopened).toBeHidden();
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('filters All channels and keeps management reachable when every group is hidden @m3u', async ({
+        dataDir,
+    }) => {
+        const app = await launchElectronApp(dataDir);
+        const rows = app.mainWindow.locator(
+            'app-all-channels-view app-channel-list-item'
+        );
+        try {
+            await importAndHideGroups(app, dataDir);
+            await openWorkspaceSection(app.mainWindow, 'All channels');
+            await expect(rows).toHaveCount(2);
+            await expect(rows).toContainText([
+                'News Channel 1',
+                'News Channel 2',
+            ]);
+
+            await openWorkspaceSection(app.mainWindow, 'Groups');
+            const dialog = await openGroupManagement(app.mainWindow);
+            await groupCheckbox(dialog, 'News').uncheck();
+            await dialog
+                .getByRole('button', { name: 'Save', exact: true })
+                .click();
+            await openWorkspaceSection(app.mainWindow, 'All channels');
+            await expect(rows).toHaveCount(0);
+            await expect(
+                app.mainWindow.locator('app-all-channels-view app-state-view')
+            ).toContainText('No visible groups');
+
+            await openWorkspaceSection(app.mainWindow, 'Groups');
+            const management = await openGroupManagement(app.mainWindow);
+            for (const group of ['Movies', 'News', 'Sports']) {
+                await groupCheckbox(management, group).check();
+            }
+            await management
+                .getByRole('button', { name: 'Save', exact: true })
+                .click();
+            await openWorkspaceSection(app.mainWindow, 'All channels');
+            await expect(rows).toHaveCount(6);
         } finally {
             await closeElectronApp(app);
         }
@@ -327,7 +473,7 @@ test.describe('Electron M3U group management', () => {
             const dialog = app.mainWindow
                 .locator('mat-dialog-container')
                 .last();
-            await expect(dialog.locator('.group-item')).toHaveCount(80);
+            await expect(dialog.locator('.category-item')).toHaveCount(80);
 
             const geometry = () =>
                 dialog.evaluate((container) => {
@@ -335,7 +481,7 @@ test.describe('Electron M3U group management', () => {
                         'mat-dialog-content'
                     ) as HTMLElement;
                     const list = container.querySelector(
-                        '.groups-list'
+                        '.categories-list'
                     ) as HTMLElement;
                     const search = container.querySelector(
                         '.search-inline'
@@ -359,7 +505,10 @@ test.describe('Electron M3U group management', () => {
             });
 
             // Scrolling to the last group moves the list only.
-            await dialog.locator('.group-item').last().scrollIntoViewIfNeeded();
+            await dialog
+                .locator('.category-item')
+                .last()
+                .scrollIntoViewIfNeeded();
             const scrolled = await geometry();
             expect(scrolled.listRows).toBeGreaterThan(0);
             expect(scrolled).toMatchObject({

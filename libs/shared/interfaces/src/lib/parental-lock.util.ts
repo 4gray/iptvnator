@@ -9,8 +9,6 @@
  * playlist id; the SQLite column is only a query index derived from it.
  */
 
-export type ParentalLockPortalType = 'xtream' | 'stalker' | 'm3u';
-
 /** Xtream category table types (`categories.type`). */
 export type ParentalLockXtreamCategoryType = 'live' | 'movies' | 'series';
 
@@ -45,7 +43,7 @@ export const PARENTAL_LOCK_PIN_KEY = 'parental-lock:pin';
 
 export const PARENTAL_LOCK_XTREAM_CATEGORY_TYPES: readonly ParentalLockXtreamCategoryType[] =
     ['live', 'movies', 'series'];
-export const PARENTAL_LOCK_STALKER_CATEGORY_TYPES: readonly ParentalLockStalkerCategoryType[] =
+const PARENTAL_LOCK_STALKER_CATEGORY_TYPES: readonly ParentalLockStalkerCategoryType[] =
     ['itv', 'vod', 'series', 'radio'];
 
 /**
@@ -248,6 +246,49 @@ export function isParentalLockPlaylistLocksEmpty(
         locks.xtream.length === 0 &&
         locks.stalker.length === 0 &&
         locks.m3u.length === 0
+    );
+}
+
+/**
+ * What one playlist locks, independent of entry order: saving a list
+ * unchanged moves its type's entries to the end. Empty without locks.
+ */
+function parentalLockPlaylistKey(
+    locks: ParentalLockPlaylistLocks | undefined
+): string {
+    if (!locks || isParentalLockPlaylistLocksEmpty(locks)) {
+        return '';
+    }
+    return JSON.stringify([
+        locks.xtream.map((l) => `${l.categoryType}:${l.xtreamId}`).sort(),
+        locks.stalker.map((l) => `${l.categoryType}:${l.categoryId}`).sort(),
+        [...locks.m3u].sort(),
+    ]);
+}
+
+/**
+ * The locks of a playlist (of every playlist when `null`) as a key that
+ * changes only with them. The lock store's revision also moves on a save
+ * that changed nothing, a re-stamp or a recovered read.
+ */
+export function parentalLockSetKey(
+    store: ParentalLockStore,
+    playlistId: string | null
+): string {
+    const ids = playlistId === null ? Object.keys(store).sort() : [playlistId];
+    return JSON.stringify(
+        ids
+            .map((id) => [
+                id,
+                // Own entries only: a source id such as `constructor` would
+                // otherwise read an inherited property.
+                parentalLockPlaylistKey(
+                    Object.prototype.hasOwnProperty.call(store, id)
+                        ? store[id]
+                        : undefined
+                ),
+            ])
+            .filter(([, key]) => key !== '')
     );
 }
 

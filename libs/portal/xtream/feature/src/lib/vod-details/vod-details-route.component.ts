@@ -10,7 +10,7 @@ import {
     signal,
 } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { NotificationService } from '@iptvnator/services/notifications';
 import { ActivatedRoute } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -27,23 +27,26 @@ import {
     SimilarRailComponent,
     type SimilarRailItem,
     VodMoreMenuComponent,
+    revealVodSourceList,
+    VodSourceLineComponent,
+    VodSourceListComponent,
+    VodVersionsButtonComponent,
+    favoriteIcon,
     scrollToCastCrewRow,
 } from '@iptvnator/ui/components';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     registerContentMetadataBackfill,
     xtreamDetailContentMetadata,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     type PlaybackFallbackRequest,
     PortalInlinePlayerComponent,
 } from '@iptvnator/ui/playback';
-import {
-    DownloadsService,
-    SettingsStore,
-    type TmdbMatchContext,
-} from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
+import { type TmdbMatchContext } from '@iptvnator/shared/tmdb-runtime';
 import {
     getXtreamVodInfo,
     normalizeXtreamVod,
@@ -54,14 +57,19 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { injectXtreamDetailNavigation } from '../xtream-detail-navigation';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
-import { VodDetailsMultiSourceUiService } from './vod-details-multi-source-ui.service';
+import { VodMultiSourceUiService } from '@iptvnator/portal/shared/data-access';
 import { VodDetailsDownloadsService } from './vod-details-downloads.service';
 import { VodDetailsWatchedService } from './vod-details-watched.service';
 import { VodDetailsHeroPresenter } from './vod-details-hero.presenter';
 import { VodDetailsMenuService } from './vod-details-menu.service';
 import { VodDetailsSelectionService } from './vod-details-selection.service';
 import { VodDetailsSimilarService } from './vod-details-similar.service';
-import { VodMultiSourceHostService } from './vod-multi-source-host.service';
+import { VodMultiSourceHostService } from '@iptvnator/portal/shared/data-access';
+import { XtreamDetailLoadErrorComponent } from '../xtream-detail-load-error/xtream-detail-load-error.component';
+import {
+    createXtreamDetailsInitGate,
+    isXtreamDetailsIdle,
+} from '../xtream-details-init-gate';
 
 @Component({
     templateUrl: './vod-details-route.component.html',
@@ -74,7 +82,7 @@ import { VodMultiSourceHostService } from './vod-multi-source-host.service';
         VodDetailsSelectionService,
         VodDetailsPlaybackService,
         VodMultiSourceHostService,
-        VodDetailsMultiSourceUiService,
+        VodMultiSourceUiService,
         VodDetailsSimilarService,
         VodDetailsDownloadsService,
         VodDetailsWatchedService,
@@ -99,20 +107,25 @@ import { VodMultiSourceHostService } from './vod-multi-source-host.service';
         MetaChipComponent,
         SimilarRailComponent,
         VodMoreMenuComponent,
+        VodSourceLineComponent,
+        VodSourceListComponent,
+        VodVersionsButtonComponent,
+        XtreamDetailLoadErrorComponent,
     ],
 })
 export class VodDetailsRouteComponent implements OnInit, OnDestroy {
+    /** Filled heart when favourited, outline when not (UI-46). */
+    protected readonly favoriteIcon = favoriteIcon;
     private readonly settingsStore = inject(SettingsStore);
     private readonly route = inject(ActivatedRoute);
     private readonly navigation = injectXtreamDetailNavigation('movie');
     private readonly xtreamStore = inject(XtreamStore);
     private readonly downloadsService = inject(DownloadsService);
-    private readonly snackBar = inject(MatSnackBar);
-    private readonly translateService = inject(TranslateService);
+    private readonly notifications = inject(NotificationService);
     private readonly playback = inject(VodDetailsPlaybackService);
     /** Alternative sources for this movie in the user's other playlists */
     readonly multiSource = inject(VodMultiSourceHostService);
-    private readonly msUi = inject(VodDetailsMultiSourceUiService);
+    private readonly msUi = inject(VodMultiSourceUiService);
     private readonly similar = inject(VodDetailsSimilarService);
     private readonly downloads = inject(VodDetailsDownloadsService);
     private readonly watched = inject(VodDetailsWatchedService);
@@ -121,8 +134,10 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     /** The movie the route addresses, see {@link VodDetailsSelectionService}. */
     private readonly selection = inject(VodDetailsSelectionService);
     private readonly logger = createLogger('VodDetailsRoute');
-    /** `playlistId:vodId` of the last initialized detail view */
-    private readonly lastInitKey = signal<string | null>(null);
+    /** Gates (re)init on `playlistId:vodId`, see {@link createXtreamDetailsInitGate}. */
+    private readonly shouldInit = createXtreamDetailsInitGate();
+    /** The retry also ended without details: show an error, not the skeleton. */
+    readonly detailsStalled = signal(false);
     readonly inlinePlayback = this.playback.inlinePlayback;
     readonly vodPlaybackPosition = this.playback.vodPlaybackPosition;
     /** The route copy's own row — what Resume acts on. */
@@ -218,8 +233,16 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         });
 
         this.msUi.bind({
+            routePlaylistId: computed(
+                () => this.xtreamStore.currentPlaylist()?.id
+            ),
             routeContentId: this.selectedVodId,
-            movieTitle: computed(() => this.multiSourceMovie()?.title ?? ''),
+            inlinePlayback: this.inlinePlayback,
+            externalPlayback: this.matchedExternalPlayback,
+            routePosition: this.routePlaybackPosition,
+            livePosition: this.vodPlaybackPosition,
+            acceptTimeUpdate: (event) =>
+                this.playback.handleInlineTimeUpdate(event),
         });
 
         this.playback.bind({
@@ -229,21 +252,17 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             supersedePendingSwitch: () =>
                 this.multiSource.supersedePendingSwitch(),
             resetTarget: this.msUi.primaryTarget,
+            resumeFromMiniPlayer: () =>
+                void this.onPrimaryAction(this.playableVodItem()),
             reportExternalLaunchFailure: (error) => {
                 this.logger.error('External launch failed', error);
-                this.snackBar.open(
-                    this.translateService.instant('PORTALS.PLAYBACK_ERROR'),
-                    undefined,
-                    { duration: 3000 }
-                );
+                this.notifications.error('PORTALS.PLAYBACK_ERROR');
             },
         });
 
         effect(() => {
             const position = this.playback.vodPlaybackPosition();
-            if (!position) {
-                return;
-            }
+            if (!position) return;
 
             if (this.inlinePlayback()) {
                 // Seeding only: the inline player reports the live timecode
@@ -289,10 +308,15 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             if (!playlistId || !Number.isFinite(vodId) || vodId <= 0) return;
 
             const initKey = `${playlistId}:${vodId}`;
-            if (this.lastInitKey() === initKey) return;
-            this.lastInitKey.set(initKey);
+            const decision = this.shouldInit(
+                initKey,
+                isXtreamDetailsIdle(this.xtreamStore)
+            );
+            this.detailsStalled.set(decision === 'stalled');
+            if (decision !== 'init') return;
 
-            this.inlinePlayback.set(null);
+            // Closing persists the previous movie's held position first.
+            this.playback.closeInlinePlayer();
             // Both, or the primary button keeps the previous movie's Resume
             // label until the new lookup lands — and starts the new stream
             // there. `loadPosition` is guarded on the same key, so an older
@@ -310,6 +334,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             // remaining time describe that copy, not the route's row.
             position: this.msUi.primaryPosition,
             hasPlaybackPosition: this.hasPlaybackPosition,
+            pinnedCopy: this.msUi.pinnedCopy,
             isOfflinePrimary: this.isOfflinePrimary,
             externalLabel: this.externalPrimaryLabel,
             externalIcon: this.externalPrimaryIcon,
@@ -564,7 +589,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     }
 
     goBack(): void {
-        this.playback.closeInlinePlayer();
+        this.playback.closeBeforeLeaving();
         this.navigation.back();
     }
 
@@ -572,8 +597,9 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         this.playback.closeInlinePlayer();
     }
 
-    readonly multiSourceTitle = this.msUi.multiSourceTitle;
-    readonly activeSourceCaption = this.msUi.activeSourceCaption;
+    readonly versions = this.msUi.versions;
+    readonly currentSource = this.msUi.currentSource;
+    readonly revealSourceList = revealVodSourceList;
 
     playFromSource(sourceId: string): void {
         this.msUi.playFromSource(sourceId);
@@ -607,13 +633,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     }
 
     showCopyNotification(): void {
-        this.snackBar.open(
-            this.translateService.instant('PORTALS.STREAM_URL_COPIED'),
-            undefined,
-            {
-                duration: 2000,
-            }
-        );
+        this.notifications.success('PORTALS.STREAM_URL_COPIED');
     }
 
     handleExternalFallbackRequest(request: PlaybackFallbackRequest): void {
@@ -638,6 +658,14 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
     playFromLocal(): Promise<void> {
         return this.downloads.playLocal();
+    }
+
+    retryDetails(): void {
+        const playlistId = this.xtreamStore.currentPlaylist()?.id;
+        const vodId = this.selectedVodId();
+        if (!playlistId || !Number.isFinite(vodId) || vodId <= 0) return;
+        this.detailsStalled.set(false);
+        this.initializeVodDetails(playlistId, vodId);
     }
 
     private initializeVodDetails(playlistId: string, vodId: number): void {

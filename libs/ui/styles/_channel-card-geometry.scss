@@ -1,0 +1,76 @@
+// Geometry of the live channel card (`app-live-channel-card`): a logo row
+// (logo, channel name, what is on air) over the live progress row. Shared by
+// the card itself and by every loading skeleton drawn in its place, so a card
+// that replaces its skeleton keeps the same height.
+
+/// Outer width, padding and border included.
+$channel-card-width: 306px;
+$channel-logo-size: 40px;
+$channel-name-font-size: var(--app-text-md);
+$channel-name-line-height: 1.2;
+$channel-now-font-size: var(--app-text-xs);
+$channel-now-line-height: 1.35;
+$channel-progress-font-size: var(--app-text-2xs);
+$channel-progress-line-height: 1.3;
+
+@function -line-box($font-size, $line-height) {
+    @return calc(#{$font-size} * #{$line-height});
+}
+
+@mixin channel-card-box {
+    box-sizing: border-box;
+    padding: var(--app-space-2-5) var(--app-space-3);
+    border: 1px solid var(--app-widget-header-border, rgba(255, 255, 255, 0.05));
+    border-radius: var(--rail-radius, 12px);
+}
+
+@mixin channel-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-2);
+}
+
+@mixin channel-row {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2-5);
+    min-width: 0;
+}
+
+@mixin channel-logo-box {
+    flex: 0 0 auto;
+    width: $channel-logo-size;
+    height: $channel-logo-size;
+    border-radius: 8px;
+}
+
+@mixin channel-meta-stack {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-0-5);
+}
+
+@mixin channel-name-type {
+    font-size: $channel-name-font-size;
+    line-height: $channel-name-line-height;
+}
+
+@mixin channel-now-type {
+    font-size: $channel-now-font-size;
+    line-height: $channel-now-line-height;
+}
+
+/// One progress-text line tall, with or without the time range.
+@mixin channel-progress-row-box {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    font-size: $channel-progress-font-size;
+    line-height: $channel-progress-line-height;
+    min-height: -line-box(
+        $channel-progress-font-size,
+        $channel-progress-line-height
+    );
+}

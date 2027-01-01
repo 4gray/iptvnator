@@ -1,13 +1,46 @@
+import { isBackKey } from '@iptvnator/tv/util';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { focusKey, restoreFocus } from '@iptvnator/tv/ui';
+import {
+    backspaceEdits,
+    imeOwnsKey,
+    focusKey,
+    restoreFocus,
+    topmostTvModal,
+} from '@iptvnator/tv/ui';
 import { LiveChannels } from './live-channels';
 import { GridGuide } from './grid-guide';
 import { ProgrammeGuide } from './programme-guide';
+import { isProgressSaveNoticeFocused } from './progress-save-notice';
 import type { TvModel } from './use-tv';
 import type { useLiveBrowse } from './use-live-browse';
 
 type Browse = ReturnType<typeof useLiveBrowse>;
 type Panel = 'channels' | 'guide' | 'grid' | undefined;
+function ownsLiveOverlay() {
+    const modal = topmostTvModal();
+    return !modal || modal.classList.contains('live-overlay-panel');
+}
+function moveLiveModalFocus(event: KeyboardEvent) {
+    const modal = topmostTvModal();
+    if (!modal) return;
+    const controls = Array.from(
+        modal.querySelectorAll<HTMLElement>(
+            'button:not(:disabled):not([data-tv-pointer-only]),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[data-tv-scroll]'
+        )
+    ).filter((e) => !!e.offsetWidth && !e.closest('[hidden]'));
+    if (!controls.length) return;
+    const index = controls.indexOf(document.activeElement as HTMLElement);
+    const next =
+        index < 0
+            ? event.shiftKey
+                ? controls.length - 1
+                : 0
+            : (index + (event.shiftKey ? -1 : 1) + controls.length) %
+              controls.length;
+    controls[next].focus();
+    event.preventDefault();
+    event.stopImmediatePropagation();
+}
 /** Overlays own Back before the player, without replacing its video element. */
 export function useLiveOverlay(tv: TvModel, browse: Browse) {
     const [panel, setPanel] = useState<Panel>();
@@ -43,10 +76,10 @@ export function useLiveOverlay(tv: TvModel, browse: Browse) {
     }, [tv.data.activeId, tv.route.view, tv.fullscreen, tv.ready]);
     useEffect(() => {
         const key = (event: KeyboardEvent) => {
+            if (backspaceEdits(event) || imeOwnsKey(event)) return;
             const current = latest.current;
-            const back =
-                event.keyCode === 461 ||
-                ['Escape', 'BrowserBack', 'Backspace'].includes(event.key);
+            if (!ownsLiveOverlay()) return;
+            const back = isBackKey(event);
             if (current.panel && back) {
                 event.preventDefault();
                 event.stopImmediatePropagation();
@@ -63,26 +96,16 @@ export function useLiveOverlay(tv: TvModel, browse: Browse) {
                 current.tv.fullscreen &&
                 current.tv.playing?.kind === 'live' &&
                 (event.key === 'ArrowLeft' || event.keyCode === 37) &&
-                document.querySelector('.player-controls.dormant')
+                document.querySelector(
+                    '.player-controls[data-controls-idle]'
+                ) &&
+                !isProgressSaveNoticeFocused()
             ) {
                 event.preventDefault();
                 event.stopImmediatePropagation();
                 current.open('channels');
             } else if (current.panel && event.key === 'Tab') {
-                const buttons = Array.from(
-                    document.querySelectorAll<HTMLElement>(
-                        '[data-tv-modal] button:not(:disabled):not([data-tv-pointer-only]),[data-tv-modal] [data-tv-scroll]'
-                    )
-                ).filter((e) => !!e.offsetWidth && !e.closest('[hidden]'));
-                const index = buttons.indexOf(
-                    document.activeElement as HTMLElement
-                );
-                const next =
-                    (index + (event.shiftKey ? -1 : 1) + buttons.length) %
-                    buttons.length;
-                buttons[next]?.focus();
-                event.preventDefault();
-                event.stopImmediatePropagation();
+                moveLiveModalFocus(event);
             }
         };
         document.addEventListener('keydown', key, true);
@@ -136,6 +159,7 @@ export function LiveOverlay({
                         }
                         enabled={tv.data.epg}
                         error={tv.epgError}
+                        loading={tv.epgLoading}
                         close={overlay.close}
                     />
                 ) : (

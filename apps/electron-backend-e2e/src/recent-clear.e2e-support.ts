@@ -26,20 +26,22 @@ export async function openSourceRecent(
 
 /** Every control on the page that clears recently viewed items. */
 function clearRecentControls(page: Page): Locator {
-    return page.getByRole('button', { name: /^Clear recently viewed\b/ });
+    return page.getByRole('menuitem', { name: /^Clear recently viewed\b/ });
 }
 
 /**
- * Presses the page's only "Clear recently viewed <type>" control and returns
- * the confirmation it opens: one control per page, one question per press.
+ * Presses the page's only "Clear recently viewed <type>" control, in the
+ * header's ⋮ menu, and returns the confirmation it opens: one control per
+ * page, one question per press.
  */
 async function askToClearRecent(
     page: Page,
     typeLabel: string
 ): Promise<Locator> {
+    await page.locator('[data-test-id="collection-more-actions"]').click();
     await expect(clearRecentControls(page)).toHaveCount(1);
     await page
-        .getByRole('button', {
+        .getByRole('menuitem', {
             name: `Clear recently viewed ${typeLabel}`,
             exact: true,
         })

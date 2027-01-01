@@ -31,27 +31,26 @@ const platforms = [
   { name: 'Web', detail: 'Docker · PWA' },
 ];
 
-const cellClass =
-  'group relative flex flex-col gap-3 overflow-hidden rounded-xl border border-surface-800 bg-surface-900/40 p-6 transition-colors duration-300';
-const linkCellClass = `${cellClass} hover:border-surface-600 hover:bg-surface-900/70`;
+const cellClass = 'relative flex flex-col gap-3 overflow-hidden rounded-xl bg-surface-900 p-6 sm:p-7';
+const linkCellClass = `${cellClass} transition-colors duration-200 hover:bg-surface-850`;
 ---
 
-<section id="features" class="relative py-24 sm:py-28">
-  <div class="relative z-10 mx-auto max-w-6xl px-6">
+<section id="features" class="py-14 sm:py-20">
+  <div class="wrap">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <h2 class="max-w-md font-display text-3xl font-bold tracking-tight text-surface-50 sm:text-4xl lg:text-5xl">
+      <h2 class="max-w-2xl font-display text-4xl font-extrabold text-surface-50 sm:text-5xl">
         Built like a TV app, not a file browser
       </h2>
-      <p class="max-w-sm text-base text-surface-400 sm:text-right">
+      <p class="max-w-sm text-lg text-surface-200">
         Everything a living-room player needs, on a desktop and in the browser.
       </p>
     </div>
 
-    <div class="stagger-children mt-12 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12" data-stagger>
+    <div class="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
       <!-- Sources -->
       <div class={`${cellClass} sm:col-span-2 lg:col-span-7`}>
-        <h3 class="font-display text-lg font-semibold tracking-tight text-surface-50">Three kinds of sources, one library</h3>
-        <p class="max-w-md text-sm leading-relaxed text-surface-400">
+        <h3 class="font-display text-2xl font-bold text-surface-50">Three kinds of sources, one library</h3>
+        <p class="max-w-md text-base leading-relaxed text-surface-300">
           Add an M3U file or URL, an Xtream Codes account or a Stalker portal. Paste the message your provider
           sent and IPTVnator fills in the form.
         </p>
@@ -61,15 +60,15 @@ const linkCellClass = `${cellClass} hover:border-surface-600 hover:bg-surface-90
               sources.map((source) => (
                 <a
                   href={source.href}
-                  class="rounded-md border border-surface-700 bg-surface-900 px-2.5 py-1.5 font-mono text-xs text-surface-300 transition-colors hover:border-accent-500 hover:text-accent-400"
+                  class="inline-flex min-h-11 items-center rounded-lg bg-surface-700 px-4 text-sm font-semibold text-surface-50 transition-colors hover:bg-surface-600"
                 >
                   {source.label}
                 </a>
               ))
             }
           </div>
-          <div class="mt-3 flex items-center gap-3 rounded-lg border border-surface-700 bg-surface-900 px-3 py-2.5 font-mono text-xs" aria-hidden="true">
-            <span class="text-surface-500">URL</span>
+          <div class="mt-3 flex items-center gap-3 rounded-lg bg-surface-950 px-4 py-3 font-mono text-sm" aria-hidden="true">
+            <span class="text-surface-300">URL</span>
             <span class="truncate text-surface-200">https://example.tv/get.php?type=m3u_plus</span>
             <span class="ml-auto shrink-0 text-accent-400">Add →</span>
           </div>
@@ -78,23 +77,23 @@ const linkCellClass = `${cellClass} hover:border-surface-600 hover:bg-surface-90
 
       <!-- Program guide -->
       <a href="/iptvnator/features/epg/" class={`${linkCellClass} lg:col-span-5`}>
-        <h3 class="font-display text-lg font-semibold tracking-tight text-surface-50">A program guide that follows you</h3>
-        <p class="text-sm leading-relaxed text-surface-400">
+        <h3 class="font-display text-2xl font-bold text-surface-50">A program guide that follows you</h3>
+        <p class="text-base leading-relaxed text-surface-300">
           XMLTV or provider EPG: the current program in every list, a timeline under the player.
         </p>
         <ul class="mt-auto grid gap-2.5 pt-2" aria-hidden="true">
           {
             guide.map((row) => (
               <li class="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3">
-                <span class="grid h-8 w-8 place-items-center rounded-md border border-surface-800 bg-surface-850 font-mono text-[10px] text-surface-500">{row.badge}</span>
+                <span class="grid h-8 w-8 place-items-center rounded-md bg-surface-700 text-xs font-semibold text-surface-100">{row.badge}</span>
                 <span class="min-w-0">
-                  <span class="block truncate text-[13px] font-medium text-surface-100">{row.channel}</span>
-                  <span class="block truncate text-xs text-surface-500">{row.program}</span>
+                  <span class="block truncate text-sm font-medium text-surface-100">{row.channel}</span>
+                  <span class="block truncate text-xs text-surface-300">{row.program}</span>
                   <span class="mt-1.5 block h-[3px] overflow-hidden rounded-full bg-surface-800">
                     <span class="block h-full bg-accent-500" style={`width: ${row.progress}%`} />
                   </span>
                 </span>
-                <span class="font-mono text-[11px] tabular-nums text-surface-500">{row.ends}</span>
+                <span class="font-mono text-sm tabular-nums text-surface-300">{row.ends}</span>
               </li>
             ))
           }
@@ -103,13 +102,13 @@ const linkCellClass = `${cellClass} hover:border-surface-600 hover:bg-surface-90
 
       <!-- Movies and series -->
       <a href="/iptvnator/features/xtream-codes-player/" class={`${linkCellClass} lg:col-span-4`}>
-        <h3 class="font-display text-lg font-semibold tracking-tight text-surface-50">Movies and series</h3>
-        <p class="text-sm leading-relaxed text-surface-400">Posters, seasons, resume where you stopped, TMDB details when you want them.</p>
+        <h3 class="font-display text-2xl font-bold text-surface-50">Movies and series</h3>
+        <p class="text-base leading-relaxed text-surface-300">Posters, seasons, resume where you stopped, TMDB details when you want them.</p>
         <div class="mt-auto flex gap-2 pt-2" aria-hidden="true">
           {
             posters.map((poster) => (
-              <div class="relative aspect-[2/3] flex-1 overflow-hidden rounded-md border border-surface-800" style={`background: ${poster.tint}`}>
-                <span class="absolute inset-x-2 bottom-2 font-display text-[11px] font-bold leading-tight text-white [text-shadow:0_1px_8px_rgba(0,0,0,0.7)]">{poster.title}</span>
+              <div class="relative aspect-[2/3] flex-1 overflow-hidden rounded-md" style={`background: ${poster.tint}`}>
+                <span class="absolute inset-x-2 bottom-2 font-display text-xs font-bold leading-tight text-white [text-shadow:0_1px_8px_rgba(0,0,0,0.7)]">{poster.title}</span>
                 <span class="absolute inset-x-0 bottom-0 h-[3px] bg-white/15">
                   <span class="block h-full bg-accent-500" style={`width: ${poster.progress}%`} />
                 </span>
@@ -121,15 +120,15 @@ const linkCellClass = `${cellClass} hover:border-surface-600 hover:bg-surface-90
 
       <!-- Downloads and recordings -->
       <a href="/iptvnator/blog/v0-23-release-notes/" class={`${linkCellClass} lg:col-span-4`}>
-        <h3 class="font-display text-lg font-semibold tracking-tight text-surface-50">Downloads and recordings</h3>
-        <p class="text-sm leading-relaxed text-surface-400">Keep movies offline, record live TV, watch later from the same library.</p>
-        <div class="mt-auto grid gap-2.5 pt-2 text-[13px]" aria-hidden="true">
+        <h3 class="font-display text-2xl font-bold text-surface-50">Downloads and recordings</h3>
+        <p class="text-base leading-relaxed text-surface-300">Keep movies offline, record live TV, watch later from the same library.</p>
+        <div class="mt-auto grid gap-2.5 pt-2 text-sm" aria-hidden="true">
           <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
             <span class="min-w-0">
               <span class="block truncate text-surface-100">Signal Lost (2019)</span>
-              <span class="block font-mono text-[11px] text-surface-500">1.62 GB · 64%</span>
+              <span class="block font-mono text-xs text-surface-300">1.62 GB · 64%</span>
             </span>
-            <span class="rounded-md border border-surface-700 px-2 py-1 font-mono text-[11px] text-surface-400">Paused</span>
+            <span class="text-sm text-surface-300">Paused</span>
             <span class="col-span-2 block h-[3px] overflow-hidden rounded-full bg-surface-800">
               <span class="block h-full w-[64%] bg-accent-500" />
             </span>
@@ -137,10 +136,10 @@ const linkCellClass = `${cellClass} hover:border-surface-600 hover:bg-surface-90
           <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
             <span class="min-w-0">
               <span class="block truncate text-surface-100">Aurora News</span>
-              <span class="block font-mono text-[11px] text-surface-500">Recording · 00:12:41</span>
+              <span class="block font-mono text-xs text-surface-300">Recording · 00:12:41</span>
             </span>
-            <span class="flex items-center gap-1.5 font-mono text-[11px] text-red-400">
-              <span class="rec-dot h-1.5 w-1.5 rounded-full bg-red-500" />
+            <span class="flex items-center gap-1.5 text-sm font-semibold text-live">
+              <span class="rec-dot h-1.5 w-1.5 rounded-full bg-live" />
               REC
             </span>
           </div>
@@ -149,8 +148,8 @@ const linkCellClass = `${cellClass} hover:border-surface-600 hover:bg-surface-90
 
       <!-- Remote control -->
       <a href="/iptvnator/features/remote-control/" class={`${linkCellClass} lg:col-span-4`}>
-        <h3 class="font-display text-lg font-semibold tracking-tight text-surface-50">A remote in your pocket</h3>
-        <p class="text-sm leading-relaxed text-surface-400">
+        <h3 class="font-display text-2xl font-bold text-surface-50">A remote in your pocket</h3>
+        <p class="text-base leading-relaxed text-surface-300">
           The desktop app serves a web remote to any phone on your network: channels, volume, now playing.
         </p>
         <div class="mt-auto flex items-center gap-4 pt-2" aria-hidden="true">
@@ -159,9 +158,8 @@ const linkCellClass = `${cellClass} hover:border-surface-600 hover:bg-surface-90
               ['', '▲', '', '◀', 'OK', '▶', '', '▼', ''].map((key) => (
                 <span
                   class:list={[
-                    'grid h-8 w-8 place-items-center rounded-md font-mono text-[10px]',
-                    key ? 'border border-surface-700 bg-surface-900 text-surface-300' : '',
-                    key === 'OK' && 'border-accent-500 text-accent-400',
+                    'grid h-9 w-9 place-items-center rounded-md text-xs font-semibold',
+                    key === 'OK' ? 'bg-accent-500 text-accent-950' : key && 'bg-surface-700 text-surface-100',
                   ]}
                 >
                   {key}
@@ -169,7 +167,7 @@ const linkCellClass = `${cellClass} hover:border-surface-600 hover:bg-surface-90
               ))
             }
           </div>
-          <div class="grid gap-1 font-mono text-[11px] text-surface-500">
+          <div class="grid gap-1 text-sm text-surface-300">
             <span>CH <span class="text-surface-200">+</span> / <span class="text-surface-200">−</span></span>
             <span>VOL <span class="text-surface-200">+</span> / <span class="text-surface-200">−</span></span>
             <span>Direct <span class="text-surface-200">12</span></span>
@@ -180,54 +178,26 @@ const linkCellClass = `${cellClass} hover:border-surface-600 hover:bg-surface-90
       <!-- Runs everywhere / player of your choice -->
       <div class={`${cellClass} sm:col-span-2 lg:col-span-12 lg:flex-row lg:items-center lg:gap-10`}>
         <div class="lg:w-56 lg:shrink-0">
-          <h3 class="font-display text-lg font-semibold tracking-tight text-surface-50">Runs where you are</h3>
-          <p class="mt-1 text-sm text-surface-400">Same app, same library, every screen.</p>
+          <h3 class="font-display text-2xl font-bold text-surface-50">Runs where you are</h3>
+          <p class="mt-1 text-sm text-surface-300">Same app, same library, every screen.</p>
         </div>
         <dl class="flex flex-wrap gap-x-7 gap-y-3 text-sm">
           {
             platforms.map((platform) => (
               <div class="flex items-baseline gap-2">
                 <dt class="font-medium text-surface-100">{platform.name}</dt>
-                <dd class="text-surface-500">{platform.detail}</dd>
+                <dd class="text-surface-300">{platform.detail}</dd>
               </div>
             ))
           }
         </dl>
-        <div class="flex flex-wrap items-center gap-2 lg:ml-auto">
-          <span class="mr-1 font-mono text-[11px] uppercase tracking-[0.12em] text-surface-500">Player</span>
-          {
-            players.map((player, i) => (
-              <span
-                class:list={[
-                  'rounded-md border px-2.5 py-1.5 font-mono text-xs',
-                  i === 0 ? 'border-accent-500 text-accent-400' : 'border-surface-700 text-surface-400',
-                ]}
-              >
-                {player}
-              </span>
-            ))
-          }
-        </div>
+        <p class="text-base text-surface-300 lg:ml-auto">
+          Plays in: <span class="text-surface-100">{players.join(', ')}</span>
+        </p>
       </div>
     </div>
   </div>
 </section>
-
-<script>
-  // Stagger the cells in as the grid scrolls into view.
-  const observer = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('stagger-visible');
-          observer.unobserve(entry.target);
-        }
-      });
-    },
-    { threshold: 0.1 },
-  );
-  document.querySelectorAll('[data-stagger]').forEach((el) => observer.observe(el));
-</script>
 
 <style>
   .rec-dot {

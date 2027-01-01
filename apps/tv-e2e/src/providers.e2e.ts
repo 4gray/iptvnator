@@ -1,5 +1,15 @@
 import { expect, test } from '@playwright/test';
-import { chooseTv, addSource, nav, start, stalker, xtream } from './helpers';
+import {
+    fillTvField,
+    chooseTv,
+    addSource,
+    backFromPlayback,
+    disableUpNextAndAutoplay,
+    nav,
+    start,
+    stalker,
+    xtream,
+} from './helpers';
 test('Stalker lazy episodes resolve their own media file when another show owns the episode-number file', async ({
     page,
 }) => {
@@ -17,6 +27,9 @@ test('Xtream: source, live preview/fullscreen, movie, episode, favorites and rel
     page,
 }) => {
     await start(page);
+    // The 30-second fixture episode is inside the Up next lead from its first
+    // frame; the card would claim focus and Back would race it.
+    await disableUpNextAndAutoplay(page);
     await addSource(page, 'xtream');
     await expect(page.locator('.hero h1')).not.toHaveText(
         'Make yourself at home.'
@@ -26,21 +39,38 @@ test('Xtream: source, live preview/fullscreen, movie, episode, favorites and rel
     const id = await first.getAttribute('data-focus');
     await first.focus();
     await expect(page.locator('video[src], video source')).toHaveCount(0);
+    // Chromium can reject HLS and switch to the advertised TS fallback
+    // before Playwright polls. Check the first actual native source instead.
+    const video = page.locator('video');
+    await video.evaluate((element: HTMLVideoElement) => {
+        const observer = new MutationObserver(() => {
+            const source =
+                element.getAttribute('src') ||
+                element.querySelector('source')?.src;
+            if (!source) return;
+            observer.disconnect();
+            element.dataset.firstLivePath = new URL(source).pathname;
+        });
+        observer.observe(element, {
+            attributeFilter: ['src'],
+            childList: true,
+        });
+    });
     await first.click();
     await expect(page.locator('.native-player.preview')).toBeVisible();
-    await expect(page.locator('video[src], video source')).toHaveAttribute(
-        'src',
+    await expect(video).toHaveAttribute(
+        'data-first-live-path',
         /\/live\/.+\.m3u8$/
     );
     await first.click();
     await expect(page.locator('.fullscreen')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(first).toBeFocused();
     await expect(
         page.locator('.channel[data-focus=' + JSON.stringify(id) + ']')
     ).toBeVisible();
     await nav(page, 'Movies');
-    await expect(page.locator('.poster-grid .poster-card')).toHaveCount(60);
+    await expect(page.locator('.poster-grid .poster-card')).toHaveCount(40);
     const movie = page.locator('.poster-grid .poster-card').first();
     const movieId = await movie.getAttribute('data-focus');
     await movie.click();
@@ -57,7 +87,7 @@ test('Xtream: source, live preview/fullscreen, movie, episode, favorites and rel
                 .evaluate((v) => (v as HTMLVideoElement).currentTime)
         )
         .toBeGreaterThan(0.3);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('[data-focus="detail-play"]')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(
@@ -68,14 +98,17 @@ test('Xtream: source, live preview/fullscreen, movie, episode, favorites and rel
     await expect(page.locator('.episode')).not.toHaveCount(0);
     await page.locator('.episode').first().click();
     await expect(page.locator('.fullscreen')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('.episode').first()).toBeFocused();
     await page.reload();
     await expect(page.locator('.loading')).toBeHidden();
     await nav(page, 'Favorites');
     await expect(page.locator('.poster-grid .poster-card')).toHaveCount(1);
     await nav(page, 'Search');
-    await page.getByLabel('Search this source').fill('zzzz-unavailable');
+    await fillTvField(
+        page.getByLabel('Search this source'),
+        'zzzz-unavailable'
+    );
     await expect(page.locator('.poster-grid .poster-card')).toHaveCount(0);
     expect(await page.locator('video').count()).toBe(1);
 });
@@ -98,7 +131,7 @@ test('Stalker full: token repair, live guide, regular series and simple portal',
     await expect(page.locator('.episode')).not.toHaveCount(0);
     await page.locator('.episode').first().click();
     await expect(page.locator('.fullscreen')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await addSource(page, 'stalker', {
         url: `${stalker}/portal.php`,
         mac: '00:1a:79:00:00:05',
@@ -136,7 +169,7 @@ test('M3U recognized VOD and standalone episodes play without inventing series',
                 .evaluate((v) => (v as HTMLVideoElement).currentTime)
         )
         .toBeGreaterThan(0);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await nav(page, 'Series');
     await expect(page.locator('.poster-card')).toHaveCount(0);
 });
@@ -159,7 +192,7 @@ test('Stalker embedded VOD series preserves its episode command and returns to e
     await expect(page.locator('.episode')).not.toHaveCount(0);
     await page.locator('.episode').first().click();
     await expect(page.locator('.fullscreen')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('.episode').first()).toBeFocused();
 });
 test('Stalker lazy Ministra paginates seasons/files and plays a scoped episode', async ({
@@ -186,6 +219,6 @@ test('Stalker lazy Ministra paginates seasons/files and plays a scoped episode',
                 .evaluate((v) => (v as HTMLVideoElement).currentTime)
         )
         .toBeGreaterThan(0);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('.episode').nth(1)).toBeFocused();
 });

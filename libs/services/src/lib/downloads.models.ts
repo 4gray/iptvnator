@@ -7,7 +7,7 @@ import type {
     ElectronDownloadFileAvailability,
 } from '@iptvnator/shared/interfaces';
 
-export type DownloadStatus = ElectronBridgeDownloadStatus;
+type DownloadStatus = ElectronBridgeDownloadStatus;
 
 export type DownloadStartInput = Omit<
     ElectronBridgeDownloadStartPayload,
@@ -32,6 +32,8 @@ export interface DownloadItem {
     fileAvailability?: ElectronDownloadFileAvailability;
     posterUrl?: string;
     metadataSnapshot?: DownloadMetadataSnapshot;
+    /** Display-only map of remote artwork URL → cached local URL. */
+    offlineArtwork?: Readonly<Record<string, string>>;
     status: DownloadStatus;
     bytesDownloaded?: number;
     totalBytes?: number;

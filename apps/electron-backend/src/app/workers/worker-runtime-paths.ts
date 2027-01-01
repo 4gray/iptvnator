@@ -22,10 +22,6 @@ type NodeModuleApi = {
     _initPaths?: () => void;
 };
 
-export interface WorkerBootstrapData {
-    nativeModuleSearchPaths?: string[];
-}
-
 export interface ResolveWorkerRuntimeBootstrapOptions {
     isPackaged: boolean;
     workerFilename: string;
@@ -95,7 +91,7 @@ export function registerNativeModuleSearchPaths(
     return mergedPaths;
 }
 
-export function getPackagedResourceRoots(options: {
+function getPackagedResourceRoots(options: {
     resourcesPath?: string;
     appPath?: string;
 }): string[] {
@@ -118,7 +114,7 @@ export function getNativeModuleSearchPaths(options: {
     );
 }
 
-export function getPackagedWorkerPathCandidates(options: {
+function getPackagedWorkerPathCandidates(options: {
     workerFilename: string;
     resourcesPath?: string;
     appPath?: string;

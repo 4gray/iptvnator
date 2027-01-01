@@ -4,11 +4,13 @@ import {
     WorkspaceShellSearchMode,
 } from './workspace-shell-route.utils';
 
-export type WorkspaceSearchBehavior =
+type WorkspaceSearchBehavior =
     | 'disabled'
     | 'local-filter'
     | 'remote-search'
     | 'advanced-only'
+    // Enter hands the term to global search (the desktop dashboard).
+    | 'global-launcher'
     | 'degraded-loaded-only';
 
 export interface WorkspaceSearchCapability {

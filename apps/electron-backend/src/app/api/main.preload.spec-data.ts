@@ -19,6 +19,43 @@ type PreloadInvokeCase = {
 };
 
 const playlistId = 'playlist-1';
+const categorySelection = {
+    version: 1,
+    address: {
+        instanceId: 'instance',
+        sourceId: playlistId,
+        sourceIncarnation: 'incarnation',
+        provider: 'xtream',
+        section: 'live',
+        scope: 'shared',
+    },
+    baseline: {
+        revision: 1,
+        defaultEnabled: false,
+        choices: [{ categoryId: '123', enabled: true }],
+    },
+    overrides: null,
+    etag: '"revision1"',
+};
+const categoryPolicy = {
+    categorySelections: [categorySelection],
+    categorySelectionLegacySources: [],
+};
+const m3uHistoryItem = {
+    source: 'm3u',
+    id: 'https://streams.example.test/a',
+    url: 'https://streams.example.test/a',
+    title: 'Synthetic Channel',
+    category_id: 'live',
+    added_at: '2026-06-21T10:00:00.000Z',
+};
+const startupCondition = {
+    playlistId,
+    serverUrl: 'https://provider.example.test',
+    username: 'synthetic',
+    password: 'synthetic',
+    previousUpdateDate: 100,
+};
 export const operationId = 'operation-1';
 const epgUrls = ['https://example.com/guide.xml'];
 const trustOptions = {
@@ -37,7 +74,10 @@ const categoryIds = [10, 11];
 const reorderUpdates = [
     { content_id: 12, playlist_id: 'playlist-1', position: 1 },
 ];
-const recentItemsBatch = [{ contentId: 13, playlistId }];
+const recentItemsBatch = [
+    { contentId: 13, playlistId },
+    { liveXtreamId: 42, playlistId },
+];
 const playbackData = {
     contentXtreamId: 42,
     contentType: 'vod',
@@ -53,7 +93,27 @@ const tmdbCacheEntry = {
 const vodSourceRequest = {
     title: 'The Matrix',
     year: 1999,
-    excludePlaylistId: playlistId,
+};
+const stalkerCatalogGenreQuery = {
+    type: 'vod',
+    term: '',
+    listing: { categoryId: '7', sortBy: 'added' },
+};
+const stalkerCatalogPage = {
+    type: 'vod',
+    status: 'running',
+    run: 1,
+    nextPage: 2,
+    total: 40,
+    items: [
+        {
+            providerId: '7',
+            title: 'Sample',
+            categoryId: '3',
+            added: null,
+            payload: { id: '7' },
+        },
+    ],
 };
 const vodSourceMatchKeys = ['tmdb:603', 'title:the matrix:1999'];
 const vodSourcePin = {
@@ -64,6 +124,20 @@ const vodSourcePin = {
 };
 
 export const dbPreloadCases: PreloadInvokeCase[] = [
+    {
+        method: 'searchEpgPrograms',
+        args: ['news', 50],
+        channel: 'DB_SEARCH_EPG_PROGRAMS',
+        forwardedArgs: ['news', 50],
+    },
+    {
+        method: 'historyLocalRequest',
+        args: [{ instanceId: 'history-test-instance', operation: 'read' }],
+        channel: 'DB_HISTORY_LOCAL',
+        forwardedArgs: [
+            { instanceId: 'history-test-instance', operation: 'read' },
+        ],
+    },
     {
         method: 'favoritesLocalRequest',
         args: [{ instanceId: 'favorites-test-instance', operation: 'pending' }],
@@ -97,6 +171,36 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [playlistId],
         channel: 'DB_GET_PLAYLIST',
         forwardedArgs: [playlistId],
+    },
+    {
+        method: 'dbMutateM3uFavorites',
+        args: [
+            playlistId,
+            { kind: 'remove', url: 'https://streams.example.test/a' },
+        ],
+        channel: 'DB_MUTATE_M3U_FAVORITES',
+        forwardedArgs: [
+            playlistId,
+            { kind: 'remove', url: 'https://streams.example.test/a' },
+        ],
+    },
+    {
+        method: 'dbTouchM3uHistory',
+        args: [playlistId, m3uHistoryItem],
+        channel: 'DB_TOUCH_M3U_HISTORY',
+        forwardedArgs: [playlistId, m3uHistoryItem],
+    },
+    {
+        method: 'dbGetM3uDocumentMeta',
+        args: [playlistId],
+        channel: 'DB_GET_M3U_DOCUMENT_META',
+        forwardedArgs: [playlistId],
+    },
+    {
+        method: 'dbSaveM3uDocumentMeta',
+        args: [playlist],
+        channel: 'DB_SAVE_M3U_DOCUMENT_META',
+        forwardedArgs: [playlist],
     },
     {
         method: 'dbUpsertAppPlaylist',
@@ -141,9 +245,29 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
+        // The instrumentation-only operation id never reaches the invoke.
+        method: 'dbGetAppPlaylist',
+        args: [playlistId, operationId],
+        channel: 'DB_GET_APP_PLAYLIST',
+        forwardedArgs: [playlistId],
+    },
+    {
+        // The two-part read: same method and channel, one more argument.
+        method: 'dbGetAppPlaylist',
+        args: [playlistId, operationId, { split: true }],
+        channel: 'DB_GET_APP_PLAYLIST',
+        forwardedArgs: [playlistId, { split: true }],
+    },
+    {
         method: 'dbGetAppPlaylistFavoriteChannels',
         args: [playlistId],
         channel: 'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS',
+        forwardedArgs: [playlistId],
+    },
+    {
+        method: 'dbGetM3uFavoritesDocument',
+        args: [playlistId],
+        channel: 'DB_GET_M3U_FAVORITES_DOCUMENT',
         forwardedArgs: [playlistId],
     },
     {
@@ -151,6 +275,32 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [playlistId, playlistUpdates],
         channel: 'DB_UPDATE_PLAYLIST',
         forwardedArgs: [playlistId, playlistUpdates],
+    },
+    {
+        method: 'dbUpdatePlaylist',
+        args: [
+            playlistId,
+            { updateDate: 42 },
+            {
+                playlistId,
+                serverUrl: 'https://portal.example.test',
+                username: 'synthetic-user',
+                password: 'synthetic-password',
+                previousUpdateDate: null,
+            },
+        ],
+        channel: 'DB_UPDATE_PLAYLIST',
+        forwardedArgs: [
+            playlistId,
+            { updateDate: 42 },
+            {
+                playlistId,
+                serverUrl: 'https://portal.example.test',
+                username: 'synthetic-user',
+                password: 'synthetic-password',
+                previousUpdateDate: null,
+            },
+        ],
     },
     {
         method: 'dbSetPlaylistServerTimezone',
@@ -179,6 +329,18 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId, operationId],
     },
     {
+        method: 'dbDeleteXtreamContent',
+        args: [playlistId, operationId, ['live'], startupCondition],
+        channel: 'DB_DELETE_XTREAM_CONTENT',
+        forwardedArgs: [playlistId, operationId, ['live'], startupCondition],
+    },
+    {
+        method: 'dbDeleteXtreamContent',
+        args: [playlistId, operationId, ['movie'], undefined, true],
+        channel: 'DB_DELETE_XTREAM_CONTENT',
+        forwardedArgs: [playlistId, operationId, ['movie'], undefined, true],
+    },
+    {
         method: 'dbRestoreXtreamFavorites',
         args: [playlistId, favorites, 'restore-1'],
         channel: 'DB_RESTORE_XTREAM_FAVORITES',
@@ -198,13 +360,56 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
     },
     {
         method: 'dbGetCategories',
+        channel: 'DB_GET_CATEGORIES',
+        args: [playlistId, 'live', categorySelection],
+        forwardedArgs: [playlistId, 'live', categorySelection],
+    },
+    {
+        method: 'dbGetContent',
+        channel: 'DB_GET_CONTENT',
+        args: [playlistId, 'live', categorySelection],
+        forwardedArgs: [playlistId, 'live', categorySelection],
+    },
+    {
+        method: 'dbSearchContent',
+        channel: 'DB_SEARCH_CONTENT',
+        args: [playlistId, 'news', ['live'], true, categoryPolicy],
+        forwardedArgs: [playlistId, 'news', ['live'], true, categoryPolicy],
+    },
+    {
+        method: 'dbGlobalSearch',
+        channel: 'DB_GLOBAL_SEARCH',
+        args: [
+            'news',
+            ['live'],
+            true,
+            ['xtream'],
+            { limit: 40, ...categoryPolicy },
+        ],
+        forwardedArgs: [
+            'news',
+            ['live'],
+            true,
+            ['xtream'],
+            { limit: 40, ...categoryPolicy },
+        ],
+    },
+    {
+        method: 'dbGetCategories',
         args: [playlistId, 'live'],
         channel: 'DB_GET_CATEGORIES',
         forwardedArgs: [playlistId, 'live'],
     },
     {
         method: 'dbSaveCategories',
-        args: [playlistId, categories, 'live', categoryIds, categoryIds],
+        args: [
+            playlistId,
+            categories,
+            'live',
+            categoryIds,
+            categoryIds,
+            [[17, 42]],
+        ],
         channel: 'DB_SAVE_CATEGORIES',
         forwardedArgs: [
             playlistId,
@@ -212,6 +417,7 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
             'live',
             categoryIds,
             categoryIds,
+            [[17, 42]],
         ],
     },
     {
@@ -219,6 +425,18 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [playlistId, 'live'],
         channel: 'DB_GET_ALL_CATEGORIES',
         forwardedArgs: [playlistId, 'live'],
+    },
+    {
+        method: 'dbRecoverXtreamCategoryIds',
+        args: [playlistId, categories, 'live', 'instance'],
+        channel: 'DB_RECOVER_XTREAM_CATEGORY_IDS',
+        forwardedArgs: [playlistId, categories, 'live', 'instance'],
+    },
+    {
+        method: 'dbReadStandaloneCategorySelection',
+        args: [playlistId, 'live', 'instance'],
+        channel: 'DB_READ_STANDALONE_CATEGORY_SELECTION',
+        forwardedArgs: [playlistId, 'live', 'instance'],
     },
     {
         method: 'dbUpdateCategoryVisibility',
@@ -243,6 +461,31 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [playlistId, 'movie'],
         channel: 'DB_GET_CONTENT',
         forwardedArgs: [playlistId, 'movie'],
+    },
+    {
+        // The request for the rows as text reaches the main process as it is.
+        method: 'dbGetContent',
+        args: [playlistId, 'movie', { text: true }],
+        channel: 'DB_GET_CONTENT',
+        forwardedArgs: [playlistId, 'movie', { text: true }],
+    },
+    {
+        method: 'dbGetContentHead',
+        args: [playlistId, 'movie', 50, categorySelection],
+        channel: 'DB_GET_CONTENT_HEAD',
+        forwardedArgs: [playlistId, 'movie', 50, categorySelection],
+    },
+    {
+        method: 'dbGetContentHead',
+        args: [playlistId, 'movie', 50],
+        channel: 'DB_GET_CONTENT_HEAD',
+        forwardedArgs: [playlistId, 'movie', 50],
+    },
+    {
+        method: 'dbLibrary',
+        args: [{ action: 'sync', cursor: 0 }],
+        channel: 'DB_LIBRARY',
+        forwardedArgs: [{ action: 'sync', cursor: 0 }],
     },
     {
         method: 'dbSaveContent',
@@ -347,10 +590,28 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [13, playlistId, 'https://image.example/recent.jpg'],
     },
     {
+        method: 'dbAddRecentItem',
+        args: [13, playlistId, undefined, '2026-01-01T00:00:00.123Z'],
+        channel: 'DB_ADD_RECENT_ITEM',
+        forwardedArgs: [13, playlistId, undefined, '2026-01-01T00:00:00.123Z'],
+    },
+    {
         method: 'dbClearPlaylistRecentItems',
         args: [playlistId],
         channel: 'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
         forwardedArgs: [playlistId],
+    },
+    {
+        method: 'dbDeferXtreamLiveHistory',
+        args: [
+            playlistId,
+            { xtreamId: 42, viewedAt: '2026-01-01T00:00:00.123Z' },
+        ],
+        channel: 'DB_ADD_RECENT_ITEM',
+        forwardedArgs: [
+            { xtreamId: 42, viewedAt: '2026-01-01T00:00:00.123Z' },
+            playlistId,
+        ],
     },
     {
         method: 'dbRemoveRecentItem',
@@ -381,6 +642,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [42, playlistId, 'movie', undefined, undefined, true],
         channel: 'DB_GET_CONTENT_BY_XTREAM_ID',
         forwardedArgs: [42, playlistId, 'movie', undefined, undefined, true],
+    },
+    {
+        method: 'dbGetContentByXtreamId',
+        args: [42, playlistId, 'live', undefined, 8, undefined, true],
+        channel: 'DB_GET_CONTENT_BY_XTREAM_ID',
+        forwardedArgs: [42, playlistId, 'live', undefined, 8, undefined, true],
     },
     {
         method: 'dbSetContentMetadataIfMissing',
@@ -602,6 +869,42 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         channel: 'DB_CLEAR_VOD_SOURCE_PIN',
         forwardedArgs: [vodSourceMatchKeys],
     },
+    {
+        method: 'dbGetStalkerCatalogState',
+        args: ['playlist-1'],
+        channel: 'DB_GET_STALKER_CATALOG_STATE',
+        forwardedArgs: ['playlist-1'],
+    },
+    {
+        method: 'dbSaveStalkerCatalogPage',
+        args: ['playlist-1', stalkerCatalogPage],
+        channel: 'DB_SAVE_STALKER_CATALOG_PAGE',
+        forwardedArgs: ['playlist-1', stalkerCatalogPage],
+    },
+    {
+        method: 'dbClearStalkerCatalog',
+        args: ['playlist-1'],
+        channel: 'DB_CLEAR_STALKER_CATALOG',
+        forwardedArgs: ['playlist-1'],
+    },
+    {
+        method: 'dbSearchStalkerCatalog',
+        args: ['playlist-1', { type: 'vod', term: 'matrix', page: 1 }],
+        channel: 'DB_SEARCH_STALKER_CATALOG',
+        forwardedArgs: ['playlist-1', { type: 'vod', term: 'matrix', page: 1 }],
+    },
+    {
+        method: 'dbGetStalkerCatalogGenres',
+        args: ['playlist-1', stalkerCatalogGenreQuery],
+        channel: 'DB_GET_STALKER_CATALOG_GENRES',
+        forwardedArgs: ['playlist-1', stalkerCatalogGenreQuery],
+    },
+    {
+        method: 'dbGetStalkerCatalogItem',
+        args: ['playlist-1', 'vod', '42'],
+        channel: 'DB_GET_STALKER_CATALOG_ITEM',
+        forwardedArgs: ['playlist-1', 'vod', '42'],
+    },
 ];
 
 export const epgPreloadCases: PreloadInvokeCase[] = [
@@ -659,6 +962,12 @@ export const epgPreloadCases: PreloadInvokeCase[] = [
         ],
     },
     {
+        method: 'cancelEpgFetch',
+        args: ['https://example.com/guide.xml'],
+        channel: 'EPG_CANCEL_FETCH',
+        forwardedArgs: [{ url: 'https://example.com/guide.xml' }],
+    },
+    {
         method: 'openEpgFileDialog',
         args: [],
         channel: 'EPG_OPEN_FILE_DIALOG',
@@ -693,11 +1002,5 @@ export const epgPreloadCases: PreloadInvokeCase[] = [
         args: [epgUrls, 24],
         channel: 'EPG_CHECK_FRESHNESS',
         forwardedArgs: [{ urls: epgUrls, maxAgeHours: 24 }],
-    },
-    {
-        method: 'searchEpgPrograms',
-        args: ['news', 50],
-        channel: 'EPG_DB_SEARCH_PROGRAMS',
-        forwardedArgs: ['news', 50],
     },
 ];

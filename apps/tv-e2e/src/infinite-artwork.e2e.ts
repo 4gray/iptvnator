@@ -1,10 +1,20 @@
 import { expect, test } from '@playwright/test';
-import { addSource, backend, nav, start } from './helpers';
+import { fillTvField, addSource, backend, nav, start, xtream } from './helpers';
+import { enableMarketingTmdb } from './marketing-tmdb';
 
 test('Stalker relative screenshots render as 2:3 posters and scrolling appends provider pages', async ({
     page,
 }) => {
     await start(page);
+    const failedPosters: number[] = [];
+    page.on('response', (response) => {
+        if (
+            response.url().includes('/assets/marketing/poster/') &&
+            !response.ok() &&
+            response.status() !== 304
+        )
+            failedPosters.push(response.status());
+    });
     await page.route(`${backend}/stalker?**`, async (route) => {
         const response = await route.fetch();
         const data = await response.json();
@@ -41,18 +51,79 @@ test('Stalker relative screenshots render as 2:3 posters and scrolling appends p
             .evaluate((e) => e.clientHeight / e.clientWidth);
         expect(ratio).toBeCloseTo(1.5, 1);
     }
+    // The full marketing catalog spans four provider pages.
+    await expect
+        .poll(async () => {
+            await page.locator('main').evaluate((e) => {
+                e.scrollTop = e.scrollHeight;
+            });
+            return page
+                .locator('.virtual-collection')
+                .getAttribute('data-loaded');
+        })
+        .toBe('53');
     await page.locator('main').evaluate((e) => {
         e.scrollTop = e.scrollHeight;
     });
+    const last = page.locator('[data-virtual-index="52"] img');
+    await expect(last).toBeInViewport();
     await expect
-        .poll(() =>
-            page.locator('.virtual-collection').getAttribute('data-loaded')
-        )
-        .toBe('35');
+        .poll(() => last.evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBeGreaterThan(0);
+    expect(failedPosters).toEqual([]);
     await expect(page.locator('.pager')).toHaveCount(0);
 });
 
-test('M3U live scroll loads beyond sixty channels without starting playback', async ({
+test('marketing Stalker series resolve by title against local metadata', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'stalker', { mac: '00:1A:79:00:00:07' });
+    await enableMarketingTmdb(page);
+    await nav(page, 'Series');
+    await expect(page.locator('.poster-card img')).toHaveCount(12);
+    await page.locator('.poster-card').first().click();
+    await expect(page.locator('.detail-hero h1')).toHaveText(
+        'Skyline Sentinels'
+    );
+    await expect(
+        page.getByRole('region', { name: 'TMDB credits' }).getByRole('button')
+    ).toHaveCount(5);
+    await expect(page.locator('.episode')).toHaveCount(6);
+    await expect(page.locator('.episode strong').first()).toHaveText(
+        'The Dawn Shift'
+    );
+    await expect(page.locator('.episode-still').first()).toBeVisible();
+});
+
+test('marketing M3U fills the live rail and the full channel list', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'm3u', { url: `${xtream}/demo/channels.m3u8` });
+    await nav(page, 'Home');
+    const logos = page.locator('.home-rows .channel-card img');
+    await expect(logos).toHaveCount(12);
+    await expect
+        .poll(() =>
+            logos.first().evaluate((img: HTMLImageElement) => img.naturalWidth)
+        )
+        .toBeGreaterThan(0);
+    await nav(page, 'TV');
+    await expect(page.locator('.channels .virtual-collection')).toHaveAttribute(
+        'data-loaded',
+        '40'
+    );
+    await page.locator('.channels').evaluate((node) => {
+        node.scrollTop = node.scrollHeight;
+    });
+    await expect(page.locator('.channels .virtual-collection')).toHaveAttribute(
+        'data-loaded',
+        '72'
+    );
+});
+
+test('M3U live scroll loads beyond forty channels without starting playback', async ({
     page,
 }) => {
     await start(page);
@@ -71,16 +142,16 @@ test('M3U live scroll loads beyond sixty channels without starting playback', as
     );
     await addSource(page, 'm3u');
     await nav(page, 'TV');
-    await expect(page.locator('.virtual-collection')).toHaveAttribute(
+    await expect(page.locator('.channels .virtual-collection')).toHaveAttribute(
         'data-loaded',
-        '60'
+        '40'
     );
     await page.locator('.channels').evaluate((e) => {
         e.scrollTop = e.scrollHeight;
     });
-    await expect(page.locator('.virtual-collection')).toHaveAttribute(
+    await expect(page.locator('.channels .virtual-collection')).toHaveAttribute(
         'data-loaded',
-        '120'
+        '80'
     );
     expect(await page.locator('.channel').count()).toBeLessThanOrEqual(20);
     expect(
@@ -136,7 +207,7 @@ test('remote arrows continue through a loaded boundary without paging controls',
     await start(page);
     await addSource(page, 'xtream', { username: 'large', password: 'large' });
     await nav(page, 'Movies');
-    await page.locator('[data-virtual-index="59"]').focus();
+    await page.locator('[data-virtual-index="39"]').focus();
     await page.keyboard.press('ArrowDown');
     await expect
         .poll(async () =>
@@ -146,7 +217,7 @@ test('remote arrows continue through a loaded boundary without paging controls',
                     .getAttribute('data-loaded')
             )
         )
-        .toBeGreaterThanOrEqual(120);
+        .toBeGreaterThanOrEqual(80);
     await expect
         .poll(() =>
             page.evaluate(() =>
@@ -155,7 +226,7 @@ test('remote arrows continue through a loaded boundary without paging controls',
                 )
             )
         )
-        .toBeGreaterThanOrEqual(60);
+        .toBeGreaterThanOrEqual(40);
     expect(await page.locator('.poster-card').count()).toBeLessThanOrEqual(60);
 });
 
@@ -189,17 +260,62 @@ test('a query change cancels an in-flight append and its late result cannot repo
             e.scrollTop = e.scrollHeight;
         });
         await pending;
-        await page
-            .getByLabel('Search this source')
-            .fill('no-title-with-this-exact-phrase');
-        await expect(page.locator('.virtual-collection')).toHaveAttribute(
-            'data-loaded',
-            '0'
-        );
-        release();
+        const search = page.getByLabel('Search this source');
+        await fillTvField(search, 'no-title');
+        await expect(search).toBeFocused();
+        await page.keyboard.type('-with-this-exact-phrase');
+        await expect(search).toHaveValue('no-title-with-this-exact-phrase');
+        // The newer query must finish before the abandoned reply arrives.
         await expect(
             page.getByText('No titles in this category', { exact: false })
         ).toBeVisible();
+        await expect(page.locator('.poster-card')).toHaveCount(0);
+        release();
+        await expect(page.locator('.poster-card')).toHaveCount(0);
+    } finally {
+        release();
+    }
+});
+
+test('leaving Series while a category response is held keeps Movies and search interactive', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream', { username: 'large', password: 'large' });
+    await nav(page, 'Movies');
+    let release!: () => void;
+    let received = false;
+    const held = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    await page.route(`${backend}/xtream?**`, async (route) => {
+        if (
+            new URL(route.request().url()).searchParams.get('action') !==
+            'get_series_categories'
+        )
+            return route.continue();
+        const response = await route.fetch();
+        received = true;
+        await held;
+        await route.fulfill({ response }).catch(() => undefined);
+    });
+    try {
+        await page
+            .getByRole('navigation')
+            .getByRole('button', { name: 'Series', exact: true })
+            .click();
+        await expect.poll(() => received).toBe(true);
+        await nav(page, 'Movies');
+        await expect(page.locator('.poster-card')).toHaveCount(40);
+        const search = page.getByLabel('Search this source');
+        await fillTvField(search, 'not-a-real-title');
+        await page.keyboard.type('-more');
+        await expect(search).toHaveValue('not-a-real-title-more');
+        await expect(
+            page.getByText('No titles in this category', { exact: false })
+        ).toBeVisible();
+        release();
+        await expect(search).toHaveValue('not-a-real-title-more');
         await expect(page.locator('.poster-card')).toHaveCount(0);
     } finally {
         release();

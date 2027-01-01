@@ -3,9 +3,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, Subject } from 'rxjs';
 import { EpgTimelineComponent } from './epg-timeline.component';
-import { TimelineBlock } from './epg-timeline.utils';
+import { TIMELINE_MINUTE_MS, TimelineBlock } from './epg-timeline.utils';
 
 function programAt(
     startOffsetMin: number,
@@ -50,9 +50,9 @@ describe('EpgTimelineComponent', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
                         get: (key: string) => of(key),
                     },
                 },
@@ -202,7 +202,7 @@ describe('EpgTimelineComponent', () => {
                 archiveDownloadAvailable: true,
                 archiveDays: 7,
             });
-            jest.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+            vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
                 afterClosed: () => of(action),
             } as never);
             const events: string[] = [];
@@ -233,7 +233,7 @@ describe('EpgTimelineComponent', () => {
                 archiveContextKey: 'source:channel-a',
             });
             const result = new BehaviorSubject<string | undefined>(undefined);
-            jest.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+            vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
                 afterClosed: () => result,
             } as never);
             const events: string[] = [];
@@ -258,10 +258,10 @@ describe('EpgTimelineComponent', () => {
             archiveDownloadAvailable: true,
             archiveDays: 7,
         });
-        jest.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+        vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
             afterClosed: () => of('download-catchup'),
         } as never);
-        const events = jest.fn();
+        const events = vi.fn();
         component.programActivated.subscribe(events);
         component.openDetails(
             component
@@ -279,6 +279,25 @@ describe('EpgTimelineComponent', () => {
         component.stepDay('next');
         expect(emitted).toHaveLength(1);
         expect(emitted[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
+    it('names the collapse toggle by its action and its visible text', () => {
+        for (const [collapsed, action] of [
+            [false, 'EPG.COLLAPSE_PANEL'],
+            [true, 'EPG.EXPAND_PANEL'],
+        ] as const) {
+            setInputs({ collapsed, channelName: 'Synthetic One' });
+            fixture.detectChanges();
+            const toggle: HTMLElement = fixture.nativeElement.querySelector(
+                '.epg-timeline__collapse'
+            );
+            // An `aria-label` on the button would replace the channel name.
+            expect(toggle.hasAttribute('aria-label')).toBe(false);
+            expect(toggle.textContent).toContain('Synthetic One');
+            expect(
+                toggle.querySelector('[role="img"]')?.getAttribute('aria-label')
+            ).toBe(action);
+        }
     });
 
     it('toggles the collapsed state through the output', () => {
@@ -388,7 +407,7 @@ describe('EpgTimelineComponent', () => {
             fixture.nativeElement.querySelector('.epg-timeline__guide')
         ).toBeNull();
 
-        const openGuide = jest.fn();
+        const openGuide = vi.fn();
         component.openGuide.subscribe(openGuide);
         setInputs({ guideAvailable: true });
         fixture.detectChanges();
@@ -435,9 +454,9 @@ describe('EpgTimelineComponent toolbar action slot', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
                         get: (key: string) => of(key),
                     },
                 },
@@ -458,5 +477,224 @@ describe('EpgTimelineComponent toolbar action slot', () => {
         fixture.componentInstance.collapsed.set(true);
         fixture.detectChanges();
         expect(inToolbar()).not.toBeNull();
+    });
+});
+
+describe('EpgTimelineComponent across midnight', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('synchronizes the cached clock before focusing a new channel after midnight', () => {
+        vi.useFakeTimers({
+            now: new Date(2026, 5, 28, 23, 59, 50).getTime(),
+        });
+        TestBed.configureTestingModule({
+            imports: [EpgTimelineComponent],
+            providers: [
+                { provide: MatDialog, useValue: { open: vi.fn() } },
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        currentLang: 'en',
+                        defaultLang: 'en',
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
+                        get: (key: string) => of(key),
+                    },
+                },
+            ],
+        });
+        const fixture = TestBed.createComponent(EpgTimelineComponent);
+        fixture.componentRef.setInput('programs', [
+            programAt(-20, 60, 'Channel before midnight'),
+        ]);
+        fixture.detectChanges();
+        const timeline = fixture.componentInstance;
+        const staleClock = timeline.nowMs();
+
+        // setSystemTime changes the wall clock without running the 30-second
+        // timer: selecting another channel must not use yesterday's cache.
+        vi.setSystemTime(new Date(2026, 5, 29, 0, 0, 5).getTime());
+        expect(timeline.nowMs()).toBe(staleClock);
+        fixture.componentRef.setInput('programs', [
+            programAt(-20, 60, 'Another live channel'),
+        ]);
+        fixture.detectChanges();
+
+        expect(timeline.nowMs()).toBe(Date.now());
+        expect(timeline.viewDayKey()).toBe('2026-06-29');
+        expect(timeline.isViewToday()).toBe(true);
+    });
+    it('recovers the live ribbon on a new-day channel even when no scroller exists', () => {
+        vi.useFakeTimers({
+            now: new Date(2026, 5, 28, 23, 59, 50).getTime(),
+        });
+        TestBed.configureTestingModule({
+            imports: [EpgTimelineComponent],
+            providers: [
+                { provide: MatDialog, useValue: { open: vi.fn() } },
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        currentLang: 'en',
+                        defaultLang: 'en',
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
+                        get: (key: string) => of(key),
+                    },
+                },
+            ],
+        });
+        const fixture = TestBed.createComponent(EpgTimelineComponent);
+        fixture.componentRef.setInput('programs', [
+            programAt(-20, 60, 'Previous-day channel'),
+        ]);
+        fixture.detectChanges();
+        const timeline = fixture.componentInstance;
+        expect(timeline.viewDayKey()).toBe('2026-06-28');
+        expect(timeline.renderState()).toBe('ribbon');
+
+        vi.setSystemTime(new Date(2026, 5, 29, 0, 0, 5).getTime());
+        expect(timeline.nowMs()).not.toBe(Date.now());
+        fixture.componentRef.setInput('programs', [
+            programAt(0, 60, 'New-day channel'),
+        ]);
+        fixture.detectChanges();
+        fixture.detectChanges();
+
+        expect(timeline.nowMs()).toBe(Date.now());
+        expect(timeline.viewDayKey()).toBe('2026-06-29');
+        expect(timeline.renderState()).toBe('ribbon');
+        expect(
+            fixture.nativeElement.querySelector('.epg-timeline__ribbon')
+        ).not.toBeNull();
+    });
+
+    it('uses a fresh clock for the explicit Now button just after midnight', () => {
+        vi.useFakeTimers({
+            now: new Date(2026, 5, 28, 23, 59, 50).getTime(),
+        });
+        TestBed.configureTestingModule({
+            imports: [EpgTimelineComponent],
+            providers: [
+                { provide: MatDialog, useValue: { open: vi.fn() } },
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        currentLang: 'en',
+                        defaultLang: 'en',
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
+                        get: (key: string) => of(key),
+                    },
+                },
+            ],
+        });
+        const fixture = TestBed.createComponent(EpgTimelineComponent);
+        fixture.componentRef.setInput('programs', [
+            programAt(-20, 60, 'Live across midnight'),
+        ]);
+        fixture.detectChanges();
+        const timeline = fixture.componentInstance;
+        const ribbon = fixture.nativeElement.querySelector(
+            '.epg-timeline__ribbon'
+        ) as HTMLElement;
+        expect(ribbon).not.toBeNull();
+        Object.defineProperty(ribbon, 'clientWidth', { value: 500 });
+        const scrollTo = vi.fn();
+        Object.defineProperty(ribbon, 'scrollTo', { value: scrollTo });
+        vi.advanceTimersByTime(40);
+        scrollTo.mockClear();
+        ribbon.scrollLeft = 900;
+
+        vi.setSystemTime(new Date(2026, 5, 29, 0, 0, 5).getTime());
+        expect(timeline.nowMs()).not.toBe(Date.now());
+        timeline.jumpToNow();
+
+        expect(timeline.nowMs()).toBe(Date.now());
+        expect(timeline.viewDayKey()).toBe('2026-06-29');
+        const live = timeline.blocks().find((block) => block.when === 'now');
+        expect(live).toBeDefined();
+        const midpoint =
+            ((live as TimelineBlock).startMs +
+                (live as TimelineBlock).stopMs) /
+            2;
+        const expectedLeft = Math.max(
+            0,
+            ((midpoint - timeline.axis().startMs) / TIMELINE_MINUTE_MS) *
+                timeline.scale() -
+                ribbon.clientWidth / 2
+        );
+        vi.advanceTimersByTime(40);
+        expect(scrollTo).toHaveBeenCalledWith({
+            left: expectedLeft,
+            behavior: 'smooth',
+        });
+    });
+    it('moves and recentres the ribbon when the clock crosses midnight', () => {
+        vi.useFakeTimers({
+            now: new Date(2026, 5, 28, 23, 59, 45).getTime(),
+        });
+        TestBed.configureTestingModule({
+            imports: [EpgTimelineComponent],
+            providers: [
+                { provide: MatDialog, useValue: { open: vi.fn() } },
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        currentLang: 'en',
+                        defaultLang: 'en',
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
+                        get: (key: string) => of(key),
+                    },
+                },
+            ],
+        });
+        const fixture = TestBed.createComponent(EpgTimelineComponent);
+        fixture.componentRef.setInput('programs', [
+            programAt(-60, 90, 'Before midnight'),
+            programAt(30, 60, 'After midnight'),
+        ]);
+        const emitted: string[] = [];
+        fixture.componentInstance.selectedDateChange.subscribe((key) =>
+            emitted.push(key)
+        );
+        fixture.detectChanges();
+        const timeline = fixture.componentInstance;
+        expect(timeline.isViewToday()).toBe(true);
+        const ribbon = fixture.nativeElement.querySelector(
+            '.epg-timeline__ribbon'
+        ) as HTMLElement;
+        const scrollTo = vi.fn(({ left }: ScrollToOptions) => {
+            ribbon.scrollLeft = left ?? 0;
+            ribbon.dispatchEvent(new Event('scroll'));
+        });
+        Object.defineProperty(ribbon, 'clientWidth', { value: 500 });
+        Object.defineProperty(ribbon, 'scrollTo', { value: scrollTo });
+        vi.advanceTimersByTime(40);
+        scrollTo.mockClear();
+
+        vi.advanceTimersByTime(30_000);
+        fixture.detectChanges();
+
+        vi.advanceTimersByTime(40);
+
+        expect(scrollTo).toHaveBeenCalledWith({
+            left:
+                ((timeline.nowMs() - timeline.axis().startMs) /
+                    TIMELINE_MINUTE_MS) *
+                    timeline.scale() -
+                ribbon.clientWidth / 2,
+            behavior: 'auto',
+        });
+        expect(emitted).toEqual(['2026-06-29']);
+        expect(timeline.viewDayKey()).toBe('2026-06-29');
+        expect(timeline.isViewToday()).toBe(true);
     });
 });

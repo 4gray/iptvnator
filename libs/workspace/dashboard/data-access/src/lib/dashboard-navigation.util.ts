@@ -1,4 +1,6 @@
+import { ownPersonalNavigationState } from '@iptvnator/services/profiles';
 import {
+    CatalogTitleMatch,
     PlaylistMeta,
     PlaybackPositionData,
     PortalActivityType,
@@ -14,6 +16,7 @@ import {
     getGlobalFavoriteNavigation,
     getRecentItemNavigation,
     isPortalPlaybackWatched,
+    titleMatchNavigation,
     WorkspaceNavigationTarget,
     type SeriesResumeTarget,
 } from '@iptvnator/portal/shared/util';
@@ -65,10 +68,12 @@ export function getRecentItemNavigationState(
     item: PortalRecentItem,
     playbackPosition?: PlaybackPositionData | null
 ): WorkspaceNavigationTarget['state'] {
-    return getRecentItemNavigation(
-        item,
-        buildRecentSeriesResumeTarget(item, playbackPosition)
-    ).state;
+    return ownPersonalNavigationState(
+        getRecentItemNavigation(
+            item,
+            buildRecentSeriesResumeTarget(item, playbackPosition)
+        ).state
+    );
 }
 
 /**
@@ -84,11 +89,13 @@ export function getRecentItemDetailNavigationState(
     item: PortalRecentItem,
     playbackPosition?: PlaybackPositionData | null
 ): WorkspaceNavigationTarget['state'] {
-    return getRecentItemNavigation(
-        item,
-        buildRecentSeriesIdentityTarget(item, playbackPosition),
-        { resumeIdentityOnly: true }
-    ).state;
+    return ownPersonalNavigationState(
+        getRecentItemNavigation(
+            item,
+            buildRecentSeriesIdentityTarget(item, playbackPosition),
+            { resumeIdentityOnly: true }
+        ).state
+    );
 }
 
 /**
@@ -101,10 +108,15 @@ export function getRecentItemResumeNavigation(
     playbackPosition?: PlaybackPositionData | null
 ): WorkspaceNavigationTarget | null {
     const resumeTarget = buildRecentSeriesResumeTarget(item, playbackPosition);
-    return resumeTarget ? getRecentItemNavigation(item, resumeTarget) : null;
+    if (!resumeTarget) return null;
+    const navigation = getRecentItemNavigation(item, resumeTarget);
+    return {
+        ...navigation,
+        state: ownPersonalNavigationState(navigation.state),
+    };
 }
 
-export function buildRecentSeriesResumeTarget(
+function buildRecentSeriesResumeTarget(
     item: PortalRecentItem,
     playbackPosition?: PlaybackPositionData | null
 ): SeriesResumeTarget | null {
@@ -175,7 +187,7 @@ export function getGlobalFavoriteLink(item: PortalFavoriteItem): string[] {
 export function getGlobalFavoriteNavigationState(
     item: PortalFavoriteItem
 ): WorkspaceNavigationTarget['state'] {
-    return getGlobalFavoriteNavigation(item).state;
+    return ownPersonalNavigationState(getGlobalFavoriteNavigation(item).state);
 }
 
 export function getRecentlyAddedLink(item: PortalAddedItem): string[] {
@@ -230,4 +242,15 @@ export function getRecentlyAddedNavigationState(
         title: item.title,
         imageUrl: item.poster_url,
     }).state;
+}
+
+/**
+ * Where a title found by name in a catalog opens: the Xtream detail route,
+ * or, for a row of a Stalker local copy, its category with the row handed
+ * over (a Stalker detail is not addressable without it).
+ */
+export function getTitleMatchNavigation(
+    match: CatalogTitleMatch
+): WorkspaceNavigationTarget {
+    return titleMatchNavigation(match, '/workspace/dashboard');
 }

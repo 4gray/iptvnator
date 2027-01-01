@@ -207,13 +207,9 @@ export async function runXtreamBenchmarkIteration(
         trigger = await prepared.trigger();
         if (definition.scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI) {
             failureStage = 'background-ui';
-            await prepared.runBackgroundProbe(
-                ({ operationId, page, playlistId }) =>
-                    runXtreamBackgroundUiActions(page, {
-                        operationId,
-                        playlistId,
-                        searchTerm: 'Performance',
-                    })
+            // Every seeded title starts with this word: the row stays visible.
+            await prepared.runBackgroundProbe((page) =>
+                runXtreamBackgroundUiActions(page, { searchTerm: 'Synthetic' })
             );
         }
         failureStage = 'terminal-settlement';

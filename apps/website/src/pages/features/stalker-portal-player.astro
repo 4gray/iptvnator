@@ -140,13 +140,13 @@ const jsonLd = buildFeaturePageSchema({
     }}
   />
 
-  <DownloadSection id="capabilities" eyebrow="What you get" title="Everything the portal" accent="serves" lead="The full portal experience of a set-top box, with the search, collections and downloads of a desktop app on top.">
+  <DownloadSection id="capabilities" title="Everything the portal" accent="serves" lead="The full portal experience of a set-top box, with the search, collections and downloads of a desktop app on top.">
     <FeatureList items={capabilities} />
   </DownloadSection>
 
-  <DownloadSection id="import" eyebrow="Setup" title="Two fields," accent="and it works">
+  <DownloadSection id="import" title="Two fields," accent="and it works">
     <div class="grid gap-8 lg:grid-cols-2 lg:items-center">
-      <div class="space-y-4 text-base leading-relaxed text-surface-400">
+      <div class="space-y-4 text-base leading-relaxed text-surface-300">
         <p>
           The Add playlist dialog asks for a title, the portal URL and the MAC address. Everything else is optional and
           stays empty unless your provider gave you values. When you click Add, IPTVnator probes the portal, authenticates
@@ -157,13 +157,13 @@ const jsonLd = buildFeaturePageSchema({
           repairs the stored connection.
         </p>
       </div>
-      <figure class="overflow-hidden rounded-xl border border-surface-600/60 bg-surface-900/60 p-2">
+      <figure class="overflow-hidden rounded-xl">
         <img
           src="/iptvnator/blog/guides/screenshots/guide-stalker-add-playlist-dark.png"
           alt="Add playlist dialog with the Stalker portal method, a portal URL and a MAC address"
           width={2560}
           height={1440}
-          class="h-auto w-full rounded-lg"
+          class="h-auto w-full"
           loading="lazy"
           decoding="async"
         />
@@ -171,17 +171,17 @@ const jsonLd = buildFeaturePageSchema({
     </div>
   </DownloadSection>
 
-  <DownloadSection id="details" eyebrow="Under the hood" title="Connection" accent="details">
+  <DownloadSection id="details" title="Connection" accent="details">
     <SpecList items={details} />
   </DownloadSection>
 
-  <DownloadSection id="faq" eyebrow="FAQ" title="Questions about" accent="Stalker portals">
+  <DownloadSection id="faq" title="Questions about" accent="Stalker portals">
     <div class="max-w-3xl">
       <FaqAccordion items={faq} />
     </div>
   </DownloadSection>
 
-  <DownloadSection id="guides" eyebrow="Keep reading" title="Guides and" accent="background">
+  <DownloadSection id="guides" title="Guides and" accent="background">
     <RelatedPosts slugs={['stalker-portal-setup-guide', 'xtream-codes-setup-guide', 'why-external-players-help']} />
     <div class="mt-10">
       <OfficialSourcesNote />

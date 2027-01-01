@@ -1,0 +1,8 @@
+{
+    "fontSize": 42,
+    "radius": 26,
+    "zIndex": 14,
+    "boxShadow": 75,
+    "spacing": 695,
+    "breakpoint": 10
+}

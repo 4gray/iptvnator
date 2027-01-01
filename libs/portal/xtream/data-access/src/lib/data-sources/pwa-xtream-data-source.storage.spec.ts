@@ -40,6 +40,43 @@ describe('PwaXtreamDataSource injected user data storage', () => {
         };
     });
     afterEach(() => localStorage.clear());
+
+    it('rejects strict membership reads until storage is ready and readable', async () => {
+        const storage = {
+            ready: jest.fn().mockResolvedValue(false),
+            getItem: jest.fn().mockReturnValue(null),
+            setItem: jest.fn(),
+            removeItem: jest.fn(),
+        };
+        TestBed.configureTestingModule({
+            providers: [
+                PwaXtreamDataSource,
+                { provide: USER_DATA_STORAGE, useValue: storage },
+                { provide: ParentalLockService, useValue: parentalLock },
+                { provide: XtreamApiService, useValue: apiService },
+                { provide: PlaylistsService, useValue: playlistsService },
+            ],
+        });
+        const source = TestBed.inject(PwaXtreamDataSource);
+
+        await expect(source.getFavorites('p1', false)).resolves.toEqual([]);
+        await expect(source.getFavorites('p1', false, true)).rejects.toThrow(
+            'Favorite membership is unavailable'
+        );
+
+        storage.ready.mockResolvedValue(true);
+        storage.getItem.mockReturnValue('{');
+        await expect(source.getFavorites('p1', false)).resolves.toEqual([]);
+        await expect(source.getFavorites('p1', false, true)).rejects.toThrow(
+            SyntaxError
+        );
+
+        storage.getItem.mockReturnValue(null);
+        await expect(source.getFavorites('p1', false, true)).resolves.toEqual(
+            []
+        );
+    });
+
     it('reads and writes favorites through it, not localStorage', async () => {
         const values = new Map<string, string>();
         const storage = {
@@ -64,8 +101,29 @@ describe('PwaXtreamDataSource injected user data storage', () => {
         const source = TestBed.inject(PwaXtreamDataSource);
 
         values.set('xtream-favorites', JSON.stringify({ p1: ['live:1'] }));
-        await source.deletePlaylist('p1');
+        const positionsKey = 'xtream-playback-positions';
+        const position = {
+            contentType: 'vod',
+            contentXtreamId: 42,
+            positionSeconds: 10,
+        };
+        const receiptsKey = '__iptvnator_xtream_restore_receipts__';
+        const receipt = { serverList: [position] };
+        values.set(
+            positionsKey,
+            JSON.stringify({
+                p1: [position],
+                p2: [position],
+                [receiptsKey]: { p1: receipt, p2: receipt },
+            })
+        );
+        const deleting = source.deletePlaylist('p1');
 
+        const remaining = JSON.parse(values.get(positionsKey) ?? '{}');
+        expect(remaining.p1).toBeUndefined();
+        expect(remaining.p2).toEqual([position]);
+        expect(remaining[receiptsKey]).toEqual({ p2: receipt });
+        await deleting;
         expect(JSON.parse(values.get('xtream-favorites') ?? '{}')).toEqual({});
         expect(localStorage.getItem('xtream-favorites')).toBeNull();
     });

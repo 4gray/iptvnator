@@ -7,8 +7,10 @@ import {
 } from '@angular/core';
 import type { Logger } from '@iptvnator/portal/shared/util';
 import {
-    executeStalkerRequest,
+    resolveSearchWithheldCategoryIds,
+    searchStalkerCatalogPage,
     type StalkerPortalRepairService,
+    type StalkerSearchContentType,
     type StalkerSessionService,
     type StalkerVodSource,
     withoutWithheldStalkerItems,
@@ -16,21 +18,16 @@ import {
 import {
     type DataService,
     type ParentalLockService,
-    resetHostConnectivityGuard,
 } from '@iptvnator/services';
+import { resetHostConnectivityGuard } from '@iptvnator/services/host-connectivity-reset';
 import {
+    GLOBAL_SEARCH_MIN_LENGTH,
     type PlaylistMeta,
-    StalkerPortalActions,
 } from '@iptvnator/shared/interfaces';
 import { isStalkerSearchRequestCurrent } from './stalker-search-request.util';
 import {
-    buildStalkerSearchRequestParams,
     dedupeSearchResults,
     recordNewWithheldRows,
-    resolveSearchWithheldCategoryIds,
-    type StalkerSearchContentType,
-    type StalkerSearchResponse,
-    withAbsoluteScreenshotUri,
 } from './stalker-search-results.util';
 
 interface StalkerSearchPagingControllerConfig {
@@ -42,9 +39,37 @@ interface StalkerSearchPagingControllerConfig {
     parentalLock: ParentalLockService;
     stalkerSession: StalkerSessionService;
     portalRepair: StalkerPortalRepairService;
+    /** Whether the experimental local catalog copy may answer a search. */
+    localCatalog?: Signal<boolean | undefined>;
     logger: Logger;
     /** Closes the host's open detail when its genre became withheld. */
     closeWithheldDetail: (withheldCategoryIds: ReadonlySet<string>) => void;
+}
+
+interface SearchReturnSnapshot {
+    navigationId: number;
+    key: string;
+    page: number;
+    results: StalkerVodSource[];
+    hasMore: boolean;
+    retryAppend: boolean;
+    withheldIds: string[];
+}
+
+function searchKey(
+    playlist: PlaylistMeta,
+    type: StalkerSearchContentType,
+    term: string,
+    lockVersion: number
+): string {
+    return JSON.stringify([
+        playlist._id,
+        playlist.sourceSyncRevision,
+        type,
+        term,
+        lockVersion,
+        playlist.hiddenStalkerCategories?.[type],
+    ]);
 }
 
 /**
@@ -53,7 +78,10 @@ interface StalkerSearchPagingControllerConfig {
  * bookkeeping that decides whether paging continues.
  */
 export class StalkerSearchPagingController {
-    /** Lock version the accumulated results were built under. */
+    // Retain one return snapshot in memory. Portal rows never enter history state.
+    private static similarReturn: SearchReturnSnapshot | null = null;
+    /** Visibility and lock state under which the current results were loaded. */
+    private searchResultsHiddenKey: string | null = null;
     private searchResultsLockVersion: number | null = null;
     /**
      * Withheld row ids seen for the current search identity. A page adding
@@ -64,6 +92,14 @@ export class StalkerSearchPagingController {
     private readonly searchWithheldIds = new Set<string>();
 
     constructor(private readonly config: StalkerSearchPagingControllerConfig) {}
+
+    private readonly hiddenKey = computed(() =>
+        JSON.stringify(
+            this.config.currentPlaylist()?.hiddenStalkerCategories?.[
+                this.config.selectedFilterType()
+            ] ?? []
+        )
+    );
 
     /**
      * Portal page for the current term+filter+portal; resets when any of
@@ -97,13 +133,13 @@ export class StalkerSearchPagingController {
             search: this.config.searchTerm(),
             page: this.searchPage(),
             playlistId: this.config.currentPlaylist()?._id ?? null,
-            action: StalkerPortalActions.GetOrderedList,
             // Lock/unlock re-fires the search: withheld rows are dropped at
             // page time, so the results must be rebuilt when they change.
             parentalLockVersion: this.config.parentalLock.version(),
+            hiddenKey: this.hiddenKey(),
         }),
-        loader: async ({ params }) => {
-            if (params.search.length < 3) {
+        loader: async ({ params, abortSignal }) => {
+            if (params.search.length < GLOBAL_SEARCH_MIN_LENGTH) {
                 this.resetSearchAccumulator();
                 return [];
             }
@@ -124,69 +160,69 @@ export class StalkerSearchPagingController {
             const withheldCategoryIds = resolveSearchWithheldCategoryIds(
                 this.config.parentalLock,
                 playlist._id,
-                contentType
+                contentType,
+                playlist.hiddenStalkerCategories?.[contentType]
             );
             const lockVersionChanged =
                 this.searchResultsLockVersion !== null &&
                 this.searchResultsLockVersion !== params.parentalLockVersion;
             this.searchResultsLockVersion = params.parentalLockVersion;
+            const hiddenChanged =
+                this.searchResultsHiddenKey !== null &&
+                this.searchResultsHiddenKey !== params.hiddenKey;
+            this.searchResultsHiddenKey = params.hiddenKey;
             if (lockVersionChanged) {
-                this.applyRelockToResults(withheldCategoryIds, contentType);
+                // Only a parental relock can interrupt a detail's playback.
+                this.config.closeWithheldDetail(
+                    resolveSearchWithheldCategoryIds(
+                        this.config.parentalLock,
+                        playlist._id,
+                        contentType
+                    )
+                );
             }
-            if (lockVersionChanged && params.page > 1) {
+            if (lockVersionChanged || hiddenChanged) {
+                this.applyVisibilityToResults(withheldCategoryIds, contentType);
+            }
+            if ((lockVersionChanged || hiddenChanged) && params.page > 1) {
                 // A lock flip past page 1: rebuild from page 1 rather than
                 // appending to pages accumulated under the old lock state.
                 this.searchPage.set(1);
                 return this.accumulatedSearchResults();
             }
-            const withheldKey = JSON.stringify([
-                params.playlistId,
+            const withheldKey = searchKey(
+                playlist,
                 contentType,
                 params.search,
-                params.parentalLockVersion,
-            ]);
+                params.parentalLockVersion
+            );
             if (params.page === 1 || this.searchWithheldKey !== withheldKey) {
                 this.searchWithheldKey = withheldKey;
                 this.searchWithheldIds.clear();
             }
-
-            const requestParams = buildStalkerSearchRequestParams(
-                contentType,
-                params.search,
-                params.page
-            );
 
             // A stale response (term/filter/page/portal — or the parental
             // lock — moved on while this page was in flight) must not clobber
             // the accumulated list: the request is not aborted, and a
             // pre-relock response was filtered with the pre-relock set.
             const isCurrent = (): boolean =>
+                !abortSignal.aborted &&
                 isStalkerSearchRequestCurrent(params, {
                     search: this.config.searchTerm(),
                     contentType: this.config.selectedFilterType(),
                     page: this.searchPage(),
                     playlistId: this.config.currentPlaylist()?._id ?? null,
                     parentalLockVersion: this.config.parentalLock.version(),
+                    hiddenKey: this.hiddenKey(),
                 });
 
             try {
-                // executeStalkerRequest owns the portal-mode decision (shared
-                // predicate with URL fallback for legacy rows) and the lazy
-                // portal repair, so search cannot drift from the catalog
-                // paths.
-                const response =
-                    await executeStalkerRequest<StalkerSearchResponse>(
-                        {
-                            dataService: this.config.dataService,
-                            stalkerSession: this.config.stalkerSession,
-                            portalRepair: this.config.portalRepair,
-                        },
-                        playlist,
-                        requestParams
-                    );
-                const rawItems = (response.js?.data || []).map(
-                    (item: StalkerVodSource) =>
-                        withAbsoluteScreenshotUri(item, portalUrl)
+                const { rawItems, totalItems } = await searchStalkerCatalogPage(
+                    this.config,
+                    playlist,
+                    contentType,
+                    params.search,
+                    params.page
                 );
                 const items = withoutWithheldStalkerItems(
                     rawItems,
@@ -209,7 +245,7 @@ export class StalkerSearchPagingController {
                 const merged = this.applySearchPageSuccess(
                     params.page,
                     items,
-                    response.js?.total_items,
+                    totalItems,
                     // A page made only of withheld rows still is a page the
                     // portal served; judge progress on what it sent.
                     rawItems.length > 0 &&
@@ -235,6 +271,53 @@ export class StalkerSearchPagingController {
             }
         },
     });
+
+    saveForSimilarReturn(navigationId: number): void {
+        const results = this.accumulatedSearchResults();
+        if (!results.length || this.isInitialSearchLoading()) return;
+        StalkerSearchPagingController.similarReturn = {
+            navigationId,
+            key: this.searchWithheldKey,
+            page: this.searchPage(),
+            results,
+            hasMore: this.searchHasMore(),
+            retryAppend:
+                this.searchAppendError() || this.isAppendingSearchResults(),
+            withheldIds: [...this.searchWithheldIds],
+        };
+    }
+
+    restoreAfterSimilarReturn(navigationId: number): void {
+        const snapshot = StalkerSearchPagingController.similarReturn;
+        if (snapshot?.navigationId !== navigationId) return;
+        StalkerSearchPagingController.similarReturn = null;
+        const playlist = this.config.currentPlaylist();
+        const lockVersion = this.config.parentalLock.version();
+        if (
+            !playlist ||
+            snapshot.key !==
+                searchKey(
+                    playlist,
+                    this.config.selectedFilterType(),
+                    this.config.searchTerm(),
+                    lockVersion
+                )
+        )
+            return;
+
+        this.searchWithheldKey = snapshot.key;
+        this.searchResultsLockVersion = lockVersion;
+        this.searchResultsHiddenKey = this.hiddenKey();
+        this.searchWithheldIds.clear();
+        for (const id of snapshot.withheldIds) this.searchWithheldIds.add(id);
+        this.searchPage.set(snapshot.page);
+        this.searchHasMore.set(snapshot.hasMore);
+        this.searchError.set(false);
+        this.searchAppendError.set(snapshot.retryAppend);
+        this.accumulatedSearchResults.set(snapshot.results);
+        // A local resource value cancels an initial load already in flight.
+        this.searchResultsResource.set(snapshot.results);
+    }
 
     /**
      * Empties the accumulator and every paging flag — used whenever there is
@@ -269,7 +352,7 @@ export class StalkerSearchPagingController {
         this.searchHasMore.set(
             madeProgress &&
                 (typeof totalItems === 'number' && totalItems >= 0
-                    ? merged.length < totalItems
+                    ? merged.length + this.searchWithheldIds.size < totalItems
                     : pageHadRows)
         );
         this.searchAppendError.set(false);
@@ -374,18 +457,11 @@ export class StalkerSearchPagingController {
         });
     }
 
-    /**
-     * A lock change reached the results on screen, which were read under
-     * the old lock state: close an open detail of a now-withheld genre (the
-     * list hiding it is not enough) and drop the withheld rows NOW, before
-     * the replacement page is awaited — on page 1 too, or they stay
-     * clickable while (or, if it hangs, after) that request is pending.
-     */
-    applyRelockToResults(
+    /** Remove newly withheld cards while their replacement page is still in flight. */
+    applyVisibilityToResults(
         withheldCategoryIds: ReadonlySet<string>,
-        contentType: Parameters<typeof withoutWithheldStalkerItems>[1]
+        contentType: StalkerSearchContentType
     ): void {
-        this.config.closeWithheldDetail(withheldCategoryIds);
         this.accumulatedSearchResults.set(
             withoutWithheldStalkerItems(
                 this.accumulatedSearchResults(),

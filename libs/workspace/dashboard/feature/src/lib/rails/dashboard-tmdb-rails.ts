@@ -1,5 +1,9 @@
 import { effect, untracked } from '@angular/core';
-import type { DashboardRailsSettings } from '@iptvnator/shared/interfaces';
+import { keepChosenSourcesChecked } from '@iptvnator/portal/shared/data-access';
+import type {
+    CatalogTitleMatch,
+    DashboardRailsSettings,
+} from '@iptvnator/shared/interfaces';
 
 /**
  * What the TMDB rails' loading reads from the dashboard; the rails
@@ -16,11 +20,16 @@ export interface DashboardTmdbRailsHost {
         readonly globalFavoritesLoaded: () => boolean;
         readonly continueWatchingSettled: () => boolean;
         readonly globalRecentVodItems: () => unknown;
+        readonly playbackPositions$: () => unknown;
         readonly globalFavoriteItems: () => unknown;
         readonly playlists: () => unknown;
     };
     readonly trendingService: { load(): Promise<void> };
-    readonly recommendationsService: { load(): Promise<void> };
+    readonly recommendationsService: {
+        load(): Promise<void>;
+        /** Muted watched titles and dismissed cards; a change re-runs the load. */
+        readonly preferencesSignature?: () => unknown;
+    };
 }
 
 /**
@@ -32,7 +41,7 @@ export interface DashboardTmdbRailsHost {
  * positions queues them behind it and keeps both skeletons up for as long
  * as the match runs.
  */
-export function shouldLoadTmdbRail(
+function shouldLoadTmdbRail(
     enabled: boolean,
     host: Pick<DashboardTmdbRailsHost, 'data'>
 ): boolean {
@@ -45,11 +54,15 @@ export function shouldLoadTmdbRail(
 
 /** Starts the TMDB rails' loads when allowed. Call from an injection context. */
 export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
-    // Trending rail: needs the TMDB opt-in and the Electron DB worker.
+    // Trending rail: needs the TMDB opt-in and the Electron DB worker. The
+    // language (localized titles) and the playlist set (library matches)
+    // are tracked so a change re-runs the load; the service skips no-ops.
     effect(() => {
         if (!shouldLoadTmdbRail(host.dashboardRails().tmdbTrending, host)) {
             return;
         }
+        host.data.playlists();
+        host.languageTick();
         untracked(() => void host.trendingService.load());
     });
 
@@ -65,10 +78,49 @@ export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
             return;
         }
         host.data.globalRecentVodItems();
+        // Positions can arrive after the history and identify parent series.
+        host.data.playbackPositions$();
         host.data.globalFavoriteItems();
         host.data.playlists();
+        host.recommendationsService.preferencesSignature?.();
         // Language feeds the service's load key (localized payloads)
         host.languageTick();
         untracked(() => void host.recommendationsService.load());
+    });
+}
+
+interface MatchedRail {
+    readonly items: () => readonly { match: CatalogTitleMatch | null }[];
+    readonly candidates: () => readonly CatalogTitleMatch[];
+}
+
+/**
+ * Checks the sources the visible TMDB cards open, so that a card moves off
+ * one that does not answer. Nothing is asked before a rail has its matches,
+ * which come after the dashboard's own reads. Call from an injection context.
+ */
+export function keepDashboardTmdbSourcesChecked(
+    rails: DashboardTmdbRailsHost['dashboardRails'],
+    trending: MatchedRail,
+    recommendations: MatchedRail
+): void {
+    const shown = () => [
+        ...(rails().tmdbTrending ? [trending] : []),
+        ...(rails().tmdbRecommendations ? [recommendations] : []),
+    ];
+    keepChosenSourcesChecked({
+        chosen: () =>
+            shown()
+                .reduce<(CatalogTitleMatch | null)[]>(
+                    (all, rail) =>
+                        all.concat(rail.items().map(({ match }) => match)),
+                    []
+                )
+                .filter((match) => match !== null),
+        candidates: () =>
+            shown().reduce<CatalogTitleMatch[]>(
+                (all, rail) => all.concat(rail.candidates()),
+                []
+            ),
     });
 }

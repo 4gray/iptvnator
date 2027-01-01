@@ -12,9 +12,9 @@ scope below; it is not the source-sync wire format. See
 
 ## Entry Points
 
-- UI: `apps/web/src/app/settings/settings-backup-section.component.ts`
+- UI: `libs/workspace/settings/feature/src/lib/settings-backup-section.component.ts`
   (embedded in `settings.component.html`), with the file read/handoff in
-  `apps/web/src/app/settings/settings-backup.facade.ts`
+  `libs/workspace/settings/feature/src/lib/settings-backup.facade.ts`
 - Backup service: `libs/services/src/lib/playlist-backup.service.ts`
 - Manifest types: `libs/shared/interfaces/src/lib/playlist-backup.interface.ts`
 - Xtream pending restore storage:
@@ -71,6 +71,11 @@ Browser import preserves the metadata but does not apply desktop catalog filteri
     - `serverUrl`
     - `username`
     - `password`
+    - optional `userAgent`, `referrer`, `origin`, written when set. Archives
+      from before these were exported carry none of them, so a restore over an
+      existing source keeps that source's own values. Without an archive
+      version to tell the two apart, an archive of a source with no headers
+      cannot clear them on such a source either.
 - User state:
     - hidden categories by `{ categoryType, xtreamId }`
     - favorites by `{ contentType, xtreamId, addedAt?, position? }`
@@ -189,7 +194,7 @@ Explicitly excluded:
 ### Stalker
 
 Stalker backups export connection metadata plus playlist-scoped favorites/recent
-state and playback positions.
+state, category visibility, and playback positions.
 
 - Exported connection fields:
     - `portalUrl`
@@ -204,6 +209,8 @@ state and playback positions.
 - Exported user state:
     - favorites snapshots
     - recently viewed snapshots
+    - `hiddenCategories`, an object of hidden provider IDs grouped by `itv`, `radio`, `vod`, or `series`. A present object replaces the destination’s visibility, including an empty object to show every category. Older archives omit the field and retain the destination’s preferences.
+- `channelVisibility`, on the entry itself: which single live channels the source hides ([contract](channel-visibility.md)). It replaces the destination’s state; older archives omit it and retain that state. An invalid value rejects the archive before the first write.
     - optional `playbackPositions`, including shared activity and exact episode reset barriers
 
 The settings projector overlays shared activity on strictly read local positions.
@@ -236,6 +243,34 @@ or updated; the next settings write persists that canonical code.
 - Exported: `settings.epgUrls`
 - Excluded: cached EPG database content
 
+Backup restore matches remote EPG URLs by their URL identity, preserving
+distinct request paths. Local XMLTV references keep their exact trimmed
+spelling, including path case.
+The settings form and backup service share this comparison through the lazy
+playlist-backup entry point.
+
+An open settings form takes in restored EPG sources alongside the staged
+edits (`SettingsFormFacade.syncWithStore()`). A source restored after its
+removal was persisted becomes an addition even while cleanup or the
+Electron response is pending. A restore during a pending write keeps the
+previous sources in the baseline and leaves unconfirmed additions staged
+until persistence settles. This uses the last committed form list when an
+earlier Save has persisted a removal and still awaits Electron. A source shown
+by that restore remains known across Save retries and rejected writes, so a
+following removal stays staged.
+A guide committed by a restore remains in that baseline even when it also
+appears in a pending Save that later fails.
+When the restore changes the saved list and
+its source identities match the draft, the form adopts the restored spelling
+and order unless the viewer reordered existing sources. A restore during
+Save also preserves reordering of sources in the submitted list. Once the
+write succeeds, this comparison uses its persisted order. The form
+reuses fields for matching sources and keeps unfinished rows editable while
+adopting the restored list. An open file picker still targets the same field.
+The form becomes pristine once all edits are saved and any outstanding Save has
+been acknowledged. The next Save writes the staged paths. Coverage lives
+in `settings.component.outside-changes.spec.ts` and `backup-restore.e2e.ts`.
+
 ## Import Flow
 
 The settings backup facade (`settings-backup.facade.ts`, driven by
@@ -261,8 +296,12 @@ The service:
 
 Fingerprint rules:
 
-- M3U URL playlists: normalized URL
-- M3U without URL: hash of canonical `rawM3u`
+- M3U URL playlists use the serialized URL, including user information,
+  trailing path slashes, query and fragment. Legacy addresses that cannot be
+  parsed compare as trimmed, case-sensitive text.
+- M3U without a URL uses the full `rawM3u` text after normalizing line endings
+  to LF and trimming outer whitespace. Both matching existing playlists and
+  skipping duplicates within the archive require equal canonical text.
 - Xtream: normalized `serverUrl + username`
 - Stalker: normalized `portalUrl + macAddress`
 
@@ -416,6 +455,12 @@ Older builds ignore `collectionItems`; the manifest version stays `1`.
 
 ## Current UX
 
+The Android TV/Fire TV shell has no Blob-to-document save bridge. The settings
+facade's `supportsExport` capability reads the `tv-shell` marker installed before
+bootstrap; both the export control and its programmatic action are gated on it.
+This runtime offers backup import only, without claiming that a backup was saved.
+Desktop native save and ordinary browser downloads retain their existing paths.
+
 The settings page now exports/imports “playlist backups” instead of the old
 raw JSON application dump.
 
@@ -466,3 +511,22 @@ After a successful entry restore, Settings reconciles matching retained local
 favorite choices against the restored memberships. An older opted-out removal
 cannot hide a restored item from preview. Omitted choices, server revisions and
 queued operations remain intact; restoration itself sends no favorites writes.
+
+## Optional shared history in backups
+
+Settings also overlays the durable history sidecar when this profile has used
+history synchronization. Export includes removals and local choices, including
+unresolved typed Xtream entries, without a server request or the 100-row browse
+limit. Unrelated pre-enable local history remains included. M3U and Stalker use
+the same history projection as their collections.
+Xtream identity-conflict markers survive export and restore. Export also marks
+contradictory archived/shared TMDB or year hints before merging, so a backup
+round trip cannot make a rejected provider identity available again.
+
+Restore replaces the local history copy for previously verified sources and
+rebuilds its explicit-import archive. It preserves shared revisions and existing
+queued server operations; it creates no new uploads or consent. Each target's
+captured profile, incarnation and consent guard delayed restore work. The client
+can renew after unrelated source changes without invalidating that target.
+Sources without a history context retain the existing raw archive restore.
+The manifest stays version 1.

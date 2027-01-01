@@ -4,6 +4,7 @@ import type {
     ElectronBridgeResult,
     Playlist,
 } from '@iptvnator/shared/interfaces';
+import { withPlaylistTextTransfer } from './playlist-text-transfer-store';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
 import {
     sourceConnection,
@@ -45,7 +46,12 @@ export type PlaylistDocumentStore = Pick<
 } & Partial<
         Pick<
             ElectronBridgeApi,
+            | 'dbMutateM3uFavorites'
+            | 'dbTouchM3uHistory'
+            | 'dbGetM3uDocumentMeta'
+            | 'dbSaveM3uDocumentMeta'
             | 'dbGetAppPlaylistFavoriteChannels'
+            | 'dbGetM3uFavoritesDocument'
             | 'dbGetAppPlaylistMetas'
             | 'dbMigrateAppPlaylists'
             | 'dbRecoverLegacyPlaylists'
@@ -118,11 +124,34 @@ export class PlaylistStorageBackend {
         return this.localDocumentStore();
     }
 
+    compactM3uFavoritesStore(): PlaylistDocumentStore | null {
+        return this.kind() === 'electron' &&
+            this.runtime.supportsM3uFavoriteMutations
+            ? this.localDocumentStore()
+            : null;
+    }
+
+    compactM3uHistoryStore(): PlaylistDocumentStore | null {
+        return this.kind() === 'electron' &&
+            this.runtime.supportsM3uHistoryMutations
+            ? this.localDocumentStore()
+            : null;
+    }
+
+    /** Reads and saves an M3U document without its channels. */
+    compactM3uDocumentStore(): PlaylistDocumentStore | null {
+        return this.kind() === 'electron' &&
+            this.runtime.supportsM3uDocumentMeta
+            ? this.localDocumentStore()
+            : null;
+    }
+
     /** The native local projection, independent of the selected authority. */
     localDocumentStore(): PlaylistDocumentStore | null {
         if (!this.runtime.supportsSqlite || typeof window === 'undefined') {
             return null;
         }
-        return (window.electron as PlaylistDocumentStore | undefined) ?? null;
+        const bridge = window.electron as PlaylistDocumentStore | undefined;
+        return bridge ? withPlaylistTextTransfer(bridge) : null;
     }
 }

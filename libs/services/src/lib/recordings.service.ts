@@ -6,6 +6,9 @@ import type {
 import { DownloadListLoadState } from './download-list-load-state';
 import type { RecordingItem } from './recordings.models';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('RecordingsService');
 
 export type { RecordingItem } from './recordings.models';
 
@@ -70,10 +73,7 @@ export class RecordingsService implements OnDestroy {
                 this.recordings.set(list ?? []);
                 this.listLoadState.markSucceeded();
             } catch (error) {
-                console.error(
-                    '[RecordingsService] Error loading recordings:',
-                    error
-                );
+                logger.error('Error loading recordings:', error);
                 this.listLoadState.markFailed();
             }
         });
@@ -84,10 +84,7 @@ export class RecordingsService implements OnDestroy {
         try {
             return (await window.electron.recordingsGet?.(recordingId)) ?? null;
         } catch (error) {
-            console.error(
-                '[RecordingsService] Error getting recording:',
-                error
-            );
+            logger.error('Error getting recording:', error);
             return null;
         }
     }
@@ -151,7 +148,7 @@ export class RecordingsService implements OnDestroy {
             }
             return result;
         } catch (error) {
-            console.error(`[RecordingsService] Error (${label}):`, error);
+            logger.error(`Error (${label}):`, error);
             return {
                 error: error instanceof Error ? error.message : String(error),
                 success: false,

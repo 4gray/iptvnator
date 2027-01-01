@@ -38,11 +38,11 @@ function setup() {
     return { cache, api, seed, open };
 }
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
 it('adds movie and TV certifications to the existing details calls', async () => {
     const append: string[] = [];
-    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
         append.push(
             new URL(String(input)).searchParams.get('append_to_response') ?? ''
         );
@@ -64,7 +64,7 @@ it('upgrades a fresh legacy entry once under its existing key', async () => {
         ...legacy,
         release_dates: { results: [] },
     };
-    const request = jest
+    const request = vi
         .spyOn(api, 'getMovieDetails')
         .mockResolvedValue(updated);
     expect(await open()).toEqual(updated);
@@ -79,12 +79,12 @@ it('upgrades a fresh legacy entry once under its existing key', async () => {
 });
 
 it.each([{ results: [] }, { status_code: 34 }])(
-    'reuses an attempted classification response %p',
+    'reuses an attempted classification response %o',
     async (release_dates) => {
         const { seed, api, open } = setup();
         const current = { ...legacy, release_dates };
         await seed(current);
-        const request = jest.spyOn(api, 'getMovieDetails');
+        const request = vi.spyOn(api, 'getMovieDetails');
         expect(await open()).toEqual(current);
         expect(request).not.toHaveBeenCalled();
     }
@@ -94,7 +94,7 @@ it('keeps fresh legacy metadata when the classification upgrade fails', async ()
     const { seed, api, cache, open } = setup();
     await seed(legacy);
     const before = await cache.get('movie', buildDetailsLookupKey(1), 'en-US');
-    jest.spyOn(api, 'getMovieDetails').mockRejectedValue(new Error('offline'));
+    vi.spyOn(api, 'getMovieDetails').mockRejectedValue(new Error('offline'));
     expect(await open()).toEqual(legacy);
     expect(await cache.get('movie', buildDetailsLookupKey(1), 'en-US')).toEqual(
         before
@@ -103,11 +103,11 @@ it('keeps fresh legacy metadata when the classification upgrade fails', async ()
 
 it('waits five minutes before retrying a failed legacy classification upgrade', async () => {
     const startedAt = Date.now();
-    const now = jest.spyOn(Date, 'now').mockReturnValue(startedAt);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(startedAt);
     const { seed, api, cache, open } = setup();
     await seed(legacy);
     const before = await cache.get('movie', buildDetailsLookupKey(1), 'en-US');
-    const request = jest
+    const request = vi
         .spyOn(api, 'getMovieDetails')
         .mockRejectedValue(new Error('offline'));
 
@@ -133,11 +133,11 @@ it('waits five minutes before retrying a failed legacy classification upgrade', 
 it('does not reuse legacy metadata that expires during the retry cooldown', async () => {
     const { seed, api, cache, open } = setup();
     await seed(legacy);
-    const request = jest
+    const request = vi
         .spyOn(api, 'getMovieDetails')
         .mockRejectedValue(new Error('offline'));
     expect(await open()).toEqual(legacy);
-    jest.spyOn(cache, 'isFresh').mockReturnValue(false);
+    vi.spyOn(cache, 'isFresh').mockReturnValue(false);
     expect(await open()).toBeNull();
     expect(request).toHaveBeenCalledTimes(2);
 });
@@ -145,8 +145,8 @@ it('does not reuse legacy metadata that expires during the retry cooldown', asyn
 it('never presents expired legacy metadata as a successful refresh', async () => {
     const { seed, api, cache, open } = setup();
     await seed(legacy);
-    jest.spyOn(cache, 'isFresh').mockReturnValue(false);
-    jest.spyOn(api, 'getMovieDetails').mockRejectedValue(new Error('offline'));
+    vi.spyOn(cache, 'isFresh').mockReturnValue(false);
+    vi.spyOn(api, 'getMovieDetails').mockRejectedValue(new Error('offline'));
     expect(await open()).toBeNull();
 });
 
@@ -171,7 +171,7 @@ it('upgrades TV payloads using content_ratings rather than release_dates', async
         ...old,
         content_ratings: { results: [{ iso_3166_1: 'US', rating: 'TV-MA' }] },
     };
-    const request = jest.spyOn(api, 'getTvDetails').mockResolvedValue(current);
+    const request = vi.spyOn(api, 'getTvDetails').mockResolvedValue(current);
     expect(await client.enrichTv({ tmdbId: 1, title: old.name })).toEqual(
         current
     );

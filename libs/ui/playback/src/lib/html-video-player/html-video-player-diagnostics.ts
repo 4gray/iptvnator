@@ -3,15 +3,17 @@ import {
     InlinePlaybackPlayer,
     type PlaybackDiagnostic,
     type PlaybackSourceMetadata,
-    classifyHlsPlaybackIssue,
     classifyMpegTsPlaybackIssue,
     classifyUnsupportedHlsManifestCodecs,
-    createHlsPlaybackEvidence,
     createMpegTsPlaybackEvidence,
     createPlaybackSourceMetadata,
     collectPlaybackCodecs,
     type PlaybackCodecTrack,
 } from '@iptvnator/playback/util';
+import {
+    classifyHlsPlaybackIssue,
+    createHlsPlaybackEvidence,
+} from '@iptvnator/playback/util/hls-diagnostics';
 import { isBrowserMediaTypeSupported } from '../web-video-support/browser-media-type-support';
 
 /**
@@ -19,7 +21,7 @@ import { isBrowserMediaTypeSupported } from '../web-video-support/browser-media-
  * metadata and turns engine error payloads into emitted playback issues.
  */
 
-export function createHtml5SourceMetadata(
+function createHtml5SourceMetadata(
     url: string,
     mimeType?: string,
     audioCodecs: readonly string[] = [],

@@ -48,9 +48,8 @@ const builderEffectiveConfigPaths = packageOutputRoots.map((outputRoot) =>
 );
 const flatpakMetainfoPath = path.join(
     workspaceRoot,
-    'apps',
-    'electron-backend',
-    'linux',
+    'dist',
+    'packaging',
     'com.fourgray.iptvnator.metainfo.xml'
 );
 const packageMetadata = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
@@ -71,7 +70,12 @@ const workerRelativeDir = path.join(
     'electron-backend',
     'workers'
 );
-const workerFiles = ['epg-parser.worker.js', 'database.worker.js'];
+const workerFiles = [
+    'epg-parser.worker.js',
+    'database.worker.js',
+    // Required by the database worker at run time (build-worker.js).
+    'sports-team-dictionary.js',
+];
 const packagedPackageMetadata = buildElectronBuilderMetadata(
     packageMetadata,
     electronBuilderConfig

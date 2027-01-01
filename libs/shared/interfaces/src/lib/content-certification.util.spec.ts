@@ -52,7 +52,7 @@ describe('provider classifications', () => {
         ]);
     });
     it.each(['0', 0, '8.5', 'N/A', '-', 'NR', 'Unrated', '22+', {}, null])(
-        'ignores ambiguous age %p',
+        'ignores ambiguous age %o',
         (age) => {
             expect(providerCertifications(age, 'Unrated')).toEqual([]);
         }

@@ -155,10 +155,18 @@ Xtream and Stalker live views keep a component-owned playback queue through
 captures the actual displayed order, including search/sort and a fullscreen
 panel's own filter. Remote up/down, numeric selection and the published channel
 number use that queue while category or search browsing remains independent.
+The Xtream programme guide numbers its visible rows in the same order after
+applying its channel and EPG filters.
+In Xtream, up or down returns from an archive to the same channel's live
+stream if it is the only channel in the queue.
+When the external player stays open after its stream stops, Xtream keeps the
+last eligible channel as the tuning anchor and clears the now-playing details.
 Xtream history handoffs from global search or Recently Added capture the
 eligible destination category in the selected channel sort order; an unrelated
 previous category/query does not define that queue. Explicit All Items clicks
-still capture their displayed list. Same-channel replay and remote selection preserve it. Source/type changes and
+still capture their displayed list. An external archive launched from an
+Xtream preview uses its displayed order once playback opens. Same-channel
+replay and remote selection preserve the current queue. Source/type changes and
 view destruction discard it; ITV and radio never share an owner.
 
 Stalker captures before asynchronous URL resolution and commits only the winning
@@ -169,7 +177,8 @@ categories from eligible queue entries.
 
 A conditional **Show playing channel** icon in the channel header appears when
 the playing channel is absent from the browsed results and its category remains
-accessible. It clears `q` and the store query, returns to that category, expands
+accessible. Xtream checks the exact category copy of the playing stream.
+It clears `q` and the store query, returns to that category, expands
 the sidebar, then scrolls and focuses the playing row. It never starts playback
 or changes the playback/session/catchup identity. A collapsed sidebar first uses
 its existing restore action. Removed categories are not recreated or unhidden.
@@ -203,6 +212,16 @@ Functions:
 
 Used by the M3U, Xtream, and Stalker live integrations and the unified live
 tab (collections).
+
+- File: `libs/portal/shared/util/src/lib/channel-zap-keys.ts`
+
+`getChannelZapDirection(event, host)` maps the PageUp (previous) and PageDown
+(next) keys to the same step in the M3U, Xtream and Stalker live views, in
+playback order. It returns nothing for a modified or already handled key, a text
+field, a dialog, menu or overlay, a focused scrollable list (native paging), or
+an inert view. Without a playing or selected channel the key stays with the
+browser. In desktop couch mode these keys and the digits are taken earlier, with
+a remote's direction (see [couch mode](couch-mode.md#contracts)).
 
 - File: `libs/portal/shared/util/src/lib/favorites-channel-sort.ts`
 
@@ -368,9 +387,9 @@ Implemented UI behavior:
 ## Settings UI and discoverability
 
 - Files:
-    - `apps/web/src/app/settings/settings-remote-control-section.component.ts`
+    - `libs/workspace/settings/feature/src/lib/settings-remote-control-section.component.ts`
       (+ `.html`) — the section rendered by `settings.component.html`
-    - `apps/web/src/app/settings/settings-remote-control.facade.ts` — LAN
+    - `libs/workspace/settings/feature/src/lib/settings-remote-control.facade.ts` — LAN
       address lookup and QR-code visibility state
 - Features:
     - Toggle `remoteControl`

@@ -1,3 +1,4 @@
+import { signalM3uSearchIndexWork } from './m3u-search-index-signal';
 import { reconcileCompletedFavoriteCatalog } from './favorite-catalog';
 import {
     beginHistoryRecovery,
@@ -5,17 +6,19 @@ import {
 } from './xtream-history-recovery';
 import { eq, sql } from 'drizzle-orm';
 import {
+    isChannelVisibilityState,
+    isHiddenStalkerCategories,
     normalizeXtreamContentTypes,
     parseXtreamHistoryRecovery,
     XTREAM_HISTORY_RECOVERY_PREFIX,
     type XtreamContentType,
 } from '@iptvnator/shared/interfaces';
 import * as schema from '@iptvnator/shared/database/schema';
+import { playlistPayloads } from '@iptvnator/shared/database';
 import type { Channel, M3uFavoriteChannel } from '@iptvnator/shared/interfaces';
 import {
     APP_PLAYLIST_GET_PERFORMANCE_PHASE,
     APP_PLAYLIST_UPSERT_PERFORMANCE_PHASE,
-    XTREAM_DATABASE_PERFORMANCE_PHASE,
     type AppPlaylistGetPerformancePhase,
     type AppPlaylistUpsertPerformancePhase,
     type PerformancePhaseMetadata,
@@ -24,27 +27,27 @@ import type { AppDatabase } from '../database.types';
 import type {
     XtreamCatalogStateCondition,
     XtreamCatalogStateResult,
+    XtreamStartupRefreshCondition,
 } from '@iptvnator/shared/interfaces';
-import { setConditionalCatalogState } from './xtream-catalog-state';
-import { deleteExplicitCategoryVisibility } from './category-visibility';
 import {
-    type CategoryRowCount,
-    countContentRowsByCategory,
-    deleteCategoriesWhere,
-    deleteContentByCategoryGroups,
-    sumCategoryRowCounts,
-} from './catalog-deletion';
+    setConditionalCatalogState,
+    completeXtreamStartupRefresh,
+} from './xtream-catalog-state';
+import { deleteExplicitCategoryVisibility } from './category-visibility';
 import {
     checkpointOperation,
     type OperationControl,
     reportOperationProgress,
 } from './operation-control';
-import type { DatabaseOperationPerformancePhaseCapture } from './performance-phase-capture';
 import {
-    playlistConflictUpdate,
     readPayloadServerTimezone,
     serverTimezoneInvalidation,
 } from './playlist-server-timezone.operations';
+import {
+    selectPlaylistRows,
+    storedPlaylistPayload,
+    upsertPlaylistDocument,
+} from './playlist-payload.operations';
 import {
     buildPlaylistRow,
     getPlaylistItemCount,
@@ -53,6 +56,8 @@ import {
     PLAYLIST_TYPES,
     type AppPlaylistType,
 } from '@iptvnator/shared/database/app-playlist';
+
+export { deletePlaylist } from './playlist-delete.operations';
 
 // Kept for existing importers (specs, playlist-migration.operations.ts).
 export {
@@ -174,13 +179,7 @@ export async function upsertAppPlaylist(
     }
 
     const write = async () => {
-        await db
-            .insert(schema.playlists)
-            .values(row)
-            .onConflictDoUpdate({
-                target: schema.playlists.id,
-                set: playlistConflictUpdate(row, playlist),
-            });
+        db.transaction((tx) => upsertPlaylistDocument(tx, row, playlist));
     };
     if (capturePhase) {
         await capturePhase.captureAsync(
@@ -222,13 +221,7 @@ export async function upsertAppPlaylists(
 
     await db.transaction((tx) => {
         for (const { playlist, row } of rows) {
-            tx.insert(schema.playlists)
-                .values(row)
-                .onConflictDoUpdate({
-                    target: schema.playlists.id,
-                    set: playlistConflictUpdate(row, playlist),
-                })
-                .run();
+            upsertPlaylistDocument(tx, row, playlist);
         }
     });
 
@@ -236,8 +229,31 @@ export async function upsertAppPlaylists(
 }
 
 export async function getAppPlaylists(db: AppDatabase) {
-    const rows = await db.select().from(schema.playlists);
-    return rows.map((row) => parseAppPlaylist(row));
+    const rows = await selectPlaylistRows(db);
+    return rows.map((row) => parseAppPlaylist(row, row.documentMeta));
+}
+
+/**
+ * The Stalker connection fields that live in the payload: without them a
+ * `portal.php` portal that needs a token reads as token-free (URL fallback),
+ * and source health probes it without authentication.
+ */
+function parseStalkerConnectionMeta(
+    value: string | null
+): Record<string, string | boolean> {
+    const stored = parseJsonValue<Record<string, unknown> | null>(value, null);
+    if (!stored) return {};
+    const meta: Record<string, string | boolean> = {};
+    // json_type() reports the stored JSON boolean as 'true' or 'false'.
+    if (stored['isFullStalkerPortal'] === 'true')
+        meta['isFullStalkerPortal'] = true;
+    if (stored['isFullStalkerPortal'] === 'false')
+        meta['isFullStalkerPortal'] = false;
+    for (const [key, field] of Object.entries(stored)) {
+        if (key !== 'isFullStalkerPortal' && typeof field === 'string')
+            meta[key] = field;
+    }
+    return meta;
 }
 
 export async function getAppPlaylistMetas(db: AppDatabase) {
@@ -271,22 +287,49 @@ export async function getAppPlaylistMetas(db: AppDatabase) {
             favorites: schema.playlists.favorites,
             recentlyViewed: schema.playlists.recentlyViewed,
             lastUsage: schema.playlists.lastUsage,
+            hiddenStalkerCategories: sql<
+                string | null
+            >`CASE WHEN ${schema.playlists.type} = 'stalker' THEN CASE WHEN json_valid(${schema.playlists.payload}) THEN CASE WHEN json_type(${schema.playlists.payload}, '$.hiddenStalkerCategories') = 'object' THEN json_extract(${schema.playlists.payload}, '$.hiddenStalkerCategories') END END END`,
+            // M3U documents are large and kept elsewhere: opening one reads it.
+            channelVisibility: sql<
+                string | null
+            >`CASE WHEN ${schema.playlists.type} IN ('xtream', 'stalker') AND json_valid(${schema.playlists.payload}) THEN json_extract(${schema.playlists.payload}, '$.channelVisibility') END`,
+            stalkerConnection: sql<
+                string | null
+            >`CASE WHEN ${schema.playlists.type} = 'stalker' THEN CASE WHEN json_valid(${schema.playlists.payload}) THEN json_object('isFullStalkerPortal', json_type(${schema.playlists.payload}, '$.isFullStalkerPortal'), 'stalkerSerialNumber', json_extract(${schema.playlists.payload}, '$.stalkerSerialNumber'), 'stalkerDeviceId1', json_extract(${schema.playlists.payload}, '$.stalkerDeviceId1'), 'stalkerDeviceId2', json_extract(${schema.playlists.payload}, '$.stalkerDeviceId2'), 'stalkerSignature1', json_extract(${schema.playlists.payload}, '$.stalkerSignature1'), 'stalkerSignature2', json_extract(${schema.playlists.payload}, '$.stalkerSignature2')) END END`,
             xtreamContentTypes: sql<
                 string | null
             >`CASE WHEN ${schema.playlists.type} = 'xtream' THEN CASE WHEN json_valid(${schema.playlists.payload}) THEN CASE WHEN json_type(${schema.playlists.payload}, '$.xtreamContentTypes') = 'array' THEN json_extract(${schema.playlists.payload}, '$.xtreamContentTypes') END END END`,
         })
         .from(schema.playlists);
 
-    return rows.map((row) => ({
-        ...parseAppPlaylist({ ...row, payload: null } as schema.Playlist),
-        ...(row.xtreamContentTypes == null
-            ? {}
-            : {
-                  xtreamContentTypes: normalizeXtreamContentTypes(
-                      JSON.parse(row.xtreamContentTypes)
-                  ),
-              }),
-    }));
+    return rows.map((row) => {
+        const hidden = parseJsonValue<unknown>(
+            row.hiddenStalkerCategories,
+            null
+        );
+        const channelVisibility = parseJsonValue<unknown>(
+            row.channelVisibility,
+            null
+        );
+        return {
+            ...parseAppPlaylist({ ...row, payload: null } as schema.Playlist),
+            ...(isChannelVisibilityState(channelVisibility)
+                ? { channelVisibility }
+                : {}),
+            ...(isHiddenStalkerCategories(hidden)
+                ? { hiddenStalkerCategories: hidden }
+                : {}),
+            ...parseStalkerConnectionMeta(row.stalkerConnection),
+            ...(row.xtreamContentTypes == null
+                ? {}
+                : {
+                      xtreamContentTypes: normalizeXtreamContentTypes(
+                          JSON.parse(row.xtreamContentTypes)
+                      ),
+                  }),
+        };
+    });
 }
 
 export async function getAppPlaylist(
@@ -295,9 +338,7 @@ export async function getAppPlaylist(
     capturePhase?: AppPlaylistGetPhaseCapture
 ) {
     const read = () =>
-        db
-            .select()
-            .from(schema.playlists)
+        selectPlaylistRows(db)
             .where(eq(schema.playlists.id, playlistId))
             .limit(1);
     const rows = capturePhase
@@ -307,7 +348,8 @@ export async function getAppPlaylist(
               (value) => ({ itemCount: value.length })
           )
         : await read();
-    const deserialize = () => (rows[0] ? parseAppPlaylist(rows[0]) : null);
+    const deserialize = () =>
+        rows[0] ? parseAppPlaylist(rows[0], rows[0].documentMeta) : null;
 
     return capturePhase
         ? capturePhase.captureSync(
@@ -328,9 +370,13 @@ export async function getAppPlaylistFavoriteChannels(
         .select({
             id: schema.playlists.id,
             favorites: schema.playlists.favorites,
-            payload: schema.playlists.payload,
+            payload: storedPlaylistPayload,
         })
         .from(schema.playlists)
+        .leftJoin(
+            playlistPayloads,
+            eq(playlistPayloads.playlistId, schema.playlists.id)
+        )
         .where(eq(schema.playlists.id, playlistId))
         .limit(1);
     const row = rows[0];
@@ -364,19 +410,21 @@ export async function getAppPlaylistFavoriteChannels(
     });
 
     const resolved: M3uFavoriteChannel[] = [];
+    const resolvedFavoriteIds = new Set<string>();
     for (const channel of channels) {
         const match = getFavoriteChannelMatch(channel, favoritePositions);
-        if (!match) {
+        if (!match || resolvedFavoriteIds.has(match.favoriteId)) {
             continue;
         }
 
+        resolvedFavoriteIds.add(match.favoriteId);
         resolved.push({
             favoriteId: match.favoriteId,
             favoriteIndex: match.favoriteIndex,
             channel,
         });
 
-        if (resolved.length === favoritePositions.size) {
+        if (resolvedFavoriteIds.size === favoritePositions.size) {
             break;
         }
     }
@@ -428,9 +476,20 @@ export async function updatePlaylist(
         userAgent?: string;
         serverUrl?: string;
         lastUpdated?: string;
+        autoRefresh?: boolean;
         xtreamContentTypes?: XtreamContentType[];
-    }
+        updateDate?: number;
+    },
+    condition?: XtreamStartupRefreshCondition
 ): Promise<{ success: boolean }> {
+    if (condition !== undefined) {
+        if (
+            condition?.playlistId !== playlistId ||
+            typeof updates.updateDate !== 'number'
+        )
+            return { success: false };
+        return completeXtreamStartupRefresh(db, updates.updateDate, condition);
+    }
     const { xtreamContentTypes, ...columns } = updates;
     const payload =
         columns.serverUrl === undefined
@@ -449,198 +508,6 @@ export async function updatePlaylist(
                   : { payload }),
         })
         .where(eq(schema.playlists.id, playlistId));
-
-    return { success: true };
-}
-
-interface PlaylistDeletionCollection {
-    readonly categoryIds: number[];
-    /** Content rows per category, the unit the delete is batched by. */
-    readonly contentRowCounts: CategoryRowCount[];
-    readonly favoriteCount: number;
-    readonly playbackPositionCount: number;
-    readonly recentlyViewedCount: number;
-}
-
-async function countPlaylistRows(
-    db: AppDatabase,
-    table:
-        | typeof schema.favorites
-        | typeof schema.playbackPositions
-        | typeof schema.recentlyViewed,
-    playlistId: string
-): Promise<number> {
-    const rows = await db
-        .select({ count: sql<number>`count(*)` })
-        .from(table)
-        .where(eq(table.playlistId, playlistId));
-    return rows[0]?.count ?? 0;
-}
-
-async function collectPlaylistDeletionRows(
-    db: AppDatabase,
-    playlistId: string
-): Promise<PlaylistDeletionCollection> {
-    const [favoriteCount, recentlyViewedCount, playbackPositionCount] =
-        await Promise.all([
-            countPlaylistRows(db, schema.favorites, playlistId),
-            countPlaylistRows(db, schema.recentlyViewed, playlistId),
-            countPlaylistRows(db, schema.playbackPositions, playlistId),
-        ]);
-
-    const categoryRows = await db
-        .select({ id: schema.categories.id })
-        .from(schema.categories)
-        .where(eq(schema.categories.playlistId, playlistId));
-    const categoryIds = categoryRows.map((category) => category.id);
-    const contentRowCounts =
-        categoryIds.length > 0
-            ? await countContentRowsByCategory(
-                  db,
-                  eq(schema.categories.playlistId, playlistId)
-              )
-            : [];
-
-    return {
-        categoryIds,
-        contentRowCounts,
-        favoriteCount,
-        playbackPositionCount,
-        recentlyViewedCount,
-    };
-}
-
-function countPlaylistDeletionRows(
-    collection: PlaylistDeletionCollection
-): number {
-    return (
-        collection.favoriteCount +
-        collection.recentlyViewedCount +
-        collection.playbackPositionCount +
-        sumCategoryRowCounts(collection.contentRowCounts) +
-        collection.categoryIds.length
-    );
-}
-
-/**
- * Removes the playlist's rows table by table so progress and cancellation
- * keep their stage granularity, then the playlist row itself. User-data
- * tables go in one statement each (they are playlist-indexed and small next
- * to the catalog); content goes in row-budgeted category groups; categories
- * go in one statement. A stage with nothing counted is skipped — the final
- * playlist delete cascades anything that appeared in between.
- */
-async function deleteCollectedPlaylistRows(
-    db: AppDatabase,
-    playlistId: string,
-    collection: PlaylistDeletionCollection,
-    control?: OperationControl
-): Promise<number> {
-    const userDataStages = [
-        {
-            phase: 'deleting-favorites',
-            expected: collection.favoriteCount,
-            table: schema.favorites,
-        },
-        {
-            phase: 'deleting-recently-viewed',
-            expected: collection.recentlyViewedCount,
-            table: schema.recentlyViewed,
-        },
-        {
-            phase: 'deleting-playback-positions',
-            expected: collection.playbackPositionCount,
-            table: schema.playbackPositions,
-        },
-    ] as const;
-
-    for (const stage of userDataStages) {
-        if (stage.expected === 0) {
-            continue;
-        }
-        await checkpointOperation(control);
-        const changes = await db.transaction(
-            (tx) =>
-                tx
-                    .delete(stage.table)
-                    .where(eq(stage.table.playlistId, playlistId))
-                    .run().changes
-        );
-        await reportOperationProgress(control, {
-            phase: stage.phase,
-            current: changes,
-            total: stage.expected,
-            increment: changes,
-        });
-    }
-
-    await deleteContentByCategoryGroups(db, collection.contentRowCounts, {
-        control,
-        phase: 'deleting-content',
-    });
-
-    const totalCategories = collection.categoryIds.length;
-    if (totalCategories > 0) {
-        await checkpointOperation(control);
-        const changes = await deleteCategoriesWhere(
-            db,
-            eq(schema.categories.playlistId, playlistId)
-        );
-        await reportOperationProgress(control, {
-            phase: 'deleting-categories',
-            current: changes,
-            total: totalCategories,
-            increment: changes,
-        });
-    }
-
-    await checkpointOperation(control);
-    await db
-        .delete(schema.playlists)
-        .where(eq(schema.playlists.id, playlistId));
-    await reportOperationProgress(control, {
-        phase: 'deleting-playlist',
-        current: 1,
-        total: 1,
-        increment: 1,
-    });
-
-    deleteHistoryRecovery(db, playlistId);
-    deleteExplicitCategoryVisibility(db, playlistId);
-    return countPlaylistDeletionRows(collection) + 1;
-}
-
-export async function deletePlaylist(
-    db: AppDatabase,
-    playlistId: string,
-    control?: OperationControl,
-    capturePhase?: DatabaseOperationPerformancePhaseCapture
-): Promise<{ success: boolean }> {
-    const collection = capturePhase
-        ? await capturePhase.captureAsync(
-              XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_PLAYLIST_DELETE_COLLECT_IDS,
-              () => collectPlaylistDeletionRows(db, playlistId),
-              (result) => ({
-                  itemCount: countPlaylistDeletionRows(result),
-              })
-          )
-        : await collectPlaylistDeletionRows(db, playlistId);
-
-    if (capturePhase) {
-        await capturePhase.captureAsync(
-            XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_PLAYLIST_DELETE_WRITE_TRANSACTIONS,
-            () =>
-                deleteCollectedPlaylistRows(
-                    db,
-                    playlistId,
-                    collection,
-                    control
-                ),
-            (itemCount) => ({ itemCount })
-        );
-    } else {
-        await deleteCollectedPlaylistRows(db, playlistId, collection, control);
-    }
 
     return { success: true };
 }
@@ -693,6 +560,12 @@ export async function setAppState(
     return { success: true };
 }
 
+/**
+ * Clears every source and its catalog and user data. Downloads are locally
+ * owned records, not playlist children (docs/architecture/download-manager.md):
+ * their rows, files, `.part` paths and archive proofs outlive the sources, as
+ * for a single source delete.
+ */
 export async function deleteAllPlaylists(
     db: AppDatabase,
     control?: OperationControl
@@ -709,10 +582,6 @@ export async function deleteAllPlaylists(
         {
             phase: 'deleting-playback-positions',
             execute: () => db.delete(schema.playbackPositions),
-        },
-        {
-            phase: 'deleting-downloads',
-            execute: () => db.delete(schema.downloads),
         },
         {
             phase: 'deleting-content',
@@ -745,5 +614,6 @@ export async function deleteAllPlaylists(
 
     deleteHistoryRecovery(db);
     deleteExplicitCategoryVisibility(db);
+    signalM3uSearchIndexWork();
     return { success: true };
 }

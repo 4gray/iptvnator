@@ -118,6 +118,40 @@ describe('Xtream benchmark build identity', () => {
         );
     });
 
+    it('accepts a chunk without a source map only when it re-exports', async () => {
+        const root = await buildFixture();
+        const chunk = join(root, 'dist/apps/web/chunk-B.js');
+        const code =
+            'import{t as n}from"./chunk-A.js";import"./main-A.js";export{n as Name};\n';
+        await writeFile(chunk, code);
+
+        const { renderer } = await captureXtreamBuildIdentity(root);
+        assert.equal(renderer.executableJavaScriptCount, 3);
+        assert.equal(renderer.sourceMapCount, 2);
+        assert.equal(
+            renderer.files.find(({ path }) => path.endsWith('chunk-B.js'))
+                ?.sha256,
+            sha256(code)
+        );
+        assert.doesNotThrow(() =>
+            assertXtreamBenchmarkManifest({
+                ...MANIFEST,
+                build: { ...BUILD_IDENTITY, renderer },
+            })
+        );
+
+        for (const own of [
+            code.replace('export', 'run();export'),
+            `${code}//# sourceMappingURL=chunk-B.js.map`,
+        ]) {
+            await writeFile(chunk, own);
+            await assert.rejects(
+                captureXtreamBuildIdentity(root),
+                /invalid Xtream performance build/
+            );
+        }
+    });
+
     it('rejects symlinked and hard-linked build evidence', async () => {
         const symlinkRoot = await buildFixture();
         const mainPath = join(

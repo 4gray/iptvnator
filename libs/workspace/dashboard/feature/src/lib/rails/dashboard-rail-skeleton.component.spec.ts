@@ -78,9 +78,15 @@ describe('DashboardRailSkeletonComponent', () => {
     });
 
     // The skeleton is only as tall as the rail while both take their boxes
-    // from the shared geometry partial; a value inlined in either drifts.
+    // from the shared geometry partials; a value inlined in either drifts.
+    // Channel cards are drawn by the shared `app-live-channel-card`.
     it('sizes every box with the geometry mixins the rail itself uses', () => {
-        const rail = geometryMixins('dashboard-rail.component.scss');
+        const rail = new Set([
+            ...geometryMixins('dashboard-rail.component.scss'),
+            ...geometryMixins(
+                '../../../../../../portal/shared/ui/src/lib/components/live-channel-card/live-channel-card.component.scss'
+            ),
+        ]);
         const skeleton = geometryMixins(
             'dashboard-rail-skeleton.component.scss'
         );

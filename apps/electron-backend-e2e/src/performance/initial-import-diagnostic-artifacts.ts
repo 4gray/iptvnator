@@ -236,11 +236,13 @@ async function validateJsonArtifact(
                 error.message === 'escaped-artifact')
         ) {
             throw new Error(
-                `initial-import-diagnostic-artifact-path-invalid:${artifact.label}`
+                `initial-import-diagnostic-artifact-path-invalid:${artifact.label}`,
+                { cause: error }
             );
         }
         throw new Error(
-            `initial-import-diagnostic-artifact-invalid:${artifact.label}`
+            `initial-import-diagnostic-artifact-invalid:${artifact.label}`,
+            { cause: error }
         );
     }
 

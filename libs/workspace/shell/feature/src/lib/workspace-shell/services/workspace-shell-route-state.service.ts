@@ -14,15 +14,17 @@ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
     buildPortalRailLinks,
     PortalRailLink,
+    WorkspaceFavoriteFoldersPanel,
 } from '@iptvnator/portal/shared/util';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
-import {
-    injectTranslationTick,
-    RuntimeCapabilitiesService,
-} from '@iptvnator/services';
+import { APP_ICONS } from '@iptvnator/ui/components/app-icons';
+import { isLabEnabled, LAB_DEFINITIONS } from '@iptvnator/shared/interfaces';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     parseWorkspaceShellRoute,
     WorkspacePortalContext,
+    WorkspaceShellContextPanel,
     WorkspaceStartupPreferencesService,
 } from '@iptvnator/workspace/shell/util';
 import { getProviderFromPlaylist } from './helpers/workspace-shell-route-utils';
@@ -39,6 +41,8 @@ export class WorkspaceShellRouteStateService {
     private readonly translate = inject(TranslateService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly favoriteFolders = inject(WorkspaceFavoriteFoldersPanel);
+    private readonly settingsStore = inject(SettingsStore);
 
     private readonly languageTick = injectTranslationTick();
 
@@ -87,7 +91,7 @@ export class WorkspaceShellRouteStateService {
         }
 
         links.push({
-            icon: 'favorite',
+            icon: APP_ICONS.favorite,
             tooltip: this.translateText('HOME.PLAYLISTS.GLOBAL_FAVORITES'),
             path: ['/workspace/global-favorites'],
             exact: true,
@@ -100,6 +104,20 @@ export class WorkspaceShellRouteStateService {
             exact: true,
         });
 
+        // Settings → Labs: a lab's link exists only while the lab is on.
+        const labs = this.settingsStore.labs?.();
+        for (const lab of LAB_DEFINITIONS) {
+            if (!lab.route || !isLabEnabled(labs, lab.id)) continue;
+            links.push({
+                icon: lab.icon,
+                tooltip: this.translateText(lab.railLabelKey ?? lab.titleKey),
+                path: [lab.route],
+                ...(lab.id === 'library' && this.currentRoute().isLibraryDetail
+                    ? { active: true }
+                    : {}),
+            });
+        }
+
         return links;
     });
     readonly isDashboardRoute = computed(
@@ -111,11 +129,19 @@ export class WorkspaceShellRouteStateService {
     readonly isSettingsRoute = computed(
         () => this.currentRoute().kind === 'settings'
     );
+    /** The Library page, or a title opened from it. */
+    readonly isLibraryRoute = computed(
+        () =>
+            this.currentRoute().kind === 'library' ||
+            !!this.currentRoute().isLibraryDetail
+    );
     readonly isGlobalDownloadsRoute = computed(
         () => this.currentRoute().kind === 'downloads'
     );
     readonly railContext = computed<WorkspacePortalContext | null>(() => {
         const routeContext = this.currentContext();
+        // The viewer is still in the Library, not in the source's sections.
+        if (this.currentRoute().isLibraryDetail) return null;
         if (routeContext) {
             return routeContext;
         }
@@ -157,10 +183,13 @@ export class WorkspaceShellRouteStateService {
             return context;
         }
     );
-    readonly contextPanel = computed(() => this.currentRoute().contextPanel);
-    readonly showContextPanel = computed(
-        () => this.currentRoute().contextPanel !== 'none'
-    );
+    readonly contextPanel = computed<WorkspaceShellContextPanel>(() => {
+        const route = this.currentRoute();
+        return route.kind === 'global-favorites' && this.favoriteFolders.state()
+            ? 'favorite-folders'
+            : route.contextPanel;
+    });
+    readonly showContextPanel = computed(() => this.contextPanel() !== 'none');
     /**
      * Whether the context sidebar would actually render content for the
      * current route. Mirrors the guard conditions in the sidebar's template:
@@ -180,6 +209,7 @@ export class WorkspaceShellRouteStateService {
                 );
             case 'settings':
             case 'collection':
+            case 'favorite-folders':
                 return true;
             default:
                 return false;
@@ -192,6 +222,13 @@ export class WorkspaceShellRouteStateService {
      */
     readonly contextDrawerLabelKeys = computed(() => {
         switch (this.contextPanel()) {
+            case 'favorite-folders':
+                return (
+                    this.favoriteFolders.state()?.drawerLabels ?? {
+                        aria: 'WORKSPACE.FAVORITE_FOLDERS.OPEN_FOLDERS',
+                        tooltip: 'WORKSPACE.FAVORITE_FOLDERS.CHANNEL_FOLDERS',
+                    }
+                );
             case 'settings':
                 return {
                     aria: 'WORKSPACE.SHELL.CONTEXT_DRAWER_SETTINGS_TOGGLE',

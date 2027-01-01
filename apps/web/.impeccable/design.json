@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T08:48:26.795869Z",
+  "title": "Design System: IPTVnator Player",
+  "extensions": {
+    "colorMeta": {
+      "selection-blue-dark": { "role": "primary", "displayName": "Selection Blue (dark)", "canonical": "#78adff", "tonalRamp": ["#0b2a5c", "#123d82", "#1d55ad", "#2f7bff", "#5a95ff", "#78adff", "#a9caff", "#dbe8ff"] },
+      "selection-blue-light": { "role": "primary", "displayName": "Selection Blue (light)", "canonical": "#2f7bff", "tonalRamp": ["#0b2a5c", "#123d82", "#164fa3", "#1d63e0", "#2f7bff", "#78adff", "#a9caff", "#eef4ff"] },
+      "shell-graphite": { "role": "neutral", "displayName": "Shell Graphite", "canonical": "#0d0f12", "tonalRamp": ["#0d0f12", "#111318", "#161a22", "#1e2330", "#232840", "#252b3a", "#8b93a8", "#d8dce8"] },
+      "shell-fog": { "role": "neutral", "displayName": "Shell Fog", "canonical": "#eef0f3", "tonalRamp": ["#1a1d23", "#4a5060", "#535d6d", "#c9ced6", "#eef0f3", "#f0f2f5", "#f5f6f8", "#ffffff"] },
+      "live-red-light": { "role": "tertiary", "displayName": "On-Air Red", "canonical": "#d12c2c" },
+      "provider-xtream": { "role": "secondary", "displayName": "Xtream Blue", "canonical": "#2f7bff" },
+      "provider-stalker": { "role": "secondary", "displayName": "Stalker Green", "canonical": "#10b981" },
+      "provider-m3u": { "role": "secondary", "displayName": "M3U Amber", "canonical": "#d97706" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Detail hero titles only." },
+      "heading": { "displayName": "Heading", "purpose": "Page, dialog and detail section headings." },
+      "section-title": { "displayName": "Section Title", "purpose": "Panel and section headings." },
+      "title": { "displayName": "Title", "purpose": "Row and card titles." },
+      "body": { "displayName": "Body", "purpose": "Running text in dense panels, menu rows, toasts." },
+      "label": { "displayName": "Label", "purpose": "Control labels, chips, secondary metadata." },
+      "caption": { "displayName": "Caption", "purpose": "Badges, counters, timestamps, eyebrows; 11px floor." },
+      "mono": { "displayName": "Mono", "purpose": "URLs, identifiers and keyboard hints; 400-500 only." }
+    },
+    "shadows": [
+      { "name": "elev-1", "value": "0 1px 4px rgba(0, 0, 0, 0.55)", "purpose": "Thumbs and small marks over media." },
+      { "name": "elev-2", "value": "0 6px 16px rgba(0, 0, 0, 0.12)", "purpose": "A card's hover lift." },
+      { "name": "elev-3", "value": "0 12px 32px rgba(0, 0, 0, 0.45)", "purpose": "Menus and hover popovers." },
+      { "name": "elev-4", "value": "0 18px 40px rgba(0, 0, 0, 0.35)", "purpose": "Select and floating panels." },
+      { "name": "elev-5", "value": "0 20px 60px rgba(0, 0, 0, 0.45)", "purpose": "Sheets and overlays above the page." },
+      { "name": "popover-dark", "value": "0 24px 70px rgba(0, 0, 0, 0.6)", "purpose": "Dialogs, switcher, floating panels, toasts (dark)." },
+      { "name": "popover-light", "value": "0 24px 70px rgba(15, 20, 28, 0.18)", "purpose": "Dialogs, switcher, floating panels, toasts (light)." },
+      { "name": "selection-glow", "value": "0 0 0 1px var(--app-selection-border), 0 6px 18px var(--app-selection-glow)", "purpose": "Selected rows, active channel, current EPG card only." }
+    ],
+    "motion": [
+      { "name": "state-fade", "value": "opacity 150ms ease-out", "purpose": "State view entrance; disabled under reduced motion." },
+      { "name": "lift", "value": "transform 0.2s ease, box-shadow 0.2s ease", "purpose": "Hover lift and selection settle." }
+    ],
+    "breakpoints": [
+      { "name": "phone-sm", "value": "480px" },
+      { "name": "phone", "value": "640px" },
+      { "name": "compact", "value": "720px" },
+      { "name": "tablet", "value": "800px" },
+      { "name": "laptop", "value": "960px" },
+      { "name": "desktop", "value": "1100px" },
+      { "name": "height-short", "value": "400px" },
+      { "name": "height-compact", "value": "600px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Accent Button",
+      "kind": "button",
+      "refersTo": "button-accent",
+      "description": "The single primary action of a dialog, form, panel or empty state.",
+      "html": "<button class=\"ds-btn-accent\">Add source</button>",
+      "css": ".ds-btn-accent { height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: #78adff; color: #071225; font: 600 14px/1 'Inter Variable', Inter, system-ui, sans-serif; cursor: pointer; transition: background 0.15s ease; } .ds-btn-accent:hover { background: color-mix(in srgb, #78adff 90%, #071225); } .ds-btn-accent:focus-visible { outline: 2px solid #8cbaff; outline-offset: 2px; } .ds-btn-accent:disabled { opacity: 0.4; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "The default for ordinary actions: a neutral tint, heading-colour text.",
+      "html": "<button class=\"ds-btn-secondary\">Refresh</button>",
+      "css": ".ds-btn-secondary { height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: rgba(230, 225, 229, 0.10); color: #d8dce8; font: 600 14px/1 'Inter Variable', Inter, system-ui, sans-serif; cursor: pointer; } .ds-btn-secondary:hover { background: rgba(230, 225, 229, 0.16); } .ds-btn-secondary:active { background: rgba(230, 225, 229, 0.20); } .ds-btn-secondary:focus-visible { outline: 2px solid #8cbaff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Ghost Icon Button",
+      "kind": "button",
+      "refersTo": "icon-button-ghost",
+      "description": "A 32px rounded-square icon action; never a circle.",
+      "html": "<button class=\"ds-icon-ghost\" aria-label=\"More actions\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><circle cx=\"5\" cy=\"12\" r=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><circle cx=\"19\" cy=\"12\" r=\"2\"/></svg></button>",
+      "css": ".ds-icon-ghost { width: 32px; height: 32px; display: inline-grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #8b93a8; cursor: pointer; } .ds-icon-ghost:hover { background: rgba(230, 225, 229, 0.08); color: #d8dce8; } .ds-icon-ghost:focus-visible { outline: 2px solid #8cbaff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "chip",
+      "refersTo": "segmented-track",
+      "description": "A 32px track of 26px segments for small exclusive choices.",
+      "html": "<div class=\"ds-seg\" role=\"radiogroup\"><button class=\"ds-seg__item is-on\" role=\"radio\" aria-checked=\"true\">List</button><button class=\"ds-seg__item\" role=\"radio\" aria-checked=\"false\">Grid</button></div>",
+      "css": ".ds-seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 10px; background: #161a22; } .ds-seg__item { height: 26px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: #8b93a8; font: 500 13px/1 'Inter Variable', Inter, system-ui, sans-serif; cursor: pointer; } .ds-seg__item:hover { background: rgba(230, 225, 229, 0.06); } .ds-seg__item.is-on { background: rgba(230, 225, 229, 0.12); color: #d8dce8; } .ds-seg__item:focus-visible { outline: 2px solid #8cbaff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Channel Row",
+      "kind": "card",
+      "refersTo": "channel-row-selected",
+      "description": "The shared channel row in its selected state: the signature selection recipe.",
+      "html": "<button class=\"ds-row is-active\"><span class=\"ds-row__logo\"></span><span class=\"ds-row__text\"><span class=\"ds-row__title\">Channel One HD</span><span class=\"ds-row__prog\">Evening News</span><span class=\"ds-row__time\"><span>19:00</span><span class=\"ds-row__track\"><span class=\"ds-row__fill\"></span></span><span>20:00</span></span></span></button>",
+      "css": ".ds-row { display: flex; gap: 12px; align-items: center; width: 320px; min-height: 68px; padding: 8px 10px 8px 12px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: #d8dce8; text-align: left; font-family: 'Inter Variable', Inter, system-ui, sans-serif; cursor: pointer; transition: transform 0.2s ease, box-shadow 0.2s ease; } .ds-row:hover { background: #252b3a; } .ds-row.is-active { background: linear-gradient(135deg, color-mix(in srgb, #78adff 28%, transparent), color-mix(in srgb, #78adff 18%, transparent)); border-color: color-mix(in srgb, #78adff 62%, transparent); box-shadow: 0 6px 18px color-mix(in srgb, #78adff 44%, transparent); color: #a9caff; transform: translateY(-1px); } .ds-row:focus-visible { outline: 2px solid #8cbaff; outline-offset: 2px; } .ds-row__logo { flex-shrink: 0; width: 44px; height: 44px; border-radius: 10px; background: #1e2330; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); } .ds-row__text { display: grid; gap: 3px; min-width: 0; flex: 1; } .ds-row__title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-row__prog { font-size: 12px; font-weight: 500; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-row__time { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-size: 11px; font-weight: 500; } .ds-row__track { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2); overflow: hidden; } .ds-row__fill { display: block; width: 42%; height: 100%; border-radius: 999px; background: #78adff; }"
+    },
+    {
+      "name": "Menu Panel",
+      "kind": "nav",
+      "refersTo": "menu-panel",
+      "description": "Every mat-menu: hairline, 10px corners, 36px rows, check slot for single choice.",
+      "html": "<div class=\"ds-menu\" role=\"menu\"><div class=\"ds-menu__cap\">Sort</div><button class=\"ds-menu__item is-on\" role=\"menuitemradio\" aria-checked=\"true\">✓ Newest</button><button class=\"ds-menu__item\" role=\"menuitemradio\" aria-checked=\"false\"><span class=\"ds-menu__slot\"></span> Name</button></div>",
+      "css": ".ds-menu { display: grid; width: 240px; padding: 6px; border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 10px; background: #1e2330; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); font-family: 'Inter Variable', Inter, system-ui, sans-serif; } .ds-menu__cap { padding: 6px 10px 4px 16px; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: #a1aabd; } .ds-menu__item { display: flex; gap: 8px; align-items: center; min-height: 36px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #d8dce8; font-size: 13px; text-align: left; cursor: pointer; } .ds-menu__item:hover { background: rgba(230, 225, 229, 0.08); } .ds-menu__item.is-on { background: color-mix(in srgb, #78adff 18%, transparent); color: #78adff; } .ds-menu__slot { display: inline-block; width: 1ch; }"
+    },
+    {
+      "name": "State View",
+      "kind": "custom",
+      "refersTo": "dialog",
+      "description": "Empty, no-results, error and offline: tile icon, heading, one line, accent action first.",
+      "html": "<div class=\"ds-state\"><div class=\"ds-state__tile\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 14H3V5h18v12z\"/></svg></div><h3>No sources yet</h3><p>Add a playlist or portal to start watching.</p><button class=\"ds-state__cta\">Add source</button></div>",
+      "css": ".ds-state { display: grid; justify-items: center; gap: 10px; padding: 32px; text-align: center; font-family: 'Inter Variable', Inter, system-ui, sans-serif; animation: ds-fade 160ms ease-out; } .ds-state__tile { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: rgba(230, 225, 229, 0.08); color: #a1aabd; } .ds-state h3 { margin: 4px 0 0; font-size: 18px; font-weight: 600; color: #d8dce8; } .ds-state p { margin: 0; font-size: 13px; color: #a1aabd; } .ds-state__cta { height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: #78adff; color: #071225; font: 600 14px/1 'Inter Variable', Inter, system-ui, sans-serif; cursor: pointer; } @keyframes ds-fade { from { opacity: 0; } } @media (prefers-reduced-motion: reduce) { .ds-state { animation: none; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Projection Booth",
+    "overview": "IPTVnator is the room around the picture. The room is calm, dark graphite (or flat daylight paper in the light presets), dense with controls the operator knows by hand, and almost colourless. Colour is spent on two things only: the artwork and video the user brought, and the one item they have chosen. A selected channel, the current programme and the active nav entry all glow with the same soft blue; everything else stays quiet until touched.\n\nThis is an Operate surface. People scan hundreds of channels, jump between providers and come back to resume something; the interface earns trust through precision, consistency and speed, not decoration. Density is a feature: rows are compact, type is small and firm, and the hierarchy comes from weight, tint and placement rather than size jumps or ornament. Brand lives in exact details: the selection glow, the 10px corners, the square ghost icon buttons, the restrained progress sheen.\n\nDark and light are two intentionally different rooms, not one palette inverted. Dark presets may be deeper, slightly translucent and cinematic, with stepped graphite layers. Light presets are flat and clean, white cards on fog, selection read as an outline plus soft tint, never as a solid slab. Seven presets ship (Light, Dark, Cream, Mocha, Night Owl, Black OLED, High Contrast) plus an optional user accent; every rule here is expressed through tokens so it holds in all of them.",
+    "keyCharacteristics": [
+      "Graphite or fog surfaces in 3–4 tonal steps; depth through tone, not shadow.",
+      "One accent role (the selection blue, or the preset's/user's accent) for   selection, focus, progress and the single primary action.",
+      "Inter Variable at 11–15px for nearly everything; four weights only.",
+      "10px is the house corner; icon buttons are rounded squares, never circles.",
+      "Video is always black and its overlays own a fixed light-on-dark palette.",
+      "Empty, error and offline states are plain: a tile icon, a heading, one line,   at most two actions."
+    ],
+    "rules": [
+      {
+        "name": "The One Voice Rule",
+        "body": "Selection blue is the only accent in app chrome. Hover, grouping, headers and decoration stay neutral; if a second hue appears it must be a status, a provider identity or the rating star.",
+        "section": "colors"
+      },
+      {
+        "name": "The Token-Only Rule",
+        "body": "Components read `--app-*` tokens (Material-owned roles may read `--mat-sys-*`). No hex literal, no `prefers-color-scheme` query, no per-component preset condition. Theme switches through the body's `.dark-theme` / `.light-theme` class and `data-app-theme`.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fixed Stage Rule",
+        "body": "Video and its overlays never follow the app theme: black viewport, the player's fixed `--pc-*` palette (accent `#4f8eff`), light text on dark scrims, a 2px `--pc-text` focus outline.",
+        "section": "colors"
+      },
+      {
+        "name": "The Four Weights Rule",
+        "body": "Font weights are 400, 500, 600 or 700 and nothing else; JetBrains Mono never above 500. CI enforces both.",
+        "section": "typography"
+      },
+      {
+        "name": "The Short Label Rule",
+        "body": "When a label does not fit a rail or chip, shorten the translation key. Never shrink the type to make it fit.",
+        "section": "typography"
+      },
+      {
+        "name": "The rem Rule",
+        "body": "Sizes come from the `--app-text-*` scale in rem so they follow the user's root font size; type roles come from the `_scales.scss` mixins (`caption`, `label`, `body`, `title`, `section-title`, `heading`, `display`, `mono`).",
+        "section": "typography"
+      },
+      {
+        "name": "The One Scroller Rule",
+        "body": "Every pane has exactly one scroll owner. Headers and toolbars stay put; only the list scrolls. Never let nested panes compete.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat-At-Rest Rule",
+        "body": "A surface gains shadow only when it floats (menu, dialog, panel, toast) or responds to state (hover lift, selection glow).",
+        "section": "elevation"
+      },
+      {
+        "name": "The Paint-the-Corner Rule",
+        "body": "Never put `border-radius`, `mask` or `clip-path` on a scroller or on an ancestor of `backdrop-filter`, filters, running animations or `will-change`; paint the corner instead. Each such clip costs a full-size composited mask layer.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** start from the shared components (`@iptvnator/ui/components`,   `ui/epg`, `ui/state`, `ui/dialog`, `portal/shared/ui`) and kit mixins before   writing markup or CSS. Extend tokens first; duplicate styles last.",
+      "**Do** express every colour, size, radius, shadow and z-index through the   `--app-*` scales; literal values outside the scale files are counted by CI.",
+      "**Do** verify every visible change in a light and a dark preset (and High   Contrast for focus and borders), with hover, focus-visible, selected,   disabled, loading, empty and error states.",
+      "**Do** keep text at 4.5:1 and focus rings and field boundaries at 3:1 in   every preset; use `--app-selection-text-color` on tints and   `--app-selection-on-color` on solid fills.",
+      "**Do** give keyboard users a 2px `--app-focus-ring` at a 2px offset (3px in   High Contrast) and pointer users none.",
+      "**Do** keep layouts flexible: `min-width: 0` text columns with ellipsis,   `flex-shrink: 0` media and actions, container queries for component width.",
+      "**Do** keep motion short and functional (150–200ms opacity or transform   fades) and honour `prefers-reduced-motion`.",
+      "**Do** use the heart for favourites and the star for ratings, from   `APP_ICONS`, and only icon names that exist in the bundled Material Icons   font."
+    ],
+    "donts": [
+      "**Don't** add vertical side borders, left accent strips or any shadow or   pseudo-element imitation of one, on rows, cards, EPG items or nav (a   maintainer prohibition).",
+      "**Don't** introduce a new accent, gradient text, neon glow, glassmorphism or   decorative colour in app chrome; colour belongs to artwork and selection.",
+      "**Don't** paint hover in the selection colour, or invent a second selection   style (badges, rails, solid slabs).",
+      "**Don't** use outlined buttons, circular icon buttons, Material ripples or a   solid red destructive fill.",
+      "**Don't** reuse a dark translucent fill unchanged in a light theme, or write   hairlines as white `rgba()`.",
+      "**Don't** add illustrations, glows or gradients to empty and error states,   or a toast for a non-event.",
+      "**Don't** shrink fonts to fit cramped rails; shorten the label. Never go   below 11px or use weights outside 400/500/600/700.",
+      "**Don't** round a scroller or clip an ancestor of composited effects; don't   let a whole pane scroll when only its list should.",
+      "**Don't** theme video or its overlays with app tokens, or apply   `prefers-color-scheme` queries anywhere.",
+      "**Don't** treat existing hard-coded EPG, layout or selection colours as   precedent; they are migration debt."
+    ]
+  }
+}

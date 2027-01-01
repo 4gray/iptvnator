@@ -3,6 +3,7 @@ import {
     TmdbDiscoverFilters,
     TmdbDiscoverResponse,
     TmdbMovieDetails,
+    TmdbMultiSearchResult,
     TmdbPersonDetails,
     TmdbSearchResponse,
     TmdbSearchResult,
@@ -67,6 +68,22 @@ export class TmdbApiClient {
                 language,
                 ...(year !== null ? { first_air_date_year: String(year) } : {}),
             },
+            apiKey
+        );
+        return response.results ?? [];
+    }
+
+    /** Movies, series and people in one ranked list (first page). */
+    async searchMulti(
+        query: string,
+        language: string,
+        apiKey: string
+    ): Promise<TmdbMultiSearchResult[]> {
+        const response = await this.request<{
+            results?: TmdbMultiSearchResult[];
+        }>(
+            '/search/multi',
+            { query, language, include_adult: 'false' },
             apiKey
         );
         return response.results ?? [];

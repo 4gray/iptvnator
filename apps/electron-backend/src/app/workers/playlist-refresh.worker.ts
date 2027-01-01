@@ -1,4 +1,4 @@
-import { parentPort } from 'worker_threads';
+import { parentPort, workerData } from 'worker_threads';
 import { parse } from 'iptv-playlist-parser';
 import { readFile } from 'node:fs/promises';
 import {
@@ -6,10 +6,14 @@ import {
     getFilenameFromUrl,
 } from '@iptvnator/shared/m3u-utils';
 import { createPlaylistAgentFactory } from '../util/secure-https';
-import type {
-    Playlist,
-    PlaylistRefreshEvent,
-    PlaylistRefreshPayload,
+import {
+    toPlaylistRefreshText,
+    type Playlist,
+    type PlaylistRefreshEvent,
+    type PlaylistRefreshPayload,
+    type PlaylistRefreshTextResult,
+    type RequestProxyMode,
+    type ResolvedProxy,
 } from '@iptvnator/shared/interfaces';
 import type {
     PlaylistRefreshWorkerIncomingMessage,
@@ -21,6 +25,7 @@ import {
     isInvalidTlsCertificateError,
 } from '../util/security-errors';
 import { requestWithValidatedRedirects } from '../util/validated-axios';
+import { setProxyModeProvider } from '../util/validated-proxy';
 import { applyElectronNetworkDefaults } from '../util/network-defaults';
 import { PLAYLIST_FETCH_TIMEOUT_MS } from '../events/playlist-source';
 import {
@@ -38,6 +43,15 @@ type ActiveRefreshState = {
 // Worker threads keep their own Node networking defaults; see the helper.
 applyElectronNetworkDefaults();
 
+// The worker cannot read the proxy store, so the mode is handed over at spawn
+// alongside the resolved proxy. Without it `off` would fall through to the
+// environment proxy here (issue #153, point 6): with no manual proxy and an
+// `off` mode, the request layer forces a direct connection.
+setProxyModeProvider(
+    () =>
+        (workerData as { proxyMode?: RequestProxyMode })?.proxyMode ?? 'system'
+);
+
 const activeRefreshes = new Map<string, ActiveRefreshState>();
 
 if (!parentPort) {
@@ -46,7 +60,9 @@ if (!parentPort) {
     );
 }
 
-function postMessage(message: PlaylistRefreshWorkerMessage<Playlist>): void {
+function postMessage(
+    message: PlaylistRefreshWorkerMessage<Playlist | PlaylistRefreshTextResult>
+): void {
     parentPort?.postMessage(message);
 }
 
@@ -119,6 +135,10 @@ async function fetchPlaylistFromUrl(
                 ...(payload.userAgent?.trim()
                     ? { headers: { 'User-Agent': payload.userAgent.trim() } }
                     : {}),
+                // The main process cannot resolve the proxy for us here; it was
+                // handed to this worker through workerData (issue #153).
+                manualProxy: (workerData as { manualProxy?: ResolvedProxy })
+                    ?.manualProxy,
                 signal: controller.signal,
                 timeout: PLAYLIST_FETCH_TIMEOUT_MS,
             },
@@ -236,7 +256,9 @@ parentPort.on(
                 postMessage({
                     type: 'response',
                     success: true,
-                    result: execution.result,
+                    result: payload.textResult
+                        ? toPlaylistRefreshText(execution.result)
+                        : execution.result,
                     performance: stampWorkerPerformanceResponsePostedEpoch(
                         performanceCapture,
                         execution.performance

@@ -12,13 +12,31 @@
             <mat-icon>chevron_right</mat-icon>
         </button>
     }
+    @if (categoriesFolded()) {
+        <button
+            #showCategoriesButton
+            type="button"
+            mat-icon-button
+            class="overview-restore"
+            data-test-id="live-show-categories"
+            [attr.aria-label]="'LAYOUT.SHOW_CATEGORIES' | translate"
+            [matTooltip]="'LAYOUT.SHOW_CATEGORIES' | translate"
+            (click)="showCategories.emit()"
+        >
+            <mat-icon>chevron_right</mat-icon>
+        </button>
+    }
     <div class="category-meta">
-        <h2 class="category-title">
+        <h1 class="category-title">
             {{ 'CHANNELS.ALL_CHANNELS' | translate }}
-        </h2>
+        </h1>
         @if (!loading() && filteredChannels().length > 0) {
+            @let channelCount = filteredChannels().length;
             <span class="category-subtitle">{{
-                filteredChannels().length
+                (channelCount === 1
+                    ? 'WORKSPACE.CONTEXT.ITEM_COUNT_ONE'
+                    : 'WORKSPACE.CONTEXT.ITEM_COUNT_OTHER'
+                ) | translate: { count: channelCount }
             }}</span>
         }
     </div>
@@ -29,27 +47,23 @@
         hideSingleSelectionIndicator
         (change)="setViewMode($event.value)"
     >
-        <mat-button-toggle
-            value="grid"
-            data-view-mode="grid"
-            [aria-label]="'PORTALS.GRID_VIEW' | translate"
-        >
-            <mat-icon>grid_view</mat-icon
-            ><span>{{ 'PORTALS.GRID_VIEW' | translate }}</span>
-        </mat-button-toggle>
-        <mat-button-toggle
-            value="list"
-            data-view-mode="list"
-            [aria-label]="'PORTALS.LIST_VIEW' | translate"
-        >
-            <mat-icon>view_list</mat-icon
-            ><span>{{ 'PORTALS.LIST_VIEW' | translate }}</span>
-        </mat-button-toggle>
+        @for (mode of viewModes; track mode) {
+            @let modeUi = viewModeUi[mode];
+            <mat-button-toggle
+                [value]="mode"
+                [attr.data-view-mode]="mode"
+                [aria-label]="modeUi.labelKey | translate"
+            >
+                <mat-icon>{{ modeUi.icon }}</mat-icon><span>{{
+                    modeUi.labelKey | translate
+                }}</span>
+            </mat-button-toggle>
+        }
     </mat-button-toggle-group>
 </div>
 @if (loading()) {
     <div class="all-items-progress" role="status">
-        <mat-spinner diameter="14" aria-hidden="true" />
+        <mat-spinner diameter="16" aria-hidden="true" />
         <span>{{ 'PORTALS.LOADING_ALL_CHANNELS' | translate }}</span>
         @if (progress(); as loadProgress) {
             <span class="all-items-progress__count"
@@ -110,14 +124,20 @@
                             ? ('LOADING' | translate)
                             : ''
                     "
-                    [showProgramInfoButton]="false"
+                    [showProgramDetails]="false"
+                    [showDetailsContextMenu]="true"
                     (clicked)="onChannelClicked(channel)"
+                    (contextMenuRequested)="
+                        channelContextMenu.emit({ channel, event: $event })
+                    "
                     (activated)="channelActivated.emit(channel)"
                     (keyboardActivated)="channelActivated.emit(channel)"
                 />
             } @empty {
-                <app-playlist-error-view
-                    [title]="
+                <app-state-view
+                    [variant]="searchTerm() ? 'no-results' : 'empty'"
+                    [icon]="searchTerm() ? null : 'tv_off'"
+                    [heading]="
                         (searchTerm()
                             ? 'PORTALS.SEARCH_VIEW.NO_RESULTS_FOR'
                             : 'PORTALS.ERROR_VIEW.EMPTY_CATEGORY.TITLE'
@@ -128,10 +148,6 @@
                             ? 'PORTALS.EMPTY_LIST_VIEW.NO_SEARCH_RESULTS'
                             : 'PORTALS.ERROR_VIEW.EMPTY_CATEGORY.DESCRIPTION'
                         ) | translate
-                    "
-                    [showActionButtons]="false"
-                    [viewType]="
-                        searchTerm() ? 'NO_SEARCH_RESULTS' : 'EMPTY_CATEGORY'
                     "
                 />
             }

@@ -5,12 +5,17 @@ import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access'
 import {
     RuntimeCapabilitiesService,
     ServerStorageStatusService,
+    SETTINGS_PROFILES_STATE,
+    SettingsStore,
 } from '@iptvnator/services';
+import { getAndroidSettingsControls } from '@iptvnator/services/android-shell-controls';
 import {
     EmbeddedMpvSupport,
+    labCapabilities,
     watchEmbeddedMpvSupport,
 } from '@iptvnator/shared/interfaces';
 import { SETTINGS_SEARCH_ENTRIES } from './settings-search-entries';
+
 import { rankSearchMatch, tokenizeSearchQuery } from './settings-search-rank';
 import {
     meetsSettingsRequirements,
@@ -34,6 +39,8 @@ import {
 export class SettingsSearchService {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly serverStorageStatus = inject(ServerStorageStatusService);
+    private readonly profilesState = inject(SETTINGS_PROFILES_STATE);
+    private readonly settingsStore = inject(SettingsStore);
     private readonly vodSourceDiscovery = inject(VodSourceDiscoveryService);
     private readonly router = inject(Router);
     private readonly translate = inject(TranslateService);
@@ -63,7 +70,10 @@ export class SettingsSearchService {
                 runtime.supportsEpg ||
                 runtime.supportsProviderEpg,
             'remote-control': runtime.supportsRemoteControl,
+            'android-settings': !!getAndroidSettingsControls(),
             'startup-window-mode': runtime.supportsStartupWindowMode,
+            'couch-mode': runtime.supportsCouchMode,
+            'custom-window-controls': runtime.usesCustomWindowControls,
             'portal-connectivity-guard':
                 runtime.supportsPortalConnectivityGuard,
             'managed-external-players': runtime.supportsManagedExternalPlayers,
@@ -73,6 +83,12 @@ export class SettingsSearchService {
             'embedded-mpv-frame-copy':
                 !!this.embeddedMpvSupport()?.frameCopyAvailable,
             'server-storage': this.serverStorageStatus.isActive(),
+            'storage-usage': runtime.supportsStorageUsage,
+            'web-version': runtime.isPwa === true,
+            profiles: this.profilesState() !== 'unsupported',
+            'profiles-on': this.profilesState() === 'on',
+            // Optional call: hosts and tests may provide a partial store.
+            ...labCapabilities(this.settingsStore.labs?.()),
         };
     }
 

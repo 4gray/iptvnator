@@ -65,6 +65,32 @@ describe('requestWithValidatedRedirects', () => {
         axiosMock.mockReset();
     });
 
+    it('applies a conditional tag only at its validated redirect hop', async () => {
+        axiosMock
+            .mockResolvedValueOnce({
+                status: 302,
+                headers: { location: 'https://feed.example/tv' },
+            })
+            .mockResolvedValueOnce({
+                status: 302,
+                headers: { location: '/moved' },
+            })
+            .mockResolvedValueOnce({ status: 200, headers: {} });
+        await requestWithValidatedRedirects(
+            'https://playlist.example/go',
+            {
+                ifNoneMatch: (url) =>
+                    url === 'https://feed.example/tv' ? '"guide"' : undefined,
+            },
+            { resolveHostname: publicResolver }
+        );
+        expect(
+            axiosMock.mock.calls.map(
+                ([config]) => config.headers?.['If-None-Match']
+            )
+        ).toEqual([undefined, '"guide"', undefined]);
+    });
+
     it('closes intermediate response streams before requesting the next hop', async () => {
         const intermediate = new PassThrough();
         const final = new PassThrough();
@@ -83,6 +109,7 @@ describe('requestWithValidatedRedirects', () => {
             { resolveHostname: publicResolver }
         );
         expect(response.data).toBe(final);
+        expect(response.finalUrl).toBe('https://example.com/final');
         expect(final.destroyed).toBe(false);
         final.destroy();
     });
@@ -139,22 +166,19 @@ describe('requestWithValidatedRedirects', () => {
         );
 
         const requestConfig = axiosMock.mock.calls[0][0];
-        const resolvedAddress = await new Promise<{
-            address: string | LookupAddress[];
-            family?: number;
-        }>((resolve, reject) => {
-            lookups[0](
-                'epg.example',
-                { all: false, family: 0 } as LookupOptions,
-                (error, address, family) => {
-                    if (error) {
-                        reject(error);
-                        return;
-                    }
-                    resolve({ address, family });
-                }
-            );
-        });
+        const resolvePinned = (options: LookupOptions) =>
+            new Promise((resolve) => {
+                let lookupReturned = false;
+                lookups[0]('epg.example', options, (error, address, family) =>
+                    resolve({
+                        code: error?.code,
+                        address,
+                        family,
+                        lookupReturned,
+                    })
+                );
+                lookupReturned = true;
+            });
 
         expect(factory.createHttpsAgent).toHaveBeenCalledWith(
             lookups[0],
@@ -162,9 +186,21 @@ describe('requestWithValidatedRedirects', () => {
         );
         expect(requestConfig.httpsAgent).toBeInstanceOf(HttpsAgent);
         expect(requestConfig).not.toHaveProperty('agentFactory');
-        expect(resolvedAddress).toEqual({
+        expect(await resolvePinned({ all: false, family: 0 })).toMatchObject({
+            code: undefined,
             address: '93.184.216.34',
             family: 4,
+            lookupReturned: true,
+        });
+        expect(await resolvePinned({ all: true, family: 4 })).toMatchObject({
+            code: undefined,
+            address: [{ address: '93.184.216.34', family: 4 }],
+            lookupReturned: true,
+        });
+        expect(await resolvePinned({ all: true, family: 6 })).toMatchObject({
+            code: 'ENOTFOUND',
+            address: [],
+            lookupReturned: true,
         });
         expect(requestConfig.proxy).toBe(false);
         expect(requestConfig.url).toBe('https://epg.example/guide.xml');

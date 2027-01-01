@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import type { LegacyPlayerShortcuts } from '../player-controls';
 import { attachHtmlVideoLegacyShortcuts } from './html-video-legacy-shortcuts';
 
@@ -7,15 +8,15 @@ describe('attachHtmlVideoLegacyShortcuts', () => {
     let isLive: boolean;
     let paused: boolean;
     let duration: number;
-    let play: jest.Mock;
-    let pause: jest.Mock;
+    let play: Mock;
+    let pause: Mock;
 
     beforeEach(() => {
         isLive = false;
         paused = true;
         duration = 600;
-        play = jest.fn();
-        pause = jest.fn();
+        play = vi.fn();
+        pause = vi.fn();
         video = document.createElement('video');
         Object.defineProperty(video, 'paused', { get: () => paused });
         Object.defineProperty(video, 'duration', { get: () => duration });
@@ -102,23 +103,27 @@ describe('attachHtmlVideoLegacyShortcuts', () => {
         expect(video.volume).toBe(0.5);
     });
 
-    it('restores the remembered volume when unmuting after mute zeroed out', () => {
-        video.volume = 0.7;
-        dispatchKey('m');
-        expect(video.muted).toBe(true);
+    it.each([true, false])(
+        'restores the remembered volume from zero (muted: %s)',
+        (muted) => {
+            video.volume = 0.7;
+            dispatchKey('m');
+            expect(video.muted).toBe(true);
 
-        dispatchKey('ArrowDown');
-        expect(video.volume).toBe(0);
+            dispatchKey('ArrowDown');
+            expect(video.volume).toBe(0);
+            video.muted = muted;
 
-        dispatchKey('m');
-        expect(video.muted).toBe(false);
-        expect(video.volume).toBe(0.7);
-    });
+            dispatchKey('m');
+            expect(video.muted).toBe(false);
+            expect(video.volume).toBe(0.7);
+        }
+    );
 
     it('fullscreens the video element itself with F', () => {
-        const requestFullscreen = jest.fn(() => Promise.resolve());
+        const requestFullscreen = vi.fn(() => Promise.resolve());
         (
-            video as HTMLVideoElement & { requestFullscreen: jest.Mock }
+            video as HTMLVideoElement & { requestFullscreen: Mock }
         ).requestFullscreen = requestFullscreen;
 
         dispatchKey('f');

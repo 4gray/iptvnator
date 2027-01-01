@@ -26,9 +26,15 @@ export default defineConfig({
     ...base,
     testMatch: [
         '**/source-sync.e2e.ts',
+        '**/source-sync-settings.e2e.ts',
+        '**/tmdb-key-transfer.e2e.ts',
         '**/activity-sync.e2e.ts',
         '**/favorites-sync.e2e.ts',
+        '**/history-sync.e2e.ts',
+        '**/profiles-ipc.e2e.ts',
+        '**/history-provider-sync.e2e.ts',
         '**/favorites-offline-first-edit.e2e.ts',
+        '**/favorites-uncached-offline.e2e.ts',
     ],
     timeout: 180000,
     webServer: [

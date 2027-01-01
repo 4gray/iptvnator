@@ -5,18 +5,19 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
-import {
-    StalkerPortalError,
-    StalkerStore,
-} from '@iptvnator/portal/stalker/data-access';
+import { StalkerPortalError } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { WORKSPACE_CATEGORY_SORT_STORAGE_KEY } from '@iptvnator/portal/shared/util';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
-import {
-    XtreamContentLoadState,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { XtreamContentLoadState } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
-import { ParentalLockService } from '@iptvnator/services';
+import {
+    ParentalLockService,
+    RuntimeCapabilitiesService,
+    SourceActivityService,
+} from '@iptvnator/services';
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { WorkspaceContextPanelComponent } from './workspace-context-panel.component';
 import { WorkspaceShellSearchSyncService } from '../workspace-shell/services/workspace-shell-search-sync.service';
 
@@ -82,8 +83,10 @@ describe('WorkspaceContextPanelComponent', () => {
     const xtreamImportPhase = signal<string | null>('loading-live');
     const xtreamIsImporting = signal(true);
     const xtreamIsLoadingCategories = signal(false);
+    const xtreamIsContentBlocked = signal(false);
 
     const xtreamStore = {
+        currentPlaylist: signal<{ id: string } | null>(null),
         getCategoriesBySelectedType: xtreamCategories,
         getCategoryItemCounts: xtreamCategoryItemCounts,
         selectedCategoryId: xtreamSelectedCategoryId,
@@ -97,11 +100,18 @@ describe('WorkspaceContextPanelComponent', () => {
         isImporting: xtreamIsImporting,
         currentImportPhase: xtreamImportPhase,
         isLoadingCategories: xtreamIsLoadingCategories,
+        isContentBlocked: xtreamIsContentBlocked,
         setSelectedItem: jest.fn(),
         setSelectedCategory: jest.fn(),
         reloadCategories: jest.fn(),
+        reloadCachedContent: jest.fn(),
     };
     const stalkerStore = {
+        currentPlaylist: signal({
+            _id: 'stalker-1',
+            hiddenStalkerCategories: { itv: ['1'] },
+        }),
+        selectedContentType: signal('itv'),
         getAllCategoriesForSelectedType: jest.fn(() => [
             { category_id: '*', category_name: 'All' },
             { category_id: '1', category_name: 'News' },
@@ -118,8 +128,10 @@ describe('WorkspaceContextPanelComponent', () => {
         isCategoryResourceFailed: signal(false),
         itvFullListActive: signal(false),
         itvFullListLoading: signal(false),
+        manageItvCategoryCounts: signal(new Map<string, number>()),
         itvCategoryItemCounts: signal<Map<number, number>>(new Map()),
         setSelectedCategory: jest.fn(),
+        reloadCategories: jest.fn(),
         setPage: jest.fn(),
         clearSelectedItem: jest.fn(),
     };
@@ -146,6 +158,8 @@ describe('WorkspaceContextPanelComponent', () => {
         ]);
         xtreamCategoryItemCounts.set(new Map());
         xtreamSelectedCategoryId.set(null);
+        xtreamIsContentBlocked.set(false);
+        xtreamStore.currentPlaylist.set({ id: 'playlist-1' });
         xtreamSelectedTypeContentState.set('loading');
         xtreamImportPhase.set('loading-live');
         xtreamIsImporting.set(true);
@@ -153,6 +167,8 @@ describe('WorkspaceContextPanelComponent', () => {
         xtreamStore.setSelectedItem.mockClear();
         xtreamStore.setSelectedCategory.mockClear();
         xtreamStore.reloadCategories.mockClear();
+        xtreamStore.reloadCachedContent.mockClear();
+        stalkerStore.selectedContentType.set('itv');
         stalkerStore.getCategoryResource.set([]);
         stalkerStore.selectedCategoryId.set(null);
         stalkerStore.setSelectedCategory.mockClear();
@@ -222,7 +238,7 @@ describe('WorkspaceContextPanelComponent', () => {
         fixture.detectChanges();
 
         const countPlaceholders = fixture.nativeElement.querySelectorAll(
-            '.item-count--loading'
+            '.category-item .item-count--loading'
         );
         const categoryButtons = Array.from(
             fixture.nativeElement.querySelectorAll('.category-item')
@@ -260,9 +276,7 @@ describe('WorkspaceContextPanelComponent', () => {
 
         const actions = () =>
             Array.from(
-                fixture.nativeElement.querySelectorAll(
-                    '.context-header__action'
-                )
+                fixture.nativeElement.querySelectorAll('.rail-header__action')
             ) as HTMLButtonElement[];
         expect(actions()).toHaveLength(3);
         expect(actions().every((button) => button.disabled)).toBe(true);
@@ -284,7 +298,7 @@ describe('WorkspaceContextPanelComponent', () => {
         fixture.detectChanges();
 
         const countPlaceholders = fixture.nativeElement.querySelectorAll(
-            '.item-count--loading'
+            '.category-item .item-count--loading'
         );
         const categoryButtons = Array.from(
             fixture.nativeElement.querySelectorAll('.category-item')
@@ -312,7 +326,7 @@ describe('WorkspaceContextPanelComponent', () => {
 
         const countTexts = Array.from(
             (fixture.nativeElement as HTMLElement).querySelectorAll(
-                '.item-count'
+                '.category-item .item-count'
             )
         ).map((element: Element) => element.textContent?.trim());
         const categoryButtons = Array.from(
@@ -337,6 +351,25 @@ describe('WorkspaceContextPanelComponent', () => {
             'vod',
             2,
         ]);
+
+        // The first row stands for "no category": current until one is
+        // picked, it carries the total and clears the selection.
+        const allRow = () =>
+            fixture.nativeElement.querySelector(
+                '.category-all-row'
+            ) as HTMLButtonElement;
+        expect(allRow().getAttribute('aria-current')).toBe('true');
+        expect(allRow().textContent).toContain('All Categories');
+        expect(allRow().querySelector('.item-count')?.textContent).toContain(
+            '3'
+        );
+        xtreamSelectedCategoryId.set(2);
+        fixture.detectChanges();
+        expect(allRow().getAttribute('aria-current')).toBeNull();
+
+        allRow().click();
+
+        expect(xtreamStore.setSelectedCategory).toHaveBeenLastCalledWith(null);
     });
 
     it('keeps xtream categories in server order by default and sorts them from the menu modes', () => {
@@ -430,53 +463,23 @@ describe('WorkspaceContextPanelComponent', () => {
         }
     );
 
-    it('uses translated category sort labels and distinct mode icons', () => {
+    it('shows the category sort mode as the sort action icon', () => {
         fixture.componentRef.setInput('section', 'vod');
         xtreamSelectedTypeContentState.set('ready');
         fixture.detectChanges();
 
-        const sortButton = Array.from(
-            fixture.nativeElement.querySelectorAll('.context-header__action')
-        ).at(1) as HTMLButtonElement | undefined;
+        const sortButton = () =>
+            fixture.nativeElement.querySelector(
+                '[data-test-id="category-rail-sort"]'
+            ) as HTMLButtonElement;
 
-        expect(sortButton?.getAttribute('aria-label')).toBe('Sort categories');
-        expect(fixture.componentInstance.categorySortLabelKey()).toBe(
-            'WORKSPACE.SORT_SERVER'
-        );
-        expect(fixture.componentInstance.categorySortIcon()).toBe('dns');
-        expect(
-            fixture.componentInstance.categorySortOptions.map((option) => ({
-                mode: option.mode,
-                translationKey: option.translationKey,
-                icon: option.icon,
-            }))
-        ).toEqual([
-            {
-                mode: 'server',
-                translationKey: 'WORKSPACE.SORT_SERVER',
-                icon: 'dns',
-            },
-            {
-                mode: 'name-asc',
-                translationKey: 'WORKSPACE.SORT_NAME_ASC',
-                icon: 'sort_by_alpha',
-            },
-            {
-                mode: 'name-desc',
-                translationKey: 'WORKSPACE.SORT_NAME_DESC',
-                icon: 'arrow_downward',
-            },
-        ]);
+        expect(sortButton().getAttribute('aria-label')).toBe('Sort categories');
+        expect(sortButton().textContent?.trim()).toBe('dns');
 
         fixture.componentInstance.setCategorySortMode('name-desc');
         fixture.detectChanges();
 
-        expect(fixture.componentInstance.categorySortLabelKey()).toBe(
-            'WORKSPACE.SORT_NAME_DESC'
-        );
-        expect(fixture.componentInstance.categorySortIcon()).toBe(
-            'arrow_downward'
-        );
+        expect(sortButton().textContent?.trim()).toBe('arrow_downward');
     });
 
     it('applies the category sort menu modes to stalker categories', () => {
@@ -651,6 +654,17 @@ describe('WorkspaceContextPanelComponent', () => {
             );
         });
 
+        it('withholds the chevron on a blocked Xtream portal, whose error view has no way back', () => {
+            fixture.componentRef.setInput('section', 'live');
+            xtreamIsContentBlocked.set(true);
+            fixture.detectChanges();
+            expect(hideButton()).toBeNull();
+
+            xtreamIsContentBlocked.set(false);
+            fixture.detectChanges();
+            expect(hideButton()).not.toBeNull();
+        });
+
         it('offers it for Stalker itv and radio too', () => {
             fixture.componentRef.setInput('context', {
                 provider: 'stalker',
@@ -678,11 +692,12 @@ describe('WorkspaceContextPanelComponent', () => {
             fixture.detectChanges();
             expect(fixture.componentInstance.focusTarget()).toBe(hideButton());
 
-            // Live root: no chevron, the search action stands in.
-            xtreamSelectedCategoryId.set(null);
+            // The chevron is withheld in the popover presentation, so the
+            // search action stands in.
+            fixture.componentRef.setInput('presentation', 'popover');
             fixture.detectChanges();
             expect(fixture.componentInstance.focusTarget()).toBe(
-                fixture.nativeElement.querySelector('.context-header__action')
+                fixture.nativeElement.querySelector('.rail-header__action')
             );
 
             // Nothing loaded yet: no control at all, the caller falls back.
@@ -691,12 +706,31 @@ describe('WorkspaceContextPanelComponent', () => {
             expect(fixture.componentInstance.focusTarget()).toBeNull();
         });
 
-        it('withholds the chevron while no category is selected (live root has no channels rail)', () => {
+        it('offers the chevron on the live root too, so "All Items" can fold the rail', () => {
             fixture.componentRef.setInput('section', 'live');
             xtreamSelectedCategoryId.set(null);
             fixture.detectChanges();
 
-            expect(hideButton()).toBeNull();
+            expect(hideButton()).not.toBeNull();
+
+            hideButton()?.click();
+            expect(liveSidebarService.stateOf('portal')()).toBe(
+                'categories-hidden'
+            );
+        });
+
+        it('offers the chevron on the Stalker live root, with or without the all-items entry selected', () => {
+            fixture.componentRef.setInput('context', {
+                provider: 'stalker',
+                playlistId: 'stalker-1',
+            });
+            fixture.componentRef.setInput('section', 'itv');
+
+            for (const selected of [null, '*']) {
+                stalkerStore.selectedCategoryId.set(selected);
+                fixture.detectChanges();
+                expect(hideButton()).not.toBeNull();
+            }
         });
 
         it('keeps VOD and series rails without the chevron', () => {
@@ -917,7 +951,7 @@ describe('WorkspaceContextPanelComponent', () => {
         fixture.detectChanges();
 
         const title = fixture.nativeElement.querySelector(
-            '.context-header h2'
+            '.rail-header__title'
         ) as HTMLElement;
         const categoryButton = fixture.nativeElement.querySelector(
             '.category-item'
@@ -1018,6 +1052,26 @@ describe('WorkspaceContextPanelComponent', () => {
             );
         });
 
+        it('offers Retry, which asks the portal for the categories again', () => {
+            stalkerStore.reloadCategories.mockClear();
+            stalkerStore.isCategoryResourceFailed.set(
+                new Error('Invalid categories response') as never
+            );
+            fixture.componentRef.setInput('context', {
+                provider: 'stalker',
+                playlistId: 'stalker-1',
+            });
+            fixture.componentRef.setInput('section', 'itv');
+            fixture.detectChanges();
+
+            const retry = fixture.nativeElement.querySelector(
+                'app-state-view[data-state-variant="error"] [data-state-action="retry"]'
+            ) as HTMLButtonElement | null;
+            expect(retry).not.toBeNull();
+            retry?.click();
+            expect(stalkerStore.reloadCategories).toHaveBeenCalledTimes(1);
+        });
+
         it('still relays any other refusal verbatim', () => {
             stalkerStore.isCategoryResourceFailed.set(
                 new StalkerPortalError('blocked', 'Account disabled') as never
@@ -1048,6 +1102,16 @@ describe('WorkspaceContextPanelComponent', () => {
                 '[data-test-id="context-locked-categories"]'
             )
         ).not.toBeNull();
+    });
+
+    it('keeps stale ready counts from opening another Xtream source', () => {
+        fixture.componentRef.setInput('section', 'vod');
+        xtreamSelectedTypeContentState.set('ready');
+        const canManage = fixture.componentInstance.canManageXtreamCategories;
+        xtreamStore.currentPlaylist.set(null);
+        expect(canManage()).toBe(false);
+        xtreamStore.currentPlaylist.set({ id: 'other' });
+        expect(canManage()).toBe(false);
     });
 
     it('opens no Xtream category dialog when the route changed while the PIN was asked', async () => {
@@ -1082,45 +1146,86 @@ describe('WorkspaceContextPanelComponent', () => {
         expect(dialog.open).not.toHaveBeenCalled();
     });
 
-    it('opens the Xtream category dialog capped at the viewport width', async () => {
-        fixture.componentRef.setInput('context', {
-            provider: 'xtreams',
-            playlistId: 'xtream-1',
-        });
-        fixture.componentRef.setInput('section', 'vod');
-        fixture.detectChanges();
-        const component = fixture.componentInstance;
-        Object.defineProperty(component, 'canManageXtreamCategories', {
-            configurable: true,
-            value: () => true,
-        });
-        jest.spyOn(
-            TestBed.inject(ParentalLockService),
-            'requestUnlock'
-        ).mockResolvedValue(true);
-        component.loadXtreamCategoryDialog = jest.fn(
-            async () => class DialogStub {}
-        );
-        dialog.open.mockReturnValueOnce({ afterClosed: () => of(false) });
+    it.each([
+        { desktop: false, linked: false, switched: false },
+        { desktop: true, linked: false, switched: false },
+        { desktop: true, linked: true, switched: false },
+        { desktop: true, linked: true, switched: true },
+    ])(
+        'refreshes the original catalog after saving categories ($desktop, $linked, $switched)',
+        async ({ desktop, linked, switched }) => {
+            fixture.componentRef.setInput('section', 'live');
+            xtreamSelectedTypeContentState.set('ready');
+            fixture.detectChanges();
+            const component = fixture.componentInstance;
+            jest.spyOn(
+                TestBed.inject(RuntimeCapabilitiesService),
+                'supportsXtreamSqliteDataSource',
+                'get'
+            ).mockReturnValue(desktop);
+            jest.spyOn(
+                TestBed.inject(ParentalLockService),
+                'requestUnlock'
+            ).mockResolvedValue(true);
+            component.loadXtreamCategoryDialog = async () =>
+                class DialogStub {};
+            const saved = linked ? { remoteSelectionSaved: true } : true;
+            dialog.open.mockReturnValueOnce({ afterClosed: () => of(saved) });
+            const activity = TestBed.inject(SourceActivityService);
+            const whenIdle = jest.spyOn(activity, 'runWhenIdle');
+            const release = activity.begin(['playlist-1']);
+            try {
+                await component.openManageCategories();
+                const isCurrent = dialog.open.mock.calls[0][1].data.isCurrent;
+                expect(isCurrent()).toBe(true);
+                expect(xtreamStore.reloadCategories).toHaveBeenCalledTimes(
+                    desktop ? 0 : 1
+                );
+                if (switched) {
+                    fixture.componentRef.setInput('context', {
+                        provider: 'xtreams',
+                        playlistId: 'xtream-2',
+                    });
+                    expect(isCurrent()).toBe(false);
+                } else if (!desktop) {
+                    setActivePersonalScope(
+                        'profile:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+                    );
+                    setActivePersonalScope('shared');
+                    expect(isCurrent()).toBe(false);
+                }
+            } finally {
+                release();
+            }
+            if (desktop) await whenIdle.mock.results[0].value;
 
-        await component.openManageCategories();
+            expect(xtreamStore.reloadCategories).toHaveBeenCalledTimes(
+                switched ? 0 : 1
+            );
+            expect(xtreamStore.reloadCachedContent).toHaveBeenCalledTimes(
+                switched || (desktop && !linked) ? 0 : 1
+            );
 
-        // A 500px panel on a 375px phone would scroll sideways.
-        expect(dialog.open).toHaveBeenCalledWith(
-            expect.any(Function),
-            expect.objectContaining({
-                width: '560px',
-                maxWidth: 'calc(100vw - 32px)',
-            })
-        );
-    });
+            expect(dialog.open).toHaveBeenCalledWith(
+                expect.any(Function),
+                expect.objectContaining({
+                    width: '560px',
+                    maxWidth: 'calc(100vw - 32px)',
+                })
+            );
+        }
+    );
 
-    describe('Stalker lock dialog', () => {
+    describe('Stalker category editor', () => {
         function enableLock(): void {
             const parentalLock = TestBed.inject(ParentalLockService);
             Object.defineProperty(parentalLock, 'enabled', {
                 configurable: true,
                 value: signal(true),
+            });
+            Object.defineProperty(parentalLock, 'active', {
+                configurable: true,
+                value: signal(false),
             });
             jest.spyOn(parentalLock, 'requestUnlock').mockResolvedValue(true);
             jest.spyOn(parentalLock, 'ensureLocksReadable').mockResolvedValue(
@@ -1128,7 +1233,7 @@ describe('WorkspaceContextPanelComponent', () => {
             );
         }
 
-        it('opens with the categories snapshotted before the lazy import', async () => {
+        it('opens with all real categories after the PIN gate', async () => {
             enableLock();
             fixture.componentRef.setInput('context', {
                 provider: 'stalker',
@@ -1137,7 +1242,7 @@ describe('WorkspaceContextPanelComponent', () => {
             fixture.componentRef.setInput('section', 'itv');
             fixture.detectChanges();
             const component = fixture.componentInstance;
-            component.loadStalkerLockDialog = jest.fn(
+            component.loadStalkerCategoryDialog = jest.fn(
                 async () => class DialogStub {}
             );
 
@@ -1149,6 +1254,8 @@ describe('WorkspaceContextPanelComponent', () => {
                     data: {
                         playlistId: 'stalker-1',
                         contentType: 'itv',
+                        hiddenIds: ['1'],
+                        itemCounts: undefined,
                         categories: [
                             { category_id: '1', category_name: 'News' },
                         ],
@@ -1157,6 +1264,44 @@ describe('WorkspaceContextPanelComponent', () => {
                 })
             );
         });
+
+        it.each(['itv', 'radio', 'vod', 'series'])(
+            'opens %s with locks off and an empty visible rail',
+            async (section) => {
+                const lock = TestBed.inject(ParentalLockService);
+                jest.spyOn(lock, 'requestUnlock').mockResolvedValue(true);
+                const readLocks = jest.spyOn(lock, 'ensureLocksReadable');
+                fixture.componentRef.setInput('context', {
+                    provider: 'stalker',
+                    playlistId: 'stalker-1',
+                });
+                fixture.componentRef.setInput('section', section);
+                stalkerStore.selectedContentType.set(section);
+                fixture.detectChanges();
+                const component = fixture.componentInstance;
+                component.loadStalkerCategoryDialog = jest.fn(
+                    async () => class DialogStub {}
+                );
+                expect(
+                    fixture.nativeElement.querySelector(
+                        '[data-test-id="context-manage-categories"]'
+                    ).disabled
+                ).toBe(false);
+                await component.openManageStalkerCategories();
+                expect(readLocks).not.toHaveBeenCalled();
+                expect(dialog.open).toHaveBeenCalledWith(
+                    expect.any(Function),
+                    expect.objectContaining({
+                        data: expect.objectContaining({
+                            contentType: section,
+                            categories: [
+                                { category_id: '1', category_name: 'News' },
+                            ],
+                        }),
+                    })
+                );
+            }
+        );
 
         it('opens nothing when the route changed while the PIN was asked', async () => {
             enableLock();
@@ -1177,13 +1322,13 @@ describe('WorkspaceContextPanelComponent', () => {
                 }
             );
             const component = fixture.componentInstance;
-            component.loadStalkerLockDialog = jest.fn(
+            component.loadStalkerCategoryDialog = jest.fn(
                 async () => class DialogStub {}
             );
 
             await component.openManageStalkerCategories();
 
-            expect(component.loadStalkerLockDialog).not.toHaveBeenCalled();
+            expect(component.loadStalkerCategoryDialog).not.toHaveBeenCalled();
             expect(dialog.open).not.toHaveBeenCalled();
         });
 
@@ -1200,7 +1345,7 @@ describe('WorkspaceContextPanelComponent', () => {
             fixture.componentRef.setInput('section', 'itv');
             fixture.detectChanges();
             const component = fixture.componentInstance;
-            component.loadStalkerLockDialog = jest.fn(
+            component.loadStalkerCategoryDialog = jest.fn(
                 async () => class DialogStub {}
             );
 
@@ -1218,7 +1363,7 @@ describe('WorkspaceContextPanelComponent', () => {
             fixture.componentRef.setInput('section', 'itv');
             fixture.detectChanges();
             const component = fixture.componentInstance;
-            component.loadStalkerLockDialog = jest.fn(async () => {
+            component.loadStalkerCategoryDialog = jest.fn(async () => {
                 fixture.componentRef.setInput('context', {
                     provider: 'stalker',
                     playlistId: 'stalker-2',

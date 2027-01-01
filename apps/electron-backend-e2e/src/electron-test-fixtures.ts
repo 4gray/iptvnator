@@ -38,6 +38,8 @@ import {
     xtreamPlaylistIdFromUrl,
 } from './xtream-import-wait';
 import { findMainWindow } from './electron-main-window';
+import { widenToDefaultDesktopWidth } from './electron-window-size';
+import { openAddSourceForm } from './add-source-form';
 
 export const workspaceRoot = resolve(__dirname, '../../..');
 export const electronMainPath = join(
@@ -220,6 +222,37 @@ export function buildElectronLaunchArgs(
     return args;
 }
 
+export function buildElectronE2ELaunchArgs(
+    extraArgs: readonly string[] = [],
+    appArgs: readonly string[] = [],
+    entryPoint = electronMainPath
+): string[] {
+    if (
+        process.platform === 'darwin' &&
+        !process.env['CI'] &&
+        process.env['IPTVNATOR_E2E_HIDE_WINDOW'] === '1'
+    ) {
+        const { project, tags } = test.info();
+        if (
+            project.use.headless !== false &&
+            !tags.includes('@window') &&
+            !tags.includes('@embedded-mpv')
+        ) {
+            return buildElectronLaunchArgs(
+                [
+                    '-r',
+                    join(__dirname, 'keep-electron-window-hidden.cjs'),
+                    ...extraArgs,
+                ],
+                appArgs,
+                entryPoint
+            );
+        }
+    }
+
+    return buildElectronLaunchArgs(extraArgs, appArgs, entryPoint);
+}
+
 export async function launchElectronApp(
     dataDir: string,
     options: LaunchElectronAppOptions = {}
@@ -231,7 +264,7 @@ export async function launchElectronApp(
     }
     assertPackagedRendererBuildIsElectronSafe();
 
-    const args = buildElectronLaunchArgs(
+    const args = buildElectronE2ELaunchArgs(
         options.args,
         options.appArgs,
         options.entryPoint
@@ -253,6 +286,7 @@ export async function launchElectronApp(
             attachElectronProcessDiagnostics(electronProcess);
             const mainWindow = await findMainWindow(application);
             await waitForAppReady(mainWindow);
+            await widenToDefaultDesktopWidth(application, mainWindow, dataDir);
             await startPortalDebugCapture(mainWindow);
             await startDbOperationCapture(mainWindow);
             await startRendererFrameCapture(mainWindow);
@@ -422,7 +456,7 @@ export function resolvePackagedElectronLaunchArgs(
 }
 
 /**
- * Launch a real packaged Linux executable. Unlike the regular source E2E
+ * Launch a real packaged Linux or macOS executable. Unlike the regular source E2E
  * launcher, this deliberately keeps Chromium's GPU path enabled and ignores
  * its GPU blocklist: the frame-copy smoke sets LIBGL_ALWAYS_SOFTWARE=1, and
  * CI's llvmpipe WebGL2 context must prove that the shared-memory frame reaches
@@ -433,9 +467,9 @@ export async function launchPackagedElectronApp(
     dataDir: string,
     options: LaunchElectronAppOptions = {}
 ): Promise<LaunchedElectronApp> {
-    if (process.platform !== 'linux') {
+    if (process.platform !== 'linux' && process.platform !== 'darwin') {
         throw new Error(
-            'The packaged embedded-MPV launcher is available on Linux only.'
+            'The packaged embedded-MPV launcher is available on Linux and macOS only.'
         );
     }
 
@@ -447,9 +481,10 @@ export async function launchPackagedElectronApp(
         }
     } catch (error) {
         throw new Error(
-            `Packaged Linux executable is not a regular executable file at ${resolvedExecutablePath}: ${
+            `Packaged executable is not a regular executable file at ${resolvedExecutablePath}: ${
                 error instanceof Error ? error.message : String(error)
-            }`
+            }`,
+            { cause: error }
         );
     }
 
@@ -646,7 +681,8 @@ export async function waitForAppReady(page: Page): Promise<void> {
         throw new Error(
             `Electron app did not render visible app-root within 30000ms. ${reason}. Diagnostics: ${JSON.stringify(
                 diagnostics
-            )}`
+            )}`,
+            { cause: error }
         );
     }
 
@@ -676,7 +712,7 @@ export async function waitForAppReady(page: Page): Promise<void> {
 }
 
 export async function openAddPlaylistDialog(page: Page): Promise<void> {
-    await page.getByRole('button', { name: 'Add playlist' }).click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     await expect(page.locator('mat-dialog-container').last()).toBeVisible();
 }
 
@@ -705,12 +741,7 @@ export async function importM3uPlaylistFromNativeDialog(
 ): Promise<void> {
     await openAddPlaylistDialog(app.mainWindow);
     const dialog = await getActiveDialog(app.mainWindow);
-    await clickDialogCategoryOption(dialog, /^m3u$/i);
-    await clickDialogSubtypeOption(
-        dialog,
-        /m3u\s*file|add\s+via\s+file\s+upload/i,
-        'mat-button-toggle[value="file"]'
-    );
+    await openAddSourceForm(dialog, 'file');
     const fileInput = dialog.locator('input[type="file"][name="playlist"]');
 
     await fileInput.evaluate((element, selectedFilePath) => {
@@ -719,9 +750,9 @@ export async function importM3uPlaylistFromNativeDialog(
     }, filePath);
     await fileInput.setInputFiles(filePath);
     await expect(
-        dialog.getByRole('button', { name: /add playlist/i })
+        dialog.getByRole('button', { name: /add source/i })
     ).toBeEnabled({ timeout: 10000 });
-    await dialog.getByRole('button', { name: /add playlist/i }).click();
+    await dialog.getByRole('button', { name: /add source/i }).click();
     await dialog.waitFor({ state: 'detached' });
 }
 
@@ -798,11 +829,7 @@ export async function addXtreamPortal(
 
     await openAddPlaylistDialog(page);
     const dialog = await getActiveDialog(page);
-    await clickDialogCategoryOption(
-        dialog,
-        /xtream(\s+credentials)?/i,
-        'mat-button-toggle[value="xtream"]'
-    );
+    await openAddSourceForm(dialog, 'xtream');
 
     await setInputValue(dialog.locator('#title'), name);
     await setInputValue(dialog.locator('#serverUrl'), serverUrl);
@@ -817,7 +844,7 @@ export async function addXtreamPortal(
         }
     }
     const addButton = dialog
-        .getByRole('button', { name: /^(add|add playlist)$/i })
+        .getByRole('button', { name: /^(add|add source)$/i })
         .last();
 
     await expect(addButton).toBeEnabled({ timeout: 10000 });
@@ -853,96 +880,6 @@ async function setInputValue(input: Locator, value: string): Promise<void> {
     await expect(input).toHaveValue(value);
 }
 
-/**
- * Pick a source method on the Add Playlist dialog. Since v0.22 the dialog
- * exposes a single flat 5-card radiogroup ("M3U URL", "M3U file", "Xtream
- * credentials", "Stalker portal", "Raw m3u text") instead of the legacy
- * 2-level category × subtype tabs/toggles. The helper still falls through
- * to the old tab/button/legacy-selector lookups so we don't have to rewrite
- * every call-site on each redesign — but the radio-based picker is the
- * primary path now.
- */
-async function clickDialogMethodOption(
-    dialog: Locator,
-    label: RegExp,
-    legacySelector?: string
-): Promise<void> {
-    const optionByRadio = dialog.getByRole('radio', { name: label }).first();
-    if ((await optionByRadio.count()) > 0) {
-        await optionByRadio.click();
-        return;
-    }
-
-    for (const tablistLabel of [
-        'Source method',
-        'Playlist category',
-        'M3U source',
-    ]) {
-        const tablist = dialog
-            .locator(`[role="tablist"][aria-label="${tablistLabel}"]`)
-            .first();
-        if ((await tablist.count()) > 0) {
-            const optionByTabRole = tablist
-                .getByRole('tab', { name: label })
-                .first();
-            if ((await optionByTabRole.count()) > 0) {
-                await optionByTabRole.click();
-                return;
-            }
-        }
-    }
-
-    const optionByGlobalTabRole = dialog
-        .getByRole('tab', { name: label })
-        .first();
-    if ((await optionByGlobalTabRole.count()) > 0) {
-        await optionByGlobalTabRole.click();
-        return;
-    }
-
-    const optionByButtonRole = dialog
-        .getByRole('button', { name: label })
-        .first();
-    if ((await optionByButtonRole.count()) > 0) {
-        await optionByButtonRole.click();
-        return;
-    }
-
-    if (!legacySelector) {
-        throw new Error(`Could not find dialog option matching ${label}.`);
-    }
-
-    await dialog.locator(legacySelector).click();
-}
-
-// Backwards-compat shims for the legacy two-step flow. Both helpers now route
-// through `clickDialogMethodOption` and use the patterns of the new flat
-// picker. `clickDialogCategoryOption` is a no-op for "M3U" since the new
-// picker has no parent "M3U" tile — callers immediately follow up with a
-// `clickDialogSubtypeOption` which picks the concrete M3U URL/file/text card.
-async function clickDialogCategoryOption(
-    dialog: Locator,
-    label: RegExp,
-    legacySelector?: string
-): Promise<void> {
-    // The legacy "M3U" category is now implicit — the new picker has no
-    // standalone "M3U" radio; callers always immediately specialise via
-    // `clickDialogSubtypeOption` below. Skip the click to avoid matching
-    // unrelated radios (e.g. "M3U URL" when caller wanted "M3U file").
-    if (/^\^?m3u\$?$/i.test(label.source)) {
-        return;
-    }
-    await clickDialogMethodOption(dialog, label, legacySelector);
-}
-
-async function clickDialogSubtypeOption(
-    dialog: Locator,
-    label: RegExp,
-    legacySelector?: string
-): Promise<void> {
-    await clickDialogMethodOption(dialog, label, legacySelector);
-}
-
 export async function addStalkerPortal(
     page: Page,
     options: {
@@ -959,17 +896,13 @@ export async function addStalkerPortal(
 
     await openAddPlaylistDialog(page);
     const dialog = await getActiveDialog(page);
-    await clickDialogCategoryOption(
-        dialog,
-        /stalker(\s+portal)?/i,
-        'mat-button-toggle[value="stalker"]'
-    );
+    await openAddSourceForm(dialog, 'stalker');
 
     await setInputValue(dialog.locator('input#title'), name);
     await setInputValue(dialog.locator('input#portalUrl'), portalUrl);
     await setInputValue(dialog.locator('input#macAddress'), macAddress);
     const addButton = dialog
-        .getByRole('button', { name: /^(add|add playlist)$/i })
+        .getByRole('button', { name: /^(add|add source)$/i })
         .last();
 
     await expect(addButton).toBeEnabled({ timeout: 10000 });
@@ -1026,6 +959,7 @@ export async function enableRemoteControl(
 
 export async function saveSettings(page: Page): Promise<void> {
     const saveButton = page.getByTestId('save-settings');
+    const dialogSaveButton = page.getByTestId('unsaved-dialog-save');
 
     // The save control is a native form submit (`<button type="submit">`
     // inside `<form (ngSubmit)="onSubmit()">`). Clicking it makes Chromium
@@ -1037,7 +971,12 @@ export async function saveSettings(page: Page): Promise<void> {
     // timeout ("waiting for scheduled navigations to finish"). We never depend
     // on a navigation here, so opt out of the barrier and instead assert the
     // deterministic post-save state below.
-    await saveButton.click({ noWaitAfter: true });
+    if (await dialogSaveButton.isVisible()) {
+        await dialogSaveButton.click();
+        await expect(dialogSaveButton).toBeHidden();
+    } else {
+        await saveButton.click({ noWaitAfter: true });
+    }
     // `onSubmit()` calls `applyChangedSettings()` -> `markAsPristine()` once the
     // settings write resolves, which hides the whole unsaved-changes bar.
     // Awaiting that is a stronger, race-free confirmation that the save
@@ -1079,12 +1018,7 @@ export async function importM3uPlaylistFromUrl(
 ): Promise<void> {
     await openAddPlaylistDialog(page);
     const dialog = await getActiveDialog(page);
-    await clickDialogCategoryOption(dialog, /^m3u$/i);
-    await clickDialogSubtypeOption(
-        dialog,
-        /m3u\s*url|add\s+via\s+url/i,
-        'mat-button-toggle[value="url"]'
-    );
+    await openAddSourceForm(dialog, 'url');
 
     await setInputValue(
         dialog.locator('input[formcontrolname="playlistUrl"]'),
@@ -1099,7 +1033,7 @@ export async function importM3uPlaylistFromUrl(
             userAgent
         );
     }
-    await dialog.getByRole('button', { name: /Add playlist/i }).click();
+    await dialog.getByRole('button', { name: /Add source/i }).click();
     await dialog.waitFor({ state: 'detached' });
 }
 
@@ -1262,12 +1196,12 @@ export async function openWorkspaceSection(
 
 export async function openPlaylistFavorites(page: Page): Promise<void> {
     await openGlobalFavorites(page);
-    await switchUnifiedCollectionScope(page, 'This playlist');
+    await switchUnifiedCollectionScope(page, 'This source');
 }
 
 export async function openPlaylistRecent(page: Page): Promise<void> {
     await openGlobalRecent(page);
-    await switchUnifiedCollectionScope(page, 'This playlist');
+    await switchUnifiedCollectionScope(page, 'This source');
 }
 
 export async function openGlobalFavorites(page: Page): Promise<void> {
@@ -1285,7 +1219,7 @@ export async function openGlobalRecent(page: Page): Promise<void> {
 
 export async function switchUnifiedCollectionScope(
     page: Page,
-    scopeLabel: 'This playlist' | 'All playlists'
+    scopeLabel: 'This source' | 'All sources'
 ): Promise<void> {
     const toggleGroup = page.locator('.scope-toggle');
 
@@ -1295,7 +1229,7 @@ export async function switchUnifiedCollectionScope(
 
 export async function switchUnifiedCollectionContent(
     page: Page,
-    contentLabel: 'Live TV' | 'Movies' | 'Series'
+    contentLabel: 'Live TV' | 'Movies' | 'Series' | 'Watched'
 ): Promise<void> {
     const toggleGroup = page.locator('.content-toggle');
 
@@ -1304,11 +1238,8 @@ export async function switchUnifiedCollectionContent(
 }
 
 export async function clearCurrentUnifiedCollection(page: Page): Promise<void> {
-    await page
-        .getByRole('button', {
-            name: /Clear .* (favorites|recently viewed)/i,
-        })
-        .click();
+    await page.locator('[data-test-id="collection-more-actions"]').click();
+    await page.locator('[data-test-id="collection-clear"]').click();
 
     const dialog = page.locator('mat-dialog-container').last();
     await expect(dialog).toBeVisible();
@@ -1348,10 +1279,20 @@ export function channelItemByTitle(page: Page, title: string): Locator {
 
 export function contentCardByTitle(page: Page, title: string): Locator {
     return page.locator('app-content-card').filter({
-        has: page.locator('h3', {
+        has: page.locator('.card-title', {
             hasText: flexibleTextPattern(title),
         }),
     });
+}
+
+/** Removes a poster's title through its ⋮ menu (Favorites, Recent, Watched). */
+export async function removeCollectionCard(card: Locator): Promise<void> {
+    await card.hover();
+    await card.locator('[data-test-id="collection-item-actions"]').click();
+    await card
+        .page()
+        .locator('[data-test-id="collection-item-remove"]')
+        .click();
 }
 
 export async function expectVisibleContentCardTitle(
@@ -1384,6 +1325,16 @@ export function playlistSwitcherTitle(page: Page): Locator {
     return page
         .locator('.playlist-switcher-trigger .playlist-info .name')
         .first();
+}
+
+/**
+ * A catalog grid card by its exact visible title. Not by accessible name: a
+ * card is named by everything it shows, so a rated one is "7.3 Title".
+ */
+export function catalogCardByTitle(page: Page, title: string): Locator {
+    return page
+        .locator('app-grid-list mat-card')
+        .filter({ has: page.getByText(title, { exact: true }) });
 }
 
 export function gridListCardByTitle(page: Page, title: string): Locator {
@@ -1525,8 +1476,8 @@ export async function selectSourceTypeFilter(
 export async function selectSourceSort(
     page: Page,
     sortLabel:
-        | 'Date added (Newest first)'
-        | 'Date added (Oldest first)'
+        | 'Date added (newest first)'
+        | 'Date added (oldest first)'
         | 'Last updated'
         | 'Name (A-Z)'
         | 'Name (Z-A)'
@@ -1538,11 +1489,10 @@ export async function selectSourceSort(
     await expect(sortTrigger).toBeVisible();
     await sortTrigger.click();
 
+    // By name: the row shows the direction of a date sort as an arrow.
     const option = page
-        .locator('.cdk-overlay-pane [role="menuitemradio"]')
-        .filter({
-            hasText: flexibleTextPattern(sortLabel),
-        })
+        .locator('.cdk-overlay-pane')
+        .getByRole('menuitemradio', { name: flexibleTextPattern(sortLabel) })
         .first();
 
     await expect(option).toBeVisible();
@@ -1726,9 +1676,13 @@ export async function deleteSource(page: Page, title: string): Promise<void> {
     await row.locator('.source-row__more').click();
     await page
         .locator('.cdk-overlay-pane [mat-menu-item]')
-        .filter({ hasText: 'Remove playlist' })
+        .filter({ hasText: 'Remove source' })
         .click();
-    const toast = page.locator('mat-snack-bar-container.app-toast');
+    // Every toast shares `.app-notification`; an earlier one (a backup
+    // export's success) can still be leaving, so pick the Undo toast.
+    const toast = page
+        .locator('mat-snack-bar-container.app-notification')
+        .filter({ has: page.locator('.source-removal-toast__undo') });
     await expect(toast).toContainText('Removed');
     await expect(toast).toBeHidden({ timeout: 15000 });
 }
@@ -1748,7 +1702,7 @@ export async function refreshSource(
     await row.locator('.source-row__refresh').click();
 
     if (confirm) {
-        await confirmDialog(page, 'Refresh playlist');
+        await confirmDialog(page, 'Refresh source');
     }
 }
 
@@ -1774,9 +1728,17 @@ export async function waitForM3uCatalog(page: Page): Promise<void> {
     });
 }
 
-export async function waitForXtreamCatalog(page: Page): Promise<void> {
+type XtreamCatalogWaitOptions = {
+    /** For an imported source opened from outside the Xtream workspace. */
+    readonly cached?: true;
+};
+
+export async function waitForXtreamCatalog(
+    page: Page,
+    options?: XtreamCatalogWaitOptions
+): Promise<void> {
     await page.waitForURL(/\/workspace\/xtreams\/.+/);
-    await waitForXtreamImportToFinish(page);
+    await waitForXtreamImportToFinish(page, options);
 
     const categories = page.locator(
         'app-workspace-context-panel .category-item'
@@ -1807,7 +1769,7 @@ export async function expectPlaylistUpdatedToast(page: Page): Promise<void> {
         page
             .locator('.mat-mdc-snack-bar-label')
             .filter({
-                hasText: 'Success! The playlist was successfully updated.',
+                hasText: 'Success! The source was successfully updated.',
             })
             .last()
     ).toBeVisible({
@@ -1815,19 +1777,32 @@ export async function expectPlaylistUpdatedToast(page: Page): Promise<void> {
     });
 }
 
-export async function waitForXtreamImportToFinish(page: Page): Promise<void> {
+export async function waitForXtreamImportToFinish(
+    page: Page,
+    options?: XtreamCatalogWaitOptions
+): Promise<void> {
     const overlay = page.locator('.workspace-loading-overlay');
 
-    try {
-        await overlay.waitFor({ state: 'visible', timeout: 5000 });
-    } catch {
-        // The overlay may already be gone, or not shown yet: it appears only
-        // once the portal has answered, so the import status decides below.
+    if (!options?.cached) {
+        try {
+            await overlay.waitFor({ state: 'visible', timeout: 5000 });
+        } catch {
+            // The overlay may already be gone, or not shown yet: it appears only
+            // once the portal has answered, so the import status decides below.
+        }
     }
 
     const playlistId = xtreamPlaylistIdFromUrl(page.url());
     if (playlistId) {
         await waitForXtreamImportCompleted(page, playlistId);
+    }
+
+    if (options?.cached) {
+        await expect(page.locator('.xtream-route-content')).toHaveAttribute(
+            'data-xtream-catalog-ready',
+            'true',
+            { timeout: 30000 }
+        );
     }
 
     await expect(overlay).toHaveCount(0, { timeout: 30000 });
@@ -2260,7 +2235,7 @@ async function isButtonToggleSelected(toggle: Locator): Promise<boolean> {
 
 async function visibleContentCardTitles(page: Page): Promise<string[]> {
     return page
-        .locator('app-content-card h3')
+        .locator('app-content-card .card-title')
         .allInnerTexts()
         .then((titles) => titles.map((title) => title.trim()).filter(Boolean));
 }

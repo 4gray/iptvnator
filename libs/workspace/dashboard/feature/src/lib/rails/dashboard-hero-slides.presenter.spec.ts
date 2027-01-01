@@ -1,8 +1,15 @@
-import { signal } from '@angular/core';
+import { signal, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
+import {
+    TMDB_IMAGE_BASE_URL,
+    TmdbEnrichmentService,
+    TmdbRuntimeService,
+    type TmdbMatchChoice,
+} from '@iptvnator/shared/tmdb-runtime';
 import { EMPTY, Subject } from 'rxjs';
 import { isPortalPlaybackWatched } from '@iptvnator/portal/shared/util';
+import { XtreamApiService } from '@iptvnator/portal/xtream/data-access';
 import type {
     PlaybackPositionData,
     PortalActivityItem,
@@ -94,8 +101,10 @@ describe('DashboardHeroSlidesPresenter', () => {
     let candidates: ReturnType<typeof signal<DashboardHeroLiveCandidate[]>>;
     let liveDetails: jest.Mock;
     let tmdbEnabled: ReturnType<typeof signal<boolean>>;
+    let tmdbChoice: ReturnType<typeof signal<TmdbMatchChoice | null>>;
     let tmdbLanguage: ReturnType<typeof signal<string>>;
     let getExtras: jest.Mock;
+    let getSeriesInfo: jest.Mock;
     let recentLoading: ReturnType<typeof signal<boolean>>;
     let favoritesLoading: ReturnType<typeof signal<boolean>>;
     let addedLoading: ReturnType<typeof signal<boolean>>;
@@ -125,13 +134,41 @@ describe('DashboardHeroSlidesPresenter', () => {
         ],
     ]);
 
-    function create(): DashboardHeroSlidesPresenter {
+    function create(
+        tmdbProviders: Provider[] = [
+            {
+                provide: DashboardHeroTmdbService,
+                useValue: {
+                    isEnabled: () => tmdbEnabled(),
+                    choiceFor: () => tmdbChoice(),
+                    keyFor: (item: PortalActivityItem) =>
+                        `${tmdbLanguage()}//${item.title}`,
+                    getExtras,
+                    recoveredExtrasFor: () => undefined,
+                    favoriteRecoveryFor: () => undefined,
+                },
+            },
+        ]
+    ): DashboardHeroSlidesPresenter {
         TestBed.configureTestingModule({
             providers: [
                 DashboardHeroSlidesPresenter,
+                { provide: XtreamApiService, useValue: { getSeriesInfo } },
+                {
+                    provide: TmdbRuntimeService,
+                    useValue: { apiKey: () => 'synthetic-key' },
+                },
                 {
                     provide: DashboardDataService,
                     useValue: {
+                        playlists: () => [
+                            {
+                                _id: import1.playlist_id,
+                                serverUrl: 'https://portal.example.test',
+                                username: 'synthetic',
+                                password: 'synthetic',
+                            },
+                        ],
                         globalRecentLoading: () => recentLoading(),
                         globalFavoritesLoading: () => favoritesLoading(),
                         xtreamRecentlyAddedLoading: () => addedLoading(),
@@ -187,15 +224,7 @@ describe('DashboardHeroSlidesPresenter', () => {
                         heroLiveAwaitingFirstAnswer: () => liveAwaiting(),
                     },
                 },
-                {
-                    provide: DashboardHeroTmdbService,
-                    useValue: {
-                        isEnabled: () => tmdbEnabled(),
-                        keyFor: (item: PortalActivityItem) =>
-                            `${tmdbLanguage()}//${item.title}`,
-                        getExtras,
-                    },
-                },
+                ...tmdbProviders,
                 {
                     provide: TranslateService,
                     useValue: {
@@ -218,8 +247,10 @@ describe('DashboardHeroSlidesPresenter', () => {
         candidates = signal([{ origin: 'favorite', item: channel }]);
         liveDetails = jest.fn(() => onAir);
         tmdbEnabled = signal(false);
+        tmdbChoice = signal(null);
         tmdbLanguage = signal('en-US');
         getExtras = jest.fn().mockResolvedValue(null);
+        getSeriesInfo = jest.fn();
         recentLoading = signal(false);
         favoritesLoading = signal(false);
         addedLoading = signal(false);
@@ -406,10 +437,120 @@ describe('DashboardHeroSlidesPresenter', () => {
         });
     });
 
+    it('only requests the added slide when TMDB is off', async () => {
+        addedItems.set([
+            { ...import1, type: 'series', backdrop_url: undefined },
+        ]);
+        getSeriesInfo.mockResolvedValue({
+            info: { cover: 'https://images.example.test/cover.jpg' },
+        });
+        const presenter = create();
+        presenter.requestMissingArtwork(2);
+        expect(getSeriesInfo).not.toHaveBeenCalled();
+        presenter.requestMissingArtwork(3);
+        await Promise.resolve();
+        expect(presenter.slides()[3].backdropSource).toBe('poster');
+        expect(getExtras).not.toHaveBeenCalled();
+    });
+
+    it('tries TMDB before requesting missing Recently added artwork once from Xtream', async () => {
+        tmdbEnabled.set(true);
+        const wide = 'https://images.example.test/tmdb-wide.jpg';
+        const cover = 'https://images.example.test/series.jpg';
+        getExtras.mockResolvedValue({ backdropUrl: wide });
+        getSeriesInfo.mockResolvedValue({
+            info: { cover, backdrop_path: ['N/A', null] },
+        });
+        const item = {
+            ...import1,
+            type: 'series' as const,
+            backdrop_url: 'https://images.example.test/stale.jpg',
+        };
+        addedItems.set([item]);
+        const presenter = create();
+        TestBed.tick();
+        presenter.markImageFailed(item.backdrop_url);
+        presenter.requestMissingArtwork(3);
+        expect(getSeriesInfo).not.toHaveBeenCalled();
+        await Promise.resolve();
+        expect(presenter.slides()[3].backdropUrl).toBe(wide);
+
+        presenter.markImageFailed(wide);
+        presenter.requestMissingArtwork(3);
+        addedItems.set([{ ...item }]);
+        TestBed.tick();
+        presenter.requestMissingArtwork(3);
+        await Promise.resolve();
+        expect(getExtras).toHaveBeenCalledTimes(3);
+        expect(getSeriesInfo).toHaveBeenCalledTimes(1);
+        expect(getSeriesInfo.mock.calls[0][1]).toBe(item.xtream_id);
+        expect(presenter.slides()[3]).toMatchObject({
+            backdropSource: 'poster',
+            backdropUrl: cover,
+        });
+
+        addedItems.set([{ ...item, title: 'Synthetic replacement' }]);
+        expect(presenter.slides()[3].backdropSource).toBe('fallback');
+    });
+
+    it('uses the current match instead of a saved TMDB backdrop for Recently added', async () => {
+        const stale = `${TMDB_IMAGE_BASE_URL}/w780/old.jpg`;
+        const current = 'https://images.example.test/corrected.jpg';
+        addedItems.set([{ ...import1, backdrop_url: stale }]);
+        tmdbEnabled.set(true);
+        tmdbChoice.set({
+            mode: 'manual',
+            tmdbId: 42,
+            title: 'Synthetic Match',
+        });
+        getExtras.mockResolvedValue({ backdropUrl: current });
+        const presenter = create();
+        TestBed.tick();
+        await Promise.resolve();
+        expect(presenter.slides()[3].backdropUrl).toBe(current);
+    });
+
+    it('waits for a cold match store before asking Xtream for artwork', async () => {
+        tmdbEnabled.set(true);
+        recentItems.set([]);
+        favorites.set([]);
+        candidates.set([]);
+        addedItems.set([
+            { ...import1, type: 'series', backdrop_url: undefined },
+        ]);
+        let loadStore!: () => void;
+        const matches = new Promise((resolve) => {
+            loadStore = () => resolve({ read: () => null });
+        });
+        const presenter = create([
+            DashboardHeroTmdbService,
+            {
+                provide: TmdbEnrichmentService,
+                useValue: {
+                    isEnabled: tmdbEnabled,
+                    language: tmdbLanguage,
+                    getMatches: () => matches,
+                    enrichTv: async () => ({ backdrop_path: '/synthetic.jpg' }),
+                },
+            },
+        ]);
+        TestBed.tick();
+        await Promise.resolve();
+        presenter.requestMissingArtwork(0);
+        expect(getSeriesInfo).not.toHaveBeenCalled();
+        loadStore();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        TestBed.tick();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(presenter.slides()[0].backdropUrl).toContain('/synthetic.jpg');
+        expect(getSeriesInfo).not.toHaveBeenCalled();
+    });
+
     it('patches TMDB extras in, and drops them when TMDB is switched off', async () => {
         tmdbEnabled.set(true);
         const extras: DashboardHeroTmdbExtras = {
             backdropUrl: 'https://tmdb/pharma-wide.jpg',
+            posterUrl: null,
             rating: '7.5',
             genres: ['Drama'],
             overview: 'A pharmacist enters big business.',
@@ -442,6 +583,270 @@ describe('DashboardHeroSlidesPresenter', () => {
         });
     });
 
+    it('keeps cold manual and automatic hero results on their own slides', async () => {
+        const item: PortalRecentItem = {
+            ...series,
+            id: 21,
+            xtream_id: 21,
+            title: 'Synthetic Same Title',
+            source: 'xtream',
+            watch_kind: 'movie',
+        };
+        recentItems.set([item, { ...item, id: 22, xtream_id: 22 }]);
+        favorites.set([]);
+        addedItems.set([]);
+        candidates.set([]);
+        tmdbEnabled.set(true);
+        const store = {
+            read: ({ itemId }: { itemId: string }) =>
+                itemId === '21'
+                    ? { mode: 'manual', tmdbId: 604, title: 'Synthetic Match' }
+                    : null,
+        };
+        let loadStore!: () => void;
+        const matches = new Promise<typeof store>((resolve) => {
+            loadStore = () => resolve(store);
+        });
+        const enrichMovie = jest.fn(async () => ({
+            overview: 'Synthetic automatic plot',
+        }));
+        const presenter = create([
+            DashboardHeroTmdbService,
+            {
+                provide: TmdbEnrichmentService,
+                useValue: {
+                    isEnabled: tmdbEnabled,
+                    language: tmdbLanguage,
+                    getMatches: () => matches,
+                    enrichMovie,
+                    getDetailsForMatch: async () => ({
+                        overview: 'Synthetic manual plot',
+                    }),
+                },
+            },
+        ]);
+        TestBed.tick();
+        loadStore();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        TestBed.tick();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(presenter.slides().map((slide) => slide.description)).toEqual([
+            'Synthetic manual plot',
+            'Synthetic automatic plot',
+        ]);
+        expect(enrichMovie).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([undefined, null, '/synthetic-old.jpg'])(
+        'updates open hero artwork when the same lookup recovers %j',
+        async (oldPath) => {
+            const item: PortalRecentItem = {
+                ...series,
+                title: 'Synthetic Series',
+                type: 'series',
+                source: 'xtream',
+                poster_url: undefined,
+            };
+            recentItems.set([item]);
+            favorites.set([]);
+            addedItems.set([]);
+            candidates.set([]);
+            tmdbEnabled.set(true);
+            const enrichTv = jest
+                .fn()
+                .mockResolvedValueOnce(
+                    oldPath === undefined ? null : { poster_path: oldPath }
+                )
+                .mockResolvedValueOnce({ poster_path: '/synthetic-new.jpg' });
+            const presenter = create([
+                DashboardHeroTmdbService,
+                {
+                    provide: TmdbEnrichmentService,
+                    useValue: {
+                        isEnabled: tmdbEnabled,
+                        language: tmdbLanguage,
+                        getMatches: async () => ({ read: () => null }),
+                        enrichTv,
+                    },
+                },
+            ]);
+            TestBed.tick();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            TestBed.tick();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            const previous = presenter.slides()[0].posterUrl;
+            if (oldPath) {
+                expect(previous).toContain(oldPath);
+                if (previous) presenter.markImageFailed(previous);
+            } else {
+                expect(previous).toBeFalsy();
+            }
+
+            const service = TestBed.inject(DashboardHeroTmdbService);
+            const position = positions.get(item.id);
+            await service.getExtras(
+                item,
+                position,
+                service.keyFor(item, position),
+                previous
+                    ? { failedPosterUrls: [previous] }
+                    : oldPath === null
+                      ? { retryMissingPoster: true }
+                      : {}
+            );
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(presenter.slides()[0].posterUrl).toContain(
+                'synthetic-new.jpg'
+            );
+        }
+    );
+
+    it.each([
+        [
+            'https://image.tmdb.org/t/p/w1280/synthetic-old.jpg',
+            'synthetic-new-backdrop.jpg',
+        ],
+        [
+            'https://artwork.example.test/synthetic-provider.jpg',
+            'synthetic-provider.jpg',
+        ],
+    ])(
+        'updates recovered favorite artwork with a saved backdrop %s',
+        async (savedBackdrop, expectedBackdrop) => {
+            const favorite =
+                'https://image.tmdb.org/t/p/w500/synthetic-favorite.jpg';
+            const item: PortalRecentItem = {
+                ...series,
+                title: 'Synthetic Series',
+                type: 'series',
+                poster_url: undefined,
+                backdrop_url: savedBackdrop,
+                stalker_item: {
+                    id: 'synthetic-series',
+                    favoriteContentType: 'series',
+                    favoriteArtwork: {
+                        url: favorite,
+                        fillsCover: false,
+                        tmdbMatch: {
+                            tmdbId: 99,
+                            mediaType: 'tv',
+                            mode: 'automatic',
+                        },
+                    },
+                },
+            };
+            recentItems.set([item]);
+            favorites.set([]);
+            addedItems.set([]);
+            candidates.set([]);
+            tmdbEnabled.set(true);
+            const presenter = create([
+                DashboardHeroTmdbService,
+                {
+                    provide: TmdbEnrichmentService,
+                    useValue: {
+                        isEnabled: tmdbEnabled,
+                        language: tmdbLanguage,
+                        getMatches: async () => ({ read: () => null }),
+                        enrichTv: async ({
+                            confirmedTmdbId,
+                        }: {
+                            confirmedTmdbId?: number;
+                        }) =>
+                            confirmedTmdbId === 99
+                                ? {
+                                      poster_path: '/synthetic-new.jpg',
+                                      backdrop_path:
+                                          '/synthetic-new-backdrop.jpg',
+                                  }
+                                : null,
+                    },
+                },
+            ]);
+            TestBed.tick();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            TestBed.tick();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            expect(presenter.slides()[0].posterUrl).toBe(favorite);
+            expect(presenter.slides()[0].backdropUrl).toBe(savedBackdrop);
+
+            const service = TestBed.inject(DashboardHeroTmdbService);
+            const position = positions.get(item.id);
+            const key = service.keyFor(item, position, favorite);
+            await service.getExtras(item, position, key, {
+                failedPosterUrls: [favorite],
+                failedFavoritePosterUrl: favorite,
+            });
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(presenter.slides()[0].posterUrl).toContain(
+                'synthetic-new.jpg'
+            );
+            expect(presenter.slides()[0].backdropUrl).toContain(
+                expectedBackdrop
+            );
+        }
+    );
+
+    it('loads the series choice for an episode-keyed recent in the hero', async () => {
+        const recent: PortalRecentItem = {
+            ...series,
+            id: 31,
+            xtream_id: 501,
+            title: 'Synthetic Parent Series',
+            source: 'xtream',
+            type: 'series',
+        };
+        recentItems.set([recent]);
+        favorites.set([]);
+        addedItems.set([]);
+        candidates.set([]);
+        tmdbEnabled.set(true);
+        positions.set(recent.id, {
+            contentType: 'episode',
+            contentXtreamId: 501,
+            seriesXtreamId: 77,
+            positionSeconds: 30,
+        });
+        try {
+            const presenter = create([
+                DashboardHeroTmdbService,
+                {
+                    provide: TmdbEnrichmentService,
+                    useValue: {
+                        isEnabled: tmdbEnabled,
+                        language: tmdbLanguage,
+                        getMatches: async () => ({
+                            read: ({ itemId }: { itemId: string }) =>
+                                itemId === '77'
+                                    ? {
+                                          mode: 'manual',
+                                          tmdbId: 604,
+                                          title: 'Synthetic Match',
+                                      }
+                                    : { mode: 'provider' },
+                        }),
+                        getDetailsForMatch: async () => ({
+                            overview: 'Synthetic parent plot',
+                        }),
+                    },
+                },
+            ]);
+            TestBed.tick();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            TestBed.tick();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            expect(presenter.slides()[0].description).toBe(
+                'Synthetic parent plot'
+            );
+        } finally {
+            positions.delete(recent.id);
+        }
+    });
+
     it('loads the extras again when the TMDB language changes', async () => {
         tmdbEnabled.set(true);
         getExtras.mockImplementation((item: PortalActivityItem) =>
@@ -449,6 +854,7 @@ describe('DashboardHeroSlidesPresenter', () => {
                 item.title === 'Synthetic Series Beta'
                     ? {
                           backdropUrl: null,
+                          posterUrl: null,
                           rating: '7.5',
                           genres: [
                               tmdbLanguage() === 'en-US' ? 'Drama' : 'Драма',
@@ -502,6 +908,39 @@ describe('DashboardHeroSlidesPresenter', () => {
             backdropUrl: undefined,
             backdropSource: 'fallback',
         });
+    });
+
+    it('uses a favorite poster in the hero while its TMDB match is enabled', () => {
+        const url = 'https://image.tmdb.org/t/p/w500/synthetic-favorite.jpg';
+        recentItems.set([
+            {
+                ...series,
+                poster_url: undefined,
+                stalker_item: {
+                    id: '11',
+                    favoriteArtwork: {
+                        url,
+                        fillsCover: false,
+                        tmdbMatch: {
+                            tmdbId: 42,
+                            mediaType: 'tv',
+                            mode: 'automatic',
+                        },
+                    },
+                },
+            },
+        ]);
+        const presenter = create();
+        expect(presenter.slides()[0].backdropUrl).toBeUndefined();
+
+        tmdbEnabled.set(true);
+        expect(presenter.slides()[0]).toMatchObject({
+            posterUrl: url,
+            backdropSource: 'poster',
+        });
+
+        tmdbChoice.set({ mode: 'provider' });
+        expect(presenter.slides()[0].backdropUrl).toBeUndefined();
     });
 
     it('keeps the skeleton until every source that can feature a title has loaded', () => {

@@ -884,6 +884,15 @@ describe('extractSection', () => {
 });
 
 describe('extractPublicSection', () => {
+    it('uses an editorial summary on GitHub without dropping the full changelog', () => {
+        const full = '### Features\n\n- New feature.';
+        const summary = 'Highlights and a link to the full changelog.';
+        const release = `# 0.25.0 (2026-11-08)\n\n${summary}\n\n<!-- end-github-summary -->\n\n${full}`;
+
+        assert.equal(extractPublicSection(release, '0.25.0'), summary);
+        assert.ok(extractSection(release, '0.25.0').endsWith(full));
+    });
+
     it('strips the generated internal block from a mixed release', () => {
         assert.equal(
             extractPublicSection(changelog, '0.24.0'),
@@ -1028,7 +1037,7 @@ describe('extract-changelog-section CLI contracts', () => {
                 stdout: '',
                 stderr: [
                     'CHANGELOG.md has no section for 9.9.9.',
-                    'The release flow writes it before tagging:',
+                    'For an unpublished failed release, verify the exact tag and target, then remove that tag locally and remotely before regeneration.',
                     '  pnpm run release:notes:changelog',
                     '  node tools/release/build-release-notes.mjs --consume',
                     'Commit the changelog, then re-tag.',
@@ -1071,7 +1080,7 @@ describe('extract-changelog-section CLI contracts', () => {
             stdout: '',
             stderr: [
                 'CHANGELOG.md has no section for 9.9.9.',
-                'The release flow writes it before tagging:',
+                'For an unpublished failed release, verify the exact tag and target, then remove that tag locally and remotely before regeneration.',
                 '  pnpm run release:notes:changelog',
                 '  node tools/release/build-release-notes.mjs --consume',
                 'Commit the changelog, then re-tag.',

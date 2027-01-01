@@ -290,27 +290,30 @@ const WORKER_REQUEST_INVENTORY: Readonly<
     [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE]: inventory(
         request('DB_UPSERT_APP_PLAYLIST', 1, PHASES.playlistUpsert),
         request('DB_GET_PLAYLIST', 1),
+        request('DB_SET_PLAYLIST_SERVER_TIMEZONE', 1),
         request('DB_GET_ALL_PLAYBACK_POSITIONS', 1),
         ...fullImportRequests()
     ),
-    [XTREAM_SCENARIO_ID.REFRESH_LARGE]: refreshRequests(),
+    [XTREAM_SCENARIO_ID.REFRESH_LARGE]: inPlaceRefreshRequests(),
     [XTREAM_SCENARIO_ID.DELETE_LARGE]: inventory(
-        request('DB_DELETE_PLAYLIST', 2, PHASES.playlistDelete)
+        request('DB_DELETE_PLAYLIST', 1, PHASES.playlistDelete)
     ),
     [XTREAM_SCENARIO_ID.CANCEL_IMPORT]: inventory(
         request('DB_UPSERT_APP_PLAYLIST', 1, PHASES.playlistUpsert),
         request('DB_GET_PLAYLIST', 1),
+        request('DB_SET_PLAYLIST_SERVER_TIMEZONE', 1),
         request('DB_GET_ALL_PLAYBACK_POSITIONS', 1),
         request('DB_GET_APP_STATE', 4),
         request('DB_GET_CATEGORIES', 6, PHASES.categoriesRead),
         request('DB_SAVE_CATEGORIES', 3, PHASES.categoriesWrite),
         request('DB_GET_CONTENT', 1, PHASES.contentRead),
+        request('DB_GET_CONTENT_HEAD', 1),
         request('DB_SAVE_CONTENT', 1, PHASES.contentWrite, false),
         request('DB_SET_APP_STATE', 3),
         request('DB_CLEAR_XTREAM_IMPORT_CACHE', 3, PHASES.xtreamCacheClear)
     ),
     [XTREAM_SCENARIO_ID.BACKGROUND_UI]: inventory(
-        ...refreshRequests(),
+        ...inPlaceRefreshRequests(),
         request('DB_GET_RECENTLY_VIEWED', 1),
         request('DB_GET_ALL_GLOBAL_FAVORITES', 1),
         request('DB_GET_GLOBAL_RECENTLY_ADDED', 1)
@@ -330,27 +333,34 @@ function fullImportRequests(
         request('DB_GET_CATEGORIES', reads.categories, PHASES.categoriesRead),
         request('DB_SAVE_CATEGORIES', 3, PHASES.categoriesWrite),
         request('DB_GET_CONTENT', reads.content, PHASES.contentRead),
+        // The first page of the movie list and of the series list, asked
+        // for once before each list is read.
+        request('DB_GET_CONTENT_HEAD', 2),
         request('DB_SAVE_CONTENT', 3, PHASES.contentWrite),
         request('DB_SET_APP_STATE', reads.setAppState)
     );
 }
 
-function refreshRequests(): readonly XtreamWorkerRequestInventoryEntry[] {
+/** Download, replace, then open the source once on the saved catalog. */
+function inPlaceRefreshRequests(): readonly XtreamWorkerRequestInventoryEntry[] {
     return inventory(
         request('DB_DELETE_XTREAM_CONTENT', 1, PHASES.xtreamDelete),
+        request('DB_GET_ALL_CATEGORIES', 6),
         request('DB_GET_ALL_PLAYBACK_POSITIONS', 1),
         request('DB_UPDATE_PLAYLIST', 1),
         request('DB_GET_APP_PLAYLIST', 1, PHASES.playlistGet),
-        request('DB_GET_PLAYLIST', 2),
+        request('DB_GET_M3U_DOCUMENT_META', 1),
+        request('DB_GET_PLAYLIST', 1),
+        request('DB_GET_RECENT_ITEMS', 1),
+        request('DB_SET_PLAYLIST_SERVER_TIMEZONE', 1),
         request('DB_UPSERT_APP_PLAYLIST', 1, PHASES.playlistUpsert),
         ...fullImportRequests({
-            appState: 12,
-            categories: 9,
-            content: 9,
-            setAppState: 6,
+            appState: 20,
+            categories: 3,
+            content: 3,
+            setAppState: 14,
         }),
-        request('DB_RESTORE_XTREAM_USER_DATA', 1),
-        request('DB_CLEAR_ALL_PLAYBACK_POSITIONS', 1)
+        request('DB_RESTORE_XTREAM_USER_DATA', 1)
     );
 }
 

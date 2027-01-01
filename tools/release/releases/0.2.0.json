@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.2.0",
+  "date": "2020-09-27",
+  "tag": "v0.2.0",
+  "source": {
+    "kind": "changelog",
+    "path": "CHANGELOG.md",
+    "digest": "e056efc97675afe4bd1a55474afdc61be1f15e3441e24a3d2834dc31e20c0777"
+  },
+  "entries": [
+    {
+      "id": "changelog:6:253ebf0e89d98470",
+      "type": "feature",
+      "area": null,
+      "body": "add new video.js based player ([1e852e3](https://github.com/4gray/iptvnator/commit/1e852e389931e18ccfaf78f21c86df5dfe81ad6d))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "1e852e389931e18ccfaf78f21c86df5dfe81ad6d"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 6,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:7:68289eb8ec96eefd",
+      "type": "feature",
+      "area": null,
+      "body": "add settings page ([1a44ecd](https://github.com/4gray/iptvnator/commit/1a44ecd995d212e9597c44353fa049e4f07f0ab7))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "1a44ecd995d212e9597c44353fa049e4f07f0ab7"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 7,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:8:0ec0ea20c493e8b5",
+      "type": "feature",
+      "area": null,
+      "body": "video player configuration in app settings ([05c0c25](https://github.com/4gray/iptvnator/commit/05c0c251cf92ad17788628f5c8d8d8107e935d94))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "05c0c251cf92ad17788628f5c8d8d8107e935d94"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 8,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    }
+  ]
+}

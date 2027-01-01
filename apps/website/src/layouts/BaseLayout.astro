@@ -5,12 +5,9 @@ import Footer from '../components/Footer.astro';
 // Fonts ship with the site instead of being fetched from a font CDN, so a
 // page load makes no third-party request and the faces are already cached
 // with the rest of the assets.
-import '@fontsource-variable/bricolage-grotesque/wght.css';
-import '@fontsource/dm-sans/400.css';
-import '@fontsource/dm-sans/400-italic.css';
-import '@fontsource/dm-sans/500.css';
-import '@fontsource/dm-sans/600.css';
-import '@fontsource/dm-sans/700.css';
+import '@fontsource-variable/archivo/wdth.css';
+import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+import '@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css';
 import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
 import '../styles/global.css';
@@ -46,8 +43,9 @@ const { title, description, image, type, noindex, keywords, publishedTime, modif
     />
   </head>
   <body class="min-h-screen bg-surface-950 font-body text-surface-200">
+    <a href="#content" class="skip-link">Skip to content</a>
     <Header />
-    <main class="overflow-x-hidden">
+    <main id="content" tabindex="-1" class="overflow-x-clip outline-none">
       <slot />
     </main>
     <Footer />

@@ -13,7 +13,7 @@ class FakeQualityLevelList {
     /** VHS reports the rendition on screen here; -1 until it picks one. */
     selectedIndex = -1;
 
-    readonly addEventListener = jest.fn(
+    readonly addEventListener = vi.fn(
         (event: string, listener: EventListenerOrEventListenerObject): void => {
             const eventListeners =
                 this.listeners.get(event) ??
@@ -23,7 +23,7 @@ class FakeQualityLevelList {
         }
     );
 
-    readonly removeEventListener = jest.fn(
+    readonly removeEventListener = vi.fn(
         (event: string, listener: EventListenerOrEventListenerObject): void => {
             this.listeners.get(event)?.delete(listener);
         }
@@ -66,7 +66,7 @@ class FakeQualityLevelList {
 function createHarness(levels: VideoJsQualityLevel[]) {
     const levelList = new FakeQualityLevelList();
     levelList.replace(levels);
-    const refresh = jest.fn();
+    const refresh = vi.fn();
     const helper = new VjsQualityLevels({
         player: { qualityLevels: () => levelList.asList() },
         refresh,
@@ -75,9 +75,7 @@ function createHarness(levels: VideoJsQualityLevel[]) {
     return { helper, levelList, refresh };
 }
 
-function level(
-    facts: Partial<VideoJsQualityLevel> = {}
-): VideoJsQualityLevel {
+function level(facts: Partial<VideoJsQualityLevel> = {}): VideoJsQualityLevel {
     return { enabled: true, ...facts };
 }
 
@@ -127,9 +125,9 @@ describe('VjsQualityLevels', () => {
             true,
         ]);
         expect(helper.isAutoQualityEnabled()).toBe(true);
-        expect(
-            helper.getQualityLevels().some((entry) => entry.selected)
-        ).toBe(false);
+        expect(helper.getQualityLevels().some((entry) => entry.selected)).toBe(
+            false
+        );
     });
 
     it('ignores invalid and out-of-range ids', () => {
@@ -170,9 +168,9 @@ describe('VjsQualityLevels', () => {
         levels[2].enabled = false;
 
         expect(helper.isAutoQualityEnabled()).toBe(true);
-        expect(
-            helper.getQualityLevels().some((entry) => entry.selected)
-        ).toBe(false);
+        expect(helper.getQualityLevels().some((entry) => entry.selected)).toBe(
+            false
+        );
     });
 
     it('reverts to auto and re-enables survivors when the picked level leaves the list', () => {
@@ -195,9 +193,9 @@ describe('VjsQualityLevels', () => {
 
         expect(helper.isAutoQualityEnabled()).toBe(true);
         expect([survivorA.enabled, survivorB.enabled]).toEqual([true, true]);
-        expect(
-            helper.getQualityLevels().some((entry) => entry.selected)
-        ).toBe(false);
+        expect(helper.getQualityLevels().some((entry) => entry.selected)).toBe(
+            false
+        );
     });
 
     it('re-enables survivors lazily when no removal event was observed', () => {
@@ -237,8 +235,7 @@ describe('VjsQualityLevels', () => {
 
         helper.clear();
         expect(levelList.removeEventListener).toHaveBeenCalledTimes(3);
-        for (const [event, listener] of levelList.addEventListener.mock
-            .calls) {
+        for (const [event, listener] of levelList.addEventListener.mock.calls) {
             expect(levelList.removeEventListener).toHaveBeenCalledWith(
                 event,
                 listener
@@ -250,7 +247,7 @@ describe('VjsQualityLevels', () => {
     it('survives a missing or throwing qualityLevels plugin', () => {
         const withoutPlugin = new VjsQualityLevels({
             player: {},
-            refresh: jest.fn(),
+            refresh: vi.fn(),
         });
         withoutPlugin.bind();
         expect(withoutPlugin.getQualityLevels()).toEqual([]);
@@ -263,7 +260,7 @@ describe('VjsQualityLevels', () => {
                     throw new Error('plugin unavailable');
                 },
             },
-            refresh: jest.fn(),
+            refresh: vi.fn(),
         });
         throwing.bind();
         expect(throwing.getQualityLevels()).toEqual([]);

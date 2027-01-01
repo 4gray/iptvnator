@@ -31,6 +31,21 @@
             ]
         },
         {
+            "slug": "settings-appearance",
+            "title": "Appearance settings with six theme palettes",
+            "setup": ["open-settings-appearance"]
+        },
+        {
+            "slug": "settings-hosted-server",
+            "title": "Host a server from desktop Settings",
+            "setup": ["open-settings-hosted-server"]
+        },
+        {
+            "slug": "settings-parental-lock",
+            "title": "Set a parental lock PIN",
+            "setup": ["open-settings-parental-lock"]
+        },
+        {
             "slug": "xtream-vod-details",
             "title": "Movie details",
             "setup": [
@@ -141,7 +156,7 @@
         },
         {
             "slug": "guide-sources-chip",
-            "title": "Movie details with the Sources chip",
+            "title": "Movie details with the Source line",
             "group": "guides",
             "setup": [
                 "open-xtream-vod-sources=Action & Mystery"
@@ -149,7 +164,7 @@
         },
         {
             "slug": "guide-sources-menu",
-            "title": "Sources popover with checked copies",
+            "title": "Where to watch: the checked copies of a movie",
             "group": "guides",
             "setup": [
                 "open-xtream-vod-sources-menu=Action & Mystery"

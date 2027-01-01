@@ -6,7 +6,7 @@
     position: relative;
     display: block;
     height: 100%;
-    min-height: 96px;
+    min-height: 90px;
 }
 
 :host * {
@@ -26,10 +26,11 @@
 
     span {
         position: absolute;
-        top: 6px;
+        top: 4px;
         left: 7px;
         font-family: $font-mono;
-        font-size: 10.5px;
+        font-size: var(--app-text-2xs);
+        line-height: 14px;
         color: $text-tertiary;
     }
 }
@@ -39,25 +40,25 @@
 
     span {
         position: absolute;
-        top: 6px;
+        top: 4px;
         left: 8px;
-        font-family: $font-mono;
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: 0.04em;
+        font-size: var(--app-text-2xs);
+        font-weight: 600;
+        line-height: 14px;
         color: $accent-text;
         white-space: nowrap;
-        text-transform: uppercase;
     }
 }
 
-/* ── blocks ── */
+/* ── blocks ──
+   The axis row takes the top 24px; blocks fill the rest down to an 8px
+   margin, so the compact inline panel still fits the time and a title line. */
 .epg-timeline__block {
     position: absolute;
-    top: 38px;
-    bottom: 18px;
-    border-radius: 11px;
-    padding: 13px 14px;
+    top: 24px;
+    bottom: 8px;
+    border-radius: 10px;
+    padding: var(--app-space-2) var(--app-space-2-5);
     overflow: hidden;
     cursor: pointer;
     border: 1px solid $line-strong;
@@ -65,7 +66,9 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
-    gap: 6px;
+    gap: var(--app-space-1);
+    /* lets the foot drop out when the block is short (see block-foot) */
+    container: epg-block / size;
     transform: translateZ(0);
     backface-visibility: hidden;
     transition:
@@ -79,8 +82,13 @@
         z-index: 5;
     }
 
-    &:focus-visible {
+    /* the card draws its main button's ring */
+    &:has(> .epg-timeline__block-main:focus-visible) {
         @include focus-ring.focus-ring-declarations($offset: 1px);
+    }
+
+    /* short programmes can overlap; the focused one stays on top */
+    &:has(:focus-visible) {
         z-index: 5;
     }
 
@@ -121,7 +129,7 @@
 
     /* short programmes get a faint amber wash so they read as "brief" */
     &.is-short:not(.is-now):not(.is-playing) {
-        background: rgba(255, 210, 74, 0.06);
+        background: color-mix(in srgb, var(--app-status-warning) 8%, transparent);
     }
 }
 
@@ -133,48 +141,90 @@
     z-index: 0;
     pointer-events: none;
 
+    /* its edge is the "now" line inside the current block (the playhead
+       itself stops above the blocks, so it never crosses the text) */
     &--live {
         background: var(--app-selection-surface);
-        border-right: 2px solid $accent-cyan;
+        border-right: 2px solid $accent-live;
     }
 }
 
-/* block-top fills the card height so the title can use every line that fits;
-   the foot is pinned at the bottom. */
-.epg-timeline__block-top {
+/* The main action, a real button without button chrome. It fills the card
+   height so the title can use every line that fits; the foot is pinned at the
+   bottom. */
+.epg-timeline__block-main {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+    cursor: pointer;
+    align-items: stretch;
+    /* focusing it scrolls the card's edge into view, not the text's */
+    scroll-margin-inline: 12px;
     position: relative;
     z-index: 1;
     flex: 1 1 auto;
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
     overflow: hidden;
 }
 
+/* The hover Watch action takes its own row below the title, never a place
+   over it. A block too short for that row (the compact inline panel) leaves
+   it out: clicking the block starts the same catch-up. */
 .epg-timeline__block-foot {
     position: relative;
     z-index: 1;
     flex: 0 0 auto;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+}
+
+@container epg-block (max-height: 95px) {
+    .epg-timeline__block-foot {
+        display: none;
+    }
+}
+
+.epg-timeline__block-meta {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-0-5) var(--app-space-2);
+    min-width: 0;
 }
 
 .epg-timeline__block-time {
-    font-family: $font-mono;
-    font-size: 11px;
+    font-size: var(--app-text-2xs);
+    font-variant-numeric: tabular-nums;
+    line-height: 14px;
     color: $text-tertiary;
     white-space: nowrap;
 }
 
+/* A card too narrow for the whole range shows the start alone, never a range
+   cut mid-number; the end is the next card's start. */
+@container epg-block (max-width: 104px) {
+    .epg-timeline__block-time-end {
+        display: none;
+    }
+}
+
 .epg-timeline__block-title {
-    font-size: 13px;
+    font-size: var(--app-text-sm);
     font-weight: 500;
     line-height: 1.3;
     color: $text-primary;
     /* wrap onto as many lines as the card height allows, then clip (the
-       parent block-top has overflow:hidden). The generous line-clamp only
+       parent block-main has overflow:hidden). The generous line-clamp only
        adds an ellipsis to genuinely long titles. */
     display: -webkit-box;
     -webkit-line-clamp: 8;
@@ -192,7 +242,7 @@
     min-height: 0;
     margin: 0;
     color: $text-secondary;
-    font-size: 11px;
+    font-size: var(--app-text-2xs);
     line-height: 1.35;
     display: -webkit-box;
     -webkit-line-clamp: 3;
@@ -208,7 +258,7 @@
    being cut mid-line by the parent's overflow:hidden. The title takes ≤2 lines,
    the description ≤3, leaving the rest as clean empty space above the foot. */
 .epg-timeline__block[data-tier='wide'] {
-    .epg-timeline__block-time,
+    .epg-timeline__block-meta,
     .epg-timeline__block-title,
     .epg-timeline__block-desc {
         flex: 0 0 auto;
@@ -226,17 +276,34 @@
 
 /* narrow — vertical title, no time, centred */
 .epg-timeline__block[data-tier='narrow'] {
-    padding: 10px 3px;
+    padding: var(--app-space-2-5) 3px;
     align-items: center;
     justify-content: center;
 
-    .epg-timeline__block-time,
-    .epg-timeline__block-foot,
-    .epg-timeline__info {
+    .epg-timeline__block-meta,
+    .epg-timeline__block-foot {
         display: none;
     }
 
-    .epg-timeline__block-top {
+    /* No room for Details beside the title, so the pointer never gets it, but
+       the keyboard and assistive tech do: it covers the title only while it
+       has the focus itself, its ring drawn inside the narrow card. */
+    .epg-timeline__info {
+        left: 0;
+        right: 0;
+        margin: 0 auto;
+
+        &:focus-visible {
+            outline-offset: -3px;
+        }
+
+        &:not(:focus-visible) {
+            opacity: 0;
+            pointer-events: none;
+        }
+    }
+
+    .epg-timeline__block-main {
         display: flex;
         justify-content: center;
         max-height: 100%;
@@ -250,7 +317,7 @@
         text-overflow: ellipsis;
         overflow: hidden;
         max-height: 100%;
-        font-size: 11px;
+        font-size: var(--app-text-2xs);
         color: $text-secondary;
         display: block;
         -webkit-line-clamp: initial;
@@ -271,13 +338,18 @@
 .epg-timeline__block[data-tier='micro'] {
     padding: 0;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: center;
     background: $surface-2;
 
-    .epg-timeline__block-top,
+    .epg-timeline__block-main > *,
     .epg-timeline__block-foot,
     .epg-timeline__info {
         display: none;
+    }
+
+    .epg-timeline__block-main {
+        position: absolute;
+        inset: 0;
     }
 
     &::before {
@@ -286,7 +358,6 @@
         height: 22px;
         border-radius: 2px;
         background: $text-tertiary;
-        margin-top: 14px;
     }
 
     &.is-now::before,
@@ -297,25 +368,27 @@
 
 /* ── tags / actions ── */
 .epg-timeline__tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-family: $font-mono;
-    font-size: 9.5px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    display: block;
+    max-width: 100%;
+    font-size: var(--app-text-2xs);
+    font-weight: 600;
+    line-height: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 
     &.is-now {
         color: $live-text;
 
         &::before {
             content: '';
+            display: inline-block;
             width: 6px;
             height: 6px;
+            margin: 0 5px 1px 0;
             border-radius: 50%;
+            vertical-align: middle;
             background: $accent-live;
-            box-shadow: 0 0 6px $accent-live;
         }
     }
 
@@ -324,18 +397,27 @@
     }
 }
 
+/* Out of sight and out of the flow until hover or keyboard focus, but never
+   `display: none`: focus leaves the main button before it lands here, and Tab
+   would skip a control that vanished in between. */
 .epg-timeline__watch {
-    display: none;
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    opacity: 0;
+    pointer-events: none;
+    display: inline-flex;
     align-items: center;
-    gap: 6px;
-    height: 27px;
-    padding: 0 11px;
+    gap: var(--app-space-1-5);
+    max-width: 100%;
+    height: 26px;
+    padding: 0 var(--app-space-2-5);
     border-radius: 999px;
     background: $surface-2;
     border: 1px solid $line-strong;
     color: $text-primary;
     font: inherit;
-    font-size: 11.5px;
+    font-size: var(--app-text-xs);
     font-weight: 600;
     cursor: pointer;
 
@@ -351,14 +433,34 @@
     }
 }
 
-.epg-timeline__block:hover .epg-timeline__watch {
-    display: inline-flex;
+.epg-timeline__block:hover .epg-timeline__watch,
+.epg-timeline__block:has(:focus-visible) .epg-timeline__watch {
+    position: static;
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* Too narrow for the label: the icon alone, so the button and its focus ring
+   stay inside the card. The label is clipped, not removed, and still names it. */
+@container epg-block (max-width: 80px) {
+    .epg-timeline__watch:not([aria-label]) {
+        justify-content: flex-start;
+        gap: var(--app-space-2);
+        width: 26px;
+        padding: 0 var(--app-space-1);
+        overflow: hidden;
+        white-space: nowrap;
+
+        mat-icon {
+            flex: none;
+        }
+    }
 }
 
 .epg-timeline__info {
     position: absolute;
-    top: 9px;
-    right: 9px;
+    top: 6px;
+    right: 6px;
     z-index: 2;
     width: 26px;
     height: 26px;
@@ -395,10 +497,10 @@
 /* ── group-of-shorts chip (E) ── */
 .epg-timeline__group {
     position: absolute;
-    top: 38px;
-    bottom: 18px;
-    border-radius: 11px;
-    padding: 11px 10px;
+    top: 24px;
+    bottom: 8px;
+    border-radius: 10px;
+    padding: var(--app-space-2) var(--app-space-2-5);
     cursor: pointer;
     border: 1px dashed $line-strong;
     background: repeating-linear-gradient(
@@ -410,7 +512,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 2px;
+    gap: var(--app-space-0-5);
     font: inherit;
     text-align: left;
     overflow: hidden;
@@ -422,57 +524,47 @@
 }
 
 .epg-timeline__group-count {
-    font-size: 15px;
+    font-size: var(--app-text-lg);
     font-weight: 700;
     color: $text-primary;
 }
 
 .epg-timeline__group-label {
-    font-size: 10.5px;
+    font-size: var(--app-text-2xs);
     color: $text-tertiary;
     line-height: 1.2;
 }
 
 .epg-timeline__group-hint {
     margin-top: auto;
-    font-family: $font-mono;
-    font-size: 9px;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    font-size: var(--app-text-2xs);
     color: $accent-text;
     white-space: nowrap;
 }
 
-/* ── playhead ── */
+/* ── playhead ──
+   The clock chip on the axis row with a short stem down to the blocks; inside
+   the current block the live fill's edge carries the line on. */
 .epg-timeline__playhead {
     position: absolute;
-    top: 30px;
-    bottom: 0;
+    top: 18px;
+    /* one pixel into the block, over its border, so the stem and the line
+       inside the block read as one */
+    height: 7px;
     width: 2px;
+    margin-left: -1px;
     background: $accent-live;
-    box-shadow: 0 0 10px rgba(255, 91, 110, 0.7);
     z-index: 6;
     pointer-events: none;
 
-    &::before {
-        content: '';
-        position: absolute;
-        top: -5px;
-        left: -4px;
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: $accent-live;
-        box-shadow: 0 0 8px $accent-live;
-    }
-
     span {
         position: absolute;
-        top: -22px;
+        bottom: 100%;
         left: 50%;
         transform: translateX(-50%);
         font-family: $font-mono;
-        font-size: 9.5px;
+        font-size: var(--app-text-2xs);
+        line-height: 14px;
         font-weight: 700;
         color: var(--app-widget-bg);
         background: $accent-live;
@@ -485,7 +577,7 @@
 /* ── hover/focus popover (C) ── */
 .epg-timeline__pop {
     position: fixed;
-    z-index: 1200;
+    z-index: var(--app-z-popover);
     width: 248px;
     background: $surface-1;
     border: 1px solid $line-strong;
@@ -497,21 +589,21 @@
 
 .epg-timeline__pop-time {
     font-family: $font-mono;
-    font-size: 10.5px;
+    font-size: var(--app-text-2xs);
     color: $accent-text;
     margin-bottom: 5px;
 }
 
 .epg-timeline__pop-title {
-    font-size: 13.5px;
+    font-size: var(--app-text-md);
     font-weight: 600;
     line-height: 1.3;
     color: $text-primary;
-    margin-bottom: 6px;
+    margin-bottom: var(--app-space-1-5);
 }
 
 .epg-timeline__pop-desc {
-    font-size: 12px;
+    font-size: var(--app-text-xs);
     color: $text-secondary;
     line-height: 1.45;
     display: -webkit-box;

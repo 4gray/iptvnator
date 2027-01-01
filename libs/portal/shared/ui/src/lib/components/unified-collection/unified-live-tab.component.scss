@@ -19,11 +19,6 @@
 
 .content-container {
     background: var(--app-content-bg);
-
-    &:has(> app-portal-empty-state) {
-        align-items: center;
-        justify-content: center;
-    }
 }
 
 .video-player {
@@ -74,8 +69,7 @@
     display: flex;
     flex-direction: column;
 
-    > app-epg-timeline,
-    > app-epg-list-view {
+    > app-live-epg-panel {
         flex: 1;
         min-height: 0;
     }

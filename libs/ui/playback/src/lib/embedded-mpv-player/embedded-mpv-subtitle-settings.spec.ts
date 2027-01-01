@@ -7,9 +7,9 @@ import type { EmbeddedMpvSessionController } from './embedded-mpv-session-contro
 
 function createControllerMock() {
     return {
-        addExternalSubtitle: jest.fn().mockResolvedValue(true),
-        setSubtitleDelay: jest.fn().mockResolvedValue(undefined),
-        setSubtitleStyle: jest.fn().mockResolvedValue(undefined),
+        addExternalSubtitle: vi.fn().mockResolvedValue(true),
+        setSubtitleDelay: vi.fn().mockResolvedValue(undefined),
+        setSubtitleStyle: vi.fn().mockResolvedValue(undefined),
     };
 }
 

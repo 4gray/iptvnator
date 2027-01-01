@@ -1,0 +1,73 @@
+<!-- One projection slot, rendered into whichever view is active: an
+     ng-content inside both @if branches would only ever fill one of them. -->
+<ng-template #toolbarAction>
+    <ng-content select="[epgToolbarAction]" />
+</ng-template>
+
+@if (viewMode() === 'list') {
+    <app-epg-list-view
+        [programs]="programs()"
+        [offsetMinutes]="offsetMinutes()"
+        [channelName]="channelName()"
+        [channelLogo]="channelLogo()"
+        [sourceLabel]="sourceLabel()"
+        [archiveContextKey]="archiveContextKey()"
+        [archiveDownloadAvailable]="archiveDownloadAvailable()"
+        [archivePlaybackAvailable]="archivePlaybackAvailable()"
+        [archiveNoticeKey]="archiveNoticeKey()"
+        [archiveDays]="archiveDays()"
+        [activeProgram]="activeProgram()"
+        [isLivePlayback]="isLivePlayback()"
+        [loading]="loading()"
+        [emptyReason]="emptyReason()"
+        [selectedDate]="selectedDate()"
+        [collapsed]="collapsed()"
+        [summary]="summary()"
+        [summaryLabelKey]="summaryLabelKey()"
+        [guideAvailable]="guideAvailable()"
+        (programActivated)="programActivated.emit($event)"
+        (returnToLive)="returnToLive.emit()"
+        (selectedDateChange)="selectedDateChange.emit($event)"
+        (openEpgSettings)="openEpgSettings.emit()"
+        (retry)="retry.emit()"
+        (collapsedChange)="collapsedChange.emit($event)"
+        (openGuide)="openGuide.emit()"
+    >
+        <ng-container ngProjectAs="[epgToolbarAction]">
+            <ng-container *ngTemplateOutlet="toolbarAction" />
+        </ng-container>
+    </app-epg-list-view>
+} @else {
+    <app-epg-timeline
+        [programs]="programs()"
+        [offsetMinutes]="offsetMinutes()"
+        [channelName]="channelName()"
+        [channelLogo]="channelLogo()"
+        [sourceLabel]="sourceLabel()"
+        [archiveContextKey]="archiveContextKey()"
+        [archiveDownloadAvailable]="archiveDownloadAvailable()"
+        [archivePlaybackAvailable]="archivePlaybackAvailable()"
+        [archiveNoticeKey]="archiveNoticeKey()"
+        [archiveDays]="archiveDays()"
+        [activeProgram]="activeProgram()"
+        [isLivePlayback]="isLivePlayback()"
+        [loading]="loading()"
+        [emptyReason]="emptyReason()"
+        [selectedDate]="selectedDate()"
+        [collapsed]="collapsed()"
+        [summary]="summary()"
+        [summaryLabelKey]="summaryLabelKey()"
+        [guideAvailable]="guideAvailable()"
+        (programActivated)="programActivated.emit($event)"
+        (returnToLive)="returnToLive.emit()"
+        (selectedDateChange)="selectedDateChange.emit($event)"
+        (openEpgSettings)="openEpgSettings.emit()"
+        (retry)="retry.emit()"
+        (collapsedChange)="collapsedChange.emit($event)"
+        (openGuide)="openGuide.emit()"
+    >
+        <ng-container ngProjectAs="[epgToolbarAction]">
+            <ng-container *ngTemplateOutlet="toolbarAction" />
+        </ng-container>
+    </app-epg-timeline>
+}

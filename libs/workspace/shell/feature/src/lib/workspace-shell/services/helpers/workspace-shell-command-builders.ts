@@ -9,12 +9,14 @@ import {
     WorkspaceShellRoute,
 } from '@iptvnator/workspace/shell/util';
 import { SOURCE_TYPE_ICONS } from '@iptvnator/shared/interfaces';
+import { APP_ICONS } from '@iptvnator/ui/components/app-icons';
 import { TranslateFn } from './workspace-shell-search-labels';
 
 export interface CommandBuilderActions {
     openPlaylistSearch: (query: string) => void;
     refreshCurrentPlaylist: () => void;
     openPlaylistInfo: () => void;
+    openChannelEditor: () => void;
     openAccountInfo: () => void;
     openGlobalSearch: (query: string) => void;
     navigateToGlobalFavorites: () => void;
@@ -23,6 +25,7 @@ export interface CommandBuilderActions {
     openAddPlaylistDialog: (kind?: 'url' | 'xtream' | 'stalker') => void;
     lockParentalLock: () => void;
     unlockParentalLock: () => void;
+    openKeyboardShortcuts: () => void;
 }
 
 export interface CommandBuilderContext {
@@ -55,7 +58,7 @@ export function buildCommandPaletteItems(
         .sort(comparePaletteCommands);
 }
 
-export function getViewCommandDefinitions(
+function getViewCommandDefinitions(
     ctx: CommandBuilderContext
 ): WorkspaceCommandContribution[] {
     const { context, section } = ctx;
@@ -75,7 +78,7 @@ export function getViewCommandDefinitions(
     return [];
 }
 
-export function getPlaylistCommandDefinitions(
+function getPlaylistCommandDefinitions(
     ctx: CommandBuilderContext
 ): WorkspaceCommandContribution[] {
     const { context } = ctx.route;
@@ -108,7 +111,7 @@ export function getPlaylistCommandDefinitions(
             id: 'refresh-playlist',
             group: 'playlist',
             icon: 'sync',
-            labelKey: 'WORKSPACE.SHELL.COMMANDS.REFRESH_PLAYLIST_LABEL',
+            labelKey: 'HOME.PLAYLISTS.REFRESH',
             descriptionKey:
                 'WORKSPACE.SHELL.COMMANDS.REFRESH_PLAYLIST_DESCRIPTION',
             priority: 20,
@@ -119,12 +122,22 @@ export function getPlaylistCommandDefinitions(
             id: 'playlist-info',
             group: 'playlist',
             icon: 'info',
-            labelKey: 'WORKSPACE.SHELL.COMMANDS.PLAYLIST_INFO_LABEL',
+            labelKey: 'HOME.PLAYLISTS.INFO_DIALOG.PLAYLIST_DETAILS',
             descriptionKey:
                 'WORKSPACE.SHELL.COMMANDS.PLAYLIST_INFO_DESCRIPTION',
             priority: 30,
             visible: ctx.hasActivePlaylist,
             run: () => ctx.actions.openPlaylistInfo(),
+        },
+        {
+            id: 'edit-channels',
+            group: 'playlist',
+            icon: 'view_column',
+            labelKey: 'CHANNEL_VISIBILITY.EDIT_CHANNELS',
+            descriptionKey: 'CHANNEL_VISIBILITY.EDIT_CHANNELS_DESCRIPTION',
+            priority: 35,
+            visible: ctx.hasActivePlaylist,
+            run: () => ctx.actions.openChannelEditor(),
         },
         {
             id: 'account-info',
@@ -144,7 +157,7 @@ export function getPlaylistCommandDefinitions(
     ];
 }
 
-export function getGlobalCommandDefinitions(
+function getGlobalCommandDefinitions(
     ctx: CommandBuilderContext
 ): WorkspaceCommandContribution[] {
     const {
@@ -190,13 +203,13 @@ export function getGlobalCommandDefinitions(
                 'WORKSPACE.SHELL.COMMANDS.GLOBAL_SEARCH_DESCRIPTION',
             priority: 10,
             visible: hasSearchablePlaylists && route.kind !== 'global-search',
-            keywords: ['xtream', 'm3u', 'live'],
+            keywords: ['xtream', 'm3u', 'stalker', 'live'],
             run: ({ query }) => actions.openGlobalSearch(query),
         },
         {
             id: 'open-global-favorites',
             group: 'global',
-            icon: 'star',
+            icon: APP_ICONS.favorite,
             labelKey: 'WORKSPACE.SHELL.COMMANDS.OPEN_GLOBAL_FAVORITES_LABEL',
             descriptionKey:
                 'WORKSPACE.SHELL.COMMANDS.OPEN_GLOBAL_FAVORITES_DESCRIPTION',
@@ -263,6 +276,16 @@ export function getGlobalCommandDefinitions(
             run: () => {
                 void ctx.router.navigate(['/workspace', 'dashboard']);
             },
+        },
+        {
+            id: 'keyboard-shortcuts',
+            group: 'global',
+            icon: 'keyboard',
+            labelKey: 'WORKSPACE.SHORTCUTS.TITLE',
+            descriptionKey: 'WORKSPACE.SHORTCUTS.SUBTITLE',
+            priority: 55,
+            keywords: ['keyboard', 'shortcuts', 'hotkeys', 'keys', 'help'],
+            run: () => actions.openKeyboardShortcuts(),
         },
         {
             id: 'add-playlist',
@@ -391,7 +414,7 @@ function getM3uNavigationCommands(
             context,
             targetSection: 'favorites',
             currentSection: section,
-            icon: 'star',
+            icon: APP_ICONS.favorite,
             labelKey: 'WORKSPACE.SHELL.RAIL_FAVORITES',
             priority: 120,
         }),
@@ -446,7 +469,7 @@ function createNavigationCommand(
     };
 }
 
-export function resolveCommand(
+function resolveCommand(
     command: WorkspaceCommandContribution,
     translate: TranslateFn
 ): WorkspaceResolvedCommandItem {
@@ -469,7 +492,7 @@ export function resolveCommand(
     };
 }
 
-export function comparePaletteCommands(
+function comparePaletteCommands(
     left: WorkspaceResolvedCommandItem,
     right: WorkspaceResolvedCommandItem
 ): number {
@@ -487,7 +510,7 @@ export function comparePaletteCommands(
     return left.label.localeCompare(right.label);
 }
 
-export function getCommandGroupOrder(
+function getCommandGroupOrder(
     group: WorkspaceResolvedCommandItem['group']
 ): number {
     switch (group) {
@@ -502,7 +525,7 @@ export function getCommandGroupOrder(
     }
 }
 
-export function resolveCommandValue<T>(
+function resolveCommandValue<T>(
     value: T | (() => T | undefined) | undefined
 ): T | undefined {
     if (typeof value === 'function') {

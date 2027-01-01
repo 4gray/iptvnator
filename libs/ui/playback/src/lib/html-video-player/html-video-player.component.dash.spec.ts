@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { DataService } from '@iptvnator/services';
 import { Channel } from '@iptvnator/shared/interfaces';
@@ -9,7 +9,7 @@ describe('HtmlVideoPlayerComponent DASH', () => {
     let component: HtmlVideoPlayerComponent;
     let fixture: ComponentFixture<HtmlVideoPlayerComponent>;
     const electronApi = {
-        setUserAgent: jest.fn().mockResolvedValue(true),
+        setUserAgent: vi.fn().mockResolvedValue(true),
     };
 
     const TEST_CHANNEL: Channel = {
@@ -22,19 +22,19 @@ describe('HtmlVideoPlayerComponent DASH', () => {
         tvg: { id: '', logo: '', name: '', rec: '', url: '' },
     };
 
-    beforeEach(waitForAsync(() => {
-        TestBed.configureTestingModule({
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({
             imports: [HtmlVideoPlayerComponent, TranslateModule.forRoot()],
             providers: [
                 {
                     provide: DataService,
                     useValue: {
-                        sendIpcEvent: jest.fn().mockResolvedValue(undefined),
+                        sendIpcEvent: vi.fn().mockResolvedValue(undefined),
                     },
                 },
             ],
         }).compileComponents();
-    }));
+    });
 
     beforeEach(() => {
         Object.defineProperty(window, 'electron', {
@@ -48,15 +48,15 @@ describe('HtmlVideoPlayerComponent DASH', () => {
 
     afterEach(() => {
         delete (window as unknown as { electron?: unknown }).electron;
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('does not resume the previous source when a channel declares unsupported DRM', () => {
         const video = component.videoPlayer.nativeElement;
-        const loadSpy = jest
+        const loadSpy = vi
             .spyOn(video, 'load')
             .mockImplementation(() => undefined);
-        const playSpy = jest.spyOn(video, 'play').mockResolvedValue(undefined);
+        const playSpy = vi.spyOn(video, 'play').mockResolvedValue(undefined);
 
         component.playChannel({
             ...TEST_CHANNEL,

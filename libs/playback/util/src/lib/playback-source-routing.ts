@@ -24,9 +24,18 @@ const HLS_MANIFEST_EXTENSIONS: ReadonlySet<string> = new Set(['m3u', 'm3u8']);
  */
 const MPEG_TS_EXTENSIONS: ReadonlySet<string> = new Set(['ts', 'm2ts']);
 
+/**
+ * `override` is the engine a previous attempt learned from the response
+ * itself (see `sniffPlaybackSourceKind`). It wins over the URL so that every
+ * engine-selection site agrees on the retry; without one the URL decides.
+ */
 export function resolvePlaybackUrlSourceKind(
-    url: string
+    url: string,
+    override?: PlaybackUrlSourceKind | null
 ): PlaybackUrlSourceKind {
+    if (override) {
+        return override;
+    }
     const extension = getPlaybackMediaExtensionFromUrl(url);
     if (extension === DASH_MANIFEST_EXTENSION) {
         return PlaybackSourceKind.Dash;

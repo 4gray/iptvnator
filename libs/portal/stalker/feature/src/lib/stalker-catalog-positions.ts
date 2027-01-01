@@ -7,10 +7,10 @@ import {
     untracked,
 } from '@angular/core';
 import {
-    StalkerStore,
     StalkerVodSource,
-    isStalkerSeriesFlag,
+    isStalkerSeriesItem,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import {
@@ -30,7 +30,9 @@ export function createStalkerCatalogPositions(
     const destroyRef = inject(DestroyRef);
     const owner = signal<string | null>(null);
     const rows = signal(new Map<string, PlaybackPositionData>());
-    const state = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
+    const state = signal<'idle' | 'loading' | 'ready' | 'error' | 'retrying'>(
+        'idle'
+    );
     const snapshot = signal(false);
     let generation = 0;
     let disposed = false;
@@ -61,7 +63,10 @@ export function createStalkerCatalogPositions(
         const request = ++generation;
         const overlay = new Map<string, PlaybackPositionData>();
         pendingReads.add(overlay);
-        state.set('loading');
+        const previous = state();
+        // Keep the visible notice in place during a retry.
+        if (previous === 'error') state.set('retrying');
+        else if (!snapshot() && previous !== 'retrying') state.set('loading');
         try {
             const positions = await persistence.getAllPlaybackPositions(id);
             if (disposed || request !== generation || id !== current()) return;
@@ -102,7 +107,14 @@ export function createStalkerCatalogPositions(
             .savePlaybackPosition(data.playlistId, data)
             .catch(() => undefined);
     });
+    const switched = () => {
+        activate(null);
+        const id = current();
+        if (id) void refresh(id).catch(() => undefined);
+    };
+    window.addEventListener('iptvnator-profile-switched', switched);
     destroyRef.onDestroy(() => {
+        window.removeEventListener('iptvnator-profile-switched', switched);
         disposed = true;
         generation++;
         unsubscribe?.();
@@ -132,8 +144,7 @@ export function createStalkerCatalogPositions(
         const hasSeriesProgress = seriesPositions().has(id);
         if (
             store.selectedContentType() === 'series' ||
-            isStalkerSeriesFlag(item.is_series) ||
-            Boolean(item.series?.length)
+            isStalkerSeriesItem(item)
         ) {
             return {
                 watchState: resolvePortalSeriesWatchState(hasSeriesProgress),

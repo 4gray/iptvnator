@@ -54,7 +54,7 @@ describe('attachVjsPointerFocusRelease', () => {
     afterEach(() => {
         detach();
         root.remove();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     /** A pointer press as the pane sees it (jsdom lacks PointerEvent). */
@@ -177,10 +177,10 @@ describe('attachVjsPointerFocusRelease', () => {
     });
 
     it('forgets a pointer press after the attribution window', () => {
-        jest.useFakeTimers();
-        jest.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
         pointerDown();
-        jest.setSystemTime(new Date('2026-01-01T00:00:01.500Z'));
+        vi.setSystemTime(new Date('2026-01-01T00:00:01.500Z'));
         fullscreen.focus();
 
         expect(document.activeElement).toBe(fullscreen);

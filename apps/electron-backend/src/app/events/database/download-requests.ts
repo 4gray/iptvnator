@@ -26,6 +26,9 @@ import {
     encodeDownloadMetadataSnapshot,
 } from './download-metadata-snapshot';
 import { enqueueDownload, hasRuntimeDownload } from './download-runtime';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 export async function startDownloadRequest(
     data: StartDownloadRequest,
@@ -45,7 +48,7 @@ export async function startDownloadRequest(
     ) {
         throw new Error('Invalid download metadata snapshot');
     }
-    console.log('[Downloads] Enqueue download:', data.title);
+    logger.info('Enqueue download:', data.title);
     const db = await getDatabase();
 
     if (!data.playlistId) {
@@ -167,9 +170,7 @@ export async function startDownloadRequest(
                     : (await removePartialDownloadFileAsync(item.filePath)) !==
                       'unknown';
             if (!cleaned) {
-                console.error(
-                    '[Downloads] Could not verify retained partial cleanup'
-                );
+                logger.error('Could not verify retained partial cleanup');
                 return {
                     error: 'Could not delete the previous partial file',
                     id: item.id,
@@ -216,10 +217,7 @@ export async function startDownloadRequest(
     }
 
     if (existingPlaylist.length === 0) {
-        console.log(
-            '[Downloads] Creating playlist entry for:',
-            data.playlistId
-        );
+        logger.info('Creating playlist entry for:', data.playlistId);
         await db.insert(schema.playlists).values({
             id: data.playlistId,
             macAddress: data.macAddress,

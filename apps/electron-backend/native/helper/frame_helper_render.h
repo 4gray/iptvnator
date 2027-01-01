@@ -34,6 +34,12 @@
 
 namespace frame_helper {
 
+/* How long the render loop sleeps before it maps a readback that is still in
+ * flight. The GPU normally finishes within this time, so the map does not
+ * stall; a slower readback only blocks the idle render thread. */
+constexpr std::chrono::milliseconds READBACK_SETTLE_TIME{2};
+constexpr std::chrono::milliseconds IDLE_WAKE_INTERVAL{100};
+
 inline uint64_t nowNs() { return frame_shm_now_ns(); }
 
 struct ShmRing {
@@ -151,6 +157,13 @@ public:
     bool start(mpv_handle* mpv, const std::string& shmBaseName, int width,
                int height, std::string& errorOut);
     void requestResize(int width, int height);
+    /* False while nothing displays the frames (hidden window): mpv keeps its
+     * frame timing, but nothing is rendered, read back or published. */
+    void setPublishing(bool publishing);
+    /* True restores the earlier timing: a readback is published only when
+     * the next frame renders (or after the idle timeout). Diagnostics and
+     * A/B measurements only. */
+    void setDeferredPublish(bool deferred) { deferredPublish_ = deferred; }
     void stop();
     void notifyUpdate(); /* mpv render update callback -> wake render loop */
     void runLoop();      /* render thread body */
@@ -164,6 +177,7 @@ private:
     bool rebuildTargets(int width, int height);
     void publishPending();
     void renderFrame();
+    void skipFrame();
 
     mpv_handle* mpv_ = nullptr;
     GlContext gl_;
@@ -186,6 +200,9 @@ private:
     std::condition_variable cv_;
     bool updatePending_ = false;
     bool stopRequested_ = false;
+    bool publishing_ = true;
+    bool redrawPending_ = false;
+    bool deferredPublish_ = false;
     int pendingWidth_ = 0;
     int pendingHeight_ = 0;
     std::atomic<int> initState_{0};
@@ -296,6 +313,18 @@ inline void RenderPipeline::requestResize(int width, int height) {
     cv_.notify_all();
 }
 
+inline void RenderPipeline::setPublishing(bool publishing) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (publishing_ == publishing) return;
+        publishing_ = publishing;
+        /* The ring still holds the frame from before the pause. */
+        redrawPending_ = publishing;
+        updatePending_ = true;
+    }
+    cv_.notify_all();
+}
+
 inline void RenderPipeline::stop() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -334,6 +363,10 @@ inline void RenderPipeline::renderFrame() {
         {MPV_RENDER_PARAM_FLIP_Y, &flipY},
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
+    /* mpv_render_context_render() blocks until the new frame's display
+     * time. Publish the previous readback first: left for afterwards, every
+     * frame would reach the ring one frame interval late (40 ms at 25 fps). */
+    if (!deferredPublish_) publishPending();
     mpv_render_context_render(renderContext_, params);
 
     glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo_);
@@ -345,8 +378,20 @@ inline void RenderPipeline::renderFrame() {
     glReadPixels(0, 0, width_, height_, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV,
                  nullptr);
     glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    /* Submit the readback now, so it runs while the loop waits to map it. */
+    glFlush();
     pendingPbo_ = cursor_;
     cursor_ = (cursor_ + 1) % FRAME_SHM_RING_SLOTS;
+    mpv_render_context_report_swap(renderContext_);
+}
+
+inline void RenderPipeline::skipFrame() {
+    int skip = 1;
+    mpv_render_param params[] = {
+        {MPV_RENDER_PARAM_SKIP_RENDERING, &skip},
+        {MPV_RENDER_PARAM_INVALID, nullptr},
+    };
+    mpv_render_context_render(renderContext_, params);
     mpv_render_context_report_swap(renderContext_);
 }
 
@@ -368,17 +413,27 @@ inline void RenderPipeline::runLoop() {
         int resizeWidth = 0;
         int resizeHeight = 0;
         bool targetsRebuilt = false;
+        bool publishing = true;
+        bool redraw = false;
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            cv_.wait_for(lock, std::chrono::milliseconds(100), [&] {
-                return updatePending_ || stopRequested_;
-            });
+            /* A readback in flight is published a moment after its frame
+             * was rendered; mpv may not announce the next frame for a while
+             * (pause, end of file, low frame rates). */
+            const bool readbackInFlight = pendingPbo_ >= 0 && !deferredPublish_;
+            cv_.wait_for(lock,
+                         readbackInFlight ? READBACK_SETTLE_TIME
+                                          : IDLE_WAKE_INTERVAL,
+                         [&] { return updatePending_ || stopRequested_; });
             if (stopRequested_) break;
             updatePending_ = false;
             resizeWidth = pendingWidth_;
             resizeHeight = pendingHeight_;
             pendingWidth_ = 0;
             pendingHeight_ = 0;
+            publishing = publishing_;
+            redraw = redrawPending_;
+            redrawPending_ = false;
         }
 
         if (resizeWidth > 0 && resizeHeight > 0 &&
@@ -396,7 +451,12 @@ inline void RenderPipeline::runLoop() {
         const uint64_t flags = mpv_render_context_update(renderContext_);
         /* A resize installs an empty shm ring. Redraw the current frame even
          * while paused; the async PBO is published on the next loop. */
-        if (targetsRebuilt || (flags & MPV_RENDER_UPDATE_FRAME)) {
+        if (!publishing) {
+            /* A resize while hidden is redrawn when publishing resumes. */
+            publishPending();
+            if (flags & MPV_RENDER_UPDATE_FRAME) skipFrame();
+        } else if (targetsRebuilt || redraw ||
+                   (flags & MPV_RENDER_UPDATE_FRAME)) {
             renderFrame();
         } else {
             /* Flush a stranded readback so pause keeps the last frame. */

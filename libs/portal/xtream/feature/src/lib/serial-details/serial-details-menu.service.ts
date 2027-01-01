@@ -1,18 +1,21 @@
 import { computed, inject, Injectable, Signal, signal } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { NotificationService } from '@iptvnator/services/notifications';
 import { Router } from '@angular/router';
-import { TranslateService } from '@ngx-translate/core';
 import {
     createLogger,
     formatSeriesEpisodeCode,
     getSeriesNextUp,
     type SeriesQuickStartAction,
 } from '@iptvnator/portal/shared/util';
-import {
-    XTREAM_DATA_SOURCE,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
+import {
+    captureHistoryOwner,
+    XtreamHistoryOrder,
+} from '@iptvnator/services/history-events';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
     VideoPlayer,
     type ExternalPlayerName,
@@ -67,10 +70,10 @@ export class SerialDetailsMenuService {
         optional: true,
     });
     private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly historyOrder = inject(XtreamHistoryOrder);
     private readonly settingsStore = inject(SettingsStore);
     private readonly router = inject(Router);
-    private readonly snackBar = inject(MatSnackBar);
-    private readonly translate = inject(TranslateService);
+    private readonly notifications = inject(NotificationService);
     private readonly logger = createLogger('SerialDetailsMenu');
     private readonly bindings = signal<SerialDetailsMenuBindings | null>(null);
 
@@ -188,7 +191,6 @@ export class SerialDetailsMenuService {
             playbackActive: this.bindings()?.playbackActive() ?? false,
             startPending: this.bindings()?.startPending() ?? false,
             watchBatchRunning: container?.seasonWatchBatchRunning() ?? false,
-            sourcesCount: 0,
             externalPlayerHint:
                 quickStart && this.runtime.supportsManagedExternalPlayers
                     ? this.externalPlayer() === 'vlc'
@@ -282,7 +284,7 @@ export class SerialDetailsMenuService {
             // lands after the viewer moved on (or came back) is not the
             // current visit's problem.
             if (bindings.pageToken() === token) {
-                this.notify('PORTALS.PLAYBACK_ERROR');
+                this.notifications.error('PORTALS.PLAYBACK_ERROR');
             }
         }
     }
@@ -293,11 +295,11 @@ export class SerialDetailsMenuService {
             return;
         }
         try {
-            await navigator.clipboard.writeText(playback.streamUrl);
-            this.notify('PORTALS.STREAM_URL_COPIED');
+            await copyTextToClipboard(playback.streamUrl);
+            this.notifications.success('PORTALS.STREAM_URL_COPIED');
         } catch (error) {
             this.logger.warn('Copying the stream URL failed', error);
-            this.notify('DOWNLOADS.URL_COPY_FAILED');
+            this.notifications.error('DOWNLOADS.URL_COPY_FAILED');
         }
     }
 
@@ -318,34 +320,51 @@ export class SerialDetailsMenuService {
     private async hideFromContinueWatching(): Promise<void> {
         const playlistId = this.xtreamStore.currentPlaylist()?.id;
         const seriesId = this.seriesId();
-        if (!playlistId || !seriesId || !this.dataSource) {
+        const dataSource = this.dataSource;
+        if (!playlistId || !seriesId || !dataSource) {
             return;
         }
-        try {
-            const content = await this.dataSource.getContentByXtreamId(
+        const current = captureHistoryOwner(
+            sourceConnection()?.instanceId,
+            playlistId,
+            () => sourceConnection()?.instanceId,
+            'history'
+        );
+        const remove = async () => {
+            if (!current()) return;
+            const content = await dataSource.getContentByXtreamId(
                 seriesId,
                 playlistId,
                 'series'
             );
-            if (!content?.id) {
+            const contentId =
+                content?.id ??
+                ((await dataSource.supportsPortableHistory?.(playlistId))
+                    ? seriesId
+                    : null);
+            if (!contentId || !current()) {
                 return;
             }
-            await this.dataSource.removeRecentItem(
-                { id: content.id, type: 'series' },
+            await dataSource.removeRecentItem(
+                { id: contentId, type: 'series', providerId: seriesId },
                 playlistId
             );
+            if (!current()) return;
             // The refreshed list drops the row, and brings it back once the
             // series is played again.
             this.xtreamStore.loadRecentItems({ id: playlistId });
-            this.notify('PORTALS.DETAIL.HIDDEN_FROM_CONTINUE_WATCHING');
+            this.notifications.success(
+                'PORTALS.DETAIL.HIDDEN_FROM_CONTINUE_WATCHING'
+            );
+        };
+        try {
+            if (this.runtime.supportsXtreamSqliteDataSource) {
+                await this.historyOrder.run(playlistId, remove);
+            } else {
+                await remove();
+            }
         } catch (error) {
             this.logger.warn('Hiding the series from history failed', error);
         }
-    }
-
-    private notify(key: string): void {
-        this.snackBar.open(this.translate.instant(key), undefined, {
-            duration: 3000,
-        });
     }
 }

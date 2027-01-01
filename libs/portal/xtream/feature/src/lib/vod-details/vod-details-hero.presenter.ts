@@ -3,29 +3,36 @@ import { TranslateService } from '@ngx-translate/core';
 import {
     formatDurationLabel,
     formatRemainingLabel,
+    formatStreamQuality,
     parseDurationSeconds,
     playbackProgressPercent,
     type ExternalPlaybackButtonLabel,
     shortCountryList,
     shortCountryName,
+    streamQualityLabel,
     type RemainingTimeLabel,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { factualOnly } from '@iptvnator/portal/shared/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     youtubeEmbedUrl,
     type PlaybackPositionData,
     type TmdbCountryFacet,
     type TmdbEnrichedCastMember,
     type TmdbGenreFacet,
+    type VodSourceDescriptor,
     type XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
-import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
-import type { CrossPortalSimilarItem } from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
+import type { CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
 import {
     castMembersFromNames,
     splitPeopleNames,
     TrailerDialogService,
     type DetailActionButtonState,
+    findOtherSourceItem,
+    otherSourceRailItems,
     type SimilarRailItem,
 } from '@iptvnator/ui/components';
 import type { SimilarCatalogItem } from '../tmdb-similar.util';
@@ -51,6 +58,8 @@ interface VodDetailsHeroBindings {
     readonly info: Signal<XtreamVodInfo | null>;
     readonly position: Signal<PlaybackPositionData | null>;
     readonly hasPlaybackPosition: Signal<boolean>;
+    /** The pinned copy the primary button starts instead of the route's. */
+    readonly pinnedCopy: Signal<VodSourceDescriptor | null>;
     readonly isOfflinePrimary: Signal<boolean>;
     readonly externalLabel: Signal<ExternalPlaybackButtonLabel | null>;
     readonly externalIcon: Signal<string>;
@@ -101,6 +110,23 @@ export class VodDetailsHeroPresenter {
     readonly durationLabel = computed(() => {
         this.languageTick();
         return this.label(formatDurationLabel(this.durationSeconds()));
+    });
+
+    /**
+     * "4K · HEVC" for the copy the primary button starts. Provider facts
+     * only: a resolution guessed from a title stays in the sources panel.
+     * A download is the route's own copy and plays ahead of any pin.
+     */
+    readonly qualityLabel = computed(() => {
+        const bindings = this.bindings();
+        const pinned = bindings?.isOfflinePrimary()
+            ? null
+            : bindings?.pinnedCopy();
+        if (!pinned) {
+            return streamQualityLabel(this.info()?.video);
+        }
+        const { quality, codec } = factualOnly(pinned);
+        return formatStreamQuality(quality?.value, codec?.value);
     });
 
     /** One chip per TMDB genre facet, else the provider's list split up. */
@@ -220,14 +246,8 @@ export class VodDetailsHeroPresenter {
             posterUrl: item.posterUrl,
             year: item.year,
         }));
-        const crossPortal = (bindings?.similarInPortals() ?? []).map(
-            (item) => ({
-                key: `x${item.match.playlistId}-${item.match.xtreamId}`,
-                title: item.title,
-                posterUrl: item.posterUrl,
-                year: item.year,
-                tooltip: `${item.title} — ${item.match.playlistName}`,
-            })
+        const crossPortal = otherSourceRailItems(
+            bindings?.similarInPortals() ?? []
         );
         return [...local, ...crossPortal];
     });
@@ -259,13 +279,10 @@ export class VodDetailsHeroPresenter {
             bindings?.openSimilar(local);
             return;
         }
-        const crossPortal = bindings
-            ?.similarInPortals()
-            .find(
-                (candidate) =>
-                    `x${candidate.match.playlistId}-${candidate.match.xtreamId}` ===
-                    item.key
-            );
+        const crossPortal = findOtherSourceItem(
+            bindings?.similarInPortals() ?? [],
+            item.key
+        );
         if (crossPortal) {
             bindings?.openSimilarInPortals(crossPortal);
         }

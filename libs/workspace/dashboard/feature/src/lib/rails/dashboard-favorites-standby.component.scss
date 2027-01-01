@@ -1,0 +1,186 @@
+@use 'dashboard-rail-geometry' as geometry;
+
+// Compact Standby Screen (UI guidelines) in the dashboard's Favorites slot.
+// The glow and the lit hearts take the selection colour. One heart lights
+// every second and stays on for three; all motion is opacity and transform
+// in steps, it pauses while the document is hidden, and reduced motion
+// leaves every third heart lit.
+:host {
+    display: block;
+    @include geometry.host-tokens;
+
+    --favorites-standby-period: 8s;
+    --favorites-standby-accent: var(--app-selection-color);
+}
+
+.rail {
+    @include geometry.stack;
+}
+
+.rail__header {
+    @include geometry.header-box;
+}
+
+.rail__title {
+    margin: 0;
+    font-size: var(--app-text-xl);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.012em;
+    color: var(--app-heading-color);
+}
+
+.favorites-standby {
+    position: relative;
+    overflow: hidden;
+    padding: var(--app-space-4) var(--app-space-5) var(--app-space-5);
+    border-radius: var(--app-radius-xl);
+    background:
+        radial-gradient(
+            ellipse 50% 90% at 82% 100%,
+            color-mix(
+                in srgb,
+                var(--favorites-standby-accent) 14%,
+                transparent
+            ),
+            transparent 70%
+        ),
+        color-mix(in srgb, var(--app-heading-color) 4%, transparent);
+}
+
+.favorites-standby__hint {
+    max-width: 52ch;
+    margin: 0;
+    color: var(--app-body-color);
+    font-size: var(--app-text-sm);
+    line-height: 1.5;
+}
+
+.favorites-standby__cards {
+    display: flex;
+    gap: var(--rail-gap);
+    margin: var(--app-space-4) 0 0;
+    padding: 0;
+    list-style: none;
+    mask-image: linear-gradient(90deg, #000 78%, transparent);
+}
+
+.favorites-standby__card {
+    // Negative, so the row is already mid-sequence on the first frame and
+    // the light runs left to right.
+    --favorites-standby-delay: calc(
+        (var(--favorites-standby-turn) / 8 - 1) *
+            var(--favorites-standby-period)
+    );
+
+    position: relative;
+    flex: 0 0 var(--rail-card-width);
+    height: 112px;
+    overflow: hidden;
+    border-radius: var(--rail-radius);
+    background: color-mix(in srgb, var(--app-heading-color) 8%, transparent);
+}
+
+.favorites-standby__fill {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        160deg,
+        color-mix(in srgb, var(--favorites-standby-accent) 30%, transparent),
+        transparent 75%
+    );
+    opacity: 0;
+    animation: favorites-standby-lit var(--favorites-standby-period) infinite;
+    animation-delay: var(--favorites-standby-delay);
+}
+
+.favorites-standby__heart {
+    position: absolute;
+    top: var(--app-space-2);
+    right: var(--app-space-2);
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--app-heading-color) 12%, transparent);
+    animation: favorites-standby-pop var(--favorites-standby-period) infinite;
+    animation-delay: var(--favorites-standby-delay);
+
+    svg {
+        grid-area: 1 / 1;
+        width: 16px;
+        height: 16px;
+    }
+}
+
+.favorites-standby__heart-line {
+    fill: none;
+    stroke: var(--app-heading-color);
+    stroke-width: 2;
+}
+
+.favorites-standby__heart-fill {
+    fill: var(--favorites-standby-accent);
+    opacity: 0;
+    animation: favorites-standby-lit var(--favorites-standby-period) infinite;
+    animation-delay: var(--favorites-standby-delay);
+}
+
+@keyframes favorites-standby-lit {
+    0% {
+        opacity: 0;
+        animation-timing-function: steps(6);
+    }
+
+    4%,
+    36% {
+        opacity: 1;
+        animation-timing-function: steps(12);
+    }
+
+    46%,
+    100% {
+        opacity: 0;
+    }
+}
+
+@keyframes favorites-standby-pop {
+    0% {
+        transform: scale(0.8);
+        animation-timing-function: steps(6);
+    }
+
+    4% {
+        transform: scale(1.25);
+        animation-timing-function: steps(6);
+    }
+
+    9%,
+    100% {
+        transform: scale(1);
+    }
+}
+
+:host(.favorites-standby--paused) {
+    .favorites-standby__fill,
+    .favorites-standby__heart,
+    .favorites-standby__heart-fill {
+        animation-play-state: paused;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .favorites-standby__fill,
+    .favorites-standby__heart,
+    .favorites-standby__heart-fill {
+        animation: none;
+    }
+
+    .favorites-standby__card:nth-child(3n + 1) {
+        .favorites-standby__fill,
+        .favorites-standby__heart-fill {
+            opacity: 1;
+        }
+    }
+}

@@ -1,6 +1,9 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Sort');
 
 export enum SortBy {
     DATE_ADDED = 'date',
@@ -84,7 +87,7 @@ export class SortService {
 
             return defaultOptions;
         } catch (error) {
-            console.error(
+            logger.error(
                 'Error retrieving sort options from localStorage:',
                 error
             );
@@ -99,7 +102,7 @@ export class SortService {
                 JSON.stringify(options)
             );
         } catch (error) {
-            console.error('Error saving sort options to localStorage:', error);
+            logger.error('Error saving sort options to localStorage:', error);
         }
     }
 

@@ -75,29 +75,37 @@ function createController() {
         support: signal<EmbeddedMpvSupport | null>(support()),
         session: signal<EmbeddedMpvSession | null>(session()),
         stalled: signal(false),
-        togglePaused: jest.fn<Promise<void>, []>().mockResolvedValue(undefined),
-        seekTo: jest.fn<Promise<void>, [number]>().mockResolvedValue(undefined),
-        seekBy: jest.fn<Promise<boolean>, [number]>().mockResolvedValue(true),
-        applyVolume: jest
-            .fn<Promise<void>, [number]>()
+        togglePaused: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+        seekTo: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setAudioTrack: jest
-            .fn<Promise<void>, [number]>()
+        seekBy: vi
+            .fn<(...args: [number]) => Promise<boolean>>()
+            .mockResolvedValue(true),
+        applyVolume: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setSubtitleTrack: jest
-            .fn<Promise<void>, [number]>()
+        setAudioTrack: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setSpeed: jest
-            .fn<Promise<void>, [number]>()
+        setSubtitleTrack: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setAspect: jest
-            .fn<Promise<void>, [string]>()
+        setSpeed: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        startRecording: jest
-            .fn<Promise<RecordingState>, [string | undefined, string]>()
+        setAspect: vi
+            .fn<(...args: [string]) => Promise<void>>()
+            .mockResolvedValue(undefined),
+        startRecording: vi
+            .fn<
+                (
+                    ...args: [string | undefined, string]
+                ) => Promise<RecordingState>
+            >()
             .mockResolvedValue({ active: false }),
-        stopRecording: jest
-            .fn<Promise<RecordingState>, []>()
+        stopRecording: vi
+            .fn<() => Promise<RecordingState>>()
             .mockResolvedValue({ active: true }),
     };
 }
@@ -124,7 +132,7 @@ describe('EmbeddedMpvControlsAdapter command/session ordering', () => {
     let controller: ReturnType<typeof createController>;
 
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         controller = createController();
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
@@ -152,7 +160,7 @@ describe('EmbeddedMpvControlsAdapter command/session ordering', () => {
 
     afterEach(() => {
         TestBed.resetTestingModule();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('accepts a start acknowledgement written immediately before command resolution', async () => {
@@ -175,7 +183,7 @@ describe('EmbeddedMpvControlsAdapter command/session ordering', () => {
         adapter.commands.toggleRecording();
         expect(controller.stopRecording).toHaveBeenCalledTimes(1);
         await flushPromises();
-        jest.advanceTimersByTime(ACK_TIMEOUT_MS);
+        vi.advanceTimersByTime(ACK_TIMEOUT_MS);
         expect(adapter.state().recording.message).toBeNull();
     });
 
@@ -211,7 +219,7 @@ describe('EmbeddedMpvControlsAdapter command/session ordering', () => {
         adapter.commands.toggleRecording();
         expect(controller.startRecording).toHaveBeenCalledTimes(1);
         await flushPromises();
-        jest.advanceTimersByTime(ACK_TIMEOUT_MS);
+        vi.advanceTimersByTime(ACK_TIMEOUT_MS);
         expect(adapter.state().recording.message).toBeNull();
     });
 
@@ -259,7 +267,7 @@ describe('EmbeddedMpvControlsAdapter command/session ordering', () => {
             });
             adapter.commands.toggleRecording();
             setRecording(acknowledgedRecording);
-            jest.advanceTimersByTime(ACK_TIMEOUT_MS + 1);
+            vi.advanceTimersByTime(ACK_TIMEOUT_MS + 1);
             expect(adapter.state().recording.message).toBeNull();
             adapter.commands.toggleRecording();
             expect(originalCommand).toHaveBeenCalledTimes(1);
@@ -278,7 +286,7 @@ describe('EmbeddedMpvControlsAdapter command/session ordering', () => {
             expect(inverseCommand).toHaveBeenCalledTimes(1);
             await flushPromises();
             adapter.commands.toggleRecording();
-            jest.advanceTimersByTime(ACK_TIMEOUT_MS);
+            vi.advanceTimersByTime(ACK_TIMEOUT_MS);
             expect(adapter.state().recording.message).toBe(failureMessage);
             setRecording(acknowledgedRecording);
             TestBed.tick();
@@ -292,7 +300,7 @@ describe('EmbeddedMpvControlsAdapter command/session ordering', () => {
             adapter.commands.toggleRecording();
             expect(originalCommand).toHaveBeenCalledTimes(2);
             expect(inverseCommand).toHaveBeenCalledTimes(1);
-            jest.advanceTimersByTime(ACK_TIMEOUT_MS);
+            vi.advanceTimersByTime(ACK_TIMEOUT_MS);
             expect(adapter.state().recording.message).toBe(failureMessage);
             adapter.commands.toggleRecording();
             expect(originalCommand).toHaveBeenCalledTimes(3);
@@ -332,7 +340,7 @@ describe('EmbeddedMpvControlsAdapter command/session ordering', () => {
         TestBed.tick();
 
         expect(adapter.state().recording.message).toBe(addonError);
-        jest.advanceTimersByTime(ACK_TIMEOUT_MS + 1);
+        vi.advanceTimersByTime(ACK_TIMEOUT_MS + 1);
         expect(adapter.state().recording.message).toBe(addonError);
         adapter.commands.toggleRecording();
         expect(controller.startRecording).toHaveBeenCalledTimes(1);
@@ -351,7 +359,7 @@ describe('EmbeddedMpvControlsAdapter command/session ordering', () => {
         controller.startRecording.mockReturnValue(command.promise);
 
         adapter.commands.toggleRecording();
-        jest.advanceTimersByTime(ACK_TIMEOUT_MS);
+        vi.advanceTimersByTime(ACK_TIMEOUT_MS);
 
         expect(adapter.state().recording.message).toBe(
             'Failed to start recording'

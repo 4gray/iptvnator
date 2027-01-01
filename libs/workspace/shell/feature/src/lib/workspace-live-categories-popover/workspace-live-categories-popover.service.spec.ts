@@ -15,6 +15,7 @@ import { MockPipe } from 'ng-mocks';
 import { Subject, of } from 'rxjs';
 import {
     LIVE_CATEGORIES_POPOVER,
+    LIVE_COMPACT_VIEWPORT_QUERY,
     LiveLayoutSidebarStateService,
     liveSidebarStateStorageKey,
 } from '@iptvnator/portal/shared/util';
@@ -47,11 +48,22 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
     let routerEvents: Subject<unknown>;
     const drawer = { open: jest.fn(), close: jest.fn(), isOpen: () => false };
     let phoneViewport = false;
+    let compactListeners: ((event: MediaQueryListEvent) => void)[] = [];
 
+    function crossCompactBand(matches: boolean): void {
+        for (const listener of compactListeners) {
+            listener({ matches } as MediaQueryListEvent);
+        }
+        TestBed.inject(ApplicationRef).tick();
+    }
+
+    // Opens the popover and waits for its lazily loaded panel to attach.
     // Portal-attached views render on the next application tick; no fixture
     // drives change detection here.
-    function open(): void {
+    async function open(): Promise<void> {
         service.open(origin);
+        await import('./workspace-live-categories-popover.component');
+        await new Promise((resolve) => setTimeout(resolve));
         TestBed.inject(ApplicationRef).tick();
     }
 
@@ -66,13 +78,21 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
         routerEvents = new Subject();
         drawer.open.mockClear();
         phoneViewport = false;
+        compactListeners = [];
         Object.defineProperty(window, 'matchMedia', {
             configurable: true,
             writable: true,
             value: (query: string) => ({
                 matches: query.includes('640') && phoneViewport,
                 media: query,
-                addEventListener: jest.fn(),
+                addEventListener: (
+                    _type: string,
+                    listener: (event: MediaQueryListEvent) => void
+                ) => {
+                    if (query === LIVE_COMPACT_VIEWPORT_QUERY) {
+                        compactListeners.push(listener);
+                    }
+                },
                 removeEventListener: jest.fn(),
             }),
         });
@@ -144,8 +164,8 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
         localStorage.removeItem(liveSidebarStateStorageKey('portal'));
     });
 
-    it('opens the categories panel in popover presentation under the origin', () => {
-        open();
+    it('opens the categories panel in popover presentation under the origin', async () => {
+        await open();
 
         const panel = pane()?.querySelector(
             '[data-test-id="stub-context-panel"]'
@@ -155,16 +175,79 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
         expect(origin.getAttribute('aria-expanded')).toBe('true');
     });
 
-    it('toggles closed when opened again from the same origin', () => {
-        open();
-        open();
+    it('toggles closed when opened again from the same origin', async () => {
+        await open();
+        await open();
 
         expect(pane()).toBeNull();
         expect(origin.getAttribute('aria-expanded')).toBe('false');
     });
 
-    it('restores the rail from the footer and closes', () => {
-        open();
+    it('drops an open that is still loading when its trigger is pressed again', async () => {
+        service.open(origin);
+        expect(origin.getAttribute('aria-expanded')).toBe('true');
+        service.open(origin);
+        await import('./workspace-live-categories-popover.component');
+        await new Promise((resolve) => setTimeout(resolve));
+        TestBed.inject(ApplicationRef).tick();
+
+        expect(pane()).toBeNull();
+        expect(origin.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it.each([
+        [
+            'Escape',
+            () =>
+                document.dispatchEvent(
+                    new KeyboardEvent('keydown', {
+                        key: 'Escape',
+                        bubbles: true,
+                    })
+                ),
+        ],
+        [
+            'a press outside',
+            () =>
+                document.body.dispatchEvent(
+                    new Event('pointerdown', { bubbles: true })
+                ),
+        ],
+    ])('drops an open that is still loading on %s', async (_name, dismiss) => {
+        service.open(origin);
+        dismiss();
+        expect(origin.getAttribute('aria-expanded')).toBe('false');
+        await import('./workspace-live-categories-popover.component');
+        await new Promise((resolve) => setTimeout(resolve));
+        TestBed.inject(ApplicationRef).tick();
+
+        expect(pane()).toBeNull();
+    });
+
+    it('keeps a loading open when the press lands on its own trigger', async () => {
+        service.open(origin);
+        origin.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        await import('./workspace-live-categories-popover.component');
+        await new Promise((resolve) => setTimeout(resolve));
+        TestBed.inject(ApplicationRef).tick();
+
+        expect(pane()).not.toBeNull();
+        expect(origin.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('does not attach to a trigger that left the page while loading', async () => {
+        service.open(origin);
+        origin.remove();
+        await import('./workspace-live-categories-popover.component');
+        await new Promise((resolve) => setTimeout(resolve));
+        TestBed.inject(ApplicationRef).tick();
+
+        expect(pane()).toBeNull();
+        expect(origin.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('restores the rail from the footer and closes', async () => {
+        await open();
 
         (
             pane()?.querySelector(
@@ -177,9 +260,9 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
         expect(drawer.open).not.toHaveBeenCalled();
     });
 
-    it('opens the phone context drawer as well, since the rail is that drawer there', () => {
+    it('opens the phone context drawer as well, since the rail is that drawer there', async () => {
         phoneViewport = true;
-        open();
+        await open();
 
         service.showCategoriesPanel();
 
@@ -188,8 +271,8 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
         expect(drawer.open).toHaveBeenCalledTimes(1);
     });
 
-    it('closes after a category selection', () => {
-        open();
+    it('closes after a category selection', async () => {
+        await open();
 
         (
             pane()?.querySelector(
@@ -201,8 +284,8 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
         expect(sidebarState.stateOf('portal')()).toBe('categories-hidden');
     });
 
-    it('closes on backdrop click and leaves the rail folded', () => {
-        open();
+    it('closes on backdrop click and leaves the rail folded', async () => {
+        await open();
 
         const backdrop = document.querySelector(
             '.cdk-overlay-backdrop'
@@ -221,7 +304,7 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
             .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
             .mockReturnValue(10);
         try {
-            open();
+            await open();
             // CdkTrapFocus captures focus once the zone settles.
             await new Promise((resolve) => setTimeout(resolve));
 
@@ -246,8 +329,8 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
         }
     });
 
-    it('closes when a navigation starts, so it cannot float over the next route', () => {
-        open();
+    it('closes when a navigation starts, so it cannot float over the next route', async () => {
+        await open();
 
         routerEvents.next(new NavigationEnd(1, '/a', '/a'));
         expect(pane()).not.toBeNull();
@@ -257,8 +340,8 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
         expect(pane()).toBeNull();
     });
 
-    it('closes on any live-panel level change, e.g. Cmd/Ctrl+B reaching the layout through the dialog', () => {
-        open();
+    it('closes on any live-panel level change, e.g. Cmd/Ctrl+B reaching the layout through the dialog', async () => {
+        await open();
 
         sidebarState.collapse('portal');
         TestBed.inject(ApplicationRef).tick();
@@ -266,11 +349,24 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
         expect(pane()).toBeNull();
     });
 
-    it('does not hand focus back to a trigger inside a folded, inert rail', () => {
+    it('closes when widening past the compact band unfolds the rail without a level change (UI-67)', async () => {
+        sidebarState.setState('portal', 'expanded');
+        crossCompactBand(true);
+        expect(sidebarState.areCategoriesHiddenFor('portal')()).toBe(true);
+        await open();
+        expect(pane()).not.toBeNull();
+
+        crossCompactBand(false);
+
+        expect(sidebarState.stateOf('portal')()).toBe('expanded');
+        expect(pane()).toBeNull();
+    });
+
+    it('does not hand focus back to a trigger inside a folded, inert rail', async () => {
         const rail = document.createElement('div');
         rail.appendChild(origin);
         document.body.appendChild(rail);
-        open();
+        await open();
 
         rail.setAttribute('inert', '');
         service.close();
@@ -279,13 +375,47 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
         rail.remove();
     });
 
-    it('closes on Escape', () => {
-        open();
+    it('closes on Escape', async () => {
+        await open();
 
         document.body.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
         );
 
         expect(pane()).toBeNull();
+    });
+
+    it('closes on Escape from inside the panel, even when the overlay stream is taken', async () => {
+        await open();
+        const panel = document.querySelector(
+            'app-workspace-live-categories-popover'
+        ) as HTMLElement;
+        // A tooltip overlay stacked above takes the overlay keydown stream;
+        // the panel's own listener still closes it.
+        const escape = new KeyboardEvent('keydown', {
+            key: 'Escape',
+            bubbles: false,
+            cancelable: true,
+        });
+        panel.dispatchEvent(escape);
+
+        expect(escape.defaultPrevented).toBe(true);
+        expect(pane()).toBeNull();
+    });
+
+    it('ignores other keys and an Escape already handled inside the panel', async () => {
+        await open();
+        const panel = document.querySelector(
+            'app-workspace-live-categories-popover'
+        ) as HTMLElement;
+        panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        const handled = new KeyboardEvent('keydown', {
+            key: 'Escape',
+            cancelable: true,
+        });
+        handled.preventDefault();
+        panel.dispatchEvent(handled);
+
+        expect(pane()).not.toBeNull();
     });
 });

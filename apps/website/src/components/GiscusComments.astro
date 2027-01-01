@@ -23,26 +23,26 @@ const giscusConfig = {
 };
 ---
 
-<section class="mt-16 border-t border-surface-700/60 pt-10" aria-labelledby="blog-comments-heading">
+<section class="mt-20" aria-labelledby="blog-comments-heading">
   <div class="mb-6">
-    <h2 id="blog-comments-heading" class="font-display text-2xl font-semibold tracking-tight text-surface-100">
+    <h2 id="blog-comments-heading" class="font-display text-2xl font-semibold text-surface-100">
       Comments
     </h2>
   </div>
 
-  <div class="giscus min-h-40" data-giscus-target></div>
+  <div class="giscus" data-giscus-target></div>
 
-  <div data-giscus-prompt class="rounded-xl border border-surface-800 bg-surface-900/40 p-5">
+  <div data-giscus-prompt class="rounded-xl bg-surface-900 p-5">
     <button
       type="button"
       data-giscus-loader
       data-script-src="https://giscus.app/client.js"
       {...giscusConfig}
-      class="inline-flex items-center gap-2 rounded-lg border border-surface-700 bg-surface-900 px-4 py-2 font-mono text-xs uppercase tracking-[0.1em] text-accent-400 transition-colors hover:border-accent-500/60 hover:text-accent-300"
+      class="btn-secondary"
     >
       Show comments
     </button>
-    <p class="mt-3 text-sm leading-relaxed text-surface-500">
+    <p class="mt-3 text-sm leading-relaxed text-surface-300">
       Comments are hosted in GitHub Discussions. Loading them contacts giscus.app and github.com;
       nothing is requested from them until you choose to.
     </p>

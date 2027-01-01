@@ -1,3 +1,4 @@
+import { isBackKey } from '@iptvnator/tv/util';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 
@@ -45,10 +46,7 @@ export function PhoneSetupPanel({
             aria-label={compact ? 'Set up from phone' : undefined}
             onKeyDown={(event) => {
                 if (!compact) return;
-                if (
-                    event.keyCode === 461 ||
-                    ['Escape', 'BrowserBack', 'Backspace'].includes(event.key)
-                ) {
+                if (isBackKey(event)) {
                     event.preventDefault();
                     event.stopPropagation();
                     event.currentTarget
@@ -95,20 +93,19 @@ export function PhoneSetupPanel({
 export function PhoneInstructions({
     qr,
     remaining,
+    settings,
 }: {
     qr: string;
     remaining: number;
+    settings: boolean;
 }) {
+    const title = settings ? 'Change TV settings' : 'Add a TV source';
     return (
         <>
-            <img
-                class="pairing-qr"
-                src={qr}
-                alt="Scan this QR code to set up your TV from your phone"
-            />
+            <img class="pairing-qr" src={qr} alt={`${title} QR code`} />
             <div>
-                <h3>Open your phone’s camera</h3>
-                <p>Keep your phone on the same home network.</p>
+                <h3>{title}</h3>
+                <p>Scan with your phone on the same home network.</p>
                 <p class="muted" role="status">
                     Waiting for your phone · {Math.floor(remaining / 60)}:
                     {String(remaining % 60).padStart(2, '0')}

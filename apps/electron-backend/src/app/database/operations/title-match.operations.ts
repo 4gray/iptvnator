@@ -1,10 +1,12 @@
 import { sql } from 'drizzle-orm';
 import {
     CatalogTitleMatch,
+    type CatalogTitleMatchOptions,
     normalizeTitleKeys,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import { unlockedCategorySql } from '../parental-lock-state';
+import { matchStalkerTitles } from './stalker-title-match.operations';
 
 /**
  * Batched cross-playlist title matching for the actor page's "All portals"
@@ -108,4 +110,20 @@ export async function matchTitles(
     }
 
     return matches;
+}
+
+/**
+ * `DB_MATCH_TITLES`: imported Xtream playlists first, then, when asked for,
+ * the local copies of Stalker catalogs. The order matters to callers that
+ * take the first of equally good rows.
+ */
+export async function matchLibraryTitles(
+    db: AppDatabase,
+    titles: string[],
+    options?: CatalogTitleMatchOptions
+): Promise<CatalogTitleMatch[]> {
+    const matches = await matchTitles(db, titles);
+    return options?.stalker === true
+        ? [...matches, ...(await matchStalkerTitles(db, titles))]
+        : matches;
 }

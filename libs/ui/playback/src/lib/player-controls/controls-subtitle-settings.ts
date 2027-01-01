@@ -2,7 +2,7 @@ import type {
     PlayerController,
     PlayerSubtitleStyle,
 } from './player-controls.model';
-import { clampSubtitleDelay } from './subtitle-style';
+import { clampSubtitleDelay, steppedSubtitleRaise } from './subtitle-style';
 
 export interface ControlsSubtitleSettingsDeps {
     controller: () => PlayerController;
@@ -11,7 +11,7 @@ export interface ControlsSubtitleSettingsDeps {
 }
 
 /**
- * Owns the delay/size/color interactions of the subtitle popover: guard on the
+ * Owns the delay/size/position/color interactions of the subtitle popover: guard on the
  * capability, keep the controls revealed, clamp, and forward the command. The
  * popover intentionally stays open — these settings are tuned iteratively
  * against the running video.
@@ -21,9 +21,7 @@ export class ControlsSubtitleSettings {
 
     adjustDelay(deltaSeconds: number): void {
         const controller = this.deps.controller();
-        this.applyDelay(
-            controller.state().subtitleDelaySeconds + deltaSeconds
-        );
+        this.applyDelay(controller.state().subtitleDelaySeconds + deltaSeconds);
     }
 
     resetDelay(): void {
@@ -38,6 +36,23 @@ export class ControlsSubtitleSettings {
     setColor(color: string | null): void {
         const controller = this.deps.controller();
         this.applyStyle({ ...controller.state().subtitleStyle, color });
+    }
+
+    adjustRaise(direction: 1 | -1): void {
+        const style = this.deps.controller().state().subtitleStyle;
+        this.applyRaise(steppedSubtitleRaise(style, direction));
+    }
+
+    resetRaise(): void {
+        this.applyRaise(0);
+    }
+
+    private applyRaise(raisePercent: number): void {
+        const controller = this.deps.controller();
+        if (!controller.capabilities().subtitlePosition) {
+            return;
+        }
+        this.applyStyle({ ...controller.state().subtitleStyle, raisePercent });
     }
 
     private applyDelay(seconds: number): void {

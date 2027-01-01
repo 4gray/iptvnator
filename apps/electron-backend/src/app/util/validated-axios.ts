@@ -1,20 +1,26 @@
-import axios, {
+import type {
     AxiosRequestConfig,
     AxiosResponse,
     RawAxiosRequestHeaders,
 } from 'axios';
 import { Readable } from 'node:stream';
 import type { LookupAddress } from 'node:dns';
-import { Agent as HttpAgent } from 'node:http';
+import { Agent as HttpAgent, type ClientRequest } from 'node:http';
 import { Agent as HttpsAgent } from 'node:https';
-import { isIP, LookupFunction } from 'node:net';
-import { observeAgentSocketConnections } from '@iptvnator/shared/host-health';
-import { getProxyForUrl } from 'proxy-from-env';
+import { isIP, LookupFunction, SocketAddress } from 'node:net';
+import type { ResolvedProxy } from '@iptvnator/shared/interfaces';
 import {
     RemoteUrlPolicy,
     UnsafeUrlError,
     validateRemoteUrl,
 } from '../events/url-safety';
+import { loadAxios } from './lazy-axios';
+import type { createProxyAgentFactory } from './proxy-agent';
+import {
+    forceNativeDirectAgent,
+    observeHopConnections,
+} from './validated-direct-agent';
+import { proxyCoversUrl, selectProxyForRequest } from './validated-proxy';
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const SENSITIVE_HEADERS = new Set([
@@ -26,6 +32,19 @@ const SENSITIVE_HEADERS = new Set([
 export interface ValidatedRequestAgentFactory {
     createHttpAgent?(lookup?: LookupFunction): HttpAgent;
     createHttpsAgent?(lookup?: LookupFunction, url?: URL): HttpsAgent;
+    /**
+     * Hosts whose invalid TLS certificate the user has trusted. Carried on the
+     * factory so that when a manual proxy replaces it for a hop, the proxy
+     * agent keeps the same per-host `rejectUnauthorized` and a trusted
+     * self-signed portal still connects through the proxy (issue #153, point 3).
+     */
+    trustedInsecureTlsHosts?: readonly string[];
+    /**
+     * Certificate authorities the caller accepts for the target, kept for the
+     * same reason: a server behind a private CA must stay reachable through a
+     * proxy.
+     */
+    targetCa?: readonly string[];
 }
 
 export type ValidatedAxiosRequestConfig = Omit<
@@ -34,6 +53,12 @@ export type ValidatedAxiosRequestConfig = Omit<
 > & {
     agentFactory?: ValidatedRequestAgentFactory;
     onResponse?: () => void;
+    /** Only offer an ETag to the exact validated hop that issued it. */
+    ifNoneMatch?: (url: string) => string | undefined;
+    /** Replace all request headers on a host change or HTTPS downgrade. */
+    headersForUnsafeRedirect?: RawAxiosRequestHeaders;
+    /** Read the same verified address, without following a GET redirect. */
+    getAfterHead?: (response: AxiosResponse<unknown>, url: URL) => boolean;
     /**
      * Called once a hop's TCP connection is established (or a pooled, already
      * connected socket was handed to it). Lets the host connectivity guard
@@ -45,7 +70,50 @@ export type ValidatedAxiosRequestConfig = Omit<
      * proxy's, and its handshake proves nothing about the portal.
      */
     onConnect?: () => void;
+    /**
+     * A manual proxy to carry the request (issue #153). When set and the
+     * target host is not in the proxy's bypass list, every hop goes through the
+     * proxy: the proxy resolves the hostname (so no local DNS lookup or socket
+     * pinning), axios' own environment-proxy handling is turned off, and the
+     * connect observer is skipped because the observed socket would be the
+     * proxy's, not the portal's. A redirect to a bypassed host, or to a host
+     * the proxy does not cover, falls back to the normal direct path for that
+     * hop.
+     */
+    manualProxy?: ResolvedProxy;
+    /**
+     * Evaluate one specific proxy selection, overriding the ambient manual
+     * resolver and mode provider for this request alone (the settings "test"
+     * button, issue #153, point 5/6). A {@link ResolvedProxy} routes through
+     * that proxy; `'off'` forces direct with the environment proxy ignored;
+     * `'system'` follows the environment proxy. Left unset, the ambient
+     * resolver and mode provider apply as normal.
+     */
+    overrideProxy?: ResolvedProxy | 'off' | 'system';
 };
+
+/**
+ * The response of the hop that ended the redirect chain, plus that hop's
+ * address. Callers that care where a request really landed (a portal that
+ * redirects every path to its HTML page) read `finalUrl`; the axios
+ * `config.url` is per hop and not part of this contract.
+ */
+export type ValidatedAxiosResponse<T> = AxiosResponse<T> & {
+    finalUrl: string;
+};
+
+function withConditionalTag(
+    config: AxiosRequestConfig,
+    url: URL,
+    ifNoneMatch: ValidatedAxiosRequestConfig['ifNoneMatch']
+): AxiosRequestConfig {
+    const tag = ifNoneMatch?.(url.href);
+    if (!tag) return config;
+    return {
+        ...config,
+        headers: { ...config.headers, 'If-None-Match': tag },
+    };
+}
 
 function copyHeadersWithoutSensitiveValues(
     headers: AxiosRequestConfig['headers']
@@ -80,29 +148,37 @@ function createPinnedLookup(addresses: readonly string[]): LookupFunction {
         family: isIP(address),
     }));
 
-    return (_hostname, options, callback) => {
-        const requestedFamily = options.family;
-        const eligibleRecords = requestedFamily
-            ? records.filter((record) => record.family === requestedFamily)
-            : records;
+    // Match dns.lookup's timing so a connect error cannot race TLS setup.
+    return (_hostname, options, callback) =>
+        queueMicrotask(() => {
+            const requestedFamily = options.family;
+            const eligibleRecords = requestedFamily
+                ? records.filter((record) => record.family === requestedFamily)
+                : records;
 
-        if (eligibleRecords.length === 0) {
-            const error = new Error(
-                'Validated URL has no connectable address'
-            ) as NodeJS.ErrnoException;
-            error.code = 'ENOTFOUND';
-            callback(error, []);
-            return;
-        }
+            if (eligibleRecords.length === 0) {
+                const error = new Error(
+                    'Validated URL has no connectable address'
+                ) as NodeJS.ErrnoException;
+                error.code = 'ENOTFOUND';
+                callback(error, []);
+                return;
+            }
 
-        if (options.all) {
-            callback(null, eligibleRecords);
-            return;
-        }
+            if (options.all) {
+                callback(null, eligibleRecords);
+                return;
+            }
 
-        const selected = eligibleRecords[0];
-        callback(null, selected.address, selected.family);
-    };
+            const selected = eligibleRecords[0];
+            callback(null, selected.address, selected.family);
+        });
+}
+
+function canonicalAddress(address: string): string {
+    return isIP(address) === 6
+        ? new SocketAddress({ address, family: 'ipv6' }).address
+        : address;
 }
 
 function pinRequestToValidatedAddresses(
@@ -147,53 +223,6 @@ function pinRequestToValidatedAddresses(
     };
 }
 
-/**
- * Whether axios would route `url` through an environment proxy. The very
- * resolution axios' http adapter performs (`proxy-from-env`, the same pinned
- * package): `<protocol>_proxy` / `all_proxy` in either case with the same
- * lowercase-then-uppercase fallback, and `no_proxy` exemptions honoured — a
- * LAN portal listed there connects directly and keeps its observer.
- */
-function environmentProxiesUrl(url: URL): boolean {
-    return getProxyForUrl(url.href) !== '';
-}
-
-function observeHopConnections(
-    config: AxiosRequestConfig,
-    url: URL,
-    onConnect: (() => void) | undefined
-): AxiosRequestConfig {
-    if (!onConnect) {
-        return config;
-    }
-    // Unpinned requests keep axios' environment proxy support. Through a
-    // proxy the observed socket connects to the proxy, not the portal, and a
-    // proxy that accepts TCP but cannot reach the portal would then pass as
-    // the portal answering. No observer there: such requests keep reporting
-    // their timeouts as host-level, exactly as before the hook existed.
-    if (config.proxy !== false && environmentProxiesUrl(url)) {
-        return config;
-    }
-
-    if (url.protocol === 'https:') {
-        return {
-            ...config,
-            httpsAgent: observeAgentSocketConnections(
-                config.httpsAgent ?? new HttpsAgent(),
-                onConnect
-            ),
-        };
-    }
-
-    return {
-        ...config,
-        httpAgent: observeAgentSocketConnections(
-            config.httpAgent ?? new HttpAgent(),
-            onConnect
-        ),
-    };
-}
-
 function getRedirectValidationPolicy(
     currentUrl: string,
     initialOrigin: string | undefined,
@@ -221,17 +250,123 @@ function getRedirectValidationPolicy(
     };
 }
 
+/** The pinned address a HEAD actually connected to, or throws if unverifiable. */
+function headAddress(
+    response: AxiosResponse<unknown>,
+    addresses: readonly string[] | undefined
+): string {
+    const remote = (response.request as ClientRequest | undefined)?.socket
+        ?.remoteAddress;
+    const peer = remote && canonicalAddress(remote);
+    const address = remote
+        ? addresses?.find((candidate) => canonicalAddress(candidate) === peer)
+        : addresses?.length === 1
+          ? addresses[0]
+          : undefined;
+    if (!address) {
+        throw new UnsafeUrlError('Could not verify the HEAD address', 502);
+    }
+    return address;
+}
+
 /**
  * Runs an Axios request while validating the initial URL and every redirect.
  * Redirects are followed manually so each target passes through the same
  * private-network and protocol policy.
  */
+/**
+ * Build the axios config for one hop: pick the addresses to pin to, then decide
+ * the agent and proxy handling.
+ *
+ * Through the proxy axios' own environment-proxy handling is turned off (the
+ * agent is the proxy) and the connect observer is skipped: the observed socket
+ * is the proxy's, not the portal's. A direct hop sets `proxy: false` *before*
+ * the observer so the socket is still observed (it is the portal's) while the
+ * environment proxy is ignored; pinned hops already carry `proxy: false`.
+ * Direct is forced in off mode and whenever a manual proxy is configured: a hop
+ * reaching this branch with `effectiveProxy` set is a bypassed host, which must
+ * connect directly rather than fall through to a HTTP(S)_PROXY environment
+ * variable (issue #153, point 6). System mode with no manual proxy keeps axios'
+ * environment-proxy handling. `proxy: false` turns off only axios' env-proxy
+ * handling; an unpinned forced-direct hop with no agent would still take Node's
+ * native environment proxy via the global agent under `--use-env-proxy`, so it
+ * is also given an explicit native agent (issue #153, point 6 — P2-A).
+ */
+function buildHopConfig(input: {
+    requestConfig: ValidatedAxiosRequestConfig;
+    validatedUrl: URL;
+    targetAddresses: readonly string[] | undefined;
+    isInitialRequest: boolean;
+    initialOrigin: string | undefined;
+    initialAddresses: readonly string[] | undefined;
+    policy: RemoteUrlPolicy;
+    proxied: boolean;
+    proxyFactory: ReturnType<typeof createProxyAgentFactory> | undefined;
+    offMode: boolean;
+    effectiveProxy: ResolvedProxy | undefined;
+    onConnect: (() => void) | undefined;
+}): {
+    addresses: readonly string[] | undefined;
+    pinnedConfig: AxiosRequestConfig;
+} {
+    const {
+        requestConfig,
+        validatedUrl,
+        targetAddresses,
+        isInitialRequest,
+        initialOrigin,
+        initialAddresses,
+        policy,
+        proxied,
+        proxyFactory,
+        offMode,
+        effectiveProxy,
+        onConnect,
+    } = input;
+    const addresses =
+        !isInitialRequest &&
+        policy.allowPrivateNetworks &&
+        policy.allowPrivateNetworkRedirects === false &&
+        validatedUrl.origin === initialOrigin
+            ? initialAddresses
+            : targetAddresses;
+    const hopConfig =
+        proxied && proxyFactory
+            ? { ...requestConfig, agentFactory: proxyFactory }
+            : requestConfig;
+    const pinnedHop = pinRequestToValidatedAddresses(
+        hopConfig,
+        validatedUrl,
+        addresses
+    );
+    const forceDirect = offMode || Boolean(effectiveProxy);
+    const directHop = forceDirect
+        ? forceNativeDirectAgent(
+              { ...pinnedHop, proxy: false as const },
+              validatedUrl
+          )
+        : pinnedHop;
+    const pinnedConfig = proxied
+        ? { ...pinnedHop, proxy: false as const }
+        : observeHopConnections(directHop, validatedUrl, onConnect);
+    return { addresses, pinnedConfig };
+}
+
 export async function requestWithValidatedRedirects<T = unknown>(
     rawUrl: string,
-    { onResponse, onConnect, ...config }: ValidatedAxiosRequestConfig = {},
+    {
+        onResponse,
+        onConnect,
+        headersForUnsafeRedirect,
+        ifNoneMatch,
+        getAfterHead,
+        manualProxy,
+        overrideProxy,
+        ...config
+    }: ValidatedAxiosRequestConfig = {},
     policy: RemoteUrlPolicy = {},
     maxRedirects = 5
-): Promise<AxiosResponse<T>> {
+): Promise<ValidatedAxiosResponse<T>> {
     const originalValidateStatus =
         config.validateStatus ??
         ((status: number) => status >= 200 && status < 300);
@@ -239,11 +374,28 @@ export async function requestWithValidatedRedirects<T = unknown>(
     let requestConfig = { ...config };
     let initialOrigin: string | undefined;
     let initialAddresses: readonly string[] | undefined;
+    const { effectiveProxy, offMode, proxyFactory } = selectProxyForRequest(
+        overrideProxy,
+        manualProxy,
+        config.timeout,
+        config.agentFactory
+    );
 
     for (let redirectCount = 0; ; redirectCount += 1) {
+        // Decide per hop: a redirect may land on a bypassed host, or on one the
+        // proxy does not cover, which then takes the normal direct path. A bad
+        // URL here is left for validateRemoteUrl to reject with its own error.
+        const proxied = effectiveProxy
+            ? proxyCoversUrl(effectiveProxy, currentUrl)
+            : false;
+        const hopPolicy = getRedirectValidationPolicy(
+            currentUrl,
+            initialOrigin,
+            policy
+        );
         const validatedTarget = await validateRemoteUrl(
             currentUrl,
-            getRedirectValidationPolicy(currentUrl, initialOrigin, policy)
+            proxied ? { ...hopPolicy, resolveThroughProxy: true } : hopPolicy
         );
         const validatedUrl = validatedTarget.url;
         const isInitialRequest = !initialOrigin;
@@ -251,24 +403,22 @@ export async function requestWithValidatedRedirects<T = unknown>(
             initialOrigin = validatedUrl.origin;
             initialAddresses = validatedTarget.addresses;
         }
-        const addresses =
-            !isInitialRequest &&
-            policy.allowPrivateNetworks &&
-            policy.allowPrivateNetworkRedirects === false &&
-            validatedUrl.origin === initialOrigin
-                ? initialAddresses
-                : validatedTarget.addresses;
-        const pinnedConfig = observeHopConnections(
-            pinRequestToValidatedAddresses(
-                requestConfig,
-                validatedUrl,
-                addresses
-            ),
+        const { addresses, pinnedConfig } = buildHopConfig({
+            requestConfig,
             validatedUrl,
-            onConnect
-        );
-        const response = await axios<T>({
-            ...pinnedConfig,
+            targetAddresses: validatedTarget.addresses,
+            isInitialRequest,
+            initialOrigin,
+            initialAddresses,
+            policy,
+            proxied,
+            proxyFactory,
+            offMode,
+            effectiveProxy,
+            onConnect,
+        });
+        const response = await loadAxios()<T>({
+            ...withConditionalTag(pinnedConfig, validatedUrl, ifNoneMatch),
             maxRedirects: 0,
             url: validatedUrl.toString(),
             validateStatus: (status) =>
@@ -277,7 +427,32 @@ export async function requestWithValidatedRedirects<T = unknown>(
 
         onResponse?.();
         if (!REDIRECT_STATUSES.has(response.status)) {
-            return response;
+            if (
+                requestConfig.method?.toUpperCase() === 'HEAD' &&
+                getAfterHead?.(response, validatedUrl)
+            ) {
+                // Through the proxy the socket is the proxy's and the request
+                // is not pinned, so there is no local address to re-pin the
+                // GET to; it reuses the same proxy agent instead.
+                const getConfig = proxied
+                    ? { ...pinnedConfig }
+                    : pinRequestToValidatedAddresses(
+                          requestConfig,
+                          validatedUrl,
+                          [headAddress(response, addresses)]
+                      );
+                const result = await loadAxios()<T>({
+                    ...getConfig,
+                    method: 'GET',
+                    data: undefined,
+                    maxRedirects: 0,
+                    url: validatedUrl.href,
+                    validateStatus: (status) => status >= 200 && status < 300,
+                });
+                onResponse?.();
+                return Object.assign(result, { finalUrl: validatedUrl.href });
+            }
+            return Object.assign(response, { finalUrl: validatedUrl.href });
         }
 
         // No consumer owns intermediate bodies, including redirects rejected below.
@@ -329,9 +504,9 @@ export async function requestWithValidatedRedirects<T = unknown>(
             requestConfig = {
                 ...requestConfig,
                 auth: undefined,
-                headers: copyHeadersWithoutSensitiveValues(
-                    requestConfig.headers
-                ),
+                headers:
+                    headersForUnsafeRedirect ??
+                    copyHeadersWithoutSensitiveValues(requestConfig.headers),
                 params: undefined,
             };
         }

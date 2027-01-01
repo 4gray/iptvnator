@@ -1,5 +1,7 @@
 // Shared by the application and the decorative settings samples.
 
+@use '../../../libs/ui/styles/scales';
+
 @mixin light($preview: false) {
     --app-shell-bg: #eef0f3;
     --app-rail-bg: #eef0f3;
@@ -48,11 +50,8 @@
         // #2f7bff falls to 2.6:1 on the stronger tint.
         --app-focus-ring: #1d63e0;
 
-        // Live / on-air accent (broadcast indicator)
-        --app-live-color: #d12c2c;
-
-        // Done / watched status (episode watched toggle)
-        --app-success-color: #15803d;
+        // Status hues (`--app-status-*`, libs/ui/styles/_scales.scss).
+        @include scales.status-light;
 
         // Content area
         --app-content-shadow: -2px 4px 12px rgba(0, 0, 0, 0.06);
@@ -69,6 +68,14 @@
         // Typography — subdued, not pure black
         --app-body-color: #4a5060;
         --app-eyebrow-color: #535d6d;
+        // Muted text on a tint (selected or hovered rows, count badges,
+        // neutral pills), where the plain muted colour falls under 4.5:1:
+        // halfway to the heading, so it still reads as secondary.
+        --app-muted-on-tint-color: color-mix(
+            in srgb,
+            var(--app-heading-color) 50%,
+            var(--app-muted-color)
+        );
 
         // Provider accent colors
         --app-provider-xtream: #2f7bff;
@@ -78,7 +85,6 @@
         // Subscription-expiry chips (dashboard source cards). Text/surface pairs
         // are picked per theme to keep >= 4.5:1 small-text contrast against the
         // composited chip background.
-        --app-expiry-warn-text: #8a5300;
         --app-expiry-warn-surface: color-mix(in srgb, #d97706 16%, transparent);
         --app-expiry-expired-text: #b3261e;
         --app-expiry-expired-surface: color-mix(
@@ -108,10 +114,8 @@
 
         // Source lists (Sources page, playlist switcher) and their popovers.
         --app-line-strong: rgba(0, 0, 0, 0.12);
-        --app-font-mono:
-            'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
         // A failing source's tag and destructive menu items.
-        --app-danger-text: #b3261e;
+        --app-danger-text: var(--app-status-danger);
         --app-danger-surface: color-mix(in srgb, #d12c2c 12%, transparent);
         --app-neutral-tag-surface: rgba(0, 0, 0, 0.06);
         // One selected-row look for side lists and the switcher's current row:
@@ -177,11 +181,8 @@
         // selection tint.
         --app-focus-ring: #8cbaff;
 
-        // Live / on-air accent (broadcast indicator)
-        --app-live-color: #ff8f8f;
-
-        // Done / watched status (episode watched toggle)
-        --app-success-color: #4ade80;
+        // Status hues (`--app-status-*`, libs/ui/styles/_scales.scss).
+        @include scales.status-dark;
 
         // Content area
         --app-content-shadow: -4px 8px 20px rgba(0, 0, 0, 0.18);
@@ -200,6 +201,12 @@
         --app-body-color: #8b93a8; // muted blue-grey
         // readable secondary metadata
         --app-eyebrow-color: #a1aabd; // eyebrow labels
+        // Re-declared so it resolves against this context's colours.
+        --app-muted-on-tint-color: color-mix(
+            in srgb,
+            var(--app-heading-color) 50%,
+            var(--app-muted-color)
+        );
 
         // Provider accents (slightly brighter for dark bg)
         --app-provider-xtream: #78adff;
@@ -207,8 +214,7 @@
         --app-provider-m3u: #fbbf24;
 
         // Subscription-expiry chips — brighter text for the dark surfaces;
-        // expired matches the --app-live-color accent family.
-        --app-expiry-warn-text: #fbbf24;
+        // expired matches the --app-status-live accent family.
         --app-expiry-warn-surface: color-mix(in srgb, #fbbf24 16%, transparent);
         --app-expiry-expired-text: #ff8f8f;
         --app-expiry-expired-surface: color-mix(
@@ -236,7 +242,7 @@
         // re-declared so they resolve against this context's selection
         // colour, not the light values computed on `html`.
         --app-line-strong: rgba(255, 255, 255, 0.1);
-        --app-danger-text: #ff8d9b;
+        --app-danger-text: var(--app-status-danger);
         --app-danger-surface: rgba(255, 91, 110, 0.14);
         --app-neutral-tag-surface: rgba(255, 255, 255, 0.08);
         --app-list-selected-bg: var(--app-selection-surface);
@@ -248,7 +254,6 @@
 }
 
 @mixin cream($preview: false) {
-    @include light($preview);
     --app-shell-bg: #e9e1d4;
     --app-rail-bg: #e9e1d4;
     --app-content-bg: #f3eee4;
@@ -292,7 +297,6 @@
 }
 
 @mixin mocha($preview: false) {
-    @include dark($preview);
     --app-shell-bg: #171310;
     --app-rail-bg: #1e1916;
     --app-content-bg: #251f1b;
@@ -330,5 +334,119 @@
         --app-rating-color: #edc485;
         --app-popover-shadow: 0 24px 70px rgba(15, 10, 6, 0.6);
         --app-popover-backdrop: rgba(15, 10, 6, 0.5);
+    }
+}
+
+@mixin night-owl($preview: false) {
+    --app-shell-bg: #011627;
+    --app-rail-bg: #0b2232;
+    --app-content-bg: #071d2b;
+    --app-widget-bg: #102a3a;
+    --app-heading-color: #d6deeb;
+    --app-muted-color: #a5b8ca;
+    --app-selection-color: #82aaff;
+
+    @if not $preview {
+        --app-header-bg: #0b2232;
+        --app-widget-header-bg: #102a3a;
+        --app-card-hover-bg: #17384b;
+        --app-on-surface: #d6deeb;
+        --app-body-color: #b8c8d9;
+        --app-eyebrow-color: #a5b8ca;
+        --app-selection-text-color: #b3ccff;
+        --app-selection-on-color: #011627;
+        --app-focus-ring: #a7c5ff;
+        --app-provider-xtream: #82aaff;
+        --app-accent-gradient: linear-gradient(
+            135deg,
+            rgba(130, 170, 255, 0.12),
+            rgba(127, 219, 202, 0.07)
+        );
+        --app-hero-surface: rgba(16, 42, 58, 0.9);
+        --app-cta-bg: #d6deeb;
+        --app-cta-fg: #011627;
+        --app-cta-hover-bg: #edf3fc;
+        --app-cta-meta-fg: #43586c;
+        --app-popover-backdrop: rgba(1, 22, 39, 0.5);
+    }
+}
+
+@mixin black-oled($preview: false) {
+    --app-shell-bg: #000000;
+    --app-rail-bg: #080808;
+    --app-content-bg: #000000;
+    --app-widget-bg: #121212;
+    --app-heading-color: #dedede;
+    --app-muted-color: #a3a3a3;
+    --app-selection-color: #8ab4f8;
+
+    @if not $preview {
+        --app-header-bg: #080808;
+        --app-widget-header-bg: #121212;
+        --app-card-hover-bg: #1c1c1c;
+        --app-on-surface: #dedede;
+        --app-body-color: #b8b8b8;
+        --app-eyebrow-color: #a3a3a3;
+        --app-selection-text-color: #aecbfa;
+        --app-selection-on-color: #000000;
+        --app-focus-ring: #aecbfa;
+        --app-provider-xtream: #8ab4f8;
+        --app-accent-gradient: linear-gradient(
+            135deg,
+            rgba(138, 180, 248, 0.08),
+            rgba(138, 180, 248, 0.03)
+        );
+        --app-hero-surface: #121212;
+        --app-cta-bg: #dedede;
+        --app-cta-fg: #000000;
+        --app-cta-hover-bg: #eeeeee;
+        --app-cta-meta-fg: #505050;
+        --app-popover-backdrop: rgba(0, 0, 0, 0.5);
+    }
+}
+
+// Accessibility preset: pure black and white, a yellow accent, visible
+// borders and a thicker focus ring, for low vision and viewing from a sofa.
+@mixin high-contrast($preview: false) {
+    // The preview is self-contained. The app shares Black OLED's base.
+    @if $preview {
+        --app-shell-bg: #000000;
+        --app-content-bg: #000000;
+    }
+    --app-rail-bg: #000000;
+    --app-widget-bg: #0f0f0f;
+    --app-heading-color: #ffffff;
+    --app-muted-color: #e6e6e6;
+    --app-selection-color: #ffd60a;
+
+    @if not $preview {
+        --app-header-bg: #000000;
+        --app-widget-header-bg: #0f0f0f;
+        --app-card-hover-bg: #1f1f1f;
+        --app-on-surface: #ffffff;
+        --app-body-color: #f0f0f0;
+        --app-eyebrow-color: #e6e6e6;
+        --app-hover-overlay: rgba(255, 255, 255, 0.16);
+        --app-search-bg: #000000;
+        --app-search-border: rgba(255, 255, 255, 0.6);
+        --app-widget-border: rgba(255, 255, 255, 0.45);
+        --app-widget-header-border: rgba(255, 255, 255, 0.45);
+        --app-separator: rgba(255, 255, 255, 0.45);
+        --app-line-strong: rgba(255, 255, 255, 0.55);
+        --app-selection-text-color: #ffe14d;
+        --app-focus-ring: #ffd60a;
+        --app-focus-ring-width: 3px;
+        --app-list-selected-outline: var(--app-selection-color);
+        --app-accent-gradient: linear-gradient(
+            135deg,
+            rgba(255, 214, 10, 0.1),
+            rgba(255, 214, 10, 0.04)
+        );
+        --app-hero-surface: #0f0f0f;
+        --app-cta-bg: #ffffff;
+        --app-cta-hover-bg: #ffd60a;
+        --app-cta-meta-fg: #333333;
+        --app-rating-color: #ffd60a;
+        --app-popover-backdrop: rgba(0, 0, 0, 0.7);
     }
 }

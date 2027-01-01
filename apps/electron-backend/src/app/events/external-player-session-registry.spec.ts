@@ -18,6 +18,7 @@ describe('ExternalPlayerSessionRegistry', () => {
     it('creates launching sessions and marks them opened', () => {
         const session = registry.beginSession({
             player: 'mpv',
+            launchId: 'synthetic-launch',
             title: 'Example',
             streamUrl: 'https://example.com/video.m3u8',
         });
@@ -28,6 +29,10 @@ describe('ExternalPlayerSessionRegistry', () => {
         const opened = registry.markOpened(session.id);
         expect(opened?.status).toBe('opened');
         expect(updates.at(-1)?.status).toBe('opened');
+        expect(updates.map((update) => update.launchId)).toEqual([
+            'synthetic-launch',
+            'synthetic-launch',
+        ]);
     });
 
     it('numbers sessions in the order they began', () => {
@@ -50,14 +55,37 @@ describe('ExternalPlayerSessionRegistry', () => {
         );
     });
 
+    it('lists the sessions whose player may still run', () => {
+        const begin = (title: string) =>
+            registry.beginSession({
+                player: 'mpv',
+                title,
+                streamUrl: 'https://streams.example.test/one.m3u8',
+            });
+        const launching = begin('Launching');
+        const opened = begin('Opened');
+        const closed = begin('Closed');
+        const failed = begin('Failed');
+        registry.markOpened(opened.id);
+        registry.markClosed(closed.id);
+        registry.markError(failed.id, 'synthetic failure');
+
+        expect(registry.listOpenSessions().map(({ id }) => id)).toEqual([
+            launching.id,
+            opened.id,
+        ]);
+    });
+
     it('keeps close capability and closes the session explicitly', async () => {
-        const close = jest.fn();
         const session = registry.beginSession({
             player: 'vlc',
             title: 'Example',
             streamUrl: 'https://example.com/video.m3u8',
         });
 
+        const close = jest.fn(() => {
+            registry.markClosed(session.id);
+        });
         registry.attachCloser(session.id, close);
 
         expect(registry.getSession(session.id)?.canClose).toBe(true);
@@ -66,6 +94,7 @@ describe('ExternalPlayerSessionRegistry', () => {
 
         expect(close).toHaveBeenCalled();
         expect(closed?.status).toBe('closed');
+        expect(closed?.closedByRequest).toBe(true);
         expect(closed?.canClose).toBe(false);
         expect(registry.getActiveSessionId()).toBeNull();
     });
@@ -83,6 +112,7 @@ describe('ExternalPlayerSessionRegistry', () => {
         const closed = await registry.closeSession(session.id);
 
         expect(close).not.toHaveBeenCalled();
+        expect(closed?.closedByRequest).toBeUndefined();
         expect(closed).toMatchObject({
             id: session.id,
             status: 'closed',

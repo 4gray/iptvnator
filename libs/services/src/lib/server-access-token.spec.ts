@@ -1,5 +1,7 @@
 import {
     clearServerAccessToken,
+    isBackendUrl,
+    isGatewayOutage,
     readServerAccessToken,
     SERVER_ACCESS_TOKEN_OWNER_KEY,
     SERVER_ACCESS_TOKEN_STORAGE_KEY,
@@ -50,5 +52,37 @@ describe('server access token', () => {
             refuse.mockRestore();
         }
         expect(writeServerAccessToken('s3cret', 'i-1')).toBe(true);
+    });
+});
+
+describe('isGatewayOutage', () => {
+    it('treats a gateway page for a down backend as an outage', () => {
+        expect(isGatewayOutage(502, 'text/html')).toBe(true);
+        expect(isGatewayOutage(504, undefined)).toBe(true);
+    });
+
+    it('leaves JSON errors and other statuses to the caller', () => {
+        expect(isGatewayOutage(503, 'application/json')).toBe(false);
+        expect(isGatewayOutage(500, 'text/html')).toBe(false);
+    });
+});
+
+describe('isBackendUrl', () => {
+    const page = 'https://app.example/';
+
+    it('matches the backend path and paths below it', () => {
+        expect(isBackendUrl('/api', '/api', page)).toBe(true);
+        expect(isBackendUrl('/api/playlists', '/api/', page)).toBe(true);
+    });
+
+    it('rejects other origins and sibling paths', () => {
+        expect(isBackendUrl('https://other.example/api', '/', page)).toBe(
+            false
+        );
+        expect(isBackendUrl('/apix', '/api', page)).toBe(false);
+    });
+
+    it('rejects a URL it cannot parse', () => {
+        expect(isBackendUrl('http://[', '/api', page)).toBe(false);
     });
 });

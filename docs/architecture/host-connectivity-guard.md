@@ -43,9 +43,12 @@ Each runtime owns its instance:
 
 A breaker keyed on "the endpoint did not answer" is only useful once _not
 answering_ is bounded. `apps/web-backend` originally passed no `timeout` at all,
-so a silent host hung on OS-level TCP timeouts. Both runtimes now use the same
-budgets: Xtream 30 s, Stalker 15 s (30 s for `create_link`, which mints a stream
-URL before answering), playlist and XMLTV downloads 30 s.
+so a silent host hung on OS-level TCP timeouts. Both runtimes give Xtream 30 s,
+Stalker 15 s (30 s for `create_link`, which mints a stream URL before answering),
+and on-demand playlist downloads 120 s. Background playlist downloads use
+30 s during Electron startup auto-update and source synchronization in both
+runtimes. The web backend's XMLTV timeout is 30 s; its numbers live in
+`PROVIDER_REQUEST_TIMEOUT_MS` (`@iptvnator/shared/interfaces/provider-gateway`).
 
 Those numbers are safe for large downloads. On axios 1.20's native HTTP
 transport (`maxRedirects: 0`) each hop's `timeout` is **not** a wall-clock deadline for the
@@ -115,14 +118,14 @@ handled by monotonic admission ids (#1438).
 Being wrong here means refusing to talk to a portal that works, so every rule
 errs towards contacting the host:
 
-|             |                                                                        |
-| ----------- | ---------------------------------------------------------------------- |
-| Trip        | 2 consecutive host-level failures within an inclusive 120 s window     |
-| Open for    | 30 s (`OPEN_DURATION_MS`), matching the repo's other cooldowns         |
-| Half-open   | exactly ONE trial request; the rest keep fast-failing until it settles |
-| Reset       | any HTTP response — 200, 404, even 502; an accepted TCP connection clears the streak but not an open breaker |
-| Key         | `URL.origin` — scheme, host **and** port (see below)                   |
-| Kill switch | `IPTVNATOR_DISABLE_CONNECTIVITY_GUARD=1` (read per call)               |
+|            |                                                                                                                |
+| ---------- | -------------------------------------------------------------------------------------------------------------- |
+| Trip       | 2 consecutive host-level failures within an inclusive 120 s window                                             |
+| Open for   | 30 s (`OPEN_DURATION_MS`), matching the repo's other cooldowns                                                 |
+| Half-open  | exactly ONE trial request; the rest keep fast-failing until it settles                                         |
+| Reset      | any HTTP response — 200, 404, even 502; an accepted TCP connection clears the streak but not an open breaker   |
+| Key        | `URL.origin` — scheme, host **and** port (see below)                                                           |
+| Off switch | `IPTVNATOR_DISABLE_CONNECTIVITY_GUARD=1` (read per call); the only one for the self-hosted server, so it stays |
 
 **Host-level failure** means an error with no HTTP response whose code is one of
 `ETIMEDOUT`, `ECONNABORTED`, `ENOTFOUND`, `EAI_AGAIN`, `ECONNREFUSED`,
@@ -183,7 +186,9 @@ disables automatic redirects and holds one admission for the entire chain.
 `ProviderRequestError.initialResponded` becomes true only after receiving an
 actual redirect response. A later transport or DNS failure, URL policy refusal,
 invalid location, cycle or exhausted budget therefore clears the initial
-endpoint's failure streak when the chain settles. This also handles redirects
+endpoint's failure streak when the chain settles, including when the Xtream
+browser request disconnects after a redirect. A disconnect before any response
+does not count as a failure. This also handles redirects
 that change only the query. It does not release the half-open slot early: the
 route retains ownership through validation, all hops and the final body, and
 releases in `finally` even when reporting throws. Before any redirect, initial
@@ -349,7 +354,7 @@ would defeat it.
 
 Call sites:
 
-- `retryContentInitialization` (`with-content.feature.ts`) — the Xtream
+- `retryContentInitialization` (`with-content.retry.ts`) — the Xtream
   content-gate Retry button. The reset is the **first** awaited statement, before
   the portal status check: a tripped guard fast-fails that check, its
   `unavailable` verdict returns early, and a reset placed any later would never
@@ -357,7 +362,7 @@ Call sites:
 - `StalkerPortalDiscoveryService.discover()` — one site covering import, the Edit
   dialog and lazy repair, which also guarantees a freshly edited address never
   inherits a refusal recorded for the previous one.
-- `retryContentPage` (`with-stalker-content.feature.ts`) — the Stalker grid
+- `retryContentPage` (`with-stalker-content.methods.ts`) — the Stalker grid
   tail's append retry.
 - `StalkerSearchComponent`'s search-page retry — the search results have their
   own append error and retry, separate from the catalog's.
@@ -436,5 +441,5 @@ module's contract that unreachable ≠ contacted-and-refused. The
   `xtream.events.spec.ts` — trip, fast-fail without contacting axios, reset,
   exemption, long pending requests and redirect chains, cancellation, cleanup
   when debug reporting throws, and the absence of per-request log spam.
-- `libs/portal/stalker/data-access/src/lib/stalker-portal-discovery.utils.spec.ts`
+- `libs/portal/stalker/client/src/lib/stalker-portal-discovery.utils.spec.ts`
   and `stalker-portal-repair.service.spec.ts` — the message contract.

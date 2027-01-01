@@ -4,7 +4,7 @@ import {
     DownloadsService,
     type DownloadItem,
     type DownloadStartInput,
-} from '@iptvnator/services';
+} from '@iptvnator/services/downloads';
 import type { ElectronBridgeDownloadStartResult } from '@iptvnator/shared/interfaces';
 import type { EpisodeDownloadIdentity } from '@iptvnator/portal/shared/util';
 import type { EpisodeDownloadCandidate } from './season-download.models';

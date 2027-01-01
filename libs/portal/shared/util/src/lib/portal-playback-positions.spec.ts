@@ -37,7 +37,7 @@ describe('portal playback positions', () => {
     });
 
     it('dates a row a page writes itself, and leaves a dated row alone', () => {
-        jest.useFakeTimers().setSystemTime(new Date('2026-10-08T09:00:00Z'));
+        vi.useFakeTimers().setSystemTime(new Date('2026-10-08T09:00:00Z'));
         try {
             const tick = row(600);
             expect(stampPlaybackPositionNow(tick)).toEqual({
@@ -50,7 +50,7 @@ describe('portal playback positions', () => {
             const stored = { ...row(600), updatedAt: '2026-10-03 08:00:00' };
             expect(stampPlaybackPositionNow(stored)).toBe(stored);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 });

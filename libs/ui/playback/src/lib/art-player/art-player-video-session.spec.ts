@@ -10,7 +10,7 @@ describe('ArtPlayerVideoSession', () => {
         const player = createPlayer();
         const issues: unknown[] = [];
         const times: unknown[] = [];
-        const ended = jest.fn();
+        const ended = vi.fn();
         const session = new ArtPlayerVideoSession({
             player,
             sourceUrl: 'https://example.test/movie.mkv',
@@ -53,6 +53,41 @@ describe('ArtPlayerVideoSession', () => {
         expect(ended).toHaveBeenCalledTimes(1);
     });
 
+    it('reports and resumes on a catch-up archive clock when one is given', () => {
+        const player = createPlayer();
+        const times: Array<{ currentTime: number }> = [];
+        const resumeAt = vi.fn();
+        const session = new ArtPlayerVideoSession({
+            player,
+            sourceUrl: 'https://example.test/archive.ts',
+            getStartTime: () => 120,
+            getDuration: () => 600,
+            timeline: () => ({
+                position: () => 300,
+                duration: () => 600,
+                seekTo: () => undefined,
+            }),
+            resumeAt,
+            persistSharedVolume: true,
+            emitPlaybackIssue: () => undefined,
+            emitTimeUpdate: (value) => times.push(value),
+            emitPlaybackEnded: () => undefined,
+        });
+        session.attach();
+
+        player.emit('ready');
+        const [seconds, seekElement] = resumeAt.mock.calls[0];
+        expect(seconds).toBe(120);
+        seekElement(7);
+        expect(player.seek).toBe(7);
+        player.currentTime = 5;
+        player.emit('video:timeupdate');
+        expect(times.at(-1)).toEqual(
+            expect.objectContaining({ currentTime: 300 })
+        );
+        session.destroy();
+    });
+
     it('persists shared-control volume without changing legacy storage behavior', () => {
         const sharedPlayer = createPlayer();
         const sharedSession = createSession(sharedPlayer, true);
@@ -68,6 +103,30 @@ describe('ArtPlayerVideoSession', () => {
         legacyPlayer.video.volume = 0.7;
         legacyPlayer.video.dispatchEvent(new Event('volumechange'));
         expect(localStorage.getItem('volume')).toBeNull();
+    });
+
+    it('passes on that the engine knows a fixed end', () => {
+        const player = createPlayer();
+        const times: unknown[] = [];
+        const session = new ArtPlayerVideoSession({
+            player,
+            sourceUrl: 'https://example.test/film.m3u8',
+            getStartTime: () => 0,
+            getDuration: () => 734,
+            persistSharedVolume: true,
+            isFiniteSource: () => true,
+            emitPlaybackIssue: () => undefined,
+            emitTimeUpdate: (value) => times.push(value),
+            emitPlaybackEnded: () => undefined,
+        });
+        session.attach();
+
+        player.emit('video:timeupdate');
+
+        expect(times).toEqual([
+            expect.objectContaining({ duration: 734, finiteSource: true }),
+        ]);
+        session.destroy();
     });
 
     it('uses the source-resolved duration for time updates', () => {
@@ -96,7 +155,7 @@ describe('ArtPlayerVideoSession', () => {
 
     it('removes native and ArtPlayer listeners exactly on destroy', () => {
         const player = createPlayer();
-        const ended = jest.fn();
+        const ended = vi.fn();
         const session = new ArtPlayerVideoSession({
             player,
             sourceUrl: 'https://example.test/movie.mp4',
@@ -107,7 +166,7 @@ describe('ArtPlayerVideoSession', () => {
             emitTimeUpdate: () => undefined,
             emitPlaybackEnded: ended,
         });
-        const removeEventListener = jest.spyOn(
+        const removeEventListener = vi.spyOn(
             player.video,
             'removeEventListener'
         );
@@ -150,7 +209,7 @@ function createSession(
 class MockArtplayer {
     readonly video = document.createElement('video');
     readonly handlers = new Map<string, Array<(...args: unknown[]) => void>>();
-    readonly on = jest.fn(
+    readonly on = vi.fn(
         (event: string, handler: (...args: unknown[]) => void) => {
             const handlers = this.handlers.get(event) ?? [];
             handlers.push(handler);
@@ -158,7 +217,7 @@ class MockArtplayer {
             return this;
         }
     );
-    readonly off = jest.fn(
+    readonly off = vi.fn(
         (event: string, handler: (...args: unknown[]) => void) => {
             const handlers = this.handlers.get(event) ?? [];
             this.handlers.set(

@@ -24,30 +24,38 @@
             (scroll)="onRibbonScroll()"
             (wheel)="onRibbonWheel($event)"
         >
-            @for (
-                chip of panel().chips;
-                track chip.id;
-                let index = $index
-            ) {
+            @for (chip of panel().chips; track chip.id; let index = $index) {
                 <button
                     #chip
                     type="button"
-                    role="menuitemradio"
+                    [attr.data-embedded-mpv-chip]="chip.id"
+                    [attr.role]="
+                        panel().actions || chip.action
+                            ? 'menuitem'
+                            : 'menuitemradio'
+                    "
                     class="embedded-mpv-dock-panel__chip"
                     [class.embedded-mpv-dock-panel__chip--selected]="
                         chip.selected
                     "
-                    [attr.aria-checked]="chip.selected"
+                    [attr.aria-checked]="
+                        panel().actions || chip.action ? null : chip.selected
+                    "
+                    [attr.aria-label]="chip.description ?? null"
                     [attr.tabindex]="chipTabIndex(chip.selected, index)"
-                    [title]="chip.label"
+                    [title]="chip.description ?? chip.label"
                     (click)="chipSelected.emit(chip.id)"
                 >
                     @if (chip.selected) {
                         <mat-icon aria-hidden="true">check</mat-icon>
+                    } @else if (chip.icon) {
+                        <mat-icon aria-hidden="true">{{ chip.icon }}</mat-icon>
                     }
-                    <span class="embedded-mpv-dock-panel__chip-label">{{
-                        chip.label
-                    }}</span>
+                    @if (chip.label) {
+                        <span class="embedded-mpv-dock-panel__chip-label">{{
+                            chip.label
+                        }}</span>
+                    }
                 </button>
             }
         </div>

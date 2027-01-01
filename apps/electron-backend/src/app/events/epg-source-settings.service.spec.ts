@@ -38,7 +38,10 @@ describe('committed EPG source reconciliation', () => {
         });
         (getDatabase as jest.Mock).mockResolvedValue({
             select,
-            selectDistinct: select,
+            all: () =>
+                [epgChannels, epgPrograms, epgChannelSources].flatMap(
+                    (table) => rows.get(table) ?? []
+                ),
         });
     });
 

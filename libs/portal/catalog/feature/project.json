@@ -7,6 +7,10 @@
     "tags": ["scope:portal", "domain:portal-shared", "type:feature"],
     "implicitDependencies": ["ui-styles"],
     "targets": {
+        "test": {
+            "executor": "nx:run-commands",
+            "metadata": { "technologies": ["vitest"] }
+        },
         "lint": {
             "inputs": [
                 "default",

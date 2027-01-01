@@ -1,4 +1,7 @@
-import type { CatchupDownloadMetadata } from '@iptvnator/shared/interfaces';
+import type {
+    CatchupDownloadMetadata,
+    ElectronBridgeEpisodeIdentityScope,
+} from '@iptvnator/shared/interfaces';
 import { sql } from 'drizzle-orm';
 import {
     index,
@@ -27,7 +30,9 @@ export const downloads = sqliteTable(
         seriesXtreamId: integer('series_xtream_id'),
         seasonNumber: integer('season_number'),
         episodeNumber: integer('episode_number'),
-        episodeIdentityScope: text('episode_identity_scope'),
+        episodeIdentityScope: text(
+            'episode_identity_scope'
+        ).$type<ElectronBridgeEpisodeIdentityScope>(),
         // Download metadata
         title: text('title').notNull(),
         url: text('url').notNull(),

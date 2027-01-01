@@ -1,0 +1,66 @@
+---
+import Breadcrumbs from './Breadcrumbs.astro';
+
+/**
+ * Opening of a feature or download page: the app runs off the right edge of
+ * the page and the copy sits on the dark side of it, like a lower third. On
+ * narrow screens the picture follows the copy instead of lying behind it.
+ */
+export interface Screenshot {
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
+}
+
+interface Props {
+  trail: { label: string; href?: string }[];
+  title: string;
+  lede: string;
+  facts: string[];
+  screenshot: Screenshot;
+}
+
+const { trail, title, lede, facts, screenshot } = Astro.props;
+---
+
+<section class="relative overflow-hidden pt-24 lg:pb-20 lg:pt-28">
+  <div class="wrap relative z-10">
+    <Breadcrumbs items={trail} />
+    <div class="max-w-xl lg:min-h-[500px] lg:max-w-[45%] xl:max-w-xl">
+      <h1 class="mt-6 font-display text-5xl font-extrabold text-surface-50 sm:text-6xl">{title}</h1>
+      <p class="mt-6 text-lg leading-relaxed text-surface-200">{lede}</p>
+      <div class="mt-8">
+        <slot name="actions" />
+      </div>
+      <slot />
+      <ul class="mt-7 flex flex-wrap gap-x-6 gap-y-1 text-base text-surface-300" aria-label="Key facts">
+        {facts.map((fact) => <li>{fact}</li>)}
+      </ul>
+    </div>
+  </div>
+
+  <div class="screen relative mt-12 lg:absolute lg:bottom-0 lg:right-0 lg:top-16 lg:mt-0 lg:w-1/2">
+    <img
+      src={screenshot.src}
+      alt={screenshot.alt}
+      width={screenshot.width}
+      height={screenshot.height}
+      class="h-auto w-full lg:h-full lg:object-cover lg:object-left-top"
+      loading="eager"
+      decoding="async"
+    />
+  </div>
+</section>
+
+<style>
+  .screen {
+    mask-image: linear-gradient(to bottom, #000 72%, transparent);
+  }
+  @media (min-width: 1024px) {
+    .screen {
+      mask-image: linear-gradient(to right, transparent, #000 26%), linear-gradient(to bottom, #000 70%, transparent);
+      mask-composite: intersect;
+    }
+  }
+</style>

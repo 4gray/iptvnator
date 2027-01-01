@@ -9,18 +9,23 @@
         [showClose]="!busy()"
     >
         <div class="pin-dialog__content">
-            <mat-form-field
-                appearance="outline"
-                subscriptSizing="dynamic"
-                class="pin-dialog__field"
+            <app-field
+                class="app-field--pin pin-dialog__field"
                 [class.pin-dialog__field--shake]="shake() === 'pin'"
+                [label]="'PARENTAL_LOCK.PIN_DIALOG.PIN_LABEL' | translate"
+                [hint]="
+                    'PARENTAL_LOCK.PIN_DIALOG.PIN_HINT'
+                        | translate: { min: minLength, max: maxLength }
+                "
+                [error]="
+                    pinErrorKey() ?? ''
+                        | translate: { min: minLength, max: maxLength }
+                "
+                errorTestId="parental-lock-pin-error"
             >
-                <mat-label>{{
-                    'PARENTAL_LOCK.PIN_DIALOG.PIN_LABEL' | translate
-                }}</mat-label>
                 <input
                     #pinInput
-                    matInput
+                    appFieldControl
                     type="password"
                     inputmode="numeric"
                     data-test-id="parental-lock-pin"
@@ -33,37 +38,23 @@
                     (keydown.enter)="onPinEnter($event)"
                     name="pin"
                 />
-                <mat-hint>
-                    {{
-                        'PARENTAL_LOCK.PIN_DIALOG.PIN_HINT'
-                            | translate: { min: minLength, max: maxLength }
-                    }}
-                </mat-hint>
-                @if (pinErrorKey(); as errorKey) {
-                    <mat-error data-test-id="parental-lock-pin-error">
-                        {{
-                            errorKey
-                                | translate: { min: minLength, max: maxLength }
-                        }}
-                    </mat-error>
-                }
-            </mat-form-field>
+            </app-field>
 
             @if (isSetMode()) {
-                <mat-form-field
-                    appearance="outline"
-                    subscriptSizing="dynamic"
-                    class="pin-dialog__field"
+                <app-field
+                    class="app-field--pin pin-dialog__field"
                     [class.pin-dialog__field--shake]="
                         shake() === 'confirmation'
                     "
-                >
-                    <mat-label>{{
+                    [label]="
                         'PARENTAL_LOCK.PIN_DIALOG.CONFIRM_LABEL' | translate
-                    }}</mat-label>
+                    "
+                    [error]="'PARENTAL_LOCK.PIN_DIALOG.MISMATCH' | translate"
+                    errorTestId="parental-lock-pin-mismatch"
+                >
                     <input
                         #confirmationInput
-                        matInput
+                        appFieldControl
                         type="password"
                         inputmode="numeric"
                         autocomplete="new-password"
@@ -75,14 +66,7 @@
                         (ngModelChange)="onConfirmationInput($event)"
                         name="confirmation"
                     />
-                    @if (mismatch()) {
-                        <mat-error data-test-id="parental-lock-pin-mismatch">
-                            {{
-                                'PARENTAL_LOCK.PIN_DIALOG.MISMATCH' | translate
-                            }}
-                        </mat-error>
-                    }
-                </mat-form-field>
+                </app-field>
 
                 <p class="pin-dialog__note">
                     {{ 'PARENTAL_LOCK.PIN_DIALOG.NO_RECOVERY' | translate }}

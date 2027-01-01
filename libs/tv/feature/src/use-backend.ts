@@ -4,8 +4,29 @@ import {
     backendUrl,
     checkBackend,
     discoverBackends,
+    providerGatewayMode,
 } from '@iptvnator/tv/data-access';
 import { LatestRequest, UserData } from '@iptvnator/tv/util';
+import { BackendSetup } from './backend-setup';
+const NO_BACKEND = 'Not using a home server';
+const HEALTH_CHECK_MS = 30_000;
+
+const failureText = (error: unknown) =>
+    error instanceof Error ? error.message : 'Backend is unavailable.';
+
+/** Recheck the saved backend while nothing else is being entered or set up. */
+function useHealthCheck(enabled: boolean, check: () => void) {
+    const latest = useRef(check);
+    latest.current = check;
+    useEffect(() => {
+        if (!enabled) return;
+        const timer = setInterval(() => {
+            if (!document.hidden) latest.current();
+        }, HEALTH_CHECK_MS);
+        return () => clearInterval(timer);
+    }, [enabled]);
+}
+
 export function useBackend(
     data: UserData,
     ready: boolean,
@@ -13,11 +34,12 @@ export function useBackend(
 ) {
     const [url, setUrl] = useState('');
     const [token, setToken] = useState('');
-    const [status, setStatus] = useState('Not connected');
+    const [status, setStatus] = useState(NO_BACKEND);
     const [connected, setConnected] = useState(false);
     const [searching, setSearching] = useState(false);
     const [found, setFound] = useState<BackendInfo[]>([]);
     const lane = useRef(new LatestRequest());
+    const setup = useRef(new BackendSetup());
     const initialized = useRef(false);
     const latest = useRef({ data, update });
     latest.current = { data, update };
@@ -39,18 +61,24 @@ export function useBackend(
     }
     async function connect(value = url, secret = token, persist = true) {
         const job = lane.current.start();
+        setup.current.begin(persist ? job : undefined);
         setSearching(false);
         setConnected(false);
         setStatus('Checking backend…');
         try {
             const info = await checkBackend(value, secret, job.signal);
             if (!lane.current.owns(job)) return false;
-            if (persist)
+            if (persist) {
+                // The verified settings write is serialized by the repository;
+                // once queued it is a commit, not a cancellable network check.
+                setup.current.commit(job);
+                setStatus('Saving backend settings.');
                 await latest.current.update((d) => ({
                     ...d,
                     backend: info.url,
                     backendToken: secret,
                 }));
+            }
             if (!lane.current.owns(job)) return false;
             setUrl(info.url);
             setToken(secret);
@@ -59,17 +87,15 @@ export function useBackend(
             setFound([]);
             return true;
         } catch (error) {
-            if (lane.current.owns(job))
-                setStatus(
-                    error instanceof Error
-                        ? error.message
-                        : 'Backend is unavailable.'
-                );
+            if (lane.current.owns(job)) setStatus(failureText(error));
             return false;
+        } finally {
+            setup.current.end(job);
         }
     }
     async function find() {
         const job = lane.current.start();
+        setup.current.begin(job);
         setSearching(true);
         setConnected(false);
         setFound([]);
@@ -85,6 +111,7 @@ export function useBackend(
             }
         });
         if (!lane.current.owns(job)) return;
+        setup.current.end(job);
         setSearching(false);
         if (matches.length === 1 && matches[0].auth === 'none') {
             setUrl(matches[0].url);
@@ -94,13 +121,42 @@ export function useBackend(
             setStatus(
                 matches.length
                     ? 'Choose your backend below.'
-                    : 'No backend found. Enter its address manually.'
+                    : 'No backend found. Enter its address manually, or continue without one.'
             );
     }
     function cancel() {
         lane.current.cancel();
         setSearching(false);
-        setStatus('Search cancelled. Enter an address or search again.');
+        setStatus('Connection cancelled. Enter an address or search again.');
+    }
+    /** Back cancels setup or discovery, never the periodic health check. */
+    function cancelPending() {
+        if (!setup.current.cancellable) return false;
+        cancel();
+        return true;
+    }
+    /** Sources then connect from this TV; the server stays available to reconnect. */
+    async function forget() {
+        lane.current.cancel();
+        setSearching(false);
+        setFound([]);
+        const saved = latest.current.data;
+        try {
+            if (saved.backend || saved.backendToken)
+                await latest.current.update((d) => ({
+                    ...d,
+                    backend: '',
+                    backendToken: '',
+                }));
+        } catch {
+            setStatus('The setting was not saved. Free TV storage and retry.');
+            return false;
+        }
+        setUrl('');
+        setToken('');
+        setConnected(false);
+        setStatus(NO_BACKEND);
+        return true;
     }
     useEffect(() => {
         if (!ready || initialized.current) return;
@@ -108,24 +164,15 @@ export function useBackend(
         setUrl(data.backend);
         setToken(data.backendToken);
         if (data.backend) void connect(data.backend, data.backendToken, false);
-        else void find();
+        // Search only during first setup: a TV with sources may run without a server.
+        else if (!data.sources.length) void find();
     }, [ready]);
     useEffect(() => () => lane.current.cancel(), []);
-    useEffect(() => {
-        if (!ready || !data.backend) return;
-        const check = () => {
-            if (
-                document.hidden ||
-                searching ||
-                url !== data.backend ||
-                token !== data.backendToken
-            )
-                return;
+    const settled = url === data.backend && token === data.backendToken;
+    useHealthCheck(ready && !!data.backend && settled && !searching, () => {
+        if (!setup.current.active)
             void connect(data.backend, data.backendToken, false);
-        };
-        const timer = setInterval(check, 30_000);
-        return () => clearInterval(timer);
-    }, [ready, data.backend, data.backendToken, url, token, searching]);
+    });
     return {
         url,
         token,
@@ -137,8 +184,13 @@ export function useBackend(
         connect,
         find,
         cancel,
-        connected:
-            connected && url === data.backend && token === data.backendToken,
+        cancelPending,
+        forget,
+        connected: connected && settled,
+        /** How provider requests leave this TV with the saved settings. */
+        mode: providerGatewayMode(data),
+        /** How they would leave it without a home server. */
+        withoutServer: providerGatewayMode({ backend: '', backendToken: '' }),
         choose: (info: BackendInfo) => {
             lane.current.cancel();
             setSearching(false);

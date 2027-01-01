@@ -68,7 +68,7 @@ describe('WebVideoControlsAdapter async track commands', () => {
             { id: 2, label: 'German', selected: false },
         ];
         const deferred = createDeferred();
-        const setAudioTrack = jest.fn(() => deferred.promise);
+        const setAudioTrack = vi.fn(() => deferred.promise);
         adapter.attach(createVideo(), {
             getAudioTracks: () => tracks,
             setAudioTrack,
@@ -95,7 +95,7 @@ describe('WebVideoControlsAdapter async track commands', () => {
             { id: 2, label: 'German', selected: false },
         ];
         const deferred = createDeferred();
-        const setAudioTrack = jest.fn(() => deferred.promise);
+        const setAudioTrack = vi.fn(() => deferred.promise);
         adapter.attach(createVideo(), {
             getAudioTracks: () => tracks,
             setAudioTrack,
@@ -111,7 +111,7 @@ describe('WebVideoControlsAdapter async track commands', () => {
     });
 
     it('swallows a synchronous setter exception', () => {
-        const setSubtitleTrack = jest.fn(() => {
+        const setSubtitleTrack = vi.fn(() => {
             throw new Error('engine changing source');
         });
         adapter.attach(createVideo(), {

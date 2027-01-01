@@ -1,10 +1,13 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { newServerPage } from './server-storage-pwa.helpers';
+import { openAddSourceForm } from './add-source-form';
 
-async function openSection(page: Page, section = 'general') {
+async function openSection(page: Page, section = 'appearance') {
     await page.goto(`/workspace/settings/${section}`);
-    await expect(page.locator('.settings-container')).toBeVisible();
+    await expect(page.locator('.settings-container')).toBeVisible({
+        timeout: 20000,
+    });
 }
 
 async function expectRovingGroup(group: Locator, selected: Locator) {
@@ -18,16 +21,22 @@ test('@settings @web radio choices follow arrows, Home/End and Discard', async (
 }) => {
     await openSection(page);
     const group = page.locator('[data-test-id="select-theme"]');
-    const light = group.getByRole('radio', { name: 'Light', exact: true });
-    const dark = group.getByRole('radio', { name: 'Dark', exact: true });
+    const radio = (name: string) =>
+        group.getByRole('radio', { name, exact: true });
+    const light = radio('Light');
+    const cream = radio('Cream');
+    const system = radio('System');
+    const highContrast = radio('High contrast');
+    // One radiogroup in picker order: System, the light group, then dark and special.
     await light.click();
     await light.press('ArrowRight');
-    await expectRovingGroup(group, dark);
-    await expect(dark).toBeFocused();
-    await dark.press('Home');
-    await expectRovingGroup(group, light);
-    await light.press('End');
-    const system = group.getByRole('radio', { name: 'System', exact: true });
+    await expectRovingGroup(group, cream);
+    await expect(cream).toBeFocused();
+    await cream.press('Home');
+    await expectRovingGroup(group, system);
+    await system.press('End');
+    await expectRovingGroup(group, highContrast);
+    await highContrast.press('ArrowRight');
     await expectRovingGroup(group, system);
     await system.press('ArrowRight');
     await expectRovingGroup(group, light);
@@ -53,27 +62,22 @@ test('@settings @web radio choices follow arrows, Home/End and Discard', async (
     );
 });
 
-test('@sources @web import methods keep one tab stop and select with arrows', async ({
+test('@sources @web source types keep one tab stop and select with arrows', async ({
     page,
 }) => {
     await page.goto('/');
-    await page
-        .getByRole('button', { name: 'Add playlist', exact: true })
-        .click();
+    await page.locator('[data-test-id="header-add-source"]').click();
+    await openAddSourceForm(page.getByRole('dialog'), 'url');
     const group = page.getByRole('radiogroup', { name: 'Connection method' });
-    const first = group.getByRole('radio', { name: /^M3U URL/ });
+    const first = group.getByRole('radio', { name: 'M3U playlist' });
     await first.press('ArrowRight');
-    const file = group.getByRole('radio', { name: /^M3U file/ });
-    await expectRovingGroup(group, file);
-    await expect(file).toBeFocused();
-    await file.press('End');
-    await expectRovingGroup(
-        group,
-        group.getByRole('radio', { name: /^Auto-detect/ })
-    );
-    await group
-        .getByRole('radio', { name: /^Auto-detect/ })
-        .press('ArrowRight');
+    const xtream = group.getByRole('radio', { name: 'Xtream account' });
+    await expectRovingGroup(group, xtream);
+    await expect(xtream).toBeFocused();
+    await xtream.press('End');
+    const stalker = group.getByRole('radio', { name: 'Stalker portal' });
+    await expectRovingGroup(group, stalker);
+    await stalker.press('ArrowRight');
     await expectRovingGroup(group, first);
 });
 
@@ -91,7 +95,10 @@ for (const theme of ['Light', 'Dark'] as const) {
         page,
     }) => {
         await openSection(page);
-        await page.getByRole('radio', { name: theme, exact: true }).click();
+        await page
+            .locator('[data-test-id="select-theme"]')
+            .getByRole('radio', { name: theme, exact: true })
+            .click();
         await page.locator('[data-test-id="save-settings"]').click();
         await page.locator('[data-test-id="settings-section-backup"]').click();
         const importButton = page.getByRole('button', {
@@ -118,40 +125,65 @@ for (const theme of ['Light', 'Dark'] as const) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-    test(`@settings @self-hosted ${theme} shared-source actions retain the kit primary and secondary roles`, async ({
+    test(`@settings @self-hosted ${theme} shared-source actions use the kit primary, secondary and destructive roles`, async ({
         browser,
     }) => {
         const page = await newServerPage(browser);
         try {
             await page.emulateMedia({ colorScheme: theme });
-            await page.goto('/workspace/settings/server');
-            const section = page.locator('app-settings-server-section');
-            const connect = section.locator(
-                '[data-test-id="source-server-connect"]'
+            await openSection(page, 'server');
+            const section = page.locator('#server');
+            const active = section.locator(
+                '[data-test-id="library-server"][aria-current="true"]'
             );
-            await expect(connect).toBeVisible();
-            await expect(connect).toHaveClass(/settings-primary-button/);
-            await expect(connect).toHaveCSS('height', '40px');
-            await expect(connect).toHaveCSS('border-top-left-radius', '10px');
-            const refresh = section.getByRole('button', {
-                name: 'Refresh',
+            await expect(
+                active.getByText('Active', { exact: true })
+            ).toBeVisible();
+            const remove = active.getByRole('button', {
+                name: 'Remove',
                 exact: true,
             });
-            await expect(refresh).toHaveCSS('height', '40px');
-            await expect(refresh).toHaveCSS('border-top-style', 'none');
-            await expect(
-                section.locator('[data-test-id="source-server-import"]')
-            ).toHaveCSS('border-top-left-radius', '10px');
-            await expect(
-                section.getByRole('button', { name: 'Disconnect', exact: true })
-            ).toHaveCSS('border-top-style', 'none');
+            await section
+                .getByRole('button', { name: 'Add server', exact: true })
+                .click();
+            const connect = section.getByRole('button', {
+                name: 'Connect',
+                exact: true,
+            });
+            const check = section.getByRole('button', {
+                name: 'Check connection',
+                exact: true,
+            });
+            const importSources = section.getByRole('button', {
+                name: 'Import local sources',
+                exact: true,
+            });
+            await expect(connect).toBeDisabled();
+            await expect(connect).toHaveCSS('opacity', '0.4');
+            await expect(connect).toHaveClass(/settings-primary-button/);
+            await expect(remove).toHaveClass(/app-destructive-button/);
+            for (const button of [connect, check, importSources, remove]) {
+                await expect(button).toHaveCSS('height', '40px');
+                await expect(button).toHaveCSS(
+                    'border-top-left-radius',
+                    '10px'
+                );
+                await expect(button).toHaveCSS('border-top-style', 'none');
+            }
+
             const background = (button: Locator) =>
                 button.evaluate(
                     (element) => getComputedStyle(element).backgroundColor
                 );
-            expect(await background(connect)).not.toBe(
-                await background(refresh)
-            );
+            const secondary = await background(check);
+            expect(await background(importSources)).toBe(secondary);
+            expect(await background(connect)).not.toBe(secondary);
+            expect(await background(remove)).not.toBe(secondary);
+
+            await check.press('Tab');
+            await expect(importSources).toBeFocused();
+            await check.press('Enter');
+            await expect(check).toBeEnabled();
         } finally {
             await page.context().close();
         }

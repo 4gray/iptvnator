@@ -82,7 +82,7 @@ export function normalizeFavoriteStorage(
     return normalized;
 }
 
-export function normalizeStoredBackdrop(item: {
+function normalizeStoredBackdrop(item: {
     readonly backdropUrl?: unknown;
     readonly backdrop_url?: unknown;
 }): Pick<StoredRecentItem, 'backdropUrl'> {

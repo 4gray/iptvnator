@@ -8,40 +8,55 @@ import {
     inject,
     input,
     output,
+    signal,
     untracked,
+    viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import {
+    ANDROID_PLAYBACK_ACTIONS,
+    bindAndroidPlaybackChrome,
+} from './android-playback-actions';
+import { injectMiniPlayerAction } from '../mini-player/mini-player-action';
 import { ControlsChromeInteractions } from './controls-chrome-interactions';
 import { ControlsFeedback } from './controls-feedback';
 import { ControlsFullscreen } from './controls-fullscreen';
 import { ControlsLayout } from './controls-layout';
-import { ControlsMenuSelection } from './controls-menu-selection';
+import { injectControlsMenuSelection } from './controls-menu-selection';
 import { type ControlsMenu, ControlsMenuState } from './controls-menu-state';
+import { ControlsScenes } from './controls-scenes';
 import { ControlsSettings } from './controls-settings';
 import { ControlsShortcuts } from './controls-shortcuts';
 import { ControlsStreamStats } from './controls-stream-stats';
 import { ControlsSurface } from './controls-surface';
 import { ControlsTimeline } from './controls-timeline';
-import { ControlsTimelineLabel } from './controls-timeline-label';
+import { createTimelineLabel } from './controls-timeline-label';
+import { ControlsTransport } from './controls-transport';
 import { ControlsUpNext } from './controls-up-next';
 import { ControlsVisibility } from './controls-visibility';
-import { createControlsViewModel } from './controls-view-model';
-import { ControlsVolume } from './controls-volume';
+import {
+    createControlsViewModel,
+    createTopChrome,
+} from './controls-view-model';
+import { ControlsVolume, bindControlsVolume } from './controls-volume';
 import { ControlsVolumeInteractions } from './controls-volume-interactions';
 import { ControlsSubtitleSettings } from './controls-subtitle-settings';
 import { formatRemainingTime } from './controls-format.utils';
 import type {
     PlayerController,
     PlayerMediaTitle,
+    PlayerSkipSegment,
     PlayerTimelineSegment,
     PlayerUpNextItem,
 } from './player-controls.model';
+import type { MultiviewLayout } from '../second-stream/second-stream-open-stream';
 import { PlayerSettingsPanelComponent } from './player-settings-panel.component';
-import { PlayerTimelineComponent } from './player-timeline.component';
-import { PlayerUpNextCardComponent } from './player-up-next-card.component';
+import { PlayerSkipSegmentButtonComponent } from './player-skip-segment-button.component';
+import { PLAYER_CONTROLS_EXTRAS } from './player-controls-extras';
 
 @Component({
     selector: 'app-player-controls',
@@ -50,16 +65,18 @@ import { PlayerUpNextCardComponent } from './player-up-next-card.component';
     imports: [
         MatButtonModule,
         MatIconModule,
+        MatMenuModule,
         MatTooltipModule,
         TranslatePipe,
         PlayerSettingsPanelComponent,
-        PlayerTimelineComponent,
-        PlayerUpNextCardComponent,
+        PlayerSkipSegmentButtonComponent,
+        PLAYER_CONTROLS_EXTRAS,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         class: 'player-controls-host',
         '[class.player-controls-host--cursor-hidden]': 'hideCursor()',
+        '[class.player-controls-host--android]': 'androidPlayback?.visible()',
     },
 })
 export class PlayerControlsComponent implements OnDestroy {
@@ -76,7 +93,13 @@ export class PlayerControlsComponent implements OnDestroy {
      * episode, channel, or alternative-source switch.
      */
     readonly fullscreenTarget = input<HTMLElement | null>(null);
+    /** Opt-in surface containing the video for WebKit native fullscreen. */
+    readonly nativeFullscreenSurface = input<HTMLElement | null>(null);
     readonly showControls = input(true);
+    readonly canOpenMultiview = input(false);
+    readonly multiviewAddRequested = output<void>();
+    readonly multiviewLayoutRequested = output<MultiviewLayout>();
+    readonly multiviewMenuOpen = signal(false);
     readonly shortcutsEnabled = input(true);
     readonly mediaTitle = input<PlayerMediaTitle | null>(null);
     /** Chapters / programmes drawn as track segments; null draws one. */
@@ -85,16 +108,36 @@ export class PlayerControlsComponent implements OnDestroy {
     );
     /** The next episode, for the "Up next" card near the end of this one. */
     readonly upNext = input<PlayerUpNextItem | null>(null);
+    /** Intro / recap of this episode, for the "Skip intro" button. */
+    readonly skipSegments = input<readonly PlayerSkipSegment[] | null>(null);
+    private readonly skip = viewChild(PlayerSkipSegmentButtonComponent);
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
     readonly menus = new ControlsMenuState();
     readonly feedback = new ControlsFeedback();
-    readonly anyMenuOpen = this.menus.anyOpen;
+    readonly anyMenuOpen = computed(
+        () =>
+            this.menus.anyOpen() ||
+            this.multiviewMenuOpen() ||
+            (this.androidPlayback?.menuOpen() ?? false)
+    );
     private readonly shortcuts = new ControlsShortcuts();
+    readonly transport = new ControlsTransport({
+        controller: () => this.controller(),
+        feedback: this.feedback,
+        reveal: () => this.reveal(),
+    });
     readonly layout = new ControlsLayout();
     /** Compact dock: narrow inline players and phone-sized viewports. */
     readonly isCompact = computed(() => this.layout.mode() === 'compact');
-    private readonly visibility = new ControlsVisibility(() => this.canHide());
+    private readonly visibility = new ControlsVisibility(
+        (): boolean =>
+            this.vm.isPlaying() &&
+            !this.chrome.engaged &&
+            !this.androidPlayback?.engaged() &&
+            !this.anyMenuOpen() &&
+            !this.state().statusMessage
+    );
     private readonly fullscreen = new ControlsFullscreen(
         () => this.fullscreenTarget() ?? this.playerSurface(),
         () => this.reveal()
@@ -112,7 +155,7 @@ export class PlayerControlsComponent implements OnDestroy {
             toggleFullscreen: () => void this.toggleFullscreen(),
             closePopovers: () => this.closePopovers(),
             togglePlay: () => this.togglePlay(),
-            canTogglePlay: () => this.canTogglePlay(),
+            canTogglePlay: () => this.vm.canTogglePlay(),
             isMenuOpen: () => this.menus.anyOpen(),
             controlsVisible: () => this.controlsAreVisible(),
             hideControls: () => this.visibility.hide(),
@@ -123,14 +166,15 @@ export class PlayerControlsComponent implements OnDestroy {
         controller: () => this.controller(),
         revealSticky: () => this.reveal({ scheduleHide: false }),
     });
-    readonly menuSelection = new ControlsMenuSelection({
-        commands: () => this.controller().commands,
+    readonly menuSelection = injectControlsMenuSelection({
+        controller: () => this.controller(),
         revealSticky: () => this.reveal({ scheduleHide: false }),
     });
     readonly volumeInteractions = new ControlsVolumeInteractions({
         volume: this.volume,
         menus: this.menus,
         wasTouchInteraction: (event) => this.surface.wasTouchInteraction(event),
+        isEmulatedHover: (event) => this.surface.isEmulatedHover(event),
         wasPointerFocusRelease: () => this.surface.wasPointerFocusRelease(),
         canAdjustVolume: () => this.capabilities().volume,
         reveal: (options) => this.reveal(options),
@@ -146,12 +190,17 @@ export class PlayerControlsComponent implements OnDestroy {
 
     readonly state = computed(() => this.controller().state());
     readonly capabilities = computed(() => this.controller().capabilities());
+    private readonly canSeek = computed(
+        () => this.capabilities().seek && this.state().canSeek
+    );
+    readonly androidPlayback = inject(ANDROID_PLAYBACK_ACTIONS, {
+        optional: true,
+    });
     readonly settings = new ControlsSettings({
         state: this.state,
         capabilities: this.capabilities,
         showControls: this.showControls,
         menus: this.menus,
-        commands: () => this.controller().commands,
         reveal: (options) => this.reveal(options),
     });
     readonly upNextCard = new ControlsUpNext({
@@ -159,20 +208,20 @@ export class PlayerControlsComponent implements OnDestroy {
         state: this.state,
         capabilities: this.capabilities,
         showControls: this.showControls,
-        settingsOpen: this.settings.isOpen,
+        settingsOpen: this.menus.cornerPanelOpen,
         segments: this.timelineSegments,
     });
     private readonly controllerVolume = computed(() => this.state().volume);
     readonly timeline = new ControlsTimeline(this.state, this.timelineSegments);
-    readonly scrubPosition = this.timeline.scrubPosition;
-    readonly timelineLabel = new ControlsTimelineLabel({
-        duration: this.timeline.duration,
-        interactive: computed(
-            () => this.capabilities().seek && this.state().canSeek
-        ),
-        segments: this.timeline.segments,
-        value: this.timeline.value,
-        scrubbing: computed(() => this.scrubPosition() !== null),
+    readonly timelineLabel = createTimelineLabel(this.timeline, this.canSeek);
+    /** The file's chapters: list, step buttons, Page Up / Page Down. */
+    readonly scenes = new ControlsScenes({
+        controller: this.controller,
+        timeline: this.timeline,
+        menus: this.menus,
+        feedback: this.feedback,
+        reveal: () => this.reveal(),
+        translate: this.translate,
     });
     /** `−7:03` while a finite duration is known; the dock prefers it to the total. */
     readonly remainingTimeText = computed(() =>
@@ -181,30 +230,18 @@ export class PlayerControlsComponent implements OnDestroy {
 
     readonly displayVolume = this.volume.value;
     readonly isFullscreen = this.fullscreen.isFullscreen;
+    protected readonly miniPlayer = injectMiniPlayerAction();
 
-    // The page around the player already names the content; the overlay only
-    // fills that gap in fullscreen, where no other chrome is visible.
-    readonly fullscreenMediaTitle = computed<PlayerMediaTitle | null>(() => {
-        if (!this.showControls() || !this.isFullscreen()) {
-            return null;
-        }
-        const mediaTitle = this.mediaTitle();
-        return mediaTitle?.primary?.trim() ? mediaTitle : null;
+    private readonly topChrome = createTopChrome({
+        showControls: this.showControls,
+        isFullscreen: this.isFullscreen,
+        mediaTitle: this.mediaTitle,
+        capabilities: this.capabilities,
     });
+    readonly fullscreenMediaTitle = this.topChrome.mediaTitle;
+    readonly showTopScrim = this.topChrome.showScrim;
 
-    /**
-     * The top scrim is shared by every piece of top chrome (the fullscreen
-     * media title and the corner buttons): rendering one per consumer would
-     * stack two gradients and darken the overlap twice.
-     */
-    readonly showTopScrim = computed(
-        () =>
-            this.showControls() &&
-            (this.capabilities().streamStats ||
-                this.fullscreenMediaTitle() !== null)
-    );
-
-    private readonly vm = createControlsViewModel({
+    protected readonly vm = createControlsViewModel({
         state: this.state,
         capabilities: this.capabilities,
         volume: this.volume.value,
@@ -212,69 +249,61 @@ export class PlayerControlsComponent implements OnDestroy {
         canFullscreenNative: () => this.fullscreen.canFullscreen(),
         showControls: this.showControls,
         autoHideVisible: this.visibility.visible,
-        anyMenuOpen: this.menus.anyOpen,
+        anyMenuOpen: this.anyMenuOpen,
     });
 
-    readonly isLoading = this.vm.isLoading;
-    readonly isPaused = this.vm.isPaused;
-    readonly isPlaying = this.vm.isPlaying;
-    readonly canTogglePlay = this.vm.canTogglePlay;
-    readonly canRecord = this.vm.canRecord;
-    readonly isRecording = this.vm.isRecording;
-    readonly recordingStatusText = this.vm.recordingStatusText;
     readonly volumeIcon = this.vm.volumeIcon;
-    readonly canFullscreen = this.vm.canFullscreen;
     readonly volumePercent = computed(() =>
         Math.round(this.displayVolume() * 100)
     );
     readonly controlsAreVisible = this.vm.controlsAreVisible;
     readonly hideCursor = this.vm.hideCursor;
     constructor() {
+        bindAndroidPlaybackChrome(
+            this.androidPlayback,
+            this.controlsAreVisible,
+            () => this.reveal({ scheduleHide: false }),
+            () => this.visibility.scheduleHide()
+        );
         this.layout.attach(this.host);
         this.shortcuts.attach({
             isAvailable: () => this.shortcutsEnabled() && this.showControls(),
             hostElement: () => this.host,
-            canTogglePaused: () => this.canTogglePlay(),
-            canSeek: () => this.capabilities().seek && this.state().canSeek,
+            canTogglePaused: () => this.vm.canTogglePlay(),
+            canSeek: this.canSeek,
             canAdjustVolume: () => this.capabilities().volume,
-            canToggleFullscreen: () => this.canFullscreen(),
-            onEscape: () => this.closePopovers(),
+            canToggleFullscreen: () => this.vm.canFullscreen(),
+            captureInlineEscape: true,
+            // Open menus before the Up next card.
+            onEscape: () =>
+                this.closePopovers() || this.upNextCard.dismissIfVisible(),
             togglePaused: () => this.togglePlay(),
             toggleFullscreen: () => void this.toggleFullscreen(),
-            seekBy: (delta) => this.seekBy(delta),
+            seekBy: (delta) => this.transport.seekBy(delta),
             adjustVolume: (delta) => this.volumeInteractions.adjust(delta),
             toggleMute: () => this.volumeInteractions.toggleMute(),
+            skipOffer: this.skip,
+            stepScene: (direction) => this.scenes.step(direction),
+        });
+        effect(() => {
+            if (this.canOpenMultiview()) untracked(() => this.settings.close());
         });
         effect((onCleanup) => {
-            const playerSurface = this.playerSurface();
-            const surface = this.showControls() ? playerSurface : null;
-            // A replaced fullscreen owner re-syncs the state as well.
-            void this.fullscreenTarget();
-            this.fullscreen.sync();
+            const nativeSurface = this.nativeFullscreenSurface();
+            const surface = this.showControls() ? this.playerSurface() : null;
+            onCleanup(this.fullscreen.observeVideo(nativeSurface));
             onCleanup(this.surface.attachSurface(surface));
         });
         effect(() => {
-            const controller = this.controller();
-            if (
-                !this.volume.beginCapabilityEpoch(
-                    controller,
-                    this.capabilities().volume
-                )
-            ) {
-                return;
-            }
-            const volume = this.controllerVolume();
-            untracked(() =>
-                this.volume.initializeController(controller, volume)
-            );
+            if (this.showControls() || !this.isFullscreen()) return;
+            this.fullscreen.exitNativeVideo();
         });
-        effect(() => {
-            const controller = this.controller();
-            const volume = this.controllerVolume();
-            untracked(() =>
-                this.volume.reconcileController(controller, volume)
-            );
-        });
+        bindControlsVolume(
+            this.volume,
+            this.controller,
+            this.capabilities,
+            this.controllerVolume
+        );
         effect((onCleanup) => {
             // Every close path (toggle, Escape, capability loss, teardown)
             // runs through the signal, so the sampler can never outlive the
@@ -287,16 +316,9 @@ export class PlayerControlsComponent implements OnDestroy {
         });
         effect((onCleanup) => {
             const surface = this.playerSurface();
-            if (!surface || !this.hideCursor()) {
-                return;
+            if (surface && this.hideCursor()) {
+                onCleanup(this.surface.hideCursor(surface));
             }
-            const previousCursor = surface.style.cursor;
-            surface.style.cursor = 'none';
-            onCleanup(() => {
-                if (surface.style.cursor === 'none') {
-                    surface.style.cursor = previousCursor;
-                }
-            });
         });
         effect(() => {
             const state = this.state();
@@ -304,7 +326,7 @@ export class PlayerControlsComponent implements OnDestroy {
             const capabilities = this.capabilities();
             untracked(() => {
                 if (!capabilities.seek || !state.canSeek) {
-                    this.scrubPosition.set(null);
+                    this.timeline.scrubPosition.set(null);
                 }
                 this.menus.reconcileControllerAvailability(
                     showControls,
@@ -335,51 +357,30 @@ export class PlayerControlsComponent implements OnDestroy {
     }
     togglePlay(): void {
         this.reveal();
-        if (!this.canTogglePlay()) {
-            return;
-        }
+        if (!this.vm.canTogglePlay()) return;
         this.controller().commands.togglePlay();
-    }
-    seekBy(deltaSeconds: number): void {
-        this.reveal();
-        if (!this.capabilities().seek || !this.state().canSeek) {
-            return;
-        }
-        this.controller().commands.seekBy(deltaSeconds);
-        this.feedback.flash(
-            deltaSeconds >= 0 ? 'forward_10' : 'replay_10',
-            `${deltaSeconds >= 0 ? '+' : ''}${Math.round(deltaSeconds)}s`
-        );
     }
     onTimelineInput(event: Event): void {
         this.reveal();
-        this.scrubPosition.set(this.timeline.readEventValue(event));
+        this.timeline.scrubPosition.set(this.timeline.readEventValue(event));
     }
     onTimelineCommit(event: Event): void {
         this.reveal();
         const target = this.timeline.readEventValue(event);
-        this.scrubPosition.set(null);
-        if (
-            target === null ||
-            !this.capabilities().seek ||
-            !this.state().canSeek
-        ) {
+        this.timeline.scrubPosition.set(null);
+        if (target === null || !this.canSeek()) {
             return;
         }
         this.controller().commands.seekTo(target);
     }
     requestPreviousEpisode(): void {
         this.reveal();
-        if (!this.state().canPreviousEpisode) {
-            return;
-        }
+        if (!this.state().canPreviousEpisode) return;
         this.previousEpisodeRequested.emit();
     }
     requestNextEpisode(): void {
         this.reveal();
-        if (!this.state().canNextEpisode) {
-            return;
-        }
+        if (!this.state().canNextEpisode) return;
         this.nextEpisodeRequested.emit();
     }
     toggleMenu(menu: ControlsMenu): void {
@@ -388,9 +389,7 @@ export class PlayerControlsComponent implements OnDestroy {
     }
 
     toggleRecording(): void {
-        if (!this.canRecord()) {
-            return;
-        }
+        if (!this.vm.canRecord()) return;
         this.reveal({ scheduleHide: false });
         this.controller().commands.toggleRecording();
     }
@@ -404,30 +403,18 @@ export class PlayerControlsComponent implements OnDestroy {
     }
     async toggleFullscreen(): Promise<void> {
         this.reveal();
-        if (!this.canFullscreen()) {
-            return;
-        }
+        if (!this.vm.canFullscreen()) return;
         await this.fullscreen.toggle();
     }
-    private closePopovers(): void {
-        if (!this.menus.anyOpen()) {
-            return;
-        }
+    private closePopovers(): boolean {
+        if (!this.menus.anyOpen()) return false;
         this.menus.closeAll();
         this.visibility.scheduleHide();
+        return true;
     }
 
     reveal(options: { scheduleHide?: boolean } = {}): void {
         this.shortcuts.activate();
         this.visibility.reveal(options);
-    }
-
-    private canHide(): boolean {
-        return (
-            this.isPlaying() &&
-            !this.chrome.engaged &&
-            !this.menus.anyOpen() &&
-            !this.state().statusMessage
-        );
     }
 }

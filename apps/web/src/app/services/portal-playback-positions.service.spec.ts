@@ -11,6 +11,10 @@ import {
     PlaybackPositionRuntimeBridgeService,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
+import {
+    ProfileStateUnavailableError,
+    setActivePersonalScope,
+} from '@iptvnator/services/profiles/active-scope';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import { AppPortalPlaybackPositionsService } from './portal-playback-positions.service';
 
@@ -74,22 +78,29 @@ describe('AppPortalPlaybackPositionsService strict persistence', () => {
         };
     }
 
+    it('refuses a checkpoint from another profile before strict Default persistence', async () => {
+        const { service, mocks } = createHarness(true);
+        await expect(
+            service.savePlaybackPositionOrThrow('playlist-1', {
+                ...position,
+                personalScope: 'profile:11111111-1111-4111-8111-111111111111',
+            })
+        ).rejects.toThrow('profile has changed');
+        expect(mocks.saveRuntime).not.toHaveBeenCalled();
+        expect(mocks.saveDataSource).not.toHaveBeenCalled();
+    });
+
     afterEach(() => injector.destroy());
 
     describe.each([
         {
-            dataSourceMock: (mocks: PersistenceMocks) =>
-                mocks.saveDataSource,
+            dataSourceMock: (mocks: PersistenceMocks) => mocks.saveDataSource,
             invoke: (service: AppPortalPlaybackPositionsService) =>
-                service.savePlaybackPositionOrThrow(
-                    'playlist-1',
-                    position
-                ),
+                service.savePlaybackPositionOrThrow('playlist-1', position),
             runtimeMock: (mocks: PersistenceMocks) => mocks.saveRuntime,
         },
         {
-            dataSourceMock: (mocks: PersistenceMocks) =>
-                mocks.clearDataSource,
+            dataSourceMock: (mocks: PersistenceMocks) => mocks.clearDataSource,
             invoke: (service: AppPortalPlaybackPositionsService) =>
                 service.clearPlaybackPositionOrThrow(
                     'playlist-1',
@@ -115,6 +126,26 @@ describe('AppPortalPlaybackPositionsService strict persistence', () => {
 
             await expect(operation.invoke(service)).rejects.toBe(error);
             expect(operation.runtimeMock(mocks)).not.toHaveBeenCalled();
+        });
+
+        it('sends another profile to the guarded data source, never the household bridge', async () => {
+            const { mocks, service } = createHarness(true);
+            // The app's data source refuses a profile without activity sync.
+            operation
+                .dataSourceMock(mocks)
+                .mockRejectedValue(new ProfileStateUnavailableError());
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            try {
+                await expect(operation.invoke(service)).rejects.toThrow(
+                    'sync turned on'
+                );
+            } finally {
+                setActivePersonalScope('shared');
+            }
+            expect(operation.runtimeMock(mocks)).not.toHaveBeenCalled();
+            expect(operation.dataSourceMock(mocks)).toHaveBeenCalledTimes(1);
         });
 
         it('keeps a partial bridge on the selected PWA data source', async () => {

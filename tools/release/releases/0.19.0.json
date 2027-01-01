@@ -1,0 +1,694 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.19.0",
+  "date": "2026-02-19",
+  "tag": "v0.19.0",
+  "publishedAt": "2026-02-19T12:32:39Z",
+  "source": {
+    "kind": "external",
+    "digest": "1fd63947791de9b935707aa337132a88ed412bedb434b9b53af7bb6fc5d7c5f4",
+    "sources": [
+      {
+        "id": "github",
+        "kind": "github-release",
+        "url": "https://github.com/4gray/iptvnator/releases/tag/v0.19.0",
+        "publishedAt": "2026-02-19T12:32:39Z",
+        "retrievedOn": "2026-12-07"
+      },
+      {
+        "id": "blog",
+        "kind": "website-post",
+        "url": "https://4gray.github.io/iptvnator/blog/v0-19-release-notes/",
+        "path": "apps/website/src/content/blog/v0-19-release-notes.mdx",
+        "revision": "812ec69fd4a41d0e384c789dcab023e42a46bb52",
+        "contentDigest": "dd6c5b4c0293cf4b57abb0285810ef11ac277ded47779a28bcaa1d8aebd75453",
+        "retrievedOn": "2026-12-07"
+      },
+      {
+        "id": "tagged-code",
+        "kind": "tagged-file",
+        "url": "https://github.com/4gray/iptvnator/blob/4a32898a2f32e0c4daec5b25605658863649b368/apps/web/src/app/services/downloads.service.ts",
+        "path": "apps/web/src/app/services/downloads.service.ts",
+        "revision": "4a32898a2f32e0c4daec5b25605658863649b368",
+        "contentDigest": "e6631347ed901aeb0e7ed2db85dd6f786eea9640abc1f1d0f7790cfea2142120",
+        "retrievedOn": "2026-12-07"
+      }
+    ]
+  },
+  "limitations": [
+    "Curated change descriptions from published announcements, not an exhaustive commit history. Repeated features may describe improvements or documentation rather than their first implementation.",
+    "The date is the GitHub publication date. Website posts may include later clarifications; source links and repository revisions identify the material consulted.",
+    "Original note metadata is unavailable. Related issue references are not proof that every requirement was completed."
+  ],
+  "entries": [
+    {
+      "id": "history:1",
+      "type": "feature",
+      "area": "sources",
+      "body": "Reorder playlists with drag and drop.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Home"
+        },
+        {
+          "source": "blog",
+          "section": "Home"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:2",
+      "type": "feature",
+      "area": "search",
+      "body": "Add Global Search and Recent Items to the Home header. Global Search supports grouped and ungrouped results and can include or exclude hidden categories.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Home"
+        },
+        {
+          "source": "blog",
+          "section": "Home"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:3",
+      "type": "feature",
+      "area": "history",
+      "body": "Add Stalker to globally recent items and support grouped or ungrouped layouts.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Home"
+        },
+        {
+          "source": "blog",
+          "section": "Home"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:4",
+      "type": "fix",
+      "area": "i18n",
+      "body": "Update and synchronize Turkish translations.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Home"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:5",
+      "type": "perf",
+      "area": "m3u",
+      "body": "Lazily load large playlists and group views.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "M3U"
+        },
+        {
+          "source": "blog",
+          "section": "M3U"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:6",
+      "type": "feature",
+      "area": "m3u",
+      "body": "Add Favorites actions directly to channel lists and group views.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "M3U"
+        },
+        {
+          "source": "blog",
+          "section": "M3U"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:7",
+      "type": "fix",
+      "area": "favorites",
+      "body": "Improve global M3U favorites behavior.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "M3U"
+        },
+        {
+          "source": "blog",
+          "section": "M3U"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:8",
+      "type": "feature",
+      "area": "epg",
+      "body": "Retain expired EPG programmes for catch-up and archive use.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "M3U"
+        },
+        {
+          "source": "blog",
+          "section": "M3U"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:9",
+      "type": "feature",
+      "area": "m3u",
+      "body": "Resize the M3U sidebar.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "M3U"
+        },
+        {
+          "source": "blog",
+          "section": "M3U"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:10",
+      "type": "feature",
+      "area": "xtream",
+      "body": "Save playback positions for started movies and series.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Xtream"
+        },
+        {
+          "source": "blog",
+          "section": "Xtream"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:11",
+      "type": "feature",
+      "area": "xtream",
+      "body": "Download content with the Download Manager in Electron desktop; unavailable in the browser/PWA because it requires the Electron download bridge.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Xtream"
+        },
+        {
+          "source": "blog",
+          "section": "Xtream"
+        },
+        {
+          "source": "tagged-code",
+          "section": "DownloadsService / isAvailable"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:12",
+      "type": "feature",
+      "area": "xtream",
+      "body": "Sort live TV channels.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Xtream"
+        },
+        {
+          "source": "blog",
+          "section": "Xtream"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:13",
+      "type": "feature",
+      "area": "xtream",
+      "body": "Search movie and series categories and sort them by title or date added.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Xtream"
+        },
+        {
+          "source": "blog",
+          "section": "Xtream"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:14",
+      "type": "fix",
+      "area": "search",
+      "body": "Preserve the query and results when returning from Xtream search details.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Xtream"
+        },
+        {
+          "source": "blog",
+          "section": "Xtream"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:15",
+      "type": "feature",
+      "area": "xtream",
+      "body": "Use a series list view and resize the sidebar.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Xtream"
+        },
+        {
+          "source": "blog",
+          "section": "Xtream"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:16",
+      "type": "feature",
+      "area": "stalker",
+      "body": "Save playback positions for started movies and series.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Stalker"
+        },
+        {
+          "source": "blog",
+          "section": "Stalker"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:17",
+      "type": "feature",
+      "area": "stalker",
+      "body": "Download content with the Download Manager in Electron desktop; unavailable in the browser/PWA because it requires the Electron download bridge.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Stalker"
+        },
+        {
+          "source": "blog",
+          "section": "Stalker"
+        },
+        {
+          "source": "tagged-code",
+          "section": "DownloadsService / isAvailable"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:18",
+      "type": "feature",
+      "area": "stalker",
+      "body": "Show provider EPG for live TV.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Stalker"
+        },
+        {
+          "source": "blog",
+          "section": "Stalker"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:19",
+      "type": "feature",
+      "area": "stalker",
+      "body": "Show all movie or series categories when no category is selected.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Stalker"
+        },
+        {
+          "source": "blog",
+          "section": "Stalker"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:20",
+      "type": "feature",
+      "area": "stalker",
+      "body": "Use a series list view and resize the sidebar.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Stalker"
+        },
+        {
+          "source": "blog",
+          "section": "Stalker"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:21",
+      "type": "feature",
+      "area": "stalker",
+      "body": "Replace Load More with infinite scrolling for live TV channels.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Stalker"
+        },
+        {
+          "source": "blog",
+          "section": "Stalker"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:22",
+      "type": "feature",
+      "area": "remote-control",
+      "body": "Control Xtream and Stalker portals remotely; show the current programme and switch channels by number.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Remote Control"
+        },
+        {
+          "source": "blog",
+          "section": "Remote Control"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:23",
+      "type": "feature",
+      "area": "website",
+      "body": "Publish a new landing page and blog.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Website & Blog"
+        },
+        {
+          "source": "blog",
+          "section": "Website & Blog"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    }
+  ]
+}

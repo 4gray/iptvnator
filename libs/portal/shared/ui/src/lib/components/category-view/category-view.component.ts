@@ -14,7 +14,8 @@ import {
 } from '@angular/core';
 import { MatListModule } from '@angular/material/list';
 import { TranslatePipe } from '@ngx-translate/core';
-import { PlaylistErrorViewComponent } from '../playlist-error-view/playlist-error-view.component';
+import { StateViewComponent } from '@iptvnator/ui/state';
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 
 interface CategoryViewItem {
     readonly category_id?: string | number;
@@ -31,7 +32,7 @@ interface CategoryViewItem {
 
 @Component({
     selector: 'app-category-view',
-    imports: [MatListModule, PlaylistErrorViewComponent, TranslatePipe],
+    imports: [MatListModule, StateViewComponent, TranslatePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './category-view.component.html',
     styleUrls: ['./category-view.component.scss'],
@@ -114,7 +115,7 @@ export class CategoryViewComponent {
             );
 
             container.scrollTo({
-                behavior: 'smooth',
+                behavior: smoothScrollBehavior(),
                 top: Math.min(maxScrollTop, Math.max(0, targetTop)),
             });
         });

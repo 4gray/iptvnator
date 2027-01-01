@@ -1,3 +1,4 @@
+@use '../../../../../styles/app-controls' as controls;
 @use '../../../../../styles/focus-ring';
 
 :host {
@@ -7,12 +8,14 @@
 }
 
 .channel-list-item {
+    position: relative;
     width: 100%;
     min-height: 68px;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 8px 10px 8px 12px;
+    gap: var(--app-space-3);
+    padding: var(--app-space-2) var(--app-space-2-5) var(--app-space-2)
+        var(--app-space-3);
     border: 1px solid transparent;
     border-radius: 12px;
     background: transparent;
@@ -23,32 +26,23 @@
     transition:
         background 0.15s ease,
         border-color 0.15s ease,
-        box-shadow 0.18s ease,
-        transform 0.18s ease,
         color 0.15s ease;
 
     &:hover {
         background: color-mix(in srgb, currentColor 8%, transparent);
     }
 
+    // The app's one selected-row look; see `_nav-list.scss`.
     &.active {
-        background: linear-gradient(
-            135deg,
-            var(--app-selection-surface-strong),
-            var(--app-selection-surface)
-        );
-        border-color: var(--app-selection-border);
+        background: var(--app-list-selected-bg);
+        border-color: var(--app-list-selected-outline);
         color: var(--app-selection-text-color);
-        box-shadow:
-            inset 0 0 0 1px var(--app-selection-border),
-            0 12px 20px -18px var(--app-selection-glow);
-        transform: translateY(-1px);
     }
 
     &.compact {
         height: 52px;
         min-height: 52px;
-        padding-block: 6px;
+        padding-block: var(--app-space-1-5);
     }
 }
 
@@ -81,7 +75,7 @@
     flex: 1;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--app-space-3);
 }
 
 .channel-logo-shell {
@@ -96,12 +90,13 @@
     background:
         linear-gradient(
             180deg,
-            rgba(255, 255, 255, 0.12),
-            rgba(255, 255, 255, 0)
+            color-mix(in srgb, var(--app-on-surface) 12%, transparent),
+            transparent
         ),
         rgba(127, 127, 127, 0.12);
     box-shadow:
-        inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+        inset 0 0 0 1px
+            color-mix(in srgb, var(--app-on-surface) 8%, transparent),
         inset 0 1px 1px rgba(0, 0, 0, 0.15);
 
     .compact & {
@@ -126,7 +121,7 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
-    padding: 6px;
+    padding: var(--app-space-1-5);
     box-sizing: border-box;
 }
 
@@ -143,7 +138,7 @@
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
 }
 
 .channel-name {
@@ -151,7 +146,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.96rem;
+    font-size: var(--app-text-lg);
     font-weight: 600;
     letter-spacing: -0.01em;
     line-height: 1.2;
@@ -183,9 +178,57 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.82rem;
+    font-size: var(--app-text-sm);
     line-height: 1.2;
     opacity: 0.84;
+}
+
+// Programme and source share the second line: the name keeps its full width,
+// and a long source name never takes more than its part.
+.with-source {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--app-space-2-5);
+
+    // The parts mute themselves; fading the line would fade the source twice.
+    opacity: 1;
+}
+
+.with-source__text,
+.source-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.epg-title .with-source__text {
+    opacity: 0.84;
+}
+
+.source-label {
+    font-size: var(--app-text-xs);
+    line-height: 1.2;
+    color: var(--app-muted-color);
+
+    .with-source & {
+        flex: 0 0 auto;
+        max-width: 55%;
+    }
+}
+
+.channel-status {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.channel-status-icon {
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+    vertical-align: middle;
+    margin-inline-end: var(--app-space-0-5);
 }
 
 .epg-timeline {
@@ -193,11 +236,11 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 10px;
+    gap: var(--app-space-2-5);
 }
 
 .epg-time {
-    font-size: 0.75rem;
+    font-size: var(--app-text-xs);
     line-height: 1;
     opacity: 0.72;
     font-variant-numeric: tabular-nums;
@@ -213,11 +256,12 @@
     background-color: rgba(127, 127, 127, 0.28);
     background-image: linear-gradient(
         180deg,
-        rgba(255, 255, 255, 0.12),
-        rgba(255, 255, 255, 0)
+        color-mix(in srgb, var(--app-on-surface) 12%, transparent),
+        transparent
     );
     box-shadow:
-        inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+        inset 0 0 0 1px
+            color-mix(in srgb, var(--app-on-surface) 12%, transparent),
         inset 0 1px 1px rgba(0, 0, 0, 0.18);
 }
 
@@ -225,7 +269,9 @@
     position: absolute;
     inset-block: 0;
     inset-inline-start: 0;
+    width: 100%;
     border-radius: inherit;
+    transform-origin: left center;
     background-color: var(--app-selection-color);
     background-image: linear-gradient(
         90deg,
@@ -236,7 +282,16 @@
         0 0 0 1px
             color-mix(in srgb, var(--app-selection-border) 82%, transparent),
         0 0 10px -2px var(--app-selection-glow);
-    transition: width 0.35s ease;
+    transition: transform 0.35s ease;
+
+    :host-context([dir='rtl']) & {
+        transform-origin: right center;
+    }
+
+    // Kill switch (m3u-channel-list:epg-fast-path=off): the old width bar.
+    &--legacy {
+        transition: width 0.35s ease;
+    }
 }
 
 .epg-placeholder {
@@ -244,48 +299,38 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.78rem;
+    font-size: var(--app-text-xs);
     line-height: 1.2;
-    opacity: 0.52;
+    // A muted colour, not opacity: dimming the row text dropped it under
+    // 4.5:1 on the light list.
+    color: var(--app-muted-color);
 }
 
+// A row at rest shows what it is read for. Its actions lie over the end of
+// the name line and appear with the pointer or keyboard focus; only the lines
+// beside them give way, so the programme and its times never move.
 .action-buttons {
-    flex-shrink: 0;
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: var(--app-space-2);
     display: flex;
-    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 0;
-    margin-inline-start: auto;
 
-    .channel-list-item.compact & {
-        flex-direction: row;
-        gap: 2px;
+    .with-timeline & {
+        inset-block: 3px auto;
     }
 
+    // The kit's 28px square ghost icon buttons, in the row's own colour so
+    // they follow a selected row's tint.
     button {
-        width: 28px;
-        height: 28px;
-        /* border-radius: 10px; */
         color: inherit;
         opacity: 0.76;
-        transition:
-            opacity 0.15s ease,
-            background-color 0.15s ease,
-            transform 0.15s ease;
+        transition: opacity 0.15s ease;
+        @include controls.ghost-icon-button(28px, 18px);
 
         &:hover {
             opacity: 1;
-            background: color-mix(in srgb, currentColor 10%, transparent);
-            /* transform: translateY(-1px); */
         }
-    }
-
-    mat-icon {
-        width: 18px;
-        height: 18px;
-        font-size: 18px;
-        line-height: 18px;
     }
 
     /* Material keeps a 48px touch target on icon buttons; stacked 28px
@@ -302,6 +347,7 @@
     // The tint already supplies hierarchy. Fading the selected foreground
     // again makes programme text and times fail contrast in both themes.
     .epg-title,
+    .epg-title .with-source__text,
     .epg-time,
     .epg-placeholder {
         opacity: 1;
@@ -310,6 +356,7 @@
     .epg-title,
     .epg-time,
     .epg-placeholder,
+    .source-label,
     .drag-icon,
     .action-buttons button,
     .action-buttons mat-icon {
@@ -317,10 +364,57 @@
     }
 }
 
+// Favorites keeps one row height, with and without a guide.
+:host(.even-rows) .channel-list-item.compact {
+    height: 66px;
+}
+
+@mixin beside-actions($count) {
+    .channel-name-row,
+    &:not(.with-timeline) .channel-name-row ~ * {
+        padding-inline-end: calc(28px * #{$count});
+    }
+}
+
+@media (hover: hover) {
+    .action-buttons {
+        opacity: 0;
+    }
+
+    .channel-list-item:hover,
+    .channel-list-item:has(:focus-visible) {
+        @include beside-actions(var(--row-actions));
+
+        .action-buttons {
+            opacity: 1;
+        }
+
+        .favorite-mark {
+            display: none;
+        }
+    }
+}
+
+// Nothing to hover with: the menu button stays, and its menu starts with the
+// programme and the favorite toggle.
+@media not (hover: hover) {
+    .channel-list-item {
+        @include beside-actions(var(--row-touch-actions));
+    }
+
+    .action-buttons--with-menu .favorite-button {
+        display: none;
+    }
+
+    .channel-list-item:not(:has(.action-buttons--with-menu)) .favorite-mark {
+        display: none;
+    }
+}
+
 @container (max-width: 360px) {
     .channel-list-item {
-        gap: 10px;
-        padding-inline: 10px 8px;
+        gap: var(--app-space-2-5);
+        padding-inline: var(--app-space-2-5) var(--app-space-2);
     }
 
     .channel-logo-shell {
@@ -329,11 +423,7 @@
     }
 
     .epg-timeline {
-        gap: 8px;
-    }
-
-    .action-buttons {
-        gap: 0;
+        gap: var(--app-space-2);
     }
 }
 
@@ -350,8 +440,8 @@
 
 @container (max-width: 270px) {
     .channel-list-item {
-        gap: 8px;
-        padding-inline: 8px 6px;
+        gap: var(--app-space-2);
+        padding-inline: var(--app-space-2) var(--app-space-1-5);
     }
 
     .channel-list-item:not(.compact) {
@@ -382,23 +472,11 @@
     }
 
     .channel-list-item.compact .channel-logo-shell,
-    .channel-list-item.compact .action-buttons {
+    .channel-list-item.compact .action-buttons:not(.action-buttons--with-menu) {
         display: none;
     }
 
     .channel-list-item.compact .channel-content {
         gap: 0;
     }
-}
-
-.favorite-button,
-.program-info-button {
-    padding: 0;
-}
-
-/* Reserved slot: keeps the column geometry stable while the row has no
-   programme yet (or none at all), so the star never jumps. */
-.program-info-button.slot-empty {
-    visibility: hidden;
-    pointer-events: none;
 }

@@ -1,63 +1,98 @@
-import { mediaTitle, type Media, type Progress } from '@iptvnator/tv/util';
+import { asName } from './language';
+import { tvDisplayTitle } from './display-title';
+import {
+    mediaTitle,
+    progressLabel,
+    watchState,
+    type Media,
+    type Progress,
+} from '@iptvnator/tv/util';
+const kindLabel: Partial<Record<Media['kind'], string>> = {
+    live: 'Live TV',
+    movie: 'Film',
+    series: 'Series',
+    episode: 'Series',
+};
+function heroDescription(item?: Media, recovered?: string) {
+    return (
+        item?.description ||
+        recovered ||
+        'Live television, films and stories from your own sources. Pick something worth staying in for.'
+    );
+}
+
 export function Hero({
     item,
+    description,
     sourceName,
     open,
     play,
     progress,
-    index = 0,
-    count = 0,
-    select,
     compact = false,
     detailsBusy = false,
 }: {
     item?: Media;
+    description?: string;
     sourceName?: string;
     open: (item: Media) => void;
     play: (item: Media) => void;
     progress?: Progress;
-    index?: number;
-    count?: number;
-    select: (index: number) => void;
     compact?: boolean;
     detailsBusy?: boolean;
 }) {
     return (
         <section
-            class={`hero ${compact ? 'compact' : ''}`}
+            class={`hero ${compact ? 'compact' : ''} ${progress ? 'resume' : ''}`}
             aria-label="Featured title"
         >
             <div class="hero-copy">
                 <span class="eyebrow">
                     {progress
-                        ? 'PICK UP WHERE YOU LEFT OFF'
-                        : 'YOUR OWN CINEMA'}
+                        ? 'Continue watching'
+                        : (item && kindLabel[item.kind]) || 'IPTVnator'}
                 </span>
-                <h1>{item ? mediaTitle(item) : 'Make yourself at home.'}</h1>
+                <h1>
+                    {item
+                        ? tvDisplayTitle(mediaTitle(item))
+                        : 'Make yourself at home.'}
+                </h1>
                 {sourceName ? (
-                    <span class="home-source-name">{sourceName}</span>
+                    <span class="home-source-name">{asName(sourceName)}</span>
                 ) : null}
                 {progress ? (
                     <div class="hero-position">
-                        {progress.item.kind === 'episode'
-                            ? `S${progress.item.season ?? 1} · E${progress.item.episode ?? 1} · ${progress.item.title} · `
-                            : ''}
-                        {Math.floor(progress.seconds / 60)} min watched
-                        {progress.duration > 0 ? (
-                            <progress
-                                aria-label="Featured viewing progress"
-                                max={progress.duration}
-                                value={progress.seconds}
-                            />
+                        {progress.item.kind === 'episode' ? (
+                            <span class="hero-episode">
+                                S{progress.item.season ?? 1} · E
+                                {progress.item.episode ?? 1} ·{' '}
+                                {tvDisplayTitle(progress.item.title)}
+                            </span>
                         ) : null}
+                        <span class="hero-progress">
+                            {progress.duration > 0 &&
+                            watchState(progress) === 'in-progress' ? (
+                                <progress
+                                    aria-label="Featured viewing progress"
+                                    max={progress.duration}
+                                    value={progress.seconds}
+                                />
+                            ) : null}
+                            <span>
+                                {progress.item.kind === 'live'
+                                    ? 'Live TV'
+                                    : watchState(progress) === 'unwatched'
+                                      ? 'Next episode'
+                                      : watchState(progress) === 'watched'
+                                        ? 'Watched'
+                                        : progressLabel(progress)}
+                            </span>
+                        </span>
                     </div>
-                ) : null}
-                <p>
-                    {item?.description ||
-                        (progress
-                            ? 'Your next scene is waiting. Continue from your saved position.'
-                            : 'Live television, films and stories from your own sources. Pick something worth staying in for.')}
-                </p>
+                ) : (
+                    // The description lives in Details once there is
+                    // something to continue, so the rail fits on screen.
+                    <p>{heroDescription(item, description)}</p>
+                )}
                 {item ? (
                     <div class="actions">
                         {progress ? (
@@ -66,7 +101,10 @@ export function Hero({
                                 data-focus="hero-resume"
                                 onClick={() => play(progress.item)}
                             >
-                                Continue watching ▷
+                                {watchState(progress) === 'in-progress'
+                                    ? 'Continue watching'
+                                    : 'Next episode'}{' '}
+                                ▷
                             </button>
                         ) : null}
                         <button
@@ -79,42 +117,13 @@ export function Hero({
                                 ? 'Finding series…'
                                 : progress
                                   ? 'Details →'
-                                  : 'Explore title →'}
-                        </button>
-                    </div>
-                ) : null}
-                {count > 1 ? (
-                    <div
-                        class="hero-switcher"
-                        role="group"
-                        aria-label="Unfinished titles"
-                    >
-                        <button
-                            data-focus="hero-previous"
-                            aria-label="Previous unfinished title"
-                            onClick={() => select(index - 1)}
-                        >
-                            ←
-                        </button>
-                        <span aria-live="polite" aria-atomic="true">
-                            {index + 1} / {count}
-                        </span>
-                        <button
-                            data-focus="hero-next"
-                            aria-label="Next unfinished title"
-                            onClick={() => select(index + 1)}
-                        >
-                            →
+                                  : item.kind === 'live'
+                                    ? 'Watch live ▷'
+                                    : 'Explore title →'}
                         </button>
                     </div>
                 ) : null}
             </div>
-            {!progress ? (
-                <span class="hero-number">
-                    IPTV<span>NATOR</span>
-                    <small>TV EDITION</small>
-                </span>
-            ) : null}
         </section>
     );
 }

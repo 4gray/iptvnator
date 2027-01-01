@@ -3,19 +3,16 @@ import {
     Component,
     effect,
     inject,
+    Injector,
     OnInit,
     signal,
     ChangeDetectionStrategy,
 } from '@angular/core';
-import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { Router, RouterOutlet } from '@angular/router';
 import { Actions, ofType } from '@ngrx/effects';
+import { watchState } from '@ngrx/signals';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
-import {
-    EpgRuntimeBridgeService,
-    EpgService,
-} from '@iptvnator/epg/data-access';
 import {
     WorkspaceShellContextDrawerService,
     WORKSPACE_SHELL_ACTIONS,
@@ -25,25 +22,22 @@ import { EpgProgressPanelComponent } from '@iptvnator/ui/epg/progress-panel';
 // library (channel lists, EPG, forms, date-fns) on the initial path.
 import { WindowControlsComponent } from '@iptvnator/ui/components/window-controls';
 import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
-import { filter, take } from 'rxjs';
+import { take } from 'rxjs';
 import {
-    DataService,
     ParentalLockService,
     RuntimeCapabilitiesService,
     SettingsStore,
     EpgSourceSettingsService,
 } from '@iptvnator/services';
 import {
-    AUTO_UPDATE_PLAYLISTS,
     Language,
     Settings,
     STORE_KEY,
     Theme,
-    createDevLogger,
     normalizeAppLanguage,
 } from '@iptvnator/shared/interfaces';
-import { AppDateLocaleService } from './app-date-locales';
-import { SettingsService } from './services/settings.service';
+import { AppDateLocaleService } from '@iptvnator/workspace/runtime/data-access';
+import { SettingsService } from '@iptvnator/workspace/runtime/data-access';
 import { ParentalLockEnforcementService } from './services/parental-lock-enforcement.service';
 import { PlaybackKeepAwakeService } from './services/playback-keep-awake.service';
 import { PlaylistOpenRequestService } from './services/playlist-open-request.service';
@@ -51,12 +45,28 @@ import { AppUpdateNotificationPanelComponent } from './app-update-notification-p
 import { AppStartupStatusComponent } from './app-startup-status.component';
 import { syncDocumentLanguage } from './services/document-language';
 import { SourceSyncStatusComponent } from './source-sync-status.component';
+import { createLogger } from '@iptvnator/shared/logging';
 
-const debugAppComponent = createDevLogger('AppComponent');
+const logger = createLogger('App');
 
 @Component({
     selector: 'app-root',
     templateUrl: './app.component.html',
+    styles: `
+        :host {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        .app-viewport {
+            flex: 1;
+            min-height: 0;
+            overflow: auto;
+        }
+        .app-route {
+            height: 100%;
+        }
+    `,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         AppStartupStatusComponent,
@@ -69,15 +79,14 @@ const debugAppComponent = createDevLogger('AppComponent');
 })
 export class AppComponent implements OnInit {
     readonly routeReady = signal(false);
-    get usesCustomWindowControls() {
-        return this.runtime.usesCustomWindowControls;
+    get mountWindowControls() {
+        return (
+            this.runtime.usesCustomWindowControls &&
+            !this.settingsStore.hideWindowControls?.()
+        );
     }
     private actions$ = inject(Actions);
-    private dataService = inject(DataService);
     private readonly dateLocales = inject(AppDateLocaleService);
-    private epgBridge = inject(EpgRuntimeBridgeService);
-    private epgService = inject(EpgService);
-    private snackBar = inject(LazySnackBar);
     private router = inject(Router);
     private store = inject(Store);
     private translate = inject(TranslateService);
@@ -91,6 +100,7 @@ export class AppComponent implements OnInit {
     );
     private playlistOpenRequests = inject(PlaylistOpenRequestService);
     private runtime = inject(RuntimeCapabilitiesService);
+    private readonly injector = inject(Injector);
     private readonly workspaceShellActions = inject(WORKSPACE_SHELL_ACTIONS);
     private readonly contextDrawer = inject(WorkspaceShellContextDrawerService);
 
@@ -101,11 +111,10 @@ export class AppComponent implements OnInit {
         startAppMenuActions();
         syncDocumentLanguage();
 
-        // Body-level class (like 'dark-theme') so layout adjustments also
-        // reach content rendered outside app-root, e.g. cdk-overlay content.
-        if (this.runtime.usesCustomWindowControls) {
-            document.body.classList.add('frameless-platform');
-        }
+        document.documentElement.classList.toggle(
+            'electron',
+            this.runtime.isElectron
+        );
 
         // Playlist files the OS asked us to open (command line argument, file
         // association, macOS `open-file`) are resolved in the main process and
@@ -117,6 +126,14 @@ export class AppComponent implements OnInit {
         // (Electron powerSaveBlocker / PWA Screen Wake Lock, issue #1095).
         this.playbackKeepAwake.start();
 
+        // Opt-in navigation with a TV remote. None of its code is in the
+        // start-up bundle; it does nothing while switched off.
+        if (this.runtime.supportsCouchMode) {
+            void import('./couch-mode/couch-mode-start').then((m) =>
+                m.startCouchMode(this.injector)
+            );
+        }
+
         // Parental lock: load the PIN hash and lock store, then keep the
         // in-memory catalogs in step with lock/unlock (issue #285).
         void this.parentalLock.initialize();
@@ -126,6 +143,18 @@ export class AppComponent implements OnInit {
             const size = this.settingsStore.coverSize?.() ?? 'medium';
             document.documentElement.dataset.coverSize = size;
         });
+
+        // Mount with the first render, but keep the strip and its space hidden
+        // until the read settles. Updating the body synchronously avoids a
+        // second Angular render for the default (visible) preference.
+        if (this.runtime.usesCustomWindowControls) {
+            watchState(this.settingsStore, () => {
+                document.body.classList.toggle(
+                    'frameless-platform',
+                    this.settingsStore.showWindowControls()
+                );
+            });
+        }
 
         if (this.runtime.isElectron) {
             document.addEventListener('keydown', (event) => {
@@ -146,11 +175,11 @@ export class AppComponent implements OnInit {
     }
 
     ngOnInit() {
+        this.triggerAutoUpdatePlaylists();
         this.store.dispatch(PlaylistActions.loadPlaylists());
         this.translate.setDefaultLang(this.DEFAULT_LANG);
 
         this.initSettings();
-        this.triggerAutoUpdatePlaylists();
     }
 
     /**
@@ -166,24 +195,28 @@ export class AppComponent implements OnInit {
                     // Settings are stored in IndexedDB and loaded by the settings store
                     // Only specific Electron settings (MPV/VLC paths) are sent when changed in settings component
 
-                    const resolvedLang = normalizeAppLanguage(settings.language);
+                    const resolvedLang = normalizeAppLanguage(
+                        settings.language
+                    );
                     // The switch re-renders every date with the new locale;
                     // its data is a lazy chunk that must be registered first.
                     void this.dateLocales.use(resolvedLang);
-                    // Fetch EPG if URLs are configured (only fetch stale data)
-                    if (
-                        this.epgBridge.supportsImport &&
-                        settings.epgUrl?.length > 0 &&
-                        settings.epgUrl?.some((u) => u !== '')
-                    ) {
-                        this.fetchStaleEpgData(settings.epgUrl);
-                    }
+                    if (this.runtime.supportsEpgImport)
+                        void this.fetchStaleEpgData();
 
+                    // System resolves through the saved pair.
+                    this.settingsService.changeSystemThemes(
+                        settings.systemLightTheme,
+                        settings.systemDarkTheme
+                    );
                     if (settings.theme) {
                         this.settingsService.changeTheme(settings.theme);
                     } else {
                         this.detectDarkMode();
                     }
+                    void this.settingsService.changeThemeAccent(
+                        settings.themeAccent
+                    );
                 } else {
                     this.detectDarkMode();
                 }
@@ -205,94 +238,44 @@ export class AppComponent implements OnInit {
         this.router.navigateByUrl(route);
     }
 
-    /**
-     * Fetches EPG data only for URLs that have stale or missing data.
-     * Data is considered fresh if updated within the last 12 hours.
-     */
-    private async fetchStaleEpgData(urls: string[]): Promise<void> {
+    private async fetchStaleEpgData(): Promise<void> {
         await this.settingsStore.loadSettings();
+        const urls = this.settingsStore.epgUrl();
+        if (!urls.length) return;
+
         const revision = this.epgSources.revision();
-        const fetchCurrentSources = async (sources: string[]) => {
-            await this.epgSources.waitForReconciliation();
-            this.epgService.fetchEpg(
-                this.epgSources.retainCurrentSources(sources, revision)
-            );
-        };
-        if (!this.epgBridge.supportsSourceFreshness) {
-            await fetchCurrentSources(urls);
-            return;
-        }
-
-        try {
-            const result = await this.epgBridge.checkFreshness(urls, 12);
-
-            if (!result) {
-                await fetchCurrentSources(urls);
-                return;
-            }
-
-            if (result.freshUrls.length > 0) {
-                debugAppComponent(
-                    `EPG: ${result.freshUrls.length} source(s) already fresh, skipping fetch`
-                );
-                // Show snackbar if all EPG sources are fresh (no stale URLs)
-                if (result.staleUrls.length === 0) {
-                    void this.snackBar.open(
-                        this.translate.instant('EPG.UP_TO_DATE'),
-                        this.translate.instant('CLOSE'),
-                        { duration: 3000 }
-                    );
-                }
-            }
-
-            if (result.staleUrls.length > 0) {
-                debugAppComponent(
-                    `EPG: Fetching ${result.staleUrls.length} stale source(s)`
-                );
-                await fetchCurrentSources(result.staleUrls);
-            }
-        } catch (error) {
-            console.error('Error checking EPG freshness, fetching all:', error);
-            // Fallback: fetch all URLs if freshness check fails
-            await fetchCurrentSources(urls);
-        }
+        const { refreshStartupEpg } =
+            await import('./services/startup-epg-refresh');
+        await refreshStartupEpg(this.injector, urls, revision);
     }
 
     /**
      * Triggers auto-update for playlists that have autoRefresh enabled
      */
     private triggerAutoUpdatePlaylists(): void {
-        // Wait for playlists to be loaded successfully
         this.actions$
             .pipe(
                 ofType(PlaylistActions.loadPlaylistsSuccess),
                 take(1) // Only trigger once on app startup
             )
             .subscribe(() => {
-                // Get all playlists from store
-                this.store
-                    .select(selectAllPlaylistsMeta)
-                    .pipe(
-                        take(1),
-                        filter((playlists) => playlists.length > 0)
+                const playlists = this.store.selectSignal(
+                    selectAllPlaylistsMeta
+                )();
+                if (
+                    !playlists.some((playlist) => playlist.autoRefresh === true)
+                )
+                    return;
+                void import('./services/startup-playlist-refresh')
+                    .then(({ refreshStartupPlaylists }) =>
+                        refreshStartupPlaylists(this.injector, playlists)
                     )
-                    .subscribe((playlists) => {
-                        // Filter playlists with autoRefresh enabled
-                        const playlistsToUpdate = playlists.filter(
-                            (playlist) => playlist.autoRefresh === true
-                        );
-
-                        // Trigger auto-update if there are playlists to update
-                        if (playlistsToUpdate.length > 0) {
-                            debugAppComponent(
-                                `Auto-updating ${playlistsToUpdate.length} playlist(s) on startup`
-                            );
-                            this.dataService.sendIpcEvent(
-                                AUTO_UPDATE_PLAYLISTS,
-                                playlistsToUpdate
-                            );
-                        }
-                    });
+                    .catch((error: unknown) =>
+                        logger.error(
+                            'Could not refresh sources on startup.',
+                            error
+                        )
+                    );
             });
     }
 }

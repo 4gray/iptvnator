@@ -6,6 +6,9 @@ import { join, resolve } from 'path';
 import { getDatabase } from '../database/connection';
 import { databaseWorkerClient } from './database-worker-client';
 import { LEGACY_PROFILE_MIGRATION_KEY } from '../database/operations/playlist-migration.operations';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Profile recovery');
 
 /** Read only a disposable copy: Chromium must never open the original LevelDB. */
 export async function readLegacyProfilePlaylists(
@@ -73,7 +76,7 @@ let recovery: Promise<void> | undefined;
 export function recoverLegacyProfile(): Promise<void> {
     return (recovery ??= recover().catch(() => {
         recovery = undefined;
-        console.warn(
+        logger.warn(
             'Legacy profile recovery failed; original data was retained'
         );
         return dialog

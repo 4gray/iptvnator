@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
@@ -6,11 +7,11 @@ import { DialogService } from './dialog.service';
 
 describe('DialogService', () => {
     let service: DialogService;
-    let dialog: { open: jest.Mock };
+    let dialog: { open: Mock };
 
     beforeEach(() => {
         dialog = {
-            open: jest.fn(),
+            open: vi.fn(),
         };
 
         TestBed.configureTestingModule({
@@ -33,9 +34,10 @@ describe('DialogService', () => {
 
         await service.openConfirmDialog({
             title: 'Remove',
+            subtitle: 'Synthetic subtitle',
             message: 'Confirm removal?',
             confirmLabel: 'Remove playlist',
-            onConfirm: jest.fn(),
+            onConfirm: vi.fn(),
         });
 
         expect(dialog.open).toHaveBeenCalledWith(
@@ -43,6 +45,7 @@ describe('DialogService', () => {
             expect.objectContaining({
                 data: expect.objectContaining({
                     title: 'Remove',
+                    subtitle: 'Synthetic subtitle',
                     message: 'Confirm removal?',
                 }),
                 width: '440px',
@@ -59,10 +62,11 @@ describe('DialogService', () => {
 
         await service.openConfirmDialog({
             title: 'Refresh Xtream Playlist',
+            subtitle: 'Synthetic subtitle',
             message: 'Confirm refresh?',
             confirmLabel: 'Refresh playlist',
             width: '400px',
-            onConfirm: jest.fn(),
+            onConfirm: vi.fn(),
         });
 
         expect(dialog.open).toHaveBeenCalledWith(
@@ -74,13 +78,14 @@ describe('DialogService', () => {
     });
 
     it('invokes onConfirm only after the dialog resolves truthy', async () => {
-        const onConfirm = jest.fn();
+        const onConfirm = vi.fn();
         dialog.open.mockReturnValue({
             afterClosed: () => of(true),
         });
 
         await service.openConfirmDialog({
             title: 'Remove',
+            subtitle: 'Synthetic subtitle',
             message: 'Confirm removal?',
             confirmLabel: 'Remove playlist',
             onConfirm,
@@ -89,10 +94,11 @@ describe('DialogService', () => {
         expect(onConfirm).toHaveBeenCalledTimes(1);
     });
     it('does not repeat a persistent dialog action on programmatic close', async () => {
-        const onConfirm = jest.fn();
+        const onConfirm = vi.fn();
         dialog.open.mockReturnValue({ afterClosed: () => of(true) });
         await service.openConfirmDialog({
             title: 'Recovery',
+            subtitle: 'Synthetic subtitle',
             message: 'Path',
             confirmLabel: 'Copy path',
             keepOpenOnConfirm: true,
@@ -102,15 +108,16 @@ describe('DialogService', () => {
     });
 
     it('logs a failed chunk load and performs no action', async () => {
-        const error = jest
+        const error = vi
             .spyOn(console, 'error')
             .mockImplementation(() => undefined);
-        const onConfirm = jest.fn();
+        const onConfirm = vi.fn();
         service.loadConfirmDialog = () =>
             Promise.reject(new Error('chunk failed'));
 
         await service.openConfirmDialog({
             title: 'Remove',
+            subtitle: 'Synthetic subtitle',
             message: 'Confirm removal?',
             confirmLabel: 'Remove playlist',
             onConfirm,

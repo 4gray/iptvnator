@@ -2,20 +2,30 @@ import type Artplayer from 'artplayer';
 import type { Option } from 'artplayer';
 import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
 import mpegts from 'mpegts.js';
-import type { ChannelDrm } from '@iptvnator/shared/interfaces';
+import type {
+    ArchiveSeekSource,
+    ChannelDrm,
+} from '@iptvnator/shared/interfaces';
 import {
     InlinePlaybackPlayer,
     type PlaybackDiagnostic,
-    classifyHlsPlaybackIssue,
     classifyMpegTsPlaybackIssue,
     classifyUnsupportedHlsManifestCodecs,
-    createHlsPlaybackEvidence,
     createMpegTsPlaybackEvidence,
     createPlaybackSourceMetadata,
     collectPlaybackCodecs,
 } from '@iptvnator/playback/util';
+import {
+    classifyHlsPlaybackIssue,
+    createHlsPlaybackEvidence,
+} from '@iptvnator/playback/util/hls-diagnostics';
 import { isBrowserMediaTypeSupported } from '../web-video-support/browser-media-type-support';
+import { stopHlsLoadWhileLivePaused } from '../web-video-support/hls-paused-live-load';
+import { isFiniteWebSource } from '../web-video-support/finite-source';
+import { hlsWorkerConfig } from '../web-video-support/hls-worker-config';
 import type { WebVideoControlsAdapter } from '../player-controls';
+import type { WebVideoTimeline } from '../player-controls/web-video-controls.media-helpers';
+import { MpegTsArchiveTimeline } from '../vjs-player/vjs-mpegts-archive';
 import type { ShakaModuleLoader } from '../shaka-engine/shaka-module.types';
 import { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
 import {
@@ -34,6 +44,10 @@ export interface ArtPlayerSourceSessionConfig {
     emitPlaybackIssue: (issue: PlaybackDiagnostic) => void;
     /** DRM config of the active channel, used by the DASH (`mpd`) engine. */
     getDrm?: () => ChannelDrm | undefined;
+    /** CORS mode of a native source; see `WebPlayerCrossOriginRetry`. */
+    crossOrigin?: () => 'anonymous' | undefined;
+    /** Catch-up archive that seeks by reopening the stream (shared controls). */
+    archiveSeek?: () => ArchiveSeekSource | null | undefined;
     /** Test seam for the lazily imported shaka-player module. */
     loadShaka?: ShakaModuleLoader;
 }
@@ -73,6 +87,19 @@ export class ArtPlayerSourceSession {
         null;
     private shakaSession: ShakaVideoSession | null = null;
     private destroyed = false;
+    private readonly archive = new MpegTsArchiveTimeline({
+        source: () =>
+            this.mpegTsPlayer &&
+            this.config.sharedControls &&
+            !this.config.isLive()
+                ? (this.config.archiveSeek?.() ?? null)
+                : null,
+        video: () => (this.mpegTsPlayer ? (this.player?.video ?? null) : null),
+        reopen: (url, play) => {
+            const video = this.player?.video;
+            if (video) this.startMpegTs(video, url, play);
+        },
+    });
 
     constructor(private readonly config: ArtPlayerSourceSessionConfig) {}
 
@@ -97,6 +124,7 @@ export class ArtPlayerSourceSession {
             adapter: this.config.controlsAdapter,
             isLive: this.config.isLive,
             showCaptions: this.config.showCaptions,
+            timeline: () => this.timeline(),
         });
         this.controlsBridge = bridge;
         bridge.attach();
@@ -108,8 +136,29 @@ export class ArtPlayerSourceSession {
         this.captionTracks?.refreshInputs();
     }
 
+    /** The archive timeline while one is playing, for the shared controls. */
+    timeline(): WebVideoTimeline | null {
+        return this.archive.active();
+    }
+
+    /** See `MpegTsArchiveTimeline.resumeAt`. */
+    resumeAt(seconds: number, seekElement: (seconds: number) => void): void {
+        this.archive.resumeAt(seconds, seekElement);
+    }
+
+    /** Whether the active engine knows a fixed end of the stream. */
+    isFiniteSource(): boolean {
+        return (
+            !!this.player &&
+            isFiniteWebSource(this.pendingControlsSource, this.player.video)
+        );
+    }
+
     resolveDuration(fallbackDuration: number): number {
-        const correctedDuration = this.controlsBridge?.readDuration() ?? NaN;
+        const correctedDuration =
+            this.timeline()?.duration() ??
+            this.controlsBridge?.readDuration() ??
+            NaN;
         return Number.isNaN(correctedDuration)
             ? fallbackDuration
             : correctedDuration;
@@ -127,6 +176,7 @@ export class ArtPlayerSourceSession {
         this.captionTracks = null;
         this.destroyHls();
         this.destroyMpegTs();
+        this.archive.destroy();
         this.shakaSession?.destroy();
         this.shakaSession = null;
         this.player = null;
@@ -143,7 +193,7 @@ export class ArtPlayerSourceSession {
 
         this.prepareForSourceChange();
         if (Hls.isSupported()) {
-            const hls = new Hls();
+            const hls = new Hls(hlsWorkerConfig());
             this.hls = hls;
             this.hlsManifestListener = (_event, data) => {
                 if (this.destroyed || this.hls !== hls) {
@@ -160,6 +210,7 @@ export class ArtPlayerSourceSession {
             hls.on(Hls.Events.MANIFEST_PARSED, this.hlsManifestListener);
             hls.on(Hls.Events.ERROR, this.hlsErrorListener);
             hls.attachMedia(video);
+            stopHlsLoadWhileLivePaused(hls, video);
             this.bindControlsSource({ kind: 'hls', hls });
             hls.loadSource(url);
             if (!this.config.sharedControls) {
@@ -174,7 +225,11 @@ export class ArtPlayerSourceSession {
         }
     }
 
-    private startMpegTs(video: HTMLVideoElement, url: string): void {
+    private startMpegTs(
+        video: HTMLVideoElement,
+        url: string,
+        play = true
+    ): void {
         if (this.destroyed) {
             return;
         }
@@ -204,11 +259,14 @@ export class ArtPlayerSourceSession {
             );
         };
 
+        // ArtPlayer autoplays; a paused archive seek must stay paused.
+        video.autoplay = play;
         engine.attachMediaElement(video);
+        this.archive.opened(url);
         this.bindControlsSource({ kind: 'mpegts' });
         engine.on(mpegts.Events.ERROR, this.mpegTsErrorListener);
         engine.load();
-        const playResult = engine.play();
+        const playResult = play ? engine.play() : undefined;
         if (playResult) {
             void playResult.catch(() => undefined);
         }
@@ -231,6 +289,7 @@ export class ArtPlayerSourceSession {
         }
 
         this.prepareForSourceChange();
+        video.crossOrigin = this.config.crossOrigin?.() ?? null;
         video.src = url;
         this.bindControlsSource({ kind: 'native' });
     }

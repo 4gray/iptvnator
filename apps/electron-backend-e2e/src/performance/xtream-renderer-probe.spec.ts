@@ -7,14 +7,8 @@ import { XTREAM_SCENARIO_ID } from './xtream-benchmark-contract';
 interface ProbeModule {
     XTREAM_RENDERER_STATE_KEY?: string;
     assertCompleteXtreamRendererProbe?: (value: unknown) => void;
-    assertXtreamBackgroundDeleteActive?: (page: unknown) => Promise<void>;
-    assertXtreamBackgroundRefreshActive?: (
-        page: unknown,
-        identity: {
-            readonly operationId: string;
-            readonly playlistId: string;
-        }
-    ) => Promise<void>;
+    assertXtreamBackgroundRefreshActive?: (page: unknown) => Promise<void>;
+    waitForXtreamRefreshSaving?: (page: unknown) => Promise<void>;
     beginXtreamRendererOperation?: (page: unknown) => Promise<number>;
     installXtreamRendererProbe?: (
         page: unknown,
@@ -47,7 +41,7 @@ test('exports the fail-closed Xtream renderer probe lifecycle', async () => {
     assert.equal(typeof module.waitForXtreamRendererTerminal, 'function');
     assert.equal(typeof module.stopXtreamRendererProbe, 'function');
     assert.equal(typeof module.assertCompleteXtreamRendererProbe, 'function');
-    assert.equal(typeof module.assertXtreamBackgroundDeleteActive, 'function');
+    assert.equal(typeof module.waitForXtreamRefreshSaving, 'function');
     assert.equal(typeof module.assertXtreamBackgroundRefreshActive, 'function');
 });
 
@@ -70,9 +64,7 @@ test('requires a final store marker, DOM gate, and two rendered frames', () => {
     const source = readFileSync(probeUrl, 'utf8');
 
     assert.match(source, /store\.xtream-import-terminal/);
-    assert.match(source, /routeHydratesAfterImport/);
-    assert.match(source, /requiredStoreTerminalCount/);
-    assert.match(source, /routeHydratesAfterImport\s*\?\s*2\s*:\s*1/);
+    assert.match(source, /duplicate-store-terminal/);
     assert.match(source, /store\.xtream-delete-row/);
     assert.match(source, /workspace-loading-overlay/);
     assert.match(source, /xtream-content-gate/);
@@ -153,42 +145,39 @@ test('rejects incomplete and internally inconsistent terminal evidence', async (
     );
 });
 
-test('keeps a completed delete inside the identified refresh lifecycle until store terminal', async () => {
+test('keeps the refresh active from its start until the third section is saved', async () => {
     const module = await modulePromise;
     const assertRefreshActive = module?.assertXtreamBackgroundRefreshActive;
     assert.ok(assertRefreshActive);
     assert.ok(module?.XTREAM_RENDERER_STATE_KEY);
     const stateKey = module.XTREAM_RENDERER_STATE_KEY;
     const target = globalThis as unknown as Record<string, unknown>;
-    const identity = {
-        operationId: 'delete-operation-1',
-        playlistId: 'playlist-1',
-    };
     const page = {
         evaluate: async (
             callback: (argument: unknown) => unknown,
             argument: unknown
         ) => callback(argument),
     };
-    target[stateKey] = backgroundRefreshState(identity);
+    const deleted = ['delete-xtream-content', 'completed'] as const;
+    const saved = ['save-content', 'completed'] as const;
     try {
-        await assert.doesNotReject(() => assertRefreshActive(page, identity));
-        target[stateKey] = {
-            ...backgroundRefreshState(identity),
-            storeTerminalEpochMs: 200,
-        };
-        await assert.rejects(
-            () => assertRefreshActive(page, identity),
-            /xtream-background-refresh-not-active/
-        );
-        target[stateKey] = backgroundRefreshState({
-            ...identity,
-            operationId: 'different-operation',
-        });
-        await assert.rejects(
-            () => assertRefreshActive(page, identity),
-            /xtream-background-refresh-not-active/
-        );
+        for (const events of [[], [deleted], [deleted, saved, saved]]) {
+            target[stateKey] = backgroundRefreshState(events);
+            await assert.doesNotReject(() => assertRefreshActive(page));
+        }
+        for (const state of [
+            backgroundRefreshState([deleted, saved, saved, saved]),
+            backgroundRefreshState([deleted, deleted]),
+            backgroundRefreshState([deleted, ['save-content', 'error']]),
+            { ...backgroundRefreshState([]), terminalEpochMs: 200 },
+            { ...backgroundRefreshState([]), operationStartEpochMs: 0 },
+        ]) {
+            target[stateKey] = state;
+            await assert.rejects(
+                () => assertRefreshActive(page),
+                /xtream-background-refresh-not-active/
+            );
+        }
     } finally {
         delete target[stateKey];
     }
@@ -225,27 +214,17 @@ function completeProbe(): Record<string, unknown> {
     };
 }
 
-function backgroundRefreshState(identity: {
-    readonly operationId: string;
-    readonly playlistId: string;
-}): Record<string, unknown> {
+function backgroundRefreshState(
+    events: readonly (readonly [string, string])[]
+): Record<string, unknown> {
     return {
-        dbOperationEvents: [
-            {
-                operation: 'delete-xtream-content',
-                ...identity,
-                status: 'started',
-            },
-            {
-                operation: 'delete-xtream-content',
-                ...identity,
-                status: 'completed',
-            },
-        ],
+        dbOperationEvents: events.map(([operation, status]) => ({
+            operation,
+            status,
+        })),
         invalidReason: null,
         operationStartEpochMs: 100,
         scenarioId: XTREAM_SCENARIO_ID.BACKGROUND_UI,
-        storeTerminalEpochMs: null,
         terminalEpochMs: null,
     };
 }

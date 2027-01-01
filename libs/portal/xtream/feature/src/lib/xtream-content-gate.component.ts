@@ -4,48 +4,52 @@ import {
     computed,
     inject,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { PlaylistErrorViewComponent } from '@iptvnator/portal/shared/ui';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { XtreamCachedOfflineNoticeComponent } from './xtream-cached-offline-notice.component';
+import { XtreamBlockedRetryService } from './xtream-blocked-retry.service';
+import { xtreamBlockSignal } from './xtream-block-signal';
+import { keepSourceStatusInStep } from './xtream-source-status-sync';
 
 @Component({
     selector: 'app-xtream-content-gate',
     standalone: true,
     imports: [
-        MatButtonModule,
-        MatIconModule,
         PlaylistErrorViewComponent,
         RouterOutlet,
         TranslatePipe,
         XtreamCachedOfflineNoticeComponent,
     ],
+    providers: [XtreamBlockedRetryService],
     template: `
-        @if (effectiveBlockReason(); as blockReason) {
-            <div class="xtream-content-gate">
+        @if (xtreamStore.isAwaitingRestoreImport()) {
+            <!-- Still gated, but nothing failed: the shell's import overlay covers this. -->
+        } @else if (effectiveBlockReason(); as blockReason) {
+            <div
+                class="xtream-content-gate"
+                [class.xtream-content-gate--signal]="!!signal()"
+                [attr.data-block-reason]="blockReason"
+            >
                 <app-playlist-error-view
                     [title]="titleKey() | translate"
                     [description]="descriptionKey() | translate"
+                    [variant]="
+                        blockReason === 'unavailable' ? 'offline' : 'error'
+                    "
+                    [signal]="signal()"
+                    [note]="noteText()"
+                    [retryable]="true"
+                    (retry)="retryContentInitialization()"
                 />
-
-                <div class="xtream-content-gate__actions">
-                    <button
-                        mat-flat-button
-                        color="primary"
-                        type="button"
-                        (click)="retryContentInitialization()"
-                    >
-                        <mat-icon>refresh</mat-icon>
-                        {{ 'DOWNLOADS.RETRY' | translate }}
-                    </button>
-                </div>
             </div>
         } @else {
             <app-xtream-cached-offline-notice />
-            <div class="xtream-route-content">
+            <div
+                class="xtream-route-content"
+                [attr.data-xtream-catalog-ready]="catalogReady()"
+            >
                 <router-outlet />
             </div>
         }
@@ -57,14 +61,23 @@ import { XtreamCachedOfflineNoticeComponent } from './xtream-cached-offline-noti
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class XtreamContentGateComponent {
-    private readonly xtreamStore = inject(XtreamStore);
+    protected readonly xtreamStore = inject(XtreamStore);
+    private readonly autoRetry = inject(XtreamBlockedRetryService);
 
     readonly contentInitBlockReason = this.xtreamStore.contentInitBlockReason;
-    readonly isPendingRestoreBlocked = this.xtreamStore.isPendingRestoreBlocked;
-    readonly effectiveBlockReason = computed(
+    protected readonly catalogReady = computed(
         () =>
-            this.contentInitBlockReason() ??
-            (this.isPendingRestoreBlocked() ? 'error' : null)
+            this.xtreamStore.isContentInitialized() &&
+            !this.xtreamStore.activeImportSessionId()
+    );
+    readonly effectiveBlockReason = computed(() =>
+        this.xtreamStore.isContentBlocked()
+            ? (this.contentInitBlockReason() ?? 'error')
+            : null
+    );
+    /** The broken-picture look for a source failure; null keeps the state view. */
+    readonly signal = computed(() =>
+        xtreamBlockSignal(this.effectiveBlockReason())
     );
     private readonly errorViewKey = computed(() => {
         switch (this.effectiveBlockReason()) {
@@ -76,6 +89,10 @@ export class XtreamContentGateComponent {
                 return 'ACCOUNT_INACTIVE';
             case 'unavailable':
                 return 'PORTAL_UNAVAILABLE';
+            case 'response-too-large':
+                return 'PROVIDER_RESPONSE_TOO_LARGE';
+            case 'movie-list-too-large':
+                return 'MOVIE_LIST_TOO_LARGE';
             case 'error':
             default:
                 return 'UNKNOWN_ERROR';
@@ -87,6 +104,29 @@ export class XtreamContentGateComponent {
     readonly descriptionKey = computed(
         () => `PORTALS.ERROR_VIEW.${this.errorViewKey()}.DESCRIPTION`
     );
+    /** Next automatic try for an unreachable source, or the expiry date. */
+    readonly noteText = computed(() => {
+        const reason = this.effectiveBlockReason();
+        if (reason === 'unavailable') {
+            return this.autoRetry.countdownLabel();
+        }
+        if (reason === 'expired') {
+            return this.autoRetry.expiryLabel(
+                this.xtreamStore.portalExpiresAtSeconds()
+            );
+        }
+        return null;
+    });
+
+    constructor() {
+        keepSourceStatusInStep(this.xtreamStore);
+        this.autoRetry.watch(
+            () => this.effectiveBlockReason() === 'unavailable',
+            () => this.retryContentInitialization(),
+            () => this.catalogReady(),
+            () => this.xtreamStore.playlistId()
+        );
+    }
 
     retryContentInitialization(): void {
         void this.xtreamStore.retryContentInitialization();

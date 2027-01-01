@@ -5,22 +5,25 @@
 
 import type { VodSourcePin } from '@iptvnator/shared/interfaces';
 import type { FindTitleSourcesRequest } from '../../database/operations/title-sources.operations';
-import { handleWorkerRequest } from './worker-events.utils';
+import {
+    handleBridgeWorkerRequest,
+    handleWorkerRequest,
+} from './worker-events.utils';
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_FIND_TITLE_SOURCES',
     (request: FindTitleSourcesRequest) => ({ request })
 );
 
-handleWorkerRequest('DB_GET_VOD_SOURCE_PIN', (matchKeys: string[]) => ({
+handleBridgeWorkerRequest('DB_GET_VOD_SOURCE_PIN', (matchKeys: string[]) => ({
     matchKeys,
 }));
 
-handleWorkerRequest('DB_LIST_VOD_SOURCE_PINS', (playlistId: string) => ({
+handleBridgeWorkerRequest('DB_LIST_VOD_SOURCE_PINS', (playlistId: string) => ({
     playlistId,
 }));
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',
     (playlistId: string) => ({ playlistId })
 );
@@ -38,11 +41,11 @@ handleWorkerRequest(
     })
 );
 
-handleWorkerRequest('DB_CLEAR_VOD_SOURCE_PIN', (matchKeys: string[]) => ({
+handleBridgeWorkerRequest('DB_CLEAR_VOD_SOURCE_PIN', (matchKeys: string[]) => ({
     matchKeys,
 }));
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_REPLACE_VOD_SOURCE_PINS',
     (playlistId: string, pins: VodSourcePin[] = []) => ({ playlistId, pins })
 );

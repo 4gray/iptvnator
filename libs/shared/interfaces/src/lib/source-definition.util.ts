@@ -216,6 +216,23 @@ export function validateSource(value: unknown): SourceDefinition {
     return { ...source };
 }
 
+/** Restore and source creation must agree before either reuses another ID. */
+export function m3uUrlIdentity(url: string): string {
+    try {
+        return new URL(url.trim()).href;
+    } catch {
+        // Legacy addresses may be relative and case-sensitive.
+        return url.trim();
+    }
+}
+
+/** Keep persisted activity fingerprints stable across this import change. */
+export function sourceImportFingerprint(source: SourceDefinition): string {
+    return source.kind === 'm3u-url'
+        ? `m3u-url|${m3uUrlIdentity(source.url ?? '')}`
+        : sourceFingerprint(source);
+}
+
 export function sourceFingerprint(source: SourceDefinition): string {
     const normalize = (url: string) => {
         const value = new URL(url);

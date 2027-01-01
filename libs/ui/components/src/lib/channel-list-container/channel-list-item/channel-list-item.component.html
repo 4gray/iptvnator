@@ -1,8 +1,15 @@
 <div
     class="channel-list-item"
     [class.compact]="!showEpg()"
+    [class.with-timeline]="hasTimeline()"
+    [style.--row-actions]="rowActionCount()"
+    [style.--row-touch-actions]="rowTouchActionCount()"
     cdkDrag
     [cdkDragDisabled]="!isDraggable()"
+    (cdkDragStarted)="dragStarted.emit()"
+    (cdkDragMoved)="dragMoved.emit($event)"
+    (cdkDragReleased)="dragReleased.emit($event)"
+    (cdkDragEnded)="dragEnded.emit()"
     cdkDragPreviewContainer="parent"
     [class.active]="selected()"
     (click)="onClick($event)"
@@ -10,8 +17,17 @@
     (contextmenu)="onContextMenu($event)"
     data-test-id="channel-item"
 >
+    <app-channel-frame-peek [name]="name()" [playlistId]="framePlaylistId()" />
     @if (isDraggable()) {
         <mat-icon cdkDragHandle class="drag-icon">drag_indicator</mat-icon>
+    }
+    @if (selectionChecked() !== null) {
+        <mat-checkbox
+            [checked]="selectionChecked()"
+            [aria-label]="displayName()"
+            (click)="$event.stopPropagation()"
+            (change)="selectionChanged.emit()"
+        />
     }
     <button
         type="button"
@@ -26,14 +42,17 @@
                 <img
                     class="channel-logo"
                     [src]="logo()"
-                    (error)="onLogoError($event)"
+                    [style.display]="logoFailed() ? 'none' : null"
+                    (error)="onLogoError()"
                     alt=""
                 />
             }
         </div>
         <div class="channel-details">
             <div class="channel-name-row">
-                <div class="channel-name">{{ displayName() }}</div>
+                <div class="channel-name" [attr.title]="displayName()">
+                    {{ displayName() }}
+                </div>
                 @if (showEpg() && catchupAvailable()) {
                     <mat-icon
                         class="catchup-badge"
@@ -49,13 +68,70 @@
                         catchupLabelKey() | translate: { days: catchupDays() }
                     }}</span>
                 }
+                @if (hidden()) {
+                    <mat-icon
+                        class="catchup-badge"
+                        data-test-id="hidden-badge"
+                        [matTooltip]="
+                            'CHANNEL_VISIBILITY.HIDDEN_IN_SOURCE' | translate
+                        "
+                        >visibility_off</mat-icon
+                    >
+                    <span class="visually-hidden">{{
+                        'CHANNEL_VISIBILITY.HIDDEN_IN_SOURCE' | translate
+                    }}</span>
+                }
+                @if (showFavoriteMark() && isFavorite()) {
+                    <!-- The state while the toggle itself is out of sight;
+                         the toggle reports it to assistive technology. -->
+                    <mat-icon class="catchup-badge favorite-mark">{{
+                        favoriteToggleIcon()
+                    }}</mat-icon>
+                }
             </div>
             @if (statusLabel()) {
-                <div class="epg-title">{{ statusLabel() }}</div>
+                <div
+                    class="epg-title"
+                    [class.channel-status]="!!statusIcon()"
+                    [class.with-source]="sourceLabel()"
+                >
+                    @if (statusIcon(); as icon) {
+                        <mat-icon
+                            class="channel-status-icon"
+                            aria-hidden="true"
+                            >{{ icon }}</mat-icon
+                        >
+                    }
+                    @if (sourceLabel(); as source) {
+                        <span class="with-source__text">{{
+                            statusLabel()
+                        }}</span>
+                        <span
+                            class="source-label"
+                            data-test-id="channel-source"
+                            [title]="source"
+                            >{{ source }}</span
+                        >
+                    } @else {
+                        {{ statusLabel() }}
+                    }
+                </div>
             } @else if (showEpg()) {
                 @if (epgProgram(); as program) {
-                    <div class="epg-title">
-                        {{ program.title }}
+                    <div class="epg-title" [class.with-source]="sourceLabel()">
+                        @if (sourceLabel(); as source) {
+                            <span class="with-source__text">{{
+                                program.title
+                            }}</span>
+                            <span
+                                class="source-label"
+                                data-test-id="channel-source"
+                                [title]="source"
+                                >{{ source }}</span
+                            >
+                        } @else {
+                            {{ program.title }}
+                        }
                     </div>
                     <div class="epg-timeline">
                         <span class="epg-time">{{
@@ -67,9 +143,19 @@
                         <div class="epg-progress-track">
                             <div
                                 class="epg-progress-fill"
-                                [ngStyle]="{
-                                    width: progressPercentage() + '%',
-                                }"
+                                [class.epg-progress-fill--legacy]="
+                                    legacyProgressWidth
+                                "
+                                [style.width.%]="
+                                    legacyProgressWidth
+                                        ? progressPercentage()
+                                        : null
+                                "
+                                [style.transform]="
+                                    legacyProgressWidth
+                                        ? null
+                                        : progressTransform()
+                                "
                             ></div>
                         </div>
                         <span class="epg-time">{{
@@ -80,19 +166,41 @@
                         }}</span>
                     </div>
                 } @else if (!isRadio()) {
-                    <div class="epg-placeholder">
-                        {{ 'EPG.NO_PROGRAM_INFO' | translate }}
+                    <div
+                        class="epg-placeholder"
+                        [class.with-source]="sourceLabel()"
+                    >
+                        @if (sourceLabel(); as source) {
+                            <span class="with-source__text">{{
+                                'EPG.NO_PROGRAM_INFO' | translate
+                            }}</span>
+                            <span
+                                class="source-label"
+                                data-test-id="channel-source"
+                                [title]="source"
+                                >{{ source }}</span
+                            >
+                        } @else {
+                            {{ 'EPG.NO_PROGRAM_INFO' | translate }}
+                        }
                     </div>
                 }
+            } @else if (sourceLabel(); as source) {
+                <div
+                    class="source-label"
+                    data-test-id="channel-source"
+                    [title]="source"
+                >
+                    {{ source }}
+                </div>
             }
         </div>
     </button>
-    @if (
-        (showProgramInfoButton() && showEpg()) ||
-        showFavoriteButton() ||
-        showAuxActionButton()
-    ) {
-        <div class="action-buttons">
+    @if (rowActionCount() > 0) {
+        <div
+            class="action-buttons"
+            [class.action-buttons--with-menu]="hasMenu()"
+        >
             @if (showFavoriteButton()) {
                 <button
                     mat-icon-button
@@ -105,17 +213,16 @@
                     "
                     [attr.aria-label]="'CHANNELS.FAVORITE' | translate"
                     [attr.aria-pressed]="isFavorite()"
+                    [disabled]="!canFavorite()"
                     (click)="onFavoriteClick($event)"
                 >
-                    <mat-icon>{{
-                        isFavorite() ? 'star' : 'star_outline'
-                    }}</mat-icon>
+                    <mat-icon>{{ favoriteToggleIcon() }}</mat-icon>
                 </button>
             }
             @if (showAuxActionButton()) {
                 <button
                     mat-icon-button
-                    class="favorite-button"
+                    class="aux-action-button"
                     [matTooltip]="auxActionTooltip()"
                     [attr.aria-label]="auxActionTooltip()"
                     (click)="onAuxActionClick($event)"
@@ -123,24 +230,19 @@
                     <mat-icon>{{ auxActionIcon() }}</mat-icon>
                 </button>
             }
-            @if (showProgramInfoButton() && showEpg()) {
-                <!-- The slot is reserved even before the programme loads so
-                     the buttons above never shift when EPG data arrives -->
+            @if (hasMenu()) {
                 <button
                     mat-icon-button
-                    class="program-info-button"
-                    [class.slot-empty]="!epgProgram()"
-                    [disabled]="!epgProgram()"
-                    [attr.aria-hidden]="!epgProgram()"
-                    [matTooltip]="
-                        'EPG.PROGRAM_DIALOG.SHOW_PROGRAM_DETAILS' | translate
-                    "
+                    type="button"
+                    class="context-menu-button"
                     [attr.aria-label]="
-                        'EPG.PROGRAM_DIALOG.SHOW_PROGRAM_DETAILS' | translate
+                        'WORKSPACE.SHELL.MORE_ACTIONS' | translate
                     "
-                    (click)="onProgramInfoClick($event)"
+                    [matTooltip]="'WORKSPACE.SHELL.MORE_ACTIONS' | translate"
+                    aria-haspopup="menu"
+                    (click)="onContextMenu($event)"
                 >
-                    <mat-icon>info</mat-icon>
+                    <mat-icon>more_horiz</mat-icon>
                 </button>
             }
         </div>

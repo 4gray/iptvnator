@@ -4,18 +4,7 @@ import {
     type ErrorData,
     type LoaderResponse,
 } from 'hls.js';
-import * as diagnostics from './playback-diagnostics.util';
-
-interface ExpectedHlsPlaybackEvidence {
-    readonly engineType: string;
-    readonly engineDetails: string;
-    readonly disposition: string;
-    readonly stage: string;
-    readonly failure: string;
-    readonly httpStatus?: number;
-}
-
-type EvidenceFactory = (data: ErrorData) => ExpectedHlsPlaybackEvidence;
+import { createHlsPlaybackEvidence as createEvidence } from './hls-playback-evidence.util';
 
 describe('HLS playback evidence', () => {
     it('extracts a fatal manifest HTTP failure from the hls.js response shape', () => {
@@ -180,20 +169,6 @@ describe('HLS playback evidence', () => {
         );
     });
 });
-
-function createEvidence(data: ErrorData): ExpectedHlsPlaybackEvidence {
-    const factory = (
-        diagnostics as unknown as {
-            readonly createHlsPlaybackEvidence?: EvidenceFactory;
-        }
-    ).createHlsPlaybackEvidence;
-
-    expect(factory).toBeDefined();
-    if (!factory) {
-        throw new Error('createHlsPlaybackEvidence is not exported');
-    }
-    return factory(data);
-}
 
 function createErrorData(overrides: Partial<ErrorData> = {}): ErrorData {
     return {

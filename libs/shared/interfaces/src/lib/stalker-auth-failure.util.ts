@@ -24,14 +24,10 @@
 import { isHostConnectivityFastFailMessage } from './host-connectivity.util';
 
 /** The exact plain-text bodies the stock middleware emits. */
-export const STALKER_AUTH_FAILURE_BODIES = [
-    'Authorization failed.',
-    'Access denied.',
-    'Unauthorized request.',
-] as const;
-
 export type StalkerAuthFailureBody =
-    (typeof STALKER_AUTH_FAILURE_BODIES)[number];
+    | 'Authorization failed.'
+    | 'Access denied.'
+    | 'Unauthorized request.';
 
 /**
  * Body patterns, anchored to the WHOLE trimmed body.

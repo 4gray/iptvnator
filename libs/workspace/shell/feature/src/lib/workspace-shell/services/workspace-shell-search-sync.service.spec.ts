@@ -5,8 +5,10 @@ import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, of, Subject } from 'rxjs';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { loadProvidedPortalStores } from './portal-stores/portal-stores.testing';
+import { WorkspacePortalStoresService } from './portal-stores/workspace-portal-stores.service';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { WorkspaceStartupPreferencesService } from '@iptvnator/workspace/shell/util';
 import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
@@ -25,6 +27,8 @@ describe('WorkspaceShellSearchSyncService', () => {
     const xtreamCategoryId = signal<number | null>(null);
     const stalkerCategoryId = signal<string | null>(null);
     let trigger: 'imperative' | 'popstate';
+    /** Off for the fresh-visit tests, where no portal store is loaded yet. */
+    let preloadStores = true;
     let navigationInfo: unknown;
     const currentNavigation = signal<{ extras: NavigationExtras } | null>(null);
     let router: {
@@ -55,7 +59,7 @@ describe('WorkspaceShellSearchSyncService', () => {
         events.next(new NavigationEnd(1, url, url));
     }
 
-    beforeEach(() => {
+    beforeEach(async () => {
         jest.useFakeTimers();
         xtreamCategoryId.set(null);
         stalkerCategoryId.set(null);
@@ -157,6 +161,9 @@ describe('WorkspaceShellSearchSyncService', () => {
                 },
             ],
         });
+        if (preloadStores) {
+            await loadProvidedPortalStores({ xtream: true, stalker: true });
+        }
 
         routeState = TestBed.inject(WorkspaceShellRouteStateService);
         service = TestBed.inject(WorkspaceShellSearchSyncService);
@@ -533,5 +540,62 @@ describe('WorkspaceShellSearchSyncService', () => {
 
         expect(service.searchQuery()).toBe('');
         expect(service.appliedSearchQuery()).toBe('');
+    });
+
+    describe('on a fresh portal visit, before its store has loaded', () => {
+        beforeAll(() => {
+            preloadStores = false;
+        });
+        afterAll(() => {
+            preloadStores = true;
+        });
+
+        async function storeLoaded(): Promise<void> {
+            TestBed.tick();
+            await jest.advanceTimersByTimeAsync(0);
+            TestBed.tick();
+        }
+
+        it('keeps both stores unloaded on the dashboard', async () => {
+            navigateTo('/workspace/dashboard?q=Alpha');
+            await storeLoaded();
+
+            const stores = TestBed.inject(WorkspacePortalStoresService);
+            expect(stores.xtream()).toBeNull();
+            expect(stores.stalker()).toBeNull();
+        });
+
+        it('hands the current term to the Xtream store once it loads', async () => {
+            const xtream = TestBed.inject(XtreamStore) as unknown as {
+                setCategorySearchTerm: jest.Mock;
+            };
+            navigateTo('/workspace/xtreams/pl-1/vod?q=Alpha');
+            expect(
+                TestBed.inject(WorkspacePortalStoresService).xtream()
+            ).toBeNull();
+
+            await storeLoaded();
+
+            expect(xtream.setCategorySearchTerm).toHaveBeenLastCalledWith(
+                'Alpha'
+            );
+            expect(
+                TestBed.inject(WorkspacePortalStoresService).stalker()
+            ).toBeNull();
+        });
+
+        it('hands the current term to the Stalker store once it loads', async () => {
+            const stalker = TestBed.inject(StalkerStore) as unknown as {
+                setSearchPhrase: jest.Mock;
+            };
+            navigateTo('/workspace/stalker/pl-1/vod?q=Beta');
+
+            await storeLoaded();
+
+            expect(stalker.setSearchPhrase).toHaveBeenLastCalledWith('Beta');
+            expect(
+                TestBed.inject(WorkspacePortalStoresService).xtream()
+            ).toBeNull();
+        });
     });
 });

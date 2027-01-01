@@ -1,10 +1,16 @@
+import { extractYear } from '@iptvnator/shared/interfaces';
 import {
-    extractYear,
+    catalogTitleMatchKey,
     groupTitleMatchesByKey,
     pickTitleMatch,
-    tmdbPosterUrl,
-} from '@iptvnator/services';
-import type { CatalogTitleLookup, TmdbSearchResult } from '@iptvnator/services';
+    type SourceRankOf,
+} from '@iptvnator/services/catalog-title-match';
+import { tmdbPosterUrl } from '@iptvnator/shared/tmdb-runtime';
+import type { CatalogTitleLookup } from '@iptvnator/services/catalog-title-match';
+import type {
+    TmdbMatchIdentity,
+    TmdbSearchResult,
+} from '@iptvnator/shared/tmdb-runtime';
 import {
     CatalogTitleMatch,
     normalizeTitleKeys,
@@ -40,8 +46,14 @@ export interface DashboardRecommendationItem {
 
 export type RecommendationCandidate = Omit<
     DashboardRecommendationItem,
-    'match'
->;
+    'match' | 'seedTitle'
+> & {
+    contributors: readonly {
+        title: string;
+        identity: TmdbMatchIdentity | null;
+        matchToken: string;
+    }[];
+};
 
 /**
  * The release year an activity row STATES in a metadata field, never one
@@ -131,7 +143,7 @@ function candidateKeySets(candidate: RecommendationCandidate): CandidateKeys[] {
  * `pickTitleMatch` folds aliases that normalize to one key, so passing
  * both unconditionally is safe.
  */
-export function candidateLookup(
+function candidateLookup(
     candidate: RecommendationCandidate
 ): CatalogTitleLookup {
     return {
@@ -202,15 +214,22 @@ export function buildLoadKey(
         ...serializeYears(excluded.baseYears),
     ].join('|');
     return `${catalogKey}@@${seeds
-        .map(dashboardTmdbLookupKey)
+        .map((item) => dashboardTmdbLookupKey(item))
         .join('||')}##${exclusionKey}`;
 }
 
 export function toCandidates(
     results: readonly TmdbSearchResult[],
     mediaType: 'movie' | 'tv',
-    seedTitle: string
+    seedTitle: string,
+    seedIdentities: readonly (TmdbMatchIdentity | null)[],
+    matchToken: string
 ): RecommendationCandidate[] {
+    const contributors = seedIdentities.map((identity) => ({
+        title: seedTitle,
+        identity,
+        matchToken,
+    }));
     return results
         .map((result) => {
             const title = result.title ?? result.name ?? '';
@@ -229,7 +248,7 @@ export function toCandidates(
                 year: extractYear(result.release_date ?? result.first_air_date),
                 posterUrl: tmdbPosterUrl(result.poster_path),
                 rating,
-                seedTitle,
+                contributors,
             };
         })
         .filter((entry) => entry.tmdbId > 0 && entry.title !== '');
@@ -242,27 +261,34 @@ export function toCandidates(
  * duplicate cards opening the same item, while same-titled remakes
  * resolve to different rows and both belong on the rail. Pure, so the
  * service can rebuild the rail from the matches the parental lock does
- * not withhold whenever the lock changes.
+ * not withhold whenever the lock changes, and move a card to another copy
+ * when `rankOf` stops preferring its source.
  */
 export function buildRecommendationItems(
     candidates: readonly RecommendationCandidate[],
     matches: readonly CatalogTitleMatch[],
-    limit: number
+    limit: number,
+    rankOf?: SourceRankOf
 ): DashboardRecommendationItem[] {
     const grouped = groupTitleMatchesByKey(matches);
     const items: DashboardRecommendationItem[] = [];
     const claimedRows = new Set<string>();
     for (const candidate of candidates) {
-        const match = pickTitleMatch(candidateLookup(candidate), grouped);
+        const match = pickTitleMatch(
+            candidateLookup(candidate),
+            grouped,
+            rankOf
+        );
         if (!match) {
             continue;
         }
-        const rowKey = `${match.playlistId}:${match.type}:${match.xtreamId}`;
+        const rowKey = catalogTitleMatchKey(match);
         if (claimedRows.has(rowKey)) {
             continue;
         }
         claimedRows.add(rowKey);
-        items.push({ ...candidate, match });
+        const { contributors, ...card } = candidate;
+        items.push({ ...card, match, seedTitle: contributors[0].title });
         if (items.length === limit) {
             break;
         }

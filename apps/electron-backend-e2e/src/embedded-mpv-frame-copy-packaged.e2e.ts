@@ -16,7 +16,7 @@ import {
     getEmbeddedMpvSupport,
     getLatestSession,
     installEmbeddedMpvSessionCapture,
-    installFrameCanvasAndSessionCapture,
+    installFrameCanvas,
     isMeaningfulNativePlaybackSnapshot,
     type LocalMediaServer,
     alsoClosing,
@@ -120,7 +120,7 @@ test.describe('Packaged Linux embedded MPV frame-copy runtime', () => {
                     supported: true,
                 });
 
-            await installFrameCanvasAndSessionCapture(launchedFrameCopyApp);
+            await installEmbeddedMpvSessionCapture(launchedFrameCopyApp);
             const mpvLogPath = join(dataDir, 'mpv-frame-copy.log');
             const created = await launchedFrameCopyApp.mainWindow.evaluate(
                 async (logFile) => {
@@ -137,6 +137,7 @@ test.describe('Packaged Linux embedded MPV frame-copy runtime', () => {
                 },
                 mpvLogPath
             );
+            await installFrameCanvas(launchedFrameCopyApp, created.id);
 
             await launchedFrameCopyApp.mainWindow.evaluate(
                 async ({ sessionId, streamUrl }) => {
@@ -173,16 +174,19 @@ test.describe('Packaged Linux embedded MPV frame-copy runtime', () => {
                 created.id
             );
             expect(attached).toBe(true);
+            // Without a subtitle track the helper renders at the video's own
+            // size (64x36 here) and the compositor scales the canvas up to
+            // the 320x180 view (#2524), so the canvas matches the video.
             await expect(
                 launchedFrameCopyApp.mainWindow.getByTestId(
                     'packaged-embedded-mpv-frame'
                 )
-            ).toHaveAttribute('width', '320');
+            ).toHaveAttribute('width', '64');
             await expect(
                 launchedFrameCopyApp.mainWindow.getByTestId(
                     'packaged-embedded-mpv-frame'
                 )
-            ).toHaveAttribute('height', '180');
+            ).toHaveAttribute('height', '36');
             await expectRenderedFrame(
                 launchedFrameCopyApp,
                 created.id,
@@ -308,6 +312,7 @@ test.describe('Packaged Linux embedded MPV frame-copy runtime', () => {
                     window.electron.setEmbeddedMpvSubtitleStyle?.(sessionId, {
                         sizePercent: 150,
                         color: '#ffe94f',
+                        raisePercent: 20,
                     }),
                 created.id
             );
@@ -409,6 +414,10 @@ test.describe('Packaged Linux embedded MPV frame-copy runtime', () => {
                     )
                     .toMatchObject({
                         streamUrl,
+                        // Both sources are 64x36. libmpv may coalesce
+                        // unchanged dimension notifications across loads.
+                        videoWidth: 64,
+                        videoHeight: 36,
                         stats: { videoCodec, container },
                     });
             }

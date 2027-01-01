@@ -33,6 +33,30 @@ async function saveSettings(page: Page) {
     await expect(saveButton).toBeHidden();
 }
 
+test('@settings @web compact Android opens the section index on a cold settings route', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => {
+        Object.defineProperty(window, '__tvShell', {
+            configurable: true,
+            value: {
+                handheld: true,
+                openDeviceSettings: () => undefined,
+                openExternal: () => false,
+            },
+        });
+    });
+    await page.goto('/workspace/settings');
+    await page.waitForURL(/\/workspace\/settings\/general$/);
+    const general = page.locator('[data-test-id="settings-section-general"]');
+    await expect(general).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.settings-container')).toBeHidden();
+    await general.click();
+    await expect(page.locator('.settings-container')).toBeVisible();
+    await expect(general).toBeHidden();
+});
+
 test.describe('Settings', () => {
     test.beforeEach(async ({ page }) => {
         // Playwright creates a fresh browser context per test, so extra
@@ -48,6 +72,25 @@ test.describe('Settings', () => {
         ).toHaveCount(0);
         await settingsBack(page).click();
         await page.waitForURL(/\/workspace\/dashboard$/);
+    });
+
+    test('@settings @web text can be selected with the mouse', async ({
+        page,
+    }) => {
+        await openSettings(page);
+        const subtitle = page.getByText(
+            'Language, startup and channel preferences.'
+        );
+        await expect(subtitle).toBeVisible();
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        await subtitle.hover({ position: { x: 1, y: 8 } });
+        await page.mouse.down();
+        await subtitle.hover({ position: { x: 120, y: 8 } });
+        await page.mouse.up();
+
+        expect(
+            await page.evaluate(() => window.getSelection()?.toString())
+        ).toContain('Language');
     });
 
     test('@settings @web settings opening the session lead to the dashboard', async ({
@@ -113,6 +156,7 @@ test.describe('Settings', () => {
 
     test('@settings @web Change app theme', async ({ page }) => {
         await openSettings(page);
+        await openSettingsSection(page, 'appearance');
         // v0.22 compact theme picker exposes the segmented control as a
         // radiogroup with options labelled just "Light"/"Dark"/"System".
         // Scope to the theme radiogroup so we don't collide with the
@@ -130,6 +174,7 @@ test.describe('Settings', () => {
         await saveSettings(page);
         await page.reload();
         await openSettings(page);
+        await openSettingsSection(page, 'appearance');
 
         await expect(
             themeGroup.getByRole('radio', { name: 'Dark', exact: true })
@@ -193,6 +238,7 @@ test.describe('Settings', () => {
         page,
     }) => {
         await openSettings(page);
+        await openSettingsSection(page, 'appearance');
 
         const unsavedBar = page.locator(
             '[data-test-id="settings-unsaved-bar"]'
@@ -212,7 +258,7 @@ test.describe('Settings', () => {
             unsavedBar.locator('[data-test-id="settings-unsaved-message"]')
         ).toHaveText('1 unsaved change');
         await expect(
-            page.locator('[data-test-id="settings-section-dirty-general"]')
+            page.locator('[data-test-id="settings-section-dirty-appearance"]')
         ).toBeVisible();
 
         // The staged edit belongs to the page, not the section — moving to
@@ -220,7 +266,7 @@ test.describe('Settings', () => {
         await openSettingsSection(page, 'playback');
         await expect(unsavedBar).toBeVisible();
         await expect(
-            page.locator('[data-test-id="settings-section-dirty-general"]')
+            page.locator('[data-test-id="settings-section-dirty-appearance"]')
         ).toBeVisible();
         await expect(
             page.locator('[data-test-id="settings-section-dirty-playback"]')
@@ -229,10 +275,10 @@ test.describe('Settings', () => {
         await page.locator('[data-test-id="discard-settings"]').click();
         await expect(unsavedBar).toBeHidden();
         await expect(
-            page.locator('[data-test-id="settings-section-dirty-general"]')
+            page.locator('[data-test-id="settings-section-dirty-appearance"]')
         ).toHaveCount(0);
 
-        await openSettingsSection(page, 'general');
+        await openSettingsSection(page, 'appearance');
         await expect(
             themeGroup.getByRole('radio', { name: 'System', exact: true })
         ).toHaveAttribute('aria-checked', 'true');
@@ -240,6 +286,7 @@ test.describe('Settings', () => {
 
     test('@settings @web Ctrl+S saves the staged edits', async ({ page }) => {
         await openSettings(page);
+        await openSettingsSection(page, 'appearance');
         await page
             .locator('[data-test-id="select-theme"] [data-test-id="DARK_THEME"]')
             .click();
@@ -253,6 +300,55 @@ test.describe('Settings', () => {
         await expect(unsavedBar).toBeHidden();
         await page.reload();
         await openSettings(page);
+        await openSettingsSection(page, 'appearance');
+        await expect(
+            page
+                .locator('[data-test-id="select-theme"]')
+                .getByRole('radio', { name: 'Dark', exact: true })
+        ).toHaveAttribute('aria-checked', 'true');
+    });
+
+    test('@settings @web Save keeps a player switched from the command palette', async ({
+        page,
+    }) => {
+        await openSettings(page);
+        await openSettingsSection(page, 'appearance');
+        await page
+            .locator(
+                '[data-test-id="select-theme"] [data-test-id="DARK_THEME"]'
+            )
+            .click();
+        const unsavedBar = page.locator(
+            '[data-test-id="settings-unsaved-bar"]'
+        );
+        await expect(
+            unsavedBar.locator('[data-test-id="settings-unsaved-message"]')
+        ).toHaveText('1 unsaved change');
+
+        // Another surface writes a setting while the page holds a draft.
+        await page.keyboard.press('Control+k');
+        const palette = page.locator('.workspace-command-palette-overlay');
+        await expect(palette).toBeVisible();
+        await palette
+            .locator('input[type="search"]')
+            .fill('Switch player to HTML5');
+        await palette
+            .locator('.palette-command', { hasText: /HTML5/ })
+            .first()
+            .click();
+        await expect(palette).toBeHidden();
+        await expect(
+            unsavedBar.locator('[data-test-id="settings-unsaved-message"]')
+        ).toHaveText('1 unsaved change');
+
+        await saveSettings(page);
+        await page.reload();
+        await openSettings(page);
+        await openSettingsSection(page, 'playback');
+        await expect(
+            page.locator('[data-test-id="select-video-player"]')
+        ).toContainText(/HTML5/i);
+        await openSettingsSection(page, 'appearance');
         await expect(
             page
                 .locator('[data-test-id="select-theme"]')
@@ -307,7 +403,7 @@ test.describe('Settings', () => {
     }) => {
         // Offline, or rate-limited by api.github.com: the release check never
         // answers, yet the installed version is known locally.
-        await page.route('**/repos/4gray/iptvnator/releases*', (route) =>
+        await page.route('**/repos/4gray/iptvnator/releases**', (route) =>
             route.abort()
         );
         await openSettings(page);
@@ -340,7 +436,7 @@ test.describe('Settings', () => {
         // The rail link's tooltip is still up after the click that opened
         // settings, and a visible tooltip consumes Escape: move on and wait
         // for it to finish closing first.
-        await page.locator('.settings-group__header h2').click();
+        await page.locator('.settings-group__header h1').click();
         await expect(page.locator('.mat-mdc-tooltip')).toHaveCount(0);
         await page.keyboard.press('Escape');
 
@@ -351,6 +447,7 @@ test.describe('Settings', () => {
         page,
     }) => {
         await openSettings(page);
+        await openSettingsSection(page, 'appearance');
 
         const themeGroup = page.locator(
             '[data-test-id="select-theme"][role="radiogroup"]'
@@ -370,7 +467,7 @@ test.describe('Settings', () => {
         // Keep editing: navigation is cancelled, the edit survives.
         await dialog.locator('[data-test-id="unsaved-dialog-stay"]').click();
         await expect(dialog).toBeHidden();
-        await expect(page).toHaveURL(/\/workspace\/settings\/general$/);
+        await expect(page).toHaveURL(/\/workspace\/settings\/appearance$/);
         await expect(
             page.locator('[data-test-id="settings-unsaved-bar"]')
         ).toBeVisible();
@@ -387,6 +484,7 @@ test.describe('Settings', () => {
         await page.waitForURL(/\/workspace\/dashboard$/);
 
         await openSettings(page);
+        await openSettingsSection(page, 'appearance');
         await expect(
             themeGroup.getByRole('radio', { name: 'System', exact: true })
         ).toHaveAttribute('aria-checked', 'true');
@@ -396,6 +494,7 @@ test.describe('Settings', () => {
         page,
     }) => {
         await openSettings(page);
+        await openSettingsSection(page, 'appearance');
 
         const themeGroup = page.locator(
             '[data-test-id="select-theme"][role="radiogroup"]'
@@ -416,6 +515,7 @@ test.describe('Settings', () => {
 
         await page.reload();
         await openSettings(page);
+        await openSettingsSection(page, 'appearance');
         await expect(
             themeGroup.getByRole('radio', { name: 'Dark', exact: true })
         ).toHaveAttribute('aria-checked', 'true');
@@ -498,7 +598,7 @@ test.describe('Settings', () => {
 
     test('@settings @search @web Search settings from the header and open a result', async ({
         page,
-    }) => {
+    }, testInfo) => {
         await openSettings(page);
         // The fresh browser context has no playlists; settings search must
         // still be offered.
@@ -507,8 +607,9 @@ test.describe('Settings', () => {
         );
         await expect(search).toBeEnabled();
 
-        // "subtitles" is a keyword of the "Show subtitles" row, which lives
-        // on the Playback page: the result leads there from General.
+        // "subtitles" is a keyword of the "Show subtitles" row and of the two
+        // track language rows, all on the Playback page: the result leads
+        // there from General.
         await search.fill('subtitles');
         await expect(page).toHaveURL(/\/workspace\/settings\/general\?q=subtitles$/);
         await expect(
@@ -517,11 +618,20 @@ test.describe('Settings', () => {
         await expect(page.locator('app-settings-general-section')).toHaveCount(0);
         await expect(
             page.locator('[data-test-id="settings-section-matches-playback"]')
-        ).toHaveText('1');
+        ).toHaveText('3');
         await expect(
             page.locator('[data-test-id="settings-section-matches-general"]')
         ).toHaveText('0');
 
+        await search.fill('súbtitles');
+        await expect(page).toHaveURL(/\?q=s%C3%BAbtitles$/);
+        await expect(
+            page.locator('[data-test-id="settings-section-matches-playback"]')
+        ).toHaveText('3');
+        await page.screenshot({
+            path: testInfo.outputPath('settings-accent-search.png'),
+            animations: 'disabled',
+        });
         await page
             .locator('[data-test-id="settings-search-result-show-captions"]')
             .click();
@@ -545,6 +655,19 @@ test.describe('Settings', () => {
         );
 
         await search.fill('stream format');
+        const typed = /\/workspace\/settings\/general\?q=stream(%20|\+)format$/;
+        await expect(page).toHaveURL(typed);
+        // An Enter that commits an IME composition belongs to the input
+        // method: a real IME cannot be driven here, so dispatch its keydown.
+        // Opening the match would drop `q` and clear the box. The unit spec
+        // holds the deterministic check; this one is the wiring smoke test.
+        await search.dispatchEvent('keydown', {
+            key: 'Enter',
+            isComposing: true,
+        });
+        await expect(page).toHaveURL(typed);
+        await expect(search).toHaveValue('stream format');
+
         await search.press('Enter');
 
         await expect(page).toHaveURL(/\/workspace\/settings\/playback$/);
@@ -576,6 +699,63 @@ test.describe('Settings', () => {
         await expect(
             page.locator('[data-setting-id="player-ambient-mode"]')
         ).toBeFocused();
+    });
+
+    test('@settings @search @web Command palette leaves an IME commit Enter to the input method', async ({
+        page,
+    }) => {
+        await expect(
+            page.locator('a[href$="/workspace/settings"]')
+        ).toBeVisible();
+        await page.keyboard.press('Control+k');
+
+        const palette = page.locator('.workspace-command-palette-overlay');
+        const query = palette.locator('input[type="search"]');
+        // Closing removes this class synchronously, so its presence after
+        // the dispatch proves the palette ignored the keys.
+        const container = palette.locator('.mat-mdc-dialog-container');
+        const open = /(^|\s)mdc-dialog--open(\s|$)/;
+        await expect(container).toHaveClass(open);
+        await query.fill('ambient');
+        await expect(palette).toContainText('Settings');
+        // keyCode 27 is what the dialog's own Escape handler reads.
+        for (const [key, keyCode] of [
+            ['Enter', 13],
+            ['Escape', 27],
+        ] as const) {
+            await query.dispatchEvent('keydown', {
+                key,
+                keyCode,
+                isComposing: true,
+            });
+        }
+        const legacyCommitAllowed = await query.evaluate((input) => {
+            input.dispatchEvent(
+                new CompositionEvent('compositionend', {
+                    bubbles: true,
+                })
+            );
+            const allowed = input.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key: 'Enter',
+                    keyCode: 229,
+                    bubbles: true,
+                    cancelable: true,
+                })
+            );
+            input.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
+            return allowed;
+        });
+        expect(legacyCommitAllowed).toBe(true);
+        await expect(container).toHaveClass(open);
+        await expect(page).not.toHaveURL(/\/workspace\/settings/);
+
+        await query.press('Enter');
+        await expect(palette).toBeHidden();
+        // A cold dev server compiles the lazy settings route on first use.
+        await expect(page).toHaveURL(/\/workspace\/settings\/playback$/, {
+            timeout: 15000,
+        });
     });
 
     test.afterEach(async ({ page }, testInfo) => {

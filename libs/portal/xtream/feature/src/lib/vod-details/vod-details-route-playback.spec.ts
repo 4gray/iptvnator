@@ -503,13 +503,18 @@ describe('VodDetailsRouteComponent — playback actions', () => {
         expect(fixture.componentInstance.playableVodItem()).toBeNull();
         const host = fixture.nativeElement as HTMLElement;
         expect(host.textContent).not.toContain('Movie A');
-        expect(host.textContent).toContain('Movie B unavailable');
+        expect(host.textContent).toContain('PORTALS.DETAILS_LOAD_FAILED');
         expect(host.textContent).not.toContain('DOWNLOADS.OFFLINE');
         expect(host.textContent).not.toContain('DOWNLOADS.PLAY_LOCAL');
         expect(host.textContent).not.toContain(
             'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE'
         );
-        expect(host.querySelector('button.play-btn')).toBeNull();
+        // Only the error's Retry action, no playback button
+        expect(
+            host.querySelector(
+                'button.play-btn:not([data-testid="details-retry"])'
+            )
+        ).toBeNull();
 
         await fixture.componentInstance.playFromProviderSource(
             fixture.componentInstance.playableVodItem()

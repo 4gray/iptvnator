@@ -4,7 +4,8 @@ import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { normalizeStoredStalkerAccountInfo } from '@iptvnator/portal/stalker/data-access';
-import { PlaylistsService, PortalStatusService } from '@iptvnator/services';
+import { PlaylistsService } from '@iptvnator/services';
+import { PortalStatusService } from '@iptvnator/services/portal-status';
 import {
     PlaylistMeta,
     isStalkerAccountPlaylist,
@@ -96,6 +97,7 @@ export class DashboardSourceExpiryService {
                 return {
                     expiresAtSeconds: result.expiresAtSeconds ?? null,
                     reportedExpired: result.state === 'expired',
+                    pastDateIsStale: isXtreamAccountPlaylist(playlist),
                 };
             if (isStalkerAccountPlaylist(playlist))
                 return this.loadStalkerFacts(playlist);
@@ -133,6 +135,7 @@ export class DashboardSourceExpiryService {
             return {
                 expiresAtSeconds: details.expiresAtSeconds,
                 reportedExpired: details.status === 'expired',
+                pastDateIsStale: true,
             };
         } catch {
             return null;

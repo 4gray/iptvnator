@@ -1,27 +1,29 @@
+import { personalScopeGeneration } from '@iptvnator/services/profiles/active-scope';
 import { computed, inject, Injectable, Signal, signal } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { NotificationService } from '@iptvnator/services/notifications';
 import { Router } from '@angular/router';
-import { TranslateService } from '@ngx-translate/core';
 import {
     createLogger,
     PORTAL_PLAYBACK_POSITIONS,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
 import {
     VideoPlayer,
     type ExternalPlayerName,
     type XtreamCategory,
     type XtreamVodDetails,
 } from '@iptvnator/shared/interfaces';
-import type { VodMoreMenuSection } from '@iptvnator/ui/components';
-import { VodDetailsMultiSourceUiService } from './vod-details-multi-source-ui.service';
+import {
+    findVodMenuItem,
+    type VodMoreMenuSection,
+} from '@iptvnator/ui/components';
+import { VodMultiSourceUiService } from '@iptvnator/portal/shared/data-access';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import { withoutVodResetTarget } from './vod-details-reset-target';
-import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 
 export const VOD_MENU_ACTION = {
-    Sources: 'sources',
     ExternalPlayer: 'external-player',
     CopyUrl: 'copy-url',
     StartOver: 'start-over',
@@ -48,14 +50,12 @@ interface VodDetailsMenuBindings {
 export class VodDetailsMenuService {
     private readonly xtreamStore = inject(XtreamStore);
     private readonly playback = inject(VodDetailsPlaybackService);
-    private readonly msUi = inject(VodDetailsMultiSourceUiService);
-    private readonly multiSource = inject(VodMultiSourceHostService);
+    private readonly msUi = inject(VodMultiSourceUiService);
     private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly router = inject(Router);
-    private readonly snackBar = inject(MatSnackBar);
-    private readonly translate = inject(TranslateService);
+    private readonly notifications = inject(NotificationService);
     private readonly logger = createLogger('VodDetailsMenu');
     private readonly bindings = signal<VodDetailsMenuBindings | null>(null);
 
@@ -80,16 +80,6 @@ export class VodDetailsMenuService {
             this.playback.playbackStartPending() ||
             this.playback.startBlocked();
         const sourceRows: VodMoreMenuSection['items'][number][] = [];
-        if (this.multiSource.hasAlternatives()) {
-            sourceRows.push({
-                id: VOD_MENU_ACTION.Sources,
-                labelKey: 'PORTALS.DETAIL.OTHER_SOURCES',
-                icon: 'video_library',
-                hint: this.multiSource.alternativeCount(),
-                kind: 'sources',
-                testId: 'vod-menu-sources',
-            });
-        }
         if (item && this.runtime.supportsManagedExternalPlayers) {
             sourceRows.push({
                 id: VOD_MENU_ACTION.ExternalPlayer,
@@ -144,6 +134,13 @@ export class VodDetailsMenuService {
         return [{ items: sourceRows }, { items: stateRows }];
     });
 
+    /** Also its own button beside Continue, unless MPV/VLC owns that row. */
+    readonly startOver = computed(() =>
+        this.playback.externalPrimaryButtonState() === 'idle'
+            ? findVodMenuItem(this.sections(), VOD_MENU_ACTION.StartOver)
+            : null
+    );
+
     async run(actionId: string): Promise<void> {
         const item = this.bindings()?.item() ?? null;
         switch (actionId) {
@@ -170,13 +167,13 @@ export class VodDetailsMenuService {
             return;
         }
         try {
-            await navigator.clipboard.writeText(
+            await copyTextToClipboard(
                 this.xtreamStore.constructVodStreamUrl(item)
             );
-            this.notify('PORTALS.STREAM_URL_COPIED');
+            this.notifications.success('PORTALS.STREAM_URL_COPIED');
         } catch (error) {
             this.logger.warn('Copying the stream URL failed', error);
-            this.notify('DOWNLOADS.URL_COPY_FAILED');
+            this.notifications.error('DOWNLOADS.URL_COPY_FAILED');
         }
     }
 
@@ -185,6 +182,7 @@ export class VodDetailsMenuService {
      * pinned copy has its own row): the next Play starts from the beginning.
      */
     private async resetProgress(): Promise<void> {
+        const scopeGeneration = personalScopeGeneration();
         const target = this.msUi.primaryTarget();
         if (!target) {
             return;
@@ -200,15 +198,21 @@ export class VodDetailsMenuService {
                 'vod'
             );
         } catch (error) {
-            this.logger.error('Resetting the playback position failed', error);
+            if (scopeGeneration === personalScopeGeneration())
+                this.logger.error(
+                    'Resetting the playback position failed',
+                    error
+                );
             return;
         } finally {
             // Only this reset's entry: another copy's, or an overlapping
             // reset of the same copy, keeps holding its starts.
-            this.playback.pendingResets.update((pending) =>
-                withoutVodResetTarget(pending, target)
-            );
+            if (scopeGeneration === personalScopeGeneration())
+                this.playback.pendingResets.update((pending) =>
+                    withoutVodResetTarget(pending, target)
+                );
         }
+        if (scopeGeneration !== personalScopeGeneration()) return;
         // The clear was async: the route may show another movie by now
         // (the Similar rail reuses it), or the pin may have moved, and that
         // state must stay.
@@ -237,7 +241,7 @@ export class VodDetailsMenuService {
         if (this.xtreamStore.currentPlaylist()?.id === playlistId) {
             this.refreshPositions(playlistId);
         }
-        this.notify('PORTALS.DETAIL.PROGRESS_RESET');
+        this.notifications.success('PORTALS.DETAIL.PROGRESS_RESET');
     }
 
     private refreshPositions(playlistId: string): void {
@@ -258,11 +262,5 @@ export class VodDetailsMenuService {
             'vod',
             String(categoryId),
         ]);
-    }
-
-    private notify(key: string): void {
-        this.snackBar.open(this.translate.instant(key), undefined, {
-            duration: 3000,
-        });
     }
 }

@@ -24,14 +24,14 @@ export interface DeferredBootstrapOptions<TModule, TResult> {
     readonly onError?: (error: unknown) => void;
 }
 
-export type DeferredBootstrapTrigger = 'did-start-loading' | 'explicit';
+type DeferredBootstrapTrigger = 'did-start-loading' | 'explicit';
 
-export interface DeferredBootstrapOutcome<TModule, TResult> {
+interface DeferredBootstrapOutcome<TModule, TResult> {
     readonly module: TModule;
     readonly result: TResult;
 }
 
-export interface DeferredBootstrapWebContents {
+interface DeferredBootstrapWebContents {
     once(event: 'did-start-loading', listener: () => void): unknown;
 }
 

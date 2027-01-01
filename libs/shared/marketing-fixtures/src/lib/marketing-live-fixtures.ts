@@ -1,3 +1,9 @@
+import { stationLogo } from './station-logos';
+import { ORIGINAL_STATIONS } from './marketing-live-schedules';
+import { ADDITIONAL_STATIONS } from './marketing-live-regional';
+import { SPECIALTY_STATIONS } from './marketing-live-specialty';
+import type { SyntheticEpgTemplate } from './synthetic-epg';
+
 /**
  * Provider-neutral fictional live TV fixtures shared by the Xtream and
  * Stalker marketing mocks, plus the generated logo artwork both serve from
@@ -10,7 +16,11 @@ export type MarketingLiveCategoryKey =
     | 'newsroom'
     | 'sports'
     | 'family'
-    | 'culture';
+    | 'culture'
+    | 'cinema'
+    | 'music'
+    | 'travel'
+    | 'lifestyle';
 
 export interface MarketingLiveCategoryFixture {
     key: MarketingLiveCategoryKey;
@@ -20,8 +30,7 @@ export interface MarketingLiveCategoryFixture {
 export interface MarketingLiveChannelFixture {
     categoryKey: MarketingLiveCategoryKey;
     name: string;
-    /** Cycled through the generated schedule, so the guide always has titles. */
-    epgTitles: readonly string[];
+    epgProgrammes: readonly SyntheticEpgTemplate[];
 }
 
 export const MARKETING_LIVE_CATEGORIES: readonly MarketingLiveCategoryFixture[] =
@@ -30,49 +39,16 @@ export const MARKETING_LIVE_CATEGORIES: readonly MarketingLiveCategoryFixture[] 
         { key: 'sports', name: 'Sports & Motion' },
         { key: 'family', name: 'Family Channels' },
         { key: 'culture', name: 'Culture & Docs' },
+        { key: 'cinema', name: 'Cinema & Shows' },
+        { key: 'music', name: 'Music & Dance' },
+        { key: 'travel', name: 'Nature & Travel' },
+        { key: 'lifestyle', name: 'Lifestyle & Learning' },
     ];
 
 export const MARKETING_LIVE_CHANNELS: readonly MarketingLiveChannelFixture[] = [
-    {
-        categoryKey: 'newsroom',
-        name: 'Aurora News',
-        epgTitles: ['Morning Briefing', 'City Desk', 'Global Window'],
-    },
-    {
-        categoryKey: 'newsroom',
-        name: 'Civic One',
-        epgTitles: ['Town Hall Live', 'Policy Today', 'Open Forum'],
-    },
-    {
-        categoryKey: 'sports',
-        name: 'Fieldside Sports',
-        epgTitles: ['Training Ground', 'Matchday Studio', 'Final Whistle'],
-    },
-    {
-        categoryKey: 'sports',
-        name: 'Motion Arena',
-        epgTitles: ['Court Vision', 'Trackside', 'Night Highlights'],
-    },
-    {
-        categoryKey: 'family',
-        name: 'Horizon Kids',
-        epgTitles: ['Rocket Workshop', 'Tiny Explorers', 'Story Lantern'],
-    },
-    {
-        categoryKey: 'family',
-        name: 'Kitchen Lab',
-        epgTitles: ['Breakfast Builders', 'Family Table', 'Sweet Science'],
-    },
-    {
-        categoryKey: 'culture',
-        name: 'Atlas Docs',
-        epgTitles: ['Ocean Notes', 'Museum Hour', 'Wide Angle'],
-    },
-    {
-        categoryKey: 'culture',
-        name: 'Night Music',
-        epgTitles: ['Studio Session', 'Late Set', 'Ambient City'],
-    },
+    ...ORIGINAL_STATIONS,
+    ...ADDITIONAL_STATIONS,
+    ...SPECIALTY_STATIONS,
 ];
 
 export const MARKETING_LOGO_ASSET_PATH = '/assets/marketing/logo';
@@ -130,7 +106,7 @@ export function escapeMarketingSvg(value: string): string {
 }
 
 /** `WIDTHxHEIGHT` query value; falls back to a square 256 px logo. */
-export function parseMarketingLogoSize(size: string | undefined): {
+function parseMarketingLogoSize(size: string | undefined): {
     width: number;
     height: number;
 } {
@@ -141,15 +117,16 @@ export function parseMarketingLogoSize(size: string | undefined): {
     return { width: Number(match[1]), height: Number(match[2]) };
 }
 
-/**
- * Channel logo: gradient tile with the channel initials. Identical output for
- * both mocks so a screenshot looks the same whichever portal type it shows.
- */
+/** Known stations have individual marks. Unknown slugs retain the initials fallback. */
 export function renderMarketingLogoSvg(
     slug: string,
     size: string | undefined
 ): string {
     const { width, height } = parseMarketingLogoSize(size);
+    const logo = stationLogo(slug);
+    if (logo) {
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 100 100" role="img">${logo}</svg>`;
+    }
     const title = marketingTitleFromSlug(slug);
     const palette = marketingPalette(`logo:${slug}`);
     const initials = title

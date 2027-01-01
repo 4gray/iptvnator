@@ -207,8 +207,8 @@ describe('Xtream benchmark contract', () => {
                         ['get_series_categories', 'all', 2],
                         ['get_vod_categories', 'all', 3],
                         ['get_live_categories', 'all', 4],
-                        ['get_live_streams', 'all', 5],
-                        ['get_vod_streams', 'all', 6],
+                        ['get_vod_streams', 'all', 5],
+                        ['get_live_streams', 'all', 6],
                         ['get_series', 'all', 7],
                     ],
                     2
@@ -241,11 +241,11 @@ describe('Xtream benchmark contract', () => {
             controlState(
                 [
                     ['get_account_info', 'all', 1],
-                    ['get_live_streams', 'all', 2],
+                    ['get_vod_streams', 'all', 2],
                     ['get_live_categories', 'all', 3],
                     ['get_vod_categories', 'all', 4],
                     ['get_series_categories', 'all', 5],
-                    ['get_vod_streams', 'all', 6],
+                    ['get_live_streams', 'all', 6],
                     ['get_series', 'all', 7],
                 ],
                 2
@@ -299,8 +299,8 @@ function fullActions(): readonly Action[] {
         ['get_live_categories', 'all', 2],
         ['get_vod_categories', 'all', 3],
         ['get_series_categories', 'all', 4],
-        ['get_live_streams', 'all', 5],
-        ['get_vod_streams', 'all', 6],
+        ['get_vod_streams', 'all', 5],
+        ['get_live_streams', 'all', 6],
         ['get_series', 'all', 7],
     ];
 }

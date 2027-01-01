@@ -1,5 +1,11 @@
 <!-- Hero (browse state) — collapses when playback is active -->
-<div class="shell__hero" [class.shell__hero--collapsed]="isWatch()">
+<!-- Inert at once in watch state: the player's title becomes the page's h1
+     while the hero still animates away. -->
+<div
+    class="shell__hero"
+    [class.shell__hero--collapsed]="isWatch()"
+    [attr.inert]="isWatch() ? '' : null"
+>
     <div class="shell__hero-inner">
         <app-content-hero
             [title]="title()"

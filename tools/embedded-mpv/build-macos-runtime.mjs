@@ -5,6 +5,7 @@ import path from 'path';
 import { spawnSync } from 'child_process';
 import { downloadPinnedSource } from './download-pinned-source.mjs';
 import { applySourcePatches } from './macos-source-patches.mjs';
+import { assertNoUnresolvedRuntimeSymbols } from './macos-runtime-symbols.mjs';
 
 const rawArgs = process.argv.slice(2);
 const args = rawArgs[0] === '--' ? rawArgs.slice(1) : rawArgs;
@@ -30,6 +31,9 @@ const sourcePackages = [
         id: 'fribidi',
         version: '1.0.16',
         url: 'https://github.com/fribidi/fribidi/releases/download/v1.0.16/fribidi-1.0.16.tar.xz',
+        mirrors: [
+            'https://distfiles.macports.org/fribidi/fribidi-1.0.16.tar.xz',
+        ],
         expectedSha256:
             '1b1cde5b235d40479e91be2f0e88a309e3214c8ab470ec8a2744d82a5a9ea05c',
         license: 'LGPL-2.1-or-later',
@@ -150,6 +154,13 @@ const mpvMesonFlags = [
     '-Dmacos-cocoa-cb=disabled',
     '-Dswift-build=disabled',
     '-Dplain-gl=enabled',
+    // Zero-copy VideoToolbox decoding into the embedder's GL context; mpv
+    // patch 0004 allows it without the Cocoa backend. Without it every
+    // decoded frame is copied through system memory (videotoolbox-copy).
+    '-Dvideotoolbox-gl=enabled',
+    // mpv defaults to b_lundef=false, which links unresolved symbols as
+    // flat-namespace lookups that resolve to NULL at run time (#2487).
+    '-Db_lundef=true',
 ];
 
 function log(message) {
@@ -182,13 +193,14 @@ function commandExists(command) {
 }
 
 function buildEnv() {
+    const { GH_TOKEN: _githubToken, ...environment } = process.env;
     const pkgConfigDirs = [
         path.join(prefix, 'lib', 'pkgconfig'),
         path.join(prefix, 'share', 'pkgconfig'),
     ].join(path.delimiter);
 
     return {
-        ...process.env,
+        ...environment,
         PATH: [path.join(prefix, 'bin'), process.env.PATH]
             .filter(Boolean)
             .join(path.delimiter),
@@ -324,7 +336,34 @@ function downloadSources() {
             archivePath,
             expectedSha256: sourcePackage.expectedSha256,
             urls: [sourcePackage.url, ...(sourcePackage.mirrors ?? [])],
-            download: ({ destinationPath, url }) =>
+            download: ({ destinationPath, url }) => {
+                const githubAsset = url.match(
+                    /^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\/download\/([^/]+)\/([^/]+)$/
+                );
+                if (process.env.GH_TOKEN && githubAsset) {
+                    const [, repository, tag, filename] = githubAsset;
+                    try {
+                        run(
+                            'gh',
+                            [
+                                'release',
+                                'download',
+                                tag,
+                                '--repo',
+                                repository,
+                                '--pattern',
+                                filename,
+                                '--output',
+                                destinationPath,
+                            ],
+                            { env: process.env }
+                        );
+                        return;
+                    } catch {
+                        fs.rmSync(destinationPath, { force: true });
+                        log('GitHub asset API failed; trying the public URL.');
+                    }
+                }
                 run('curl', [
                     '--fail',
                     '--location',
@@ -339,7 +378,8 @@ function downloadSources() {
                     '--output',
                     destinationPath,
                     url,
-                ]),
+                ]);
+            },
         });
 
         const packageSourcePath = sourcePathFor(sourcePackage.id);
@@ -511,6 +551,14 @@ function validateRuntimeLinks() {
     }
 }
 
+function validateRuntimeSymbols() {
+    if (!commandExists('nm')) {
+        log('Skipping symbol validation because nm is unavailable.');
+        return;
+    }
+    assertNoUnresolvedRuntimeSymbols(listDylibs(path.join(prefix, 'lib')));
+}
+
 function sourceMetadata(packageId) {
     const sourcePackage = packageById.get(packageId);
     return {
@@ -610,6 +658,7 @@ try {
     }
     buildRuntime();
     validateRuntimeLinks();
+    validateRuntimeSymbols();
     writeManifest();
     log(`Built LGPL-compatible runtime prefix at ${prefix}`);
 } catch (error) {

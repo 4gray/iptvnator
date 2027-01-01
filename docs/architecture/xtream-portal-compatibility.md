@@ -46,8 +46,12 @@ Ownership follows the workspace boundaries:
 
 - routed screens and screen-session orchestration:
   `libs/portal/xtream/feature`
-- Xtream API, cache, Signal Store, and data sources:
-  `libs/portal/xtream/data-access`
+- `libs/portal/xtream/client` owns the framework-free TV wire client, EPG
+  normalization and VOD playback source resolution. The Angular API uses
+  `@iptvnator/portal/xtream/client/epg` to load the EPG normalizer on demand
+  and `@iptvnator/portal/xtream/client/vod` for playback helpers.
+- `libs/portal/xtream/data-access` owns the Angular API, cache, Signal Store
+  and data sources.
 - provider-neutral collection services and reusable multi-source
   discovery/resolution: `libs/portal/shared/data-access`
 - reusable presentation: `libs/portal/shared/ui`
@@ -60,25 +64,174 @@ PWA loaders normalize API responses into their session caches. Tests load PWA
 catalogs through those same API-backed readers instead of seeding a second
 public write path.
 
-Destructive refresh belongs to `XtreamRefreshFlowService`; the data-source
-contract has no separate clear-and-snapshot entry point. Browser backup tests
+Manual refresh belongs to `XtreamRefreshFlowService`; the data-source
+contract has no separate clear-and-snapshot entry point. Refresh source
+downloads first: the flow hands the source to
+`XtreamSelectedCatalogRefreshService.refresh`, which fetches categories
+and content of every selected type and only then replaces the saved rows, so a
+source that does not answer keeps its catalog. A type that answers with an
+empty list while rows are saved fails the whole refresh
+(`XtreamCatalogEmptiedError`): panels answer an expired or blocked account
+that way. Afterwards the flow writes a new `updateDate` (open views reload
+from it) and opens the source only when the user is still where the refresh
+started and not already inside that source. A failure before the replacement
+changes nothing; a failure during it leaves the type incomplete and the next
+import of the opened source finishes it. The flow that clears first remains
+for Clear catalog, for a source with no section selected, for a source whose
+restore is still pending (its catalog is already gone or incomplete) and behind the kill switch
+`localStorage['iptvnator.xtreamRefreshInPlace'] = 'off'`.
+
+Refresh source leaves the saved rows alone when the source returned the
+catalog they were written from. After a finished in-place refresh the flow
+stores a SHA-256 of each downloaded answer (categories and content as sent) in
+`app_state` under `xtreamCatalogFingerprintKey(playlistId, type)`. The next
+refresh compares after downloading: when every selected type matches, its
+import status is `completed` and its rows exist, `XtreamCatalogFetchService`
+throws `XtreamCatalogUnchangedError` before anything is replaced and the flow
+reports an ordinary success. One changed type replaces all selected types.
+The database worker clears the fingerprint in `saveXtreamContent`, which
+writes the catalog rows of an import and of a merge (below), so a present
+value always describes the saved rows;
+a missing value, a failed read or no WebCrypto counts as changed. Bump
+`FINGERPRINT_VERSION` when the rows written from one answer change. Kill
+switch: `localStorage['iptvnator.xtreamRefreshSkipUnchanged'] = 'off'`.
+
+A refresh that does replace the saved rows merges the downloaded answer into
+them instead of deleting and importing them again. The flow passes
+`retainRows` to `DB_DELETE_XTREAM_CONTENT` (`xtreamCatalogInvalidation`). The
+worker then invalidates as before (import statuses back to `idle`, favorites
+detached to their provider identity, user state collected and returned) but
+keeps the rows and arms one marker per content type in `app_state`
+(`xtream-catalog-merge-state.ts`). While a marker is armed,
+`saveXtreamCategories` and `saveXtreamContent` of that type no longer return
+early because rows exist:
+
+- Categories are matched by provider ID. A kept one retains its row ID and
+  content and takes the new name, order and flags. A change to the exact
+  provider category ID or name invalidates the association on retained
+  content until the stream refresh verifies it again. A dropped one goes with
+  its content, in row-budgeted commits between which the worker serves
+  queued requests. An empty category answer leaves the saved ones alone and
+  the streams are merged under them, where deleting and importing again
+  left the section without rows.
+- Content is matched by category and provider ID, the key the import
+  deduplicates on (`xtream-content-merge-plan.ts`). A row the provider still
+  lists keeps its row ID, so favorites, Recently viewed and resolved TMDB
+  metadata stay attached. A row whose title changed loses the resolved
+  metadata, as it did when the row was replaced. An item that moved to
+  another category is a new row.
+- Up to 5,000 removed, changed and added rows of a type are read and written
+  in one transaction: a reader sees the old list or the new one and a failure
+  leaves the old one. A larger difference is written in several commits with
+  a cancellation checkpoint between them; the type's `importing` status
+  covers the partly written list as it does for an import.
+
+`saveXtreamContent` consumes the marker; `clearXtreamImportCache` and an
+invalidation without `retainRows` drop it. A marker left behind by a refresh
+that stopped after the invalidation only means that the next save of that type
+merges into the complete old catalog. The startup live refresh never merges:
+it keeps its retained category IDs and its superseding fence. For an answer
+that lists categories the result is the catalog a first import of the same
+answer writes, in the same order (`xtream-merge-refresh.sqlite.spec.ts`).
+Kill switch:
+`localStorage['iptvnator.xtreamRefreshMerge'] = 'off'` deletes and imports
+again; remove after 0.28.
+
+Measured through the worker functions on a library of 900,000 rows, one
+source of 100,000 rows, 4-vCPU Linux VM (each percentage is removed, changed
+and added, so 1% touches 3,000 rows):
+
+| Answer compared with the saved rows | Delete and import | Merge          |
+| ----------------------------------- | ----------------- | -------------- |
+| Same rows                           | 20.9 to 23.2 s    | 0.83 to 0.91 s |
+| 0.1%                                | 20.6 s            | 0.96 s         |
+| 1%, new items listed first          | 21.5 to 23.2 s    | 1.4 to 1.7 s   |
+| 1%, new items at scattered places   | 20.4 s            | 1.4 to 2.0 s   |
+| 10%                                 | 20.1 s            | 6.3 s          |
+| 30%                                 | 19.9 s            | 19.3 s         |
+
+At 1% the merge spends about a quarter each on reading the saved rows,
+comparing, writing and committing.
+`XtreamCatalogFetchService.all` asks for the categories and the content of one
+type together and takes the types in turn, because panels limit the
+connections of an account; `localStorage['iptvnator.xtreamParallelCatalogFetch']
+= 'off'` restores one request at a time. Browser backup tests
 use `PwaXtreamBackupStorage` export/restore to preserve typed collection identity,
-saved snapshots and artwork. Category visibility writes remain owned by the
-category-management flow through `DatabaseService`, with no PWA no-op wrapper.
+saved snapshots and artwork. Manage Categories writes explicit SQLite choices
+through `DatabaseService` on desktop. The browser stores changed provider IDs
+per playlist and content type in `USER_DATA_STORAGE` and exports them in the
+same backup field as desktop. Its data source filters the raw session cache
+for browsing and visible-only portal search, which defaults on. The editor
+and saved-item lookups retain access to raw rows, subject to the parental lock.
 Global recent-item collection reads and clears belong to
 `UnifiedRecentDataService`; `withRecentItems` retains playlist-local history and
-played-content metadata work only.
+played-content metadata work only. Overlapping refreshes publish only the newest
+request for the mounted source; an unsubscribed older promise cannot restore a
+removed row or an older order after the latest read completes.
 
 Category initialization starts live, VOD and series reads in parallel, then
 publishes the results together. A failed session waits for every sibling
 category request to settle before releasing its busy hold and cleaning up.
 
 Content initialization runs one sequential import sequence for enabled live,
-VOD and series types, in that order. Each type persists completion before
+VOD and series types, in that order, except that the route session passes the
+section on screen (`initializeContent(firstType)`) and that type goes first, so
+its first page does not wait for the others. Each type persists completion before
 publishing rows or starting the next type. Publication retains its distinct
 state fields and renderer performance phase; cancellation and progress callbacks
 remain scoped to their owning session. Empty-catalog reuse and refill semantics
 are unchanged.
+
+Electron loads the category and content import module on the first full
+catalogue read. Capture the active profile, connection, verification epoch
+and cancellation signal before waiting for that module. Recheck ownership
+after asynchronous reads. Drop late IPC progress events when ownership ends.
+An independent read cannot publish after a parental lock change. Initial
+hydration may finish the import, but withholds earlier rows until the
+[deferred filtered reload](parental-lock.md#in-memory-catalogs).
+
+The PWA loads its catalogue query helpers on demand. Check the same profile,
+connection, verification epoch and cancellation signal across the import,
+provider calls and visibility reads. Keep raw rows in the session cache and
+apply category selection, visibility and parental filters on each browse or
+search. A parental lock change during initial hydration withholds the rows
+until the deferred reload. An independent read under an obsolete lock version
+rejects. The category editor still receives hidden and locked categories.
+
+On a playlist bootstrap the route session starts that initialization ahead of
+the account check (`initializeContent(firstType, accountActive)`), so a saved
+catalog shows without waiting for the portal. The promise becomes the
+`beforeRemote` option of every data-source read of that initialization: the
+Electron data source awaits it before clearing an unfinished import and
+before asking the provider, and a refusal (`XtreamAccountNotActiveError`)
+leaves the saved rows untouched and ends the initialization with the block
+reason of the answered status. The route session then decides between the
+cached-offline view and the block screen exactly as before. Runtimes without
+a saved catalog wait for the answer before starting. Kill switch:
+`localStorage['xtream-open:cached-first'] = 'off'` (remove by 0.29.0).
+
+While a session imports, the workspace shell blocks only what waits for it.
+A Live TV, Movies or Series section is covered until its own entry in
+`contentLoadStateByType` is `ready`; Search and Recently added read every type
+and stay covered until the session ends. The import overlay is rendered inside
+the content frame (`contained`), so the rail, header and context panel remain
+usable. Refresh preparation removes the saved catalog: it uses the same
+contained overlay, and the category column of that source keeps its place but
+is frozen (dimmed and inert) until the refresh's re-import reopens the sections,
+so the content pane does not shift. During a refresh the sync panel calls a stored type "Saved" and says
+that sections reopen when the sync finishes. After a refresh the store reports `isAwaitingRestoreImport`
+until the parked user data is replayed: the content gate renders nothing and
+the contained overlay stays, instead of the error view. The remaining types
+are reported by the header sync button (`app-catalog-sync-indicator` from
+`@iptvnator/ui/components`), which `WorkspaceShellCatalogSyncService.view`
+feeds. During a remote import it is a progress ring with one row per enabled
+type (`WorkspaceShellXtreamImportService.catalogSyncView`) and a stop action.
+Where the SQLite catalog exists (Electron) the button stays afterwards as a
+sync icon: its panel lists the saved counts and the last sync time and offers
+Refresh source, and a check mark replaces the icon for a few seconds after a
+sync has finished. The browser build shows the button only during an import.
+`CatalogSyncView` carries localized strings only, so other providers can
+publish the same model.
 
 Persisted Xtream identity is playlist-scoped and content-type-aware:
 `playlist_id + content.type + xtream_id`. Mixed collection keys likewise
@@ -96,6 +249,71 @@ Catalog category titles accept the desktop `name`/`title` fields and the raw
 PWA `category_name` field in `XtreamCatalogFacadeService`. The all-items title
 remains a view-owned localized fallback when no category is selected; the
 shared catalog header does not normalize provider payloads itself.
+
+## Movie and series genre bar
+
+Movies and Series catalogs show a genre bar (#2560) above the grid when the
+current list names at least two genres. Genres come from the provider's free
+text `genre` field of `get_series` and, where a panel sends it, of
+`get_vod_streams` items; TMDB is not queried. The SQLite import stores the text
+verbatim, trimmed to 200 characters, in nullable `content.genre` (movie and
+series rows only); the PWA keeps the API field on its session rows. Rows saved
+before the column existed stay NULL until the source is refreshed once: the
+merge (`xtream-content-merge.ts`) sets the genres of otherwise unchanged rows in
+bulk, and fingerprint `v2` keeps that first refresh from being skipped as
+unchanged.
+
+`catalog-genres.ts` in `@iptvnator/portal/shared/util` folds each name onto a
+fixed TMDB-style set of 18 genres: whole names in several languages, Slavic
+names by prefix, "&", "/" and "and" splitting combined names. Unknown names are
+ignored by the bar; development builds log, once per source and type, how many
+rows carry genre text and the most frequent unmapped names.
+
+The selection store counts genres over the category, search and rating result
+before the genre filter, so counts never shrink to the chosen genre. The filter
+narrows that result before the render window and the watch-status filter. The
+choice survives category changes and detail round trips (opening an item from
+All items routes through its category); a list that does not name the genre
+shows every item and the bar shows All. A content-type change clears it;
+scroll snapshots include it, and a chosen genre keeps the first page read ahead
+of the list (`withCatalogHead`) off the screen. Stalker catalogs are read in
+pages and show no bar.
+
+## Grouped movie versions
+
+`Settings.groupMovieVersions` (Settings > Appearance > Covers, #2577) shows one
+card for the rows of one film (HD, 4K, a second upload) in the movie catalog. It
+is off by default and offered only where the movie page can list the versions
+([VOD multi-source](vod-multi-source.md)), so the PWA has no such setting.
+Nothing is stored in the database.
+
+`catalog-version-groups.util.ts` decides what is one film, with the tags read by
+`catalog-version-tags.util.ts`. A wrong merge hides a film while a missed one
+only leaves two cards, so every doubt keeps rows apart. Rows join when all of
+this holds:
+
+- the normalized name (the one `findTitleSources` compares, so that the movie page
+  finds every grouped row), the bracket text without picture tags and the sound marks
+  (subtitled, dubbed, multi) are equal;
+- the language is equal, read from the title tag or else from the category. An
+  unknown language never joins a known one: on panels whose category names are
+  bare codes that rule would mix languages. "English" as a word in a category is
+  not a language, since the genre shelves next to it name none;
+- a stated year or a poster file name agrees, and no two years differ;
+- the group has at most 12 rows; longer ones are placeholder names.
+
+`createCatalogVersionsState` groups the list after category, search, rating and
+sort and before the genre bar and the watch-status filter; a card carries the
+genres of all its versions. The first row in the list's order is the card, so the first page read ahead of the list stays the
+first page. Row keys are computed once per row. Counts beside the categories
+still count streams; the header counts cards. A card shows the progress of the
+version watched furthest, the watch-status filter uses it, and the card opens
+that version.
+
+Below its title a card lists the formats its versions state in their titles or
+categories (`catalog-version-formats.util.ts`), best first, and the title drops
+its own format. Most catalogs state none, so the "N versions" badge on the cover
+stays unless every version has a format of its own.
 
 ## Cached Catalog Status And Scroll Ownership
 
@@ -378,10 +596,102 @@ atomic restore is unsupported; exports with no pending favorites remain availabl
 
 Records already deleted by an older build cannot be recovered without a
 surviving pending state or backup. Opening an Xtream section may initialize
-content when its cache is not ready; startup imports and explicit refresh use
-the same durable persistence invariant. This does not add a refresh scheduler.
+content when its cache is not ready. Startup imports, automatic live refresh
+and explicit refresh use the same durable persistence invariant.
 
 ## Desktop catalog selection
+
+### Refresh live channels on startup
+
+The desktop source editor reuses the per-source `autoRefresh` preference for
+Xtream Live TV. The option and startup runner require the SQLite preload
+surface and `xtreamStartupRefreshVersion: 1`. This version includes guarded
+invalidation, retained category IDs and atomic completion. On launch, the
+renderer loads the refresh implementation on demand and processes opted-in
+Live TV sources in sequence.
+Before each provider request it skips sources that were removed or whose saved
+connection, opt-in, selection or refresh date changed since they were queued.
+The app can read the saved catalog while the provider responds. It keeps the
+cache if the reply contains no live streams, has invalid stream or category
+IDs, or has a stream referencing a category absent from the response. Category
+IDs and references must be safe integers or whole decimal strings.
+Before replacing live rows, the selected-catalog service waits for source
+activity to finish and rechecks the saved connection, preference and catalog
+selection. The worker checks the connection, preference, live selection and
+previous timestamp again in the transaction that starts invalidation. It drops
+a superseded refresh without touching the saved catalog. If the refresh had
+already prepared history, it keeps any inherited native watch journal. The
+timestamp and catalog completion share a SQLite transaction through the
+playlist write queue. The worker rechecks the full source condition, relinks saved live
+favorites and updates their durable metadata in that transaction.
+A superseded replacement clears its newly written cache and keeps user-state
+recovery for the next catalog load. A successful refresh publishes the
+committed timestamp so an open Xtream view can reread live rows and refresh
+its search without resetting playback. A late history recovery error still
+publishes a retained catalog commit and shows the refresh error. If replacement
+fails after native invalidation starts, open views reread the remaining live
+rows when the source hold is released. The Electron second-stream picker waits
+for live replacement before
+reading a source, Favorites or Recently Viewed. An open live picker can show
+the cached channels during the provider fetch and reloads after the replacement
+commits. It keeps the SQLite category ID for history and the provider category
+ID for parental locks. Open Favorites and Recently Viewed reload their rows
+after the commit. A detail favorite reread waits for
+a pending toggle of the same item. SQLite live favorite toggles,
+playback history writes and item removals wait for in-flight source work.
+They hold the source from channel lookup through the write and resolve the
+current row by provider identity. Collection actions also use the row's SQLite
+category, including removals from the Dashboard. If the channel moves, the
+lookup accepts a single typed match. If a live row disappears during
+replacement, removing its favorite from Recently Viewed or Live TV uses the
+saved favorite ID from the same filtered source. The heart stays set when no
+compatible favorite can be found or storage rejects the deletion. Live history keeps one row per source and
+provider stream, using the category of its latest confirmed playback. Deleting
+that entry also removes any older category copies. If a channel disappears
+from the replacement, confirmations from the portal player, collections and
+companion streams retain the provider identity, category when known, and
+confirmation time in the SQLite recovery journal. A later catalog with a
+compatible channel replays the watch. When the journal and SQLite hold copies
+of the same watch, recovery keeps the newest timestamp together with its
+category. A retained SQLite category supplies the provider ID when a collection
+row only carried the local ID. If a later confirmation has no category, its
+journal entry retains the last known one. A native removal uses the provider
+identity to clear the deferred archive and the SQLite journal whether the live
+row is present or has disappeared.
+Recovery records the newest legacy copy before replacement, prefers its
+original live category and keeps ambiguous moves pending. Source and global history clears wait for the affected
+Xtream catalog replacements to finish recovery. Clears and individual removals
+run after already-confirmed writes and before subsequent writes in scope. This
+includes hiding a series from Continue Watching. A delayed favorite or history action is canceled if its source
+profile or sync consent changes before the write. Canceled item actions
+preserve the displayed row or favorite mark. A partially completed clear
+reloads the collection from storage. Lock-triggered
+Xtream catalog reads wait for source replacement to release its hold. An open
+history view reloads using the current consent when the same source's history
+changes. SQLite history and the portable history outbox and local archive keep
+the confirmation time when a source delays the write. Acknowledged shared history uses the
+[server clock](./pwa-self-hosted.md#recently-viewed-synchronization). Delayed writes update
+the visible list only when it still belongs to their source.
+The selected and playing live channels, including companion streams, are
+rebound by provider identity to their new SQLite rows. Each player keeps its
+session while allowed and checks the refreshed provider category for parental
+locks. A live or archive tune requested during replacement waits for the
+source to become idle. It resolves its channel against SQLite before playback,
+including selections from cached queues after replacement. Invalidation
+retires an archive request whose URL is still resolving and a native launch
+still waiting to close a previous session.
+A cached selection without a matching catalog row cannot launch a new stream.
+The picker tags each SQLite Xtream live row with the catalog revision read
+under the source hold. An invalidated row triggers a reload when selected.
+A pending choice is discarded if the revision changes before installation.
+Retained categories keep their SQLite IDs so playback queues, the guide and
+category history links still point to the same categories. During the launch
+session, a removed category falls back to Live TV. The app replaces that
+history entry after navigation settles and preserves its query parameters.
+Movies and series use their existing catalog
+lifecycle.
+
+### Catalog preferences
 
 Desktop source metadata optionally carries `xtreamContentTypes` using `live`,
 `movie`, and `series`. Missing means all types (legacy behavior); `[]` means
@@ -565,6 +875,10 @@ waits for every request to settle before cleanup and releasing the source hold.
 Phase callbacks belong to their import session and cannot revive a terminated run.
 Browser imports propagate that signal to their HTTP subscriptions, including
 pending target-registration waits; see [PWA request cancellation](./pwa-self-hosted.md#xtream-request-cancellation).
+During import, `PROVIDER_RESPONSE_TOO_LARGE` directs users to the configurable
+server limit. The standalone Android backend sends `ERR_RESPONSE_TOO_LARGE`.
+For `get_vod_streams` this shows the device's movie list limit and the error
+code. The device limit and the full catalog request stay unchanged.
 Only session-owned bootstrap category loads may clear unfinished cache rows;
 ordinary category/detail readers cannot interpret a live `importing` marker as
 abandoned work. Lock-driven category reloads wait until initialization settles.
@@ -686,6 +1000,9 @@ certificate, HTTP authorization, and redirected-destination failures cannot
 trigger a downgrade. Aggregate and nested cause errors require positive
 evidence from every address; mixed failures, cycles and truncated error trees
 fail closed. TLS verification diagnostics include incomplete certificate chains.
+On Android, the embedded backend can confirm an initial direct HTTPS refusal
+with a TCP-only check before the HTTPS request. It requires the platform's
+`ECONNREFUSED` errno for every resolved address and sends no credentials.
 A response from an earlier account-action variant also
 prevents downgrade. HTTP failures (including panels returning 500 for unsupported actions)
 still try the remaining account actions on the same candidate.
@@ -748,8 +1065,10 @@ Compatibility rules:
 3. `auth` values `0`, `'0'`, and `false` mark the response inactive.
 4. `exp_date` values `0`, negative numbers, missing values, or invalid values
    are treated as no expiry.
-5. A past positive `exp_date` marks the account expired even when status is
-   active.
+5. A past positive `exp_date` does not expire an account whose login the
+   panel accepts (status `Active`, or `auth` 1 with no status): panels leave
+   stale dates on accounts they still serve. Only the status `Expired` marks
+   the account expired. Stalker expiry dates stay authoritative.
 
 Status probes try account-info-compatible Xtream variants in this order:
 
@@ -775,6 +1094,239 @@ and private-network checks.
 
 ## Provider EPG
 
+The "All channels" overview (Live TV with no category selected) has a grid and
+a list, switched in its header like the Stalker overview
+(`xtream-live-overview-view-mode` in local storage). Both show the programme on
+air through `RecentlyAddedLiveEpg`, so they share the throttled queue and the
+one-minute refresh with the channel list; `appVisibleCards` limits the requests
+to the channels on screen.
+
+The Xtream Live TV header, command palette, timeline and list panel, and `G`
+open the shared multi-channel programme guide, with or without a playing
+channel. Without one the dock asks for a channel at the height the player will
+take, so the rows do not move under a double-click when the first pick starts.
+The guide stays open when its stream ends or its external player closes.
+On desktop, past programmes in the grid can play from their own channel's
+archive within the provider's retention window. The grid uses the same archive
+playback path as the Live TV EPG panel and keeps its displayed channel order.
+The EPG time correction applies to the programme end and retention checks.
+Replay URLs keep the provider's original timestamps.
+With MPV or VLC selected, the preload must support session updates and closing
+an exact session; no session has to be open yet.
+When the player reports the stream stopped, an open guide keeps its schedule
+visible and lets the user retry. If VLC's playback state cannot be read, Enter
+or a double-click that starts on the active row explicitly retries it, even
+after an earlier successful VLC status read. Cancelling a different pending
+tune still retries the playing VLC stream if its status remains unreadable.
+A double-click on a new row commits the tune requested by its first click.
+The guide keeps the player mounted in the dock and hides the live sidebars
+while preserving their browsing state. Short screens show a compact dock so
+schedule rows remain visible. If an external channel switch fails and the
+player restores the previous session or rejects a switch while the old session
+is still playing, the guide keeps its scope and search. Enter and double-click
+close the guide only after the requested stream opens, including in the inline
+player. Committing the same row after an inline playback error or stream end
+retries the stream; committing while it is still opening waits for that attempt.
+An inline retry must confirm again even when the stream URL is unchanged.
+On Android, leaving a live Media3 session returns to the guide as stopped,
+including at the end of a stream. Selecting that channel again retries playback.
+An embedded MPV reconnect also waits for the resumed stream to play.
+A guide or remote switch reuses the managed player when available. Otherwise
+it waits for the exact previous process to exit before opening the new channel,
+so a one-connection account does not have two simultaneous streams. An older
+VLC launch that has not spawned cannot take the newer guide's private reuse slot.
+A newer tune waits for an already dispatched launch to become closable, and for an
+already cancelled launch to exit. Selecting the previous channel while it is
+stopping restarts it after exit and waits for that
+playback to open, including when a click still lands on its active row.
+An explicit Stop in the playback dock cancels an earlier external tune from
+the same playlist, including during category or archive lookup or while waiting
+for the player to exit. A tune already dispatched is cancelled by launch ID; its exact
+session is closed when it becomes available. The dock's own Stop still owns
+teardown of the session it targeted and clears any failed tune kept for the
+remote. The handoff's exact close does not cancel its replacement.
+Selecting the same channel during a dock Stop also waits for that process to
+exit and confirms only the restarted stream.
+If a replacement fails after the previous stream ends, the already open guide
+keeps its scope and search so the user can retry, including when both streams
+used the same process.
+A fresh or reused MPV
+process with IPC confirms its requested playlist entry, including siblings left
+by nested redirects, and clears confirmation when that input ends or another
+entry takes over. A late load or replay of the same entry can confirm again.
+If the launcher exits before `loadfile` is sent, or the socket never accepts it,
+MPV retries with the original URL argument after the idle process exits. Stop
+or disabling instance reuse cancels that fallback and any pending IPC write.
+An opening request cancelled by Stop or by disabling reuse waits for that exact
+child to exit before releasing the next queued request.
+The Unix socket lives in a private directory owned by the app user. The app
+removes it when the child exits or on orderly shutdown, even if a detached
+player is still running. Older MPV versions that acknowledge without an
+entry ID keep the remote queue without confirming guide playback.
+VLC guide launches use a private Unix socket for control where available, and
+otherwise open directly without an unauthenticated TCP control port. VLC RC
+checks the requested input before and after reading its playback clock. URL
+comparison preserves escaped delimiters such as `%2F`.
+VLC skips known direct media when verifying a mismatched input. A HEAD request
+can follow up to three validated redirects within the same request limits. The
+verifier reads only the identified playlist from the address that answered
+HEAD, without resolving DNS again or following a GET redirect.
+An unidentifiable input stays unverified. If the original URL has an M3U
+extension and rejects HEAD as unsupported, it can be read directly.
+When VLC opens a direct child of a plain M3U, the verifier resolves relative
+entries against the final playlist URL. It rechecks the active input
+before confirming. A playlist with an M3U extension or media type can omit the
+header; HLS tags still exclude it. A mismatched child can refresh a previously
+identified playlist after five seconds. Failed reads get up to three consecutive
+retries. Playlist verification uses VLC's Origin as the fallback
+Referer. Guide playback and verification use the same User-Agent, with the
+standard Xtream player value when no override was provided.
+A host change or HTTPS downgrade keeps only the standard User-Agent for
+subsequent requests.
+A readable zero stays pending; an unrelated URL invalidates confirmation. A
+stopped VLC input must pass the clock check again before the guide marks it live.
+VLC's initial stopped state leaves a new tune pending until confirmation,
+timeout, or the launch ends.
+Retrying the same unverified input closes the exact MPV or VLC session first,
+including a VLC session restored after a failed switch. Temporary RC failures
+keep the committed selection pending until a readiness timeout or terminal outcome.
+If the player cannot verify readiness, the guide stays available for a retry and a
+committed selection keeps it open. Committing the still-playing channel cancels
+every outstanding switch away from it, including timed-out launches that can
+still start playing. With MPV or VLC, it waits for those switches to settle
+and retunes the original channel if the player no longer has it open. An unverified
+VLC launch cannot replace confirmed playback.
+The dock, player panel and remote status follow the confirmed session. The remote
+keeps channel and programme metadata tied to the same playback. An unverified
+channel can keep remote tuning available, including the first launch from the
+sidebar. It supplies its tuning queue but no unconfirmed programme metadata.
+An opened archive without media observation can still return to the live
+stream for its channel, using the archive's saved queue. After switching to
+the inline player, Return to Live follows inline playback even if the external
+archive is still open.
+Selecting the number of a channel already playing live cancels pending tunes,
+including archive lookups, without reopening it.
+The tune request service coordinates guide activation and playback confirmation.
+It invalidates category and archive lookups, inline confirmation and deferred
+retunes when Stop or a newer selection wins.
+A native launch waiting for the previous player to exit checks this again before
+dispatch. Choosing the same waiting launch can adopt it as the latest request.
+Selecting a live channel in the guide, including **Watch Live** from programme
+details, also retires older archive lookups while reusing any matching player
+launch. When the queue has only one inline channel, the remote's channel
+buttons can retry it after playback fails or ends.
+The player panel stays on confirmed playback while a remote tune is pending.
+The dock restores Stop for the surviving session when the launch that owns
+the dock ends. An idle failed replacement closes before that restore. If the
+first launch fails or exits before confirming
+playback, its channel and queue remain available for remote tuning without
+now-playing details, including when it exits after the readiness timeout.
+An explicit Stop clears the exact unconfirmed tune, even
+after a closable error or if MPV or VLC exits with a nonzero code while stopping.
+Consecutive remote tuning commands advance from the latest requested channel
+until it opens or fails. A VLC fallback from an older launch cannot retire a
+newer tune.
+IINA keeps the selection-based remote queue because its launcher can exit
+while playback continues. MPV without an observation bridge keeps the queue
+captured when the channel was selected, without confirming guide playback.
+Browsing another channel does not replace the remote order or detach the
+guide. Confirming the already playing channel in the guide replaces a sidebar
+preview with that channel's programme without restarting it or changing its
+saved remote order. A detached session's Stop or retry state does not affect
+inline tuning or its remote queue. Starting archive playback from a preview
+commits that preview's order when the archive session opens. An earlier live tune confirming
+does not cancel a newer archive lookup. Inline and external archive requests
+both check their own channel and category after resolving the URL.
+If a relock withholds that
+channel or the pending replacement, the guide hides the withheld channel and
+closes its external session even if it finishes opening later, reports a
+closable error, has already left the dock or returns while teardown is pending.
+If the guide closes while its programme details have focus, it waits for that
+dialog to close before returning focus to the workspace.
+If teardown fails, unlocking the
+category restores Stop for that same active session. Cancelling a queued replacement
+leaves the allowed player running. If a replacement fails, the guide follows
+the newest allowed session in the playlist that has opened and is still live. The
+app retries an exact close if the external player cannot confirm its exit.
+A replacement that opens and exits before the guide updates clears its
+pending switch, restores the surviving channel's panel, and can be retried.
+Returning to Live TV in external-player mode reattaches the guide to a session
+still playing on the same playlist and provider connection, including a failed
+replacement's survivor or a session displaced from the global dock. A server or
+account change prevents reattachment to the previous connection. Each session
+keeps its own category and queue, even when launches share a stream URL.
+A retry closes a prior session by its ID; VLC never infers ownership from the URL.
+Pending live and archive requests recheck that connection after asynchronous lookups.
+Native lifecycle events carry the requesting launch's identifier so
+unrelated players at the same URL cannot claim that session.
+The queue saved for a same-channel replay is the queue it preserves.
+Restoring a surviving session restores that session's order even if the
+channel is the same. Guide tuning captures the rows visible after filtering.
+The guide uses the current playlist's visible, unlocked
+live catalogue and can scope it to a category or resolved live favorites.
+If a saved favorite resolves to a locked or hidden copy, the guide uses a
+visible copy only after verifying its favorite identity.
+A stream shared by multiple categories appears in each of those scopes and
+once in All Channels. Choosing another copy of a stream already playing
+switches its EPG mapping without restarting playback and keeps temporarily
+hidden channels in the saved queue. If the stream is still opening, the last
+choice supplies its mapping when it opens. Programme
+details play the copy they describe while it remains available. Remote tuning
+also retains the category copy saved in the queue. Changing the copy of the
+playing channel replaces that entry in the saved queue and preserves its order.
+
+Xtream supplies full schedules per stream. The guide starts with the rendered
+rows, shares in-flight work and a bounded five-minute in-memory cache, and
+limits request concurrency. Schedule identity includes the name used for XMLTV
+recovery, so category copies with different recovery names keep separate cached
+schedules and search attempts. Switching channels from the guide uses that
+same schedule for the player panel. The grid releases rows outside its rendered range
+and buffer. Rendered rows and the playing stream's dock revalidate after their
+schedules expire, even if the playing row is outside the current scope. The
+dock follows the playing copy's latest XMLTV identity after a catalog recheck
+and keeps the player panel and remote programme current when the guide closes.
+After the guide closes, a refresh of the playing channel's panel replaces the
+guide snapshot. The latest confirmed schedule stays tied to the playing channel,
+even while the panel previews a different channel or the channel list is
+reordered. Changing the Xtream server or account clears the panel's old playback
+association even if the playlist and stream IDs are unchanged. Closing the
+guide cancels its reads.
+Initial failures retry when rows return to the viewport. If a visible row's
+refresh fails, it keeps its last schedule and can retry after 30 seconds.
+A coverage scan or dock refresh that obtains a fresh schedule also updates
+the corresponding visible row after an initial failure or a failed refresh.
+It checks the current scope's coverage only when the user turns on **Only with
+EPG** and keeps channels whose coverage could not be checked until a successful
+lookup determines whether they have programmes. It hides confirmed empty
+rows as results arrive and keeps them hidden during rechecks. While the filter
+is on, it rotates through expired results in batches of up to 12 per minute.
+Rendered rows and the playing channel still refresh on schedule expiry. Failed
+checks, including unavailable XMLTV reads, stay visible as unknown and retry
+within the same budget. If both full-schedule actions are unsupported, the
+provider has no schedule; a transient failure remains retryable. Programme
+search reads the available live
+catalogue on demand, including channels outside the viewport and distinct
+schedules for streams shared by multiple categories. Search publishes
+matches and progress as it scans, counting equivalent airings of the same
+stream only once. A match keeps the first category copy that supplied
+its schedule, even if the guide scope changes before the match opens. Guide
+details close when their channel is withheld. A failed
+schedule does not discard matches from other channels. Large scopes can take longer to
+search or filter. Closing the guide cancels its in-flight provider requests.
+Replacing a search or viewport request cancels work once no other guide
+consumer needs it. An XMLTV read already sent to Electron keeps its concurrency
+slot until the native request settles. During a parental-lock reload, the guide
+keeps the requested category without showing withheld rows. It returns to All
+Channels if the filtered category list confirms that the category is unavailable.
+Visibility changes refresh the guide's favorites. Background favorites
+synchronization also refreshes membership while the guide is open.
+Rechecking the same playlist keeps the guide open and preserves its scope and
+search query. Guide and player use the same full EPG resolver, including
+manual XMLTV mappings and the user's source priority. The renderer loads the
+provider response parser only when an EPG response arrives. Temporary failures
+on the legacy provider action remain errors even if the primary action returned
+an empty schedule.
+
 The global `Settings.epgEnabled` opt-out gates short/full provider requests and
 XMLTV fallbacks, including collections and dashboard previews. Turning it off
 retires queue state and pending answers and hides programme UI; provider channel
@@ -785,11 +1337,16 @@ runtime capability, independently of the saved preference. Each callback gates
 work on the current preference, so hydration or re-enabling cannot strand an
 already mounted list without programme previews.
 
-Xtream EPG comes from the portal itself. `get_short_epg` feeds the
-channel-row previews (`EpgQueueService`: three items, two requests in flight)
-and the collection previews (`StreamResolverService`). `get_simple_data_table`,
-falling back to the legacy `get_simple_date_table`, feeds the live EPG panel
-(`withEpg().loadEpg()`) and the collection detail panel. All of them use the
+At zero display offset, `get_short_epg` feeds Live TV rows and visible
+Recently added cards through the account-scoped `EpgQueueService` (three
+items, two requests in flight), and collection previews through
+`StreamResolverService`. With a nonzero offset both paths cut previews from
+the full schedule at the [provider clock](m3u-playlist-module.md#epg-display-offset).
+Full schedules use `get_simple_data_table` with the legacy
+`get_simple_date_table` fallback. The live panel and grid share
+`XtreamFullEpgService`. Collection detail tries uploaded data by channel ID,
+then manual mapping, then the full provider schedule and finally a preview
+window. All provider actions use the
 ordinary `XTREAM_REQUEST` transport, so they are gated on
 `RuntimeCapabilitiesService.supportsProviderEpg`. It is true in the browser
 PWA, where `PwaService` forwards to the backend `/xtream` proxy, and in
@@ -802,12 +1359,16 @@ or with an error status cannot fast-fail playback.
 The local XMLTV parts keep the XMLTV capabilities and stay off in the PWA:
 the `epg_channel_id` fallback and `preferUploadedEpgOverXtream`
 (`XtreamXmltvFallbackService`), and manual EPG mapping (`supportsEpgMapping`).
-The PWA hides the catch-up actions of the EPG panel (watch, copy, download):
-`RuntimeCapabilitiesService.supportsProviderCatchUp` is false there until a
-manual check against a real provider shows that the browser players play the
-REST MPEG-TS timeshift URL the PWA falls back to (see Catch-Up Playback URLs).
-It gates `archivePlaybackAvailable` (Live TV) and `timelineArchiveAvailable`
-(Favorites/Recent); the desktop app keeps all three actions.
+When the provider is preferred, a missing or failed provider schedule falls
+back to available XMLTV. If both fail to provide a schedule, a provider error
+remains an error so the guide can retry it.
+
+Use `ProviderCatchUpService.enabled()` in Live TV, the guide and collections.
+Electron supplies `supportsProviderCatchUp`. The PWA and self-hosted web app
+offer experimental playback and URL copying when `webXtreamCatchUp` is
+enabled (default off). Distinguish a disabled web setting from a channel
+without an archive. Downloads also require `supportsDownloads`. The web
+player uses the unprobed REST MPEG-TS fallback described below.
 
 ## User-Agent
 
@@ -826,6 +1387,11 @@ changing it cannot reuse a refusal from the previous client identity.
 The shared source-status service forwards the same override for browser-build
 status indicators in the Sources page and playlist switcher, including rechecks.
 
+Series-episode download URLs are built like playback
+(`XtreamUrlService.constructEpisodeUrl`): normalized server URL and
+percent-encoded username and password, so a password holding `#`, `?`, `/`
+or `%` downloads the stream it plays.
+
 Electron's `XTREAM_REQUEST` and stream-probe handlers plus fresh Xtream movie
 and series-episode download requests share the exported
 `XTREAM_CLIENT_USER_AGENT` fallback. A playlist's explicit User-Agent,
@@ -842,8 +1408,9 @@ generic/incomplete browser-looking User-Agents while allowlisting known IPTV
 player clients; a player-style User-Agent (currently a VLC signature) can avoid
 that challenge page, whereas a browser-looking but non-browser TLS/HTTP client
 (axios/curl with a Chrome or empty User-Agent) can be blocked even though a
-real browser or a VLC-style client passes. Keep all three request sites using
-the shared constant instead of inlining the string again.
+real browser or a VLC-style client passes. XMLTV guide
+downloads send the same constant (#2914). Keep every request site using the
+shared constant instead of inlining the string again.
 
 ## Playback URL Formats
 
@@ -868,6 +1435,13 @@ the provider does not advertise output formats, `auto` falls back to `m3u8`.
 Manual `ts` and `m3u8` settings remain supported; when a manual setting is not
 allowed by the portal, URL construction falls back to the first
 provider-allowed format.
+
+Latency differs by format. With `ts`, many panels burst 20–30 s of backlog
+when a connection opens and then stream at real-time rate. Embedded MPV's
+jump-to-live button skips that backlog. With `m3u8`, data arrives in whole
+segments (often ~10 s) and the client picks the start segment. The button
+does not exist for HLS, and `Auto` keeps preferring `m3u8`. Details and
+measurements: `embedded-mpv-native.md`, "Jump to live (MPEG-TS)".
 
 ### Initial Auto HLS failure
 
@@ -996,6 +1570,13 @@ selection (`stores/xtream-detail-metadata.ts`), since both detail routes bind
 `info` fields directly. A `get_vod_info` response made only of stand-ins
 therefore counts as sparse and gets the fallback page above.
 
+Episode fields get a stricter pass, for every `getSeriesInfo` caller:
+`services/xtream-series-episode-fields.ts` turns a `title`, `releasedate`,
+`plot`, `duration` or `movie_image` that is not a string (a number, `[]`,
+`{}`) into text or `''`. A text method called on such a value throws inside an
+episode row and stops the render pass there, so later rows appear one per
+pass (#2972). Strings, stand-ins included, stay as sent.
+
 ## Catch-Up Playback URLs
 
 Xtream-compatible portals differ on archive playback URL shape. IPTVnator
@@ -1011,11 +1592,23 @@ choice. The cache key includes the playlist id and the normalized
 `allowed_output_formats` advertised by the provider, so a catch-up variant
 detected before account capabilities are known cannot force stale MPEG-TS URLs
 after the portal later reports HLS-only playback. The probe uses a short range
-`GET`, follows only validated redirects, and accepts only `200` or `206` as
-playable. MPEG-TS is preferred before HLS when the provider allows it because
-some portals return a valid HLS manifest while the first media segment fails in
-Chromium/video.js. PWA fallback keeps the REST MPEG-TS URL when no Electron
-probe API is available.
+`GET` through `probeStreamUrl` with the playlist's User-Agent, Referer and
+Origin, as playback sends them, follows only validated redirects, and accepts
+only `200` or `206` as playable. MPEG-TS is preferred before HLS when the
+provider allows it because some portals return a valid HLS manifest while the
+first media segment fails in Chromium/video.js. Only a variant that probed
+playable is persisted, under `xtream-catchup-variant:v5:`; v4 values are
+ignored because they may hold a fallback stored after header-less probes.
+When none does (a network failure, a programme without archive, or no
+Electron probe API in the PWA), the request uses the REST MPEG-TS URL and
+nothing is persisted; that programme (playlist, formats, stream and start)
+answers with the fallback from memory for 60 s, then probes again, while
+other programmes of the playlist are still probed.
+
+Catch-up playback descriptors carry the playlist's `userAgent`, `referrer`
+(as `referer`) and `origin` like the live stream: the Live TV `playCatchup`
+descriptor sets them, and Favorites/Recent catch-up copies the live
+descriptor that `StreamResolverService.resolveXtream` builds with them.
 
 Catch-up is offered from the Xtream Live TV tab and from the unified
 collection surfaces (per-playlist and global Favorites and Recent). The
@@ -1117,7 +1710,13 @@ catalog plus bounded per-selection scroll snapshots for detail/tab
 round-trips; the shared `InfiniteScrollDirective`
 (`libs/portal/shared/ui`) measures container overflow to auto-fill tall
 viewports (terminating on lack of container growth, not on a load count)
-and fires `loadMore` near the bottom. The search layout routes its results
+and fires `loadMore` near the bottom. It reads scroll outside Angular's event
+binding (no change-detection pass per scroll frame) and emits a scroll-triggered
+load in a task after the frame, cancelled on reset, on destroy or by a
+fill-check load, so a synchronous append never lands in the frame of the key
+press that crossed the threshold. Poster surfaces (the catalog grid, the Xtream
+and Stalker search results) ask two rows ahead (`infiniteThresholdPx` /
+`nearEndThresholdPx` 640); other lists keep 240 px. The search layout routes its results
 container through the same directive (`nearEnd*` inputs). Stalker feeds the
 same contract from server-paged appends: portal pages accumulate into one
 deduplicated list, `hasMoreContent` derives from accumulated length vs
@@ -1125,6 +1724,49 @@ deduplicated list, `hasMoreContent` derives from accumulated length vs
 and the facade maps page 0 to the skeleton and later pages to the tail
 spinner. These catalog/search surfaces use incremental loading instead of
 page buttons.
+
+First page before the list (desktop): the store holds each saved movie and
+series list whole, and reading a long list and passing it through two
+processes takes the same time whether the grid shows 50 cards or all of
+them. During an initialization the store therefore first asks the worker
+for the first `CATALOG_INITIAL_WINDOW` rows of each movie and series list
+(`getContentHead`, `DB_GET_CONTENT_HEAD`, see the
+[database worker](sqlite-db-worker.md#content)), publishes them as
+`catalogHead` (`with-content.catalog-head.ts`) and starts the list read after
+one painted frame. `catalogHeadItems` (`with-catalog-head.feature.ts`) gives
+that page to `XtreamCatalogFacadeService` only while the type is loading and
+only where it is the first page the whole list will give: the section root
+without a category, Date added (latest first), no search term, no rating or
+watch-status filter and no saved scroll position for the selection.
+Everywhere else it is `null` and the grid keeps its skeleton. While the page
+is shown the header says that the saved catalog is loading where the count
+will stand, the tail spinner stands for the rest of the list, and the
+shell's import overlay leaves that section uncovered
+(`WorkspaceShellXtreamImportService`). The list replaces the page in the same
+grid window, so the scroll position stays. The worker answers only for a
+list whose import status is `completed`: a first, cancelled or failed import
+never shows a partial list as the first page. Live channels, the offline
+cached view (it hydrates the open section without an account check before
+it) and the PWA do not use the page. Kill switch:
+`localStorage['iptvnator.xtreamCatalogHead'] = 'off'` shows the skeleton
+until the list is read; remove after 0.28. Measurements:
+[J2 on a large library](performance-journeys.md#j2-on-a-large-library-opt-in).
+
+For linked sources, resolve category support before reading the first page.
+The worker receives the same effective selection as the full list. The
+renderer checks the connection, profile, source incarnation, inventory and
+selection revision before and after the read and while showing the page.
+If verification changes, discard the preview and wait for the full list.
+
+List as text (desktop): the whole list behind that page reaches the window
+as one JSON text instead of as row objects, which are copied row by row at
+every process boundary. `DatabaseService.getXtreamContent` reads through
+`readXtreamContent`, which asks `DB_GET_CONTENT` for the text, parses it in
+the page and falls back to the rows as objects when the text does not fit
+its row count. The store, the data source and the views get the same rows
+either way. Contract, numbers and the kill switch
+(`IPTVNATOR_DISABLE_XTREAM_LIST_TEXT_READ=1`, remove in 0.29.0):
+[database worker](sqlite-db-worker.md#content).
 
 A failed initial search is distinct from a successful empty result. The search
 store exposes an error state to the shared search layout; Retry retains the
@@ -1171,17 +1813,45 @@ duplicate guard, queued choice), `serial-details-playback.service.spec.ts`
 while a launch is pending) and, for the external-player and reset rows,
 `libs/ui/components/src/lib/detail-ui/series-hero.state.spec.ts`.
 
-## Framework-free TV catalog recency
+## Catalog order and recency
 
-The provider client entrypoint exports `xtreamCatalogTimestamp` for the TV
-adapter. It uses the shared recently-added epoch validator, accepts ISO provider
-dates, and falls back to `last_modified` for series without a usable `added`
-value. It does not infer addition time from release dates or IDs. TV applies
-this timestamp before client pagination; see [TV application](tv-application.md).
-The Angular selection store's sort behavior is unchanged.
+Desktop, web, and TV Xtream movie and series catalogs offer Provider order
+and default to Date added (latest first). The API-backed catalogs keep response
+order. The desktop SQLite importer writes rows in that order, so the desktop
+catalog can recover it from local row IDs even when the cache is read by date.
+Titles with the same date keep the provider order.
+
+A refresh that merges into the saved rows keeps their row IDs, so it stores
+the order in nullable `content.provider_order`. Every reader orders by
+`coalesce(provider_order, id)`: live lists in the worker (`content-list.ts`),
+Provider order and equal dates of movies and series in the store
+(`compareImportOrder`). Most providers list new titles first or by category,
+not last, so the positions are sparse: new items take free positions before,
+between or after the rows that stay (step 1,024), and a list is renumbered
+only when two neighbours have no room left between them or the provider
+reordered rows that stay. A list imported before positions existed has
+consecutive row IDs as its positions; its first merge with a new item between
+two rows renumbers it once, about 0.3 s per 100,000 rows because the title
+index trigger ignores that column (see the
+[database README](../../libs/shared/database/README.md#upgrade-compatibility-and-migrations)).
+
+The catalog timestamp helper uses the shared epoch validator, accepts ISO dates,
+and falls back to `last_modified` for series without a usable `added` value.
+TV applies it before client pagination. Desktop and web catalog rows keep
+the timestamp in milliseconds as `catalog_added`, with zero for an undated
+item. The dashboard continues to rank by its legacy `added` field. Desktop
+caches from before the change use the existing date until a catalog refresh.
+See [TV application](tv-application.md).
 
 
 ## Optional shared favorites
+
+Mounted channel lists clear their own favorite marks at profile commit, cancel
+outgoing reads and disable hearts and favorite-folder actions until the incoming
+membership read succeeds. A failed read leaves the incoming marks empty and
+unavailable until a later refresh; sidebar and fullscreen lists follow the same rule.
+Membership follows late arrival or replacement of the current playlist ID.
+Acknowledged row marks retire older reads before updating either list instance.
 
 The [self-hosted favorites opt-in](pwa-self-hosted.md#favorites-synchronization)
 projects typed provider membership through the selected data source in both
@@ -1189,7 +1859,8 @@ runtimes. Collection references can carry a portable `providerId` alongside the
 existing local row ID, including removal of a retained row with no catalog link.
 The shared snapshot cannot turn a known TMDB/year conflict into a playable catalog
 row. Global collections and dashboard use the same projection when this profile
-has used favorites sync; recently viewed and collection order stay local.
+has used favorites sync. Recently Viewed has a separate optional history sidecar;
+collection order stays local.
 Native collection actions select storage with `supportsPortableFavorites(playlistId)`
 for each source. After opt-out, a new/restored source without a verified favorites
 context keeps ordinary SQLite behavior, including favorite-ID removal of unlinked
@@ -1212,8 +1883,8 @@ replaces its existing global-order slots and preserves other sources' positions.
 Capture source incarnation, profile and consent before reading either archive or
 catalog. Recheck ownership before publishing a projection and before committing
 a membership action, including lookups after a native projection has completed.
-Action/status paths call `getFavorites(playlistId, false)` to read the PWA archive
-without hydrating older unresolved entries. Ordinary collection reads retain
+Action/status paths and guide membership call `getFavorites(playlistId, false)`
+to read the PWA archive without hydrating older unresolved entries. Ordinary collection reads retain
 hydration by default; reference/snapshot conversion stays in the shared provider
 reference adapters used by preview and backup.
 PWA cache-only identity lookup also applies TMDB/year hints, preferring fully
@@ -1224,3 +1895,60 @@ confirming every saved identity field wins over an earlier compatible sparse row
 The pure lookup lives in the existing metadata module: an empty content cache
 returns immediately, and populated caches have already loaded that module during
 normalization, so membership actions never fetch a new lookup chunk.
+
+
+## Optional shared viewing history
+
+The [history opt-in](pwa-self-hosted.md#recently-viewed-synchronization) uses typed
+provider IDs captured by the confirmed playback writer. SQLite row IDs remain
+local. Received history without a native catalog row has a null row ID; collection
+actions resolve a typed provider identity instead of treating its provider ID as
+a SQLite row ID. Display-only keys never become native favorite targets.
+Native favorite lookups retain the received TMDB/year selector.
+An unresolved native lookup rejects the favorite action, preserving its unsaved UI state.
+Both data-source and global/Dashboard consumers read the sidecar overlay;
+remove/batch/current-tab clear use that same path on Electron and PWA. Series
+history keeps the existing parent-series row. Remote progress does not create it.
+Known catalog identity conflicts and parental locks remain enforced when resolving
+received entries; history metadata never supplies playback URLs.
+An incompatible archived row does not prevent an identity-aware catalog lookup.
+A replacement must confirm the received identity; missing, sparse or conflicting
+matches retain the conflict, and explicit snapshot rejection remains enforced.
+The data source's
+`supportsPortableHistory(playlistId)` permits confirmed provider-only starts on
+verified history sources, including native playback without a SQLite content row.
+Ordinary native sources still require that row; metadata backfill remains row-only.
+The series detail menu can hide portable history without a native catalog row,
+using the typed provider ID and the same source/profile ownership fence.
+The active recent-items cache reloads on shared-history invalidation, keeping an
+open series menu's Hide action current. A superseded or failed read is caught inside
+the request, so later menu reads remain subscribed even after a source switch.
+Refused clear/remove operations likewise keep their per-request error boundary,
+so a later explicit edit can still run.
+Reloads discard retired source/profile
+results, and the store removes its listener when destroyed.
+Both active-store and late-confirmation writers recheck source ownership after
+asynchronous lookups. Shared native Dashboard rows retain TMDB, year and original
+title hints. Cold PWA history reuses the favorites typed-catalog loader and
+rechecks history and locks before publication; membership writes remain cache-only.
+PWA cache lookups honor the existing `excludeLocked` collection flag, filtering
+candidate duplicates before identity selection and withholding unknown category
+ownership. Default lookups remain unfiltered for the PIN guard.
+
+History uses the existing uncapped native archive read through the data source
+before applying sidecar removals and the final 100-row browsing limit. Locked
+collections read all native categories and filter only locked ones, preserving
+hidden-but-unlocked history. Unknown category ownership stays withheld; a
+full import preview retains the complete archive. Sparse received rows keep
+saved TMDB/year hints and title; unconfirmed catalog presentation cannot replace
+that protected snapshot. Fully confirming rows may refresh its presentation.
+
+The shared-history browsing cap also counts eligible rows after lock and identity
+filtering. Locked newer entries cannot hide older unlocked ones. PWA hydration
+checks every represented content kind before projection; tombstones are applied
+to the complete local archive even when 100 eligible shared rows are already found.
+
+History projections, explicit-import previews and backup overlays normalize
+legacy SQLite UTC timestamps through the shared date normalizer before comparing
+them with ISO timestamps. The merged browsing cap therefore preserves genuinely
+newer archived entries outside UTC; local Stalker archive/import uses the same rule.

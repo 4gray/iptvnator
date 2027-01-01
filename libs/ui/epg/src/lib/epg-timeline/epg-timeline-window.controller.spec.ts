@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { EpgTimelineComponent } from './epg-timeline.component';
 import {
     marksInRange,
@@ -72,20 +72,51 @@ describe('timeline window helpers', () => {
         expect(range).toEqual({ startPx: 2000 - half, endPx: 2000 + half });
     });
 
-    it('keeps the items overlapping the range, in order', () => {
+    it('keeps the items overlapping the range and one neighbour past each edge, in order', () => {
         const items = [
-            item('before', 0, 90),
+            item('far-before', -100, 50),
+            item('before', 0, 40),
             item('touching', 50, 60),
             item('inside', 200, 50),
             item('straddling', 280, 100),
             item('after', 400, 50),
+            item('far-after', 500, 50),
         ];
         const kept = renderItemsInRange(items, { startPx: 100, endPx: 300 });
         expect(kept.map((entry) => entry.key)).toEqual([
+            'before',
             'touching',
             'inside',
             'straddling',
+            'after',
         ]);
+    });
+
+    it('renders the neighbour of a wide programme partly inside the range', () => {
+        // A long programme straddles the left edge while still partly on
+        // screen: focusing it does not scroll, so Shift+Tab needs the
+        // programme before it in the DOM to stay inside the ribbon.
+        const items = [
+            item('earlier', -300, 100),
+            item('previous', -200, 100),
+            item('wide', -100, 290),
+            item('now', 190, 210),
+        ];
+        const kept = renderItemsInRange(items, { startPx: 0, endPx: 400 });
+        expect(kept.map((entry) => entry.key)).toEqual([
+            'previous',
+            'wide',
+            'now',
+        ]);
+    });
+
+    it('renders nothing when no item overlaps the range', () => {
+        expect(
+            renderItemsInRange([item('far', 1000, 50)], {
+                startPx: 0,
+                endPx: 400,
+            })
+        ).toEqual([]);
     });
 
     it('keeps a mark whose label can still reach into the range', () => {
@@ -147,9 +178,9 @@ describe('EpgTimelineComponent ribbon windowing', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
                         get: (key: string) => of(key),
                         instant: (key: string) => key,
                     },
@@ -157,34 +188,25 @@ describe('EpgTimelineComponent ribbon windowing', () => {
             ],
         });
         ribbonWidth = 800;
-        jest.spyOn(
+        vi.spyOn(
             HTMLElement.prototype,
             'clientWidth',
             'get'
         ).mockImplementation(() => ribbonWidth);
         // Queue frame callbacks; `flushFrames` runs them like a frame would.
         frames = [];
-        jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
             (callback) => frames.push(callback)
         );
-        jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(
+        vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(
             () => undefined
         );
-        HTMLElement.prototype.scrollTo = function (
-            this: HTMLElement,
-            options?: ScrollToOptions | number
-        ) {
-            if (typeof options === 'object' && options.left !== undefined) {
-                this.scrollLeft = options.left;
-            }
-        } as HTMLElement['scrollTo'];
-
         fixture = TestBed.createComponent(EpgTimelineComponent);
         component = fixture.componentInstance;
     });
 
     afterEach(() => {
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     function render(programs: EpgProgram[]): void {
@@ -374,7 +396,7 @@ describe('EpgTimelineComponent ribbon windowing', () => {
             .blocks()
             .find((block) => block.program.title === 'Slot 203');
         if (!first || !last) throw new Error('missing slots');
-        jest.spyOn(HTMLElement.prototype, 'scrollTo').mockImplementation(
+        vi.spyOn(HTMLElement.prototype, 'scrollTo').mockImplementation(
             () => undefined
         );
 

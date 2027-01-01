@@ -11,6 +11,7 @@ export {
 } from './portal-caches.js';
 import { faker } from '@faker-js/faker';
 import { generateCategories } from './generators/categories.generator.js';
+import { buildEdgePortalFixture } from './generators/edge.generator.js';
 import {
     buildEpgListing,
     buildLiveStream,
@@ -38,6 +39,11 @@ import {
     buildMarketingVodDetails,
 } from './generators/marketing.generator.js';
 import {
+    versionBaseStream,
+    withVersionVideo,
+    withVodVersions,
+} from './generators/vod-versions.js';
+import {
     buildPerformancePortalFixture,
     buildPerformanceSeriesInfo,
     buildPerformanceVodDetails,
@@ -61,6 +67,7 @@ export interface PortalData {
 
 function generatePortalData(username: string, password: string): PortalData {
     const scenario = getScenario(username, password);
+    if (scenario.edgeFixture) return buildEdgePortalFixture(scenario);
     if (scenario.performanceFixture === 'catalog-100k') {
         return {
             scenario,
@@ -92,6 +99,9 @@ function generatePortalData(username: string, password: string): PortalData {
         return {
             scenario,
             ...marketingFixture,
+            ...(scenario.vodVersionsFixture && {
+                vodStreams: withVodVersions(marketingFixture.vodStreams),
+            }),
         };
     }
     let liveCategories = generateCategories('live', categoryCount.live);
@@ -173,7 +183,10 @@ export function getVodDetails(
             data.scenario.performanceFixture === 'catalog-100k'
                 ? buildPerformanceVodDetails(stream)
                 : data.scenario.marketingFixture
-                  ? buildMarketingVodDetails(stream)
+                  ? withVersionVideo(
+                        buildMarketingVodDetails(versionBaseStream(stream)),
+                        stream
+                    )
                   : generateVodDetails(stream)
         );
     }
@@ -312,7 +325,6 @@ function buildTimezoneNewsEpg(
     pastTitle: string
 ): RawEpgListing[] {
     const now = Math.floor(Date.now() / 1000);
-    const roundedNow = now - (now % (15 * 60));
     const nextUtcMidnight = getFutureUtcMidnight(now);
     const rawStringOffsetSeconds = -2 * 60 * 60;
     const channelId = `channel-${streamId}.mock`;
@@ -323,32 +335,32 @@ function buildTimezoneNewsEpg(
             title: pastTitle,
             description:
                 'Past schedule item used to anchor current-program detection.',
-            startTimestamp: roundedNow - 75 * 60,
-            stopTimestamp: roundedNow - 15 * 60,
+            startTimestamp: now - 75 * 60,
+            stopTimestamp: now - 15 * 60,
         },
         {
             id: `${streamId}-current`,
             title: 'Global Headlines',
             description:
                 'Current program for list-row and detail EPG assertions.',
-            startTimestamp: roundedNow - 15 * 60,
-            stopTimestamp: roundedNow + 15 * 60,
+            startTimestamp: now - 15 * 60,
+            stopTimestamp: now + 15 * 60,
         },
         {
             id: `${streamId}-next`,
             title: 'Market Wrap',
             description:
                 'Immediate next program for short-EPG preview assertions.',
-            startTimestamp: roundedNow + 15 * 60,
-            stopTimestamp: roundedNow + 45 * 60,
+            startTimestamp: now + 15 * 60,
+            stopTimestamp: now + 45 * 60,
         },
         {
             id: `${streamId}-later`,
             title: 'Overnight Update',
             description:
                 'Later same-day program for selected-channel list coverage.',
-            startTimestamp: roundedNow + 45 * 60,
-            stopTimestamp: roundedNow + 75 * 60,
+            startTimestamp: now + 45 * 60,
+            stopTimestamp: now + 75 * 60,
         },
         {
             id: `${streamId}-boundary-1`,

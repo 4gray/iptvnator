@@ -1,12 +1,15 @@
+import {
+    addTextSource,
+    browserClient,
+    frontendUrl,
+} from './source-sync-browser';
+import { verifyCategorySync } from './source-sync-categories';
 import { setSourceStateWriteFailure } from './source-sync-sqlite-fault';
 import { verifySharedStalkerSessionEditing } from './source-sync-stalker-session';
 import { verifyDelayedSharedM3uRefresh } from './source-sync-m3u-refresh';
 import { verifySourceRestartStopsPlayer } from './source-sync-player-restart';
-import {
-    verifySourceSettingsRecovery,
-    verifySourceConnectionRecheck,
-} from './source-sync-settings';
-import { test, expect, type Page } from '@playwright/test';
+import { expectSourceNoticeTypography } from './source-sync-typography';
+import { test, expect } from '@playwright/test';
 import {
     mkdtempSync,
     rmSync,
@@ -37,7 +40,9 @@ import {
     startAndConfirmPlayback,
 } from './playable-stream-fixture';
 
-const frontendUrl = `http://localhost:${process.env['SOURCE_SYNC_WEB_PORT'] ?? '4307'}`;
+// Nothing saved is the standby screen ("No favorites yet"); with folders or
+// another tab holding items the live list says "No live TV favorites yet".
+const EMPTY_FAVORITES_HEADING = /^No (live TV )?favorites yet$/;
 
 test.skip(
     process.env['IPTVNATOR_E2E_SOURCE_SYNC'] !== '1',
@@ -49,14 +54,6 @@ for (const operation of ['connect', 'disconnect'] as const) {
         await verifySourceRestartStopsPlayer(operation);
     });
 }
-
-test('validates source settings and retains credentials after a native connection failure @electron @settings', async () => {
-    await verifySourceSettingsRecovery();
-});
-
-test('renews credentials and rechecks an existing connection without restarting Electron @electron @settings', async () => {
-    await verifySourceConnectionRecheck();
-});
 
 test('discards a delayed native M3U refresh after the NAS URL changes @electron @m3u @persistence', async ({
     request,
@@ -70,57 +67,17 @@ test('retains a confirmed shared Stalker edit session across Electron restart @e
     await verifySharedStalkerSessionEditing(request);
 });
 
-async function browserClient(page: Page, apiUrl: string, token = '') {
-    await page.route('**/assets/app-config.js', (route) =>
-        route.fulfill({
-            contentType: 'application/javascript',
-            body: `window.__IPTVNATOR_CONFIG__ = ${JSON.stringify({ BACKEND_URL: apiUrl })};`,
-        })
-    );
-    if (token) {
-        const { instanceId } = await (
-            await fetch(`${apiUrl}/v1/instance`)
-        ).json();
-        await page.addInitScript(
-            ({ apiUrl, instanceId, token }) =>
-                sessionStorage.setItem(
-                    `iptvnator:server-token:${JSON.stringify([apiUrl, instanceId])}`,
-                    token
-                ),
-            { apiUrl, instanceId, token }
-        );
-    }
-    await page.goto(`${frontendUrl}/workspace/sources`);
-    await expect(
-        page.getByRole('button', { name: 'Add playlist', exact: true })
-    ).toBeVisible();
-}
-
-async function addTextSource(page: Page, title: string) {
-    await page
-        .getByRole('button', { name: 'Add playlist', exact: true })
-        .click();
-    const dialog = page.locator('mat-dialog-container');
-    await dialog.getByRole('radio', { name: /file/i }).click();
-    await dialog.locator('input[type="file"]').setInputFiles({
-        name: `${title}.m3u`,
-        mimeType: 'audio/x-mpegurl',
-        buffer: Buffer.from(
-            `#EXTM3U\n#EXTINF:-1,${title}\nhttps://streams.example.test/shared.ts`
-        ),
-    });
-    await dialog
-        .getByRole('button', { name: 'Add playlist', exact: true })
-        .click();
-    await expect(dialog).toBeHidden();
-}
-
 test('withholds native import credentials after an instance mismatch and verifies recovery anonymously @electron', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'iptvnator-sync-identity-'));
     const token = 'synthetic-native-token';
     let identity = 'original';
+    let offline = false;
     const replacementRequests: { path: string; secret: boolean }[] = [];
     const server = createServer(async (request, response) => {
+        if (offline) {
+            response.destroy();
+            return;
+        }
         const chunks: Buffer[] = [];
         for await (const chunk of request) chunks.push(Buffer.from(chunk));
         const body = Buffer.concat(chunks).toString();
@@ -170,20 +127,25 @@ test('withholds native import credentials after an instance mismatch and verifie
         );
         desktop = await launchElectronApp(directory);
         const page = desktop.mainWindow;
-        const refresh = page
-            .getByTestId('source-sync-status')
-            .getByRole('button', { name: 'Refresh', exact: true });
-        await expect(refresh).toBeVisible();
-        await page.evaluate(
-            async ({ apiUrl, token }) => {
-                const configure = window.electron.sourceSyncConfigure;
-                if (!configure)
-                    throw new Error('Missing source connection bridge');
-                await configure(apiUrl, token, false);
-            },
-            { apiUrl, token }
-        );
-        await refresh.click();
+        const status = page.getByTestId('source-sync-status');
+        const settings = status.getByRole('link', {
+            name: 'Open server settings',
+        });
+        await expect(settings).toBeVisible();
+        offline = true;
+        await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+        await expect(status).toContainText('Server unavailable');
+        const retry = status.getByRole('button', { name: 'Retry connection' });
+        await expect(retry).toBeVisible();
+        await expect(settings).toHaveCount(0);
+        await expect(status).not.toContainText('token');
+        await expect(status.locator('input')).toHaveCount(0);
+        offline = false;
+        await retry.click();
+        await settings.press('Enter');
+        await page.getByTestId('source-server-token').fill(token);
+        await page.getByTestId('source-server-connect').click();
+        await expect(status).toHaveCount(0);
         await openSources(page);
         const send = (request: SourceServerRequest) =>
             page.evaluate((request) => {
@@ -297,9 +259,29 @@ for (const failReceipt of [false, true]) {
             desktop = await launchElectronApp(directory);
             const page = desktop.mainWindow;
             if (failReceipt) {
+                const notice = page.getByTestId('source-sync-status');
+                await expect(notice).toContainText('Server unavailable');
                 await expect(
-                    page.getByTestId('source-sync-status')
-                ).toContainText('Server unavailable');
+                    notice.getByRole('button', { name: /hide server notice/i })
+                ).toHaveCount(0);
+                await notice
+                    .getByRole('link', { name: 'Connectivity' })
+                    .click();
+                await expect(page.getByTestId('library-edit')).toBeVisible();
+                await expect(
+                    page.getByTestId('settings-section-about')
+                ).toBeInViewport({
+                    ratio: 1,
+                });
+                await expect(
+                    page.getByRole('link', { name: 'Open settings' })
+                ).toBeInViewport({ ratio: 1 });
+                expect(
+                    await page.evaluate(() => {
+                        const root = document.documentElement;
+                        return root.scrollHeight - root.clientHeight;
+                    })
+                ).toBe(0);
                 await setSourceStateWriteFailure(
                     desktop.electronApp,
                     directory,
@@ -307,9 +289,11 @@ for (const failReceipt of [false, true]) {
                     false,
                     'source-sync-initialized'
                 );
-                await page
-                    .getByTestId('source-sync-status')
-                    .getByRole('button', { name: 'Refresh', exact: true })
+                await notice
+                    .getByRole('button', {
+                        name: 'Retry connection',
+                        exact: true,
+                    })
                     .click();
             }
             await expect(page.getByTestId('source-sync-status')).toHaveCount(
@@ -543,9 +527,69 @@ test('restores the original Electron library after disconnect despite an inherit
     }
 });
 
+test('hides the Electron server outage until restart without leaving the shared library @electron @m3u', async () => {
+    const server = await startSourceSyncServer();
+    const directory = mkdtempSync(
+        join(tmpdir(), 'iptvnator-sync-hide-notice-')
+    );
+    let desktop: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
+    try {
+        const { instanceId } = await (
+            await fetch(`${server.apiUrl}/v1/instance`)
+        ).json();
+        writeFileSync(
+            join(directory, 'source-server.json'),
+            JSON.stringify({ apiUrl: server.apiUrl, instanceId })
+        );
+        desktop = await launchElectronApp(directory);
+        const page = desktop.mainWindow;
+        await openSources(page);
+        await addTextSource(page, 'Synthetic offline source');
+        await openSources(page);
+        const source = page
+            .getByText('Synthetic offline source', {
+                exact: true,
+            })
+            .first();
+        await expect(source).toBeVisible();
+        await server.close();
+        await page.evaluate(() => window.dispatchEvent(new Event('online')));
+        const notice = page.getByTestId('source-sync-status');
+        await expect(notice).toContainText('Saved sources are available.');
+        await expect(notice.locator('.server-status__message')).toHaveCSS(
+            'font-size',
+            '13px'
+        );
+        await notice
+            .getByRole('button', {
+                name: 'Hide server notice until next launch',
+            })
+            .press('Enter');
+        await expect(notice).toHaveCount(0);
+        await expect(page.getByRole('main')).toBeFocused();
+        await expect(source).toBeVisible();
+        await closeElectronApp(desktop);
+        desktop = undefined;
+        desktop = await launchElectronApp(directory);
+        await openSources(desktop.mainWindow);
+        await expect(
+            desktop.mainWindow.getByTestId('source-sync-status')
+        ).toContainText('Saved sources are available.');
+        await expect(
+            desktop.mainWindow
+                .getByText('Synthetic offline source', { exact: true })
+                .first()
+        ).toBeVisible();
+    } finally {
+        if (desktop) await closeElectronApp(desktop);
+        await server.close();
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
 test('authenticates the PWA and retains its isolated source cache while NAS is offline @web @m3u', async ({
     browser,
-}) => {
+}, testInfo) => {
     const token = 'synthetic-instance-token';
     const server = await startSourceSyncServer(token);
     const context = await browser.newContext({ serviceWorkers: 'block' });
@@ -558,13 +602,32 @@ test('authenticates the PWA and retains its isolated source cache while NAS is o
             })
         );
         await page.goto(`${frontendUrl}/workspace/sources`);
-        const status = page.locator('app-source-sync-status');
-        await status.getByLabel('Access token (optional)').fill(token);
-        await status
-            .getByRole('button', { name: 'Refresh', exact: true })
-            .click();
+        const status = page.getByTestId('source-sync-status');
+        const settings = status.getByRole('link', {
+            name: 'Open server settings',
+        });
+        await expect(settings).toBeVisible();
+        const discovery = `${server.apiUrl}/v1/instance`;
+        await page.route(discovery, (route) =>
+            route.abort('connectionrefused')
+        );
+        await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+        await expect(status).toContainText('Server unavailable');
+        const retry = status.getByRole('button', { name: 'Retry connection' });
+        await expect(retry).toBeVisible();
+        await expect(settings).toHaveCount(0);
+        await expect(status).not.toContainText('token');
+        await expect(status.locator('input')).toHaveCount(0);
+        await expectSourceNoticeTypography(page, status, testInfo, 'uncached');
+        await page.unroute(discovery);
+        await retry.click();
+        await settings.click();
+        await page.getByTestId('source-server-token').fill(token);
+        await page.getByTestId('source-server-connect').click();
+        await expect(status).toHaveCount(0);
+        await openSources(page);
         await expect(
-            page.getByRole('button', { name: 'Add playlist', exact: true })
+            page.locator('[data-test-id="header-add-source"]')
         ).toBeVisible();
         await addTextSource(page, 'Authenticated NAS source');
         await openSources(page);
@@ -595,12 +658,58 @@ test('authenticates the PWA and retains its isolated source cache while NAS is o
         });
         await server.close();
         await page.reload();
-        await expect(status).toContainText('Server unavailable', {
+        const notice = page.getByTestId('source-sync-status');
+        await expect(notice).toContainText('Saved sources are available.', {
             timeout: 25000,
         });
-        await expect(
-            page.getByText('Authenticated NAS source', { exact: true }).first()
-        ).toBeVisible();
+        await expectSourceNoticeTypography(page, notice, testInfo, 'cached');
+        await expect(retry).toBeVisible();
+        await expect(settings).toHaveCount(0);
+        await expect(notice).not.toContainText('token');
+        const source = page
+            .getByText('Authenticated NAS source', { exact: true })
+            .first();
+        await expect(source).toBeVisible();
+        await notice
+            .getByRole('button', {
+                name: 'Hide server notice until next launch',
+            })
+            .click();
+        await expect(notice).toHaveCount(0);
+        await openSettings(page);
+        await openSettingsSection(page, 'server');
+        await page.getByRole('button', { name: 'Check connection' }).click();
+        await expect(page.getByTestId('source-server-refresh')).toBeEnabled();
+        await expect(page.getByTestId('source-server-state')).toContainText(
+            'Server unavailable'
+        );
+        await expect(notice).toHaveCount(0);
+        await openSources(page);
+        await expect(source).toBeVisible();
+        await page.reload();
+        await expect(notice).toContainText('Saved sources are available.');
+        await expect(source).toBeVisible();
+    } finally {
+        await context.close();
+        await server.close();
+    }
+});
+
+test('shares linked category selections across PWA and Electron @web @electron @xtream @m3u', async ({
+    browser,
+    request,
+}, testInfo) => {
+    await resetMockServers(request, ['xtream']);
+    const token = 'synthetic-selection-token';
+    const server = await startSourceSyncServer(token);
+    const context = await browser.newContext({
+        serviceWorkers: 'block',
+        locale: 'en-US',
+    });
+    try {
+        const page = await context.newPage();
+        await browserClient(page, server.apiUrl, token);
+        await verifyCategorySync(page, server.apiUrl, token, testInfo);
     } finally {
         await context.close();
         await server.close();
@@ -780,6 +889,12 @@ test('imports original browser sources once and returns to the preserved local l
         ).toHaveCount(0);
         await openSettings(page);
         await openSettingsSection(page, 'server');
+        await expect(page.getByTestId('library-local')).toContainText(
+            'Sources · 1'
+        );
+        await expect(page.getByTestId('library-server')).toContainText(
+            'Sources · 0'
+        );
         await page.getByTestId('source-server-import').click();
         await expect(page.locator('app-settings-server-section li')).toHaveText(
             ['Retained local source']
@@ -797,10 +912,8 @@ test('imports original browser sources once and returns to the preserved local l
             await fetch(`${server.apiUrl}/v1/sources`)
         ).json();
         expect(inventory.entries).toHaveLength(1);
-        await page
-            .getByRole('button', { name: 'Disconnect', exact: true })
-            .click();
-        await expect(page.getByTestId('source-server-connect')).toBeVisible();
+        await page.getByTestId('source-server-disconnect').click();
+        await expect(page.getByTestId('library-select')).toBeVisible();
         await openSources(page);
         await expect(
             page.getByText('Retained local source', { exact: true }).first()
@@ -873,7 +986,9 @@ test('keeps standalone pending favorites out of a server profile with the same s
         ).toBe(archive);
         await openWorkspaceSection(page, 'Global favorites');
         await expect(
-            page.getByRole('heading', { name: 'No favorites yet', exact: true })
+            page.getByRole('heading', {
+                name: EMPTY_FAVORITES_HEADING,
+            })
         ).toBeVisible();
         expect(
             await page.evaluate(() => window.electron.dbGetAllGlobalFavorites())

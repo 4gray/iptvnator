@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import type { DownloadItem } from '@iptvnator/services';
+import type { DownloadItem } from '@iptvnator/services/downloads';
 import type {
     DownloadLibraryEntity,
     DownloadSeriesCardViewModel,
@@ -155,8 +155,8 @@ describe('DownloadLibraryComponent', () => {
             },
         ]);
         await fixture.whenStable();
-        const actions = jest.fn(),
-            open = jest.fn();
+        const actions = vi.fn(),
+            open = vi.fn();
         component.itemAction.subscribe(actions);
         component.openRequested.subscribe(open);
         fixture.nativeElement
@@ -555,17 +555,62 @@ describe('DownloadLibraryComponent', () => {
         fixture.componentRef.setInput('pendingIds', new Set([9, 21]));
         await fixture.whenStable();
 
-        for (const testId of [
-            'download-library-movie-9',
-            'download-library-episode-21',
+        for (const [testId, title] of [
+            ['download-library-movie-9', MOVIE.title],
+            ['download-library-episode-21', FALLBACK_EPISODE.title],
         ]) {
-            const card = byTestId(testId);
-            expect(
-                Array.from(card.querySelectorAll('button')).every(
-                    (candidate) => candidate.disabled
-                )
-            ).toBe(true);
+            const buttons = Array.from(
+                byTestId(testId).querySelectorAll('button')
+            );
+            expect(buttons.map((el) => el.getAttribute('aria-label'))).toEqual(
+                expect.arrayContaining([
+                    `Open details: ${title} artwork`,
+                    `Open details: ${title}`,
+                    `More actions: ${title}`,
+                ])
+            );
+            for (const button of buttons) {
+                expect(button.disabled).toBe(true);
+            }
         }
+    });
+
+    it('shows cached offline posters for movies and grouped series', async () => {
+        const cachedMovie = `iptvnator-artwork://image/${'a'.repeat(64)}`;
+        const cachedSeries = `iptvnator-artwork://image/${'b'.repeat(64)}`;
+        fixture.componentRef.setInput('entities', [
+            {
+                ...ENTITIES[0],
+                item: {
+                    ...MOVIE,
+                    offlineArtwork: { [MOVIE.posterUrl ?? '']: cachedMovie },
+                },
+            },
+            {
+                ...SERIES,
+                members: [
+                    SERIES_MEMBERS[0],
+                    {
+                        ...SERIES_MEMBERS[1],
+                        offlineArtwork: {
+                            [SERIES.posterUrl ?? '']: cachedSeries,
+                        },
+                    },
+                ],
+            },
+            ENTITIES[2],
+        ]);
+        await fixture.whenStable();
+
+        const source = (testId: string) =>
+            (byTestId(testId).querySelector('img') as HTMLImageElement).src;
+        expect(source('download-library-movie-9')).toBe(cachedMovie);
+        expect(source('download-library-series-playlist-a-77')).toBe(
+            cachedSeries
+        );
+        expect(source('download-library-episode-21')).toBe(
+            FALLBACK_EPISODE.posterUrl
+        );
     });
 
     it('replaces broken artwork with one semantic placeholder', async () => {
@@ -580,6 +625,71 @@ describe('DownloadLibraryComponent', () => {
             '[role="img"][aria-label="Artwork unavailable: Legacy episode"]'
         );
         expect(placeholders).toHaveLength(1);
+    });
+
+    it('shows the cached poster after the remote poster failed', async () => {
+        const card = () => byTestId('download-library-episode-21');
+        (card().querySelector('img') as HTMLImageElement).dispatchEvent(
+            new Event('error')
+        );
+        await fixture.whenStable();
+        expect(card().querySelector('img')).toBeNull();
+
+        const cached = `iptvnator-artwork://image/${'f'.repeat(64)}`;
+        fixture.componentRef.setInput('entities', [
+            ENTITIES[0],
+            ENTITIES[1],
+            {
+                ...ENTITIES[2],
+                item: {
+                    ...FALLBACK_EPISODE,
+                    offlineArtwork: {
+                        [FALLBACK_EPISODE.posterUrl ?? '']: cached,
+                    },
+                },
+            },
+        ]);
+        await fixture.whenStable();
+
+        expect((card().querySelector('img') as HTMLImageElement).src).toBe(
+            cached
+        );
+    });
+
+    it('shows a repaired cached poster again at the same URL', async () => {
+        const card = () => byTestId('download-library-episode-21');
+        const cached = `iptvnator-artwork://image/${'9'.repeat(64)}`;
+        const withEpisode = (episode: DownloadItem) => [
+            ENTITIES[0],
+            ENTITIES[1],
+            { ...ENTITIES[2], item: episode },
+        ];
+        const cachedEpisode: DownloadItem = {
+            ...FALLBACK_EPISODE,
+            offlineArtwork: { [FALLBACK_EPISODE.posterUrl ?? '']: cached },
+        };
+
+        fixture.componentRef.setInput('entities', withEpisode(cachedEpisode));
+        await fixture.whenStable();
+        (card().querySelector('img') as HTMLImageElement).dispatchEvent(
+            new Event('error')
+        );
+        await fixture.whenStable();
+        expect(card().querySelector('img')).toBeNull();
+
+        // The deleted file is dropped from the cache: the remote URL returns.
+        fixture.componentRef.setInput(
+            'entities',
+            withEpisode(FALLBACK_EPISODE)
+        );
+        await fixture.whenStable();
+        // The refetched file is reported again under the same local URL.
+        fixture.componentRef.setInput('entities', withEpisode(cachedEpisode));
+        await fixture.whenStable();
+
+        expect((card().querySelector('img') as HTMLImageElement).src).toBe(
+            cached
+        );
     });
 
     it('uses the shared cover-grid sizing contract', () => {
@@ -603,8 +713,9 @@ describe('DownloadLibraryComponent', () => {
         const disabledRule =
             styles.match(/button:disabled\s*\{([^}]*)\}/)?.[1] ?? '';
 
-        expect(styles).toContain('&:hover:not(:disabled) img');
-        expect(styles).toContain('&:focus-visible:not(:disabled) img');
+        // Dashboard rail card language: the card lifts, the artwork never
+        // zooms.
+        expect(styles).not.toContain('scale(');
         expect(styles).not.toContain("[aria-disabled='true']");
         expect(styles).not.toContain('&--disabled');
         expect(disabledRule).toContain('cursor: default');

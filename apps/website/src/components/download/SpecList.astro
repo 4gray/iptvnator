@@ -11,11 +11,11 @@ interface Props {
 const { items } = Astro.props;
 ---
 
-<dl class="grid gap-px overflow-hidden rounded-lg border border-surface-600/60 bg-surface-700/40 sm:grid-cols-2">
+<dl class="grid gap-x-12 gap-y-7 sm:grid-cols-2">
   {items.map((item) => (
-    <div class="bg-surface-950/95 px-5 py-4">
-      <dt class="font-mono text-[10px] uppercase tracking-[0.15em] text-surface-500">{item.term}</dt>
-      <dd class="mt-1.5 text-sm leading-relaxed text-surface-200">{item.value}</dd>
+    <div>
+      <dt class="font-display text-lg font-semibold text-surface-50">{item.term}</dt>
+      <dd class="mt-1 max-w-[60ch] text-base leading-relaxed text-surface-300">{item.value}</dd>
     </div>
   ))}
 </dl>

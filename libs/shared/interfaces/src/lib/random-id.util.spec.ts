@@ -26,7 +26,7 @@ describe('createRandomId', () => {
     });
 
     it('uses the native randomUUID when the context exposes it', () => {
-        const randomUUID = jest
+        const randomUUID = vi
             .fn()
             .mockReturnValue('11111111-1111-4111-8111-111111111111');
         Object.defineProperty(crypto, 'randomUUID', {
@@ -59,7 +59,7 @@ describe('createRandomId', () => {
         });
 
         it('sets the version and variant bits on all-zero randomness', () => {
-            jest.spyOn(crypto, 'getRandomValues').mockImplementation(
+            vi.spyOn(crypto, 'getRandomValues').mockImplementation(
                 (buffer) => buffer
             );
 
@@ -69,12 +69,10 @@ describe('createRandomId', () => {
         });
 
         it('keeps the remaining bits from getRandomValues', () => {
-            jest.spyOn(crypto, 'getRandomValues').mockImplementation(
-                (buffer) => {
-                    (buffer as Uint8Array).fill(0xff);
-                    return buffer;
-                }
-            );
+            vi.spyOn(crypto, 'getRandomValues').mockImplementation((buffer) => {
+                (buffer as Uint8Array).fill(0xff);
+                return buffer;
+            });
 
             expect(createRandomId()).toBe(
                 'ffffffff-ffff-4fff-bfff-ffffffffffff'

@@ -1,5 +1,6 @@
 @use '../../../../../../../ui/styles/app-controls' as controls;
 @use '../../styles/content-grid' as grid;
+@use '../../../../../../../ui/styles/breakpoints' as bp;
 
 :host {
     display: flex;
@@ -23,47 +24,59 @@
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    padding: 0 20px 0 20px;
+    padding-inline: var(--app-space-5);
+
+    // Let the signal reach both pane edges without moving the controls
+    // or the results projected above the local search state.
+    &:has(.results-container > app-standby-view) {
+        padding-inline: 0;
+
+        .header,
+        .results-prefix {
+            margin-inline: var(--app-space-5);
+        }
+    }
 }
 
 .header {
     position: sticky;
     top: 0;
     z-index: 100;
-    padding: 20px 0 10px 0;
-    margin-bottom: 2px;
+    padding: var(--app-space-5) 0 var(--app-space-2-5) 0;
+    margin-bottom: var(--app-space-0-5);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
 
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 16px;
+    gap: var(--app-space-4);
 
     .header-top {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        gap: 20px;
+        gap: var(--app-space-5);
     }
 
     .header-left {
         display: flex;
         align-items: center;
-        gap: 32px;
+        gap: var(--app-space-8);
         flex: 1;
         flex-wrap: wrap;
 
-        h2 {
+        h1 {
             margin: 0;
             white-space: nowrap;
-            font-size: 1.2rem;
+            font-size: var(--app-text-2xl);
             font-weight: 600;
+            line-height: 1.2;
             letter-spacing: -0.02em;
         }
 
         .type-filters {
             display: flex;
-            gap: 20px;
+            gap: var(--app-space-5);
             align-items: center;
 
             ::ng-deep mat-checkbox {
@@ -75,11 +88,11 @@
     .header-right {
         display: flex;
         align-items: center;
-        gap: 16px;
+        gap: var(--app-space-4);
 
         .results-count {
-            font-size: 0.85rem;
-            padding: 6px 12px;
+            font-size: var(--app-text-md);
+            padding: var(--app-space-1-5) var(--app-space-3);
             white-space: nowrap;
             display: flex;
             align-items: center;
@@ -100,59 +113,6 @@
     padding: 4rem 2rem;
 }
 
-.no-items {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 4rem 2rem;
-    text-align: center;
-
-    mat-icon {
-        font-size: 64px;
-        width: 64px;
-        height: 64px;
-        margin-bottom: 1.5rem;
-        opacity: 0.5;
-    }
-
-    .no-items-content {
-        h3 {
-            margin: 0 0 0.5rem;
-            font-size: 1.05rem;
-            font-weight: 500;
-            letter-spacing: -0.01em;
-            color: var(--app-heading-color);
-        }
-
-        p {
-            font-size: 0.85rem;
-            margin: 0;
-            color: var(--app-body-color);
-        }
-
-        .search-term-note {
-            margin-top: 1rem;
-            font-size: 0.9rem;
-            font-style: italic;
-            color: var(--app-muted-color);
-        }
-    }
-
-    &.initial-state {
-        opacity: 0.8;
-
-        mat-icon {
-            color: var(--app-selection-color);
-            opacity: 0.6;
-        }
-    }
-}
-
-.search-error button {
-    margin-top: 20px;
-}
-
 // Results grid mixin for consumers
 ::ng-deep .results-grid {
     @include grid.content-grid;
@@ -162,23 +122,19 @@
 // The header packs the title, the type filters and the scope toggle into one
 // row. On a phone that row is wider than the screen, and the scope checkbox
 // was the part pushed off the right edge, so the row becomes a column.
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .header .header-top {
         flex-direction: column;
         align-items: stretch;
-        gap: 12px;
+        gap: var(--app-space-3);
     }
 
     .header .header-left {
-        gap: 12px;
+        gap: var(--app-space-3);
     }
 
     .header .header-right {
         justify-content: flex-start;
         flex-wrap: wrap;
     }
-}
-
-.search-error button {
-    @include controls.secondary-button;
 }

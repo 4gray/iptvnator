@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { createDevLogger } from './dev-logger.util';
 
 describe('createDevLogger', () => {
@@ -7,12 +8,14 @@ describe('createDevLogger', () => {
 
     const originalNgDevMode = globalWithNgDevMode.ngDevMode;
     const originalNodeEnv = process.env['NODE_ENV'];
-    let debugSpy: jest.SpyInstance;
+    let debugSpy: MockInstance<typeof console.debug>;
 
     beforeEach(() => {
         globalWithNgDevMode.ngDevMode = true;
         process.env['NODE_ENV'] = 'development';
-        debugSpy = jest.spyOn(console, 'debug').mockImplementation();
+        debugSpy = vi
+            .spyOn(console, 'debug')
+            .mockImplementation(() => undefined);
     });
 
     afterEach(() => {

@@ -191,6 +191,81 @@ test('a failed short guide uses a bulk guide that landed while it was loading', 
     }
 });
 
+function pendingGuides(context: TestContext) {
+    context.mock.timers.enable({ apis: ['setTimeout'] });
+    const shared = deferred();
+    const short = deferred();
+    const transport = new Transport((params) =>
+        params.action === 'get_epg_info' ? shared.promise : short.promise
+    );
+    const client = provider(transport);
+    const owner = new AbortController();
+    context.after(() => {
+        owner.abort();
+        client.dispose();
+    });
+    const row = client.epg(channel('a'), owner.signal);
+    return { row, shared, short, transport, owner };
+}
+
+test('a current bulk programme at four seconds beats a hanging short guide and the ten-second row deadline', async (context) => {
+    const { row, shared, transport, owner } = pendingGuides(context);
+    const deadline = setTimeout(() => owner.abort(), 10000);
+    assert.equal(await settle(context, row, 3000), undefined);
+    assert.deepEqual(
+        transport.calls.map((call) => call.action),
+        ['get_epg_info', 'get_short_epg']
+    );
+    context.mock.timers.tick(1000);
+    shared.resolve(bulk('Current'));
+    const result = await settle(context, row, 0);
+    assert.equal(result?.[0]?.title, 'Current');
+    assert.equal(transport.calls[1].signal.aborted, true);
+    clearTimeout(deadline);
+    context.mock.timers.tick(6000);
+    assert.equal(owner.signal.aborted, false);
+});
+
+test('an empty successful short response keeps a bulk guide that landed during the fallback', async (context) => {
+    const { row, shared, short } = pendingGuides(context);
+    assert.equal(await settle(context, row, 3000), undefined);
+    shared.resolve(bulk('Current'));
+    await tick();
+    short.resolve({ js: [] });
+    assert.equal((await row)[0]?.title, 'Current');
+});
+
+test('a late future bulk entry wins matching start times and the short guide supplies the current programme', async (context) => {
+    const { row, shared, short } = pendingGuides(context);
+    const future = {
+        ...programme('Future'),
+        start_timestamp: '300',
+        stop_timestamp: '400',
+    };
+    assert.equal(await settle(context, row, 3000), undefined);
+    shared.resolve({ js: { data: { a: [future] } } });
+    await tick();
+    short.resolve({
+        js: [programme('Current'), { ...future, name: 'Duplicate' }],
+    });
+    assert.deepEqual(
+        (await row).map((program) => program.title),
+        ['Current', 'Future']
+    );
+});
+
+test('a superseded row cannot publish either guide while the short request is running', async (context) => {
+    const { row, shared, short, transport, owner } = pendingGuides(context);
+    assert.equal(await settle(context, row, 3000), undefined);
+    const rejected = assert.rejects(row, { name: 'AbortError' });
+    owner.abort();
+    assert.equal(transport.calls[0].signal.aborted, true);
+    assert.equal(transport.calls[1].signal.aborted, true);
+    shared.resolve(bulk('Retired'));
+    short.resolve({ js: [programme('Retired')] });
+    await rejected;
+});
+
 test('cancelling one late row keeps later rows from waiting on the running download', async (context) => {
     context.mock.timers.enable({ apis: ['setTimeout'] });
     const pending = deferred();

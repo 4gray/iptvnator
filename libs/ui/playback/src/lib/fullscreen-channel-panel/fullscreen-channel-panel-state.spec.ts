@@ -9,32 +9,32 @@ describe('FullscreenChannelPanelState', () => {
     let state: FullscreenChannelPanelState;
 
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         state = new FullscreenChannelPanelState();
     });
 
     afterEach(() => {
         state.dispose();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('opens once the mouse has rested in the hot zone', () => {
         state.hotZoneEnter();
         expect(state.open()).toBe(false);
 
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS - 1);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS - 1);
         expect(state.open()).toBe(false);
 
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
         expect(state.open()).toBe(true);
         expect(state.mounted()).toBe(true);
     });
 
     it('does not open when the mouse sweeps through the hot zone', () => {
         state.hotZoneEnter();
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS - 1);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS - 1);
         state.hotZoneLeave();
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
 
         expect(state.open()).toBe(false);
         expect(state.mounted()).toBe(false);
@@ -44,10 +44,10 @@ describe('FullscreenChannelPanelState', () => {
         state.show();
         state.panelLeave();
 
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS - 1);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS - 1);
         expect(state.open()).toBe(true);
 
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
         expect(state.open()).toBe(false);
         // The list stays mounted so scroll position and search survive.
         expect(state.mounted()).toBe(true);
@@ -56,9 +56,9 @@ describe('FullscreenChannelPanelState', () => {
     it('keeps the panel open when the mouse comes back before the grace period ends', () => {
         state.show();
         state.panelLeave();
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS - 1);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS - 1);
         state.panelEnter();
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
 
         expect(state.open()).toBe(true);
     });
@@ -68,23 +68,23 @@ describe('FullscreenChannelPanelState', () => {
 
         // Roaming over the video: no close.
         state.panelLeave();
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
         expect(state.open()).toBe(true);
 
         // Once the pointer has been inside, leaving closes as usual.
         state.panelEnter();
         state.panelLeave();
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
         expect(state.open()).toBe(false);
     });
 
     it('treats a hover-opened panel as engaged from the start', () => {
         state.hotZoneEnter();
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         expect(state.open()).toBe(true);
 
         state.panelLeave();
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
         expect(state.open()).toBe(false);
     });
 
@@ -92,12 +92,12 @@ describe('FullscreenChannelPanelState', () => {
         state.stageActivity();
         expect(state.hintVisible()).toBe(true);
 
-        jest.advanceTimersByTime(CHANNEL_PANEL_HINT_IDLE_MS - 1);
+        vi.advanceTimersByTime(CHANNEL_PANEL_HINT_IDLE_MS - 1);
         state.stageActivity();
-        jest.advanceTimersByTime(CHANNEL_PANEL_HINT_IDLE_MS - 1);
+        vi.advanceTimersByTime(CHANNEL_PANEL_HINT_IDLE_MS - 1);
         expect(state.hintVisible()).toBe(true);
 
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
         expect(state.hintVisible()).toBe(false);
     });
 
@@ -109,7 +109,7 @@ describe('FullscreenChannelPanelState', () => {
 
         state.stageActivity();
         state.hotZoneEnter();
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         expect(state.open()).toBe(true);
         expect(state.hintVisible()).toBe(false);
         expect(state.hotZoneHover()).toBe(false);
@@ -121,14 +121,14 @@ describe('FullscreenChannelPanelState', () => {
 
     it('does not reopen from the synthetic hot-zone enter that follows an explicit close', () => {
         state.hotZoneEnter();
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         expect(state.open()).toBe(true);
 
         // Escape while the mouse still rests on the edge: the panel slides
         // away and the browser reports the zone under the pointer again.
         state.hide();
         state.hotZoneEnter();
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         expect(state.open()).toBe(false);
         // The disarmed edge shows no armed hint either.
         expect(state.hotZoneHover()).toBe(false);
@@ -136,9 +136,9 @@ describe('FullscreenChannelPanelState', () => {
         // A real move inside the zone arms the hint and starts the dwell.
         state.stageActivity();
         expect(state.hotZoneHover()).toBe(true);
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS - 1);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS - 1);
         expect(state.open()).toBe(false);
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
         expect(state.open()).toBe(true);
     });
 
@@ -148,7 +148,7 @@ describe('FullscreenChannelPanelState', () => {
         state.hotZoneEnter();
         state.hotZoneLeave();
         state.stageActivity();
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         expect(state.open()).toBe(false);
         expect(state.hotZoneHover()).toBe(false);
     });
@@ -158,21 +158,21 @@ describe('FullscreenChannelPanelState', () => {
         state.hide();
         state.stageActivity();
         state.hotZoneEnter();
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         expect(state.open()).toBe(true);
     });
 
     it('does not restart a running dwell on every move inside the zone', () => {
         state.hotZoneEnter();
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS - 10);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS - 10);
         state.stageActivity();
-        jest.advanceTimersByTime(10);
+        vi.advanceTimersByTime(10);
         expect(state.open()).toBe(true);
     });
 
     it('ignores a panel leave while the panel is closed', () => {
         state.panelLeave();
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
 
         expect(state.open()).toBe(false);
         expect(state.mounted()).toBe(false);
@@ -189,7 +189,7 @@ describe('FullscreenChannelPanelState', () => {
     it('cancels a pending hover open when hidden explicitly', () => {
         state.hotZoneEnter();
         state.hide();
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
 
         expect(state.open()).toBe(false);
     });
@@ -207,7 +207,7 @@ describe('FullscreenChannelPanelState', () => {
         state.reset();
         expect(state.hotZoneHover()).toBe(false);
         expect(state.hintVisible()).toBe(false);
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         expect(state.open()).toBe(false);
     });
 });

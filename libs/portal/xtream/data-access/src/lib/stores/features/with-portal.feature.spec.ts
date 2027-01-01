@@ -207,9 +207,53 @@ describe('withPortal', () => {
             expect.objectContaining({
                 userAgent:
                     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-            })
+            }),
+            // The source's own screen reports a failure; no toast on top.
+            { suppressErrorLog: true }
         );
         expect(store.portalStatus()).toBe('active');
+    });
+
+    it('knows the status only once the current playlist was answered for', async () => {
+        store.setCurrentPlaylist(PLAYLIST);
+        const answer = deferred<unknown>();
+        apiService.getAccountInfo.mockReturnValue(answer.promise);
+
+        const check = store.checkPortalStatus();
+        expect(store.isPortalStatusKnown()).toBe(false);
+        answer.resolve({ user_info: { auth: 1, status: 'Active' } });
+        await check;
+        expect(store.isPortalStatusKnown()).toBe(true);
+
+        store.resetPortal();
+        expect(store.isPortalStatusKnown()).toBe(false);
+
+        store.setCurrentPlaylist(PLAYLIST);
+        apiService.getAccountInfo.mockRejectedValue(new Error('offline'));
+        await expect(store.checkPortalStatus()).resolves.toBe('unavailable');
+        expect(store.isPortalStatusKnown()).toBe(true);
+    });
+
+    it('keeps the expiry date of an expired account for the off-air screen', async () => {
+        apiService.getAccountInfo.mockResolvedValue({
+            user_info: {
+                auth: 1,
+                exp_date: '1764460800',
+                status: 'Expired',
+            },
+        });
+
+        await expect(store.checkPortalStatus()).resolves.toBe('expired');
+        expect(store.portalExpiresAtSeconds()).toBe(1764460800);
+    });
+
+    it('has no expiry date for an unlimited account', async () => {
+        apiService.getAccountInfo.mockResolvedValue({
+            user_info: { auth: 1, exp_date: '0', status: 'Active' },
+        });
+
+        await store.checkPortalStatus();
+        expect(store.portalExpiresAtSeconds()).toBeNull();
     });
 
     it('stores allowed output formats from account info on the current playlist', async () => {

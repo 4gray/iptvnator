@@ -12,26 +12,33 @@ import {
     Channel,
     PlaylistRecentlyViewedItem,
 } from '@iptvnator/shared/interfaces';
-import { ChannelListContainerComponent } from '@iptvnator/ui/components';
+import {
+    APP_ICONS,
+    ChannelListContainerComponent,
+} from '@iptvnator/ui/components';
 
 export type M3uFullscreenChannelView =
     'all' | 'groups' | 'favorites' | 'recent';
 
-export interface M3uFullscreenChannelViewOption {
+interface M3uFullscreenChannelViewOption {
     readonly id: M3uFullscreenChannelView;
     readonly labelKey: string;
     readonly icon: string;
 }
 
-export const M3U_FULLSCREEN_CHANNEL_VIEWS: readonly M3uFullscreenChannelViewOption[] =
+const M3U_FULLSCREEN_CHANNEL_VIEWS: readonly M3uFullscreenChannelViewOption[] =
     [
         { id: 'all', labelKey: 'CHANNELS.ALL_CHANNELS', icon: 'list' },
         { id: 'groups', labelKey: 'CHANNELS.GROUPS', icon: 'folder' },
-        { id: 'favorites', labelKey: 'CHANNELS.FAVORITES', icon: 'star' },
+        {
+            id: 'favorites',
+            labelKey: 'CHANNELS.FAVORITES',
+            icon: APP_ICONS.favorite,
+        },
         { id: 'recent', labelKey: 'PORTALS.SIDEBAR.RECENT', icon: 'history' },
     ];
 
-export function toM3uFullscreenChannelView(
+function toM3uFullscreenChannelView(
     view: string | null | undefined
 ): M3uFullscreenChannelView {
     return view === 'groups' || view === 'favorites' || view === 'recent'

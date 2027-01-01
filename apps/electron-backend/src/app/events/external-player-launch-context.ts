@@ -5,11 +5,16 @@ import {
     type ExternalPlayerArgumentsInput,
 } from '@iptvnator/shared/interfaces';
 import { existsSync, readdirSync } from 'fs';
+import {
+    defaultExternalPlayerPaths,
+    VLC_CASKROOM_PATH,
+} from './external-player-default-paths';
+import { externalMpvHwdecArguments } from './external-mpv-hwdec';
 
 export type PathExists = (path: string) => boolean;
-export type ReadDirectory = (path: string) => string[];
+type ReadDirectory = (path: string) => string[];
 
-export type ExternalPlayerLaunchMode = 'direct' | 'flatpak-host';
+type ExternalPlayerLaunchMode = 'direct' | 'flatpak-host';
 
 export interface PlayerPathOptions {
     platform?: NodeJS.Platform;
@@ -30,6 +35,8 @@ export interface ExternalPlayerSpawnSpec {
     playerPath: string;
     command: string;
     args: string[];
+    /** Replaces the inherited environment when set. */
+    env?: NodeJS.ProcessEnv;
 }
 
 export function isRunningInFlatpak(
@@ -178,6 +185,84 @@ export function buildExternalPlayerSpawnSpec(
 
 export { parseExternalPlayerArguments };
 
+const MPV_FORCE_WINDOW_ARGUMENT = '--force-window=yes';
+
+/**
+ * mpv only creates its window once it has video, so an audio-only radio
+ * stream plays with no window to control it unless the window is forced. A
+ * user argument decides the question itself: IPTVnator must not append its
+ * own value after one, because mpv keeps the last occurrence.
+ */
+function mpvArgumentsSetForceWindow(
+    customArguments: ExternalPlayerArgumentsInput
+): boolean {
+    return parseExternalPlayerArguments(customArguments).some(
+        (argument) =>
+            argument === '--force-window' ||
+            argument === '--no-force-window' ||
+            argument.startsWith('--force-window=')
+    );
+}
+
+/**
+ * A reused instance must stay alive between `loadfile` commands, so it idles
+ * indefinitely. Every other socket-bridged launch only needs to idle until its
+ * first `loadfile`: with `once`, mpv exits when that stream ends or fails, so
+ * no windowless player is left behind and the exit handler sees the failure.
+ */
+function mpvIdleArgument(keepAlive: boolean): string {
+    return keepAlive ? '--idle=yes' : '--idle=once';
+}
+
+export function buildFreshMpvArgs(
+    socketPath: string | null,
+    options: {
+        /** Reused instances idle forever; one-off launches exit at the end. */
+        keepAlive?: boolean;
+        /** The local proxy bridge URL, when a manual proxy is active. */
+        proxyUrl?: string;
+        userAgent?: string;
+        referer?: string;
+        headerArgument?: string;
+        title: string;
+        startTime?: number;
+        customArguments?: ExternalPlayerArgumentsInput;
+        /** Locates a Windows `portable_config` for the hwdec default. */
+        playerPath?: string;
+    }
+): string[] {
+    const {
+        keepAlive = false,
+        proxyUrl,
+        userAgent,
+        referer,
+        headerArgument,
+        title,
+        startTime,
+        customArguments,
+        playerPath,
+    } = options;
+    return [
+        ...(socketPath
+            ? [`--input-ipc-server=${socketPath}`, mpvIdleArgument(keepAlive)]
+            : []),
+        '--ytdl=no',
+        ...(proxyUrl ? [`--http-proxy=${proxyUrl}`] : []),
+        ...(mpvArgumentsSetForceWindow(customArguments)
+            ? []
+            : [MPV_FORCE_WINDOW_ARGUMENT]),
+        ...(userAgent ? [`--user-agent=${userAgent}`] : []),
+        ...(referer ? [`--referrer=${referer}`] : []),
+        ...(headerArgument ? [`--http-header-fields=${headerArgument}`] : []),
+        ...(title ? [`--force-media-title=${title}`] : []),
+        ...(startTime ? [`--start=${startTime}`] : []),
+        ...externalMpvHwdecArguments(customArguments, {
+            playerPath,
+            isFlatpak: isRunningInFlatpak(),
+        }),
+    ];
+}
+
 export function buildPlayerArgsWithCustomArguments(
     customArguments: ExternalPlayerArgumentsInput,
     playerArgs: string[]
@@ -216,47 +301,9 @@ export function getDefaultMpvPath(options: PlayerPathOptions = {}): string {
         return 'mpv';
     }
 
-    if (platform === 'win32') {
-        const windowsPaths = [
-            path.join('C:', 'Program Files', 'mpv', 'mpv.exe'),
-            path.join('C:', 'Program Files (x86)', 'mpv', 'mpv.exe'),
-        ];
-
-        for (const mpvPath of windowsPaths) {
-            if (pathExists(mpvPath)) {
-                return mpvPath;
-            }
-        }
-        return 'mpv';
-    } else if (platform === 'linux') {
-        const linuxPaths = [
-            '/usr/bin/mpv',
-            '/usr/local/bin/mpv',
-            '/snap/bin/mpv',
-        ];
-
-        for (const mpvPath of linuxPaths) {
-            if (pathExists(mpvPath)) {
-                return mpvPath;
-            }
-        }
-        return 'mpv';
-    } else if (platform === 'darwin') {
-        const macosPaths = [
-            '/Applications/mpv.app/Contents/MacOS/mpv',
-            '/opt/homebrew/bin/mpv',
-            '/usr/local/bin/mpv',
-        ];
-
-        for (const mpvPath of macosPaths) {
-            if (pathExists(mpvPath)) {
-                return mpvPath;
-            }
-        }
-        return 'mpv';
-    }
-
-    return 'mpv';
+    return (
+        defaultExternalPlayerPaths('mpv', platform).find(pathExists) ?? 'mpv'
+    );
 }
 
 export function getDefaultVlcPath(options: PlayerPathOptions = {}): string {
@@ -271,71 +318,18 @@ export function getDefaultVlcPath(options: PlayerPathOptions = {}): string {
         return 'vlc';
     }
 
-    if (platform === 'win32') {
-        const windowsPaths = [
-            path.join('C:', 'Program Files', 'VideoLAN', 'VLC', 'vlc.exe'),
-            path.join(
-                'C:',
-                'Program Files (x86)',
-                'VideoLAN',
-                'VLC',
-                'vlc.exe'
-            ),
-        ];
-
-        for (const vlcPath of windowsPaths) {
-            if (pathExists(vlcPath)) {
-                return vlcPath;
-            }
-        }
-        return 'vlc';
-    } else if (platform === 'linux') {
-        const linuxPaths = [
-            '/usr/bin/vlc',
-            '/usr/local/bin/vlc',
-            '/snap/bin/vlc',
-        ];
-
-        for (const vlcPath of linuxPaths) {
-            if (pathExists(vlcPath)) {
-                return vlcPath;
-            }
-        }
-        return 'vlc';
-    } else if (platform === 'darwin') {
-        const macosPaths = [
-            '/Applications/VLC.app/Contents/MacOS/VLC',
-            ...getHomebrewCaskVlcPaths(readDirectory),
-        ];
-
-        for (const vlcPath of macosPaths) {
-            if (pathExists(vlcPath)) {
-                return vlcPath;
-            }
-        }
-        return 'vlc';
-    }
-    return 'vlc';
+    const caskEntries =
+        platform === 'darwin' ? getHomebrewCaskVlcEntries(readDirectory) : [];
+    return (
+        defaultExternalPlayerPaths('vlc', platform, caskEntries).find(
+            pathExists
+        ) ?? 'vlc'
+    );
 }
 
-function getHomebrewCaskVlcPaths(readDirectory: ReadDirectory): string[] {
-    const caskroomPath = '/opt/homebrew/Caskroom/vlc';
-
+function getHomebrewCaskVlcEntries(readDirectory: ReadDirectory): string[] {
     try {
-        // Caskroom paths are always POSIX, even when a darwin platform is
-        // simulated on a win32 host in tests.
-        return readDirectory(caskroomPath)
-            .filter((entry) => entry.trim().length > 0)
-            .map((entry) =>
-                path.posix.join(
-                    caskroomPath,
-                    entry,
-                    'VLC.app',
-                    'Contents',
-                    'MacOS',
-                    'VLC'
-                )
-            );
+        return readDirectory(VLC_CASKROOM_PATH);
     } catch {
         return [];
     }

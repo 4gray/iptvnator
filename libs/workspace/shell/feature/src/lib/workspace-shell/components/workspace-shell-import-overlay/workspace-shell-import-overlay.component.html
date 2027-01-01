@@ -1,1 +1,5 @@
-<app-import-progress [view]="progressView()" (cancelRequested)="onCancel()" />
+<app-import-progress
+    [view]="progressView()"
+    [contained]="contained()"
+    (cancelRequested)="onCancel()"
+/>

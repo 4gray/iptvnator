@@ -1,7 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 import { workspaceRoot } from '@nx/devkit';
 import { resolve } from 'node:path';
-import { addSource, nav, start } from './helpers';
+import { fillTvField, addSource, nav, start } from './helpers';
 import { checkHorizontalRail } from './horizontal-rail';
 
 const artwork =
@@ -84,15 +84,27 @@ async function setup(page: Page) {
     );
 }
 
+async function afterFocusFrame(page: Page) {
+    await page.evaluate(
+        () =>
+            new Promise<void>((resolve) =>
+                requestAnimationFrame(() =>
+                    requestAnimationFrame(() => resolve())
+                )
+            )
+    );
+}
+
 async function enable(page: Page) {
     await nav(page, 'Settings');
     await page
         .getByRole('tab', { name: 'Metadata · TMDB', exact: false })
         .click();
     await page.getByLabel('Use TMDB metadata').check();
-    await page
-        .getByLabel('TMDB API key or read access token')
-        .fill('fixture-key');
+    await fillTvField(
+        page.getByLabel('TMDB API key or read access token'),
+        'fixture-key'
+    );
     await page.getByRole('button', { name: 'Save TMDB settings' }).click();
     await expect(page.locator('.tmdb-settings [role=status]')).toContainText(
         'saved'
@@ -224,7 +236,24 @@ for (const kind of ['movie', 'series'] as const) {
         await expect(page.locator('.person-page h1')).toHaveText(
             'Fixture Actor'
         );
+        if (kind === 'series') {
+            // Return cached credits before the provider supplies the play action.
+            await page.route('**/xtream?**', async (route) => {
+                const url = new URL(route.request().url());
+                if (url.searchParams.get('action') === 'get_series_info') {
+                    await people.nth(1).waitFor();
+                    await afterFocusFrame(page);
+                }
+                await route.fallback();
+            });
+        }
         await page.keyboard.press('Escape');
+        if (kind === 'series') {
+            await expect(
+                page.locator('[data-focus="detail-play"]')
+            ).toBeVisible();
+            await afterFocusFrame(page);
+        }
         await expect(people.nth(1)).toBeFocused();
         for (let index = 1; index < 9; index++)
             await page.keyboard.press('ArrowRight');

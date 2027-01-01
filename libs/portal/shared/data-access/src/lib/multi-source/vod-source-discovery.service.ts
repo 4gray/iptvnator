@@ -1,6 +1,9 @@
-import { inject, Injectable } from '@angular/core';
-import { ParentalLockService } from '@iptvnator/services';
+import { inject, Injectable, Injector } from '@angular/core';
+import { ParentalLockService, SettingsStore } from '@iptvnator/services';
 import {
+    normalizeTitleKeys,
+    releaseTagYear,
+    titleYearsCompatible,
     unambiguousCategoryLanguage,
     type VodSourceCandidate,
     type VodSourceCandidateRow,
@@ -10,10 +13,13 @@ import { createLogger } from '@iptvnator/portal/shared/util';
 import { parseTitleMetadata } from './vod-source-metadata.util';
 
 /**
- * Finds the same movie in the user's other playlists.
+ * Finds the same movie in the user's playlists, the current one
+ * included: a portal can list HD and 4K versions side by side.
  *
  * Electron-only, and deliberately lazy: it runs when a detail page opens, not
- * as a background index. Discovery returns rows the `content` table can prove
+ * as a background index. Xtream playlists are searched in the `content` table,
+ * Stalker portals in the finished local copies of their catalogs (a lab); a
+ * portal without one is not asked. Discovery returns rows those can prove
  * — title, ids, poster — and NOTHING about container, codec or audio, because
  * those columns do not exist. Everything a row shows at this stage is either a
  * hard id or a guess parsed off the title and marked as one.
@@ -22,14 +28,14 @@ import { parseTitleMetadata } from './vod-source-metadata.util';
 export interface VodSourceDiscoveryRequest {
     title: string;
     year?: number | null;
-    /** The playlist being viewed; never offered back as an alternative. */
-    currentPlaylistId: string;
     /**
-     * One stream id inside it to keep anyway — a pin can point at another copy
-     * of the film in the playlist the user is currently on, and excluding it
-     * would silently ignore an explicit preference.
+     * The film's name in its own catalog. Details often give another one, and
+     * the versions listed beside it are found by the catalog name only: the
+     * grouped catalog relies on every one of them being offered. Without a
+     * `playlistId` the name counts in every source: a Stalker page goes by the
+     * original title, others may carry the name the portal lists it under.
      */
-    keepContentId?: number | null;
+    catalog?: { playlistId?: string; title: string };
 }
 
 export interface VodSourceDiscoveryResult {
@@ -45,6 +51,7 @@ export interface VodSourceDiscoveryResult {
 export class VodSourceDiscoveryService {
     private readonly logger = createLogger('VodSourceDiscovery');
     private readonly parentalLock = inject(ParentalLockService);
+    private readonly injector = inject(Injector);
 
     get isAvailable(): boolean {
         return (
@@ -76,12 +83,18 @@ export class VodSourceDiscoveryService {
             const rows = await window.electron.dbFindTitleSources({
                 title: request.title,
                 year: request.year ?? null,
-                excludePlaylistId: request.currentPlaylistId,
-                keepContentId: request.keepContentId ?? null,
+                ...(this.readsStalkerCopies() ? { stalker: true } : {}),
             });
 
+            const siblings = await this.findCatalogSiblings(request);
+            const known = new Set((rows ?? []).map(rowId));
             return {
-                sources: (rows ?? []).map(toCandidate),
+                sources: [
+                    ...(rows ?? []).filter((row) => !this.isWithheld(row)),
+                    ...siblings.filter(
+                        (row) => !known.has(rowId(row)) && !this.isWithheld(row)
+                    ),
+                ].map(toCandidate),
                 matchKind: 'title-year',
             };
         } catch (error) {
@@ -89,6 +102,66 @@ export class VodSourceDiscoveryService {
             return empty;
         }
     }
+
+    /** Stalker copies exist only while the "Stalker local catalog" lab is on. */
+    private readsStalkerCopies(): boolean {
+        return (
+            this.injector.get(SettingsStore, null)?.stalkerCatalogLab?.() ===
+            true
+        );
+    }
+
+    /**
+     * The worker filters locked Xtream categories itself but does not know
+     * the Stalker ones. A copy without a category stays out while its portal
+     * has any locked: it may belong to one of them.
+     */
+    private isWithheld({ playlistId, stalker }: VodSourceCandidateRow) {
+        if (!stalker || !this.parentalLock.active()) {
+            return false;
+        }
+        return stalker.categoryId === null
+            ? this.parentalLock.lockedStalkerIds(playlistId, 'vod').length > 0
+            : this.parentalLock.isStalkerCategoryLocked(
+                  playlistId,
+                  'vod',
+                  stalker.categoryId
+              );
+    }
+
+    /** Versions the first search misses, because the details differ. */
+    private async findCatalogSiblings({
+        title,
+        year,
+        catalog,
+    }: VodSourceDiscoveryRequest): Promise<VodSourceCandidateRow[]> {
+        if (!catalog) {
+            return [];
+        }
+        const statedYear = releaseTagYear(catalog.title);
+        if (
+            normalizeTitleKeys(catalog.title).base ===
+                normalizeTitleKeys(title).base &&
+            titleYearsCompatible(statedYear, year)
+        ) {
+            return [];
+        }
+        const rows = await window.electron.dbFindTitleSources({
+            title: catalog.title,
+            year: statedYear ?? year ?? null,
+            ...(!catalog.playlistId && this.readsStalkerCopies()
+                ? { stalker: true }
+                : {}),
+        });
+        return (rows ?? []).filter(
+            (row) =>
+                !catalog.playlistId || row.playlistId === catalog.playlistId
+        );
+    }
+}
+
+function rowId(row: VodSourceCandidateRow): string {
+    return `${row.playlistId}:${row.stalker ? 'stalker' : 'xtream'}:${row.xtreamId}`;
 }
 
 function toCandidate(row: VodSourceCandidateRow): VodSourceCandidate {
@@ -97,11 +170,12 @@ function toCandidate(row: VodSourceCandidateRow): VodSourceCandidate {
     const parsed = parseTitleMetadata(row.title);
 
     return {
-        id: `${row.playlistId}:xtream:${row.xtreamId}`,
+        id: rowId(row),
         playlistId: row.playlistId,
         playlistName: row.playlistName,
-        portalType: 'xtream',
+        portalType: row.stalker ? 'stalker' : 'xtream',
         contentId: row.xtreamId,
+        ...(row.stalker ? { stalker: row.stalker } : {}),
         rawTitle: row.title,
         matchConfidence: row.matchConfidence,
         year: row.year,

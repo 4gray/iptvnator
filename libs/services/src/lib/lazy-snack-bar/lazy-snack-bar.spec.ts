@@ -35,6 +35,17 @@ describe('LazySnackBar', () => {
         });
     });
 
+    it('opens nothing when the signal aborted while the chunk loaded', async () => {
+        const service = TestBed.inject(LazySnackBar);
+        const controller = new AbortController();
+
+        const opening = service.open('Hint', undefined, {}, controller.signal);
+        controller.abort();
+
+        await expect(opening).resolves.toBeNull();
+        expect(snackBar.open).not.toHaveBeenCalled();
+    });
+
     it('retries the chunk load after a failure instead of caching it', async () => {
         const service = TestBed.inject(LazySnackBar);
         const original = service.loadSnackBarModule;
@@ -61,8 +72,9 @@ describe('LazySnackBar', () => {
         await expect(service.open('Saved')).resolves.toBeNull();
 
         expect(error).toHaveBeenCalledWith(
+            '[Notifications]',
             'Could not open the snack-bar:',
-            expect.any(Error)
+            expect.objectContaining({ message: 'chunk failed' })
         );
         expect(snackBar.open).not.toHaveBeenCalled();
     });

@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { openSourceEditor, sourceRowByTitle } from './sources-pwa.helpers';
 import { postWithRetry, setInputValue } from './e2e-helpers';
 import { expect, test } from './fixtures';
+import { openAddSourceForm } from './add-source-form';
 
 const WEB_BACKEND_PORT = process.env['WEB_BACKEND_PORT'] ?? '3333';
 const WEB_BACKEND_URL = `http://localhost:${WEB_BACKEND_PORT}`;
@@ -30,11 +31,11 @@ async function installRuntimeConfig(page: Page): Promise<void> {
 }
 
 async function addXtreamPortal(page: Page): Promise<void> {
-    await page.getByRole('button', { name: 'Add playlist' }).click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.locator('mat-dialog-container');
     await expect(dialog).toBeVisible();
     // v0.22 redesign: tabs were replaced with a flat 5-card radio picker.
-    await dialog.getByRole('radio', { name: /Xtream credentials/i }).click();
+    await openAddSourceForm(dialog, 'xtream');
 
     await dialog.locator('#title').fill('Self-hosted Xtream');
     await dialog.locator('#serverUrl').fill(XTREAM_MOCK_SERVER);
@@ -42,46 +43,47 @@ async function addXtreamPortal(page: Page): Promise<void> {
     await dialog.locator('#password').fill('pass1');
 
     await dialog
-        .getByRole('button', { name: 'Add playlist', exact: true })
+        .getByRole('button', { name: 'Add source', exact: true })
         .click();
     await expect(dialog).toBeHidden();
     await page.waitForURL(/xtreams.*vod/);
 }
 
 async function addM3uPlaylist(page: Page): Promise<void> {
-    await page.getByRole('button', { name: 'Add playlist' }).click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.locator('mat-dialog-container');
     await expect(dialog).toBeVisible();
 
+    await openAddSourceForm(dialog, 'url');
     await setInputValue(
         dialog.getByRole('textbox', { name: /Playlist URL/ }),
         `${XTREAM_MOCK_SERVER}/playlist.m3u`
     );
     await setInputValue(
-        dialog.getByRole('textbox', { name: 'Playlist title' }),
+        dialog.getByRole('textbox', { name: 'Source title' }),
         'Self-hosted M3U'
     );
 
     await dialog
-        .getByRole('button', { name: 'Add playlist', exact: true })
+        .getByRole('button', { name: 'Add source', exact: true })
         .click();
     await expect(dialog).toBeHidden();
     await page.waitForURL(/playlists.*all/);
 }
 
 async function addStalkerPortal(page: Page): Promise<void> {
-    await page.getByRole('button', { name: 'Add playlist' }).click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.locator('mat-dialog-container');
     await expect(dialog).toBeVisible();
     // v0.22 redesign: tabs were replaced with a flat 5-card radio picker.
-    await dialog.getByRole('radio', { name: /Stalker portal/i }).click();
+    await openAddSourceForm(dialog, 'stalker');
 
     await setInputValue(dialog.locator('input#title'), 'Self-hosted Stalker');
     await setInputValue(dialog.locator('input#portalUrl'), STALKER_PORTAL_URL);
     await setInputValue(dialog.locator('input#macAddress'), DEFAULT_MAC);
 
     const addButton = dialog.getByRole('button', {
-        name: 'Add playlist',
+        name: 'Add source',
         exact: true,
     });
     await expect(addButton).toBeEnabled({ timeout: 10_000 });
@@ -166,7 +168,7 @@ for (const failure of ['invalid-json', 'storage-denied']) {
         );
         await expect(recovery).toBeVisible();
         await recovery
-            .getByRole('link', { name: 'Server', exact: true })
+            .getByRole('link', { name: 'Connectivity', exact: true })
             .click();
         await expect(page).toHaveURL(/\/workspace\/settings\/server/);
         await expect(
@@ -208,7 +210,7 @@ for (const legacy of [false, true]) {
             .toBe(`pending:${WEB_BACKEND_URL}`);
         offline = false;
         await status
-            .getByRole('button', { name: 'Refresh', exact: true })
+            .getByRole('button', { name: 'Retry connection', exact: true })
             .click();
         await expect(status).toHaveCount(0);
         await page.goto('/workspace/sources');
@@ -246,6 +248,70 @@ test('@self-hosted keeps the original library with a legacy proxy lacking discov
             localStorage.getItem('iptvnator:source-server')
         )
     ).toBeNull();
+});
+
+async function mockMovieLimit(
+    page: Page,
+    json: { status: number; code: string; message: string }
+) {
+    await page.route(
+        (url) =>
+            url.origin === WEB_BACKEND_URL &&
+            url.pathname === '/xtream' &&
+            url.searchParams.get('action') === 'get_vod_streams',
+        (route) =>
+            route.fulfill({
+                status: 200,
+                headers: { 'access-control-allow-origin': '*' },
+                json,
+            })
+    );
+}
+
+test('@self-hosted Xtream identifies the Android movie list limit separately from the server limit', async ({
+    page,
+}) => {
+    await mockMovieLimit(page, {
+        status: 502,
+        code: 'ERR_RESPONSE_TOO_LARGE',
+        message: 'Bad Gateway (ERR_RESPONSE_TOO_LARGE)',
+    });
+    await addXtreamPortal(page);
+    const errorView = page.locator('app-playlist-error-view');
+    await expect(
+        errorView.getByRole('heading', {
+            name: 'Movie list too large for this device',
+        })
+    ).toBeVisible();
+    await expect(errorView).toContainText('ERR_RESPONSE_TOO_LARGE');
+    await expect(errorView).not.toContainText(
+        'IPTVNATOR_MAX_PROVIDER_RESPONSE_MB'
+    );
+});
+
+test('@self-hosted Xtream explains how to recover when the catalog exceeds the server limit', async ({
+    page,
+}) => {
+    await mockMovieLimit(page, {
+        status: 413,
+        code: 'PROVIDER_RESPONSE_TOO_LARGE',
+        message: 'Provider response exceeds the configured size limit',
+    });
+
+    await addXtreamPortal(page);
+
+    const errorView = page.locator('app-playlist-error-view');
+    await expect(
+        errorView.getByRole('heading', {
+            name: 'Xtream catalog exceeds the server limit',
+        })
+    ).toBeVisible();
+    const limitHelp = errorView.getByText(
+        /IPTVNATOR_MAX_PROVIDER_RESPONSE_MB.*restart/i
+    );
+    await expect(limitHelp).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 844 });
+    await expect(limitHelp).toBeInViewport({ ratio: 1 });
 });
 
 test('@self-hosted Xtream portal loads through web-backend proxy', async ({
@@ -323,19 +389,20 @@ test('@self-hosted @m3u @epg URL imports retain header guide links through the r
         throw new Error('Missing provider port');
     const origin = `http://127.0.0.1:${address.port}`;
     try {
-        await page.getByRole('button', { name: 'Add playlist' }).click();
+        await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.getByRole('dialog');
+        await openAddSourceForm(dialog, 'url');
         await dialog
             .getByRole('textbox', { name: /Playlist URL/ })
             .fill(`${origin}/playlist.m3u`);
         await dialog
-            .getByRole('textbox', { name: 'Playlist title' })
+            .getByRole('textbox', { name: 'Source title' })
             .fill('Synthetic guide source');
         const parsed = page.waitForResponse((response) =>
             response.url().startsWith(`${WEB_BACKEND_URL}/parse?`)
         );
         await dialog
-            .getByRole('button', { name: 'Add playlist', exact: true })
+            .getByRole('button', { name: 'Add source', exact: true })
             .click();
         await expect((await parsed).json()).resolves.toMatchObject({
             detectedEpgUrls: [`${origin}/guide.xml`],
@@ -377,7 +444,7 @@ for (const portal of ['Xtream', 'Stalker', 'M3U'] as const) {
             // Import prefetches the catalog; recover through an uncached detail.
             await page.getByRole('link', { name: 'Series', exact: true }).click();
             await expect(
-                page.getByRole('heading', { name: 'Series Categories', exact: true })
+                page.getByRole('heading', { name: 'Series categories', exact: true })
             ).toBeVisible();
             await page.locator('.category-item').first().click();
             await expect(
@@ -420,15 +487,10 @@ for (const portal of ['Xtream', 'Stalker', 'M3U'] as const) {
             await page.getByRole('link', { name: 'Series', exact: true }).click();
             await expect(page).toHaveURL(/\/series(?:\/|$)/);
             await expect(
-                page.getByRole('heading', { name: 'Series Categories', exact: true })
+                page.getByRole('heading', { name: 'Series categories', exact: true })
             ).toBeVisible();
             await expect(page.locator('.category-item').first()).toBeVisible();
             await page.locator('.category-item').first().click();
-            if (portal === 'Xtream') {
-                // Category navigation can use the fully imported catalog. Details
-                // require a fresh provider call even after initialization settles.
-                await page.locator('app-grid-list mat-card').first().click();
-            }
         }
         await expect((await recovered).json()).resolves.toHaveProperty(portal === 'M3U' ? 'playlist' : 'payload');
         expect(rejected).toBeGreaterThan(0);
@@ -448,6 +510,45 @@ test('@self-hosted Stalker portal loads through web-backend proxy', async ({
     await expect(categoryItems.first()).toBeVisible({ timeout: 15_000 });
     expectRequestsUseTargetId(stalkerRequests, '/stalker');
 });
+
+async function abortNextPlaylistWrite(page: Page, playlistId: string) {
+    await page.evaluate((id) => {
+        const transaction = IDBDatabase.prototype.transaction;
+        IDBDatabase.prototype.transaction = function (
+            ...args: Parameters<IDBDatabase['transaction']>
+        ) {
+            const write = transaction.apply(this, args);
+            if (
+                write.mode !== 'readwrite' ||
+                !write.objectStoreNames.contains('playlists')
+            )
+                return write;
+            write.addEventListener(
+                'success',
+                (event) => {
+                    if (
+                        !(event.target instanceof IDBRequest) ||
+                        event.target.result !== id
+                    )
+                        return;
+                    IDBDatabase.prototype.transaction = transaction;
+                    write.addEventListener(
+                        'abort',
+                        () => {
+                            document.documentElement.dataset[
+                                'playlistWriteAborted'
+                            ] = 'true';
+                        },
+                        { once: true }
+                    );
+                    write.abort();
+                },
+                { capture: true }
+            );
+            return write;
+        };
+    }, playlistId);
+}
 
 test('@self-hosted M3U User-Agent reaches the provider on import and refresh', async ({
     page,
@@ -476,14 +577,15 @@ test('@self-hosted M3U User-Agent reaches the provider on import and refresh', a
     const url = `http://127.0.0.1:${address.port}/protected.m3u`;
     try {
         expect((await fetch(url)).status).toBe(403);
-        await page.getByRole('button', { name: 'Add playlist' }).click();
+        await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.locator('mat-dialog-container');
+        await openAddSourceForm(dialog, 'url');
         await setInputValue(
             dialog.getByRole('textbox', { name: /Playlist URL/ }),
             url
         );
         await setInputValue(
-            dialog.getByRole('textbox', { name: 'Playlist title' }),
+            dialog.getByRole('textbox', { name: 'Source title' }),
             'Protected M3U'
         );
         await dialog
@@ -494,11 +596,15 @@ test('@self-hosted M3U User-Agent reaches the provider on import and refresh', a
             `  ${userAgent}  `
         );
         await dialog
-            .getByRole('button', { name: 'Add playlist', exact: true })
+            .getByRole('button', { name: 'Add source', exact: true })
             .click();
         await page.waitForURL(/playlists.*all/);
         await expect(page.getByText('1. Initial UA Channel')).toBeVisible();
         const catalogUrl = page.url();
+        const playlistId = new URL(catalogUrl).pathname.match(
+            /\/playlists\/([^/]+)\//
+        )?.[1];
+        if (!playlistId) throw new Error('Missing playlist route');
         await page.reload();
         await page.goto('/workspace/sources');
         const editor = await openSourceEditor(page, 'Protected M3U');
@@ -515,9 +621,26 @@ test('@self-hosted M3U User-Agent reaches the provider on import and refresh', a
         await expect(
             page.locator('.mat-mdc-snack-bar-label').last()
         ).toContainText('updated');
+        const refreshedChannel = page.getByText('1. Refreshed UA Channel');
         await page.goto(catalogUrl);
-        await expect(page.getByText('1. Refreshed UA Channel')).toBeVisible();
-        expect(received.slice(1)).toEqual([userAgent, userAgent]);
+        await expect(refreshedChannel).toBeVisible();
+
+        await page.getByRole('link', { name: 'Sources', exact: true }).click();
+        await row.hover();
+        await abortNextPlaylistWrite(page, decodeURIComponent(playlistId));
+        channel = 'Aborted UA Channel';
+        await row.locator('.source-row__refresh').click();
+        await expect(page.locator('html')).toHaveAttribute(
+            'data-playlist-write-aborted',
+            'true'
+        );
+        await expect(
+            page.locator('.mat-mdc-snack-bar-label').last()
+        ).toHaveText("Couldn't update the source.");
+        await page.goto(catalogUrl);
+        await expect(refreshedChannel).toBeVisible();
+        await expect(page.getByText('1. Aborted UA Channel')).toHaveCount(0);
+        expect(received.slice(1)).toEqual([userAgent, userAgent, userAgent]);
     } finally {
         await new Promise<void>((resolve, reject) =>
             server.close((error) => (error ? reject(error) : resolve()))

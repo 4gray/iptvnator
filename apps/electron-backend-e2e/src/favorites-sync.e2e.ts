@@ -21,8 +21,15 @@ import {
     openGlobalFavorites,
     switchUnifiedCollectionContent,
     contentCardByTitle,
+    removeCollectionCard,
     clearCurrentUnifiedCollection,
 } from './electron-test-fixtures';
+import { applyTheme } from './theme-contrast';
+import { openAddSourceForm } from './add-source-form';
+
+// Nothing saved is the standby screen ("No favorites yet"); with folders or
+// another tab holding items the live list says "No live TV favorites yet".
+const EMPTY_FAVORITES_HEADING = /^No (live TV )?favorites yet$/;
 const frontendUrl = `http://localhost:${process.env['SOURCE_SYNC_WEB_PORT'] ?? '4317'}`;
 test.skip(
     process.env['IPTVNATOR_E2E_SOURCE_SYNC'] !== '1',
@@ -57,11 +64,27 @@ async function detail(page: Page, provider: 'xtream' | 'stalker') {
     else if (provider === 'stalker') await waitForStalkerCatalog(page);
     await page.getByRole('link', { name: 'Movies', exact: true }).click();
     await page.locator('.category-item').first().click();
+    // Both modern poster cards and legacy Stalker grids expose a title.
+    // A visible activation surface can precede the title or use a hidden
+    // posters-only caption, so wait for the actual non-empty title text.
+    const titleSelector = '.card-title, .cover-title-overlay__text, .title, h3';
     const card = page
         .locator('.content-card__activation, app-grid-list mat-card')
+        .filter({
+            has: page.locator(titleSelector).filter({ hasText: /\S/ }),
+        })
         .first();
     await expect(card).toBeVisible();
-    const title = await card.getAttribute('aria-label');
+    const titleNode = card
+        .locator(titleSelector)
+        .filter({ hasText: /\S/ })
+        .first();
+    await expect(titleNode).toHaveText(/\S/);
+    const title = (await titleNode.textContent())?.trim() ?? '';
+    expect(
+        title,
+        'the selected synthetic movie must have an exact title'
+    ).not.toBe('');
     await card.click();
     await expect(
         page
@@ -72,6 +95,13 @@ async function detail(page: Page, provider: 'xtream' | 'stalker') {
     ).toBeVisible();
     return title;
 }
+async function selectSavedMovies(page: Page) {
+    await expect(page.locator('.content-toggle')).toBeVisible({
+        timeout: 30000,
+    });
+    await switchUnifiedCollectionContent(page, 'Movies');
+}
+
 async function verifyReceiverCategoryLock(page: Page, title: string) {
     await openSettings(page);
     await openSettingsSection(page, 'parental');
@@ -91,7 +121,15 @@ async function verifyReceiverCategoryLock(page: Page, title: string) {
     await expect(dialog).toBeHidden();
     await page.getByTestId('header-parental-lock').click();
     await openGlobalFavorites(page);
-    await expect(page.locator('app-empty-state')).toBeVisible();
+    await expect(
+        page.getByRole('heading', {
+            name: 'No favorites in this source',
+            exact: true,
+        })
+    ).toBeVisible();
+    await expect(
+        page.locator('.content-toggle').getByText('Movies', { exact: true })
+    ).toHaveCount(0);
     await expect(contentCardByTitle(page, title)).toHaveCount(0);
     await openSettings(page);
     await openSettingsSection(page, 'parental');
@@ -100,6 +138,7 @@ async function verifyReceiverCategoryLock(page: Page, title: string) {
     await page.getByTestId('parental-lock-pin-submit').click();
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await openGlobalFavorites(page);
+    await selectSavedMovies(page);
     await expect(contentCardByTitle(page, title)).toBeVisible();
 }
 for (const provider of ['xtream', 'stalker'] as const)
@@ -196,8 +235,7 @@ for (const provider of ['xtream', 'stalker'] as const)
             await openGlobalFavorites(desktop.mainWindow);
             await expect(
                 desktop.mainWindow.getByRole('heading', {
-                    name: 'No favorites yet',
-                    exact: true,
+                    name: EMPTY_FAVORITES_HEADING,
                 })
             ).toBeVisible();
             await page.getByTestId('favorites-import-preview').click();
@@ -212,6 +250,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                             .length
                 )
                 .toBe(1);
+            await selectSavedMovies(desktop.mainWindow);
             await expect(
                 desktop.mainWindow.getByText(title!, { exact: true }).first()
             ).toBeVisible({ timeout: 30000 });
@@ -231,6 +270,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                     await routePlayableStreams(receiver);
                     await settings(receiver, true);
                     await openGlobalFavorites(receiver);
+                    await selectSavedMovies(receiver);
                     await expect(
                         contentCardByTitle(receiver, title!)
                     ).toBeVisible();
@@ -255,6 +295,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                     await routePlayableStreams(client);
                     await detail(client, provider);
                     await openGlobalFavorites(client);
+                    await selectSavedMovies(client);
                     // Keep the original media element through a full poll,
                     // including a loop of the short deterministic fixture.
                     await startAndConfirmPlayback(
@@ -441,6 +482,94 @@ for (const provider of ['xtream', 'stalker'] as const)
                     }
                 }
                 expect(JSON.stringify(await list())).not.toContain('cmd');
+                const seriesRow = (
+                    await (
+                        await fetch(
+                            `http://localhost:${process.env['MOCK_PORT'] ?? '3417'}/portal.php?type=series&action=get_ordered_list&category=*&p=1`,
+                            { headers: { cookie: 'mac=00:1a:79:00:00:07' } }
+                        )
+                    ).json()
+                ).js.data[1];
+                expect(seriesRow.cover).toBeTruthy();
+                expect(seriesRow.description).toBeTruthy();
+                expect(
+                    (
+                        await fetch(
+                            `${server.apiUrl}/v1/favorites/operations`,
+                            {
+                                method: 'POST',
+                                headers,
+                                body: JSON.stringify({
+                                    address: {
+                                        instanceId,
+                                        scope: 'shared',
+                                        sourceId,
+                                        sourceIncarnation:
+                                            scope.sourceIncarnation,
+                                        content: {
+                                            provider: 'stalker',
+                                            kind: 'series',
+                                            id: String(seriesRow.id),
+                                            mode: 'regular',
+                                        },
+                                    },
+                                    operation: {
+                                        operationId:
+                                            'synthetic-series-metadata',
+                                        deviceId: 'fixture',
+                                        expectedRevision: 0,
+                                        member: true,
+                                        snapshot: {
+                                            title: 'Synthetic received series',
+                                        },
+                                    },
+                                }),
+                            }
+                        )
+                    ).status
+                ).toBe(200);
+                for (const client of [page, desktop.mainWindow]) {
+                    await client.route('https://picsum.photos/**', (route) =>
+                        route.fulfill({
+                            contentType: 'image/svg+xml',
+                            body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="30"><rect width="20" height="30" fill="#345"/></svg>',
+                        })
+                    );
+                    await refresh(client);
+                    await openGlobalFavorites(client);
+                    await switchUnifiedCollectionContent(client, 'Series');
+                    const card = contentCardByTitle(
+                        client,
+                        'Synthetic received series'
+                    );
+                    await expect(card.locator('img')).toHaveAttribute(
+                        'src',
+                        seriesRow.cover,
+                        { timeout: 30000 }
+                    );
+                    await card.click();
+                    await expect(
+                        client.locator('.details__description')
+                    ).toContainText(seriesRow.description, { timeout: 30000 });
+                    await client
+                        .getByRole('link', { name: 'Dashboard', exact: true })
+                        .click();
+                    const favorite = client
+                        .getByTestId('dashboard-favorite-vod-rail')
+                        .getByRole('listitem')
+                        .filter({ hasText: 'Synthetic received series' });
+                    await expect(favorite.locator('img')).toHaveAttribute(
+                        'src',
+                        seriesRow.cover,
+                        { timeout: 30000 }
+                    );
+                }
+                expect(JSON.stringify(await list())).not.toContain(
+                    seriesRow.cover
+                );
+                expect(JSON.stringify(await list())).not.toContain(
+                    seriesRow.description
+                );
                 for (const [index, mode] of [
                     'regular',
                     'embedded',
@@ -553,9 +682,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                     'Synthetic local unlinked favorite'
                 );
                 await expect(card).toBeVisible();
-                await card
-                    .getByRole('button', { name: /remove from favorites/i })
-                    .click();
+                await removeCollectionCard(card);
                 await expect(card).toHaveCount(0);
                 expect(
                     await native.evaluate(
@@ -632,17 +759,15 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
             })
         );
         await page.goto(`${frontendUrl}/workspace/sources`);
-        await page
-            .getByRole('button', { name: 'Add playlist', exact: true })
-            .click();
+        await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.locator('mat-dialog-container');
-        await dialog.getByRole('radio', { name: /file/i }).click();
+        await openAddSourceForm(dialog, 'file');
         await dialog.locator('input[type="file"]').setInputFiles({
             name: 'Synthetic favorites.m3u',
             mimeType: 'audio/x-mpegurl',
             buffer: Buffer.from(rawM3u),
         });
-        await dialog.getByRole('button', { name: /add playlist/i }).click();
+        await dialog.getByRole('button', { name: /add source/i }).click();
         await expect(dialog).toHaveCount(0);
         const { instanceId } = await (
             await fetch(`${server.apiUrl}/v1/instance`)
@@ -844,10 +969,10 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
         if (await backdrop.isVisible()) await backdrop.click();
         const surfaces: string[] = [];
         for (const dark of [false, true]) {
-            await page.evaluate(
-                (dark) => document.body.classList.toggle('dark-theme', dark),
-                dark
-            );
+            // Same boundary SettingsService applies: the preset id plus both mode
+            // classes. Toggling only `dark-theme` leaves `light-theme` on the
+            // body, and its palette wins.
+            await applyTheme(page, dark ? 'dark' : 'light');
             await page
                 .getByTestId('favorites-sync-settings')
                 .scrollIntoViewIfNeeded();

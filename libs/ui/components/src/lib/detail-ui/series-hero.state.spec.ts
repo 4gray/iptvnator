@@ -6,7 +6,7 @@ import {
     TranslateService,
 } from '@ngx-translate/core';
 import { Observable, of, Subject } from 'rxjs';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     buildSeriesMenuSections,
     createSeriesHeroState,
@@ -27,7 +27,6 @@ const BASE = {
     playbackActive: false,
     startPending: false,
     watchBatchRunning: false,
-    sourcesCount: 0,
     externalPlayerHint: 'MPV' as const,
     copyUrlEpisodeCode: null,
     downloadVisible: false,

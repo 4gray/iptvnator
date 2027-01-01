@@ -105,7 +105,7 @@ describe('HtmlVideoPlayerControlsBridge lifecycle', () => {
     it('attaches the adapter exactly once with engine accessors', () => {
         const video = createVideo({ duration: 90 });
         const adapter = new WebVideoControlsAdapter();
-        const attachSpy = jest.spyOn(adapter, 'attach');
+        const attachSpy = vi.spyOn(adapter, 'attach');
         const bridge = new HtmlVideoPlayerControlsBridge({
             video,
             adapter,
@@ -179,7 +179,7 @@ describe('HtmlVideoPlayerControlsBridge lifecycle', () => {
 
     it('detaches the adapter exactly once when destroyed twice', () => {
         const adapter = new WebVideoControlsAdapter();
-        const detachSpy = jest.spyOn(adapter, 'detach');
+        const detachSpy = vi.spyOn(adapter, 'detach');
         const bridge = new HtmlVideoPlayerControlsBridge({
             video: createVideo(),
             adapter,

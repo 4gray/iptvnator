@@ -1,6 +1,6 @@
 const EPOCH_MILLISECONDS_THRESHOLD = 10_000_000_000;
 
-export const XTREAM_RECENTLY_ADDED_FUTURE_GRACE_MS = 24 * 60 * 60 * 1000;
+const XTREAM_RECENTLY_ADDED_FUTURE_GRACE_MS = 24 * 60 * 60 * 1000;
 
 function normalizeEpochNumber(value: number): number {
     return value >= EPOCH_MILLISECONDS_THRESHOLD ? value : value * 1000;

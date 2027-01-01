@@ -24,11 +24,11 @@ test('Xtream editor validates locally and preserves normalized credentials in El
         let dialog = await openSourceEditor(page, 'Validation fixture');
         const agent = dialog.locator('[formControlName="userAgent"]');
         const resting = dialog.locator(
-            'mat-form-field:has(input[formControlName="userAgent"]) mat-label'
+            'app-field:has(input[formControlName="userAgent"]) .app-field__label'
         );
         const title = dialog.locator('[formControlName="title"]');
         const focused = dialog.locator(
-            'mat-form-field:has(input[formControlName="title"]) mat-label'
+            'app-field:has(input[formControlName="title"]) .app-field__label'
         );
         for (const theme of ['light', 'dark'] as const) {
             await applyTheme(page, theme);
@@ -44,7 +44,7 @@ test('Xtream editor validates locally and preserves normalized credentials in El
         await dialog.locator('[formControlName="username"]').fill(' ');
         await dialog.locator('[formControlName="password"]').fill(' ');
         await title.focus();
-        await expect(dialog.locator('mat-error')).toHaveCount(3);
+        await expect(dialog.locator('.app-field__error')).toHaveCount(3);
         await expect(dialog.locator('button[type="submit"]')).toBeDisabled();
         await expect(
             dialog.locator(
@@ -52,7 +52,10 @@ test('Xtream editor validates locally and preserves normalized credentials in El
             )
         ).toBeDisabled();
         await page.setViewportSize({ width: 390, height: 500 });
-        await dialog.locator('mat-error').last().scrollIntoViewIfNeeded();
+        await dialog
+            .locator('.app-field__error')
+            .last()
+            .scrollIntoViewIfNeeded();
         await page.screenshot({
             path: testInfo.outputPath('xtream-errors-phone.png'),
         });

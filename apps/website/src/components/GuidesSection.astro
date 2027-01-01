@@ -1,0 +1,45 @@
+---
+import { getCollection } from 'astro:content';
+import { channelById } from '../lib/channels';
+import { GUIDE_GROUPS } from '../lib/guides';
+
+/** Channel 6: the first guides of every task, straight from the guides registry. */
+const PER_GROUP = 3;
+const channel = channelById('guides');
+const posts = new Map((await getCollection('blog', (post) => !post.data.draft)).map((post) => [post.id, post.data.title]));
+const groups = GUIDE_GROUPS.map((group) => ({
+  ...group,
+  links: group.posts.filter((id) => posts.has(id)).slice(0, PER_GROUP).map((id) => ({ id, title: posts.get(id) })),
+}));
+---
+
+<section id="guides" class="wrap py-14 sm:py-20" style={`--ch:${channel.color}`} aria-labelledby="guides-title">
+  <p class="flex items-center gap-4">
+    <span class="channel-digit text-7xl" aria-hidden="true">{channel.number}</span>
+    <span class="text-lg font-semibold text-surface-100">{channel.name}</span>
+  </p>
+  <div class="mt-5 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+    <h2 id="guides-title" class="font-display text-4xl font-extrabold text-surface-50 sm:text-5xl lg:text-6xl">{channel.title}</h2>
+    <a href="/iptvnator/guides/" class="text-link inline-flex min-h-11 items-center">All guides by task</a>
+  </div>
+  <div class="mt-10 grid gap-x-12 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+    {
+      groups.map((group) => (
+        <div>
+          <h3 class="font-display text-2xl font-bold text-surface-50">
+            <a href={`/iptvnator/guides/#${group.id}`} class="transition-colors hover:text-accent-300">{group.title}</a>
+          </h3>
+          <ul class="mt-2">
+            {group.links.map((link) => (
+              <li>
+                <a href={`/iptvnator/blog/${link.id}/`} class="block py-2 text-base leading-snug text-surface-200 transition-colors hover:text-surface-50">
+                  {link.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))
+    }
+  </div>
+</section>

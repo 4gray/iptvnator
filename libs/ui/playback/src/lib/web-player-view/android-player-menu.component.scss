@@ -1,0 +1,37 @@
+@use '../../../../styles/app-controls' as controls;
+
+:host {
+    display: flex;
+    justify-content: flex-end;
+    width: min(100%, 360px);
+}
+
+button[mat-flat-button] {
+    @include controls.secondary-button(md);
+    max-width: 100%;
+    color: var(--app-on-surface);
+    background: var(--app-widget-bg);
+}
+
+.android-player-menu__reason {
+    display: block;
+    font-size: var(--app-text-xs);
+    white-space: normal;
+}
+
+@container (max-width: 719px) {
+    .android-player-menu__label {
+        display: none;
+    }
+
+    button[mat-flat-button] {
+        min-width: 44px;
+        width: 44px;
+        height: 44px;
+        padding: var(--app-space-2-5);
+
+        mat-icon {
+            margin: 0;
+        }
+    }
+}

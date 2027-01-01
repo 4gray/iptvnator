@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -23,12 +24,9 @@ import {
     VodMoreMenuComponent,
 } from '@iptvnator/ui/components';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
-import {
-    CrossPortalSimilarService,
-    DownloadItem,
-    DownloadsService,
-    SettingsStore,
-} from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
+import { CrossPortalSimilarService } from '@iptvnator/services/cross-portal-similar';
+import { DownloadItem, DownloadsService } from '@iptvnator/services/downloads';
 import {
     ExternalPlayerSession,
     VideoPlayer,
@@ -36,13 +34,14 @@ import {
     createStalkerVodItem,
 } from '@iptvnator/shared/interfaces';
 import type { VodDetailsComponent as VodDetailsComponentInstance } from './vod-details.component';
+import { VOD_DETAILS_MENU_ACTION } from './vod-details-presentation';
+import { DETAIL_VOD_SOURCES } from './vod-details-sources';
 
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
+vi.doMock('video.js', () => ({
+    default: vi.fn(),
 }));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 /**
  * Stand-in for the inline player. The real one imports
@@ -60,6 +59,17 @@ jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 class StubPortalInlinePlayerComponent {
     readonly playbackSessionKey = input<string>('');
     readonly playback = input<unknown>(null);
+    readonly alternativeSources = input<unknown[]>([]);
+    readonly allSources = input<unknown[]>([]);
+    readonly sourcesMatchKind = input<unknown>(null);
+    readonly sourcesAutoFailoverEnabled = input(false);
+    readonly sourcesAutoFailoverSupported = input(false);
+    readonly sourcesPlaybackLive = input(false);
+    readonly sourcesAutoFailoverToggled = output<boolean>();
+    readonly alternativeSourceRequested = output<string>();
+    readonly sourcePinRequested = output<string>();
+    readonly sourceCheckRequested = output<string>();
+    readonly playbackFailed = output<void>();
     readonly timeUpdate = output<{ currentTime: number; duration: number }>();
     readonly closed = output<void>();
     readonly backClicked = output<void>();
@@ -111,10 +121,12 @@ describe('VodDetailsComponent offline playback', () => {
     let VodDetailsComponent: typeof import('./vod-details.component').VodDetailsComponent;
     let fixture: ComponentFixture<VodDetailsComponentInstance>;
     let downloads: ReturnType<typeof signal<DownloadItem[]>>;
-    let playDownload: jest.Mock;
-    let closeSession: jest.Mock;
-    let playClicked: jest.Mock;
-    let resumeClicked: jest.Mock;
+    let playDownload: Mock;
+    let closeSession: Mock;
+    let playClicked: Mock;
+    let resumeClicked: Mock;
+    /** Null as on a page whose host knows no other copies. */
+    let sourcesHost: unknown = null;
 
     const matchingDownload = (
         xtreamId: number,
@@ -188,8 +200,8 @@ describe('VodDetailsComponent offline playback', () => {
         fixture.componentRef.setInput('externalPlayback', externalPlayback);
         fixture.componentRef.setInput('providerOnly', providerOnly);
         fixture.componentRef.setInput('isWatched', isWatched);
-        playClicked = jest.fn();
-        resumeClicked = jest.fn();
+        playClicked = vi.fn();
+        resumeClicked = vi.fn();
         fixture.componentInstance.playClicked.subscribe(playClicked);
         fixture.componentInstance.resumeClicked.subscribe(resumeClicked);
         await fixture.whenStable();
@@ -237,8 +249,8 @@ describe('VodDetailsComponent offline playback', () => {
 
     beforeEach(async () => {
         downloads = signal<DownloadItem[]>([]);
-        playDownload = jest.fn().mockResolvedValue({ success: true });
-        closeSession = jest.fn().mockResolvedValue(undefined);
+        playDownload = vi.fn().mockResolvedValue({ success: true });
+        closeSession = vi.fn().mockResolvedValue(undefined);
 
         await TestBed.configureTestingModule({
             imports: [VodDetailsComponent, TranslateModule.forRoot()],
@@ -248,7 +260,7 @@ describe('VodDetailsComponent offline playback', () => {
                     useValue: {
                         downloads,
                         isAvailable: signal(true),
-                        isDownloaded: jest.fn(
+                        isDownloaded: vi.fn(
                             (
                                 xtreamId: number,
                                 playlistId: string,
@@ -265,9 +277,9 @@ describe('VodDetailsComponent offline playback', () => {
                                     contentType
                                 )?.fileAvailability !== 'missing'
                         ),
-                        isDownloading: jest.fn(() => false),
-                        isPaused: jest.fn(() => false),
-                        getDownloadedFilePath: jest.fn(
+                        isDownloading: vi.fn(() => false),
+                        isPaused: vi.fn(() => false),
+                        getDownloadedFilePath: vi.fn(
                             (
                                 xtreamId: number,
                                 playlistId: string,
@@ -285,15 +297,14 @@ describe('VodDetailsComponent offline playback', () => {
                             }
                         ),
                         playDownload,
-                        resumeDownloadByContent: jest.fn(),
+                        resumeDownloadByContent: vi.fn(),
                     },
                 },
                 {
                     provide: CrossPortalSimilarService,
                     useValue: {
                         isAvailable: false,
-                        matchRecommendations: jest.fn().mockResolvedValue([]),
-                        buildLink: jest.fn(),
+                        matchRecommendations: vi.fn().mockResolvedValue([]),
                         visible: <T>(items: T[]) => items,
                     },
                 },
@@ -302,7 +313,7 @@ describe('VodDetailsComponent offline playback', () => {
                     useValue: {
                         activeSession: signal(null),
                         visibleSession: signal(null),
-                        dismissActiveSession: jest.fn(),
+                        dismissActiveSession: vi.fn(),
                         closeSession,
                     },
                 },
@@ -315,9 +326,13 @@ describe('VodDetailsComponent offline playback', () => {
                     },
                 },
                 {
+                    provide: DETAIL_VOD_SOURCES,
+                    useFactory: () => sourcesHost,
+                },
+                {
                     provide: Router,
                     useValue: {
-                        navigate: jest.fn(),
+                        navigate: vi.fn(),
                     },
                 },
             ],
@@ -573,6 +588,7 @@ describe('VodDetailsComponent offline playback', () => {
 
         expect(buttonText(primaryButton())).toContain('Opening in MPV…');
         expect(primaryButton().disabled).toBe(true);
+        expect(byTestId('vod-start-over')).toBeNull();
         expect(playClicked).not.toHaveBeenCalled();
         expect(resumeClicked).not.toHaveBeenCalled();
     });
@@ -625,7 +641,117 @@ describe('VodDetailsComponent offline playback', () => {
         startOver?.click();
         await fixture.whenStable();
         expect(playClicked).toHaveBeenCalledWith(STALKER_VOD);
+
+        // Only Continue carries text; the icon is named by its tooltip label.
+        const button = byTestId('vod-start-over');
+        expect(button?.getAttribute('aria-label')).toBeTruthy();
+        button?.click();
+        await fixture.whenStable();
+        expect(playClicked).toHaveBeenCalledTimes(2);
         expect(playDownload).not.toHaveBeenCalled();
+    });
+
+    it('hides the Start over button until there is a position', async () => {
+        await render();
+        expect(byTestId('vod-start-over')).toBeNull();
+    });
+
+    it('resets the progress of the page copy from the menu', async () => {
+        await render({ playbackPosition: 83 });
+        const reset = vi.fn();
+        fixture.componentInstance.resetProgressRequested.subscribe(reset);
+        fixture.componentInstance.runMenuAction(
+            VOD_DETAILS_MENU_ACTION.ResetProgress
+        );
+        expect(reset).toHaveBeenCalledWith(STALKER_VOD);
+    });
+
+    describe('with a copy pinned in another source', () => {
+        const pinned = { id: 'other:7', playlistId: 'other', contentId: 7 };
+        const host = {
+            multiSource: {
+                isAvailable: true,
+                sources: () => [],
+                alternatives: () => [],
+                matchKind: () => 'title-year',
+                autoFailoverEnabled: () => false,
+            },
+            ui: {
+                pinnedCopy: () => pinned,
+                primaryPosition: () => ({ positionSeconds: 83 }),
+                hasPlaybackPosition: () => true,
+                currentSource: () => null,
+                autoFailoverSupported: () => false,
+                playbackLive: () => false,
+                handleInlineTimeUpdate: vi.fn(),
+            },
+            startedCopy: () => null,
+            playPinned: vi.fn(),
+            resetPinned: vi.fn(),
+        };
+        const { ExternalPlayer, StartOver, ResetProgress } =
+            VOD_DETAILS_MENU_ACTION;
+
+        beforeEach(() => {
+            vi.clearAllMocks();
+            sourcesHost = host;
+        });
+
+        afterEach(() => {
+            sourcesHost = null;
+        });
+
+        it('starts and resets that copy from the button and the menu', async () => {
+            host.playPinned.mockResolvedValue(true);
+            await render({ playbackPosition: 600 });
+            const reset = vi.fn();
+            fixture.componentInstance.resetProgressRequested.subscribe(reset);
+            expect(buttonText(primaryButton())).toContain('1:23');
+
+            primaryButton().click();
+            fixture.componentInstance.runMenuAction(StartOver);
+            fixture.componentInstance.runMenuAction(ExternalPlayer);
+            fixture.componentInstance.runMenuAction(ResetProgress);
+            await fixture.whenStable();
+
+            expect(host.playPinned.mock.calls).toEqual([
+                [undefined],
+                [{ restart: true }],
+                [{ player: 'mpv' }],
+            ]);
+            expect(host.resetPinned).toHaveBeenCalledTimes(1);
+            expect(reset).not.toHaveBeenCalled();
+            expect(playClicked).not.toHaveBeenCalled();
+            expect(resumeClicked).not.toHaveBeenCalled();
+        });
+
+        it('falls back to the page copy at its own position', async () => {
+            host.playPinned.mockResolvedValue(false);
+            await render({ playbackPosition: 600 });
+            const external = vi.fn();
+            fixture.componentInstance.externalPlayRequested.subscribe(external);
+
+            primaryButton().click();
+            fixture.componentInstance.runMenuAction(ExternalPlayer);
+            await fixture.whenStable();
+
+            expect(resumeClicked).toHaveBeenCalledWith({
+                item: STALKER_VOD,
+                positionSeconds: 600,
+            });
+            expect(external).toHaveBeenCalledWith({
+                item: STALKER_VOD,
+                player: 'mpv',
+                positionSeconds: 600,
+            });
+        });
+
+        it('passes the player time on to the copies', async () => {
+            await render();
+            const time = { currentTime: 5, duration: 90 };
+            fixture.componentInstance.onInlineTimeUpdate(time);
+            expect(host.ui.handleInlineTimeUpdate).toHaveBeenCalledWith(time);
+        });
     });
 
     describe('manual watched toggle', () => {
@@ -636,7 +762,7 @@ describe('VodDetailsComponent offline playback', () => {
 
         it('offers Mark as Watched and emits the desired state', async () => {
             await render({ playbackPosition: 600 });
-            const watchedToggled = jest.fn();
+            const watchedToggled = vi.fn();
             fixture.componentInstance.watchedToggled.subscribe(watchedToggled);
 
             expect(watchedLabel()).toBe('Mark as Watched');
@@ -653,7 +779,7 @@ describe('VodDetailsComponent offline playback', () => {
 
         it('shows Play instead of Resume once the movie is watched', async () => {
             await render({ playbackPosition: 5400, isWatched: true });
-            const watchedToggled = jest.fn();
+            const watchedToggled = vi.fn();
             fixture.componentInstance.watchedToggled.subscribe(watchedToggled);
 
             expect(buttonText(primaryButton())).toContain('Play');
@@ -711,7 +837,7 @@ describe('VodDetailsComponent offline playback', () => {
             ],
         ])('disables the toggle while %s', async (_label, arrange) => {
             await render();
-            const watchedToggled = jest.fn();
+            const watchedToggled = vi.fn();
             fixture.componentInstance.watchedToggled.subscribe(watchedToggled);
             arrange();
             fixture.detectChanges();

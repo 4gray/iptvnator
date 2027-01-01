@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { Router } from '@angular/router';
 import {
@@ -6,7 +7,7 @@ import {
 } from './discover-facet-navigation';
 
 describe('createDiscoverFacetNavigation', () => {
-    let navigate: jest.Mock;
+    let navigate: Mock;
 
     function create(target: () => DiscoverFacetTarget | null) {
         const injector = Injector.create({
@@ -24,7 +25,7 @@ describe('createDiscoverFacetNavigation', () => {
     });
 
     beforeEach(() => {
-        navigate = jest.fn();
+        navigate = vi.fn();
     });
 
     it('navigates to the portal-scoped discover route for a genre', () => {

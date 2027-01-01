@@ -1,9 +1,11 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
     computed,
     effect,
     inject,
+    linkedSignal,
     signal,
     untracked,
     viewChild,
@@ -11,20 +13,23 @@ import {
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { ActivatedRoute } from '@angular/router';
+import { NotificationService } from '@iptvnator/services/notifications';
+import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
     StalkerPortalRepairService,
+    type StalkerSearchContentType,
     StalkerSessionService,
 } from '@iptvnator/portal/stalker/data-access';
 import {
     DataService,
     ParentalLockService,
     PlaylistsService,
+    SettingsStore,
 } from '@iptvnator/services';
 import {
     ALL_CATEGORIES_WITHHELD,
+    GLOBAL_SEARCH_MIN_LENGTH,
     PlaybackPositionData,
     ResolvedPortalPlayback,
     VodDetailsItem,
@@ -33,14 +38,17 @@ import type { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
 import { ContentCardComponent } from '@iptvnator/portal/shared/ui';
 import { SearchLayoutComponent } from '@iptvnator/portal/shared/ui';
 import { StalkerInlineDetailComponent } from '../stalker-inline-detail/stalker-inline-detail.component';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import {
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
     PORTAL_PLAYER,
+    clearNavigationStateKeys,
+    getStalkerSimilarOrigin,
     queryParamSignal,
+    STALKER_SIMILAR_ORIGIN,
     workspacePortalCommands,
 } from '@iptvnator/portal/shared/util';
 import { createLogger } from '@iptvnator/portal/shared/util';
@@ -56,6 +64,7 @@ import {
     createRefreshTrigger,
     createStalkerDetailViewState,
     isSelectedStalkerVodFavorite,
+    isStalkerInlineSeriesFlag,
     isStalkerSeriesFlag,
     normalizeStalkerEntityId,
     toggleStalkerVodFavorite,
@@ -64,7 +73,11 @@ import { StalkerVodPlaybackController } from '../stalker-vod-playback-controller
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import { createStalkerVodDetailActions } from '../stalker-vod-detail-actions';
 import { StalkerSearchPagingController } from './stalker-search-paging.controller';
-import type { StalkerSearchContentType } from './stalker-search-results.util';
+import { StalkerWorkspaceRouteSession } from '../stalker-workspace-route-session.service';
+import {
+    STALKER_VOD_SOURCES_PROVIDERS,
+    StalkerVodSources,
+} from '../stalker-vod-sources/stalker-vod-sources.service';
 
 interface StalkerFilter {
     key: StalkerSearchContentType;
@@ -85,10 +98,15 @@ interface StalkerFilter {
     ],
     templateUrl: './stalker-search.component.html',
     styleUrl: './stalker-search.component.scss',
+    providers: STALKER_VOD_SOURCES_PROVIDERS,
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StalkerSearchComponent {
     private readonly activatedRoute = inject(ActivatedRoute);
+    private readonly router = inject(Router);
+    private readonly routeSession = inject(StalkerWorkspaceRouteSession, {
+        optional: true,
+    });
     private readonly backNavigation = inject(WorkspaceBackNavigationService);
     private readonly dataService = inject(DataService);
     private readonly parentalLock = inject(ParentalLockService);
@@ -100,7 +118,7 @@ export class StalkerSearchComponent {
     private readonly stalkerStore = inject(StalkerStore);
     private readonly stalkerSession = inject(StalkerSessionService);
     private readonly portalRepair = inject(StalkerPortalRepairService);
-    private readonly snackBar = inject(MatSnackBar);
+    private readonly notifications = inject(NotificationService);
     private readonly translateService = inject(TranslateService);
     private readonly logger = createLogger('StalkerSearch');
     private readonly searchLayout = viewChild(SearchLayoutComponent);
@@ -110,12 +128,13 @@ export class StalkerSearchComponent {
      * it at zero, so closing the detail must restore the spot explicitly.
      */
     private savedResultsScrollTop = 0;
+    readonly similarSearchReturn = () => {
+        const pagingId = this.router.lastSuccessfulNavigation?.()?.id;
+        if (pagingId !== undefined) this.paging.saveForSimilarReturn(pagingId);
+        return { scrollTop: this.savedResultsScrollTop, pagingId };
+    };
     private currentPlaybackOwnerKey = '';
 
-    readonly filters = signal<Record<StalkerSearchContentType, boolean>>({
-        series: false,
-        vod: true,
-    });
     readonly filterConfig: StalkerFilter[] = [
         {
             key: 'vod',
@@ -130,6 +149,7 @@ export class StalkerSearchComponent {
     ];
 
     readonly searchTerm = signal('');
+    readonly minSearchLength = GLOBAL_SEARCH_MIN_LENGTH;
     readonly routeSearchTerm = queryParamSignal(
         this.activatedRoute,
         'q',
@@ -140,8 +160,26 @@ export class StalkerSearchComponent {
         const playlist = this.playlistContext.activePlaylist();
         return playlist?.macAddress ? playlist : null;
     });
+    private readonly currentPlaylistId = computed(
+        () => this.currentPlaylist()?._id
+    );
 
-    readonly selectedFilterType = signal<StalkerSearchContentType>('vod');
+    private readonly routeSearchKind = queryParamSignal(
+        this.activatedRoute,
+        'kind',
+        (kind) => (kind === 'vod' || kind === 'series' ? kind : null)
+    );
+    readonly selectedFilterType = linkedSignal<
+        readonly [string | undefined, StalkerSearchContentType | null],
+        StalkerSearchContentType
+    >({
+        source: () => [this.currentPlaylistId(), this.routeSearchKind()],
+        computation: ([, kind], previous) => kind ?? previous?.value ?? 'vod',
+    });
+    readonly filters = computed(() => ({
+        series: this.selectedFilterType() === 'series',
+        vod: this.selectedFilterType() === 'vod',
+    }));
     private readonly favoritesRefresh = createRefreshTrigger();
 
     readonly itemDetails = signal<StalkerSelectedVodItem | null>(null);
@@ -171,16 +209,18 @@ export class StalkerSearchComponent {
     readonly playbackStartPending = computed(() =>
         this.vodPlayback.playbackStartPending()
     );
+    private readonly vodSources = inject(StalkerVodSources);
     private readonly vodPlayback = new StalkerVodPlaybackController({
         inlinePlayback: this.inlinePlayback,
         selectedVodPosition: this.selectedVodPosition,
         playbackPositions: this.playbackPositions,
         portalPlayer: this.portalPlayer,
-        snackBar: this.snackBar,
+        notifications: this.notifications,
         translateService: this.translateService,
         logger: this.logger,
         playbackErrorLogMessage: 'Failed to start search VOD playback',
         playbackOwnerKey: () => this.playbackOwnerKey(),
+        tracksPosition: (position) => this.vodSources.track(position),
     });
 
     readonly portalFavorites = createPortalFavoritesResource(
@@ -198,6 +238,7 @@ export class StalkerSearchComponent {
         parentalLock: this.parentalLock,
         stalkerSession: this.stalkerSession,
         portalRepair: this.portalRepair,
+        localCatalog: inject(SettingsStore).stalkerCatalogLab,
         logger: this.logger,
         closeWithheldDetail: (withheldCategoryIds) =>
             this.closeWithheldDetail(withheldCategoryIds),
@@ -216,6 +257,31 @@ export class StalkerSearchComponent {
     readonly isSelectedVodFavorite = signal<boolean>(false);
 
     constructor() {
+        this.vodSources.bind({
+            item: this.vodDetailsItem,
+            playlist: () => {
+                const playlist = this.currentPlaylist();
+                return playlist && { id: playlist._id, name: playlist.title };
+            },
+            ...this.vodPlayback.sourcesHost(),
+        });
+        const switched = () => {
+            this.vodPlayback.retirePendingStart(this.currentPlaybackOwnerKey);
+            this.closeInlinePlayer();
+            this.vodPlayback.discardPendingPositionLoad();
+            this.selectedVodPosition.set(null);
+            this.isSelectedVodFavorite.set(false);
+            const item = this.vodDetailsItem();
+            if (item?.type === 'stalker')
+                void this.loadSelectedVodPosition(
+                    this.currentPlaylist()?._id ?? '',
+                    Number(item.data.id)
+                ).catch(() => undefined);
+        };
+        window.addEventListener('iptvnator-profile-switched', switched);
+        inject(DestroyRef).onDestroy(() =>
+            window.removeEventListener('iptvnator-profile-switched', switched)
+        );
         this.currentPlaybackOwnerKey = this.playbackOwnerKey();
         effect(() => {
             const ownerKey = this.playbackOwnerKey();
@@ -227,6 +293,41 @@ export class StalkerSearchComponent {
             if (routeTerm !== this.searchTerm()) {
                 this.searchTerm.set(routeTerm);
             }
+        });
+
+        effect(() => {
+            if (this.routeSession?.isReady() === false) return;
+            const playlistId = this.currentPlaylist()?._id;
+            if (
+                !playlistId ||
+                this.router.lastSuccessfulNavigation?.()?.trigger !== 'popstate'
+            )
+                return;
+            untracked(() => {
+                const origin = getStalkerSimilarOrigin(window.history.state);
+                if (!origin?.search || origin.playlistId !== playlistId) return;
+                clearNavigationStateKeys([STALKER_SIMILAR_ORIGIN]);
+                this.updateFilter(origin.catalog, true);
+                if (origin.search.pagingId !== undefined) {
+                    this.paging.restoreAfterSimilarReturn(
+                        origin.search.pagingId
+                    );
+                }
+                const item = origin.item as StalkerVodSource;
+                if (
+                    this.currentPlaylist()?.hiddenStalkerCategories?.[
+                        origin.catalog
+                    ]?.includes(String(item.category_id)) ||
+                    this.parentalLock.isStalkerCategoryLocked(
+                        playlistId,
+                        origin.catalog,
+                        item.category_id
+                    )
+                )
+                    return;
+                this.selectItem(item);
+                this.savedResultsScrollTop = origin.search.scrollTop;
+            });
         });
 
         effect(() => {
@@ -278,18 +379,7 @@ export class StalkerSearchComponent {
 
     updateFilter(key: StalkerSearchContentType, value: boolean) {
         if (value) {
-            // Single selection mode - set clicked filter, disable others
             this.selectedFilterType.set(key);
-            this.filters.update(() => {
-                const newFilters: Record<StalkerSearchContentType, boolean> = {
-                    series: false,
-                    vod: false,
-                };
-                this.filterConfig.forEach((filter) => {
-                    newFilters[filter.key] = filter.key === key;
-                });
-                return newFilters;
-            });
         }
     }
 
@@ -297,11 +387,13 @@ export class StalkerSearchComponent {
         this.savedResultsScrollTop =
             this.searchLayout()?.getResultsScrollTop() ?? 0;
         const filterType = this.selectedFilterType();
-        const hasEmbeddedSeries = (item.series?.length ?? 0) > 0;
+        const hasEmbeddedSeries =
+            Array.isArray(item.series) && item.series.length > 0;
         const needsSeriesFetch =
             filterType === 'vod' &&
             !hasEmbeddedSeries &&
-            isStalkerSeriesFlag(item.is_series);
+            (isStalkerSeriesFlag(item.is_series) ||
+                isStalkerInlineSeriesFlag(item.series));
 
         // The setSelectedItem hook gates TMDB enrichment on the CURRENT
         // content type — it must be up to date before the item is set,
@@ -525,7 +617,7 @@ export class StalkerSearchComponent {
         discardPendingPositionLoad: () =>
             this.vodPlayback.discardPendingPositionLoad(),
         beginPendingStart: () => this.vodPlayback.beginPendingStart(),
-        snackBar: this.snackBar,
+        notifications: this.notifications,
         translate: this.translateService,
         logError: () => undefined,
     });

@@ -15,9 +15,9 @@ class MockArtplayer {
     static AUTO_PLAYBACK_TIMEOUT = 0;
 
     readonly video = document.createElement('video');
-    readonly setting = { add: jest.fn() };
+    readonly setting = { add: vi.fn() };
     readonly handlers = new Map<string, Array<(...args: unknown[]) => void>>();
-    readonly on = jest.fn(
+    readonly on = vi.fn(
         (event: string, handler: (...args: unknown[]) => void) => {
             const handlers = this.handlers.get(event) ?? [];
             handlers.push(handler);
@@ -25,7 +25,7 @@ class MockArtplayer {
             return this;
         }
     );
-    readonly off = jest.fn(
+    readonly off = vi.fn(
         (event: string, handler: (...args: unknown[]) => void) => {
             const handlers = this.handlers.get(event) ?? [];
             this.handlers.set(
@@ -35,7 +35,7 @@ class MockArtplayer {
             return this;
         }
     );
-    readonly destroy = jest.fn();
+    readonly destroy = vi.fn();
     currentTime = 0;
     duration = 0;
     seek = 0;
@@ -74,27 +74,28 @@ class MockHls {
         LEVELS_UPDATED: 'levelsUpdated',
         LEVEL_SWITCHED: 'levelSwitched',
     };
-    static isSupported = jest.fn(() => true);
+    static isSupported = vi.fn(() => true);
 }
 
-const actualHlsModule = jest.requireActual<typeof import('hls.js')>('hls.js');
+const actualHlsModule =
+    await vi.importActual<typeof import('hls.js')>('hls.js');
 
-jest.unstable_mockModule('artplayer', () => ({
+vi.doMock('artplayer', () => ({
     default: MockArtplayer,
 }));
 
-jest.unstable_mockModule('hls.js', () => ({
+vi.doMock('hls.js', () => ({
     ...actualHlsModule,
     default: MockHls,
     ErrorDetails: actualHlsModule.ErrorDetails,
     ErrorTypes: actualHlsModule.ErrorTypes,
 }));
 
-jest.unstable_mockModule('mpegts.js', () => ({
+vi.doMock('mpegts.js', () => ({
     default: {
         Events: { ERROR: 'error' },
-        createPlayer: jest.fn(),
-        isSupported: jest.fn(() => true),
+        createPlayer: vi.fn(),
+        isSupported: vi.fn(() => true),
     },
 }));
 
@@ -294,7 +295,7 @@ describe('ArtPlayerComponent with shared controls', () => {
             'exitFullscreen'
         );
         let fullscreenElement: Element | null = null;
-        const exitFullscreen = jest.fn().mockResolvedValue(undefined);
+        const exitFullscreen = vi.fn().mockResolvedValue(undefined);
         Object.defineProperty(document, 'fullscreenElement', {
             configurable: true,
             get: () => fullscreenElement,
@@ -336,7 +337,7 @@ describe('ArtPlayerComponent with shared controls', () => {
             'exitFullscreen'
         );
         let fullscreenElement: Element | null = null;
-        const exitFullscreen = jest.fn().mockResolvedValue(undefined);
+        const exitFullscreen = vi.fn().mockResolvedValue(undefined);
         Object.defineProperty(document, 'fullscreenElement', {
             configurable: true,
             get: () => fullscreenElement,

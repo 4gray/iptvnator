@@ -1,5 +1,3 @@
-@use '@angular/material' as mat;
-@use '../../../../../../ui/styles/app-controls' as controls;
 @use '../../../../../../ui/styles/focus-ring';
 
 :host {
@@ -32,34 +30,10 @@
 
     h2 {
         margin: 0;
-        font-size: 0.94rem;
+        font-size: var(--app-text-lg);
         font-weight: 600;
         letter-spacing: -0.01em;
         color: var(--mat-sys-on-surface);
-    }
-}
-
-.context-header__actions {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    flex-shrink: 0;
-}
-
-// The kit's panel-header action: a square ghost icon button, kept at the
-// header's 28px so the list below does not move. A switched-on action
-// (search open, a custom category order) takes the selected-row tint.
-.context-header__action {
-    flex-shrink: 0;
-    @include controls.ghost-icon-button(28px, 18px);
-
-    &--active {
-        background: var(--app-list-selected-bg);
-        @include mat.icon-button-overrides(
-            (
-                icon-color: var(--app-list-selected-fg),
-            )
-        );
     }
 }
 
@@ -72,7 +46,7 @@
     border-radius: 999px;
     background: var(--mat-sys-surface-container);
     color: var(--mat-sys-on-surface-variant);
-    font-size: 0.72rem;
+    font-size: var(--app-text-xs);
     font-weight: 500;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -80,76 +54,8 @@
 
 .context-header p {
     margin: 4px 0 0;
-    font-size: 0.78rem;
+    font-size: var(--app-text-xs);
     color: var(--mat-sys-on-surface-variant);
-}
-
-// ─── Search Bar ──────────────────────────────────────────────────────────────
-.context-search {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0 6px 6px;
-    padding: 0 10px;
-    min-height: 36px;
-    border-radius: 10px;
-    border: 1px solid var(--app-search-border, var(--mat-sys-outline-variant));
-    background: var(--app-search-bg, var(--mat-sys-surface-container));
-    flex-shrink: 0;
-    cursor: text;
-    transition:
-        border-color 0.15s ease,
-        box-shadow 0.15s ease;
-
-    &:focus-within {
-        border-color: var(--app-focus-ring);
-        box-shadow: 0 0 0 3px
-            color-mix(in srgb, var(--app-focus-ring) 12%, transparent);
-    }
-}
-
-.context-search__icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-    color: var(--mat-sys-on-surface-variant);
-    flex-shrink: 0;
-}
-
-.context-search input {
-    flex: 1;
-    border: none;
-    outline: none;
-    background: transparent;
-    color: var(--mat-sys-on-surface);
-    font: inherit;
-    font-size: 0.84rem;
-    width: 100%;
-    min-width: 0;
-
-    &::placeholder {
-        color: var(--mat-sys-on-surface-variant);
-        opacity: 0.6;
-    }
-
-    &::-webkit-search-cancel-button {
-        display: none;
-    }
-}
-
-.context-search__clear {
-    width: 24px;
-    height: 24px;
-    min-width: 24px;
-    line-height: 24px;
-    flex-shrink: 0;
-    padding: 0;
-
-    mat-icon {
-        font-size: 16px;
-        width: 16px;
-        height: 16px;
-    }
 }
 
 // ─── Divider ──────────────────────────────────────────────────────────────────
@@ -169,7 +75,8 @@ app-workspace-context-category-view {
     flex: 1;
     overflow-y: auto;
     overflow-x: hidden;
-    overscroll-behavior: contain;
+    overscroll-behavior-x: contain;
+    overscroll-behavior-y: var(--app-overscroll-y, contain);
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--app-muted-color) 55%, transparent)
         transparent;
@@ -270,7 +177,7 @@ app-workspace-context-category-view {
     background: transparent;
     color: var(--app-body-color);
     font: inherit;
-    font-size: 0.8125rem;
+    font-size: var(--app-text-sm);
     text-align: left;
     cursor: pointer;
 
@@ -302,7 +209,7 @@ app-workspace-context-category-view {
     }
 
     &__hint {
-        font-size: 0.6875rem;
+        font-size: var(--app-text-2xs);
         opacity: 0.8;
         white-space: nowrap;
     }

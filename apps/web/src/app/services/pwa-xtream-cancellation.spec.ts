@@ -10,10 +10,10 @@ import { TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 import {
     PwaXtreamDataSource,
-    withContent,
     XTREAM_DATA_SOURCE,
     XtreamApiService,
 } from '@iptvnator/portal/xtream/data-access';
+import { withContent } from '@iptvnator/portal/xtream/data-access/store';
 import {
     DataService,
     DatabaseService,
@@ -236,6 +236,28 @@ describe('PWA Xtream request cancellation', () => {
             expect(snackBar.open).not.toHaveBeenCalled();
         }
     );
+
+    it('retains the server size-limit code in the Xtream error envelope', async () => {
+        const result = TestBed.inject(PwaService).forwardXtreamRequest({
+            url: credentials.serverUrl,
+            params: { action: 'get_vod_streams' },
+        });
+        await settle();
+        http.expectOne((request) =>
+            request.url.endsWith('/provider-targets')
+        ).flush({ targetId: 'synthetic' });
+        await settle();
+        const error = {
+            code: 'PROVIDER_RESPONSE_TOO_LARGE',
+            status: 413,
+            message: 'Provider response exceeds the configured size limit',
+        };
+        http.expectOne((request) => request.url.endsWith('/xtream')).flush(
+            error
+        );
+
+        await expect(result).resolves.toEqual({ type: ERROR, ...error });
+    });
 
     it.each([
         [{ status: 502 }, 'PORTALS.REQUEST_ERRORS.XTREAM_CONNECTION'],

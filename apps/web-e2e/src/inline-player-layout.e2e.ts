@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { applyUiTheme } from './ui-consistency.fixture';
 import {
     interceptXtreamRequests,
     MOCK_SERVER,
@@ -22,7 +23,9 @@ for (const language of ['en', 'ru']) {
             browserName !== 'chromium',
             'Clipboard permission targets Chromium'
         );
-        await request.post(`${MOCK_SERVER}/reset?username=user1&password=pass1`);
+        await request.post(
+            `${MOCK_SERVER}/reset?username=user1&password=pass1`
+        );
         await page.goto('/');
         await interceptXtreamRequests(page);
         await routeEpisodeClip(page);
@@ -70,7 +73,7 @@ for (const language of ['en', 'ru']) {
             name:
                 language === 'ru'
                     ? 'Копировать URL-адрес потока'
-                    : 'Copy Stream URL',
+                    : 'Copy stream URL',
             exact: true,
         });
         const close = shell.getByRole('button', {
@@ -78,11 +81,21 @@ for (const language of ['en', 'ru']) {
             exact: true,
         });
 
+        // Stream info keeps its slot between the header's own buttons and
+        // must stay clickable under the header that lies on the picture.
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await video.hover();
+        const streamInfo = page.locator(
+            '[data-test-id="player-controls-stream-info-button"]'
+        );
+        await streamInfo.click();
+        await expect(
+            page.locator('[data-test-id="player-controls-stream-info-panel"]')
+        ).toBeVisible();
+        await streamInfo.click();
+
         for (const dark of [false, true]) {
-            await page.evaluate(
-                (value) => document.body.classList.toggle('dark-theme', value),
-                dark
-            );
+            await applyUiTheme(page, dark);
             for (const width of [1440, 980, 390]) {
                 await page.setViewportSize({ width, height: 900 });
                 await expect(async () => {
@@ -93,33 +106,43 @@ for (const language of ['en', 'ru']) {
                     expect(
                         section!.y - (panel!.y + panel!.height)
                     ).toBeGreaterThanOrEqual(16);
-                    expect(Math.abs(section!.x - panel!.x)).toBeLessThanOrEqual(
-                        1
-                    );
+                    // The stage runs edge to edge of the detail pane; the
+                    // episode section keeps the page's side padding.
+                    const pane = await page
+                        .locator('app-portal-detail-shell')
+                        .boundingBox();
+                    expect(Math.abs(panel!.x - pane!.x)).toBeLessThanOrEqual(1);
+                    expect(section!.x).toBeGreaterThan(panel!.x);
                 }).toPass({ timeout: 5_000 });
                 await expect(heading).toContainText(longTitle);
                 await expect(copy).toBeVisible();
                 await expect(close).toBeVisible();
-                for (const control of [heading, copy, close]) {
-                    const box = (await control.boundingBox())!;
-                    const panel = (await shell.boundingBox())!;
-                    expect(box.x).toBeGreaterThanOrEqual(panel.x);
-                    expect(box.x + box.width).toBeLessThanOrEqual(
-                        panel.x + panel.width
+                // A resize can move the player between separate browser calls.
+                const [panel, ...controls] = await shell.evaluate((element) => {
+                    const controls = element.querySelectorAll(
+                        '.player-shell__title, .player-shell__actions > button'
                     );
+                    return [element, ...controls].map((item) => {
+                        const { left, right } = item.getBoundingClientRect();
+                        return { left, right };
+                    });
+                });
+                // Title, Start over, Copy URL, Close.
+                expect(controls).toHaveLength(4);
+                for (const box of controls) {
+                    expect(box.left).toBeGreaterThanOrEqual(panel.left);
+                    expect(box.right).toBeLessThanOrEqual(panel.right);
                 }
                 await expect(copy).toHaveCSS('width', '40px');
                 await expect(shell).toHaveCSS('background-image', 'none');
-                // Match the shared widget and heading palette in m3-theme.scss.
-                // Fixed expectations catch a panel stuck in the opposite theme.
+                // No card around the stage, and the title lies on the
+                // picture: white in both themes.
                 await expect(shell).toHaveCSS(
                     'background-color',
-                    dark ? 'rgb(30, 35, 48)' : 'rgb(255, 255, 255)'
+                    'rgba(0, 0, 0, 0)'
                 );
-                await expect(heading).toHaveCSS(
-                    'color',
-                    dark ? 'rgb(216, 220, 232)' : 'rgb(26, 29, 35)'
-                );
+                await expect(shell).toHaveCSS('border-top-width', '0px');
+                await expect(heading).toHaveCSS('color', 'rgb(255, 255, 255)');
                 await shell.screenshot({
                     path: testInfo.outputPath(
                         `player-${language}-${dark ? 'dark' : 'light'}-${width}.png`
@@ -139,3 +162,30 @@ for (const language of ['en', 'ru']) {
         await expect(episodes).toBeVisible();
     });
 }
+
+test('@xtream inline player can be closed with a mouse while its header is faded out', async ({
+    page,
+    request,
+}) => {
+    test.setTimeout(60_000);
+    await request.post(`${MOCK_SERVER}/reset?username=user1&password=pass1`);
+    await page.goto('/');
+    await interceptXtreamRequests(page);
+    await routeEpisodeClip(page);
+    const { video } = await playFirstSeriesEpisode(page, request);
+    await expect(video).toBeVisible();
+
+    // Off the stage, so the controls and the header go idle and fade.
+    await page.mouse.move(5, 5);
+    await expect(page.locator('.player-shell__header--overlay')).toHaveCSS(
+        'opacity',
+        '0',
+        { timeout: 15_000 }
+    );
+
+    // Travelling to the button brings the header back before the click.
+    await page
+        .getByRole('button', { name: 'Close player', exact: true })
+        .click({ timeout: 5_000 });
+    await expect(page.locator('app-portal-inline-player')).toHaveCount(0);
+});

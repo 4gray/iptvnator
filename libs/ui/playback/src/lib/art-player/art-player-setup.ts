@@ -2,6 +2,7 @@ import {
     PlaybackSourceKind,
     getPlaybackMediaExtensionFromUrl,
     resolvePlaybackUrlSourceKind,
+    type PlaybackUrlSourceKind,
 } from '@iptvnator/playback/util';
 
 /**
@@ -12,6 +13,31 @@ import {
  * ArtPlayer's bare `video.src` assignment for an unmatched type.
  */
 export const ART_PLAYER_NATIVE_SOURCE_TYPE = 'native';
+
+/**
+ * Set to `off` in localStorage to keep ArtPlayer's own loading spinner under
+ * the shared controls. Added in December 2026; remove it by 2027-03.
+ */
+export const ART_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY =
+    'artplayer:shared-controls-lean';
+
+/**
+ * ArtPlayer's loading icon is an SVG whose twelve `<animate>` elements repeat
+ * forever. SMIL keeps animating it while its layer is hidden, which restyles
+ * the page on every display frame (120 Hz on ProMotion), paused included. The
+ * shared controls hide that layer and show their own spinner.
+ */
+function omitsArtLoadingIcon(): boolean {
+    try {
+        return (
+            globalThis.localStorage?.getItem(
+                ART_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY
+            ) !== 'off'
+        );
+    } catch {
+        return true;
+    }
+}
 
 /**
  * ArtPlayer option overrides for the legacy and shared-control surfaces.
@@ -64,6 +90,7 @@ export function buildArtPlayerChrome(
         gesture: false,
         miniProgressBar: false,
         subtitleOffset: false,
+        ...(omitsArtLoadingIcon() ? { icons: { loading: '' } } : {}),
     };
 }
 
@@ -85,8 +112,11 @@ export function resolveArtPlayerIsLive(
  * `ArtPlayerSourceSession`, so ArtPlayer and the HTML5 player always pick the
  * same engine for a URL.
  */
-export function getArtPlayerVideoType(url: string): string {
-    switch (resolvePlaybackUrlSourceKind(url)) {
+export function getArtPlayerVideoType(
+    url: string,
+    sourceKind?: PlaybackUrlSourceKind | null
+): string {
+    switch (resolvePlaybackUrlSourceKind(url, sourceKind)) {
         case PlaybackSourceKind.Dash:
             return 'mpd';
         case PlaybackSourceKind.Hls:

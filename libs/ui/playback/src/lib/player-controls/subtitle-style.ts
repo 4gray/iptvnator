@@ -1,5 +1,6 @@
 import {
     DEFAULT_SUBTITLE_STYLE,
+    SUBTITLE_RAISE_MAX_PERCENT,
     type PlayerSubtitleStyle,
     isDefaultSubtitleStyle,
     normalizeSubtitleStyle,
@@ -22,9 +23,6 @@ import type { PlayerPreset } from './player-controls.model';
 
 export {
     DEFAULT_SUBTITLE_STYLE,
-    SUBTITLE_DELAY_LIMIT_SECONDS,
-    SUBTITLE_SIZE_MAX_PERCENT,
-    SUBTITLE_SIZE_MIN_PERCENT,
     clampSubtitleDelay,
     isDefaultSubtitleStyle,
     normalizeSubtitleStyle,
@@ -53,6 +51,23 @@ export const SUBTITLE_COLOR_PRESETS: ReadonlyArray<PlayerPreset<string | null>> 
     ];
 
 export const SUBTITLE_DELAY_STEP_SECONDS = 0.5;
+
+const SUBTITLE_RAISE_STEP_PERCENT = 5;
+
+/** The raise one step up or down from the style's, within the allowed range. */
+export function steppedSubtitleRaise(
+    style: PlayerSubtitleStyle,
+    direction: 1 | -1
+): number {
+    const next =
+        (style.raisePercent ?? 0) + direction * SUBTITLE_RAISE_STEP_PERCENT;
+    return Math.max(0, Math.min(SUBTITLE_RAISE_MAX_PERCENT, next));
+}
+
+/** "+5%" / "0%" display label for the position row. */
+export function subtitleRaiseLabel(raisePercent: number): string {
+    return `${raisePercent > 0 ? '+' : ''}${raisePercent}%`;
+}
 
 export function readStoredSubtitleStyle(): PlayerSubtitleStyle {
     try {

@@ -1,8 +1,18 @@
+import { tvBackCodes } from '@iptvnator/tv/util';
 import { expect, test } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { workspaceRoot } from '@nx/devkit';
-import { chooseTv, addSource, backend, nav, start } from './helpers';
+import {
+    fillTvField,
+    chooseTv,
+    addSource,
+    backend,
+    nav,
+    start,
+    xtream,
+} from './helpers';
+import { seed as seedLibrary } from './profile-picker-fixture';
 
 test('categories retain drafts and save only their own field across relaunch', async ({
     page,
@@ -15,9 +25,10 @@ test('categories retain drafts and save only their own field across relaunch', a
     await category('Appearance').click();
     await chooseTv(page, 'Home composition', 'shelf');
     await category('Metadata').click();
-    await page
-        .getByLabel('TMDB API key or read access token')
-        .fill('unsaved-fixture');
+    await fillTvField(
+        page.getByLabel('TMDB API key or read access token'),
+        'unsaved-fixture'
+    );
     await category('Programme guide').click();
     await page.getByLabel('Show provider programme guide').uncheck();
     await page
@@ -83,7 +94,7 @@ test('remote category navigation, text editing, Back and return restore focus', 
     await expect(epg).toBeFocused();
     await page.getByRole('tab', { name: 'Metadata', exact: false }).click();
     const key = page.getByLabel('TMDB API key or read access token');
-    await key.fill('editable');
+    await fillTvField(key, 'editable');
     await key.focus();
     await page.keyboard.press('ArrowLeft');
     await expect(key).toBeFocused();
@@ -146,7 +157,7 @@ test('phone setup owns remote and Tab focus, Back closes it in the selected cate
     page,
 }) => {
     await start(page);
-    await page.getByLabel('IPTVnator backend URL').fill(backend);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
     await page.getByRole('button', { name: 'Check and connect' }).click();
     await expect(page.locator('.connection-status')).toHaveText('Connected');
     await nav(page, 'Settings');
@@ -164,7 +175,10 @@ test('phone setup owns remote and Tab focus, Back closes it in the selected cate
     await expect(close).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await expect(close).toBeFocused();
-    await close.dispatchEvent('keydown', { key: 'Unidentified', keyCode: 461 });
+    await close.dispatchEvent('keydown', {
+        key: 'Unidentified',
+        keyCode: tvBackCodes.webos,
+    });
     await expect(dialog).toBeHidden();
     await expect(
         page.getByRole('tab', { name: 'Metadata', exact: false })
@@ -180,14 +194,19 @@ test('library drafts and metadata write errors survive switching categories', as
     await start(page);
     await nav(page, 'Settings');
     await page.getByRole('tab', { name: 'Library', exact: false }).click();
-    await page.getByLabel('Library server URL').fill('http://draft.invalid');
-    await page
-        .getByLabel('Library access token (if required)')
-        .fill('draft-fixture');
+    await fillTvField(
+        page.getByLabel('Library server URL'),
+        'http://draft.invalid'
+    );
+    await fillTvField(
+        page.getByLabel('Library access token (if required)'),
+        'draft-fixture'
+    );
     await page.getByRole('tab', { name: 'Metadata', exact: false }).click();
-    await page
-        .getByLabel('TMDB API key or read access token')
-        .fill('metadata-fixture');
+    await fillTvField(
+        page.getByLabel('TMDB API key or read access token'),
+        'metadata-fixture'
+    );
     await page.evaluate(() => {
         const original = IDBObjectStore.prototype.put;
         let fail = true;
@@ -280,11 +299,48 @@ test('dynamic backend results keep control focus keys unique and stable across r
     await expect(probe).toBeFocused();
 });
 
+test('direct access check keeps remote focus on its button while it runs', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    await nav(page, 'Settings');
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    let catalogRequests = 0;
+    await page.route(`${xtream}/player_api.php?**`, async (route) => {
+        if (
+            new URL(route.request().url()).searchParams.get('action') ===
+            'get_live_categories'
+        ) {
+            catalogRequests++;
+            await held;
+        }
+        await route.continue();
+    });
+    const probe = page.locator('[data-focus="settings:direct-probe"]');
+    await probe.focus();
+    await page.keyboard.press('Enter');
+    await expect(probe).toHaveText('Checking…');
+    await expect(probe).toBeFocused();
+    await expect(probe).toHaveAttribute('aria-disabled', 'true');
+    await page.keyboard.press('Enter');
+    release();
+    await expect(page.locator('.probe [role=status]')).toContainText(
+        'directly readable'
+    );
+    await expect(probe).toHaveText('Test direct access');
+    await expect(probe).toBeFocused();
+    expect(catalogRequests).toBe(1);
+});
+
 test('phone modal blocks pointer and programmatic focus behind the QR', async ({
     page,
 }) => {
     await start(page);
-    await page.getByLabel('IPTVnator backend URL').fill(backend);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
     await page.getByRole('button', { name: 'Check and connect' }).click();
     await expect(page.locator('.connection-status')).toHaveText('Connected');
     await nav(page, 'Settings');
@@ -316,9 +372,10 @@ test('return falls back to the category when the remembered control is disabled'
     await nav(page, 'Settings');
     const category = page.getByRole('tab', { name: 'Metadata', exact: false });
     await category.click();
-    await page
-        .getByLabel('TMDB API key or read access token')
-        .fill('unsaved-fixture');
+    await fillTvField(
+        page.getByLabel('TMDB API key or read access token'),
+        'unsaved-fixture'
+    );
     await page
         .getByRole('button', { name: 'Check TMDB key', exact: true })
         .focus();
@@ -370,6 +427,15 @@ for (const [width, height] of [
         await chooseTv(page, 'Home composition', 'shelf');
         await expect(layout).toHaveAttribute('data-value', 'shelf');
         await expect(layout).toBeFocused();
+        // Theme and Language sit between the composition and Save.
+        await page.keyboard.press('ArrowDown');
+        await expect(
+            page.getByRole('combobox', { name: 'Theme', exact: true })
+        ).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        await expect(
+            page.getByRole('combobox', { name: 'Language', exact: true })
+        ).toBeFocused();
         await page.keyboard.press('ArrowRight');
         await expect(
             page.getByRole('button', { name: 'Save settings', exact: true })
@@ -395,7 +461,7 @@ test('panel arrows keep Metadata controls in the active category', async ({
     const key = page.getByLabel('TMDB API key or read access token');
     await expect(key).toBeFocused();
     await expect(category).toHaveAttribute('aria-selected', 'true');
-    await key.fill('navigation-fixture');
+    await fillTvField(key, 'navigation-fixture');
     await page.keyboard.press('ArrowUp');
     await expect(page.getByLabel('Use TMDB metadata')).toBeFocused();
     await page.keyboard.press('ArrowDown');
@@ -475,6 +541,35 @@ test('remote OK toggles the programme checkbox and saves only through Save', asy
     await expect(checkbox).not.toBeChecked();
 });
 
+test('remote reveals both ends of an overflowing library action row inside its own pane', async ({
+    page,
+}) => {
+    await seedLibrary(page, false);
+    await nav(page, 'Settings');
+    await page.setViewportSize({ width: 600, height: 720 });
+    const category = page.getByRole('tab', { name: /Library & sync/ });
+    await category.focus();
+    const panel = page.getByRole('tabpanel');
+    const refresh = panel.getByRole('button', { name: 'Refresh library now' });
+    const disconnect = panel.getByRole('button', {
+        name: 'Disconnect library',
+    });
+    await expect(refresh).toBeEnabled();
+    await refresh.focus();
+    await expect(refresh).toBeInViewport({ ratio: 0.99 });
+    await expect(disconnect).not.toBeInViewport({ ratio: 0.99 });
+
+    await page.keyboard.press('ArrowRight');
+    await expect(disconnect).toBeFocused();
+    await expect(disconnect).toBeInViewport({ ratio: 0.99 });
+    expect(await panel.evaluate((pane) => pane.scrollLeft)).toBeGreaterThan(0);
+    await page.keyboard.press('ArrowUp');
+    await expect(refresh).toBeFocused();
+    await expect(refresh).toBeInViewport({ ratio: 0.99 });
+    await expect(category).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('main')).toHaveJSProperty('scrollLeft', 0);
+});
+
 test('Down at the last panel control scrolls the remaining help without changing category', async ({
     page,
 }) => {
@@ -493,4 +588,46 @@ test('Down at the last panel control scrolls the remaining help without changing
     await expect(
         page.getByRole('tab', { name: 'Connection', exact: false })
     ).toHaveAttribute('aria-selected', 'true');
+});
+
+test('the header carries phone setup and a panel starts without a divider', async ({
+    page,
+}) => {
+    await start(page);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
+    await page.getByRole('button', { name: 'Check and connect' }).click();
+    await expect(page.locator('.connection-status')).toHaveText('Connected');
+    await nav(page, 'Settings');
+    const header = page.locator('main > .settings-screen > .page-header');
+    await expect(
+        header.getByRole('heading', { name: 'Settings' })
+    ).toBeVisible();
+    const phone = header.getByRole('button', {
+        name: 'Set up from phone',
+        exact: true,
+    });
+    await expect(phone).toBeVisible();
+    await expect(page.locator('main .page-header')).toHaveCount(1);
+    await expect(
+        page.getByText('Choose a category to adjust settings.')
+    ).toHaveCount(0);
+    await expect(page.locator('.side-caption')).toHaveCount(0);
+
+    await page.getByRole('tab', { name: 'Appearance', exact: false }).click();
+    const form = page.getByRole('tabpanel').locator('.source-form');
+    await expect(form).toHaveCSS('border-top-width', '0px');
+    await expect(form).toHaveCSS('padding-top', '0px');
+    await expect(page.getByRole('tabpanel')).toHaveCSS(
+        'border-top-left-radius',
+        '24px'
+    );
+    await expect(form.locator('.tv-select').first()).toContainText('Cinema');
+    await expect(form.locator('.tv-select').first()).not.toContainText('·');
+
+    const first = page.getByRole('tab', { name: 'Connection', exact: false });
+    await first.focus();
+    await page.keyboard.press('ArrowUp');
+    await expect(phone).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('.settings-screen :focus')).toHaveCount(1);
 });

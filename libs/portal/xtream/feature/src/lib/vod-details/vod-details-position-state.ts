@@ -4,7 +4,7 @@ import type {
     PlayerContentInfo,
 } from '@iptvnator/shared/interfaces';
 import { ownsContent } from './vod-details-external-session';
-import { isResumablePosition } from './vod-primary-action-position';
+import { isResumablePosition } from '@iptvnator/portal/shared/data-access';
 
 /** The copies the page's position state belongs to. */
 export interface VodDetailsPositionRoute {
@@ -81,6 +81,14 @@ export class VodDetailsPositionState {
      */
     discardPendingLoads(): void {
         this.loadGeneration++;
+    }
+
+    /** A new profile must never inherit either cached row or an outstanding read. */
+    reset(): void {
+        this.discardPendingLoads();
+        this.last.set(null);
+        this.route.set(null);
+        this.loaded.set(false);
     }
 
     /** The page is gone: no read still in flight may land. */

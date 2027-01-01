@@ -96,6 +96,7 @@ test('configures portable and flatpak passes without mixing targets', () => {
     });
     assert.deepEqual(portable.snap.plugs, [
         'default',
+        'screen-inhibit-control',
         {
             'graphics-core22': {
                 interface: 'content',
@@ -440,9 +441,10 @@ test('keeps non-Linux builds independent from the Linux runtime prerequisite', (
 
     assert.ok(crossPlatformJob);
     assert.ok(linuxJob);
-    // The nightly-version job is a cheap, platform-neutral prerequisite; the
-    // Linux runtime build must stay out of the non-Linux dependency list.
-    assert.deepEqual(crossPlatformJob.needs, 'nightly-version');
+    assert.deepEqual(crossPlatformJob.needs, [
+        'nightly-version',
+        'appstream-website',
+    ]);
     assert.deepEqual(
         crossPlatformJob.strategy.matrix.include.map(({ os, arch }) => ({
             os,
@@ -492,7 +494,14 @@ test('keeps non-Linux builds independent from the Linux runtime prerequisite', (
         'nightly-version',
         'build-cross-platform',
         'build-linux',
+        'build-tv-webos',
     ]);
+    // The LG webOS package is built by the same events as the installers
+    // and never waits for the Linux runtime.
+    const tvWebosJob = buildWorkflowConfig.jobs['build-tv-webos'];
+    assert.ok(tvWebosJob);
+    assert.deepEqual(tvWebosJob.needs, crossPlatformJob.needs);
+    assert.equal(tvWebosJob.if, crossPlatformJob.if);
     assert.match(buildWorkflow, /steps:\s+&electron-build-steps/);
     assert.match(buildWorkflow, /steps:\s+\*electron-build-steps/);
 });
@@ -551,6 +560,22 @@ test('Linux CI verifies every package family and exercises intended environments
         /HELPER_PATH=.*iptvnator_mpv_helper/
     );
     assert.doesNotMatch(buildWorkflow, /\bldd\b/);
+});
+
+test('Flatpak CI installs the runtime and SDK the package is built against', () => {
+    const { baseVersion, runtimeVersion } = electronBuilderConfig.flatpak;
+    const runtimeStep = workflowStep('Configure Flatpak build runtime');
+
+    assert.equal(baseVersion, runtimeVersion);
+    assert.deepEqual(
+        [...runtimeStep.matchAll(/org\.freedesktop\.(\w+)\/\/(\S+)/g)].map(
+            ([, name, version]) => ({ name, version })
+        ),
+        [
+            { name: 'Platform', version: runtimeVersion },
+            { name: 'Sdk', version: runtimeVersion },
+        ]
+    );
 });
 
 test('Flatpak application runtime probe runs under an isolated D-Bus session', () => {
@@ -771,6 +796,78 @@ test('system package smoke environments install every direct helper runtime depe
     }
 });
 
+test('Snap dependencies retry downloads and require assertions before local install', () => {
+    const step = buildWorkflowConfig.jobs['build-linux'].steps.find(
+        ({ name }) =>
+            name === 'Verify Snap payloads and strict-confinement runtime'
+    );
+    const setup = step.run.split('\nfound=false\n')[0];
+    const script = `
+${setup}
+downloads=0
+snap() {
+    case "$1 $2" in
+        'list mesa-core22') [[ "$installed" == 1 ]] ;;
+        'download mesa-core22')
+            printf 'download\\n'
+            [[ "$3" == --target-directory=* && "$4" == --basename=mesa-core22 ]] &&
+                (( ++downloads >= download_succeeds_on ))
+            ;;
+        *) return 1 ;;
+    esac
+}
+sudo() {
+    [[ "$#" == 3 && "$1" == snap ]] || return 1
+    printf '%s %s\\n' "$2" "$(basename "$3")"
+    case "$2" in
+        ack) [[ "$3" == /*/mesa-core22.assert && "$acknowledged" == 1 ]] ;;
+        install) [[ "$3" == /*/mesa-core22.snap ]] ;;
+        *) return 1 ;;
+    esac
+}
+sleep() { printf 'sleep %s\\n' "$1"; }
+installed="$1"
+download_succeeds_on="$2"
+acknowledged="$3"
+ensure_snap mesa-core22
+`;
+    const download = 'download\n';
+    const ack = 'ack mesa-core22.assert\n';
+    for (const [installed, succeedsOn, acknowledged, status, stdout] of [
+        ['1', '1', '1', 0, ''],
+        [
+            '0',
+            '2',
+            '1',
+            0,
+            `sleep 0\n${download}sleep 15\n${download}${ack}install mesa-core22.snap\n`,
+        ],
+        [
+            '0',
+            '1',
+            '0',
+            1,
+            `sleep 0\n${download}${ack}sleep 15\n${download}${ack}sleep 30\n${download}${ack}`,
+        ],
+        [
+            '0',
+            '4',
+            '1',
+            1,
+            `sleep 0\n${download}sleep 15\n${download}sleep 30\n${download}`,
+        ],
+    ]) {
+        const result = spawnSync(
+            'bash',
+            ['-c', script, 'snap-test', installed, succeedsOn, acknowledged],
+            { encoding: 'utf8' }
+        );
+        assert.ifError(result.error);
+        assert.equal(result.status, status, result.stderr);
+        assert.equal(result.stdout, stdout);
+    }
+});
+
 test('Snap verifier preserves fail-closed status while exposing captured diagnostics', () => {
     const snapStep = workflowStep(
         'Verify Snap payloads and strict-confinement runtime'
@@ -790,21 +887,36 @@ test('Snap verifier preserves fail-closed status while exposing captured diagnos
         snapStep.indexOf("grep -Fq 'Verified snap x64 Linux'") <
             snapStep.indexOf('sudo snap install --dangerous')
     );
-    assert.match(
-        snapStep,
-        /snap list mesa-core22 >\/dev\/null 2>&1 \|\| sudo snap install mesa-core22/
-    );
-    assert.match(
-        snapStep,
-        /snap list gnome-3-28-1804 >\/dev\/null 2>&1 \|\| sudo snap install gnome-3-28-1804/
+    for (const dependency of [
+        'snapd',
+        'core22',
+        'core18',
+        'bare',
+        'mesa-core22',
+        'gnome-3-28-1804',
+        'gtk-common-themes',
+    ]) {
+        const install = snapStep.indexOf(`ensure_snap ${dependency}`);
+        assert.ok(
+            install > snapStep.indexOf("grep -Fq 'Verified snap x64 Linux'")
+        );
+        assert.ok(install < snapStep.indexOf('sudo snap install --dangerous'));
+    }
+    assert.ok(
+        snapStep.indexOf('ensure_snap snapd') <
+            snapStep.indexOf('ensure_snap mesa-core22')
     );
     assert.ok(
-        snapStep.indexOf('sudo snap install mesa-core22') <
-            snapStep.indexOf('sudo snap install --dangerous')
+        snapStep.indexOf('ensure_snap core22') <
+            snapStep.indexOf('ensure_snap mesa-core22')
     );
     assert.ok(
-        snapStep.indexOf('sudo snap install gnome-3-28-1804') <
-            snapStep.indexOf('sudo snap install --dangerous')
+        snapStep.indexOf('ensure_snap core18') <
+            snapStep.indexOf('ensure_snap gnome-3-28-1804')
+    );
+    assert.ok(
+        snapStep.indexOf('ensure_snap bare') <
+            snapStep.indexOf('ensure_snap gtk-common-themes')
     );
     assert.ok(
         snapStep.indexOf('sudo snap install --dangerous') <
@@ -971,6 +1083,71 @@ test('dedicated packaged x64 smoke cannot silently skip', () => {
     assert.doesNotMatch(hardwareDiagnostic, /LIBGL_ALWAYS_SOFTWARE/);
 });
 
+test('macOS builds play a clip with the packaged native-view runtime', () => {
+    const smoke = workflowStep('Run packaged macOS native-view smoke');
+    assert.match(smoke, /if: matrix\.os == 'macos'\n/);
+    assert.match(
+        smoke,
+        /executables\/\$\{\{ matrix\.arch == 'x64' && 'mac' \|\| 'mac-arm64' \}\}\/IPTVnator\.app/
+    );
+    assert.match(
+        smoke,
+        /IPTVNATOR_E2E_PACKAGED_EXECUTABLE="\$\{APP_BUNDLE\}\/Contents\/MacOS\/IPTVnator"/
+    );
+    // Only PR packages are unsigned: never replace a release signature.
+    assert.match(
+        smoke,
+        /if \[ "\$\{GITHUB_EVENT_NAME\}" = pull_request \]; then\n\s+codesign --force --deep --sign - /
+    );
+    assert.match(smoke, /electron-backend-e2e:packaged-native-view-smoke/);
+    // A package whose native view cannot play must not become a nightly.
+    assert.doesNotMatch(smoke, /continue-on-error/);
+});
+
+test('only stable portable builds embed update information before packaging and generate zsync files afterwards', () => {
+    const linux = buildWorkflowConfig.jobs['build-linux'];
+    assert.equal(
+        linux.env.STABLE_APPIMAGE_UPDATES,
+        "${{ matrix.linux_profile == 'portable' && github.repository == '4gray/iptvnator' && startsWith(github.ref, 'refs/tags/v') }}"
+    );
+    const dependencies = workflowStep('Install Linux system dependencies');
+    assert.match(
+        dependencies,
+        /STABLE_APPIMAGE_UPDATES.*\n\s+extra_packages\+=\(zsync\)/
+    );
+    const prepare = workflowStep('Prepare stable AppImage updates');
+    const generate = workflowStep('Generate AppImage zsync files');
+    for (const step of [prepare, generate]) {
+        assert.ok(step.includes("if: env.STABLE_APPIMAGE_UPDATES == 'true'"));
+    }
+    const order = [
+        'Prepare stable AppImage updates',
+        'Make Electron app',
+        'Verify AppImage payloads and bundled runtime',
+        'Generate AppImage zsync files',
+        'Upload portable-runtime Linux artifacts',
+    ];
+    assert.deepEqual(
+        linux.steps
+            .map(({ name }) => name)
+            .filter((name) => order.includes(name)),
+        order
+    );
+    assert.match(
+        prepare,
+        /appimage-updates\.mjs prepare .*\n.*APPIMAGE_TOOLS_PATH=.*GITHUB_ENV/
+    );
+    // The same builder process makes core22 Snaps. Their fallback resolver
+    // would look for the legacy FUSE2 layout in the static AppImage tools.
+    assert.match(dependencies, /\bsquashfs-tools\b/);
+    assert.match(
+        prepare,
+        /MKSQUASHFS_PATH=\/usr\/bin\/mksquashfs".*GITHUB_ENV/
+    );
+    assert.match(generate, /appimage-updates\.mjs generate dist\/executables/);
+    assert.doesNotMatch(workflowStep('Publish nightly release'), /\.zsync/);
+});
+
 test('draft release consumes split Linux artifacts and source compliance', () => {
     for (const artifactName of [
         'linux-system-artifacts',
@@ -994,6 +1171,7 @@ test('draft release consumes split Linux artifacts and source compliance', () =>
     );
     for (const artifactGlob of [
         'dist/executables/*.AppImage',
+        'dist/executables/*.AppImage.zsync',
         'dist/executables/*.snap',
         'dist/executables/**/latest-linux*.yml',
         'dist/executables/**/*.blockmap',
@@ -1012,6 +1190,7 @@ test('draft release consumes split Linux artifacts and source compliance', () =>
         'artifacts/linux-system-artifacts/*.pacman',
         'artifacts/linux-system-artifacts/*.pkg.tar.*',
         'artifacts/linux-portable-artifacts/*.AppImage',
+        'artifacts/linux-portable-artifacts/*.AppImage.zsync',
         'artifacts/linux-portable-artifacts/*.snap',
         'artifacts/linux-flatpak-artifacts/*.flatpak',
         'artifacts/linux-frame-copy-runtime-sources/linux-frame-copy-runtime-sources.tar.xz',

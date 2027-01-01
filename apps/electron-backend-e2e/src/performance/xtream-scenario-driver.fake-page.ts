@@ -3,7 +3,6 @@ import type { Page } from '@playwright/test';
 export class FakeXtreamScenarioPage {
     readonly log: string[] = [];
     operationSnapshot: unknown = null;
-    readonly operationSnapshots: unknown[] = [];
     readonly asPageReference: Page;
     cancellationSnapshot: Record<string, unknown> = {
         armedEpochMs: 100,
@@ -35,10 +34,7 @@ export class FakeXtreamScenarioPage {
                 const command = recordValue(argument, 'command');
                 this.log.push(`evaluate:${String(command)}`);
                 if (command === 'snapshot-operation') {
-                    return (
-                        this.operationSnapshots.shift() ??
-                        this.operationSnapshot
-                    );
+                    return this.operationSnapshot;
                 }
                 if (command === 'snapshot-cancellation') {
                     return this.cancellationSnapshot;

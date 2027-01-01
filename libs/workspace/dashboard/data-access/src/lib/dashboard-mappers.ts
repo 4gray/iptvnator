@@ -26,7 +26,7 @@ import {
 
 // ────── Type / label helpers ──────
 
-export function normalizeActivityType(value: string): PortalActivityType {
+function normalizeActivityType(value: string): PortalActivityType {
     return value === 'live' || value === 'series' ? value : 'movie';
 }
 
@@ -40,7 +40,7 @@ export function normalizeActivityType(value: string): PortalActivityType {
  * provider fabricated all collapse to the same thing: absent fields, and a
  * caller that falls back to the display title.
  */
-function readContentTmdbIdentity(item: {
+export function readContentTmdbIdentity(item: {
     tmdb_id?: number | null;
     release_year?: number | null;
     original_title?: string | null;
@@ -111,6 +111,8 @@ export function mapDbRecentlyAddedToItem(
         category_id: item.category_id,
         xtream_id: item.xtream_id,
         poster_url: item.poster_url,
+        backdrop_url: item.backdrop_url ?? undefined,
+        ...readContentTmdbIdentity(item),
         source: 'xtream',
     };
 }

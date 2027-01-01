@@ -1,4 +1,5 @@
-import { signal } from '@angular/core';
+import { personalScopeGeneration } from '@iptvnator/services/profiles/active-scope';
+import { computed, signal } from '@angular/core';
 import {
     stampPlaybackPositionNow,
     type SeriesResumeTarget,
@@ -10,6 +11,9 @@ import type {
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('SerialDetailsPlayback');
 
 interface ResumeEpisodeRequest {
     playlistId: string;
@@ -23,6 +27,8 @@ export class SerialDetailsPlaybackPositionState {
     private loadRequestId = 0;
     private readonly loadedKey = signal<string | null>(null);
     private readonly consumedResumeKey = signal<string | null>(null);
+    /** The stored positions of the current series are in hand. */
+    readonly loaded = computed(() => this.loadedKey() !== null);
 
     reset(): void {
         this.loadRequestId++;
@@ -44,10 +50,7 @@ export class SerialDetailsPlaybackPositionState {
             positions = await loader();
         } catch (error) {
             loadSucceeded = false;
-            console.warn(
-                '[SerialDetailsPlayback] Failed to load series playback positions',
-                error
-            );
+            logger.warn('Failed to load series playback positions', error);
         }
 
         if (requestId !== this.loadRequestId) {
@@ -164,8 +167,11 @@ export class SerialDetailsPlaybackPositionState {
         /** The page still shows the series; checked again after the save. */
         stillShown: () => boolean = () => true
     ): Promise<void> {
+        const scopeGeneration = personalScopeGeneration();
+        const current = () =>
+            scopeGeneration === personalScopeGeneration() && stillShown();
         const session = await launch;
-        if (!session) {
+        if (!session || !current()) {
             return;
         }
 
@@ -188,8 +194,13 @@ export class SerialDetailsPlaybackPositionState {
             updatedAt: new Date().toISOString(),
         };
 
-        await save(contentInfo.playlistId, position);
-        if (!stillShown()) {
+        try {
+            await save(contentInfo.playlistId, position);
+        } catch (error) {
+            if (current()) throw error;
+            return;
+        }
+        if (!current()) {
             return;
         }
         this.update(position);

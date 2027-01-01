@@ -7,10 +7,8 @@ import {
     PORTAL_PLAYBACK_POSITIONS,
     PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
-import {
-    XtreamStore,
-    type XtreamPlaylistData,
-} from '@iptvnator/portal/xtream/data-access';
+import { type XtreamPlaylistData } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import type {
     ExternalPlayerSession,
@@ -52,6 +50,7 @@ const isEmbeddedPlayer = jest.fn();
 const openResolvedPlayback = jest.fn();
 const openExternalPlayback = jest.fn();
 const savePlaybackPosition = jest.fn();
+const getSeriesPlaybackPositions = jest.fn().mockResolvedValue([]);
 
 beforeEach(() => {
     jest.resetAllMocks();
@@ -60,6 +59,7 @@ beforeEach(() => {
     openResolvedPlayback.mockResolvedValue(undefined);
     openExternalPlayback.mockResolvedValue(undefined);
     savePlaybackPosition.mockResolvedValue(undefined);
+    getSeriesPlaybackPositions.mockReset().mockResolvedValue([]);
 });
 
 /** A fresh page: the component provides the service, so each visit gets its own instance. */
@@ -89,7 +89,7 @@ function createPage(
             },
             {
                 provide: PORTAL_PLAYBACK_POSITIONS,
-                useValue: { savePlaybackPosition },
+                useValue: { savePlaybackPosition, getSeriesPlaybackPositions },
             },
             {
                 provide: PORTAL_PLAYER,
@@ -334,5 +334,125 @@ describe('SerialDetailsPlaybackService launch position', () => {
         await flush();
 
         expect(page.episodePlaybackPositions().has(1002)).toBe(false);
+    });
+});
+
+describe('SerialDetailsPlaybackService inline position', () => {
+    /** One timeupdate per second, as the inline engine reports them. */
+    function playUntil(
+        service: SerialDetailsPlaybackService,
+        from: number,
+        to: number
+    ): void {
+        for (let second = from; second <= to; second++) {
+            service.handleInlineTimeUpdate({
+                currentTime: second,
+                duration: 2700,
+            });
+        }
+    }
+
+    function savedSeconds(episodeId: number): number[] {
+        return savePlaybackPosition.mock.calls
+            .filter(([, position]) => position.contentXtreamId === episodeId)
+            .map(([, position]) => position.positionSeconds);
+    }
+
+    it('saves the latest position when the inline player closes', async () => {
+        const service = createPage();
+        isEmbeddedPlayer.mockReturnValue(true);
+        await service.playEpisode(episode(1001));
+        playUntil(service, 600, 614);
+
+        service.closeInlinePlayer();
+
+        expect(savedSeconds(1001)).toEqual([600, 614]);
+        await Promise.resolve();
+        expect(service.episodePlaybackPositions().get(1001)).toEqual(
+            expect.objectContaining({ positionSeconds: 614 })
+        );
+    });
+
+    it('saves the superseded episode under its own key before the next one starts', async () => {
+        const service = createPage();
+        isEmbeddedPlayer.mockReturnValue(true);
+        await service.playEpisode(episode(1001));
+        playUntil(service, 600, 614);
+
+        service.playNextEpisode();
+        playUntil(service, 0, 3);
+
+        expect(savedSeconds(1001)).toEqual([600, 614]);
+        // The next episode writes its own first tick at once.
+        expect(savedSeconds(1002)).toEqual([0]);
+    });
+
+    it('keeps the previous series out of the next one when the page moves on', async () => {
+        const service = createPage();
+        isEmbeddedPlayer.mockReturnValue(true);
+        await service.playEpisode(episode(1001));
+        playUntil(service, 600, 614);
+
+        selectedItem.set(seriesView(104));
+        service.resetForNewSeries();
+
+        expect(savedSeconds(1001)).toEqual([600, 614]);
+        expect(service.episodePlaybackPositions().size).toBe(0);
+    });
+});
+
+describe('profile position ownership', () => {
+    it('retires inline episode checkpoints and held progress on a profile switch', () => {
+        const page = createPage();
+        page.inlinePlayback.set({
+            streamUrl: 'https://media.example.test/episode',
+            title: 'Synthetic episode',
+            contentInfo: {
+                playlistId: 'xtream-1',
+                contentXtreamId: 1001,
+                contentType: 'episode',
+                seriesXtreamId: 103,
+            },
+        });
+        page.handleInlineTimeUpdate({ currentTime: 10, duration: 100 });
+        page.handleInlineTimeUpdate({ currentTime: 11, duration: 100 });
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        const saves = savePlaybackPosition.mock.calls.length;
+        page.handleInlineTimeUpdate({
+            currentTime: 12,
+            duration: 100,
+            checkpoint: true,
+        });
+        page.closeInlinePlayer();
+        expect(page.episodePlaybackPositions().size).toBe(0);
+        expect(savePlaybackPosition).toHaveBeenCalledTimes(saves);
+        expect(page.inlinePlayback()).toBeNull();
+    });
+
+    it('clears series resume offsets immediately and rejects the previous profile read', async () => {
+        const page = createPage();
+        const row = {
+            contentXtreamId: 1001,
+            contentType: 'episode' as const,
+            seriesXtreamId: 103,
+            positionSeconds: 60,
+        };
+        getSeriesPlaybackPositions.mockResolvedValueOnce([row]);
+        await page.loadSeriesPlaybackPositions('xtream-1', 103);
+        let finish!: (rows: (typeof row)[]) => void;
+        getSeriesPlaybackPositions.mockReturnValueOnce(
+            new Promise((resolve) => {
+                finish = resolve;
+            })
+        );
+        const pending = page.loadSeriesPlaybackPositions('xtream-1', 103);
+        getSeriesPlaybackPositions.mockReturnValueOnce(
+            new Promise(() => undefined)
+        );
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(page.episodePlaybackPositions().size).toBe(0);
+        finish([row]);
+        await pending;
+        expect(page.episodePlaybackPositions().size).toBe(0);
     });
 });

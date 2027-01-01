@@ -119,14 +119,16 @@
         </nav>
     }
 
-    <main class="downloads__content" data-test-id="downloads-content">
+    <div class="downloads__content" data-test-id="downloads-content">
         @if (!isAvailable()) {
-            <div class="downloads__message">
-                <mat-icon aria-hidden="true">desktop_access_disabled</mat-icon>
-                <h2>{{ 'DOWNLOADS.NOT_AVAILABLE' | translate }}</h2>
-                <p>{{ 'DOWNLOADS.DESKTOP_ONLY' | translate }}</p>
-            </div>
-        } @else if (!playlistsLoaded()) {
+            <app-state-view
+                class="downloads__message"
+                variant="offline"
+                icon="desktop_access_disabled"
+                [heading]="'DOWNLOADS.NOT_AVAILABLE' | translate"
+                [description]="'DOWNLOADS.DESKTOP_ONLY' | translate"
+            />
+        } @else if (!playlistsLoaded() || showDownloadSkeleton()) {
             <div
                 class="downloads__skeleton"
                 aria-live="polite"
@@ -135,49 +137,15 @@
                 <span class="downloads__sr-only">{{
                     'CHANNELS.LOADING' | translate
                 }}</span>
-                @for (slot of skeletonItems; track slot) {
-                    <div class="downloads__skeleton-row" aria-hidden="true">
-                        <span class="downloads__skeleton-poster"></span>
-                        <span class="downloads__skeleton-copy"></span>
-                        <span class="downloads__skeleton-action"></span>
-                    </div>
-                }
-                <div
-                    class="downloads__skeleton-library"
-                    data-test-id="downloads-library-skeleton"
-                    aria-hidden="true"
-                >
-                    <span class="downloads__skeleton-heading"></span>
-                    <div class="downloads__skeleton-cards">
-                        @for (card of skeletonCards; track card) {
-                            <div class="downloads__skeleton-card">
-                                <span
-                                    class="downloads__skeleton-card-artwork"
-                                ></span>
-                                <span
-                                    class="downloads__skeleton-card-copy"
-                                ></span>
-                            </div>
-                        }
-                    </div>
+                <div class="downloads__skeleton-rows" aria-hidden="true">
+                    @for (slot of skeletonItems; track slot) {
+                        <div class="downloads__skeleton-row">
+                            <span class="downloads__skeleton-poster"></span>
+                            <span class="downloads__skeleton-copy"></span>
+                            <span class="downloads__skeleton-action"></span>
+                        </div>
+                    }
                 </div>
-            </div>
-        } @else if (showDownloadSkeleton()) {
-            <div
-                class="downloads__skeleton"
-                aria-live="polite"
-                aria-busy="true"
-            >
-                <span class="downloads__sr-only">{{
-                    'CHANNELS.LOADING' | translate
-                }}</span>
-                @for (slot of skeletonItems; track slot) {
-                    <div class="downloads__skeleton-row" aria-hidden="true">
-                        <span class="downloads__skeleton-poster"></span>
-                        <span class="downloads__skeleton-copy"></span>
-                        <span class="downloads__skeleton-action"></span>
-                    </div>
-                }
                 <div
                     class="downloads__skeleton-library"
                     data-test-id="downloads-library-skeleton"
@@ -199,31 +167,37 @@
                 </div>
             </div>
         } @else if (hasNoPlaylists() && !hasScopedDownloads()) {
-            <app-empty-state
-                type="no-data"
-                icon="download_for_offline"
-                titleKey="DOWNLOADS.NO_PLAYLISTS_TITLE"
-                descriptionKey="DOWNLOADS.NO_PLAYLISTS_BODY"
-                primaryActionLabelKey="HOME.PLAYLISTS.ADD_YOUR_FIRST"
-                secondaryActionLabelKey="WORKSPACE.SHELL.GO_TO_SOURCES"
-                (primaryActionClicked)="addPlaylist()"
-                (secondaryActionClicked)="goToSources()"
+            <app-standby-view
+                role="status"
+                mascot="downloads"
+                [plate]="'DOWNLOADS.TITLE' | translate"
+                [heading]="'DOWNLOADS.NO_PLAYLISTS_TITLE' | translate"
+                [description]="'DOWNLOADS.NO_PLAYLISTS_BODY' | translate"
+                [actionLabel]="'WORKSPACE.SOURCES.ADD_SOURCE' | translate"
+                actionIcon="add"
+                [secondaryLabel]="'WORKSPACE.SHELL.GO_TO_SOURCES' | translate"
+                (action)="addPlaylist()"
+                (secondaryAction)="goToSources()"
             />
         } @else if (!hasScopedDownloads()) {
-            <app-empty-state
-                type="no-data"
-                icon="download_for_offline"
-                titleKey="DOWNLOADS.EMPTY"
-                descriptionKey="DOWNLOADS.NO_ITEMS_BODY"
-                secondaryActionLabelKey="WORKSPACE.SHELL.GO_TO_DASHBOARD"
-                (secondaryActionClicked)="goToDashboard()"
+            <app-standby-view
+                role="status"
+                mascot="downloads"
+                [plate]="'DOWNLOADS.TITLE' | translate"
+                [heading]="'DOWNLOADS.EMPTY' | translate"
+                [description]="'DOWNLOADS.NO_ITEMS_BODY' | translate"
+                [actionLabel]="'WORKSPACE.SHELL.GO_TO_DASHBOARD' | translate"
+                actionIcon="space_dashboard"
+                (action)="goToDashboard()"
             />
         } @else if (!hasVisibleDownloads()) {
-            <div class="downloads__message downloads__message--compact">
-                <mat-icon aria-hidden="true">search_off</mat-icon>
-                <h2>{{ 'DOWNLOADS.NO_FILTER_MATCH' | translate }}</h2>
-                <p>{{ 'DOWNLOADS.NO_FILTER_MATCH_HINT' | translate }}</p>
-            </div>
+            <app-standby-view
+                role="status"
+                mascot="no-results"
+                [plate]="'DOWNLOADS.TITLE' | translate"
+                [heading]="'DOWNLOADS.NO_FILTER_MATCH' | translate"
+                [description]="'DOWNLOADS.NO_FILTER_MATCH_HINT' | translate"
+            />
         } @else {
             <app-recording-queue
                 [activeItems]="recordingModel().active"
@@ -253,5 +227,5 @@
                 (openRequested)="openRecordingDetail($event)"
             />
         }
-    </main>
+    </div>
 </section>

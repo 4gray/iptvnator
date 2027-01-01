@@ -9,9 +9,11 @@ import {
 import {
     FILTER_SECTION_PLACEHOLDER,
     RAIL_TOOLTIP_KEYS,
+    SEARCH_LIBRARY_PLACEHOLDER,
     SEARCH_PLAYLIST_PLACEHOLDER,
     SEARCH_SECTION_PLACEHOLDER,
     SEARCH_SOURCES_PLACEHOLDER,
+    SEARCH_SPORTS_PLACEHOLDER,
 } from './workspace-shell-constants';
 
 export type TranslateFn = (
@@ -25,13 +27,11 @@ export interface SearchScopeContext {
     section: PortalRailSection | null;
     translate: TranslateFn;
     xtreamCategory:
-        | { category_name?: string; name?: string }
-        | null
-        | undefined;
+        { category_name?: string; name?: string } | null | undefined;
     stalkerCategoryName: string;
 }
 
-export function getRailTooltipKey(
+function getRailTooltipKey(
     provider: WorkspacePortalContext['provider'],
     section?: PortalRailSection
 ): string {
@@ -45,7 +45,7 @@ export function getRailTooltipKey(
     );
 }
 
-export function translateRailSection(
+function translateRailSection(
     section: PortalRailSection,
     translate: TranslateFn
 ): string {
@@ -72,6 +72,14 @@ export function resolveSearchPlaceholderKey(
         return SEARCH_SOURCES_PLACEHOLDER;
     }
 
+    if (kind === 'sports') {
+        return SEARCH_SPORTS_PLACEHOLDER;
+    }
+
+    if (kind === 'library') {
+        return SEARCH_LIBRARY_PLACEHOLDER;
+    }
+
     if (kind === 'dashboard' || section === 'search') {
         return SEARCH_PLAYLIST_PLACEHOLDER;
     }
@@ -90,7 +98,7 @@ export function resolveSearchPlaceholderKey(
     return FILTER_SECTION_PLACEHOLDER;
 }
 
-export function resolveActiveCategoryLabel(ctx: SearchScopeContext): string {
+function resolveActiveCategoryLabel(ctx: SearchScopeContext): string {
     const { context, section, translate, xtreamCategory, stalkerCategoryName } =
         ctx;
     if (!context || !section) {
@@ -138,6 +146,14 @@ export function resolveSearchScopeLabel(ctx: SearchScopeContext): string {
         return translate('WORKSPACE.SHELL.RAIL_DOWNLOADS');
     }
 
+    if (kind === 'sports') {
+        return translate('SPORTS.TITLE');
+    }
+
+    if (kind === 'library') {
+        return translate('SETTINGS.LABS.LIBRARY');
+    }
+
     if (kind === 'dashboard' || section === 'search') {
         return translate('WORKSPACE.SHELL.RAIL_SEARCH');
     }
@@ -156,7 +172,10 @@ export function resolveSearchScopeLabel(ctx: SearchScopeContext): string {
         const categoryLabel = resolveActiveCategoryLabel(ctx);
         const sectionLabel = translateRailSection(section, translate);
 
-        return categoryLabel
+        // A category named like its section ("Radio / Radio") adds nothing.
+        return categoryLabel &&
+            categoryLabel.trim().toLowerCase() !==
+                sectionLabel.trim().toLowerCase()
             ? `${sectionLabel} / ${categoryLabel}`
             : sectionLabel;
     }

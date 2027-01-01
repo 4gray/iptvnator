@@ -1,3 +1,4 @@
+import { m3uUrlIdentity } from '@iptvnator/shared/interfaces/source-definition';
 import { localBackupPosition } from './playlist-backup-playback-position';
 import { resolvePlaylistEpgSourceState } from '@iptvnator/shared/m3u-utils';
 import {
@@ -22,6 +23,7 @@ import { XtreamPendingRestoreService } from './xtream-pending-restore.service';
 import { XtreamDeferredCatalogRestoreService } from './xtream-deferred-catalog-restore.service';
 import { ParentalLockService } from './parental-lock/parental-lock.service';
 import { removesParentalLocks } from './parental-lock/parental-lock-store.util';
+import { mergeBackupEpgUrls } from './playlist-backup-epg';
 import {
     isParentalLockPlaylistLocksEmpty,
     isM3uRecentlyViewedItem,
@@ -56,6 +58,8 @@ import {
     XtreamBackupHiddenCategory,
 } from '@iptvnator/shared/interfaces';
 
+export { epgSourceReferenceIdentity } from './playlist-backup-epg';
+
 export interface PlaylistBackupExportPayload {
     defaultFileName: string;
     json: string;
@@ -82,6 +86,11 @@ export type BackupFavoriteRestorer = (
     sourceId: string,
     entry: PlaylistBackupEntry
 ) => Promise<void>;
+
+/** Restoring onto an existing playlist replaces its channels: a refresh. */
+function replacedChannelsDate(existing: Playlist | null): Partial<Playlist> {
+    return existing ? { updateDate: Date.now() } : {};
+}
 
 @Injectable({
     providedIn: 'root',
@@ -319,6 +328,15 @@ export class PlaylistBackupService {
         playlist: Playlist,
         projectPositions?: BackupPositionProjector
     ): Promise<PlaylistBackupEntry> {
+        const entry = await this.buildPortalEntry(playlist, projectPositions);
+        const { channelVisibility } = playlist;
+        return channelVisibility ? { ...entry, channelVisibility } : entry;
+    }
+
+    private async buildPortalEntry(
+        playlist: Playlist,
+        projectPositions?: BackupPositionProjector
+    ): Promise<PlaylistBackupEntry> {
         const portalType = this.getPlaylistPortalType(playlist);
 
         switch (portalType) {
@@ -407,6 +425,11 @@ export class PlaylistBackupService {
                 serverUrl: playlist.serverUrl ?? '',
                 username: playlist.username ?? '',
                 ...(playlist.password ? { password: playlist.password } : {}),
+                ...(playlist.userAgent
+                    ? { userAgent: playlist.userAgent }
+                    : {}),
+                ...(playlist.referrer ? { referrer: playlist.referrer } : {}),
+                ...(playlist.origin ? { origin: playlist.origin } : {}),
             },
             userState: {
                 hiddenCategories: [],
@@ -630,6 +653,7 @@ export class PlaylistBackupService {
                     : {}),
             },
             userState: {
+                hiddenCategories: playlist.hiddenStalkerCategories ?? {},
                 ...this.optionalLockedStalkerCategories(playlist._id),
                 playbackPositions: this.runtime.supportsXtreamSqliteDataSource
                     ? await this.playbackPositionService.getAllPlaybackPositionsOrThrow(
@@ -917,15 +941,12 @@ export class PlaylistBackupService {
     }
 
     private buildM3uUrlFingerprint(url: string): string {
-        return ['m3u', 'url', this.normalizeUrlIdentity(url)].join('|');
+        return `m3u|url|${m3uUrlIdentity(url)}`;
     }
 
     private buildM3uRawFingerprint(rawM3u: string): string {
-        return [
-            'm3u',
-            'raw',
-            this.hashString(this.canonicalizeM3u(rawM3u)),
-        ].join('|');
+        // The text itself is the equality key. A short hash can alias another list.
+        return 'm3u|raw|' + rawM3u.replace(/\r\n?/g, '\n').trim();
     }
 
     private resolveTargetPlaylistId(
@@ -951,6 +972,23 @@ export class PlaylistBackupService {
     }
 
     private async buildImportedPlaylist(
+        entry: PlaylistBackupEntry,
+        playlistId: string,
+        existing: Playlist | null
+    ): Promise<Playlist> {
+        const playlist = await this.buildImportedPortal(
+            entry,
+            playlistId,
+            existing
+        );
+        // Absent in older archives, which keep what the source already hides.
+        const { channelVisibility } = entry;
+        return channelVisibility
+            ? { ...playlist, channelVisibility }
+            : playlist;
+    }
+
+    private async buildImportedPortal(
         entry: PlaylistBackupEntry,
         playlistId: string,
         existing: Playlist | null
@@ -1040,6 +1078,7 @@ export class PlaylistBackupService {
                 ? { origin: entry.source.origin }
                 : { origin: undefined }),
             filePath: undefined,
+            ...replacedChannelsDate(existing),
         };
     }
 
@@ -1067,6 +1106,17 @@ export class PlaylistBackupService {
                     : normalizeXtreamContentTypes(entry.xtreamContentTypes),
             username: entry.connection.username,
             password: entry.connection.password,
+            // Archives written before these were exported carry none of them:
+            // a restore over an existing source keeps its own values.
+            ...(entry.connection.userAgent !== undefined
+                ? { userAgent: entry.connection.userAgent }
+                : {}),
+            ...(entry.connection.referrer !== undefined
+                ? { referrer: entry.connection.referrer }
+                : {}),
+            ...(entry.connection.origin !== undefined
+                ? { origin: entry.connection.origin }
+                : {}),
             favorites: [],
             recentlyViewed: [],
         };
@@ -1102,6 +1152,9 @@ export class PlaylistBackupService {
             recentlyViewed: entry.userState.recentlyViewed.map((item) => ({
                 ...item,
             })),
+            ...(entry.userState.hiddenCategories !== undefined
+                ? { hiddenStalkerCategories: entry.userState.hiddenCategories }
+                : {}),
             stalkerSerialNumber: entry.connection.stalkerSerialNumber,
             stalkerDeviceId1: entry.connection.stalkerDeviceId1,
             stalkerDeviceId2: entry.connection.stalkerDeviceId2,
@@ -1120,7 +1173,7 @@ export class PlaylistBackupService {
         }
 
         const existingSettings = this.settingsStore.getSettings();
-        const mergedEpgUrls = this.mergeUrls(
+        const mergedEpgUrls = mergeBackupEpgUrls(
             settings.epgUrls,
             existingSettings.epgUrl ?? []
         );
@@ -1579,22 +1632,6 @@ export class PlaylistBackupService {
         );
     }
 
-    private mergeUrls(primary: string[], secondary: string[]): string[] {
-        const merged = new Map<string, string>();
-
-        for (const url of [...primary, ...secondary]) {
-            const normalized = this.normalizeUrlIdentity(url);
-
-            if (!normalized || merged.has(normalized)) {
-                continue;
-            }
-
-            merged.set(normalized, url.trim());
-        }
-
-        return [...merged.values()];
-    }
-
     private uniqueStrings(values: string[]): string[] {
         const seen = new Set<string>();
         const result: string[] = [];
@@ -1636,21 +1673,6 @@ export class PlaylistBackupService {
     private normalizeIdentityValue(value: string, toLowerCase = false): string {
         const trimmed = value.trim();
         return toLowerCase ? trimmed.toLowerCase() : trimmed;
-    }
-
-    private canonicalizeM3u(rawM3u: string): string {
-        return rawM3u.replace(/\r\n?/g, '\n').trim();
-    }
-
-    private hashString(value: string): string {
-        let hash = 0x811c9dc5;
-
-        for (let index = 0; index < value.length; index += 1) {
-            hash ^= value.charCodeAt(index);
-            hash = Math.imul(hash, 0x01000193);
-        }
-
-        return (hash >>> 0).toString(16);
     }
 
     private getErrorMessage(error: unknown): string {

@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.8.0",
+  "date": "2021-07-17",
+  "tag": "v0.8.0",
+  "source": {
+    "kind": "changelog",
+    "path": "CHANGELOG.md",
+    "digest": "1faf384a095450e5738b2fb7b17a33517fb9e5cb3e7fe17d5973ad579bb4f8fe"
+  },
+  "entries": [
+    {
+      "id": "changelog:6:420c9d934b9f0af1",
+      "type": "feature",
+      "area": null,
+      "body": "add info popup with epg info for active channel ([0eecfd1](https://github.com/4gray/iptvnator/commit/0eecfd1163a36019a7b600290fe5f01ee3bb9677)), closes [#51](https://github.com/4gray/iptvnator/issues/51)",
+      "issues": [
+        51
+      ],
+      "pullRequests": [],
+      "commits": [
+        "0eecfd1163a36019a7b600290fe5f01ee3bb9677"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 6,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:7:9c454bdebdc0c936",
+      "type": "feature",
+      "area": null,
+      "body": "add support of specific user-agent and referer on channel level ([a55f741](https://github.com/4gray/iptvnator/commit/a55f741a320db430987352289fd7847e050dcafd)), closes [#57](https://github.com/4gray/iptvnator/issues/57)",
+      "issues": [
+        57
+      ],
+      "pullRequests": [],
+      "commits": [
+        "a55f741a320db430987352289fd7847e050dcafd"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 7,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    }
+  ]
+}

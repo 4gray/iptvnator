@@ -8,7 +8,6 @@ import {
 } from '@angular/core';
 import {
     createParentalLockPinThrottle,
-    hashParentalLockPin,
     normalizeParentalLockRelockMinutes,
     ParentalLockPlaylistLocks,
     ParentalLockStalkerCategoryType,
@@ -17,14 +16,9 @@ import {
 import { RuntimeCapabilitiesService } from '../runtime-capabilities.service';
 import { SettingsStore } from '../settings-store.service';
 import { ParentalLockIdleTimer } from './parental-lock-idle-timer';
-import {
-    LockListEdit,
-    ParentalLockLockStore,
-} from './parental-lock-lock-store.service';
-import {
-    PARENTAL_LOCK_PROMPT,
-    ParentalLockPromptRequest,
-} from './parental-lock-prompt.token';
+import { ParentalLockLockStore } from './parental-lock-lock-store.service';
+import type { LockListEdit } from './parental-lock-store.util';
+import { PARENTAL_LOCK_PROMPT } from './parental-lock-prompt.token';
 import {
     isParentalLockWorkerFilterMissing,
     ParentalLockWorkerSync,
@@ -38,9 +32,15 @@ import {
     confirmPinRequest,
     NEW_PIN_REQUEST,
     PARENTAL_LOCK_SUBMIT_KEYS,
+    type PromptTexts,
     unlockPinRequest,
 } from './parental-lock-prompt-requests';
+import {
+    applyParentalLockPinRead,
+    storeParentalLockPin,
+} from './parental-lock-pin-read';
 import { ParentalLockStorageService } from './parental-lock-storage';
+import { parentalLockLogger as logger } from './parental-lock-logger';
 
 /**
  * Parental lock: hides locked categories everywhere until the PIN is
@@ -73,6 +73,12 @@ export class ParentalLockService {
     );
 
     private readonly unlockedState = signal(false);
+    /**
+     * A kids profile (or a start-up that cannot yet tell) holds the lock on,
+     * whatever the setting says. Memory only: never persisted, never mirrored
+     * into the settings or the main process's electron-conf.
+     */
+    private readonly forcedState = signal(false);
     /** Shared by every unlock prompt: a reopened dialog keeps the cooldown. */
     private readonly pinThrottle = createParentalLockPinThrottle();
     private readonly pinHash = signal<string | null>(null);
@@ -106,11 +112,15 @@ export class ParentalLockService {
      * toward "off" would expose every locked category precisely during a
      * storage failure.
      */
-    readonly enabled = computed(() =>
-        this.switchUnknown()
-            ? this.pinHash() !== null || this.pinUnreadable()
-            : this.settingsStore.parentalLockEnabled?.() === true
+    readonly enabled = computed(
+        () =>
+            this.forcedState() ||
+            (this.switchUnknown()
+                ? this.pinHash() !== null || this.pinUnreadable()
+                : this.settingsStore.parentalLockEnabled?.() === true)
     );
+    /** The lock is held on by a kids profile; Settings cannot turn it off meanwhile. */
+    readonly forced = this.forcedState.asReadonly();
     /** Feature on and the PIN has been entered this session. */
     readonly unlocked = computed(() => this.enabled() && this.unlockedState());
     /** Locked categories must currently be withheld. */
@@ -152,7 +162,10 @@ export class ParentalLockService {
         this.locks.setRemovalGate(() => !this.active());
         effect(() => {
             const active = this.active();
-            if (!this.settingsReady()) {
+            const forced = this.forcedState();
+            // A forced lock is told to the worker at once: it must not wait
+            // for the settings, or the first catalog read would be unfiltered.
+            if (!this.settingsReady() && !forced) {
                 return;
             }
             untracked(() => {
@@ -160,7 +173,7 @@ export class ParentalLockService {
                 // Unknown switch and no PIN to stand in for it: the main
                 // process keeps its mirrored (locked) default rather than
                 // being told "unlocked" on the strength of default settings.
-                if (!this.switchUnknown() || this.hasPin()) {
+                if (forced || !this.switchUnknown() || this.hasPin()) {
                     void this.workerSync.sync(active, () => this.active());
                 }
             });
@@ -181,6 +194,15 @@ export class ParentalLockService {
         });
     }
 
+    /**
+     * Holds the lock on (or releases it). Going on locks the session at once:
+     * a PIN entered earlier does not carry into a kids profile.
+     */
+    setForced(forced: boolean): void {
+        if (forced && !this.forcedState()) this.unlockedState.set(false);
+        this.forcedState.set(forced);
+    }
+
     /** Loads the persisted PIN hash and lock store once. */
     initialize(): Promise<void> {
         if (!this.initialization) {
@@ -190,11 +212,15 @@ export class ParentalLockService {
                     this.locks.load(),
                     this.settingsStore.loadSettings(),
                 ]);
-                this.applyPinRead(pinRead);
+                applyParentalLockPinRead(
+                    pinRead,
+                    this.pinHash,
+                    this.pinUnreadable
+                );
                 this.versionState.update((value) => value + 1);
                 this.settingsReady.set(true);
             })().catch((error) => {
-                console.error('Failed to load the parental lock state.', error);
+                logger.error('Failed to load the parental lock state.', error);
                 this.settingsReady.set(true);
             });
         }
@@ -215,46 +241,45 @@ export class ParentalLockService {
      * is unlocked afterwards (already unlocked, feature off, or the PIN was
      * accepted). Concurrent callers share one prompt.
      */
-    async requestUnlock(
-        options: Pick<
-            ParentalLockPromptRequest,
-            'titleKey' | 'descriptionKey'
-        > = {}
-    ): Promise<boolean> {
+    async requestUnlock(options: PromptTexts = {}): Promise<boolean> {
         // `enabled` is false until the settings have loaded; deciding "not
         // active" before that would open a gate during a slow startup.
         await this.initialize();
-        if (!this.active()) {
-            return true;
-        }
+        if (!this.active()) return true;
         // A store that failed to read at startup may read now; do not send
         // the user through the PIN for categories that are not locked.
         await this.locks.ensureReadable();
-        if (this.pendingUnlock) {
-            return this.pendingUnlock;
-        }
+        if (this.pendingUnlock) return this.pendingUnlock;
         this.pendingUnlock = this.promptForUnlock(options).finally(() => {
             this.pendingUnlock = null;
         });
         return this.pendingUnlock;
     }
 
-    private async promptForUnlock(
-        options: Pick<ParentalLockPromptRequest, 'titleKey' | 'descriptionKey'>
-    ): Promise<boolean> {
+    private async promptForUnlock(options: PromptTexts): Promise<boolean> {
         await this.ensurePin();
         const hash = this.pinHash();
-        if (!this.prompt || !hash) {
-            return false;
-        }
+        if (!this.prompt || !hash) return false;
         const pin = await this.prompt.requestPin(
             unlockPinRequest(hash, this.pinThrottle, options)
         );
-        if (pin === null) {
-            return false;
-        }
+        if (pin === null) return false;
         this.unlockedState.set(true);
         return true;
+    }
+
+    /**
+     * Asks for the PIN even while the app is unlocked, and leaves the lock
+     * state as it is: a parent who unlocked the library has not agreed to
+     * every protected action. True when the feature is off or the PIN was
+     * accepted.
+     */
+    async confirmPin(options: PromptTexts = {}): Promise<boolean> {
+        await this.initialize();
+        return (
+            !this.enabled() ||
+            this.verifyCurrentPin(PARENTAL_LOCK_SUBMIT_KEYS.confirm, options)
+        );
     }
 
     /** Locks immediately; the next locked surface needs the PIN again. */
@@ -269,9 +294,8 @@ export class ParentalLockService {
      */
     async setupPin(): Promise<boolean> {
         await this.initialize();
-        if (!this.prompt || !(await this.ensureSettingsReadable())) {
+        if (!this.prompt || !(await this.ensureSettingsReadable()))
             return false;
-        }
         // Decided BEFORE the PIN is stored: with the settings switch
         // unknown, `enabled` follows `hasPin`, and would read as on the
         // moment the PIN lands — skipping the persistence the next launch
@@ -279,12 +303,8 @@ export class ParentalLockService {
         const needsPersist =
             this.settingsStore.parentalLockEnabled?.() !== true;
         const pin = await this.prompt.requestPin(NEW_PIN_REQUEST);
-        if (pin === null) {
-            return false;
-        }
-        if (!(await this.storePin(pin))) {
-            return false;
-        }
+        if (pin === null) return false;
+        if (!(await this.storePin(pin))) return false;
         this.unlockedState.set(true);
         if (needsPersist && !(await this.persistEnabled(true))) {
             this.unlockedState.set(false);
@@ -301,34 +321,35 @@ export class ParentalLockService {
         return ensureParentalLockSettingsReadable(this.settingsStore);
     }
 
+    /**
+     * Whether a parental PIN exists, after retrying a read that failed: a PIN
+     * that cannot be read is not an absent one, and must not be replaced.
+     */
+    async pinState(): Promise<'set' | 'none' | 'unreadable'> {
+        await this.initialize();
+        await this.ensurePin();
+        if (this.pinUnreadable()) return 'unreadable';
+        return this.hasPin() ? 'set' : 'none';
+    }
+
     /** Verifies the current PIN, then replaces it. */
     async changePin(): Promise<boolean> {
         await this.initialize();
         await this.ensurePin();
-        if (!this.prompt || !this.hasPin()) {
+        if (!this.prompt || !this.hasPin()) return false;
+        if (!(await this.verifyCurrentPin(PARENTAL_LOCK_SUBMIT_KEYS.confirm)))
             return false;
-        }
-        if (!(await this.verifyCurrentPin(PARENTAL_LOCK_SUBMIT_KEYS.confirm))) {
-            return false;
-        }
         const pin = await this.prompt.requestPin(NEW_PIN_REQUEST);
-        if (pin === null) {
-            return false;
-        }
+        if (pin === null) return false;
         return this.storePin(pin);
     }
 
     /** Turns the feature off after the PIN was entered; locks are kept. */
     async disable(): Promise<boolean> {
-        if (!this.enabled()) {
-            return true;
-        }
-        if (!(await this.verifyCurrentPin(PARENTAL_LOCK_SUBMIT_KEYS.turnOff))) {
+        if (!this.enabled()) return true;
+        if (!(await this.verifyCurrentPin(PARENTAL_LOCK_SUBMIT_KEYS.turnOff)))
             return false;
-        }
-        if (!(await this.persistEnabled(false))) {
-            return false;
-        }
+        if (!(await this.persistEnabled(false))) return false;
         this.unlockedState.set(false);
         return true;
     }
@@ -339,15 +360,16 @@ export class ParentalLockService {
      * left the app unlocked. Unlike `requestUnlock()` this never short-cuts
      * on `active`. `submitKey` names the step the PIN confirms.
      */
-    private async verifyCurrentPin(submitKey: string): Promise<boolean> {
+    private async verifyCurrentPin(
+        submitKey: string,
+        labels: PromptTexts = {}
+    ): Promise<boolean> {
         await this.initialize();
         await this.ensurePin();
         const hash = this.pinHash();
-        if (!this.prompt || !hash) {
-            return false;
-        }
+        if (!this.prompt || !hash) return false;
         const pin = await this.prompt.requestPin(
-            confirmPinRequest(hash, this.pinThrottle, submitKey)
+            confirmPinRequest(hash, this.pinThrottle, submitKey, labels)
         );
         return pin !== null;
     }
@@ -360,9 +382,7 @@ export class ParentalLockService {
     async setRelockMinutes(minutes: number): Promise<boolean> {
         // A locked session must not lengthen or switch off its own relock
         // timer (Settings disables the selector until the PIN is entered).
-        if (this.active()) {
-            return false;
-        }
+        if (this.active()) return false;
         return persistParentalLockRelockMinutes(
             this.settingsStore,
             minutes,
@@ -414,17 +434,11 @@ export class ParentalLockService {
         categoryType: ParentalLockStalkerCategoryType,
         categoryId: string | number | null | undefined
     ): boolean {
-        if (!this.active()) {
-            return false;
-        }
+        if (!this.active()) return false;
         // Fail-closed mode withholds rows without a genre too: "unknown
         // genre" is not "no locked genre" while the locks are unknown.
-        if (this.withholdsEverything()) {
-            return true;
-        }
-        if (categoryId === null || categoryId === undefined) {
-            return false;
-        }
+        if (this.withholdsEverything()) return true;
+        if (categoryId === null || categoryId === undefined) return false;
         return this.lockedStalkerIds(playlistId, categoryType).includes(
             String(categoryId)
         );
@@ -506,16 +520,6 @@ export class ParentalLockService {
         return this.locks.stampXtreamLocks(playlistId, categoryTypes);
     }
 
-    private applyPinRead(read: { hash: string | null } | null): void {
-        if (read === null) {
-            console.error('The parental lock PIN could not be read.');
-            this.pinUnreadable.set(true);
-            return;
-        }
-        this.pinHash.set(read.hash);
-        this.pinUnreadable.set(false);
-    }
-
     /**
      * Retries a PIN read that failed at startup. A failed read is not an
      * absent PIN: the session stays locked (`enabled` treats it as set),
@@ -526,21 +530,19 @@ export class ParentalLockService {
         if (!this.pinUnreadable()) {
             return;
         }
-        this.applyPinRead(await this.storage.readPinHash());
+        applyParentalLockPinRead(
+            await this.storage.readPinHash(),
+            this.pinHash,
+            this.pinUnreadable
+        );
     }
 
-    private async storePin(pin: string): Promise<boolean> {
-        try {
-            const hash = await hashParentalLockPin(pin);
-            if (!(await this.storage.writePinHash(hash))) {
-                return false;
-            }
-            this.pinHash.set(hash);
-            this.pinUnreadable.set(false);
-            return true;
-        } catch (error) {
-            console.error('Failed to store the parental lock PIN.', error);
-            return false;
-        }
+    private storePin(pin: string): Promise<boolean> {
+        return storeParentalLockPin(
+            this.storage,
+            pin,
+            this.pinHash,
+            this.pinUnreadable
+        );
     }
 }

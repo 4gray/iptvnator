@@ -6,6 +6,7 @@ type Subscriber = (error?: unknown, value?: Bulk) => void;
 interface Flight {
     controller: AbortController;
     subscribers: Set<Subscriber>;
+    late?: boolean;
 }
 
 const abortError = () => new DOMException('Aborted', 'AbortError');
@@ -16,8 +17,6 @@ function settledWithin<T>(
     promise: Promise<T>,
     ms: number
 ): Promise<T | undefined> {
-    // It may still reject after we stop waiting; that must not go unhandled.
-    promise.catch(() => undefined);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<undefined>((resolve) => {
         timer = setTimeout(() => resolve(undefined), ms);
@@ -30,24 +29,21 @@ export class StalkerEpgBulk {
     private cached?: { value: Bulk; expires: number };
     private pending?: Flight;
     private disposed = false;
-    /** A download that outlasted one caller's wait. */
-    private late?: Flight;
 
     constructor(private readonly session: StalkerSession) {}
 
-    /**
-     * Like get(), but resolves undefined after `waitMs`. The shared download
-     * keeps running for the caller's subscription, and later callers skip the
-     * wait while that same download runs, so a slow portal costs one wait,
-     * not one per row.
-     */
+    /** Keep one subscription when the wait expires so the row can still
+     * use a guide that arrives while its short request is running. */
     async getWithin(signal: AbortSignal, waitMs: number) {
-        const late = !!this.pending && this.pending === this.late;
-        const pending = this.get(signal);
+        const pending = this.get(signal).catch<Bulk>((error) => {
+            if (signal.aborted || error?.name === 'AbortError')
+                throw abortError();
+            return {};
+        });
         const flight = this.pending;
-        const value = await settledWithin(pending, late ? 0 : waitMs);
-        if (value === undefined) this.late = flight;
-        return value;
+        const first = await settledWithin(pending, flight?.late ? 0 : waitMs);
+        if (!first && flight) flight.late = true;
+        return { first, late: first ? undefined : pending };
     }
 
     /** The bulk guide if it has landed and not expired; never waits. */
@@ -57,7 +53,7 @@ export class StalkerEpgBulk {
             : undefined;
     }
 
-    get(signal: AbortSignal): Promise<Bulk> {
+    private get(signal: AbortSignal): Promise<Bulk> {
         if (signal.aborted || this.disposed)
             return Promise.reject(abortError());
         const cached = this.peek();

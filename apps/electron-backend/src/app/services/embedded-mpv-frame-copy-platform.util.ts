@@ -6,6 +6,11 @@ import type {
     EmbeddedMpvFrameCopyManifestContract,
     EmbeddedMpvFrameCopyRuntimeResult,
 } from './embedded-mpv-frame-copy-runtime';
+import { isTruthy } from './embedded-mpv-runtime-policy.util';
+
+/** Requests the engine; the only way to reach it on Intel Macs. */
+export const EMBEDDED_MPV_FRAME_COPY_ENV =
+    'IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY';
 
 /**
  * Platform gate + helper discovery for the embedded MPV frame-copy engine,
@@ -13,9 +18,10 @@ import type {
  * sandbox and engine decisions cannot drift. These helpers must remain
  * callable before app.whenReady().
  *
- * macOS: Apple Silicon only (owner decision 2026-07-10) — Intel Macs keep
- * the docked native engine. Linux: x64 only — official packages validate a
- * profile manifest and run the helper's bounded EGL/libmpv capability probe;
+ * macOS: Apple Silicon by default (owner decision 2026-07-10). Intel Macs keep
+ * the docked native engine unless the env var asks for frame-copy: a switch
+ * for testers until it has been tried on real Intel GPUs. Linux: x64 only —
+ * official packages validate a profile manifest and run the helper's bounded EGL/libmpv capability probe;
  * ARM packages remain honestly unavailable. Windows: any arch with a helper
  * binary (WGL offscreen render; in practice x64, the only vendored runtime)
  * — the helper-presence check below is the real gate.
@@ -24,7 +30,10 @@ export function isFrameCopyPlatformSupported(): boolean {
     return (
         (process.platform === 'linux' && process.arch === 'x64') ||
         process.platform === 'win32' ||
-        (process.platform === 'darwin' && process.arch === 'arm64')
+        (process.platform === 'darwin' &&
+            (process.arch === 'arm64' ||
+                (process.arch === 'x64' &&
+                    isTruthy(process.env[EMBEDDED_MPV_FRAME_COPY_ENV]))))
     );
 }
 
@@ -135,8 +144,7 @@ type FrameCopyRuntimeProbe = (
 ) => EmbeddedMpvFrameCopyRuntimeResult;
 
 export type FrameCopyRuntimeAvailability =
-    | EmbeddedMpvFrameCopyRuntimeResult
-    | { usable: true };
+    EmbeddedMpvFrameCopyRuntimeResult | { usable: true };
 
 let cachedDefaultRuntimeAvailability: FrameCopyRuntimeAvailability | undefined;
 
@@ -199,10 +207,37 @@ export function isFrameCopyRuntimeUsable(
     return getFrameCopyRuntimeAvailability(resolveHelper, probeRuntime).usable;
 }
 
-export function shouldPromotePersistedFrameCopyOptIn(
-    storedEnabled: boolean,
+/**
+ * Frame-copy is the default Embedded MPV engine wherever its runtime is
+ * usable, for users whose saved player is Embedded MPV: the engine relaxes
+ * the window sandbox, so nobody else pays for it. It stays off when the user
+ * chose the native-view compatibility mode, and an explicitly set env var
+ * (including `0`) is left to decide on its own. The runtime probe runs only
+ * when none of those settled it.
+ */
+export function shouldUseFrameCopyEngineByDefault(
+    choice: { embeddedMpvSelected: boolean; nativeViewRequested: boolean },
     explicitEnv: string | undefined,
     runtimeUsable: () => boolean = isFrameCopyRuntimeUsable
 ): boolean {
-    return explicitEnv === undefined && storedEnabled && runtimeUsable();
+    return (
+        explicitEnv === undefined &&
+        choice.embeddedMpvSelected &&
+        !choice.nativeViewRequested &&
+        runtimeUsable()
+    );
+}
+
+/**
+ * Whether Embedded MPV counts as the saved player when the window is
+ * created. Until the renderer has reported the player once (`recorded` is
+ * still unset on the first launch after updating), an earlier frame-copy
+ * opt-in stands in for it, so those users do not fall back to native-view
+ * for one launch.
+ */
+export function isEmbeddedMpvSelectedAtLaunch(
+    recorded: boolean | undefined,
+    legacyFrameCopyOptIn: boolean | undefined
+): boolean {
+    return recorded ?? legacyFrameCopyOptIn === true;
 }

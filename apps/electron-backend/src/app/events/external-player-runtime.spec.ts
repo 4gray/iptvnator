@@ -15,6 +15,7 @@ import {
     buildPlayerStartError,
     classifyPlayerError,
     sendPlayerErrorNotification,
+    sendPlaybackPositionUpdate,
 } from './external-player-runtime';
 
 describe('external player error notifications', () => {
@@ -26,6 +27,15 @@ describe('external player error notifications', () => {
         ['Connection refused', 'connection-failed'],
         ['HTTP error 403 Forbidden', 'access-denied'],
         ['HTTP error 404 Not Found', 'stream-not-found'],
+        ['HTTP/2 403', 'access-denied'],
+        ['[ffmpeg] HTTP 404', 'stream-not-found'],
+        ['Server returned 404', 'stream-not-found'],
+        ['HTTP status code: 403', 'access-denied'],
+        ['403 Forbidden', 'access-denied'],
+        ['404 Not Found', 'stream-not-found'],
+        ['error reading 403.ts', null],
+        ['HTTP 4040', null],
+        ['error opening demo14032.ts: HTTP 404', 'stream-not-found'],
         ['tcp: Timed out', 'timed-out'],
         ['some unrecognised output', null],
     ])('classifies %j as %s', (output, code) => {
@@ -68,4 +78,25 @@ describe('external player error notifications', () => {
             'Failed to start MPV player: spawn ENOENT'
         );
     });
+});
+
+it('echoes a native checkpoint with its original personal scope', () => {
+    const personalScope = 'profile:11111111-1111-4111-8111-111111111111';
+    sendPlaybackPositionUpdate(
+        'synthetic-session',
+        {
+            playlistId: 'synthetic-source',
+            contentXtreamId: 7,
+            contentType: 'vod',
+            personalScope,
+        },
+        { positionSeconds: 30, durationSeconds: 100 }
+    );
+    expect(send).toHaveBeenCalledWith(
+        'playback-position-update',
+        expect.objectContaining({
+            personalScope,
+            sessionId: 'synthetic-session',
+        })
+    );
 });

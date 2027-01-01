@@ -1,0 +1,78 @@
+@use '../../../../../../ui/styles/focus-ring';
+
+:host {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    box-sizing: border-box;
+    // One row of the window, like every channel.
+    height: 44px;
+    padding-inline-end: var(--app-space-1);
+    border-bottom: 1px solid var(--app-separator);
+}
+
+.editor-list-heading__fold {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--app-space-2);
+    min-width: 0;
+    height: 100%;
+    padding: 0 var(--app-space-2);
+    border: 0;
+    border-radius: var(--app-radius-md);
+    background: transparent;
+    color: var(--app-heading-color);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover {
+        background: var(--app-hover-overlay);
+    }
+
+    // A search keeps every category open.
+    &:disabled {
+        background: transparent;
+        cursor: default;
+
+        .editor-list-heading__chevron {
+            visibility: hidden;
+        }
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: -2px);
+    }
+}
+
+.editor-list-heading__chevron {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    color: var(--app-muted-color);
+    font-size: 18px;
+
+    &--folded {
+        transform: rotate(-90deg);
+    }
+
+    &--folded:dir(rtl) {
+        transform: rotate(90deg);
+    }
+}
+
+.editor-list-heading__name {
+    min-width: 0;
+    overflow: hidden;
+    font-size: var(--app-text-sm);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.editor-list-heading__count {
+    flex: 0 0 auto;
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+}

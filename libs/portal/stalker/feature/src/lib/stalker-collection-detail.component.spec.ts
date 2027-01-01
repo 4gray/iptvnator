@@ -5,9 +5,9 @@ import {
     signal,
     ChangeDetectionStrategy,
 } from '@angular/core';
+import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import {
@@ -20,7 +20,8 @@ import {
     PORTAL_PLAYER,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
+import { StalkerCollectionMetadataService } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     PlaybackPositionRuntimeBridgeService,
     PlaylistsService,
@@ -33,9 +34,15 @@ import {
     createStalkerVodItem,
 } from '@iptvnator/shared/interfaces';
 import { of, Subject } from 'rxjs';
+import { stalkerFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 import { StalkerCollectionDetailComponent } from './stalker-collection-detail.component';
 import { StalkerInlineDetailComponent } from './stalker-inline-detail/stalker-inline-detail.component';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
+
+const SUCCESS_TOAST = expect.objectContaining({
+    politeness: 'polite',
+    panelClass: expect.arrayContaining(['app-notification--success']),
+});
 
 @Component({
     selector: 'app-content-hero',
@@ -182,7 +189,7 @@ describe('StalkerCollectionDetailComponent', () => {
             getAllPlaybackPositions: jest.fn(),
             clearPlaybackPosition: jest.fn(),
         };
-        snackBar = { open: jest.fn() };
+        snackBar = { open: jest.fn().mockResolvedValue(null) };
         playbackUpdateHandler = undefined;
         playlistsService = {
             getPlaylistById: jest.fn((playlistId: string) =>
@@ -224,7 +231,7 @@ describe('StalkerCollectionDetailComponent', () => {
                     },
                 },
                 {
-                    provide: MatSnackBar,
+                    provide: LazySnackBar,
                     useValue: snackBar,
                 },
                 {
@@ -243,7 +250,12 @@ describe('StalkerCollectionDetailComponent', () => {
                     useValue: {
                         onPlaybackPositionUpdate: jest.fn(
                             (handler: (data: PlaybackPositionData) => void) => {
-                                playbackUpdateHandler = handler;
+                                // The page and its other-sources list each listen.
+                                const earlier = playbackUpdateHandler;
+                                playbackUpdateHandler = (data) => {
+                                    earlier?.(data);
+                                    handler(data);
+                                };
                                 return () => undefined;
                             }
                         ),
@@ -382,6 +394,68 @@ describe('StalkerCollectionDetailComponent', () => {
             calls + 1
         );
         expect(selectedItem()).not.toBe(hydrated);
+    });
+
+    it('fills open series metadata without resetting hydrated seasons or playback state', async () => {
+        const metadata = TestBed.inject(StalkerCollectionMetadataService);
+        const revision = signal(0);
+        jest.spyOn(metadata, 'revision').mockImplementation(() => revision());
+        jest.spyOn(metadata, 'item').mockImplementation((_source, item) => {
+            expect(stalkerFavoriteReference(item)).toMatchObject({
+                kind: 'series',
+                mode: 'lazy',
+                id: '42',
+            });
+            return revision()
+                ? {
+                      ...item,
+                      cover: 'https://artwork.example/series.jpg',
+                      info: {
+                          ...(item as { info?: object }).info,
+                          description: 'Synthetic provider synopsis',
+                          movie_image: 'https://artwork.example/series.jpg',
+                      },
+                  }
+                : item;
+        });
+        fixture.componentRef.setInput(
+            'item',
+            buildCollectionItem({
+                contentType: 'series',
+                stalkerId: '42',
+                stalkerItem: {
+                    id: '42',
+                    favoriteContentType: 'vod',
+                    is_series: true,
+                    title: 'Synthetic sparse series',
+                },
+            })
+        );
+        await settleDetail(fixture);
+        const seasons = [
+            { id: 'synthetic-season', episodes: [{ id: 'synthetic-episode' }] },
+        ];
+        selectedItem.set({
+            ...(selectedItem() as object),
+            series: seasons,
+            cmd: 'synthetic-active-command',
+        });
+        await settleDetail(fixture);
+        const playlistCalls = stalkerStore.setCurrentPlaylist.mock.calls.length;
+        revision.set(1);
+        await settleDetail(fixture);
+        expect(stalkerStore.setCurrentPlaylist).toHaveBeenCalledTimes(
+            playlistCalls
+        );
+        expect(selectedItem()).toMatchObject({
+            cmd: 'synthetic-active-command',
+            info: { description: 'Synthetic provider synopsis' },
+        });
+        expect((selectedItem() as { series: unknown }).series).toBe(seasons);
+        expect(playbackPositions.savePlaybackPosition).not.toHaveBeenCalled();
+        expect(
+            playbackPositions.savePlaybackPositionOrThrow
+        ).not.toHaveBeenCalled();
     });
 
     it('keeps regular Stalker series favorites in regular series mode', async () => {
@@ -688,7 +762,7 @@ describe('StalkerCollectionDetailComponent', () => {
         expect(snackBar.open).toHaveBeenCalledWith(
             'XTREAM.MOVIE_MARKED_WATCHED',
             undefined,
-            expect.anything()
+            SUCCESS_TOAST
         );
     });
 

@@ -30,7 +30,7 @@ import { setAppState } from '../playlist.operations';
 
 async function main() {
     assert(process.env['IPTVNATOR_E2E_DATA_DIR']);
-    console.log = () => undefined;
+    console.log = console.info = () => undefined;
     const db = await initDatabase();
     await db.insert(schema.playlists).values([
         { id: 'p', name: 'Source', type: 'xtream' },

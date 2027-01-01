@@ -5,6 +5,9 @@ import { EpgLookupOptions } from './epg-runtime-bridge.service';
 import { normalizeEpgPrograms } from './epg-program-normalization.util';
 import { normalizeLookupSourceUrls } from './epg-lookup-normalization.util';
 import type { EpgLookupContext } from './epg-lookup-context';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('EPG');
 
 /**
  * "What is on air" for a single channel, and the scope ladder one channel
@@ -59,12 +62,16 @@ export class EpgSingleProgramLookup {
 
         // Fetch from backend
         return this.ctx.cache.getOrFetch(cacheKey, () =>
-            from(this.ctx.bridge.getChannelPrograms(channelId)).pipe(
+            from(
+                this.ctx.bridge.getChannelPrograms(channelId, {
+                    nowMs: this.ctx.clockMs(),
+                })
+            ).pipe(
                 this.ctx.guard(),
                 map((programs) => normalizeEpgPrograms(programs ?? [])),
                 map((programs: EpgProgram[]) => this.findCurrent(programs)),
                 catchError((err) => {
-                    console.error('EPG get current program error:', err);
+                    logger.error('EPG get current program error:', err);
                     return of(null);
                 })
             )
@@ -95,7 +102,10 @@ export class EpgSingleProgramLookup {
 
         return this.ctx.cache.getOrFetch(cacheKey, () =>
             from(
-                this.ctx.bridge.getChannelPrograms(channelId, { sourceUrls })
+                this.ctx.bridge.getChannelPrograms(channelId, {
+                    sourceUrls,
+                    nowMs: this.ctx.clockMs(),
+                })
             ).pipe(
                 this.ctx.guard(),
                 timeout(3000),
@@ -109,7 +119,7 @@ export class EpgSingleProgramLookup {
                     return this.fallbackFor(channelId, fallbackSourceUrls);
                 }),
                 catchError((err) => {
-                    console.error('EPG scoped current program error:', err);
+                    logger.error('EPG scoped current program error:', err);
                     return this.fallbackFor(channelId, fallbackSourceUrls);
                 })
             )

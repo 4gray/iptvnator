@@ -1,0 +1,59 @@
+:host {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px solid var(--app-widget-border);
+    border-radius: var(--app-radius-lg);
+    background: var(--app-widget-bg);
+}
+
+.editor-column__header {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    flex: 0 0 auto;
+    padding: var(--app-space-2) var(--app-space-1-5) var(--app-space-2)
+        var(--app-space-3);
+    border-bottom: 1px solid var(--app-separator);
+}
+
+.editor-column__titles {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.editor-column__name {
+    margin: 0;
+    overflow: hidden;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+    font-weight: 600;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.editor-column__count {
+    margin: 0;
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+    line-height: 1.35;
+}
+
+.editor-column__mode::before {
+    content: '· ';
+}
+
+.editor-column__rows {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: var(--app-space-1);
+
+    ::ng-deep .cdk-virtual-scroll-content-wrapper {
+        width: 100%;
+        max-width: 100%;
+    }
+}

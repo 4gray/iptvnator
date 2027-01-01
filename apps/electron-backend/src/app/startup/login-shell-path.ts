@@ -1,4 +1,7 @@
 import { traceStartupPhase } from '../services/debug-trace';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Startup');
 
 /**
  * Update process.env.PATH from the user's interactive login shell so that
@@ -36,7 +39,7 @@ const loginShellPathSettled: Promise<void> =
  * so a broken profile cannot delay every launch by the full budget, while a
  * launch retried within the budget still waits for the PATH.
  */
-export const LOGIN_SHELL_PATH_WAIT_LIMIT_MS = 10_000;
+const LOGIN_SHELL_PATH_WAIT_LIMIT_MS = 10_000;
 let loginShellPathDeadline: number | null = null;
 
 let loginShellPathHasSettled = process.platform === 'win32';
@@ -87,7 +90,7 @@ const readLoginShellPath: ReadLoginShellPath = async () => {
     return shellPath();
 };
 
-export async function hydratePathFromLoginShell(
+async function hydratePathFromLoginShell(
     readPath: ReadLoginShellPath = readLoginShellPath
 ): Promise<void> {
     const shellPath = await readPath();
@@ -117,7 +120,7 @@ export function scheduleDeferredFixPath(
                 traceStartupPhase('fix-path:done');
             })
             .catch((error) => {
-                console.warn('Login shell PATH lookup failed:', error);
+                logger.warn('Login shell PATH lookup failed:', error);
             })
             .finally(() => settleLoginShellPath());
     });

@@ -324,9 +324,9 @@ test('French EPG labels and multiple new rows fit the phone form', async ({
         .last()
         .fill('not-an-epg');
     await dialog.locator('.playlist-epg-source-actions button').last().click();
-    await expect(dialog.locator('mat-error')).toBeVisible();
+    await expect(dialog.locator('.app-field__error')).toBeVisible();
     await dialog.locator('.playlist-epg-source-form input').last().fill(newEpg);
-    await expect(dialog.locator('mat-error')).toHaveCount(0);
+    await expect(dialog.locator('.app-field__error')).toHaveCount(0);
     await dialog.locator('.playlist-epg-source-form input').last().press('Tab');
     await saveAndClose(dialog);
     await page.screenshot({ path: testInfo.outputPath('french-saved.png') });
@@ -384,12 +384,12 @@ for (const theme of ['light', 'dark']) {
             );
             const input = dialog.locator('[formControlName="title"]');
             const label = dialog.locator(
-                'mat-form-field:has(input[formControlName="title"]) mat-label'
+                'app-field:has(input[formControlName="title"]) .app-field__label'
             );
             const agent = dialog.locator('[formControlName="userAgent"]');
             if (title === titles[0]) {
                 const resting = dialog.locator(
-                    'mat-form-field:has(input[formControlName="userAgent"]) mat-label'
+                    'app-field:has(input[formControlName="userAgent"]) .app-field__label'
                 );
                 await expect
                     .poll(() => labelContrast(resting))
@@ -425,7 +425,7 @@ test('Xtream edit blocks malformed connection fields and saves supported inputs 
     await username.fill('  ');
     await password.fill('\t ');
     await dialog.locator('[formControlName="title"]').focus();
-    await expect(dialog.locator('mat-error')).toHaveCount(3);
+    await expect(dialog.locator('.app-field__error')).toHaveCount(3);
     await expect(save).toBeDisabled();
     await expect(testConnection).toBeDisabled();
     await password.press('Enter');
@@ -578,9 +578,11 @@ test('EPG provenance and global settings scope remain clear after reload', async
         'From playlist: 1 of 2 enabled.'
     );
     const detected = enabledEpgRow(dialog, originalEpg);
-    await expect(detected.locator('mat-hint')).toContainText('From playlist');
+    await expect(detected.locator('.app-field__hint')).toContainText(
+        'From playlist'
+    );
     await expect(
-        enabledEpgRow(dialog, newEpg).locator('mat-hint')
+        enabledEpgRow(dialog, newEpg).locator('.app-field__hint')
     ).toContainText('Added manually');
     const global = detected.getByRole('button', {
         name: 'Add to global EPG settings',
@@ -588,7 +590,7 @@ test('EPG provenance and global settings scope remain clear after reload', async
     });
     await global.click();
     await expect(global).toBeDisabled();
-    await expect(detected.getByRole('status')).toHaveText(
+    await expect(detected.locator('.app-field__hint')).toContainText(
         'In global EPG settings'
     );
     await expect(
@@ -610,8 +612,8 @@ test('EPG provenance and global settings scope remain clear after reload', async
     await page.reload();
     dialog = await openEditor(page, titles[0]);
     await expect(
-        enabledEpgRow(dialog, originalEpg).getByRole('status')
-    ).toHaveText('In global EPG settings');
+        enabledEpgRow(dialog, originalEpg).locator('.app-field__hint')
+    ).toContainText('In global EPG settings');
     await expect(
         dialog.locator('[data-epg-source-state="enabled"]')
     ).toHaveCount(2);
@@ -643,7 +645,7 @@ test('EPG detected candidates can be enabled and removed with accurate counts an
         })
     ).toBeFocused();
     await expect(
-        enabledEpgRow(dialog, availableEpg).locator('mat-hint')
+        enabledEpgRow(dialog, availableEpg).locator('.app-field__hint')
     ).toContainText('From playlist');
     await enabledEpgRow(dialog, originalEpg)
         .getByRole('button', { name: 'Remove from this playlist', exact: true })

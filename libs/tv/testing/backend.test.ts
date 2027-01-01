@@ -97,3 +97,67 @@ test('identification rejects malformed advertised capabilities', async (t) => {
         identifyBackend('http://backend.example', new AbortController().signal)
     );
 });
+test('backend failures read as connection advice instead of raw browser errors', async (t) => {
+    const signal = new AbortController().signal;
+    const connect = (value = 'http://backend.example') =>
+        checkBackend(value, '', signal);
+    const fetch = t.mock.method(globalThis, 'fetch', async () => {
+        throw new TypeError('Failed to fetch');
+    });
+    await assert.rejects(connect(), {
+        message:
+            'Backend is unreachable. Check the address and that the server is running.',
+    });
+    Object.defineProperty(navigator, 'onLine', {
+        value: false,
+        configurable: true,
+    });
+    try {
+        await assert.rejects(connect(), {
+            message:
+                'This TV is offline. Check its network connection, then retry.',
+        });
+    } finally {
+        delete (navigator as { onLine?: boolean }).onLine;
+    }
+    const incompatible = {
+        message: 'This address is not a compatible IPTVnator backend.',
+    };
+    fetch.mock.mockImplementation(
+        async () => new Response('<html>Router login</html>')
+    );
+    await assert.rejects(connect(), incompatible);
+    fetch.mock.mockImplementation(async () => Response.json(null));
+    await assert.rejects(connect(), incompatible);
+    await assert.rejects(connect('192.0.2.10:3333'), {
+        message:
+            'Enter the full backend address, starting with http:// or https://.',
+    });
+});
+test('a silent backend times out with advice; caller cancellation stays an abort', async (t) => {
+    t.mock.method(
+        globalThis,
+        'fetch',
+        (_input: unknown, init?: RequestInit) =>
+            new Promise((_resolve, reject) =>
+                init!.signal!.addEventListener('abort', () =>
+                    reject(new DOMException('Aborted', 'AbortError'))
+                )
+            )
+    );
+    await assert.rejects(
+        identifyBackend(
+            'http://backend.example',
+            new AbortController().signal,
+            20
+        ),
+        {
+            message:
+                'Backend did not respond in time. Check the address and that the server is running.',
+        }
+    );
+    const caller = new AbortController();
+    const pending = identifyBackend('http://backend.example', caller.signal);
+    caller.abort();
+    await assert.rejects(pending, { name: 'AbortError' });
+});

@@ -5,13 +5,40 @@ import {
     withMethods,
     withState,
 } from '@ngrx/signals';
-import { TmdbEnrichmentService } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { StalkerVodSource } from '../../models';
 import { normalizeStalkerEntityId } from '../../stalker-vod.utils';
 import {
     enrichStalkerSelectionWithTmdb,
     stalkerSelectionMediaType,
 } from '../stalker-tmdb-enrichment';
+
+/**
+ * Server-side order of the movie and series catalog. Portals sort only
+ * newest-first (`sortby=added`) and by name ascending (`sortby=name`);
+ * without `sortby` they return their own order.
+ */
+export type StalkerCatalogSortMode = 'date-desc' | 'name-asc' | 'provider';
+
+export const STALKER_CATALOG_SORT_MODES: readonly StalkerCatalogSortMode[] = [
+    'date-desc',
+    'name-asc',
+    'provider',
+];
+
+export function isStalkerCatalogSortMode(
+    value: unknown
+): value is StalkerCatalogSortMode {
+    return STALKER_CATALOG_SORT_MODES.includes(value as StalkerCatalogSortMode);
+}
+
+/** The `sortby` value a catalog request sends, or none for provider order. */
+export function stalkerCatalogSortBy(
+    mode: StalkerCatalogSortMode
+): 'added' | 'name' | null {
+    if (mode === 'name-asc') return 'name';
+    return mode === 'provider' ? null : 'added';
+}
 
 /**
  * Selection/pagination/search feature state.
@@ -24,6 +51,8 @@ export interface StalkerSelectionState {
     selectedItvId: string | undefined;
     page: number;
     searchPhrase: string;
+    /** Order of movie and series pages; live and radio keep channel order. */
+    contentSortMode: StalkerCatalogSortMode;
     selectedItem: StalkerVodSource | null | undefined;
     /**
      * True while the selected item's show-level TMDB match is in flight: the
@@ -40,6 +69,7 @@ const initialSelectionState: StalkerSelectionState = {
     selectedItvId: undefined,
     page: 0,
     searchPhrase: '',
+    contentSortMode: 'date-desc',
     selectedItem: undefined,
     selectedItemTmdbPending: false,
 };
@@ -111,6 +141,15 @@ export function withStalkerSelection() {
                             ? {}
                             : { page: 0 }),
                     });
+                },
+                setContentSortMode(mode: StalkerCatalogSortMode) {
+                    if (store.contentSortMode() === mode) {
+                        return;
+                    }
+
+                    // A new order is a new list: the first page replaces the
+                    // accumulated pages instead of appending to them.
+                    patchState(store, { contentSortMode: mode, page: 0 });
                 },
                 setSelectedItem(
                     selectedItem: StalkerVodSource | null | undefined

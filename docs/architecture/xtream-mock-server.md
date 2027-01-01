@@ -50,7 +50,7 @@ Re-requesting with the same credentials returns the exact same data until
 apps/xtream-mock-server/
 ├── project.json                  ← Nx serve, watch, lint, and test targets
 ├── public/
-│   └── marketing/                ← committed fictional release artwork PNGs
+│   └── marketing/                ← committed fictional release artwork in WebP format
 ├── tsconfig.json
 └── src/
     ├── main.ts                   ← env validation, HTTP lifecycle, safe logging
@@ -280,6 +280,11 @@ Returns a small deterministic four-channel playlist. The self-hosted PWA E2E
 suite uses this endpoint to verify M3U URL imports through `apps/web-backend`
 and the provider target registry.
 
+For a populated guide, use `/demo/channels.m3u8`. All 72 channels have
+matching XMLTV IDs, local logos and a rolling HLS manifest at
+`/demo/live/<streamId>.m3u8`. Each segment is a local MPEG-TS clip. Use `/demo/manual.m3u8` for the manual
+mapping walkthrough.
+
 ### Stream stub endpoints
 
 ```
@@ -288,8 +293,10 @@ GET /movie/<username>/<password>/<streamId>.<ext>
 GET /series/<username>/<password>/<streamId>.<ext>
 ```
 
-In normal mode all redirect to a publicly available HLS test stream
-(`https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8`). With the control plane
+Ordinary scenarios redirect to a public HLS test stream. The marketing
+accounts serve local HLS and MPEG-TS for live TV. Movies and series serve
+local byte streams for download tests. The slow and dropping
+episode scenarios have their own stream behavior. With the control plane
 enabled, every stream/timeshift route for the performance credentials returns
 `410` without a redirect or outbound request. `/playlist.m3u` is also `410` in
 that mode. This keeps formal performance fixtures local-only; normal
@@ -433,18 +440,45 @@ sometimes only respond to that misspelled action.
 | `epglong:epglong`         | 6006  | live:2, vod:1, series:1    | 3         | active         |
 | `tzoffset:tzoffset`       | 6006  | live:2, vod:1, series:1    | 3         | active         |
 | `emptyvod:emptyvod`       | 7007  | 2 each                     | 5         | active         |
-| `marketing:marketing`     | 8020  | live:4, vod:4, series:4    | curated   | active         |
+| `edge:edge`               | 53000 | live:4, vod:1, series:0    | curated   | active         |
+| `marketing:marketing`     | 8020  | live:8, vod:4, series:2    | curated   | active         |
+| `versions:versions`       | 8020  | marketing, one movie as 4K, FHD and HD | curated | active |
 | `streamdrop:streamdrop`   | 8181  | series:1                   | 1         | active         |
 | `expired:expired`         | 4004  | 4 each                     | 10        | Expired        |
 | `inactive:inactive`       | 5005  | 4 each                     | 10        | Disabled       |
 | `<any other>`             | hash  | 6 each                     | 30        | active         |
+
+### Synthetic EPG schedules
+
+Generic live EPG, marketing EPG and `/demo/guide.xml` use
+`generateSyntheticEpg` from `@iptvnator/shared/marketing-fixtures`.
+A channel key and UTC day seed choose fictional shows and varied durations:
+short news bulletins, documentaries, films and football, American football and
+ice-hockey broadcasts with invented teams. Marketing channels use their own
+eleven-show profiles. A station opens a new block at or after 05:00, 11:00,
+17:00 and 22:00 UTC, with a fixed offset of zero to 55 minutes in five-minute
+steps. Shows cross midnight and join without gaps or overlaps.
+Scheduled catalog titles share their descriptions with VOD and include
+programme-level poster icons in the XMLTV feed.
+Overlapping requests retain the same programme IDs and times, independently of
+request order and Faker state. A day seam can shorten its final programme.
+
+Generic Xtream schedules cover two days back and three days forward. Marketing
+Xtream, Stalker and XMLTV share the same schedule for two days back and seven
+days forward. Times are UTC seconds internally; adapters keep each protocol's
+encoding and date-string format. Restart/reset regenerates the current window.
+Dedicated timezone/catch-up regression fixtures, isolated tests with prescribed
+boundaries and locked performance/charset datasets keep their explicit times;
+they exercise specific edge cases or comparable benchmark workloads.
 
 ### `epg:epg` fixture details
 
 This scenario is reserved for Xtream EPG tests:
 
 - live category `EPG Focus` contains deterministic channels such as `Timezone News`
-- `Timezone News` serves a fixed `get_short_epg` window and a full `get_simple_data_table` schedule
+- `Timezone News` serves a `get_short_epg` window and a full
+  `get_simple_data_table` schedule. The current programme ends 15 minutes
+  after the fixture is generated so it stays on air throughout the test.
 - the full schedule includes a program that spans a UTC midnight boundary and another program after midnight
 - raw `start` / `end` strings are intentionally offset from `start_timestamp` / `stop_timestamp`
 
@@ -469,37 +503,68 @@ drop. The Electron E2E `embedded-mpv-series-stream-drop.e2e.ts` uses it to
 check that Embedded MPV resumes the episode instead of autoplaying the next
 one (issue #1902).
 
+### `edge:edge` diagnostics
+
+Use the [diagnostic guide](../development/cinematic-demo.md#diagnostic-sources)
+for URLs and expected results. This account shares IDs and cases with both
+`/demo/edge.m3u8` and Stalker. The separate `/demo/edge.xml` guide covers
+one day back and two days forward. The provider API preserves empty
+schedules and returns `info: []` for the sparse movie.
+
 ### `marketing:marketing` fixture details
 
-This scenario is reserved for release screenshots and marketing materials:
+Use this scenario for screenshots and local exploration. The alternate
+marketing account presents the same catalog for multi-source matching.
 
-- VOD and series data use 65 curated fictional titles instead of faker-generated
-  titles or real media metadata
-- the cinematic pack adds six backdrops, two series posters and two episode
-  stills to the existing original artwork; the newest 20 movie-poster showcase
-  entries appear first in the VOD catalog; missing artwork retains SVG fallback
-- showcase metadata comes from the provider-neutral
-  `@iptvnator/shared/marketing-fixtures` catalog shared with the Stalker mock
-- posters, backdrops and episode stills are served from committed PNG files in
-  `apps/xtream-mock-server/public/marketing/{poster,backdrop,episode}/`
-- cinematic prompts and provenance live in `cinematic-artwork.json` under that
-  asset root; the [cinematic demo guide](../development/cinematic-demo.md)
-  documents the disposable profile, synthetic cache, capture and validation
-- `tools/release/generate-marketing-artwork.ts` generates the PNGs with
-  `gpt-image-2` only when `OPENAI_API_KEY` is present; it also writes the
-  prompt/asset manifest at `apps/xtream-mock-server/public/marketing/manifest.json`
-- the manifest assigns distinct genre and visual-medium profiles per title,
-  including documentary, noir, animated family, retro rescue drama, cyberpunk,
-  anime-inspired space school, and workplace dramedy styles
-- screenshot capture remains deterministic and offline because
-  `tools/release/capture-release-screenshots.ts` consumes the local mock server
-  assets and never calls OpenAI; its guards additionally verify that the
-  service answering on the mock port really is this fixture server
-- `marketing-stories.ts` supplies individual names and plots for the cinematic
-  series across three seasons; season covers reuse each series poster and
-  episodes use original stills or the matching series backdrop
-- the SVG renderer in `marketing.generator.ts` remains the fallback for missing
-  assets and live logos
+- The shared catalog in `@iptvnator/shared/marketing-fixtures` provides
+  53 movies, 12 series and 72 live channels to both mock portals. Each series
+  has three seasons of six episodes. Artwork and provider identities stay
+  stable between requests. The first 20 showcase movies still lead the grid.
+- Import `http://localhost:3211/demo/channels.m3u8` for the same live lineup
+  in an M3U player. The playlist links the rolling XMLTV schedule at
+  `/demo/guide.xml`. The same guide is available at `/demo/guide.xml.gz`.
+  The mapping tutorial uses `/demo/manual.m3u8` with deliberately unmatched guide IDs.
+  The small protocol-specific playlists keep their own test scenarios.
+- All 65 titles have original portrait and landscape WebP files in
+  `apps/xtream-mock-server/public/marketing/{poster,backdrop}/`. Seasons
+  use the series poster. Episodes use a related landscape or one of two
+  dedicated stills in `episode/`. Existing Xtream artwork URLs ending in
+  `.svg` serve WebP bytes when available. Live logos and fallback images
+  are generated SVGs.
+- `manifest.json` in the same directory records the final image prompts,
+  provenance and dimensions. Follow the [demo guide](../development/cinematic-demo.md)
+  to launch the populated dashboard, validate assets or capture release
+  screenshots. Ordinary startup and captures require no external services.
+
+### Fictional TMDB API
+
+Normal mode installs `src/app/tmdb-fixtures.ts` alongside the TV media fixtures.
+The `/tmdb/3` API derives movie and series metadata from the existing marketing
+generators, keeping titles, provider IDs, dates, descriptions, genres, ratings
+and credits consistent. Fictional country data, deterministic person IDs and
+SVG portraits complete the detail layout without real accounts or metadata.
+
+- `GET /tmdb/3/configuration` supplies a key-validation response.
+- `GET /tmdb/3/search/movie` and `/search/tv` match exact titles ignoring
+  case, optionally constrained by year. `/search/multi` matches partial names
+  across movies, series and fictional people.
+- `GET /tmdb/3/movie/:id` and `/tv/:id` include credits, classification
+  and recommendations drawn from other catalog entries.
+- `GET /tmdb/3/trending/{movie,tv}/week` returns the synthetic popularity
+  ranking. `/discover/{movie,tv}` supports year, genre and country filters.
+  Listings return a maximum of 20 items per page.
+- `GET /tmdb/3/tv/:id/season/:season` returns the curated episode names,
+  descriptions and still paths.
+- `GET /tmdb/3/person/:id` returns a fictional biography and combined credits.
+- `GET /tmdb/t/p/:size/:kind/:slug` serves local synthetic portraits or redirects
+  to the existing local poster, backdrop and episode artwork routes.
+
+Unknown detail/person/season IDs return 404. Keys and tokens are ignored; no
+request is forwarded to TMDB. Performance-control mode does not install these
+routes. `apps/tv-e2e/src/marketing-tmdb.ts` intercepts the normal TMDB API/image
+origins for the presentation scenario, so production clients retain their
+existing TMDB configuration and opt-in behavior. The browser's external-request
+guard remains active for everything else.
 
 ### `performance:performance` fixture details
 
@@ -545,6 +610,38 @@ read-only `window.electron.dbGetAppPlaylists()` preload call immediately after
 installing main capture. Its result is discarded: this pre-arm only guarantees
 that the exact worker can be profiled and happens before seed or measured
 capture.
+
+Each scenario pins the exact worker requests, phases, IPC calls and their
+order. They follow the app, not the other way round:
+
+- An import saves the opened section first, so a new source loads VOD, then
+  Live, then Series, and `xtream-cancel-import` cancels the VOD write.
+- Before the VOD list and the Series list are read, the window asks for their
+  first page (`DB_GET_CONTENT_HEAD`, no worker phase): two requests in an
+  import or a refresh, one in `xtream-cancel-import`, which stops at VOD.
+- `xtream-refresh-large` covers the in-place refresh: every section is
+  downloaded (categories and content together), then the saved rows are kept
+  and the new answer is merged into them, and the source is opened once from
+  SQLite. The delete step still collects the user data and reports the rows
+  it looked at, but removes nothing: its write phase reports 0 items. The
+  seed import stores no fingerprint, so this refresh is never skipped as
+  unchanged; the fixture answers with the same catalog, so the merge keeps
+  every row and writes only the positions a first refresh after an import
+  stores once. A run that opens the source twice fails with
+  `xtream-main-settlement-invalid`; that is an app race, not a harness fault.
+- `xtream-background-ui` uses the app during the same refresh. The type filter,
+  the dashboard and the way back to Sources start while sections download; the
+  sort and the search wait for the first save. Every action must finish before
+  the last section is saved, which ends the interaction window. The app does
+  not open a source the user has left, so the journey opens it itself once its
+  row offers another refresh; that opening ends the iteration total. The
+  dashboard adds three list reads and at most one `get_vod_info` for its hero,
+  which is absent when the journey leaves before the hero asks.
+
+A renderer chunk without a source map is accepted only when it contains
+nothing but imports and one re-export; its bytes are still part of the build
+identity. `DEBUG` is allowed only with the app's own proxy-agent suppression
+value.
 
 The renderer heartbeat is sampled on a fixed 50 ms deadline grid. One CDP
 delivery records every elapsed grid point, and successful capture shutdown
@@ -680,8 +777,7 @@ await page.route('**/localhost:3000/xtream**', async (route) => {
 - **Add new actions**: Implement a handler function and add a `case` in `routes/dispatch.ts`
 - **Add new scenarios**: Add an entry to `SCENARIOS` in `scenarios.ts`
 - **Add deterministic EPG fixtures**: Extend `ScenarioConfig.epgFixture` and populate `epgListingsByStreamId` in `data-store.ts`
-- **Refresh release artwork**: Run `pnpm release:artwork:dry-run`, then
-  `OPENAI_API_KEY=... pnpm release:artwork:generate`, inspect the generated PNGs,
+- **Refresh release artwork** using the [artwork guide](../development/cinematic-demo.md#artwork-and-prompts)
   and finish with `pnpm release:artwork:validate`
 - **Adjust data volume**: Change `itemsPerCategory`, `seasonsPerSeries`, or `episodesPerSeason` per scenario
 - **Custom stream URLs**: Edit the normal-mode HLS stub redirect in

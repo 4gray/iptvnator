@@ -1,0 +1,9 @@
+{
+    "extends": "../../../tsconfig.base.json",
+    "compilerOptions": {
+        "strict": true
+    },
+    "files": [],
+    "include": [],
+    "references": [{ "path": "./tsconfig.spec.json" }]
+}

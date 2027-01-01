@@ -51,7 +51,7 @@ describe('HtmlVideoPlayerComponent shared controls host', () => {
     });
 
     it('scopes one adapter and context initialization to each component', () => {
-        const setContext = jest.spyOn(
+        const setContext = vi.spyOn(
             WebVideoControlsAdapter.prototype,
             'setContext'
         );
@@ -152,7 +152,7 @@ describe('HtmlVideoPlayerComponent shared controls host', () => {
             'exitFullscreen'
         );
         let fullscreenElement: Element | null = unrelatedSurface;
-        const exitFullscreen = jest.fn().mockResolvedValue(undefined);
+        const exitFullscreen = vi.fn().mockResolvedValue(undefined);
 
         Object.defineProperty(document, 'fullscreenElement', {
             configurable: true,
@@ -206,7 +206,7 @@ describe('HtmlVideoPlayerComponent shared controls host', () => {
             'exitFullscreen'
         );
         let fullscreenElement: Element | null = shell;
-        const exitFullscreen = jest.fn().mockResolvedValue(undefined);
+        const exitFullscreen = vi.fn().mockResolvedValue(undefined);
         Object.defineProperty(document, 'fullscreenElement', {
             configurable: true,
             get: () => fullscreenElement,
@@ -239,7 +239,7 @@ describe('HtmlVideoPlayerComponent shared controls host', () => {
     });
 
     it('keeps series context reactive and forwards navigation outputs', () => {
-        const setContext = jest.spyOn(
+        const setContext = vi.spyOn(
             WebVideoControlsAdapter.prototype,
             'setContext'
         );
@@ -248,8 +248,8 @@ describe('HtmlVideoPlayerComponent shared controls host', () => {
             fixtures,
             { isLive: false }
         );
-        const previous = jest.fn();
-        const next = jest.fn();
+        const previous = vi.fn();
+        const next = vi.fn();
         component.previousEpisodeRequested.subscribe(previous);
         component.nextEpisodeRequested.subscribe(next);
 
@@ -283,7 +283,7 @@ describe('HtmlVideoPlayerComponent shared controls host', () => {
             configurable: true,
             value: tracks,
         });
-        jest.spyOn(video, 'play').mockResolvedValue(undefined);
+        vi.spyOn(video, 'play').mockResolvedValue(undefined);
 
         component.handlePlayOperation();
         await Promise.resolve();

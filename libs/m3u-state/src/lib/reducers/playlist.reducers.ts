@@ -1,5 +1,5 @@
 import { on } from '@ngrx/store';
-import { Channel, Playlist } from '@iptvnator/shared/interfaces';
+import { Channel, Playlist, PlaylistMeta } from '@iptvnator/shared/interfaces';
 import {
     resolvePlaylistEpgSourceState,
     playlistRefreshMatchesSource,
@@ -8,8 +8,47 @@ import {
 import { PlaylistActions } from '../actions';
 import { playlistsAdapter } from '../playlists.state';
 import { PlaylistState } from '../state';
+import { publishedUpdateDate } from './published-update-date';
+
+/** Keep channel payloads out of the long-lived playlist metadata map. */
+function toEntityMeta(playlist: PlaylistMeta): PlaylistMeta {
+    const meta: PlaylistMeta & Partial<Playlist> = { ...playlist };
+    delete meta.playlist;
+    delete meta.items;
+    delete meta.header;
+    return meta;
+}
+
+/** Catalog payloads must retain the personal state already projected in the store. */
+function retainPersonalProjection(current?: PlaylistMeta) {
+    return {
+        favorites: current?.favorites ?? [],
+        recentlyViewed: current?.recentlyViewed ?? [],
+        hiddenStalkerCategories: current?.hiddenStalkerCategories,
+        channelVisibility: current?.channelVisibility,
+    };
+}
+
+function patchPlaylist(
+    state: PlaylistState,
+    id: string,
+    changes: Partial<PlaylistMeta>
+): PlaylistState {
+    return {
+        ...state,
+        playlists: playlistsAdapter.updateOne({ id, changes }, state.playlists),
+    };
+}
 
 export const playlistReducers = [
+    on(PlaylistActions.personalScopeChanged, (state): PlaylistState => ({
+        ...state,
+        favoritesReady: [],
+        playlists: playlistsAdapter.map(
+            (playlist) => ({ ...playlist, favorites: [], recentlyViewed: [] }),
+            state.playlists
+        ),
+    })),
     on(PlaylistActions.loadPlaylists, (state): PlaylistState => ({
         ...state,
         playlists: {
@@ -25,18 +64,18 @@ export const playlistReducers = [
     on(PlaylistActions.loadPlaylistsSuccess, (state, action): PlaylistState => {
         return {
             ...state,
+            // The authoritative inventory already contains scope-verified memberships.
+            ...(action.authoritative && state.favoritesReady
+                ? {
+                      favoritesReady: action.playlists.map(
+                          (playlist) => playlist._id
+                      ),
+                  }
+                : {}),
             playlists: (action.authoritative
                 ? playlistsAdapter.setAll
                 : playlistsAdapter.addMany)(
-                action.authoritative
-                    ? action.playlists.map((playlist) => ({
-                          ...playlist,
-                          playlist: (
-                              state.playlists.entities[playlist._id] as
-                                  Playlist | undefined
-                          )?.playlist,
-                      }))
-                    : action.playlists,
+                action.playlists.map(toEntityMeta),
                 {
                     ...state.playlists,
                     ...(action.authoritative &&
@@ -78,7 +117,9 @@ export const playlistReducers = [
             const isActivePlaylist =
                 state.playlists.selectedId === action.playlistId;
             const currentPlaylist = state.playlists.entities[action.playlistId];
-            const refresh = action.type === PlaylistActions.updatePlaylist.type;
+            const refresh =
+                action.type === PlaylistActions.updatePlaylist.type ||
+                action.catalogOnly;
             if (
                 refresh &&
                 !playlistRefreshMatchesSource(currentPlaylist, action.playlist)
@@ -108,35 +149,44 @@ export const playlistReducers = [
                 channelsLoading: isActivePlaylist
                     ? false
                     : state.channelsLoading,
-                playlists: playlistsAdapter.updateOne(
-                    {
-                        id: action.playlistId,
-                        changes: {
-                            ...action.playlist,
-                            ...(autoImportEpg !== undefined
-                                ? { autoImportEpg }
-                                : {}),
-                            _id: action.playlistId,
-                            updateDate: Date.now(),
-                            count: action.playlist.playlist.items.length,
-                            userAgent:
-                                action.playlist.userAgent ??
-                                currentPlaylist?.userAgent,
-                            ...(refresh
-                                ? retainPlaylistRefreshSource(currentPlaylist)
-                                : {}),
-                            favorites: currentPlaylist?.favorites ?? [],
-                            epgUrls: epgSourceState.epgUrls,
-                            detectedEpgUrls: epgSourceState.detectedEpgUrls,
-                            manualEpgUrls: epgSourceState.manualEpgUrls,
-                            disabledEpgUrls: epgSourceState.disabledEpgUrls,
-                            autoRefresh:
-                                currentPlaylist?.autoRefresh ??
-                                action.playlist.autoRefresh,
-                        },
-                    },
-                    state.playlists
-                ),
+                playlists: currentPlaylist
+                    ? playlistsAdapter.setOne(
+                          toEntityMeta({
+                              ...currentPlaylist,
+                              ...action.playlist,
+                              ...(autoImportEpg !== undefined
+                                  ? { autoImportEpg }
+                                  : {}),
+                              _id: action.playlistId,
+                              updateDate: publishedUpdateDate(action),
+                              count: action.playlist.playlist.items.length,
+                              userAgent:
+                                  action.playlist.userAgent ??
+                                  currentPlaylist?.userAgent,
+                              ...(refresh
+                                  ? {
+                                        ...retainPlaylistRefreshSource(
+                                            currentPlaylist
+                                        ),
+                                        ...retainPersonalProjection(
+                                            currentPlaylist
+                                        ),
+                                    }
+                                  : {
+                                        favorites:
+                                            currentPlaylist.favorites ?? [],
+                                    }),
+                              epgUrls: epgSourceState.epgUrls,
+                              detectedEpgUrls: epgSourceState.detectedEpgUrls,
+                              manualEpgUrls: epgSourceState.manualEpgUrls,
+                              disabledEpgUrls: epgSourceState.disabledEpgUrls,
+                              autoRefresh:
+                                  currentPlaylist?.autoRefresh ??
+                                  action.playlist.autoRefresh,
+                          }),
+                          state.playlists
+                      )
+                    : state.playlists,
             };
         }
     ),
@@ -144,7 +194,7 @@ export const playlistReducers = [
         return {
             ...state,
             playlists: playlistsAdapter.addOne(
-                action.playlist,
+                toEntityMeta(action.playlist),
                 state.playlists
             ),
         };
@@ -153,7 +203,7 @@ export const playlistReducers = [
         return {
             ...state,
             playlists: playlistsAdapter.addMany(
-                action.playlists,
+                action.playlists.map(toEntityMeta),
                 state.playlists
             ),
         };
@@ -179,6 +229,25 @@ export const playlistReducers = [
             };
         }
     ),
+    on(
+        PlaylistActions.xtreamStartupRefreshCommitted,
+        (state: PlaylistState, action) =>
+            patchPlaylist(state, action.playlistId, {
+                updateDate: action.updateDate,
+            })
+    ),
+    on(
+        PlaylistActions.stalkerCategoryVisibilitySaved,
+        (state: PlaylistState, action) =>
+            patchPlaylist(state, action.playlistId, {
+                hiddenStalkerCategories: action.hiddenStalkerCategories,
+            })
+    ),
+    on(PlaylistActions.channelVisibilitySaved, (state: PlaylistState, action) =>
+        patchPlaylist(state, action.playlistId, {
+            channelVisibility: action.channelVisibility,
+        })
+    ),
     on(PlaylistActions.updatePlaylistMeta, (state, action): PlaylistState => {
         const p = action.playlist;
         return {
@@ -198,6 +267,9 @@ export const playlistReducers = [
                             ? { referrer: p.referrer }
                             : {}),
                         ...(p.origin !== undefined ? { origin: p.origin } : {}),
+                        // An M3U source edited in the details dialog (#1677).
+                        ...(p.url != null ? { url: p.url } : {}),
+                        ...(p.filePath != null ? { filePath: p.filePath } : {}),
                         ...(p.serverUrl != null
                             ? { serverUrl: p.serverUrl }
                             : {}),
@@ -282,13 +354,18 @@ export const playlistReducers = [
         return {
             ...state,
             playlists: playlistsAdapter.updateMany(
-                action.playlists.map((updatedPlaylist) => ({
-                    id: updatedPlaylist._id,
-                    changes: {
-                        ...updatedPlaylist,
-                        updateDate: Date.now(),
-                    },
-                })),
+                action.playlists.map((updatedPlaylist) => {
+                    const current =
+                        state.playlists.entities[updatedPlaylist._id];
+                    return {
+                        id: updatedPlaylist._id,
+                        changes: {
+                            ...toEntityMeta(updatedPlaylist),
+                            ...retainPersonalProjection(current),
+                            updateDate: Date.now(),
+                        },
+                    };
+                }),
                 state.playlists
             ),
         };
@@ -316,7 +393,7 @@ export const playlistReducers = [
                 return {
                     ...state,
                     playlists: playlistsAdapter.addOne(
-                        action.playlist,
+                        toEntityMeta(action.playlist),
                         state.playlists
                     ),
                 };

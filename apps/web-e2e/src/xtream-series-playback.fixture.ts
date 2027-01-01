@@ -7,6 +7,7 @@ import {
     getRegisteredProviderUrl,
     interceptProviderTargetRegistration,
 } from './provider-target-route';
+import { openAddSourceForm } from './add-source-form';
 
 /**
  * Shared Xtream helpers for `xtream.e2e.ts` and `xtream-series-playback.e2e.ts`:
@@ -64,11 +65,11 @@ export async function addXtreamPortal(
         password = DEFAULT_PASSWORD,
     } = options;
 
-    await page.getByRole('button', { name: 'Add playlist' }).click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.locator('mat-dialog-container');
     await expect(dialog).toBeVisible();
     // v0.22 redesign: tabs were replaced with a flat 5-card radio picker.
-    await dialog.getByRole('radio', { name: /Xtream credentials/i }).click();
+    await openAddSourceForm(dialog, 'xtream');
 
     await setInputValue(dialog.locator('#title'), name);
     await setInputValue(dialog.locator('#serverUrl'), MOCK_SERVER);
@@ -76,7 +77,7 @@ export async function addXtreamPortal(
     await setInputValue(dialog.locator('#password'), password);
 
     await dialog
-        .getByRole('button', { name: 'Add playlist', exact: true })
+        .getByRole('button', { name: 'Add source', exact: true })
         .click();
     await page.waitForSelector('mat-dialog-container', { state: 'detached' });
     await page.waitForURL(/xtreams.*vod/);
@@ -154,6 +155,21 @@ async function routePlaybackClip(
  * the native source path.
  */
 export async function rewriteSeriesEpisodesToMp4(page: Page): Promise<void> {
+    await rewriteSeriesEpisodes(page, (episode) => {
+        episode.container_extension = 'mp4';
+    });
+}
+
+interface MockSeriesEpisode {
+    container_extension: string;
+    info: Record<string, unknown>;
+}
+
+/** Change every episode of the mock's get_series_info answers. */
+export async function rewriteSeriesEpisodes(
+    page: Page,
+    rewrite: (episode: MockSeriesEpisode) => void
+): Promise<void> {
     await page.route('**/localhost:3000/xtream**', async (route) => {
         const original = new URL(route.request().url());
         if (original.searchParams.get('action') !== 'get_series_info') {
@@ -169,15 +185,12 @@ export async function rewriteSeriesEpisodesToMp4(page: Page): Promise<void> {
         const response = await route.fetch({ url: mockUrl.toString() });
         const body = (await response.json()) as {
             payload: {
-                episodes?: Record<
-                    string,
-                    Array<{ container_extension: string }>
-                >;
+                episodes?: Record<string, MockSeriesEpisode[]>;
             };
         };
         for (const episodes of Object.values(body.payload.episodes ?? {})) {
             for (const episode of episodes) {
-                episode.container_extension = 'mp4';
+                rewrite(episode);
             }
         }
         await route.fulfill({ response, json: body });
@@ -204,11 +217,20 @@ export async function selectWebPlayer(
     await expect(saveButton).toBeHidden();
 }
 
-/** Add the mock portal and start the first episode of the first series. */
-export async function playFirstSeriesEpisode(
+export async function expectMiniPlayerEnabled(
+    page: Page,
+    enabled: boolean
+): Promise<void> {
+    await expect(
+        page.getByRole('switch', { name: 'Mini player', exact: true })
+    ).toBeChecked({ checked: enabled });
+}
+
+/** Add the mock portal and open the first series of its first category. */
+export async function openFirstSeries(
     page: Page,
     request: APIRequestContext
-): Promise<{ playerView: Locator; video: Locator }> {
+): Promise<void> {
     const categories = (await (
         await request.get(
             `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_series_categories`
@@ -237,6 +259,14 @@ export async function playFirstSeriesEpisode(
         .first();
     await expect(seriesCard).toBeVisible({ timeout: 10_000 });
     await seriesCard.click();
+}
+
+/** Add the mock portal and start the first episode of the first series. */
+export async function playFirstSeriesEpisode(
+    page: Page,
+    request: APIRequestContext
+): Promise<{ playerView: Locator; video: Locator }> {
+    await openFirstSeries(page, request);
 
     const episodeCards = page.locator('.episode-item');
     await expect(episodeCards).toHaveCount(8, { timeout: 15_000 });

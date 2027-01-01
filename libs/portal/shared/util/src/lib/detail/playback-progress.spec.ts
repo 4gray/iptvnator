@@ -108,7 +108,7 @@ describe('parseDurationSeconds', () => {
         [120, 120],
         ['', 0],
         [undefined, 0],
-    ])('parses %p', (input, expected) => {
+    ])('parses %o', (input, expected) => {
         expect(parseDurationSeconds(input)).toBe(expected);
     });
 });

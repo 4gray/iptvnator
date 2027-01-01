@@ -12,6 +12,9 @@ import {
     RemoteControlService,
     RemoteControlStatus,
 } from './remote-control.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Remote control');
 
 const PORTAL_LABEL_KEYS: Readonly<Record<string, string>> = {
     m3u: 'REMOTE_CONTROL.SOURCE_M3U',
@@ -173,7 +176,7 @@ export class RemoteControlComponent implements OnInit, OnDestroy {
                 !silent
             ) {
                 this.error = 'REMOTE_CONTROL.ERRORS.STATUS';
-                console.error(err);
+                logger.error(err);
             }
         } finally {
             if (!this.destroyed && requestId === this.statusRequestId) {
@@ -206,7 +209,7 @@ export class RemoteControlComponent implements OnInit, OnDestroy {
         } catch (err) {
             if (!this.destroyed) {
                 this.error = errorKey;
-                console.error(err);
+                logger.error(err);
             }
         } finally {
             if (!this.destroyed) {

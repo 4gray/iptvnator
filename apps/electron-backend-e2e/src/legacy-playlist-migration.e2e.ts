@@ -10,6 +10,7 @@ import {
     expect,
     launchElectronApp,
     closeElectronApp,
+    buildElectronE2ELaunchArgs,
     buildElectronLaunchEnvironment,
     electronMainPath,
     workspaceRoot,
@@ -86,13 +87,11 @@ ipcMain.handle=(channel,handler)=>handle(channel,async(...args)=>{
 require(${JSON.stringify(electronMainPath)});`
     );
     const app = await electron.launch({
-        args: [
-            ...(process.platform === 'linux' && process.env['CI']
-                ? ['--no-sandbox', '--disable-gpu']
-                : []),
-            wrapper,
-            ...(retry ? ['--recover-legacy-playlists'] : []),
-        ],
+        args: buildElectronE2ELaunchArgs(
+            [],
+            retry ? ['--recover-legacy-playlists'] : [],
+            wrapper
+        ),
         env: buildElectronLaunchEnvironment(dataDir),
     });
     captureElectronProcess(app);
@@ -124,7 +123,7 @@ async function verifyBackupReloadRecovery(
     await openSettingsSection(page, 'backup');
     const backup = page.locator('#backup');
     await backup.getByRole('button', { name: 'Export', exact: true }).click();
-    await expect(page.getByText('Playlist backup exported.')).toBeVisible();
+    await expect(page.getByText('Source backup exported.')).toBeVisible();
     await app.evaluate(() => {
         (globalThis as typeof globalThis & StartupTestGlobals)[
             '__failPlaylistReads'

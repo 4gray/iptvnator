@@ -1,0 +1,49 @@
+<button
+    type="button"
+    class="editor-row__logo"
+    tabindex="-1"
+    aria-hidden="true"
+    data-test-id="channel-editor-pick"
+    (click)="onLogoClick($event)"
+>
+    @if (selected()) {
+        <mat-icon class="editor-row__check">check</mat-icon>
+    } @else if (logo(); as url) {
+        <img
+            [src]="url"
+            alt=""
+            loading="lazy"
+            draggable="false"
+            (error)="logo.set(undefined)"
+        />
+    } @else {
+        <mat-icon>live_tv</mat-icon>
+    }
+</button>
+<span class="editor-row__name" [attr.title]="channel().name">{{
+    view.displayName(channel().name)
+}}</span>
+@if (channel().isNew) {
+    <span class="editor-row__new">{{
+        'CHANNEL_VISIBILITY.FILTER_NEW' | translate
+    }}</span>
+}
+@if (hidden()) {
+    <span class="cdk-visually-hidden">{{
+        'CHANNEL_VISIBILITY.FILTER_HIDDEN' | translate
+    }}</span>
+}
+<button
+    type="button"
+    class="editor-row__visibility"
+    tabindex="-1"
+    aria-hidden="true"
+    data-test-id="channel-editor-toggle"
+    [attr.title]="
+        (hidden() ? 'CHANNEL_VISIBILITY.SHOW' : 'CHANNEL_VISIBILITY.HIDE')
+            | translate
+    "
+    (click)="onVisibilityClick($event)"
+>
+    <mat-icon>{{ hidden() ? 'visibility_off' : 'visibility' }}</mat-icon>
+</button>

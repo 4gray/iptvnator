@@ -1,7 +1,19 @@
-import type { StalkerRequestOptions } from './stalker-request-options';
+import {
+    type StalkerRequestOptions,
+    buildStalkerEndpointCandidates,
+    buildStalkerPortalPageCandidates,
+    classifyStalkerProbeResponse,
+    getStalkerRequestErrorStatus,
+    isStalkerAuthFailureResponse,
+    isStalkerProbeTimeout,
+} from '@iptvnator/portal/stalker/client';
 import { Injectable, inject } from '@angular/core';
-import { DataService, resetHostConnectivityGuard } from '@iptvnator/services';
-import { STALKER_REQUEST } from '@iptvnator/shared/interfaces';
+import { DataService } from '@iptvnator/services';
+import { resetHostConnectivityGuard } from '@iptvnator/services/host-connectivity-reset';
+import {
+    STALKER_REQUEST,
+    readStalkerPortalPageUrl,
+} from '@iptvnator/shared/interfaces';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     StalkerPortalCredentials,
@@ -9,13 +21,6 @@ import {
     StalkerSessionService,
 } from './stalker-session.service';
 import { type StalkerPortalIdentity } from './stalker-identity.utils';
-import {
-    buildStalkerEndpointCandidates,
-    classifyStalkerProbeResponse,
-    getStalkerRequestErrorStatus,
-    isStalkerAuthFailureResponse,
-    isStalkerProbeTimeout,
-} from './stalker-portal-discovery.utils';
 
 /** A candidate endpoint answered and its auth behavior was observed. */
 export interface StalkerPortalEndpointResolution {
@@ -66,7 +71,7 @@ export interface StalkerPortalDiscoveryRejection {
 }
 
 /** No candidate answered like a Stalker portal (host down or not a portal). */
-export interface StalkerPortalDiscoveryUnreachable {
+interface StalkerPortalDiscoveryUnreachable {
     status: 'unreachable';
 }
 
@@ -74,6 +79,17 @@ export type StalkerPortalDiscoveryOutcome =
     | StalkerPortalEndpointResolution
     | StalkerPortalDiscoveryRejection
     | StalkerPortalDiscoveryUnreachable;
+
+export interface StalkerPortalDiscoveryOptions extends StalkerRequestOptions {
+    credentials?: StalkerPortalCredentials;
+    signal?: AbortSignal;
+    /** Runs before each endpoint probe, including redirect-derived ones. */
+    onEndpointCandidate?: (candidate: string) => void | Promise<void>;
+}
+
+function isDiscoveryAborted(options: StalkerPortalDiscoveryOptions): boolean {
+    return options.signal?.aborted ?? false;
+}
 
 /** Per-request guard so a hanging host cannot stall discovery forever. */
 const PROBE_TIMEOUT_MS = 20_000;
@@ -149,12 +165,10 @@ export class StalkerPortalDiscoveryService {
         rawUrl: string,
         macAddress: string,
         identity: StalkerPortalIdentity = {},
-        options: StalkerRequestOptions & {
-            credentials?: StalkerPortalCredentials;
-            signal?: AbortSignal;
-        } = {}
+        options: StalkerPortalDiscoveryOptions = {}
     ): Promise<StalkerPortalDiscoveryOutcome> {
         const candidates = buildStalkerEndpointCandidates(rawUrl);
+        const originalCandidateCount = candidates.length;
         let authRejection: StalkerPortalDiscoveryRejection | null = null;
 
         // Discovery runs on import, on an edited connection and on lazy
@@ -162,13 +176,19 @@ export class StalkerPortalDiscoveryService {
         // and must not inherit a refusal recorded for the previous address.
         await resetHostConnectivityGuard(this.dataService, rawUrl);
 
+        // Array iteration includes candidates appended from one landing page.
         for (const candidate of candidates) {
-            if (options.signal?.aborted) return { status: 'unreachable' };
+            if (isDiscoveryAborted(options)) return { status: 'unreachable' };
+            if (options.onEndpointCandidate) {
+                await options.onEndpointCandidate(candidate);
+            }
+            if (isDiscoveryAborted(options)) return { status: 'unreachable' };
             let probeResponse: unknown;
             try {
                 probeResponse = await this.probeContent(candidate, macAddress);
             } catch (error) {
-                if (options.signal?.aborted) return { status: 'unreachable' };
+                if (isDiscoveryAborted(options))
+                    return { status: 'unreachable' };
                 const status = getStalkerRequestErrorStatus(error);
                 if (status === 401 || status === 403) {
                     // The endpoint exists but sits behind an HTTP auth gate —
@@ -209,16 +229,18 @@ export class StalkerPortalDiscoveryService {
                     );
                     continue;
                 }
-                // Connection-level failure (refused, unresolvable host):
-                // every candidate lives on the same host, so further probing
-                // cannot succeed either.
+                // The landing page proved a route exists. A failed candidate
+                // may have followed a different redirect to an offline host.
+                if (candidates.length > originalCandidateCount) {
+                    continue;
+                }
                 this.logger.warn(
                     'Stalker portal probe failed at network level; stopping discovery'
                 );
                 return authRejection ?? { status: 'unreachable' };
             }
 
-            if (options.signal?.aborted) return { status: 'unreachable' };
+            if (isDiscoveryAborted(options)) return { status: 'unreachable' };
             switch (classifyStalkerProbeResponse(probeResponse)) {
                 case 'data':
                     return {
@@ -247,8 +269,30 @@ export class StalkerPortalDiscoveryService {
                     authRejection = authRejection ?? outcome;
                     continue;
                 }
-                case 'not-a-portal':
+                case 'not-a-portal': {
+                    if (candidates.length > originalCandidateCount) continue;
+                    const pageUrl = readStalkerPortalPageUrl(probeResponse);
+                    if (!pageUrl) continue;
+                    const derived = buildStalkerPortalPageCandidates(pageUrl);
+                    if (!derived.length) continue;
+                    const entered = new URL(candidate);
+                    const landing = new URL(derived[0]);
+                    // A new request would recreate credentials stripped by
+                    // the redirect transport on an unsafe transition.
+                    if (
+                        (entered.protocol === 'https:' &&
+                            landing.protocol === 'http:') ||
+                        (entered.hostname !== landing.hostname &&
+                            (options.credentials?.username ||
+                                options.credentials?.password))
+                    ) {
+                        continue;
+                    }
+                    candidates.push(
+                        ...derived.filter((url) => !candidates.includes(url))
+                    );
                     continue;
+                }
             }
         }
 
@@ -263,10 +307,7 @@ export class StalkerPortalDiscoveryService {
         candidate: string,
         macAddress: string,
         identity: StalkerPortalIdentity,
-        options: StalkerRequestOptions & {
-            credentials?: StalkerPortalCredentials;
-            signal?: AbortSignal;
-        }
+        options: StalkerPortalDiscoveryOptions
     ): Promise<
         StalkerPortalEndpointResolution | StalkerPortalDiscoveryRejection
     > {
@@ -276,7 +317,7 @@ export class StalkerPortalDiscoveryService {
         const abandon = new AbortController();
         const cancel = () => abandon.abort();
         options.signal?.addEventListener('abort', cancel, { once: true });
-        if (options.signal?.aborted) cancel();
+        if (isDiscoveryAborted(options)) cancel();
         // Kept so a timed-out attempt can be drained rather than raced.
         const pending = this.stalkerSession.authenticate(
             candidate,

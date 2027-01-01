@@ -97,13 +97,9 @@ function rendererIdentity(
         indexFiles.length !== 1 ||
         javascript.length === 0 ||
         files.length !== 1 + javascript.length + sourceMaps.length ||
-        javascript.length !== sourceMaps.length ||
-        javascript.some(
-            (file) =>
-                !sourceMaps.some(
-                    (sourceMap) => sourceMap.path === `${file.path}.map`
-                )
-        ) ||
+        // Fewer maps than scripts is valid: the capture accepted a script
+        // without one only after reading that it re-exports other chunks.
+        sourceMaps.length === 0 ||
         sourceMaps.some(
             (sourceMap) =>
                 !javascript.some(

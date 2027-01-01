@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { EpgTimelineEmptyStateComponent } from './epg-timeline-empty-state.component';
 
 describe('EpgTimelineEmptyStateComponent', () => {
@@ -14,7 +14,7 @@ describe('EpgTimelineEmptyStateComponent', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
+                        onLangChange: new Subject(),
                         get: () => new BehaviorSubject(''),
                         stream: () => new BehaviorSubject(''),
                     },

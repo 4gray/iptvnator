@@ -1,3 +1,5 @@
+import type { ChannelVisibilityState } from './channel-visibility';
+import type { HiddenStalkerCategories } from './stalker-category-visibility';
 import type { XtreamFavoriteSnapshot } from './xtream-favorite.interface';
 import { PlaybackPositionData } from './playback-position.interface';
 import { M3uRecentlyViewedItem } from './playlist-recently-viewed.interface';
@@ -6,8 +8,8 @@ import { StalkerPortalItem } from './stalker-portal-item.interface';
 export const PLAYLIST_BACKUP_KIND = 'iptvnator-playlist-backup';
 export const PLAYLIST_BACKUP_VERSION = 1;
 
-export type PlaylistBackupPortalType = 'm3u' | 'xtream' | 'stalker';
-export type M3uBackupSourceKind = 'url' | 'file' | 'text';
+type PlaylistBackupPortalType = 'm3u' | 'xtream' | 'stalker';
+type M3uBackupSourceKind = 'url' | 'file' | 'text';
 export type XtreamBackupContentType = 'live' | 'movie' | 'series';
 export type XtreamBackupCategoryType = 'live' | 'movies' | 'series';
 
@@ -15,12 +17,14 @@ export interface PlaylistBackupSettings {
     epgUrls: string[];
 }
 
-export interface PlaylistBackupBaseEntry {
+interface PlaylistBackupBaseEntry {
     portalType: PlaylistBackupPortalType;
     exportedId: string;
     title: string;
     autoRefresh: boolean;
     position?: number;
+    /** Hidden live channels; absent when the source has no decisions. */
+    channelVisibility?: ChannelVisibilityState;
 }
 
 export interface M3uPlaylistBackupEntry extends PlaylistBackupBaseEntry {
@@ -103,7 +107,7 @@ export interface XtreamBackupCollectionItem {
     [field: string]: unknown;
 }
 
-export interface XtreamBackupUserState {
+interface XtreamBackupUserState {
     hiddenCategories: XtreamBackupHiddenCategory[];
     favorites: XtreamBackupFavoriteItem[];
     recentlyViewed: XtreamBackupRecentlyViewedItem[];
@@ -131,6 +135,10 @@ export interface XtreamPlaylistBackupEntry extends PlaylistBackupBaseEntry {
         serverUrl: string;
         username: string;
         password?: string;
+        /** Absent in archives from before these were exported. */
+        userAgent?: string;
+        referrer?: string;
+        origin?: string;
     };
     userState: XtreamBackupUserState;
 }
@@ -157,6 +165,8 @@ export interface StalkerPlaylistBackupEntry extends PlaylistBackupBaseEntry {
         recentlyViewed: StalkerPortalItem[];
         /** Absent in historical archives: preserve existing local activity on restore. */
         playbackPositions?: PlaybackPositionData[];
+        /** Missing in historical archives, which retain existing visibility on merge. */
+        hiddenCategories?: HiddenStalkerCategories;
         /** Parental-lock genres; optional with the same absence rule as Xtream. */
         lockedCategories?: StalkerBackupLockedCategory[];
     };

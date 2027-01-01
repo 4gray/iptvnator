@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { DataService } from '@iptvnator/services';
@@ -5,7 +6,7 @@ import {
     ExternalPlayerSession,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
-import { SettingsStore } from './settings-store.service';
+import { SettingsStore } from '@iptvnator/workspace/runtime/data-access';
 import { PlayerService } from './player.service';
 
 describe('PlayerService', () => {
@@ -46,6 +47,35 @@ describe('PlayerService', () => {
         settingsStore.player.mockReturnValue(VideoPlayer.VideoJs);
     });
 
+    it('tags a native launch with its profile before sending IPC', async () => {
+        const scope = 'profile:11111111-1111-4111-8111-111111111111';
+        setActivePersonalScope(scope);
+        try {
+            await service.openExternalPlayback(
+                {
+                    streamUrl: 'https://media.example.test/movie',
+                    title: 'Synthetic movie',
+                    contentInfo: {
+                        playlistId: 'synthetic-source',
+                        contentXtreamId: 7,
+                        contentType: 'vod',
+                    },
+                },
+                'mpv'
+            );
+            expect(dataService.sendIpcEvent).toHaveBeenCalledWith(
+                'OPEN_MPV_PLAYER',
+                expect.objectContaining({
+                    contentInfo: expect.objectContaining({
+                        personalScope: scope,
+                    }),
+                })
+            );
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
     it('identifies embedded players', () => {
         expect(service.isEmbeddedPlayer(VideoPlayer.VideoJs)).toBe(true);
         expect(service.isEmbeddedPlayer(VideoPlayer.Html5Player)).toBe(true);
@@ -83,6 +113,7 @@ describe('PlayerService', () => {
         const result = await service.openResolvedPlayback({
             streamUrl: 'https://example.com/video.mp4',
             title: 'Example Video',
+            launchId: 'synthetic-launch',
         });
 
         expect(dataService.sendIpcEvent).toHaveBeenCalledWith(
@@ -90,6 +121,7 @@ describe('PlayerService', () => {
             expect.objectContaining({
                 url: 'https://example.com/video.mp4',
                 title: 'Example Video',
+                launchId: 'synthetic-launch',
             })
         );
         expect(result).toEqual(session);

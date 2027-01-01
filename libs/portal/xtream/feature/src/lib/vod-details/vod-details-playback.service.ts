@@ -16,21 +16,24 @@ import {
     createLogger,
     createPendingPlaybackStart,
 } from '@iptvnator/portal/shared/util';
-import {
-    resolveXtreamVodPlaybackSource,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { resolveXtreamVodPlaybackSource } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import {
     ExternalPlayerName,
     ExternalPlayerSession,
     PlaybackPositionData,
+    PlaybackPositionUpdate,
     PlayerContentInfo,
     ResolvedPortalPlayback,
     XtreamVodDetails,
     XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
 import type { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
+import {
+    MiniPlayerService,
+    resumeFromMiniPlayer,
+} from '@iptvnator/ui/playback/mini-player';
 import {
     closeRunningExternalSession,
     runningExternalSession,
@@ -71,6 +74,8 @@ export interface VodDetailsPlaybackBindings {
     reportExternalLaunchFailure?: (error: unknown) => void;
     /** The copy the page's actions act on, for telling a pending reset's copy apart. */
     resetTarget?: Signal<VodResetTarget | null>;
+    /** The page's primary Play / Continue, for a return from the mini player. */
+    resumeFromMiniPlayer?: () => void;
 }
 
 /**
@@ -141,12 +146,27 @@ export class VodDetailsPlaybackService {
     readonly hasPlaybackPosition = this.positions.hasResumable;
 
     constructor() {
-        const stopActivityUpdates = observeActivityChanges(() => {
+        const refreshPosition = () => {
             const id = this.xtreamStore.currentPlaylist()?.id;
             const contentId = this.bindings()?.vodId();
             if (id && contentId && !this.inlinePlayback())
                 void this.loadPosition(id, contentId).catch(() => undefined);
-        });
+        };
+        const switched = () => {
+            this.pendingResets.set([]);
+            this.startGeneration++;
+            this.pendingStart.retire(this.bindings()?.vodId());
+            this.closeInlinePlayer();
+            this.positions.reset();
+            refreshPosition();
+        };
+        // Back from the mini player: the page's own Play / Continue.
+        resumeFromMiniPlayer(
+            () => !!this.bindings()?.vodInfo() && this.positionLoaded(),
+            () => this.bindings()?.resumeFromMiniPlayer?.()
+        );
+        const stopActivityUpdates = observeActivityChanges(refreshPosition);
+        window.addEventListener('iptvnator-profile-switched', switched);
         const unsubscribePositionUpdates =
             this.playbackPositionBridge.onPlaybackPositionUpdate(
                 (data: PlaybackPositionData) => this.positions.trackOwned(data)
@@ -154,6 +174,7 @@ export class VodDetailsPlaybackService {
 
         inject(DestroyRef).onDestroy(() => {
             stopActivityUpdates();
+            window.removeEventListener('iptvnator-profile-switched', switched);
             this.positions.destroy();
             unsubscribePositionUpdates?.();
         });
@@ -258,14 +279,24 @@ export class VodDetailsPlaybackService {
         this.positionWriter.reset();
     }
 
+    private readonly miniPlayer = inject(MiniPlayerService);
+
+    /**
+     * Before the page's own Back. With the mini player on, the player stays
+     * until the route goes, so a playing title can move into the window.
+     */
+    closeBeforeLeaving(): void {
+        if (!this.miniPlayer.enabled()) this.closeInlinePlayer();
+    }
+
     private readonly positionWriter = createInlinePlaybackPositionWriter({
         playback: this.inlinePlayback,
         save: (playlistId, position) =>
-            void this.playbackPositions.savePlaybackPosition(
-                playlistId,
-                position
-            ),
+            this.playbackPositions.savePlaybackPosition(playlistId, position),
         onSaved: (position) => this.positions.track(position),
+        // The route effect closes the player after the route has moved on.
+        ownerKey: () =>
+            `${this.xtreamStore.currentPlaylist()?.id}:${this.bindings()?.vodId()}`,
     });
 
     /**
@@ -273,10 +304,7 @@ export class VodDetailsPlaybackService {
      * resume latch. Multi-source reads the same answer before carrying a
      * timecode to another source.
      */
-    handleInlineTimeUpdate(event: {
-        currentTime: number;
-        duration: number;
-    }): boolean {
+    handleInlineTimeUpdate(event: PlaybackPositionUpdate): boolean {
         return this.positionWriter.handleTimeUpdate(event);
     }
 

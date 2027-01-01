@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 import { TestBed } from '@angular/core/testing';
 import {
     PORTAL_EXTERNAL_PLAYBACK,
@@ -8,8 +9,8 @@ import {
 import {
     XTREAM_DATA_SOURCE,
     type XtreamPlaylistData,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     PlaybackPositionRuntimeBridgeService,
     RuntimeCapabilitiesService,
@@ -39,6 +40,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
     let positionListener: ((data: PlaybackPositionData) => void) | undefined;
     const addRecentItem = jest.fn();
     const xtreamDataSource = {
+        supportsPortableHistory: jest.fn().mockResolvedValue(false),
         getContentByXtreamId: jest.fn(),
         addRecentItem: jest.fn(),
     };
@@ -53,6 +55,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
     >({ id: ROUTE_PLAYLIST });
     const routeVodId = signal(ROUTE_VOD_ID);
     const getPlaybackPosition = jest.fn();
+    const savePlaybackPosition = jest.fn();
 
     function deferred<T>() {
         let resolve!: (value: T) => void;
@@ -91,6 +94,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
     }
 
     beforeEach(() => {
+        xtreamDataSource.supportsPortableHistory.mockResolvedValue(false);
         activeSession.set(null);
         activeSource.set(null);
         currentPlaylist.set({ id: ROUTE_PLAYLIST });
@@ -111,6 +115,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         supersedePendingSwitch.mockClear();
         getPlaybackPosition.mockReset();
         getPlaybackPosition.mockResolvedValue(null);
+        savePlaybackPosition.mockReset();
 
         TestBed.configureTestingModule({
             providers: [
@@ -134,7 +139,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                     provide: PORTAL_PLAYBACK_POSITIONS,
                     useValue: {
                         getPlaybackPosition,
-                        savePlaybackPosition: jest.fn(),
+                        savePlaybackPosition,
                     },
                 },
                 {
@@ -232,12 +237,17 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
             currentPlaylist.set({
                 id: ROUTE_PLAYLIST,
                 userAgent: 'SyntheticPlayer/1.0',
+                referrer: 'https://portal.example/player',
+                origin: 'https://portal.example',
             });
-            expect(service.buildVodPlayback(movie, false)?.userAgent).toBe(
-                'SyntheticPlayer/1.0'
-            );
+            expect(service.buildVodPlayback(movie, false)).toMatchObject({
+                userAgent: 'SyntheticPlayer/1.0',
+                referer: 'https://portal.example/player',
+                origin: 'https://portal.example',
+            });
             currentPlaylist.set({ id: 'synthetic-other' });
             const playback = service.buildVodPlayback(movie, false);
+            expect(playback?.contentInfo?.playlistId).toBe('synthetic-other');
             expect(playback?.userAgent).toBeUndefined();
             expect(playback?.referer).toBeUndefined();
             expect(playback?.origin).toBeUndefined();
@@ -359,10 +369,14 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         detail.name = 'Later detail';
         detail.tmdb_id = 999;
 
+        const saved = deferred<void>();
+        xtreamDataSource.addRecentItem.mockImplementationOnce(async () => {
+            saved.resolve();
+        });
         TestBed.inject(PlaybackHistoryGate).confirm({
             streamUrls: ['https://example.com/route.mkv'],
         });
-        await Promise.resolve();
+        await saved.promise;
 
         expect(addRecentItem).not.toHaveBeenCalled();
         expect(xtreamDataSource.getContentByXtreamId).toHaveBeenCalledWith(
@@ -371,7 +385,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
             'movie'
         );
         expect(xtreamDataSource.addRecentItem).toHaveBeenCalledWith(
-            { id: 77, type: 'movie' },
+            { id: 77, type: 'movie', providerId: ROUTE_VOD_ID },
             ROUTE_PLAYLIST,
             undefined,
             expect.objectContaining({
@@ -383,11 +397,15 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
     });
 
     it.each([
-        ['the API-only data source', false, 1],
-        ['the SQLite data source', true, 0],
+        ['the API-only data source', false, 1, false],
+        ['the SQLite data source', true, 0, false],
+        ['verified portable native history', true, 1, true],
     ])(
         'keys a late, uncached write by Xtream id only for %s',
-        async (_label, sqlite: boolean, saves: number) => {
+        async (_label, sqlite: boolean, saves: number, portable: boolean) => {
+            xtreamDataSource.supportsPortableHistory.mockResolvedValue(
+                portable
+            );
             // A partial Electron bridge still selects the API-only source.
             jest.spyOn(
                 TestBed.inject(RuntimeCapabilitiesService),
@@ -404,16 +422,20 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
             TestBed.inject(PlaybackHistoryGate).confirm({
                 streamUrls: ['https://example.com/route.mkv'],
             });
-            await Promise.resolve();
-            await Promise.resolve();
+            await new Promise((resolve) => setTimeout(resolve, 0));
 
             expect(xtreamDataSource.addRecentItem).toHaveBeenCalledTimes(saves);
             if (saves) {
                 expect(xtreamDataSource.addRecentItem).toHaveBeenCalledWith(
-                    { id: ROUTE_VOD_ID, type: 'movie' },
+                    {
+                        id: ROUTE_VOD_ID,
+                        type: 'movie',
+                        providerId: ROUTE_VOD_ID,
+                    },
                     ROUTE_PLAYLIST,
                     undefined,
-                    expect.objectContaining({ title: 'Slow external launch' })
+                    expect.objectContaining({ title: 'Slow external launch' }),
+                    ...(sqlite ? [expect.any(String)] : [])
                 );
             }
         }
@@ -657,6 +679,88 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         ).toBe(false);
     });
 
+    describe('closing the inline player', () => {
+        function playRouteMovie(from: number, to: number): void {
+            service.inlinePlayback.set({
+                streamUrl: 'https://example.com/route.mkv',
+                title: 'Example Movie',
+                contentInfo: {
+                    playlistId: ROUTE_PLAYLIST,
+                    contentXtreamId: ROUTE_VOD_ID,
+                    contentType: 'vod',
+                },
+            });
+            for (let second = from; second <= to; second++) {
+                service.handleInlineTimeUpdate({
+                    currentTime: second,
+                    duration: 7744,
+                });
+            }
+        }
+
+        const savedSeconds = () =>
+            savePlaybackPosition.mock.calls.map(
+                ([, position]) => position.positionSeconds
+            );
+
+        it('keeps the player on Back while the mini player can take it', () => {
+            playRouteMovie(600, 614);
+            const enabled = jest.spyOn(
+                TestBed.inject(MiniPlayerService) as { enabled: () => boolean },
+                'enabled'
+            );
+
+            enabled.mockReturnValue(true);
+            service.closeBeforeLeaving();
+            expect(service.inlinePlayback()).not.toBeNull();
+
+            enabled.mockReturnValue(false);
+            service.closeBeforeLeaving();
+            expect(service.inlinePlayback()).toBeNull();
+        });
+
+        it('saves the latest position, so Resume does not go back', () => {
+            playRouteMovie(600, 614);
+
+            service.closeInlinePlayer();
+
+            expect(savedSeconds()).toEqual([600, 614]);
+            expect(savePlaybackPosition).toHaveBeenLastCalledWith(
+                ROUTE_PLAYLIST,
+                expect.objectContaining({ contentXtreamId: ROUTE_VOD_ID })
+            );
+            expect(service.routePlaybackPosition()?.positionSeconds).toBe(614);
+        });
+
+        it('saves the movie a new start supersedes before mounting it', async () => {
+            playRouteMovie(600, 614);
+            openResolvedPlayback.mockResolvedValue(undefined);
+
+            await service.playVod({
+                info: {},
+                movie_data: {
+                    stream_id: ROUTE_VOD_ID,
+                    container_extension: 'mkv',
+                },
+            } as unknown as XtreamVodDetails);
+
+            expect(savedSeconds()).toEqual([600, 614]);
+        });
+
+        it('keeps the old movie out of the route it moved on to', () => {
+            playRouteMovie(600, 614);
+            routeVodId.set(ROUTE_VOD_ID + 1);
+
+            service.closeInlinePlayer();
+
+            expect(savedSeconds()).toEqual([600, 614]);
+            // The flushed row is persisted but not mirrored: the page state
+            // still holds the earlier tick until the route resets it.
+            expect(service.routePlaybackPosition()?.positionSeconds).toBe(600);
+            expect(service.vodPlaybackPosition()?.positionSeconds).toBe(600);
+        });
+    });
+
     describe('position updates from the bridge', () => {
         function emit(playlistId: string, contentXtreamId: number, at: number) {
             positionListener?.({
@@ -735,6 +839,25 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         expect(service.playbackStartPending()).toBe(false);
     });
 
+    it('retires a Resume start waiting for an external close when the profile changes', async () => {
+        const launched = sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID);
+        activeSession.set(launched);
+        const closing = deferred<void>();
+        closeSession.mockReturnValueOnce(closing.promise);
+        const pending = service.startResolvedPlayback({
+            streamUrl: 'https://media.example.test/movie',
+            title: 'Synthetic movie',
+            startTime: 120,
+            contentInfo: launched.contentInfo,
+        });
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(service.playbackStartPending()).toBe(false);
+        closing.resolve();
+        expect(await pending).toBe(false);
+        expect(openResolvedPlayback).not.toHaveBeenCalled();
+        expect(service.inlinePlayback()).toBeNull();
+    });
+
     it('does not carry a pending start over to the next routed movie', async () => {
         const launched = sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID);
         activeSession.set(launched);
@@ -757,6 +880,77 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
     });
 
     describe('stored position loads', () => {
+        it('retires inline checkpoints and held progress when the profile changes', () => {
+            service.inlinePlayback.set({
+                streamUrl: 'https://media.example.test/movie',
+                title: 'Synthetic movie',
+                contentInfo: {
+                    playlistId: ROUTE_PLAYLIST,
+                    contentXtreamId: ROUTE_VOD_ID,
+                    contentType: 'vod',
+                },
+            });
+            service.handleInlineTimeUpdate({ currentTime: 10, duration: 100 });
+            service.handleInlineTimeUpdate({ currentTime: 11, duration: 100 });
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            const saves = savePlaybackPosition.mock.calls.length;
+            service.handleInlineTimeUpdate({
+                currentTime: 12,
+                duration: 100,
+                checkpoint: true,
+            });
+            service.closeInlinePlayer();
+            expect(service.vodPlaybackPosition()).toBeNull();
+            expect(service.routePlaybackPosition()).toBeNull();
+            expect(savePlaybackPosition).toHaveBeenCalledTimes(saves);
+            expect(service.inlinePlayback()).toBeNull();
+        });
+
+        it.each([false, true])(
+            'clears mounted resume data and retires old reads on a profile switch, inline=%s',
+            async (inline) => {
+                getPlaybackPosition.mockResolvedValueOnce(
+                    positionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID, 120)
+                );
+                await service.loadPosition(ROUTE_PLAYLIST, ROUTE_VOD_ID);
+                expect(service.hasPlaybackPosition()).toBe(true);
+                const oldRead = deferred<PlaybackPositionData | null>();
+                getPlaybackPosition.mockReturnValueOnce(oldRead.promise);
+                const pending = service.loadPosition(
+                    ROUTE_PLAYLIST,
+                    ROUTE_VOD_ID
+                );
+                if (inline)
+                    service.inlinePlayback.set({
+                        streamUrl: 'https://media.example.test/movie',
+                        title: 'Synthetic movie',
+                    });
+                const nextRead = deferred<PlaybackPositionData | null>();
+                getPlaybackPosition.mockReturnValueOnce(nextRead.promise);
+
+                window.dispatchEvent(new Event('iptvnator-profile-switched'));
+                expect(service.vodPlaybackPosition()).toBeNull();
+                expect(service.routePlaybackPosition()).toBeNull();
+                expect(service.hasPlaybackPosition()).toBe(false);
+                expect(service.positionLoaded()).toBe(false);
+
+                oldRead.resolve(positionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID, 120));
+                await pending;
+                expect(service.routePlaybackPosition()).toBeNull();
+                expect(service.positionLoaded()).toBe(false);
+                if (!inline) {
+                    nextRead.resolve(
+                        positionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID, 30)
+                    );
+                    await nextRead.promise;
+                    await Promise.resolve();
+                    expect(
+                        service.routePlaybackPosition()?.positionSeconds
+                    ).toBe(30);
+                }
+            }
+        );
+
         it('drops a result after the route changes without starting another load', async () => {
             const oldLoad = deferred<PlaybackPositionData | null>();
             getPlaybackPosition.mockReturnValueOnce(oldLoad.promise);

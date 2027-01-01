@@ -1,66 +1,8 @@
 @use '../../../../styles/app-controls' as controls;
+@use '../../../../styles/episode-layout';
 
 .seasons-section {
     width: 100%;
-}
-
-.empty-state-panel {
-    display: grid;
-    justify-items: center;
-    gap: 14px;
-    width: min(100%, 520px);
-    margin: 0 auto;
-    padding: 32px 28px;
-    // The theme's panel surface (white in light, raised slate in dark) and
-    // on-surface hairlines, so the panel shows in both themes; white tints
-    // vanished on the light content background.
-    border: 1px solid color-mix(in srgb, var(--app-on-surface) 8%, transparent);
-    border-radius: 16px;
-    background: var(--app-widget-bg);
-    box-shadow: var(--app-widget-shadow);
-    text-align: center;
-
-    &__icon {
-        display: grid;
-        place-items: center;
-        width: 64px;
-        height: 64px;
-        border-radius: 50%;
-        background: color-mix(in srgb, var(--app-on-surface) 5%, transparent);
-        border: 1px solid
-            color-mix(in srgb, var(--app-on-surface) 8%, transparent);
-        color: color-mix(in srgb, var(--app-on-surface) 52%, transparent);
-
-        mat-icon {
-            font-size: 30px;
-            width: 30px;
-            height: 30px;
-        }
-    }
-
-    &__title {
-        margin: 0;
-        color: var(--text-primary);
-        font-size: 1.125rem;
-        font-weight: 600;
-        letter-spacing: -0.02em;
-    }
-
-    &__message {
-        max-width: 40ch;
-        margin: 0;
-        color: var(--text-secondary);
-        font-size: 0.9375rem;
-        line-height: 1.6;
-    }
-
-    &--season {
-        border-color: color-mix(
-            in srgb,
-            var(--app-on-surface) 10%,
-            transparent
-        );
-    }
 }
 
 // Episodes header: the shared section header with the season picker after
@@ -71,10 +13,15 @@
         min-width: 0;
     }
 
-    // The list/grid switch: the kit's segmented control with 30×26
-    // icon-only segments, 32px tall like the season picker in this header.
-    .view-toggle mat-button-toggle-group {
-        @include controls.segmented-control(26px, 16px, 30px);
+    .view-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--app-space-2);
+    }
+
+    .play-random-episode {
+        @include controls.ghost-icon-button(32px, 16px);
+        flex-shrink: 0;
     }
 }
 
@@ -87,7 +34,7 @@
     max-width: 72ch;
     margin: 4px 0 24px;
     padding-left: 52px;
-    font-size: 13px;
+    font-size: var(--app-text-sm);
     line-height: 1.55;
     color: var(--text-secondary);
 }
@@ -97,42 +44,13 @@
 // ============================================================================
 
 .episodes-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
-    gap: 20px 16px;
-    width: 100%;
+    @include episode-layout.grid;
 }
 
-// Borderless rows separated by a hairline inset past the number column. The
-// hairline gives way around a hovered, focused or highlighted row, so the
-// row's fill never sits against a line.
 .episodes-list {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    @include episode-layout.list;
 
-    > app-episode-item + app-episode-item::before {
-        content: '';
-        position: absolute;
-        top: -2px;
-        right: 12px;
-        left: 56px;
-        height: 1px;
-        background: color-mix(in srgb, var(--app-on-surface) 7%, transparent);
-        pointer-events: none;
-    }
-
-    // Bare rows have no thumbnail: the hairline starts past the number.
-    &--bare > app-episode-item + app-episode-item::before {
-        left: 48px;
-    }
-
-    > app-episode-item:hover::before,
-    > app-episode-item:focus-within::before,
-    > app-episode-item.episode-item--current::before,
-    > app-episode-item:hover + app-episode-item::before,
-    > app-episode-item:focus-within + app-episode-item::before,
-    > app-episode-item.episode-item--current + app-episode-item::before {
-        opacity: 0;
+    &--bare {
+        @include episode-layout.list-bare;
     }
 }

@@ -19,8 +19,8 @@
     height: 100%;
     display: flex;
     flex-direction: column;
-    padding: 36px 28px;
-    background: rgba(11, 20, 16, 0.94);
+    padding: var(--tv-safe-y) 32px;
+    background: rgba(var(--tv-bg-rgb), 0.94);
 }
 .channels-overlay .live-overlay-panel {
     width: 38%;
@@ -28,8 +28,8 @@
     max-width: 680px;
     background: linear-gradient(
         100deg,
-        rgba(11, 20, 16, 0.97),
-        rgba(11, 20, 16, 0.88)
+        rgba(var(--tv-bg-rgb), 0.97),
+        rgba(var(--tv-bg-rgb), 0.88)
     );
 }
 .live-overlay-panel > .channel-pane {
@@ -44,14 +44,14 @@
     background: transparent;
 }
 .live-overlay .channel-pane-header button {
-    background: rgba(39, 61, 49, 0.85);
+    background: var(--tv-control-hover);
 }
 .live-overlay .channel.is-playing {
-    background: #234334;
+    background: var(--tv-raised);
 }
 .live-overlay-panel > [role='alert'] {
     margin: 12px 8px 0;
-    font-size: 18px;
+    font-size: var(--tv-type-meta);
 }
 .live-information .section-title {
     display: block;
@@ -60,13 +60,13 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    line-height: 36px;
+    line-height: 1.3;
 }
 .live-information .section-title .actions {
     margin-top: 8px;
 }
 .live-information .section-title button {
-    font-size: 18px;
+    font-size: var(--tv-type-meta);
 }
 @media (max-width: 1400px) {
     .live-overlay-panel {

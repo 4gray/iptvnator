@@ -1,5 +1,11 @@
 import type { WebVideoControlsOptions } from '../player-controls/web-video-controls.adapter';
+import type { WebVideoTimeline } from '../player-controls/web-video-controls.media-helpers';
 import type { WebVideoControlsAdapter } from '../player-controls/web-video-controls.adapter';
+import { isNativeVideoFullscreen } from '../web-video-support/webkit-video-fullscreen';
+import {
+    MatroskaSubtitles,
+    prepareSubtitleTrack,
+} from '../web-video-support/matroska-subtitles';
 import { VjsAudioTracks } from './vjs-audio-tracks';
 import type { VideoJsPlayer } from './vjs-player.types';
 import { VjsQualityLevels } from './vjs-quality-levels';
@@ -10,11 +16,14 @@ export interface VjsPlayerControlsBridgeConfig {
     adapter: WebVideoControlsAdapter;
     isLive: () => boolean;
     showCaptions: () => boolean;
+    /** Engine-owned timeline (MPEG-TS archive seeking), when there is one. */
+    timeline?: () => WebVideoTimeline | null;
 }
 
 export class VjsPlayerControlsBridge {
     private readonly audioTracks: VjsAudioTracks;
     private readonly textTracks: VjsTextTracks;
+    private readonly matroska = new MatroskaSubtitles();
     private readonly qualityLevels: VjsQualityLevels;
     private video: HTMLVideoElement | null = null;
     private sourceActive = false;
@@ -23,10 +32,15 @@ export class VjsPlayerControlsBridge {
     private readonly adapterOptions: WebVideoControlsOptions = {
         isLive: () => this.config.isLive(),
         getDuration: () => this.readDuration(),
+        getTimeline: () => this.config.timeline?.() ?? null,
         getAudioTracks: () => this.audioTracks.getAudioTracks(),
         setAudioTrack: (id) => this.audioTracks.setAudioTrack(id),
         getSubtitleTracks: () => this.textTracks.getSubtitleTracks(),
-        setSubtitleTrack: (id) => this.textTracks.setSubtitleTrack(id),
+        discoverSubtitleTracks: () => this.discoverSubtitleTracks(),
+        setSubtitleTrack: (id) => {
+            this.textTracks.setSubtitleTrack(id);
+            this.matroska.refresh();
+        },
         getQualityLevels: () => this.qualityLevels.getQualityLevels(),
         setQualityLevel: (id) => this.qualityLevels.setQualityLevel(id),
         isAutoQualityEnabled: () => this.qualityLevels.isAutoQualityEnabled(),
@@ -42,6 +56,7 @@ export class VjsPlayerControlsBridge {
         this.textTracks = new VjsTextTracks({
             player: config.player,
             showCaptions: config.showCaptions,
+            nativeFullscreen: () => isNativeVideoFullscreen(this.video),
             refresh,
         });
         this.qualityLevels = new VjsQualityLevels({
@@ -55,6 +70,7 @@ export class VjsPlayerControlsBridge {
             return;
         }
 
+        this.matroska.clear();
         this.video = video;
         this.config.adapter.attach(video, this.adapterOptions);
         if (this.sourceActive) {
@@ -71,6 +87,7 @@ export class VjsPlayerControlsBridge {
             return;
         }
 
+        this.matroska.clear();
         this.audioTracks.resetSource();
         this.textTracks.resetSource();
         this.qualityLevels.resetSource();
@@ -87,6 +104,7 @@ export class VjsPlayerControlsBridge {
         if (this.sourceActive) {
             this.bindTrackLists();
             this.textTracks.refreshInputs();
+            this.matroska.refresh();
         }
         this.config.adapter.refresh();
     }
@@ -96,6 +114,7 @@ export class VjsPlayerControlsBridge {
             return;
         }
 
+        this.matroska.clear();
         this.audioTracks.clear();
         this.textTracks.clear();
         this.qualityLevels.clear();
@@ -108,6 +127,7 @@ export class VjsPlayerControlsBridge {
             return;
         }
 
+        this.matroska.clear();
         this.audioTracks.clear();
         this.textTracks.clear();
         this.qualityLevels.clear();
@@ -117,6 +137,34 @@ export class VjsPlayerControlsBridge {
         this.video = null;
         this.sourceActive = false;
         this.destroyed = true;
+    }
+
+    private discoverSubtitleTracks(): void {
+        if (!this.sourceActive || !this.video) return;
+        const { player, isLive, showCaptions, adapter } = this.config;
+        this.matroska.discover({
+            video: this.video,
+            isLive,
+            showCaptions,
+            hasSubtitles: () => this.textTracks.getSubtitleTracks().length > 0,
+            refresh: () => adapter.refresh(),
+            addTrack: ({ label, language }) => {
+                // Video.js may emulate text tracks independently of video.textTracks.
+                const element = player.addRemoteTextTrack(
+                    { kind: 'subtitles', label, language },
+                    true
+                );
+                const remove = () => player.removeRemoteTextTrack(element);
+                if (element instanceof HTMLTrackElement) {
+                    return prepareSubtitleTrack(element, remove);
+                }
+                const { track } = element as unknown as Pick<
+                    HTMLTrackElement,
+                    'track'
+                >;
+                return { track, remove };
+            },
+        });
     }
 
     private bindTrackLists(): void {

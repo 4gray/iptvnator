@@ -72,26 +72,6 @@ export function isLikelyContainerIssue(
     );
 }
 
-export function mergeCodecMetadata(
-    metadata: PlaybackSourceMetadata,
-    codecs: Pick<PlaybackSourceMetadataInput, 'audioCodecs' | 'videoCodecs'>
-): PlaybackSourceMetadata {
-    const audioCodecs = normalizeCodecs([
-        ...metadata.audioCodecs,
-        ...(codecs.audioCodecs ?? []),
-    ]);
-    const videoCodecs = normalizeCodecs([
-        ...metadata.videoCodecs,
-        ...(codecs.videoCodecs ?? []),
-    ]);
-
-    return {
-        ...metadata,
-        audioCodecs,
-        videoCodecs,
-    };
-}
-
 function inferContainerFromMimeType(mimeType: string | undefined): string {
     if (!mimeType) {
         return '';

@@ -1,7 +1,5 @@
-button {
-    margin: 0 15px;
-}
-
-textarea {
-    height: 300px !important;
+// A pasted playlist is long: start the textarea taller than the field's
+// four lines; it still resizes vertically.
+textarea.app-field__control {
+    height: 300px;
 }

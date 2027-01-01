@@ -1,0 +1,142 @@
+@use '../../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../../ui/styles/breakpoints' as bp;
+
+:host {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.channel-editor__header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: baseline;
+    gap: var(--app-space-3);
+    padding: var(--app-space-3) var(--app-space-4) var(--app-space-1);
+}
+
+.channel-editor__title {
+    margin: 0;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-xl);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.channel-editor__source {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--app-body-color);
+    font-size: var(--app-text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.channel-editor__total {
+    color: var(--app-muted-color);
+    font-size: var(--app-text-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    @include bp.width-below(phone) {
+        display: none;
+    }
+}
+
+.channel-editor__done {
+    align-self: center;
+    margin-inline-start: auto;
+    @include controls.accent-button(sm);
+}
+
+.channel-editor__body {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.channel-editor__main {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 var(--app-space-4);
+}
+
+.channel-editor__channels {
+    height: 100%;
+    outline: none;
+}
+
+.channel-editor__panel {
+    flex: 0 0 auto;
+
+    &--categories {
+        width: 248px;
+        border-inline-end: 1px solid var(--app-separator);
+    }
+
+    &--details {
+        width: 288px;
+        border-inline-start: 1px solid var(--app-separator);
+    }
+}
+
+.channel-editor__backdrop {
+    display: none;
+}
+
+// Without room beside the channels a panel lies over them.
+@mixin overlaid($side) {
+    .channel-editor__panel--#{$side} {
+        position: absolute;
+        z-index: 2;
+        top: 0;
+        bottom: 0;
+        max-width: 86%;
+        background: var(--app-content-bg);
+        box-shadow: var(--app-elev-3);
+    }
+
+    .channel-editor__backdrop--#{$side} {
+        position: absolute;
+        z-index: 1;
+        display: block;
+        inset: 0;
+        padding: 0;
+        border: 0;
+        background: rgb(0 0 0 / 0.32);
+    }
+}
+
+@include bp.width-below(laptop) {
+    @include overlaid(categories);
+
+    .channel-editor__panel--categories {
+        inset-inline-start: 0;
+    }
+}
+
+@include bp.width-below(desktop) {
+    @include overlaid(details);
+
+    .channel-editor__panel--details {
+        inset-inline-end: 0;
+    }
+}
+
+.channel-editor__loading {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-3);
+    width: min(320px, 80%);
+    margin: auto;
+    color: var(--app-body-color);
+    font-size: var(--app-text-sm);
+    text-align: center;
+
+    p {
+        margin: 0;
+    }
+}

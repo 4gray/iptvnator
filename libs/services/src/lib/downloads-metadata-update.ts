@@ -1,4 +1,7 @@
 import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('DownloadsService');
 
 interface DownloadMetadataHost {
     isAvailable(): boolean;
@@ -20,7 +23,7 @@ export async function updateDownloadMetadata(
         if (result.success) await host.loadDownloads();
         return result;
     } catch (error) {
-        console.error('[DownloadsService] Metadata update error:', error);
+        logger.error('Metadata update error:', error);
         return {
             success: false,
             error: error instanceof Error ? error.message : String(error),

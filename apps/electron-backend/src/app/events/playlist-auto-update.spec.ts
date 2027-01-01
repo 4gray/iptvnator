@@ -61,7 +61,7 @@ describe('autoUpdatePlaylists', () => {
         mockFetchPlaylistFromFile.mockReset();
         mockFetchPlaylistFromUrl.mockReset();
         consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation();
-        consoleLogSpy = jest.spyOn(console, 'log').mockImplementation();
+        consoleLogSpy = jest.spyOn(console, 'info').mockImplementation();
         consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation();
     });
 
@@ -92,7 +92,7 @@ describe('autoUpdatePlaylists', () => {
         expect(mockFetchPlaylistFromUrl).toHaveBeenCalledWith(
             'https://reachable.test/list.m3u',
             'reachable',
-            {}
+            { timeoutMs: 30_000 }
         );
 
         unresponsive.resolve(createPlaylist({ title: 'Slow but refreshed' }));
@@ -130,6 +130,7 @@ describe('autoUpdatePlaylists', () => {
             { playlistId: 'reachable', status: 'updated', title: 'reachable' },
         ]);
         expect(consoleErrorSpy).toHaveBeenCalledWith(
+            '[Playlists]',
             'Failed to update playlist "broken":',
             expect.objectContaining({
                 message: 'timeout of 30000ms exceeded',
@@ -227,7 +228,7 @@ describe('autoUpdatePlaylists', () => {
         expect(mockFetchPlaylistFromUrl).toHaveBeenCalledWith(
             playlist.url,
             playlist.title,
-            { userAgent: playlist.userAgent }
+            { userAgent: playlist.userAgent, timeoutMs: 30_000 }
         );
     });
 
@@ -258,12 +259,13 @@ describe('autoUpdatePlaylists', () => {
             { playlistId: 'reachable', status: 'updated', title: 'reachable' },
         ]);
         expect(consoleWarnSpy).toHaveBeenCalledWith(
+            '[Playlists]',
             'Skipping playlist "No source": no URL or file path found'
         );
         expect(mockFetchPlaylistFromUrl).toHaveBeenCalledWith(
             'https://reachable.test/list.m3u',
             'reachable',
-            { trustedInsecureTlsHosts: ['self-signed.test'] }
+            { trustedInsecureTlsHosts: ['self-signed.test'], timeoutMs: 30_000 }
         );
     });
 
@@ -277,8 +279,8 @@ describe('autoUpdatePlaylists', () => {
             ),
         ]);
 
-        const loggedMessages = consoleLogSpy.mock.calls.map(([message]) =>
-            String(message)
+        const loggedMessages = consoleLogSpy.mock.calls.map((args) =>
+            args.map(String).join(' ')
         );
         expect(
             loggedMessages.some((message) => message.includes('hunter2'))

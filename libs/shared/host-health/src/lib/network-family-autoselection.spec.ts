@@ -8,7 +8,7 @@ import {
 
 describe('network family autoselection tuning', () => {
     it('raises the attempt timeout when the operator set nothing', () => {
-        const setAttemptTimeout = jest.fn();
+        const setAttemptTimeout = vi.fn();
 
         const applied = applyDefaultAutoSelectFamilyAttemptTimeout({
             execArgv: [],
@@ -23,7 +23,7 @@ describe('network family autoselection tuning', () => {
     });
 
     it('keeps an explicit --network-family-autoselection-attempt-timeout=<ms> flag', () => {
-        const setAttemptTimeout = jest.fn();
+        const setAttemptTimeout = vi.fn();
 
         const applied = applyDefaultAutoSelectFamilyAttemptTimeout({
             execArgv: [`${AUTO_SELECT_FAMILY_ATTEMPT_TIMEOUT_FLAG}=1000`],
@@ -36,7 +36,7 @@ describe('network family autoselection tuning', () => {
     });
 
     it('keeps the flag when it is passed as a separate argument', () => {
-        const setAttemptTimeout = jest.fn();
+        const setAttemptTimeout = vi.fn();
 
         const applied = applyDefaultAutoSelectFamilyAttemptTimeout({
             execArgv: [AUTO_SELECT_FAMILY_ATTEMPT_TIMEOUT_FLAG, '1000'],
@@ -49,7 +49,7 @@ describe('network family autoselection tuning', () => {
     });
 
     it('keeps the flag when it arrives through NODE_OPTIONS', () => {
-        const setAttemptTimeout = jest.fn();
+        const setAttemptTimeout = vi.fn();
 
         const applied = applyDefaultAutoSelectFamilyAttemptTimeout({
             execArgv: [],
@@ -62,7 +62,7 @@ describe('network family autoselection tuning', () => {
     });
 
     it('keeps the underscore spelling Node also accepts', () => {
-        const setAttemptTimeout = jest.fn();
+        const setAttemptTimeout = vi.fn();
 
         const viaArgv = applyDefaultAutoSelectFamilyAttemptTimeout({
             execArgv: ['--network_family_autoselection_attempt_timeout=500'],
@@ -114,7 +114,7 @@ describe('network family autoselection tuning', () => {
     });
 
     it('ignores the flag text embedded in another option value or name', () => {
-        const setAttemptTimeout = jest.fn();
+        const setAttemptTimeout = vi.fn();
 
         // The flag string inside another option's VALUE is not the option.
         const applied = applyDefaultAutoSelectFamilyAttemptTimeout({

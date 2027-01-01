@@ -1,15 +1,219 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
-    Kind,
     CatalogSortPreferences,
+    type CategoryProjections,
     LatestRequest,
+    loadHomeCatalogues,
     Media,
-    Program,
     ProviderClient,
 } from '@iptvnator/tv/util';
+import {
+    exceedsSizeLimit,
+    tvLibraryReadOptimizations,
+} from '@iptvnator/tv/data-access';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import type { Route } from './navigation';
-import { useCatalog } from './use-catalog';
+import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
+import { useProgrammeGuide } from './use-programme-guide';
+import {
+    movieDescriptionOptimizationEnabled,
+    useMovieDescription,
+} from './use-movie-description';
+const EMPTY_HOME: Media[] = [];
+
+// The viewer may have moved down to an old result while a search was pending.
+function restoreReplacedResultFocus() {
+    const focused = document.activeElement;
+    if (!focused?.closest('.virtual-collection, .channels')) return;
+    const input = document.querySelector<HTMLInputElement>(
+        '.tv-search-field input[aria-busy="true"]'
+    );
+    if (!input) return;
+    requestAnimationFrame(() => {
+        if (
+            !focused.isConnected &&
+            document.activeElement === document.body &&
+            input.isConnected &&
+            !input.closest('[hidden]')
+        )
+            input.focus({ preventScroll: true });
+    });
+}
+
+function finishCatalogueFocus(pending: string, finish: () => void) {
+    if (!pending) restoreReplacedResultFocus();
+    finish();
+}
+
+async function homeTitles(
+    client: ProviderClient,
+    signal: AbortSignal,
+    selections: CategoryProjections
+) {
+    const failures: unknown[] = [];
+    const lists = await loadHomeCatalogues(client, signal, (kind) =>
+        client
+            .catalog(kind, '', 0, '', signal, undefined, selections[kind])
+            .then((c) => c.items.slice(0, 12))
+            .catch((error) => {
+                failures.push(error);
+                return [];
+            })
+    );
+    if (failures.length === 3)
+        throw failures.every(exceedsSizeLimit)
+            ? failures[0]
+            : new Error('Catalog unavailable');
+    return [...lists[0], ...lists[1], ...lists[2]];
+}
+/** The home backdrop is optional and cannot block the rail or movie detail. */
+async function enrichHomeHero(
+    client: ProviderClient,
+    items: Media[],
+    signal: AbortSignal,
+    owns: () => boolean,
+    setHome: (items: Media[]) => void
+) {
+    const hero = items.find((item) => item.kind === 'movie');
+    if (!hero) return;
+    try {
+        const detail = await client.details(hero, signal);
+        if (
+            owns() &&
+            detail.id === hero.id &&
+            detail.sourceId === hero.sourceId &&
+            detail.providerId === hero.providerId &&
+            detail.kind === hero.kind
+        )
+            setHome(
+                items.map((item) =>
+                    item.id === detail.id
+                        ? {
+                              ...item,
+                              ...detail,
+                              poster: detail.poster || item.poster,
+                              backdrop: detail.backdrop || item.backdrop,
+                          }
+                        : item
+                )
+            );
+    } catch {
+        /* Optional home enhancement. */
+    }
+}
+
+// Retain Home across detail/back only while the original library read
+// optimization is enabled; both paths require the current profile/category key.
+function useHomeSnapshot(
+    sourceId: string,
+    ready: number,
+    view: Route['view'],
+    selectionKey: string,
+    selectionReady: boolean,
+    owner?: AbortSignal
+) {
+    const [retainHome] = useState(tvLibraryReadOptimizations);
+    const key = JSON.stringify([
+        sourceId,
+        ready,
+        retainHome ? null : view,
+        selectionKey,
+        selectionReady,
+    ]);
+    const [state, setState] = useState<{
+        key: string;
+        value: Media[];
+        owner?: AbortSignal;
+    }>({ key: '', value: [] });
+    return {
+        key,
+        home:
+            state.key === key &&
+            state.owner === owner &&
+            !owner?.aborted &&
+            selectionReady
+                ? state.value
+                : EMPTY_HOME,
+        setHome: (value: Media[]) => setState({ key, value, owner }),
+    };
+}
+
+async function loadBrowse(
+    route: Route,
+    client: ProviderClient,
+    signal: AbortSignal,
+    selections: CategoryProjections,
+    owns: () => boolean,
+    setHome: (items: Media[]) => void,
+    setSelected: (item: Media) => void,
+    setEpisodes: (items: Media[]) => void
+) {
+    if (route.view === 'home') {
+        const items = await homeTitles(client, signal, selections);
+        if (owns()) {
+            setHome(items);
+            void enrichHomeHero(client, items, signal, owns, setHome);
+        }
+    } else if (route.view === 'detail' && route.item) {
+        const detail = await client.details(route.item, signal);
+        if (!owns()) return;
+        if (
+            detail.id !== route.item.id ||
+            detail.sourceId !== route.item.sourceId ||
+            detail.providerId !== route.item.providerId ||
+            detail.kind !== route.item.kind
+        )
+            throw Error('Mismatched provider detail');
+        setSelected(detail);
+        if (detail.kind === 'series' && owns()) {
+            const items = await client.episodes(detail, signal);
+            if (owns()) setEpisodes(items);
+        }
+    }
+}
+
+function restoreBrowseFocus(
+    route: Route,
+    pendingFocus: { current: string },
+    pendingScroll: { current?: number }
+) {
+    if (!pendingFocus.current) return;
+    restoreFocus(
+        pendingFocus.current,
+        route.view === 'favorites'
+            ? `favorites:${route.kind}`
+            : 'first-content',
+        pendingScroll.current
+    );
+    pendingFocus.current = '';
+    pendingScroll.current = undefined;
+}
+// Detail owns credit focus until optional metadata has supplied its buttons.
+function waitForCredits(route: Route, target: string) {
+    return route.view === 'detail' && target.startsWith('person:');
+}
+
+function finishWithoutBrowse(route: Route, target: string) {
+    return (
+        route.view === 'favorites' ||
+        route.view === 'history' ||
+        (route.view === 'detail' &&
+            route.item?.kind === 'movie' &&
+            !waitForCredits(route, target))
+    );
+}
+
+function reportBrowseError(
+    error: unknown,
+    setError: (message: string, retryable?: boolean) => void
+) {
+    if (exceedsSizeLimit(error)) setError(SIZE_LIMIT_ADVICE, false);
+    else
+        setError(
+            'The request failed. Check your source and backend, then retry.'
+        );
+}
+
 export function useContent(
     route: Route,
     provider: { current?: ProviderClient },
@@ -17,129 +221,88 @@ export function useContent(
     selected: Media | undefined,
     setSelected: (m: Media) => void,
     epgEnabled: boolean,
-    setError: (s: string) => void,
+    setError: (message: string, retryable?: boolean) => void,
     pendingFocus: { current: string },
     sourceId: string,
     pendingScroll: { current?: number },
-    sorts: CatalogSortPreferences
+    sorts: CatalogSortPreferences,
+    selections: CategoryProjections = {},
+    selectionKey = '',
+    selectionReady = true,
+    owner?: AbortSignal
 ) {
-    const key = JSON.stringify([
+    const { home, setHome, key } = useHomeSnapshot(
         sourceId,
-        route.view,
-        route.kind,
-        route.category,
-        route.page,
-        route.query,
-        route.item?.id,
         ready,
-    ]);
-    const [homeState, setHomeState] = useState<{ key: string; value: Media[] }>(
-        { key: '', value: [] }
+        route.view,
+        selectionKey,
+        selectionReady,
+        owner
     );
-    const home = homeState.key === key ? homeState.value : [];
-    const setHome = (value: Media[]) => setHomeState({ key, value });
+    const latest = useRef({ key, owner, client: provider.current });
+    latest.current = { key, owner, client: provider.current };
     const [episodes, setEpisodes] = useState<Media[]>([]);
-    const [guideState, setGuideState] = useState<{
-        id?: string;
-        programs: Program[];
-    }>({ programs: [] });
-    const epg = guideState.id === selected?.id ? guideState.programs : [];
-    const setEpg = (programs: Program[]) =>
-        setGuideState({ id: selected?.id, programs });
-    const [epgError, setEpgError] = useState('');
     const [busy, setBusy] = useState(false);
+    const [optimizeDescriptions] = useState(
+        movieDescriptionOptimizationEnabled
+    );
     const browse = useRef(new LatestRequest());
-    const guide = useRef(new LatestRequest());
-    const finishFocus = () => {
-        if (!pendingFocus.current) return;
-        restoreFocus(
-            pendingFocus.current,
-            route.view === 'favorites'
-                ? `favorites:${route.kind}`
-                : 'first-content',
-            pendingScroll.current
-        );
-        pendingFocus.current = '';
-        pendingScroll.current = undefined;
-    };
-    const report = () =>
-        setError(
-            'The request failed. Check your source and backend, then retry.'
-        );
+    const finishFocus = () =>
+        restoreBrowseFocus(route, pendingFocus, pendingScroll);
+    const report = (error: unknown) => reportBrowseError(error, setError);
     useLayoutEffect(() => {
         const client = provider.current;
         const lane = browse.current;
         const job = lane.start();
+        const owns = () =>
+            lane.owns(job) &&
+            !owner?.aborted &&
+            provider.current === client &&
+            latest.current.key === key &&
+            latest.current.owner === owner &&
+            latest.current.client === client;
+        const cancel = () => lane.cancel();
         setEpisodes([]);
         if (
             !ready ||
+            owner?.aborted ||
             !client ||
             !['home', 'detail'].includes(route.view) ||
-            (route.view === 'detail' && route.item?.sourceId !== sourceId)
+            (route.view === 'home' && !selectionReady) ||
+            (route.view === 'detail' &&
+                (route.item?.sourceId !== sourceId ||
+                    (optimizeDescriptions && route.item.kind === 'movie')))
         ) {
             setBusy(false);
-            if (route.view === 'favorites') finishFocus();
+            if (finishWithoutBrowse(route, pendingFocus.current)) finishFocus();
             return;
         }
         setBusy(true);
-        const load = async () => {
-            if (route.view === 'home') {
-                let failed = 0;
-                const lists = await Promise.all(
-                    (['movie', 'series', 'live'] as Kind[]).map((kind) =>
-                        client
-                            .catalog(kind, '', 0, '', job.signal)
-                            .then((c) => c.items.slice(0, 12))
-                            .catch(() => {
-                                failed++;
-                                return [];
-                            })
-                    )
-                );
-                if (failed === 3) throw new Error('Catalog unavailable');
-                if (lane.owns(job)) {
-                    const items = [...lists[0], ...lists[1], ...lists[2]];
-                    setHome(items);
-                    // Catalog rows often have only posters. Fill the featured
-                    // title's actual provider backdrop without holding the page.
-                    const hero = items.find((item) => item.kind === 'movie');
-                    if (hero)
-                        void client
-                            .details(hero, job.signal)
-                            .then((detail) => {
-                                if (lane.owns(job))
-                                    setHome(
-                                        items.map((item) =>
-                                            item.id === detail.id
-                                                ? detail
-                                                : item
-                                        )
-                                    );
-                            })
-                            .catch(() => undefined);
-                }
-            } else if (route.view === 'detail' && route.item) {
-                const detail = await client.details(route.item, job.signal);
-                if (lane.owns(job)) setSelected(detail);
-                if (detail.kind === 'series') {
-                    const items = await client.episodes(detail, job.signal);
-                    if (lane.owns(job)) setEpisodes(items);
-                }
-            }
-        };
+        owner?.addEventListener('abort', cancel);
         const timer = setTimeout(
             () => {
-                void load()
+                if (!owns()) return;
+                void loadBrowse(
+                    route,
+                    client,
+                    job.signal,
+                    selections,
+                    owns,
+                    setHome,
+                    setSelected,
+                    setEpisodes
+                )
                     .then(() => {
-                        if (lane.owns(job)) setError('');
+                        if (owns()) setError('');
                     })
-                    .catch(() => {
-                        if (lane.owns(job)) report();
+                    .catch((error: unknown) => {
+                        if (owns()) report(error);
                     })
                     .finally(() => {
-                        if (lane.owns(job)) {
+                        if (owns()) {
                             setBusy(false);
-                            finishFocus();
+                            if (!waitForCredits(route, pendingFocus.current))
+                                finishFocus();
                         }
                     });
             },
@@ -147,7 +310,8 @@ export function useContent(
         );
         return () => {
             clearTimeout(timer);
-            lane.cancel();
+            owner?.removeEventListener('abort', cancel);
+            cancel();
         };
     }, [
         route.view,
@@ -158,43 +322,30 @@ export function useContent(
         route.item?.id,
         ready,
         sourceId,
+        selectionKey,
+        selectionReady,
+        owner,
     ]);
-    useEffect(() => {
-        const lane = guide.current;
-        const job = lane.start();
-        setEpg([]);
-        setEpgError('');
-        if (!epgEnabled || selected?.kind !== 'live' || !provider.current)
-            return;
-        const client = provider.current;
-        const timer = setTimeout(() => {
-            void client
-                .epg(selected, job.signal)
-                .then((programs) => {
-                    if (lane.owns(job)) setEpg(programs);
-                })
-                .catch(() => {
-                    if (lane.owns(job))
-                        setEpgError(
-                            'Programme information is unavailable. Playback remains available.'
-                        );
-                });
-        }, 180);
-        return () => {
-            clearTimeout(timer);
-            lane.cancel();
-        };
-    }, [selected?.id, epgEnabled, ready]);
+    const movie = useMovieDescription(
+        route,
+        provider,
+        optimizeDescriptions ? ready : 0,
+        sourceId,
+        setSelected,
+        owner
+    );
+    const guide = useProgrammeGuide(selected, provider, ready, epgEnabled);
     const catalog = useCatalog(
         route,
         provider,
-        ready,
+        selectionReady ? ready : 0,
         sourceId,
-        finishFocus,
+        () => finishCatalogueFocus(pendingFocus.current, finishFocus),
         route.kind === 'movie' || route.kind === 'series'
             ? sorts[route.kind]
             : 'provider',
-        setError
+        setError,
+        selections[route.kind]
     );
     return {
         ...catalog,
@@ -202,8 +353,9 @@ export function useContent(
         cancelBrowse: () => browse.current.cancel(),
         home,
         episodes,
-        epg,
-        epgError,
+        ...guide,
+        ...movie,
+        optimizeDescriptions,
         busy: busy || catalog.catalogBusy,
     };
 }

@@ -1,4 +1,5 @@
 @use '../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../ui/styles/breakpoints' as bp;
 
 :host {
     display: block;
@@ -8,13 +9,13 @@
 
 .xtream-cached-offline-notice {
     --notice-surface: var(--app-expiry-warn-surface);
-    --notice-color: var(--app-expiry-warn-text);
+    --notice-color: var(--app-status-expiry);
 
     display: grid;
     grid-template-columns: 20px minmax(0, 1fr) auto;
     align-items: center;
-    gap: 12px;
-    padding: 10px 20px;
+    gap: var(--app-space-3);
+    padding: var(--app-space-2-5) var(--app-space-5);
     background: var(--notice-surface);
     color: var(--notice-color);
 
@@ -38,17 +39,17 @@
 .xtream-cached-offline-notice__copy {
     display: grid;
     min-width: 0;
-    gap: 2px;
+    gap: var(--app-space-0-5);
     overflow-wrap: anywhere;
 
     strong {
-        font-size: 0.88rem;
+        font-size: var(--app-text-md);
         font-weight: 600;
         line-height: 1.3;
     }
 
     span {
-        font-size: 0.82rem;
+        font-size: var(--app-text-sm);
         line-height: 1.4;
     }
 }
@@ -58,11 +59,11 @@
     app-region: no-drag;
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .xtream-cached-offline-notice {
         grid-template-columns: 20px minmax(0, 1fr);
-        padding-inline: 12px;
-        gap: 8px 12px;
+        padding-inline: var(--app-space-3);
+        gap: var(--app-space-2) var(--app-space-3);
     }
 
     .xtream-cached-offline-notice__retry {
@@ -71,6 +72,6 @@
         max-width: 100%;
         height: auto;
         min-height: 40px;
-        padding-block: 8px;
+        padding-block: var(--app-space-2);
     }
 }

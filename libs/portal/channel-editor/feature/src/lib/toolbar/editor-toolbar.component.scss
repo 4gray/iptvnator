@@ -1,0 +1,106 @@
+@use '../../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../../ui/styles/breakpoints' as bp;
+
+:host {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-2);
+    padding: var(--app-space-2) var(--app-space-4);
+    border-bottom: 1px solid var(--app-separator);
+}
+
+.editor-toolbar__search {
+    display: flex;
+    flex: 1 1 200px;
+    align-items: center;
+    gap: var(--app-space-2);
+    box-sizing: border-box;
+    max-width: 360px;
+    height: 36px;
+    padding: 0 var(--app-space-1) 0 var(--app-space-2-5);
+    border: 1px solid var(--app-search-border, var(--app-line-strong));
+    border-radius: var(--app-radius-lg);
+    background: var(--app-search-bg, var(--app-content-bg));
+    color: var(--app-muted-color);
+    cursor: text;
+
+    &:focus-within {
+        border-color: var(--app-focus-ring);
+        box-shadow: 0 0 0 3px
+            color-mix(in srgb, var(--app-focus-ring) 12%, transparent);
+    }
+
+    > .mat-icon {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+    }
+
+    input {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        outline: none;
+        background: transparent;
+        color: var(--app-heading-color);
+        font: inherit;
+        font-size: var(--app-text-sm);
+    }
+
+    @include bp.width-below(phone) {
+        flex-basis: 60%;
+        max-width: none;
+    }
+}
+
+.editor-toolbar__clear {
+    @include controls.ghost-icon-button(28px, 16px);
+}
+
+.editor-toolbar__icon {
+    @include controls.ghost-icon-button(32px, 18px);
+
+    &--on {
+        background: var(--app-selection-surface);
+        color: var(--app-selection-text-color);
+    }
+}
+
+.editor-toolbar__filter {
+    @include controls.segmented-control(26px);
+}
+
+.editor-toolbar__layout {
+    @include controls.segmented-control(26px, 16px, 30px);
+}
+
+.editor-toolbar__count {
+    color: var(--app-muted-color);
+    font-variant-numeric: tabular-nums;
+}
+
+.editor-toolbar__menu {
+    @include controls.ghost-button(sm);
+}
+
+.editor-toolbar__spacer {
+    flex: 1 1 0;
+
+    @include bp.width-below(phone) {
+        display: none;
+    }
+}
+
+.editor-toolbar__shortcuts {
+    @media (pointer: coarse) {
+        display: none;
+    }
+}
+
+// The tooltip opens in the overlay: one shortcut a line.
+::ng-deep .channel-editor-shortcuts .mat-mdc-tooltip-surface {
+    text-align: start;
+    white-space: pre-line;
+}

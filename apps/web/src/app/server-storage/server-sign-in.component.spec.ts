@@ -8,7 +8,7 @@ import {
     SERVER_STORAGE_CONFIG,
     ServerApiError,
     ServerStorageSession,
-} from '@iptvnator/services/server-storage';
+} from '@iptvnator/shared/server-storage';
 import { REMEMBERED_SERVER_KEY } from './server-storage-start';
 import { ServerSignInComponent } from './server-sign-in.component';
 
@@ -53,6 +53,24 @@ describe('ServerSignInComponent', () => {
         fixture.nativeElement
             .querySelector('[data-test-id="server-sign-in-feedback"]')
             .textContent.trim();
+
+    it('labels the masked token field, describes it by its hint and reveals it', () => {
+        const root = fixture.nativeElement as HTMLElement;
+        const input = root.querySelector(
+            '[data-test-id="server-sign-in-token"]'
+        ) as HTMLInputElement;
+        const label = root.querySelector('label') as HTMLLabelElement;
+        const hint = root.querySelector('.app-field__hint') as HTMLElement;
+
+        expect(label.getAttribute('for')).toBe('server-access-token');
+        expect(input.id).toBe('server-access-token');
+        expect(input.getAttribute('aria-describedby')).toBe(hint.id);
+        expect(input.type).toBe('password');
+
+        (root.querySelector('[appFieldSuffix]') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        expect(input.type).toBe('text');
+    });
 
     it('keeps an accepted token and reloads into the workspace', async () => {
         session.fetchStatus.mockResolvedValue({ playlists: 0 });

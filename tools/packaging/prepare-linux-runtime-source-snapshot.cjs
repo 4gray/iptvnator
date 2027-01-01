@@ -43,7 +43,8 @@ function gitOutput(checkoutPath, ...args) {
                 ? String(error.stderr).trim()
                 : '';
         throw new Error(
-            `Unable to inspect source checkout with git ${args.join(' ')}${stderr ? `: ${stderr}` : '.'}`
+            `Unable to inspect source checkout with git ${args.join(' ')}${stderr ? `: ${stderr}` : '.'}`,
+            { cause: error }
         );
     }
 }

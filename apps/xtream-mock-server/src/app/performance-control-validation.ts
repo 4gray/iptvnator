@@ -85,7 +85,7 @@ export function assertSafeRuleId(value: string): void {
     if (!RULE_ID_PATTERN.test(value)) invalid();
 }
 
-export function isPerformanceAction(value: string): value is PerformanceAction {
+function isPerformanceAction(value: string): value is PerformanceAction {
     return ACTIONS.includes(value as PerformanceAction);
 }
 

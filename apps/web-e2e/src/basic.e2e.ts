@@ -1,5 +1,6 @@
 import { join } from 'path';
 import { expect, test } from './fixtures';
+import { openAddSourceForm } from './add-source-form';
 
 const fixturePath = join(__dirname, 'fixtures/test.m3u');
 
@@ -16,14 +17,14 @@ test('@web @m3u basic playlist import flow', async ({ page }) => {
     expect(await page.title()).toBe('IPTVnator');
 
     // Upload playlist test
-    await page.getByRole('button', { name: 'Add playlist' }).click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.locator('mat-dialog-container');
     await expect(dialog).toBeVisible();
     // v0.22 redesign: tabs were replaced with a flat 5-card radio picker.
-    await dialog.getByRole('radio', { name: /M3U file/i }).click();
+    await openAddSourceForm(dialog, 'file');
     await page.setInputFiles('input[type="file"]', fixturePath);
     const addButton = dialog.getByRole('button', {
-        name: 'Add playlist',
+        name: 'Add source',
         exact: true,
     });
     await expect(addButton).toBeEnabled();
@@ -46,15 +47,14 @@ test('@web @m3u basic playlist import flow', async ({ page }) => {
     await expect(page.getByText('4. HappyKids TV')).toBeVisible();
 });
 
-test('@web @auto-detect pasted provider message prefills the Xtream form', async ({
+test('@web @auto-detect pasted provider message fills the Xtream form on Edit details', async ({
     page,
 }) => {
     await page.goto('/');
 
-    await page.getByRole('button', { name: 'Add playlist' }).click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.locator('mat-dialog-container');
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('radio', { name: /Auto-detect/i }).click();
 
     // Shape of a real reseller handout, with fictional credentials.
     await dialog
@@ -73,12 +73,12 @@ test('@web @auto-detect pasted provider message prefills the Xtream form', async
     // The card must never print the password in clear.
     await expect(candidate.getByText('e2epass')).toHaveCount(0);
 
-    await candidate.locator('[data-test-id="auto-detect-use"]').click();
+    await dialog.locator('[data-test-id="auto-detect-use"]').click();
 
     // The dialog switches to the real Xtream form (@switch + viewChild
     // timing) and the prefill lands in its controls.
     await expect(
-        dialog.getByRole('radio', { name: /Xtream credentials/i })
+        dialog.getByRole('radio', { name: /Xtream account/i })
     ).toBeChecked();
     await expect(dialog.getByLabel('Server URL')).toHaveValue(
         'http://tv.example.com:8080'
@@ -88,24 +88,23 @@ test('@web @auto-detect pasted provider message prefills the Xtream form', async
     await expect(dialog.getByLabel('Password', { exact: true })).toHaveValue(
         'e2epass'
     );
-    await expect(dialog.getByLabel('Playlist title')).toHaveValue(
+    await expect(dialog.getByLabel('Source title')).toHaveValue(
         'tv.example.com'
     );
 
-    // Detection only proposes: the regular Add action stays in charge.
+    // "Edit details" only fills the form: its own Add stays in charge.
     await expect(
-        dialog.getByRole('button', { name: 'Add playlist', exact: true })
+        dialog.getByRole('button', { name: 'Add source', exact: true })
     ).toBeEnabled();
 });
 
-test('@web @auto-detect keeps the pasted message when switching methods', async ({
+test('@web @auto-detect keeps the pasted message when a form is opened', async ({
     page,
 }) => {
     await page.goto('/');
 
-    await page.getByRole('button', { name: 'Add playlist' }).click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.locator('mat-dialog-container');
-    await dialog.getByRole('radio', { name: /Auto-detect/i }).click();
 
     const message = 'Portal: http://stb.example.com/c/\nMAC: 00:1A:79:12:34:56';
     await dialog.locator('[data-test-id="auto-detect-textarea"]').fill(message);
@@ -114,7 +113,7 @@ test('@web @auto-detect keeps the pasted message when switching methods', async 
         .locator('[data-test-id="auto-detect-candidate"]')
         .first();
     await expect(candidate.getByText('00:1A:79:12:34:56')).toBeVisible();
-    await candidate.locator('[data-test-id="auto-detect-use"]').click();
+    await dialog.locator('[data-test-id="auto-detect-use"]').click();
 
     await expect(
         dialog.getByRole('radio', { name: /Stalker portal/i })
@@ -125,8 +124,8 @@ test('@web @auto-detect keeps the pasted message when switching methods', async 
         '00:1A:79:12:34:56'
     );
 
-    // Returning to auto-detect must not cost the user their paste.
-    await dialog.getByRole('radio', { name: /Auto-detect/i }).click();
+    // Returning to the paste field must not cost the user their paste.
+    await dialog.locator('[data-test-id="add-source-paste"]').click();
     await expect(
         dialog.locator('[data-test-id="auto-detect-textarea"]')
     ).toHaveValue(message);
@@ -289,7 +288,10 @@ test('@web keyboard shortcuts help opens from question mark', async ({
 }) => {
     await page.goto('/');
 
-    await page.getByRole('button', { name: 'Open keyboard shortcuts' }).focus();
+    // The shell registers its keys once its lazy chunk has rendered.
+    await expect(
+        page.locator('[data-test-id="header-add-source"]')
+    ).toBeVisible();
     await page.keyboard.press('?');
 
     const dialog = page.getByRole('dialog');
@@ -308,10 +310,19 @@ test('@web keyboard shortcuts header fits a phone width', async ({ page }) => {
     // The shell's header-end slot (the platform chip) wraps under the
     // heading on narrow windows; neither may run into the close button or
     // past the panel.
-    // The phone layout folds the header's shortcuts button away, so the
-    // dialog opens at desktop width and the window shrinks around it.
+    // The dialog opens at desktop width and the window shrinks around it.
+    // The header has no shortcuts button: the palette and Settings open it.
     await page.goto('/');
-    await page.getByRole('button', { name: 'Open keyboard shortcuts' }).click();
+    await expect(
+        page.locator('[data-test-id="header-add-source"]')
+    ).toBeVisible();
+    await page.keyboard.press('Control+k');
+    const palette = page.locator('.workspace-command-palette-overlay');
+    await palette.locator('input[type="search"]').fill('keyboard');
+    await palette
+        .locator('.palette-command', { hasText: 'Keyboard shortcuts' })
+        .first()
+        .click();
     const dialog = page.getByRole('dialog');
     const heading = dialog.getByRole('heading', { name: 'Keyboard shortcuts' });
     await expect(heading).toBeVisible();

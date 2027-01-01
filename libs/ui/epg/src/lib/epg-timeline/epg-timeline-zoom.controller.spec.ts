@@ -22,7 +22,7 @@ describe('TimelineZoomController', () => {
         scale = 2;
         scroller = fakeScroller(600, 1200);
         rafCallbacks = [];
-        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
             rafCallbacks.push(cb);
             return rafCallbacks.length;
         });
@@ -33,7 +33,7 @@ describe('TimelineZoomController', () => {
         });
     });
 
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => vi.restoreAllMocks());
 
     function flushFrames(): void {
         for (const cb of rafCallbacks.splice(0)) cb(0);

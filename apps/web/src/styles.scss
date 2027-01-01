@@ -2,8 +2,10 @@
 @use '../../../libs/ui/components/src/lib/resizable/resizable.scss';
 @use '../../../libs/ui/styles/focus-ring';
 @use '../../../libs/ui/styles/app-controls' as controls;
+@use '../../../libs/ui/styles/scales';
 @use './settings-theme';
 @use './cover-size';
+@use '../../../libs/ui/styles/breakpoints' as bp;
 
 // ─── Tailwind CSS ─────────────────────────────────────────────────────────────
 // Preflight is disabled in tailwind.config.js to avoid conflicts with
@@ -12,28 +14,50 @@
 @tailwind components;
 @tailwind utilities;
 
-// ─── Third-party ─────────────────────────────────────────────────────────────
-@import '@yangkghjh/videojs-aspect-ratio-panel/dist/videojs-aspect-ratio-panel.css';
-@import 'material-design-icons-iconfont/dist/material-design-icons.css';
+// ─── Icon font ───────────────────────────────────────────────────────────────
+// `<mat-icon>` draws its text through the font's ligatures and only needs the
+// face and the `.material-icons` class Material puts on the element. The
+// package stylesheet also ships one `.material-icons.<name>:before` rule per
+// icon (2,194 rules, about 113 KB of render-blocking CSS) that nothing here
+// uses, so it is not imported. `pnpm run styles:icon-ligatures:check` reads
+// the codepoints of this same package.
+@font-face {
+    font-family: 'Material Icons';
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+    src: url('material-design-icons-iconfont/dist/fonts/MaterialIcons-Regular.woff2')
+        format('woff2');
+}
+
+.material-icons {
+    font-family: 'Material Icons';
+    font-weight: normal;
+    font-style: normal;
+    font-size: 24px;
+    display: inline-block;
+    line-height: 1;
+    text-transform: none;
+    letter-spacing: normal;
+    word-wrap: normal;
+    white-space: nowrap;
+    direction: inherit;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: 'liga';
+}
 
 // ─── Bundled Fonts ────────────────────────────────────────────────────────────
-// DM Sans ships only Latin glyphs, so Cyrillic and Greek text (ru, by, el)
-// falls back to Roboto. Both load every weight on the UI scale
-// (400/500/600/700, enforced by `pnpm run styles:font-weights:check`): a 600
-// or 700 that finds nothing heavier than 500 gets Chromium's synthetic bold.
-// Load whole weights, not the single-script files: those carry no
-// unicode-range, so a Cyrillic-only 600 face would win the weight match for
-// Latin text in `Roboto, …` stacks and push it onto the next family.
+// Inter Variable is the one UI face for Latin, Cyrillic and Greek, so a name
+// that mixes scripts (`Канал 24 HD`) renders in a single family. Its weight
+// axis (100–900) covers the UI scale (400/500/600/700, enforced by
+// `pnpm run styles:font-weights:check`) without synthetic bold. Import the
+// package index: every subset's @font-face there carries its unicode-range,
+// so the browser fetches only the subsets the text on screen uses. The
+// single-subset files have no unicode-range and would claim every glyph.
 // JetBrains Mono stops at 500: its 600/700 faces would add more than the
 // initial-bytes ratchet allows, so monospace text stays at 400/500.
-@import '@fontsource/dm-sans/400.css';
-@import '@fontsource/dm-sans/500.css';
-@import '@fontsource/dm-sans/600.css';
-@import '@fontsource/dm-sans/700.css';
-@import '@fontsource/roboto/400.css';
-@import '@fontsource/roboto/500.css';
-@import '@fontsource/roboto/600.css';
-@import '@fontsource/roboto/700.css';
+@import '@fontsource-variable/inter/index.css';
 @import '@fontsource/jetbrains-mono/400.css';
 @import '@fontsource/jetbrains-mono/500.css';
 
@@ -83,23 +107,20 @@
 
 // Shared count-badge pill. Section headers (dashboard rails, content rails)
 // and dense list rows (category sidebars) share a single visual treatment so
-// "count" reads consistently across the app. Theme-aware via --app-muted-color.
+// "count" reads consistently across the app. The text stays above 4.5:1 on the
+// tint, on a hovered row too; a selected row swaps the fill (_nav-list.scss).
 .app-count-badge {
     display: inline-flex;
     align-items: center;
     flex-shrink: 0;
-    font-size: 0.78rem;
+    font-size: var(--app-text-xs);
     font-weight: 500;
     line-height: 1;
-    color: var(--app-muted-color, #8891a4);
+    color: var(--app-muted-on-tint-color);
     font-variant-numeric: tabular-nums;
     padding: 2px 8px;
     border-radius: 999px;
-    background: color-mix(
-        in srgb,
-        var(--app-muted-color, #8891a4) 18%,
-        transparent
-    );
+    background: color-mix(in srgb, var(--app-muted-color) 10%, transparent);
     letter-spacing: 0;
 }
 
@@ -108,6 +129,11 @@
 // Body-level class so it also reaches cdk-overlay content (dialogs, menus).
 body.frameless-platform .workspace-header {
     padding-right: 196px;
+}
+
+// The first render can precede the saved window preference.
+body:not(.frameless-platform) app-window-controls {
+    display: none;
 }
 
 // ─── Base ─────────────────────────────────────────────────────────────────────
@@ -127,34 +153,58 @@ html:has(> body.dark-theme) {
 
 body,
 html {
-    user-select: none;
+    // Type, spacing, radius, elevation and z scales (`_scales.scss`).
+    @include scales.custom-properties;
     margin: 0;
     padding: 0;
     height: 100%;
-    font-family:
-        'DM Sans',
-        'Roboto',
-        -apple-system,
-        BlinkMacSystemFont,
-        'Segoe UI',
-        'Helvetica Neue',
-        Arial,
-        sans-serif;
+    font-family: var(--app-font-family);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
 
-// Re-enable context menu and text selection for input fields
+// Desktop and TV shells keep native-style interaction.
+html:is(.electron, .tv-shell),
+html:is(.electron, .tv-shell) > body {
+    user-select: none;
+}
+
+// Text fields remain selectable in every runtime.
 input,
 textarea {
     user-select: text;
 }
 
+// iOS WebKit zooms to a focused field when its text is too small. Keep the
+// viewport scalable and override the compact sizes set by component styles.
+@supports (-webkit-touch-callout: none) {
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+    textarea {
+        font-size: max(1rem, 16px) !important;
+    }
+}
+
 @media (display-mode: standalone) {
+    html {
+        --app-overscroll-y: none;
+    }
+
+    html,
     body {
-        overscroll-behavior-y: contain;
+        user-select: none;
+    }
+
+    body {
         overflow: hidden;
     }
+}
+
+html.android-tv-shell {
+    --app-overscroll-y: none;
+}
+
+:where(html, body, app-root > .app-viewport) {
+    overscroll-behavior-y: var(--app-overscroll-y, auto);
 }
 
 // ─── Utilities ────────────────────────────────────────────────────────────────
@@ -249,8 +299,18 @@ body.dark-theme {
     backdrop-filter: blur(6px);
 }
 
+.second-stream-picker-backdrop {
+    background: var(--app-popover-backdrop);
+}
+
 // Dialog surfaces may overlap the frameless title bar's drag region.
 .mat-mdc-dialog-surface {
+    app-region: no-drag;
+}
+
+// The sync panel closes on a click anywhere outside it. Over the header that
+// click would drag the window instead of reaching the backdrop.
+.catalog-sync-backdrop {
     app-region: no-drag;
 }
 
@@ -261,17 +321,29 @@ body.dark-theme {
     @include controls.menu-panel;
 }
 
+.cdk-overlay-pane:has(> .app-menu--anchored) {
+    @include controls.menu-pointer;
+}
+
+// On phones the rail is a top bar, and its menus drop below it instead.
+@include bp.width-above(phone) {
+    .cdk-overlay-pane:has(> .app-menu--anchored.app-menu--beside) {
+        @include controls.menu-pointer-beside;
+    }
+}
+
 // UI-kit toast for every snack-bar: the floating panel's surface, hairline
 // and shadow on a 10px panel, 13px text, the action in the accent colour
-// without a ripple. Toasts sit at Material's bottom centre; a caller adds a
-// panel class for spacing (the settings save bar), never another look.
+// without a ripple. Toasts open only through `NotificationService`
+// (`@iptvnator/services/notifications`), which sets the bottom-centre
+// position and one `app-notification--<variant>` class below.
 .mat-mdc-snack-bar-container {
     @include mat.snack-bar-overrides(
         (
             container-color: var(--app-widget-bg),
-            container-shape: 10px,
+            container-shape: var(--app-radius-lg),
             supporting-text-color: var(--app-heading-color),
-            supporting-text-size: 13px,
+            supporting-text-size: var(--app-text-sm),
             supporting-text-line-height: 20px,
             supporting-text-weight: 500,
             button-color: var(--app-selection-color),
@@ -291,6 +363,15 @@ body.dark-theme {
             )
         );
     }
+
+    // Material lays out only its own text toast's host as a row
+    // (`.mat-mdc-simple-snack-bar`). A component opened through
+    // `NotificationService.fromComponent` gets the same row, so its label
+    // and actions sit side by side instead of stacking.
+    :has(> .mat-mdc-snack-bar-label):not(.mat-mdc-simple-snack-bar) {
+        display: flex;
+        align-items: center;
+    }
 }
 
 // Command palette dialog — the palette-shell renders its own background, border,
@@ -305,20 +386,63 @@ body.dark-theme {
     overflow: visible;
 }
 
-.mat-mdc-snack-bar-container.settings-snackbar {
-    margin-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+// Success: the neutral toast with its hairline in the success colour.
+.mat-mdc-snack-bar-container.app-notification--success
+    .mat-mdc-snackbar-surface {
+    border-color: color-mix(
+        in srgb,
+        var(--app-status-success) 55%,
+        var(--app-line-strong)
+    );
 }
 
-// Failures (settings could not be saved/loaded) must not read as the usual
-// neutral confirmation toast.
-.mat-mdc-snack-bar-container.settings-snackbar--error {
+// Reserve room for active bottom controls, including connection recovery,
+// wrapped save buttons and settings toasts that already clear the save bar.
+body:has(
+        .unsaved-bar,
+        .mat-mdc-snack-bar-container,
+        app-source-sync-status section
+    )
+    app-pwa-update-notification {
+    --pwa-update-bottom-clearance: 96px;
+
+    @include bp.width-below(laptop) {
+        --pwa-update-bottom-clearance: 160px;
+    }
+}
+
+body:has(.app-notification--above-save-bar) app-pwa-update-notification {
+    --pwa-update-bottom-clearance: 160px;
+}
+
+// Errors must not read as the usual neutral confirmation: a danger-tinted
+// opaque surface, the danger hairline, and the action in the danger text
+// colour (measured against the tinted surface in all three themes).
+.mat-mdc-snack-bar-container.app-notification--error {
     @include mat.snack-bar-overrides(
         (
-            container-color: var(--mat-sys-error-container),
-            supporting-text-color: var(--mat-sys-on-error-container),
-            button-color: var(--mat-sys-on-error-container),
+            container-color: color-mix(
+                    in srgb,
+                    var(--app-danger-text) 12%,
+                    var(--app-widget-bg)
+                ),
+            supporting-text-color: var(--app-heading-color),
+            button-color: var(--app-danger-text),
         )
     );
+
+    .mat-mdc-snackbar-surface {
+        border-color: color-mix(
+            in srgb,
+            var(--app-danger-text) 55%,
+            var(--app-line-strong)
+        );
+    }
+}
+
+// Settings pages keep a save bar at the bottom; the toast clears it.
+.mat-mdc-snack-bar-container.app-notification--above-save-bar {
+    margin-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
 }
 
 // WCAG-friendly visually-hidden helper — content stays in the

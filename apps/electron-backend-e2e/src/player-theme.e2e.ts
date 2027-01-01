@@ -34,7 +34,7 @@ for (const engine of [
     'videojs',
     'artplayer',
 ] as const) {
-    test(`@playback @theme @electron ${engine} keeps controls readable across live theme and fullscreen changes`, async ({
+    test(`@playback @theme @electron @window ${engine} keeps controls readable across live theme and fullscreen changes`, async ({
         dataDir,
     }) => {
         const embedded = engine === 'native' || engine === 'frame-copy';
@@ -58,6 +58,7 @@ for (const engine of [
                 );
             }
             await openSettings(app.mainWindow);
+            await openSettingsSection(app.mainWindow, 'appearance');
             await app.mainWindow.getByTestId('LIGHT_THEME').click();
             await openSettingsSection(app.mainWindow, 'playback');
             await app.mainWindow.getByTestId('select-video-player').click();
@@ -200,10 +201,14 @@ for (const engine of [
                             app.mainWindow.locator('app-epg-timeline');
                         await expectThemeSurface(timeline, theme);
                         await expectTextContrast(
-                            timeline.locator('.epg-empty__title')
+                            timeline.locator(
+                                'app-epg-timeline-empty-state .app-state-view__title'
+                            )
                         );
                         await expectTextContrast(
-                            timeline.locator('.epg-empty__sub')
+                            timeline.locator(
+                                'app-epg-timeline-empty-state .app-state-view__description'
+                            )
                         );
                     }
                     if (engine === 'native') {
@@ -221,7 +226,7 @@ for (const engine of [
                         );
                         const liveColor = await record.evaluate((element) =>
                             getComputedStyle(element)
-                                .getPropertyValue('--app-live-color')
+                                .getPropertyValue('--app-status-live')
                                 .trim()
                         );
                         await expect(record.locator('mat-icon')).toHaveCSS(
@@ -242,15 +247,20 @@ for (const engine of [
                             )
                         );
                         await expect(play).toHaveCSS('outline-width', '2px');
-                        const disabled = controls
-                            .locator(
-                                '.embedded-mpv-player__transport button:disabled'
-                            )
-                            .first();
-                        await expect(disabled).toBeDisabled();
-                        await expectTextContrast(disabled, 1.5);
+                        // Live renders no disabled dock button, so exercise the
+                        // disabled state on the record button.
+                        const setRecordDisabled = (disabled: boolean) =>
+                            record.evaluate((element, value) => {
+                                (element as HTMLButtonElement).disabled = value;
+                                element.classList.toggle(
+                                    'mat-mdc-button-disabled',
+                                    value
+                                );
+                            }, disabled);
+                        await setRecordDisabled(true);
+                        await expectTextContrast(record, 1.5);
                         expect(
-                            await disabled.evaluate(
+                            await record.evaluate(
                                 (el) => getComputedStyle(el).color
                             )
                         ).not.toEqual(
@@ -258,14 +268,30 @@ for (const engine of [
                                 (el) => getComputedStyle(el).color
                             )
                         );
+                        await setRecordDisabled(false);
                         await expectTextContrast(
                             controls.locator('.embedded-mpv-player__time')
                         );
                     }
                     if (engine === 'native') {
-                        await controls
-                            .locator('[data-embedded-mpv-menu-button="speed"]')
-                            .click();
+                        // A player beside the channel list may fold speed.
+                        const speed = controls.locator(
+                            '[data-embedded-mpv-menu-button="speed"]'
+                        );
+                        if (await speed.isVisible()) {
+                            await speed.click();
+                        } else {
+                            await controls
+                                .locator(
+                                    '[data-embedded-mpv-menu-button="more"]'
+                                )
+                                .click();
+                            await controls
+                                .getByRole('menuitem', {
+                                    name: 'Playback speed',
+                                })
+                                .click();
+                        }
                         const panel = controls.locator(
                             'app-embedded-mpv-dock-panel'
                         );

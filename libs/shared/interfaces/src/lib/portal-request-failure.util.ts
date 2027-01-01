@@ -25,10 +25,10 @@
  * two copies would drift.
  */
 
-export const PORTAL_REQUEST_FAILURE_KEY = 'portalRequestFailure';
+const PORTAL_REQUEST_FAILURE_KEY = 'portalRequestFailure';
 
 /** HTTP statuses that mean "the portal answered and refused", not "broken". */
-export const EXPECTED_PORTAL_HTTP_STATUSES: readonly number[] = [401, 403];
+const EXPECTED_PORTAL_HTTP_STATUSES: readonly number[] = [401, 403];
 
 export type PortalRequestFailure =
     | { kind: 'cancelled' }

@@ -3,13 +3,13 @@ import type { Settings } from '@iptvnator/shared/interfaces';
 type ExternalPlayerArgumentsSetting = string | readonly unknown[];
 type SettingsUpdatePayload = Omit<
     Partial<Settings>,
-    | 'embeddedMpvFrameCopy'
+    | 'embeddedMpvNativeView'
     | 'language'
     | 'mpvPlayerArguments'
     | 'startupWindowMode'
     | 'vlcPlayerArguments'
 > & {
-    embeddedMpvFrameCopy?: boolean | number;
+    embeddedMpvNativeView?: boolean;
     language?: string;
     mpvPlayerArguments?: ExternalPlayerArgumentsSetting;
     startupWindowMode?: string;
@@ -25,7 +25,9 @@ const STORE_KEYS = {
     APP_UPDATE_CHANNEL: 'APP_UPDATE_CHANNEL',
     EMBEDDED_MPV_AUTO_RECONNECT: 'EMBEDDED_MPV_AUTO_RECONNECT',
     EMBEDDED_MPV_EXTRA_OPTIONS: 'EMBEDDED_MPV_EXTRA_OPTIONS',
-    EMBEDDED_MPV_FRAME_COPY: 'EMBEDDED_MPV_FRAME_COPY',
+    EMBEDDED_MPV_NATIVE_VIEW: 'EMBEDDED_MPV_NATIVE_VIEW',
+    EMBEDDED_MPV_SCREEN_RESOLUTION: 'EMBEDDED_MPV_SCREEN_RESOLUTION',
+    EMBEDDED_MPV_SELECTED: 'EMBEDDED_MPV_SELECTED',
     MPV_PLAYER_ARGUMENTS: 'MPV_PLAYER_ARGUMENTS',
     MPV_REUSE_INSTANCE: 'MPV_REUSE_INSTANCE',
     STARTUP_WINDOW_MODE: 'STARTUP_WINDOW_MODE',
@@ -53,9 +55,12 @@ jest.mock('electron', () => ({
 
 jest.mock('../services/store.service', () => ({
     APP_UPDATE_CHANNEL: STORE_KEYS.APP_UPDATE_CHANNEL,
+    APP_UPDATE_CHECK_ON_STARTUP: 'APP_UPDATE_CHECK_ON_STARTUP',
     EMBEDDED_MPV_AUTO_RECONNECT: STORE_KEYS.EMBEDDED_MPV_AUTO_RECONNECT,
     EMBEDDED_MPV_EXTRA_OPTIONS: STORE_KEYS.EMBEDDED_MPV_EXTRA_OPTIONS,
-    EMBEDDED_MPV_FRAME_COPY: STORE_KEYS.EMBEDDED_MPV_FRAME_COPY,
+    EMBEDDED_MPV_NATIVE_VIEW: STORE_KEYS.EMBEDDED_MPV_NATIVE_VIEW,
+    EMBEDDED_MPV_SCREEN_RESOLUTION: STORE_KEYS.EMBEDDED_MPV_SCREEN_RESOLUTION,
+    EMBEDDED_MPV_SELECTED: STORE_KEYS.EMBEDDED_MPV_SELECTED,
     MPV_PLAYER_ARGUMENTS: STORE_KEYS.MPV_PLAYER_ARGUMENTS,
     MPV_REUSE_INSTANCE: STORE_KEYS.MPV_REUSE_INSTANCE,
     STARTUP_WINDOW_MODE: STORE_KEYS.STARTUP_WINDOW_MODE,
@@ -96,7 +101,7 @@ describe('SETTINGS_UPDATE', () => {
             (_key: string, fallbackValue: unknown): unknown => fallbackValue
         );
         consoleLogSpy = jest
-            .spyOn(console, 'log')
+            .spyOn(console, 'info')
             .mockImplementation(() => undefined);
 
         await import('./settings.events');
@@ -205,15 +210,47 @@ describe('SETTINGS_UPDATE', () => {
         expect(mockUpdateSettings).not.toHaveBeenCalled();
     });
 
-    it('coerces an enabled embedded-MPV frame-copy value to boolean true', () => {
-        settingsUpdateHandler({}, { embeddedMpvFrameCopy: 1 });
+    it('mirrors the embedded MPV native-view compatibility mode', () => {
+        settingsUpdateHandler({}, { embeddedMpvNativeView: true });
 
         expect(mockStoreSet).toHaveBeenCalledTimes(1);
         expect(mockStoreSet).toHaveBeenCalledWith(
-            STORE_KEYS.EMBEDDED_MPV_FRAME_COPY,
+            STORE_KEYS.EMBEDDED_MPV_NATIVE_VIEW,
             true
         );
         expect(mockUpdateSettings).not.toHaveBeenCalled();
+    });
+
+    it('remembers whether Embedded MPV is the saved player, writing only on change', () => {
+        let stored = false;
+        mockStoreGet.mockImplementation(() => stored);
+        mockStoreSet.mockImplementation((_key: string, value: boolean) => {
+            stored = value;
+        });
+
+        // The renderer reports the saved player on every load.
+        settingsUpdateHandler({}, { player: 'videojs' as Settings['player'] });
+        expect(mockStoreSet).not.toHaveBeenCalled();
+
+        settingsUpdateHandler(
+            {},
+            { player: 'embedded-mpv' as Settings['player'] }
+        );
+        settingsUpdateHandler(
+            {},
+            { player: 'embedded-mpv' as Settings['player'] }
+        );
+        expect(mockStoreSet).toHaveBeenCalledTimes(1);
+        expect(mockStoreSet).toHaveBeenLastCalledWith(
+            STORE_KEYS.EMBEDDED_MPV_SELECTED,
+            true
+        );
+
+        settingsUpdateHandler({}, { player: 'mpv' as Settings['player'] });
+        expect(mockStoreSet).toHaveBeenLastCalledWith(
+            STORE_KEYS.EMBEDDED_MPV_SELECTED,
+            false
+        );
     });
 
     it('mirrors the embedded MPV extra options in canonical form', () => {
@@ -238,6 +275,19 @@ describe('SETTINGS_UPDATE', () => {
         settingsUpdateHandler({}, { embeddedMpvAutoReconnect: true });
         expect(mockStoreSet.mock.calls).toEqual([
             [STORE_KEYS.EMBEDDED_MPV_AUTO_RECONNECT, true],
+        ]);
+    });
+
+    it('mirrors the screen-resolution rendering toggle as a boolean', () => {
+        settingsUpdateHandler({}, { embeddedMpvScreenResolution: true });
+        expect(mockStoreSet.mock.calls).toEqual([
+            [STORE_KEYS.EMBEDDED_MPV_SCREEN_RESOLUTION, true],
+        ]);
+
+        mockStoreSet.mockClear();
+        settingsUpdateHandler({}, { embeddedMpvScreenResolution: false });
+        expect(mockStoreSet.mock.calls).toEqual([
+            [STORE_KEYS.EMBEDDED_MPV_SCREEN_RESOLUTION, false],
         ]);
     });
 
@@ -287,6 +337,26 @@ describe('SETTINGS_UPDATE', () => {
             [STORE_KEYS.APP_UPDATE_CHANNEL, 'stable'],
         ]);
         expect(listener).not.toHaveBeenCalled();
+    });
+
+    it('mirrors the startup update check and reads only an explicit false as off', async () => {
+        const channelModule = await import('../services/app-update-channel');
+
+        settingsUpdateHandler({}, { checkForUpdatesOnStartup: false });
+        settingsUpdateHandler(
+            {},
+            { checkForUpdatesOnStartup: 'no' as unknown as boolean }
+        );
+
+        expect(mockStoreSet.mock.calls).toEqual([
+            ['APP_UPDATE_CHECK_ON_STARTUP', false],
+            ['APP_UPDATE_CHECK_ON_STARTUP', true],
+        ]);
+
+        mockStoreGet.mockReturnValueOnce(false);
+        expect(channelModule.readStoredAppUpdateCheckOnStartup()).toBe(false);
+        mockStoreGet.mockReturnValueOnce(undefined);
+        expect(channelModule.readStoredAppUpdateCheckOnStartup()).toBe(true);
     });
 
     it('reconciles an enabled remote-control update with the stored port', () => {

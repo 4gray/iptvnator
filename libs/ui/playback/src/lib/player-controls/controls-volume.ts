@@ -1,10 +1,15 @@
-import { signal } from '@angular/core';
+import type {
+    PlayerController,
+    PlayerControlsCapabilities,
+} from './player-controls.model';
+import { effect, untracked, signal, type Signal } from '@angular/core';
 import {
     persistVolume,
+    readLastAudibleVolume,
+    rememberAudibleVolume,
     readStoredVolume,
     volumeIcon,
 } from './controls-format.utils';
-import type { PlayerController } from './player-controls.model';
 
 const VOLUME_POPOVER_CLOSE_DELAY_MS = 220;
 
@@ -44,6 +49,10 @@ export class ControlsVolume {
         const clamped = Math.max(0, Math.min(1, value));
         this.value.set(clamped);
         persistVolume(clamped);
+        if (clamped > 0 && clamped !== this.mutedVolume) {
+            this.mutedVolume = clamped;
+            rememberAudibleVolume(clamped);
+        }
         this.deps.apply(clamped);
     }
 
@@ -105,10 +114,11 @@ export class ControlsVolume {
         const current = this.value();
         if (current > 0) {
             this.mutedVolume = current;
+            rememberAudibleVolume(current);
             this.set(0);
             this.deps.flash('volume_off', this.deps.mutedLabel());
         } else {
-            const restored = this.mutedVolume || 0.5;
+            const restored = this.mutedVolume || readLastAudibleVolume() || 0.5;
             this.set(restored);
             this.deps.flash(
                 volumeIcon(restored),
@@ -145,4 +155,24 @@ export class ControlsVolume {
             this.closeTimer = null;
         }
     }
+}
+
+export function bindControlsVolume(
+    volume: ControlsVolume,
+    controller: Signal<PlayerController>,
+    capabilities: Signal<PlayerControlsCapabilities>,
+    controllerVolume: Signal<number>
+): void {
+    effect(() => {
+        const current = controller();
+        if (!volume.beginCapabilityEpoch(current, capabilities().volume))
+            return;
+        const value = controllerVolume();
+        untracked(() => volume.initializeController(current, value));
+    });
+    effect(() => {
+        const current = controller();
+        const value = controllerVolume();
+        untracked(() => volume.reconcileController(current, value));
+    });
 }

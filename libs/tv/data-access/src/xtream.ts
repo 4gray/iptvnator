@@ -5,11 +5,12 @@ import {
 } from '@iptvnator/portal/xtream/client';
 import {
     Catalog,
+    type CategoryProjection,
+    tvCatalogPageSize,
     CatalogSort,
-    sortCatalog,
-    catalogTitleMatcher,
     Kind,
     Media,
+    type LivePlaybackVariant,
     Source,
     ProviderClient,
     rows,
@@ -19,7 +20,32 @@ import {
     withSeriesContext,
 } from '@iptvnator/tv/util';
 import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
-import { ProviderTransport } from './transport';
+import type { ProviderGateway } from './gateway';
+import { validList, type CatalogCache } from './catalog-cache';
+import { CatalogLists } from './catalog-lists';
+import { defaultCatalogCache } from './catalog-store';
+import { tvLog } from './tv-log';
+import { XtreamCatalogOrder } from './xtream-order';
+import { slimXtreamRows } from './xtream-rows';
+import { resolveXtreamEpisode } from './xtream-episode';
+
+/** The whole list behind a kind; episodes come from their series. */
+const listOf = (kind: Kind) =>
+    kind === 'movie' ? 'vod' : kind === 'episode' ? undefined : kind;
+
+// Account formats express global permission, not per-channel availability.
+// Match Desktop's Auto priority without offering unknown suffixes.
+function supportedLiveFormats(advertised: unknown) {
+    const formats = Array.isArray(advertised)
+        ? advertised
+              .filter((format) => typeof format === 'string')
+              .map((format) => format.trim().toLowerCase())
+        : [];
+    return (['m3u8', 'ts'] as const).filter((format) =>
+        formats.includes(format)
+    );
+}
+
 export class XtreamProvider implements ProviderClient {
     readonly capabilities = {
         live: true,
@@ -28,20 +54,99 @@ export class XtreamProvider implements ProviderClient {
         epg: true,
     };
     private client: XtreamClient;
-    private catalogs = new Map<string, Record<string, unknown>[]>();
+    private lists: CatalogLists;
+    private order = new XtreamCatalogOrder();
+    private readonly pageSize = tvCatalogPageSize();
     constructor(
         private source: Source,
-        transport: ProviderTransport
+        transport: ProviderGateway,
+        cache: CatalogCache | undefined = defaultCatalogCache()
     ) {
         this.client = new XtreamClient(source, (params, signal) =>
             transport.request(source, 'xtream', params, signal)
+        );
+        this.lists = new CatalogLists(
+            source,
+            async (type, signal) =>
+                slimXtreamRows(
+                    validList(
+                        await this.client.request(
+                            type === 'series'
+                                ? 'get_series'
+                                : `get_${type}_streams`,
+                            {},
+                            signal
+                        )
+                    )
+                ),
+            cache
+        );
+        // An adopted list replaces the one an order was built from; let that go.
+        this.lists.watch(() =>
+            this.order.retain((type) => this.lists.peek(type))
         );
     }
     async connect(signal: AbortSignal) {
         await this.client.account(signal);
         return this.source;
     }
-    private media(
+    revision(kind: Kind) {
+        return this.lists.revision(kind === 'movie' ? 'vod' : kind);
+    }
+    sync(kind: Kind) {
+        const part = listOf(kind);
+        return part ? this.lists.sync(part) : undefined;
+    }
+    update(kind: Kind) {
+        const part = listOf(kind);
+        return part ? this.lists.update(part) : Promise.resolve(false);
+    }
+    forgetRefusal(kind: Kind) {
+        const part = listOf(kind);
+        if (part) this.lists.forgetRefusal(part);
+    }
+    watch(listener: () => void) {
+        return this.lists.watch(listener);
+    }
+    /**
+     * Categories are asked for with every page, so labels stay current. When
+     * the provider fails them, a stored list still opens with the categories
+     * it answered last, or none. Editing requires a fresh inventory.
+     */
+    private async categories(
+        type: string,
+        signal: AbortSignal,
+        forEditor = false
+    ) {
+        const key = `${type}:categories`;
+        try {
+            // A page or an error object is no answer: only a list replaces the last one.
+            if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            const value = validList(
+                await this.client.request(`get_${type}_categories`, {}, signal)
+            );
+            if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            this.lists.remember(key, value);
+            return value;
+        } catch (error) {
+            if (signal.aborted || forEditor) throw error;
+            const kept = this.lists.recall(key);
+            tvLog().warn(
+                'lists',
+                `Xtream ${type} categories did not load; showing ${kept ? 'the last ones received' : 'none'}`
+            );
+            return kept ?? [];
+        }
+    }
+    async catalogCategories(kind: Kind, signal: AbortSignal) {
+        const type = listOf(kind);
+        if (!type) return [];
+        return rows(await this.categories(type, signal, true)).map((r) => ({
+            id: text(r.category_id),
+            name: text(r.category_name),
+        }));
+    }
+    media(
         raw: Record<string, unknown>,
         kind: Kind,
         categoryName?: string
@@ -75,44 +180,41 @@ export class XtreamProvider implements ProviderClient {
         page: number,
         query: string,
         signal: AbortSignal,
-        sort: CatalogSort = 'recent'
+        sort: CatalogSort = 'recent',
+        selection?: CategoryProjection
     ): Promise<Catalog> {
         const type = kind === 'movie' ? 'vod' : kind;
-        const key = type;
-        let data = this.catalogs.get(key);
-        if (!data) {
-            data = rows(
-                await this.client.request(
-                    kind === 'series' ? 'get_series' : `get_${type}_streams`,
-                    {},
-                    signal
-                )
-            );
-            if (!signal.aborted) this.catalogs.set(key, data);
-        }
-        const categories = rows(
-            await this.client.request(`get_${type}_categories`, {}, signal)
-        ).map((r) => ({
-            id: text(r.category_id),
-            name: text(r.category_name),
-        }));
-        const matchesTitle = catalogTitleMatcher(query);
+        // A first page may adopt a list refreshed in the background; later pages keep theirs.
+        const [data, categoryRows] = await Promise.all([
+            this.lists.get(type, page === 0, signal),
+            this.categories(type, signal),
+        ]);
+        const categories = rows(categoryRows)
+            .map((r) => ({
+                id: text(r.category_id),
+                name: text(r.category_name),
+            }))
+            .filter((c) => !selection || selection.allows(c.id));
+        const sorted = await this.order.rows(
+            type,
+            data,
+            { kind, category, query, sort, selection },
+            signal,
+            () => !signal.aborted && this.lists.peek(type) === data
+        );
         const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
-        const items = data
-            .map((r) =>
-                this.media(r, kind, categoryNames.get(text(r.category_id)))
-            )
-            .filter(
-                (m) =>
-                    (!category || m.category === category) &&
-                    matchesTitle(m.title)
-            );
         return {
-            items: sortCatalog(
-                items,
-                kind === 'live' ? 'provider' : sort
-            ).slice(page * 60, (page + 1) * 60),
-            total: items.length,
+            items: sorted
+                .slice(page * this.pageSize, (page + 1) * this.pageSize)
+                .map((raw) =>
+                    this.media(
+                        raw,
+                        kind,
+                        categoryNames.get(text(raw.category_id))
+                    )
+                ),
+            total: sorted.length,
+            pageSize: this.pageSize,
             page,
             categories,
         };
@@ -131,7 +233,8 @@ export class XtreamProvider implements ProviderClient {
         return {
             ...item,
             raw: { ...item.raw, details: result },
-            description: text(info.plot ?? info.description),
+            description:
+                text(info.plot) || text(info.description) || item.description,
             year: text(info.releasedate ?? info.releaseDate),
             poster: artwork(info.movie_image ?? info.cover) ?? item.poster,
             backdrop: artwork(
@@ -191,25 +294,38 @@ export class XtreamProvider implements ProviderClient {
         }));
     }
     async resolve(item: Media, signal: AbortSignal) {
-        if (item.kind === 'live')
+        if (item.kind === 'live') {
+            const supported = supportedLiveFormats(this.client.formats);
+            const preferred = supported[0] ?? 'm3u8';
+            const variants: LivePlaybackVariant[] = supported.map((format) => ({
+                format,
+                url: this.client.stream('live', item.providerId, format),
+            }));
             return {
-                url: this.client.stream(
-                    'live',
-                    item.providerId,
-                    this.client.formats.includes('m3u8') ||
-                        !this.client.formats.length
-                        ? 'm3u8'
-                        : this.client.formats[0]
-                ),
+                url: this.client.stream('live', item.providerId, preferred),
+                // A single advertised HLS URL still permits same-source recovery.
+                // A guessed default never does.
+                ...(supported.includes('m3u8')
+                    ? { liveVariants: variants }
+                    : {}),
             };
-        if (item.kind === 'episode')
+        }
+        if (item.kind === 'episode') {
+            const media = await resolveXtreamEpisode(
+                this.source,
+                item,
+                signal,
+                (parent) => this.episodes(parent, signal)
+            );
             return {
                 url: this.client.stream(
                     'series',
-                    item.providerId,
-                    text(item.raw.container_extension)
+                    media.providerId,
+                    text(media.raw.container_extension)
                 ),
+                ...(media === item ? {} : { media }),
             };
+        }
         let source =
             resolveXtreamVodPlaybackSource(
                 item.raw.details as XtreamVodDetails
@@ -238,6 +354,7 @@ export class XtreamProvider implements ProviderClient {
         };
     }
     dispose() {
-        this.catalogs.clear();
+        this.lists.dispose();
+        this.order.clear();
     }
 }

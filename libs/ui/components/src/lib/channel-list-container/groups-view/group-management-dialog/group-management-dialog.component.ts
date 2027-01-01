@@ -2,25 +2,30 @@ import { TitleCasePipe } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
-    computed,
     effect,
     inject,
+    Injector,
     signal,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import {
-    MAT_DIALOG_DATA,
-    MatDialogModule,
-    MatDialogRef,
-} from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { TranslatePipe } from '@ngx-translate/core';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { TranslateService } from '@ngx-translate/core';
 import { ParentalLockService } from '@iptvnator/services';
-import { foldSearchText } from '@iptvnator/shared/interfaces';
-import { DialogShellComponent } from '../../../dialog-shell/dialog-shell.component';
-import { DialogFooterDirective } from '../../../dialog-shell/dialog-shell.directives';
+import {
+    categorySelectionChanges,
+    categorySelectionUsesServer,
+    categorySelectionClientFor,
+} from '@iptvnator/services/category-selection';
+import {
+    type CategorySelectionSnapshot,
+    compileCategorySelection,
+    displayM3uGroupName,
+} from '@iptvnator/shared/interfaces/category-selection';
+import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
+import { NotificationService } from '@iptvnator/services/notifications';
+import {
+    CategoryEditorComponent,
+    CategoryEditorRow,
+} from '../../../category-editor/category-editor.component';
 
 export interface GroupManagementDialogGroup {
     readonly count: number;
@@ -28,42 +33,44 @@ export interface GroupManagementDialogGroup {
 }
 
 export interface GroupManagementDialogData {
+    /** The source to offer "Edit channels" for. */
+    readonly playlistId?: string | null;
     readonly groups: GroupManagementDialogGroup[];
+    readonly snapshot?: CategorySelectionSnapshot;
+    /** Remote saves run before the opener can discard a stale dialog result. */
+    readonly isCurrent?: () => boolean;
     readonly hiddenGroupTitles: string[];
     /** Parental lock: present only while the lock feature is enabled. */
     readonly lockedGroupTitles?: string[];
 }
 
 export interface GroupManagementDialogResult {
+    readonly remoteSelectionSaved?: boolean;
     readonly hiddenGroupTitles: string[];
     /** Absent when the dialog offered no lock toggles. */
     readonly lockedGroupTitles?: string[];
 }
 
-interface GroupWithSelection extends GroupManagementDialogGroup {
-    readonly selected: boolean;
-    readonly locked: boolean;
-}
-
+/** M3U groups in the same editor Xtream and Stalker use for categories. */
 @Component({
     selector: 'app-group-management-dialog',
-    imports: [
-        DialogFooterDirective,
-        DialogShellComponent,
-        MatDialogModule,
-        MatButtonModule,
-        MatCheckboxModule,
-        MatIconModule,
-        MatTooltipModule,
-        TitleCasePipe,
-        TranslatePipe,
-    ],
-    templateUrl: './group-management-dialog.component.html',
-    styleUrl: './group-management-dialog.component.scss',
+    imports: [CategoryEditorComponent],
+    template: `
+        <app-category-editor
+            [(categories)]="categories"
+            heading="CHANNELS.GROUP_MANAGEMENT.TITLE"
+            [subtitle]="subtitle"
+            [isSaving]="isSaving()"
+            [showLocks]="showLocks"
+            [editChannelsOf]="data.playlistId ?? null"
+            (saveRequested)="save()"
+            (cancelled)="dialogRef.close(undefined)"
+        />
+    `,
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GroupManagementDialogComponent {
-    private readonly dialogRef = inject(
+    readonly dialogRef = inject(
         MatDialogRef<
             GroupManagementDialogComponent,
             GroupManagementDialogResult | undefined
@@ -71,40 +78,39 @@ export class GroupManagementDialogComponent {
     );
     readonly data = inject<GroupManagementDialogData>(MAT_DIALOG_DATA);
     private readonly parentalLock = inject(ParentalLockService);
+    private readonly injector = inject(Injector);
+    private readonly requireScope = capturePersonalScopeGuard();
+    readonly isSaving = signal(false);
+    readonly subtitle = this.data.snapshot
+        ? this.data.snapshot.address.scope === 'shared'
+            ? 'XTREAM.CATEGORY_MANAGEMENT.SHARED_SELECTION'
+            : 'XTREAM.CATEGORY_MANAGEMENT.PROFILE_SELECTION'
+        : 'DIALOGS.GROUPS';
+    private readonly effective =
+        this.data.snapshot && categorySelectionUsesServer(this.data.snapshot)
+            ? compileCategorySelection(this.data.snapshot)
+            : undefined;
+    private readonly ungrouped =
+        inject(TranslateService).instant('CHANNELS.UNGROUPED');
 
     readonly showLocks = this.data.lockedGroupTitles !== undefined;
-    readonly searchTerm = signal('');
-    readonly groups = signal<GroupWithSelection[]>(
+    readonly categories = signal<CategoryEditorRow[]>(
         this.data.groups.map((group) => ({
-            ...group,
-            selected: !this.data.hiddenGroupTitles.includes(group.key),
-            locked: (this.data.lockedGroupTitles ?? []).includes(group.key),
+            id: group.key,
+            providerId: group.key,
+            name: this.data.snapshot
+                ? displayM3uGroupName(group.key, this.ungrouped)
+                : group.key
+                  ? new TitleCasePipe().transform(group.key)
+                  : this.ungrouped,
+            count: group.count,
+            selected:
+                this.effective?.(group.key) ??
+                !this.data.hiddenGroupTitles.includes(group.key),
+            lockedDraft: (this.data.lockedGroupTitles ?? []).includes(
+                group.key
+            ),
         }))
-    );
-    readonly lockedCount = computed(
-        () => this.groups().filter((group) => group.locked).length
-    );
-
-    readonly filteredGroups = computed(() => {
-        const term = foldSearchText(this.searchTerm().trim());
-
-        if (!term) {
-            return this.groups();
-        }
-
-        return this.groups().filter((group) =>
-            foldSearchText(group.key).includes(term)
-        );
-    });
-
-    readonly selectedCount = computed(
-        () => this.groups().filter((group) => group.selected).length
-    );
-    readonly totalCount = computed(() => this.groups().length);
-    readonly allSelected = computed(
-        () =>
-            this.groups().length > 0 &&
-            this.groups().every((group) => group.selected)
     );
 
     constructor() {
@@ -118,61 +124,56 @@ export class GroupManagementDialogComponent {
         });
     }
 
-    clearSearch(): void {
-        this.searchTerm.set('');
+    save(): void | Promise<void> {
+        if (this.data.snapshot) return this.saveRemote(this.data.snapshot);
+        this.closeResult();
     }
 
-    toggleGroup(group: GroupWithSelection): void {
-        this.groups.update((groups) =>
-            groups.map((current) =>
-                current.key === group.key
-                    ? { ...current, selected: !current.selected }
-                    : current
-            )
-        );
+    private async saveRemote(
+        snapshot: CategorySelectionSnapshot
+    ): Promise<void> {
+        if (this.isSaving()) return;
+        const current = () =>
+            !this.parentalLock.active() && this.data.isCurrent?.() !== false;
+        this.isSaving.set(true);
+        try {
+            this.requireScope();
+            if (!current()) return this.dialogRef.close(undefined);
+            const client = categorySelectionClientFor(this.injector);
+            if (!client)
+                throw new Error('Category selection connection unavailable');
+            const patch = categorySelectionChanges(
+                snapshot,
+                this.categories().map((row) => ({
+                    categoryId: String(row.id),
+                    enabled: row.selected,
+                }))
+            );
+            await client.save(snapshot, patch);
+            this.requireScope();
+            if (current()) this.closeResult(true);
+            else this.dialogRef.close(undefined);
+        } catch {
+            this.injector
+                .get(NotificationService)
+                .error('XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED');
+        } finally {
+            this.isSaving.set(false);
+        }
     }
 
-    toggleLock(group: GroupWithSelection, event?: Event): void {
-        event?.stopPropagation();
-        this.groups.update((groups) =>
-            groups.map((current) =>
-                current.key === group.key
-                    ? { ...current, locked: !current.locked }
-                    : current
-            )
-        );
-    }
-
-    selectAll(): void {
-        this.groups.update((groups) =>
-            groups.map((group) => ({ ...group, selected: true }))
-        );
-    }
-
-    deselectAll(): void {
-        this.groups.update((groups) =>
-            groups.map((group) => ({ ...group, selected: false }))
-        );
-    }
-
-    save(): void {
-        const hiddenGroupTitles = this.groups()
-            .filter((group) => !group.selected)
-            .map((group) => group.key);
+    private closeResult(remoteSelectionSaved = false): void {
+        const keys = (pick: (row: CategoryEditorRow) => boolean) =>
+            this.categories()
+                .filter(pick)
+                .map((row) => String(row.id));
 
         this.dialogRef.close({
-            hiddenGroupTitles,
+            hiddenGroupTitles: keys((row) => !row.selected),
+            ...(remoteSelectionSaved ? { remoteSelectionSaved: true } : {}),
             ...(this.showLocks
-                ? {
-                      lockedGroupTitles: this.groups()
-                          .filter((group) => group.locked)
-                          .map((group) => group.key),
-                  }
+                ? { lockedGroupTitles: keys((row) => row.lockedDraft) }
                 : {}),
         });
-    }
-
-    cancel(): void {
-        this.dialogRef.close(undefined);
     }
 }

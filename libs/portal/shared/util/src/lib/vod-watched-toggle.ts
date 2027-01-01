@@ -1,3 +1,4 @@
+import { capturePlaybackProfileOwner } from './inline-playback-position-writer';
 import { Signal, computed, signal } from '@angular/core';
 import { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import type { Logger } from './logger';
@@ -9,7 +10,7 @@ import { buildWatchedVodPosition } from './portal-watch-state';
 
 export type VodWatchedToggleFeedback = 'marked' | 'unmarked' | 'failed';
 
-export interface VodWatchedToggleTarget {
+interface VodWatchedToggleTarget {
     playlistId: string;
     contentXtreamId: number;
     /** Runtime the detail view knows; the stored row's duration wins over it. */
@@ -91,6 +92,7 @@ export function createVodWatchedToggle(
             return false;
         }
 
+        const currentProfile = capturePlaybackProfileOwner();
         const markWatched = !isWatched();
         busy.set(true);
         try {
@@ -114,8 +116,13 @@ export function createVodWatchedToggle(
                 );
             }
 
+            if (!currentProfile()) return true;
             void Promise.resolve()
-                .then(() => config.onPersisted?.(target.playlistId))
+                .then(() =>
+                    currentProfile()
+                        ? config.onPersisted?.(target.playlistId)
+                        : undefined
+                )
                 .catch((error) =>
                     config.logger?.error(
                         'Refresh after watched toggle failed',
@@ -131,7 +138,7 @@ export function createVodWatchedToggle(
         } catch (error) {
             // Nothing was confirmed persisted — keep the rendered state.
             config.logger?.error('Watched toggle failed', error);
-            if (target.stillCurrent()) {
+            if (currentProfile() && target.stillCurrent()) {
                 config.notify('failed');
             }
             return false;

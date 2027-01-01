@@ -1,12 +1,16 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import {
-    CatalogTitleMatchService,
-    TmdbEnrichmentService,
-} from '@iptvnator/services';
+import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
+import { ParentalLockService } from '@iptvnator/services';
+import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from './dashboard-data.service';
 import { DashboardRecommendationsService } from './dashboard-recommendations.service';
+import {
+    ForYouPreferencesService,
+    forYouSeedKey,
+} from './for-you-preferences.service';
 
 interface ActivityStub {
     source?: string;
@@ -16,6 +20,11 @@ interface ActivityStub {
 }
 
 describe('DashboardRecommendationsService', () => {
+    /** Sources known not to answer: a rail opens nothing in them. */
+    const silentSources = signal(new Set<string>());
+    const sourceRank = ({ playlistId }: CatalogTitleMatch) =>
+        silentSources().has(playlistId) ? null : { group: 1, order: 0 };
+
     // The parental lock's view of each match's category, as a signal so a
     // relock re-runs the services' computed filters.
     const withheldCategories = signal(new Set<number>());
@@ -113,8 +122,13 @@ describe('DashboardRecommendationsService', () => {
         TestBed.configureTestingModule({
             providers: [
                 {
+                    provide: SourceChoiceService,
+                    useValue: { rankOf: () => sourceRank },
+                },
+                {
                     provide: TmdbEnrichmentService,
                     useValue: {
+                        getMatches: async () => ({ read: () => null }),
                         isEnabled,
                         enrichMovie,
                         enrichTv,
@@ -132,11 +146,16 @@ describe('DashboardRecommendationsService', () => {
                     },
                 },
                 {
+                    provide: ParentalLockService,
+                    useValue: { version: () => 0 },
+                },
+                {
                     provide: DashboardDataService,
                     useValue: {
                         globalRecentVodItems: () => recentVod,
                         globalRecentItems: () => recentAll,
                         globalFavoriteItems: () => favorites,
+                        getPlaybackPositionForItem: () => null,
                         playlists: () => playlists,
                     },
                 },
@@ -146,6 +165,8 @@ describe('DashboardRecommendationsService', () => {
     }
 
     beforeEach(() => {
+        // The viewer's mutes and dismissals live in local storage.
+        localStorage.clear();
         withheldCategories.set(new Set());
         isEnabled = jest.fn().mockReturnValue(true);
         enrichMovie = jest.fn().mockResolvedValue({
@@ -219,6 +240,30 @@ describe('DashboardRecommendationsService', () => {
         ).toBe(true);
     });
 
+    it('moves cards to a copy whose source answers, and drops them without one', async () => {
+        matchTitles.mockImplementation(async (titles: string[]) =>
+            titles.flatMap((title) => [
+                match(title),
+                match(title, { playlistId: 'pl-2', playlistName: 'Other' }),
+            ])
+        );
+        const service = createService();
+        await service.load();
+        expect(service.items()[0].match.playlistName).toBe('My Portal');
+
+        silentSources.set(new Set(['pl-1']));
+        expect(service.items()).toHaveLength(recTitles.length);
+        expect(
+            service.items().every((item) => item.match.playlistName === 'Other')
+        ).toBe(true);
+
+        silentSources.set(new Set(['pl-1', 'pl-2']));
+        expect(service.items()).toEqual([]);
+        // The checks still know what to ask again.
+        expect(service.candidates()).toHaveLength(recTitles.length * 2);
+        silentSources.set(new Set());
+    });
+
     it('does nothing when TMDB is disabled', async () => {
         isEnabled.mockReturnValue(false);
         const service = createService();
@@ -248,10 +293,8 @@ describe('DashboardRecommendationsService', () => {
         expect(service.loading()).toBe(false);
     });
 
-    it('hides the rail below the minimum match count without latching', async () => {
-        matchTitles.mockImplementationOnce(async (titles: string[]) =>
-            titles.slice(0, 4).map((title) => match(title))
-        );
+    it('hides the rail after a failed match without latching', async () => {
+        matchTitles.mockResolvedValueOnce([]);
         const service = createService();
 
         await service.load();
@@ -575,13 +618,22 @@ describe('DashboardRecommendationsService', () => {
 
     it('runs a load queued while another was in flight', async () => {
         let resolveFirst!: (value: unknown) => void;
+        let requestStarted!: () => void;
+        const started = new Promise<void>(
+            (resolve) => (requestStarted = resolve)
+        );
         enrichMovie.mockImplementationOnce(
-            () => new Promise((resolve) => (resolveFirst = resolve))
+            () =>
+                new Promise((resolve) => {
+                    resolveFirst = resolve;
+                    requestStarted();
+                })
         );
         const service = createService();
 
         const first = service.load();
-        recentVod = [{ title: 'Heat', type: 'movie' }];
+        await started;
+        recentVod = [{ title: 'Synthetic Queued Film', type: 'movie' }];
         recentAll = [...recentVod];
         await service.load(); // dropped by the loading guard — must queue
 
@@ -594,7 +646,7 @@ describe('DashboardRecommendationsService', () => {
 
         expect(enrichMovie).toHaveBeenCalledTimes(2);
         expect(enrichMovie.mock.calls[1][0]).toEqual(
-            expect.objectContaining({ title: 'Heat' })
+            expect.objectContaining({ title: 'Synthetic Queued Film' })
         );
     });
 
@@ -1114,5 +1166,49 @@ describe('DashboardRecommendationsService', () => {
         // Unlocked: its cards appear, and so does its heading.
         withheldCategories.set(new Set());
         expect(service.seedTitles()).toEqual(['The Matrix', 'Blade Runner']);
+    });
+
+    it('skips a watched title the viewer switched off and seeds from the next one', async () => {
+        recentVod = [
+            { title: 'The Matrix', type: 'movie' },
+            { title: 'Blade Runner', type: 'movie' },
+        ];
+        recentAll = [...recentVod];
+        const service = createService();
+        const preferences = TestBed.inject(ForYouPreferencesService);
+        preferences.setMuted(
+            { key: forYouSeedKey(recentVod[0]), title: 'The Matrix' },
+            true
+        );
+
+        await service.load();
+
+        expect(enrichMovie).toHaveBeenCalledTimes(1);
+        expect(service.seedTitles()).toEqual(['Blade Runner']);
+
+        // Switching it back on changes the load key, so the rail re-seeds.
+        preferences.setMuted(
+            { key: forYouSeedKey(recentVod[0]), title: 'The Matrix' },
+            false
+        );
+        await service.load();
+        expect(enrichMovie).toHaveBeenCalledTimes(3);
+    });
+
+    it('takes a dismissed card off at once and keeps it off after a reload', async () => {
+        const service = createService();
+        const preferences = TestBed.inject(ForYouPreferencesService);
+        await service.load();
+        expect(service.items().map((item) => item.title)).toContain(
+            'Inception'
+        );
+
+        preferences.dismiss({ key: 'movie:100', title: 'Inception' });
+        expect(service.items().map((item) => item.title)).not.toContain(
+            'Inception'
+        );
+
+        await service.load();
+        expect(service.items()).toHaveLength(recTitles.length - 1);
     });
 });

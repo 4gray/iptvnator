@@ -13,7 +13,7 @@
 
 export type ZoomLevelAction = 'in' | 'out' | 'reset';
 
-export const ZOOM_LEVEL_DEFAULT = 0;
+const ZOOM_LEVEL_DEFAULT = 0;
 /** Electron's `zoomIn`/`zoomOut` role step. */
 export const ZOOM_LEVEL_STEP = 0.5;
 /** ≈48 % — below this the workspace chrome is unreadable. */

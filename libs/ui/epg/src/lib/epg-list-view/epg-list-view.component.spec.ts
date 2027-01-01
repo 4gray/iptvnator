@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, Subject } from 'rxjs';
 import { EpgListViewComponent } from './epg-list-view.component';
 import { EpgListRow } from './epg-list-view.utils';
 
@@ -55,9 +55,9 @@ describe('EpgListViewComponent', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
                         get: (key: string) => of(key),
                     },
                 },
@@ -250,7 +250,7 @@ describe('EpgListViewComponent', () => {
             archiveContextKey: 'source:channel-a',
         });
         const result = new BehaviorSubject<string | undefined>(undefined);
-        jest.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+        vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
             afterClosed: () => result,
         } as never);
         const events: string[] = [];
@@ -271,6 +271,24 @@ describe('EpgListViewComponent', () => {
         component.stepDay('next');
         expect(emitted).toHaveLength(1);
         expect(emitted[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
+    it('names the collapse toggle by its action and its visible text', () => {
+        for (const [collapsed, action] of [
+            [false, 'EPG.COLLAPSE_PANEL'],
+            [true, 'EPG.EXPAND_PANEL'],
+        ] as const) {
+            setInputs({ collapsed, channelName: 'Synthetic One' });
+            fixture.detectChanges();
+            const toggle: HTMLElement =
+                fixture.nativeElement.querySelector('.g-collapse');
+            // An `aria-label` on the button would replace the channel name.
+            expect(toggle.hasAttribute('aria-label')).toBe(false);
+            expect(toggle.textContent).toContain('Synthetic One');
+            expect(
+                toggle.querySelector('[role="img"]')?.getAttribute('aria-label')
+            ).toBe(action);
+        }
     });
 
     it('toggles the collapsed state through the output', () => {
@@ -299,7 +317,7 @@ describe('EpgListViewComponent', () => {
 
         fixture.componentRef.setInput('guideAvailable', true);
         fixture.detectChanges();
-        const openGuide = jest.fn();
+        const openGuide = vi.fn();
         component.openGuide.subscribe(openGuide);
         const button = fixture.nativeElement.querySelector(
             '.g-guide'
@@ -349,9 +367,9 @@ describe('EpgListViewComponent toolbar action slot', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
                         get: (key: string) => of(key),
                     },
                 },
@@ -372,5 +390,65 @@ describe('EpgListViewComponent toolbar action slot', () => {
         fixture.componentInstance.collapsed.set(true);
         fixture.detectChanges();
         expect(inToolbar()).not.toBeNull();
+    });
+});
+
+describe('EpgListViewComponent across midnight', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('focuses the new on-air row when the clock crosses midnight', () => {
+        vi.useFakeTimers({
+            now: new Date(2026, 5, 28, 23, 59, 45).getTime(),
+        });
+        TestBed.configureTestingModule({
+            imports: [EpgListViewComponent],
+            providers: [
+                { provide: MatDialog, useValue: { open: vi.fn() } },
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        currentLang: 'en',
+                        defaultLang: 'en',
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
+                        get: (key: string) => of(key),
+                    },
+                },
+            ],
+        });
+        const fixture = TestBed.createComponent(EpgListViewComponent);
+        fixture.componentRef.setInput('programs', [
+            programAt(-60, 60.25, 'Before midnight'),
+            programAt(0.25, 60, 'After midnight'),
+        ]);
+        const emitted: string[] = [];
+        fixture.componentInstance.selectedDateChange.subscribe((key) =>
+            emitted.push(key)
+        );
+        fixture.detectChanges();
+        expect(fixture.componentInstance.isViewToday()).toBe(true);
+
+        const list = fixture.nativeElement.querySelector(
+            '.g-list'
+        ) as HTMLElement;
+        const scrollTo = vi.fn();
+        Object.defineProperty(list, 'scrollTo', { value: scrollTo });
+        vi.advanceTimersByTime(40);
+        scrollTo.mockClear();
+        list.scrollTop = 500;
+
+        vi.advanceTimersByTime(30_000);
+        fixture.detectChanges();
+        vi.advanceTimersByTime(40);
+
+        expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
+        expect(emitted).toEqual(['2026-06-29']);
+        expect(fixture.componentInstance.isViewToday()).toBe(true);
+        expect(
+            fixture.componentInstance.rows().map(({ program }) => program.title)
+        ).toContain('After midnight');
     });
 });

@@ -8,7 +8,7 @@ const MAX_PLAIN_LENGTH = 40;
  * rendered; the full value belongs in the tooltip only.
  */
 export function formatEpgImportDisplayUrl(url: string): string {
-    let parsed: URL | null = null;
+    let parsed: URL | null;
     try {
         parsed = new URL(url);
     } catch {

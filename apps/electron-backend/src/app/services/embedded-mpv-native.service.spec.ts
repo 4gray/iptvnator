@@ -100,6 +100,7 @@ interface MockSnapshot {
 }
 
 interface MockAddon {
+    setVideoFit?: jest.Mock<void, [string, string]>;
     isSupported: jest.Mock<boolean, []>;
     createSession: jest.Mock<
         string,
@@ -275,6 +276,30 @@ describe('EmbeddedMpvNativeService power blocker', () => {
         } finally {
             delete process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY;
         }
+    });
+
+    it('gates fit on the loaded addon and forwards only valid choices', () => {
+        expect(service.getSupport().capabilities?.videoFit).toBe(false);
+        addon.setVideoFit = jest.fn();
+        expect(service.getSupport().capabilities?.videoFit).toBe(true);
+        startSession('fit-session', snapshot('paused'));
+        for (const mode of ['original', 'crop', 'stretch'] as const) {
+            service.setVideoFit('fit-session', mode);
+            expect(addon.setVideoFit).toHaveBeenLastCalledWith(
+                'fit-session',
+                mode
+            );
+        }
+        expect(() =>
+            service.setVideoFit('fit-session', 'invalid' as never)
+        ).toThrow('Invalid video fit mode');
+        expect(addon.setVideoFit).toHaveBeenCalledTimes(3);
+    });
+
+    it('rejects fit on an older native addon', () => {
+        expect(() => service.setVideoFit('fit-session', 'crop')).toThrow(
+            'does not support video fit'
+        );
     });
 
     it('requires the base embedded-MPV opt-in for unpackaged runs', () => {
@@ -548,7 +573,11 @@ describe('EmbeddedMpvNativeService power blocker', () => {
                 service as unknown as { frameCopyAdapter: MockAddon }
             ).frameCopyAdapter = frameCopyAddon;
 
-            service.createSession(BOUNDS, '', 1);
+            service.createSession(BOUNDS, '', 1, {
+                extraOptions: [],
+                autoReconnect: true,
+                renderAtVideoSize: true,
+            });
 
             expect(mainWindowGetNativeWindowHandleMock).not.toHaveBeenCalled();
             expect(frameCopyAddon.createSession).toHaveBeenCalledWith(
@@ -556,7 +585,8 @@ describe('EmbeddedMpvNativeService power blocker', () => {
                 BOUNDS,
                 '',
                 1,
-                []
+                [],
+                true
             );
 
             // Dispose while the frame-copy env is still set so teardown
@@ -651,7 +681,8 @@ describe('EmbeddedMpvNativeService power blocker', () => {
                 BOUNDS,
                 '',
                 1,
-                []
+                [],
+                false
             );
             expect(frameCopyAddon.setBounds).toHaveBeenCalledWith(
                 's-fc-bounds',
@@ -664,7 +695,7 @@ describe('EmbeddedMpvNativeService power blocker', () => {
         });
     });
 
-    it('passes engine stream stats through to the renderer session', () => {
+    it('passes engine stream stats through to the renderer session', async () => {
         startSession('s1', snapshot('playing'));
         addon.getSessionSnapshot.mockReturnValue(
             snapshot('playing', {
@@ -677,7 +708,7 @@ describe('EmbeddedMpvNativeService power blocker', () => {
             })
         );
 
-        expect(service.setVolume('s1', 1)?.stats).toEqual({
+        expect((await service.setVolume('s1', 1))?.stats).toEqual({
             fps: 50,
             videoBitrateBps: 6_000_000,
             videoCodec: 'h264',
@@ -685,7 +716,7 @@ describe('EmbeddedMpvNativeService power blocker', () => {
         });
     });
 
-    it('passes validated file chapters through to the renderer session', () => {
+    it('passes validated file chapters through to the renderer session', async () => {
         startSession('s1', snapshot('playing'));
         addon.getSessionSnapshot.mockReturnValue(
             snapshot('playing', {
@@ -697,13 +728,13 @@ describe('EmbeddedMpvNativeService power blocker', () => {
             })
         );
 
-        expect(service.setVolume('s1', 1)?.chapters).toEqual([
+        expect((await service.setVolume('s1', 1))?.chapters).toEqual([
             { timeSeconds: 0, title: 'Intro' },
             { timeSeconds: 1320, title: 'Credits' },
         ]);
     });
 
-    it('omits the stats key entirely when the engine reports none', () => {
+    it('omits the stats key entirely when the engine reports none', async () => {
         // An empty object would make the renderer render an empty popover
         // instead of hiding the info button.
         startSession('s1', snapshot('playing'));
@@ -711,7 +742,7 @@ describe('EmbeddedMpvNativeService power blocker', () => {
             snapshot('playing', { stats: {} })
         );
 
-        expect(service.setVolume('s1', 1)).not.toHaveProperty('stats');
+        expect(await service.setVolume('s1', 1)).not.toHaveProperty('stats');
     });
 
     it('seekBy forwards the delta to the addon as a relative seek and refreshes the snapshot', () => {
@@ -788,6 +819,67 @@ describe('EmbeddedMpvNativeService power blocker', () => {
         });
         expect(addon.disposeSession).not.toHaveBeenCalled();
         consoleWarnSpy.mockRestore();
+    });
+
+    it('disposes sessions when the window closes and rewatches a recreated window', () => {
+        // On macOS closing the last window keeps the app alive, so neither
+        // Angular teardown nor will-quit stops playback (#2071).
+        const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation();
+        const handlersOf = (on: jest.Mock) =>
+            new Map<string, (...args: unknown[]) => void>(
+                on.mock.calls.map(
+                    ([event, handler]: [
+                        string,
+                        (...args: unknown[]) => void,
+                    ]) => [event, handler]
+                )
+            );
+        const originalWebContents = mainWindowMock.webContents;
+        try {
+            startSession('s1', snapshot('playing'));
+            addon.getSessionSnapshot.mockReturnValue(snapshot('playing'));
+
+            expect(powerSaveBlockerMock.start).toHaveBeenCalled();
+
+            // Electron emits `destroyed` while the BrowserWindow still looks
+            // alive, and sending to the dead WebContents throws.
+            const watchedHandlers = handlersOf(mainWindowWebContentsOnMock);
+            mainWindowMock.webContents = {
+                ...originalWebContents,
+                isDestroyed: () => true,
+                send: jest.fn(() => {
+                    throw new Error('Object has been destroyed');
+                }),
+            } as typeof originalWebContents;
+            watchedHandlers.get('destroyed')?.();
+            expect(addon.disposeSession).toHaveBeenCalledWith('s1');
+            // The display may sleep again once playback is gone.
+            expect(powerSaveBlockerMock.stop).toHaveBeenCalled();
+
+            // The Dock `activate` path creates a new window and WebContents.
+            const recreatedOn = jest.fn();
+            mainWindowMock.webContents = {
+                ...originalWebContents,
+                on: recreatedOn,
+            };
+            addon.disposeSession.mockClear();
+            startSession('s2', snapshot('playing'));
+            addon.getSessionSnapshot.mockReturnValue(snapshot('playing'));
+
+            const recreated = handlersOf(recreatedOn);
+            expect([...recreated.keys()]).toEqual(
+                expect.arrayContaining([
+                    'render-process-gone',
+                    'did-navigate',
+                    'destroyed',
+                ])
+            );
+            recreated.get('destroyed')?.();
+            expect(addon.disposeSession).toHaveBeenCalledWith('s2');
+        } finally {
+            mainWindowMock.webContents = originalWebContents;
+            consoleWarnSpy.mockRestore();
+        }
     });
 
     it('keeps the polling timer alive when refreshing a session throws', () => {

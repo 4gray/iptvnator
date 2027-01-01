@@ -7,7 +7,7 @@ import { TrailerDialogService } from './trailer-dialog.service';
 describe('TrailerDialogService', () => {
     it('reports the modal as open until it closed', () => {
         const closed = new Subject<void>();
-        const open = jest.fn().mockReturnValue({ afterClosed: () => closed });
+        const open = vi.fn().mockReturnValue({ afterClosed: () => closed });
         TestBed.configureTestingModule({
             providers: [{ provide: MatDialog, useValue: { open } }],
         });
@@ -15,7 +15,7 @@ describe('TrailerDialogService', () => {
 
         TestBed.inject(TrailerDialogService).open({
             embedUrl: 'https://www.youtube-nocookie.com/embed/abc',
-            title: 'Black Harbor',
+            title: 'The Bellora Job',
         });
         expect(open).toHaveBeenCalledTimes(1);
         expect(state.dialogOpen()).toBe(true);

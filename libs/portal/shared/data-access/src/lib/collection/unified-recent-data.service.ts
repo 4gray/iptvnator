@@ -1,5 +1,21 @@
+import { activePersonalScope } from '@iptvnator/services/profiles/active-scope';
+import { stalkerFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
+import {
+    captureHistoryOwner,
+    HISTORY_PLAYLIST_BRIDGE,
+    XtreamHistoryOrder,
+} from '@iptvnator/services/history-events';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import { inject, Injectable } from '@angular/core';
-import { normalizeXtreamContentTypes } from '@iptvnator/shared/interfaces';
+import {
+    buildStalkerRecentlyViewedPayload,
+    stalkerSecondStreamType,
+    StalkerCollectionMetadataService,
+} from '@iptvnator/portal/stalker/data-access';
+import {
+    normalizeXtreamContentTypes,
+    type ElectronBridgeRecentItemsBatchItem,
+} from '@iptvnator/shared/interfaces';
 import { Store } from '@ngrx/store';
 import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { firstValueFrom, map } from 'rxjs';
@@ -7,6 +23,7 @@ import {
     DatabaseService,
     PlaylistsService,
     RuntimeCapabilitiesService,
+    SourceActivityService,
 } from '@iptvnator/services';
 import {
     Channel,
@@ -21,6 +38,7 @@ import {
     Playlist,
     PlaylistMeta,
     PlaylistRecentlyViewedItem,
+    PlaylistRecentIdentity,
     PlaylistUpdateState,
     StalkerPortalItem,
 } from '@iptvnator/shared/interfaces';
@@ -33,19 +51,33 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     XTREAM_DATA_SOURCE,
-    XtreamContentItem,
+    XtreamRecentItem,
 } from '@iptvnator/portal/xtream/data-access';
+import { m3uRowUpdateDate } from './m3u-row-source.service';
 
 type PlaylistWithChannels = Omit<Playlist, 'playlist'> & {
     readonly playlist?: { readonly items?: Channel[] };
 };
 
+function captureRecentSource(playlistId?: string): () => boolean {
+    return captureHistoryOwner(
+        sourceConnection()?.instanceId,
+        playlistId,
+        () => sourceConnection()?.instanceId,
+        'history'
+    );
+}
+
 @Injectable({ providedIn: 'root' })
 export class UnifiedRecentDataService {
+    private readonly stalkerMetadata = inject(StalkerCollectionMetadataService);
+    private readonly history = inject(HISTORY_PLAYLIST_BRIDGE);
     private readonly store = inject(Store);
     private readonly dbService = inject(DatabaseService);
     private readonly playlistsService = inject(PlaylistsService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly historyOrder = inject(XtreamHistoryOrder);
+    private readonly activity = inject(SourceActivityService);
     private readonly xtreamDataSource = inject(XTREAM_DATA_SOURCE);
 
     async getRecentItems(
@@ -60,25 +92,48 @@ export class UnifiedRecentDataService {
         return this.getAllRecentItems();
     }
 
-    async removeRecentItem(item: UnifiedCollectionItem): Promise<void> {
+    async removeRecentItem(item: UnifiedCollectionItem): Promise<boolean> {
         if (item.sourceType === 'xtream') {
-            if (item.contentId == null) {
-                return;
-            }
+            const current = captureRecentSource(item.playlistId);
+            const sqliteLive = this.isSqliteLive(item);
+            const remove = async () => {
+                if (!current()) return false;
+                const target = await this.resolveRecentRemoval(item);
+                if (!current() || !target) return false;
 
-            if (this.hasPortalActivityStorage) {
-                await this.dbService.removeRecentItem(
-                    item.contentId,
+                if (this.hasPortalActivityStorage || 'liveXtreamId' in target) {
+                    const removed =
+                        'contentId' in target
+                            ? await this.dbService.removeRecentItem(
+                                  target.contentId,
+                                  item.playlistId
+                              )
+                            : await this.dbService.removeRecentItemsBatch([
+                                  target,
+                              ]);
+                    if (removed && sqliteLive)
+                        window.dispatchEvent(
+                            new Event('iptvnator-history-changed')
+                        );
+                    return removed && current();
+                }
+                await this.xtreamDataSource.removeRecentItem(
+                    {
+                        id: target.contentId,
+                        type: item.contentType,
+                        providerId: item.xtreamId,
+                    },
                     item.playlistId
                 );
-                return;
-            }
-
-            await this.xtreamDataSource.removeRecentItem(
-                { id: item.contentId, type: item.contentType },
-                item.playlistId
-            );
-            return;
+                return current();
+            };
+            return this.runtime.supportsXtreamSqliteDataSource
+                ? this.historyOrder.run(
+                      item.playlistId,
+                      remove,
+                      sqliteLive ? item.playlistId : undefined
+                  )
+                : remove();
         }
 
         if (item.sourceType === 'm3u') {
@@ -89,16 +144,17 @@ export class UnifiedRecentDataService {
                 )
             );
             this.dispatchPlaylistRecentUpdate(item.playlistId, updatedPlaylist);
-            return;
+            return true;
         }
 
         const updatedPlaylist = await firstValueFrom(
             this.playlistsService.removeFromPortalRecentlyViewed(
                 item.playlistId,
-                item.stalkerId ?? item.uid.split('::')[2]
+                item.stalkerItem ?? item.stalkerId ?? item.uid.split('::')[2]
             )
         );
         this.dispatchPlaylistRecentUpdate(item.playlistId, updatedPlaylist);
+        return true;
     }
 
     /**
@@ -109,34 +165,24 @@ export class UnifiedRecentDataService {
      */
     async removeRecentItemsBatch(
         items: UnifiedCollectionItem[]
-    ): Promise<void> {
-        if (items.length === 0) {
-            return;
-        }
+    ): Promise<boolean> {
+        if (items.length === 0) return true;
 
-        const xtreamBatch: {
-            contentId: number;
-            playlistId: string;
-            contentType: UnifiedCollectionItem['contentType'];
-        }[] = [];
-        const groupedByPlaylist = new Map<string, (string | number)[]>();
+        const xtreamItems: UnifiedCollectionItem[] = [];
+        const groupedByPlaylist = new Map<string, PlaylistRecentIdentity[]>();
 
         for (const item of items) {
             if (item.sourceType === 'xtream') {
-                if (item.contentId != null) {
-                    xtreamBatch.push({
-                        contentId: item.contentId,
-                        playlistId: item.playlistId,
-                        contentType: item.contentType,
-                    });
-                }
+                xtreamItems.push(item);
                 continue;
             }
 
             const identity =
                 item.sourceType === 'm3u'
                     ? (item.streamUrl ?? item.uid.split('::')[2])
-                    : (item.stalkerId ?? item.uid.split('::')[2]);
+                    : (item.stalkerItem ??
+                      item.stalkerId ??
+                      item.uid.split('::')[2]);
 
             if (!identity) {
                 continue;
@@ -147,28 +193,10 @@ export class UnifiedRecentDataService {
             groupedByPlaylist.set(item.playlistId, existing);
         }
 
-        const tasks: Promise<unknown>[] = [];
+        const tasks: Promise<boolean | void>[] = [];
 
-        if (xtreamBatch.length > 0) {
-            if (this.hasPortalActivityStorage) {
-                tasks.push(
-                    this.dbService.removeRecentItemsBatch(
-                        xtreamBatch.map(({ contentId, playlistId }) => ({
-                            contentId,
-                            playlistId,
-                        }))
-                    )
-                );
-            } else {
-                tasks.push(
-                    ...xtreamBatch.map((item) =>
-                        this.xtreamDataSource.removeRecentItem(
-                            { id: item.contentId, type: item.contentType },
-                            item.playlistId
-                        )
-                    )
-                );
-            }
+        if (xtreamItems.length > 0) {
+            tasks.push(this.removeXtreamRecentItemsBatch(xtreamItems));
         }
 
         for (const [playlistId, identities] of groupedByPlaylist) {
@@ -187,19 +215,114 @@ export class UnifiedRecentDataService {
             );
         }
 
-        await Promise.all(tasks);
+        const results = await Promise.all(tasks);
+        return results.every((removed) => removed !== false);
+    }
+
+    private async removeXtreamRecentItemsBatch(
+        items: readonly UnifiedCollectionItem[]
+    ): Promise<boolean> {
+        const sources = new Map<string, () => boolean>();
+        const liveSources = new Set<string>();
+        for (const item of items) {
+            if (!sources.has(item.playlistId))
+                sources.set(
+                    item.playlistId,
+                    captureRecentSource(item.playlistId)
+                );
+            if (this.isSqliteLive(item)) liveSources.add(item.playlistId);
+        }
+        const remove = async () => {
+            const rows: {
+                item: UnifiedCollectionItem;
+                target: ElectronBridgeRecentItemsBatchItem;
+            }[] = [];
+            for (const item of items) {
+                if (!sources.get(item.playlistId)?.()) continue;
+                const target = await this.resolveRecentRemoval(item);
+                if (target) rows.push({ item, target });
+            }
+            const currentRows = rows.filter(({ item }) =>
+                sources.get(item.playlistId)?.()
+            );
+            if (currentRows.length === 0) return false;
+            const allRemoved = () =>
+                currentRows.length === items.length &&
+                [...sources.values()].every((current) => current());
+
+            if (this.hasPortalActivityStorage) {
+                const removed = await this.dbService.removeRecentItemsBatch(
+                    currentRows.map(({ target }) => target)
+                );
+                if (removed && liveSources.size)
+                    window.dispatchEvent(
+                        new Event('iptvnator-history-changed')
+                    );
+                return removed && allRemoved();
+            }
+            const nativeTargets = currentRows
+                .map(({ target }) => target)
+                .filter((target) => 'liveXtreamId' in target);
+            const [nativeRemoved, ...removed] = await Promise.all([
+                nativeTargets.length === 0 ||
+                    this.dbService.removeRecentItemsBatch(nativeTargets),
+                ...currentRows.map(async ({ item, target }) => {
+                    if (!('contentId' in target)) return true;
+                    await this.xtreamDataSource.removeRecentItem(
+                        {
+                            id: target.contentId,
+                            type: item.contentType,
+                            providerId: item.xtreamId,
+                        },
+                        item.playlistId
+                    );
+                    return true;
+                }),
+            ]);
+            if (nativeRemoved && nativeTargets.length)
+                window.dispatchEvent(new Event('iptvnator-history-changed'));
+            return nativeRemoved && removed.every(Boolean) && allRemoved();
+        };
+
+        return this.runtime.supportsXtreamSqliteDataSource
+            ? this.historyOrder.run(
+                  [...sources.keys()],
+                  remove,
+                  liveSources.size ? [...liveSources] : undefined
+              )
+            : remove();
     }
 
     async clearRecentItems(
         scope: CollectionScope,
         playlistId?: string
     ): Promise<void> {
-        if (scope === 'playlist' && playlistId) {
+        const sourceId = scope === 'playlist' && playlistId ? playlistId : null;
+        const current = captureRecentSource(sourceId ?? undefined);
+        const clear = () => this.clearRecentHistory(sourceId, current);
+        if (!this.runtime.supportsXtreamSqliteDataSource) return clear();
+        if (sourceId) return this.historyOrder.run(sourceId, clear, sourceId);
+        return this.historyOrder.run(null, async () => {
+            if (!current()) return;
+            const sources = (await this.getAllMeta())
+                .filter((source) => source._id && this.isXtreamPlaylist(source))
+                .map((source) => source._id);
+            await this.activity.runWhenIdle(sources, clear);
+        });
+    }
+
+    private async clearRecentHistory(
+        playlistId: string | null,
+        current: () => boolean
+    ): Promise<void> {
+        if (!current()) return;
+        if (playlistId) {
             if (this.hasPortalActivityStorage) {
                 await this.dbService.clearPlaylistRecentItems(playlistId);
             } else {
                 await this.xtreamDataSource.clearRecentItems(playlistId);
             }
+            if (!current()) return;
             const updatedPlaylist = await firstValueFrom(
                 this.playlistsService.clearPlaylistRecentlyViewed(playlistId)
             );
@@ -216,7 +339,11 @@ export class UnifiedRecentDataService {
                     .filter((playlist) => playlist._id)
                     .filter((playlist) => this.isXtreamPlaylist(playlist))
                     .map((playlist) =>
-                        this.xtreamDataSource.clearRecentItems(playlist._id)
+                        current()
+                            ? this.xtreamDataSource.clearRecentItems(
+                                  playlist._id
+                              )
+                            : undefined
                     )
             );
         }
@@ -226,7 +353,10 @@ export class UnifiedRecentDataService {
 
         await Promise.all(
             playlists.map(async (playlist) => {
-                if (this.isPlaylistBackedRecentPlaylist(playlist)) {
+                if (
+                    current() &&
+                    this.isPlaylistBackedRecentPlaylist(playlist)
+                ) {
                     const updatedPlaylist = await firstValueFrom(
                         this.playlistsService.clearPlaylistRecentlyViewed(
                             playlist._id
@@ -242,6 +372,12 @@ export class UnifiedRecentDataService {
     }
 
     async recordLivePlayback(
+        item: UnifiedCollectionItem
+    ): Promise<UnifiedCollectionItem> {
+        return this.recordPlayback(item);
+    }
+
+    async recordPlayback(
         item: UnifiedCollectionItem
     ): Promise<UnifiedCollectionItem> {
         const viewedAt = new Date().toISOString();
@@ -275,45 +411,25 @@ export class UnifiedRecentDataService {
         }
 
         if (item.sourceType === 'xtream') {
-            const playedContent = {
-                title: item.name,
-                posterUrl: item.logo ?? item.posterUrl ?? undefined,
-                categoryId: item.categoryId,
-                ...item.xtreamIdentity,
-            };
-            const contentId =
-                item.contentId ??
-                (item.xtreamId != null
-                    ? await this.resolveXtreamContentId(item)
-                    : null);
-
-            if (contentId != null) {
-                if (this.hasPortalActivityStorage) {
-                    await this.dbService.addRecentItem(
-                        contentId,
-                        item.playlistId
-                    );
-                } else {
-                    await this.xtreamDataSource.addRecentItem(
-                        { id: contentId, type: item.contentType },
-                        item.playlistId,
-                        undefined,
-                        playedContent
-                    );
-                }
-            }
-
-            return {
-                ...item,
-                contentId: contentId ?? item.contentId,
-                viewedAt,
-            };
+            const sqliteLive = this.isSqliteLive(item);
+            const current = captureRecentSource(item.playlistId);
+            const write = () =>
+                this.recordXtreamPlayback(item, viewedAt, current);
+            return this.runtime.supportsXtreamSqliteDataSource
+                ? this.historyOrder.run(
+                      item.playlistId,
+                      write,
+                      sqliteLive ? item.playlistId : undefined
+                  )
+                : write();
         }
 
         const stalkerItem =
             (item.stalkerItem as StalkerPortalItem | undefined) ?? {};
-        const updatedPlaylist = await firstValueFrom(
-            this.playlistsService.addPortalRecentlyViewed(item.playlistId, {
+        const type =
+            item.contentType === 'live' ? 'itv' : stalkerSecondStreamType(item);
+        const entry = buildStalkerRecentlyViewedPayload(
+            {
                 ...stalkerItem,
                 id:
                     item.stalkerId ??
@@ -333,11 +449,18 @@ export class UnifiedRecentDataService {
                 title: item.name,
                 name: stalkerItem.name ?? item.name,
                 o_name: stalkerItem.o_name ?? item.name,
-                category_id: 'itv',
-                added_at: Date.now(),
-            })
+                ...(type === 'itv'
+                    ? { category_id: 'itv' }
+                    : { category_id: item.categoryId }),
+            },
+            type
         );
-
+        const updatedPlaylist = await firstValueFrom(
+            this.playlistsService.addPortalRecentlyViewed(
+                item.playlistId,
+                entry
+            )
+        );
         this.dispatchPlaylistRecentUpdate(item.playlistId, updatedPlaylist);
 
         return {
@@ -376,7 +499,11 @@ export class UnifiedRecentDataService {
     }
 
     private get hasPortalActivityStorage(): boolean {
-        return this.runtime.supportsPortalActivityStorage;
+        return (
+            activePersonalScope() === 'shared' &&
+            this.runtime.supportsPortalActivityStorage &&
+            !this.history.active()
+        );
     }
 
     private async getXtreamGlobalRecent(): Promise<UnifiedCollectionItem[]> {
@@ -435,7 +562,7 @@ export class UnifiedRecentDataService {
                 const rows =
                     await this.xtreamDataSource.getRecentItems(playlistId);
                 return rows.map((row) =>
-                    this.mapXtreamContentItem(row, playlistId, meta?.title)
+                    this.mapXtreamContentItem(row, playlistId, meta)
                 );
             }
 
@@ -470,6 +597,115 @@ export class UnifiedRecentDataService {
         }
     }
 
+    private async recordXtreamPlayback(
+        item: UnifiedCollectionItem,
+        viewedAt: string,
+        current: () => boolean
+    ): Promise<UnifiedCollectionItem> {
+        if (!current()) return item;
+        const playedContent = {
+            title: item.name,
+            posterUrl: item.logo ?? item.posterUrl ?? undefined,
+            categoryId: item.categoryId,
+            ...item.xtreamIdentity,
+        };
+        const contentId = await this.resolveRecentRowId(item);
+        if (!current()) return item;
+
+        if (contentId != null) {
+            const storeConfirmationTime =
+                this.runtime.supportsXtreamSqliteDataSource;
+            if (this.hasPortalActivityStorage) {
+                const args: Parameters<DatabaseService['addRecentItem']> = [
+                    contentId,
+                    item.playlistId,
+                ];
+                if (storeConfirmationTime) args[3] = viewedAt;
+                await this.dbService.addRecentItem(...args);
+            } else {
+                await this.xtreamDataSource.addRecentItem(
+                    {
+                        id: contentId,
+                        type: item.contentType,
+                        providerId: item.xtreamId,
+                    },
+                    item.playlistId,
+                    undefined,
+                    playedContent,
+                    ...(storeConfirmationTime ? ([viewedAt] as const) : [])
+                );
+            }
+        } else if (this.isSqliteLive(item) && item.xtreamId != null) {
+            if (activePersonalScope() !== 'shared') return item;
+            const retained = await this.dbService.deferLiveHistory(
+                item.playlistId,
+                {
+                    xtreamId: item.xtreamId,
+                    viewedAt,
+                    liveCategoryXtreamId:
+                        item.xtreamCategoryRowId !== undefined &&
+                        typeof item.categoryId === 'number'
+                            ? item.categoryId
+                            : undefined,
+                    categoryRowId:
+                        item.xtreamCategoryRowId ??
+                        (typeof item.categoryId === 'number'
+                            ? item.categoryId
+                            : undefined),
+                }
+            );
+            if (!retained) return item;
+        }
+
+        return {
+            ...item,
+            contentId:
+                this.runtime.supportsXtreamSqliteDataSource &&
+                !this.hasPortalActivityStorage
+                    ? item.contentId
+                    : (contentId ?? item.contentId),
+            viewedAt,
+        };
+    }
+
+    private isSqliteLive(item: UnifiedCollectionItem): boolean {
+        return (
+            item.contentType === 'live' &&
+            this.runtime.supportsXtreamSqliteDataSource
+        );
+    }
+
+    private async resolveRecentRemoval(
+        item: UnifiedCollectionItem
+    ): Promise<ElectronBridgeRecentItemsBatchItem | null> {
+        const contentId = await this.resolveRecentRowId(item);
+        if (
+            activePersonalScope() === 'shared' &&
+            this.isSqliteLive(item) &&
+            this.runtime.supportsXtreamStartupRefresh &&
+            item.xtreamId != null &&
+            Number.isSafeInteger(item.xtreamId) &&
+            item.xtreamId > 0 &&
+            (contentId == null ||
+                this.hasPortalActivityStorage ||
+                !(await this.xtreamDataSource.supportsPortableHistory?.(
+                    item.playlistId
+                )))
+        )
+            return { liveXtreamId: item.xtreamId, playlistId: item.playlistId };
+        return contentId == null
+            ? null
+            : { contentId, playlistId: item.playlistId };
+    }
+
+    private async resolveRecentRowId(
+        item: UnifiedCollectionItem
+    ): Promise<number | null> {
+        if (this.isSqliteLive(item) && item.xtreamId != null)
+            return this.resolveXtreamContentId(item);
+        return item.contentId ?? this.resolveXtreamContentId(item);
+    }
+
     private async resolveXtreamContentId(
         item: UnifiedCollectionItem
     ): Promise<number | null> {
@@ -477,28 +713,39 @@ export class UnifiedRecentDataService {
             return null;
         }
 
-        if (!this.hasPortalActivityStorage) {
-            const content = await this.xtreamDataSource.getContentByXtreamId(
-                item.xtreamId,
-                item.playlistId,
-                item.contentType
-            );
-            return content?.id ?? item.xtreamId;
-        }
-
-        const content = await this.dbService.getContentByXtreamId(
+        const args: Parameters<DatabaseService['getContentByXtreamId']> = [
             item.xtreamId,
             item.playlistId,
-            item.contentType
-        );
+            item.contentType,
+        ];
+        const categoryRowId = item.xtreamCategoryRowId ?? item.categoryId;
+        if (this.isSqliteLive(item) && typeof categoryRowId === 'number') {
+            args[4] = categoryRowId;
+            args[6] = true;
+        }
+        if (!this.hasPortalActivityStorage) {
+            const content = await this.xtreamDataSource.getContentByXtreamId(
+                ...args
+            );
+            if (content) return content.id;
+            if (
+                this.isSqliteLive(item) &&
+                !(await this.xtreamDataSource.supportsPortableHistory?.(
+                    item.playlistId
+                ))
+            )
+                return null;
+            return item.xtreamId;
+        }
 
+        const content = await this.dbService.getContentByXtreamId(...args);
         return content?.id ?? null;
     }
 
     private mapXtreamContentItem(
-        item: XtreamContentItem,
+        item: XtreamRecentItem,
         playlistId: string,
-        playlistName?: string
+        meta?: PlaylistMeta
     ): UnifiedCollectionItem {
         const contentType = xtreamContentType(item.type);
 
@@ -509,6 +756,11 @@ export class UnifiedRecentDataService {
                 item.xtream_id
             ),
             name: item.title,
+            catalogDisabled:
+                this.runtime.supportsXtreamSqliteDataSource &&
+                !normalizeXtreamContentTypes(meta?.xtreamContentTypes).includes(
+                    contentType
+                ),
             catalogStatus: item.catalog_status,
             xtreamIdentity: {
                 tmdbId: item.tmdb_id ?? undefined,
@@ -517,7 +769,7 @@ export class UnifiedRecentDataService {
             contentType,
             sourceType: 'xtream',
             playlistId,
-            playlistName: playlistName ?? item.playlist_name ?? 'Xtream',
+            playlistName: meta?.title ?? item.playlist_name ?? 'Xtream',
             logo: contentType === 'live' ? (item.poster_url ?? null) : null,
             posterUrl:
                 contentType !== 'live' ? (item.poster_url ?? null) : null,
@@ -526,7 +778,7 @@ export class UnifiedRecentDataService {
             tvgId: contentType === 'live' ? String(item.xtream_id) : undefined,
             tvArchive: item.tv_archive ?? null,
             tvArchiveDuration: item.tv_archive_duration ?? null,
-            contentId: item.id,
+            contentId: item.id ?? undefined,
             viewedAt: normalizeStalkerDate(item.viewed_at),
         };
     }
@@ -574,11 +826,11 @@ export class UnifiedRecentDataService {
     private async extractM3uRecent(
         meta: PlaylistMeta
     ): Promise<UnifiedCollectionItem[]> {
-        const recentItems = this.sortRecentItems(meta.recentlyViewed).filter(
+        let recentItems = this.sortRecentItems(meta.recentlyViewed).filter(
             isM3uRecentlyViewedItem
         );
 
-        if (recentItems.length === 0) {
+        if (recentItems.length === 0 && !this.history.active()) {
             return [];
         }
 
@@ -587,10 +839,17 @@ export class UnifiedRecentDataService {
             playlist = (await firstValueFrom(
                 this.playlistsService.getPlaylistById(meta._id)
             )) as PlaylistWithChannels | undefined;
+            if (this.history.active() && playlist) {
+                playlist = await this.history.project(playlist);
+                recentItems = this.sortRecentItems(
+                    playlist.recentlyViewed
+                ).filter(isM3uRecentlyViewedItem);
+            }
         } catch {
             return [];
         }
 
+        const m3uUpdateDate = m3uRowUpdateDate(playlist);
         const channels = playlist?.playlist?.items ?? [];
         const channelsByUrl = new Map<string, Channel>(
             channels
@@ -641,6 +900,7 @@ export class UnifiedRecentDataService {
                     channelId: channel.id,
                     radio: channel.radio,
                     m3uChannel: channel,
+                    m3uUpdateDate,
                     tvgId:
                         channel.tvg?.id ||
                         recentItem.tvg_id ||
@@ -657,11 +917,11 @@ export class UnifiedRecentDataService {
     private async extractStalkerRecent(
         meta: PlaylistMeta
     ): Promise<UnifiedCollectionItem[]> {
-        const recentItems = this.sortRecentItems(meta.recentlyViewed).filter(
+        let recentItems = this.sortRecentItems(meta.recentlyViewed).filter(
             (item): item is StalkerPortalItem => !isM3uRecentlyViewedItem(item)
         );
 
-        if (recentItems.length === 0) {
+        if (recentItems.length === 0 && !this.history.active()) {
             return [];
         }
 
@@ -670,18 +930,37 @@ export class UnifiedRecentDataService {
             playlist = (await firstValueFrom(
                 this.playlistsService.getPlaylistById(meta._id)
             )) as Playlist | undefined;
+            if (this.history.active() && playlist) {
+                playlist = await this.history.project(playlist);
+                recentItems = this.sortRecentItems(
+                    playlist.recentlyViewed
+                ).filter(
+                    (item): item is StalkerPortalItem =>
+                        !isM3uRecentlyViewedItem(item)
+                );
+            }
         } catch {
             return [];
         }
 
-        return recentItems.map((item, index) => {
+        return recentItems.map((original, index) => {
+            const item = playlist
+                ? this.stalkerMetadata.item(playlist, original)
+                : original;
             const stalkerId = extractStalkerItemId(item, meta._id, index);
             const contentType = extractStalkerItemType(item);
             const isRadio = isStalkerRadioItem(item);
             const imageUrl = extractStalkerItemPoster(item) || null;
 
             return {
-                uid: buildCollectionUid('stalker', meta._id, stalkerId),
+                // Typed, like synced history: Stalker numbers live and VOD
+                // separately, so a channel and a movie can share an id and
+                // both be recent rows.
+                uid: buildCollectionUid(
+                    'stalker',
+                    meta._id,
+                    JSON.stringify(stalkerFavoriteReference(item) ?? stalkerId)
+                ),
                 name: extractStalkerItemTitle(item),
                 contentType,
                 sourceType: 'stalker' as const,
@@ -738,6 +1017,7 @@ export class UnifiedRecentDataService {
     ): void {
         this.store.dispatch(
             PlaylistActions.updatePlaylistMeta({
+                persist: false,
                 playlist: {
                     _id: playlistId,
                     recentlyViewed: updatedPlaylist?.recentlyViewed ?? [],

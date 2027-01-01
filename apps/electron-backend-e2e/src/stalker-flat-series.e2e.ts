@@ -62,7 +62,7 @@ for (const tmdb of [false, true]) {
                 .getByRole('button', { name: 'Open downloads', exact: true })
                 .click();
             await app.mainWindow
-                .getByRole('button', { name: 'Change Folder', exact: true })
+                .getByRole('button', { name: 'Change folder', exact: true })
                 .click();
             await expect(
                 app.mainWindow.getByTestId('downloads-folder')
@@ -89,8 +89,7 @@ for (const tmdb of [false, true]) {
             });
             await app.mainWindow
                 .getByRole('button', {
-                    name: 'Signal House (1-9 season)',
-                    exact: true,
+                    name: /^Signal House \(1-9 season\)( |$)/,
                 })
                 .click();
             const episodes = app.mainWindow.locator('.episode-item');
@@ -219,11 +218,10 @@ for (const tmdb of [false, true]) {
                     ?.seasonUnknown
             ).toBe(true);
             await openGlobalFavorites(app.mainWindow);
-            await switchUnifiedCollectionScope(app.mainWindow, 'All playlists');
+            await switchUnifiedCollectionScope(app.mainWindow, 'All sources');
             await app.mainWindow
                 .getByRole('button', {
-                    name: 'Signal House (1-9 season)',
-                    exact: true,
+                    name: /^Signal House \(1-9 season\)( |$)/,
                 })
                 .click();
             await expect(
@@ -293,7 +291,7 @@ for (const tmdb of [false, true]) {
                 app.mainWindow.locator('.offline-detail__season-tab')
             ).toHaveCount(1);
             await expect(
-                app.mainWindow.locator('.offline-detail__episode')
+                app.mainWindow.locator('[data-testid^="offline-episode-"]')
             ).toHaveCount(2);
         } finally {
             await closeElectronApp(app);

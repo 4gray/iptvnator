@@ -4,6 +4,16 @@ import {
     XtreamContentType,
 } from './xtream-content-selection';
 
+/**
+ * `app_state` key of the fingerprint of the provider answer a saved catalog
+ * was written from. The database worker clears it whenever it writes content
+ * of that type, so a present value always describes the saved rows.
+ */
+export const xtreamCatalogFingerprintKey = (
+    playlistId: string,
+    type: XtreamContentType
+) => `xtream-catalog-fingerprint:${playlistId}:${type}`;
+
 export const XTREAM_HISTORY_RECOVERY_PREFIX = 'xtream-history-recovery:';
 export const xtreamHistoryRecoveryKey = (playlistId: string) =>
     XTREAM_HISTORY_RECOVERY_PREFIX + playlistId;
@@ -11,7 +21,10 @@ export const xtreamHistoryRecoveryKey = (playlistId: string) =>
 export interface XtreamHistoryRecovery {
     version: 1;
     contentTypes: XtreamContentType[];
-    recentlyViewed: XtreamBackupRecentlyViewedItem[];
+    recentlyViewed: (XtreamBackupRecentlyViewedItem & {
+        /** Prefer the original provider category when a live channel has copies. */
+        liveCategoryXtreamId?: number;
+    })[];
     /** Rows owned by the latest native replay, plus watches since that replay. */
     resolved?: Pick<
         XtreamBackupRecentlyViewedItem,
@@ -40,6 +53,8 @@ export function parseXtreamHistoryRecovery(raw: string): XtreamHistoryRecovery {
                 XTREAM_CONTENT_TYPES.includes(row.contentType) &&
                 typeof row.xtreamId === 'number' &&
                 Number.isFinite(row.xtreamId) &&
+                (row.liveCategoryXtreamId === undefined ||
+                    Number.isSafeInteger(row.liveCategoryXtreamId)) &&
                 typeof row.viewedAt === 'string' &&
                 row.viewedAt.length > 0
         ) ||

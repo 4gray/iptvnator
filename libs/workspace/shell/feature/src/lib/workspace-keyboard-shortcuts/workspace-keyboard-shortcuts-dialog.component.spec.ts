@@ -18,13 +18,11 @@ describe('WorkspaceKeyboardShortcutsDialogComponent', () => {
                             {
                                 id: 'global',
                                 labelKey: 'WORKSPACE.SHORTCUTS.GROUPS.GLOBAL',
-                                icon: 'keyboard',
                                 items: [
                                     {
                                         id: 'open-command-palette',
                                         labelKey:
                                             'WORKSPACE.SHORTCUTS.ITEMS.OPEN_COMMAND_PALETTE',
-                                        icon: 'terminal',
                                         chords: [
                                             {
                                                 id: 'Cmd+K',
@@ -34,13 +32,11 @@ describe('WorkspaceKeyboardShortcutsDialogComponent', () => {
                                                         id: 'cmd',
                                                         label: 'Cmd',
                                                         ariaLabel: 'Command',
-                                                        isModifier: true,
                                                     },
                                                     {
                                                         id: 'k',
                                                         label: 'K',
                                                         ariaLabel: 'K',
-                                                        isModifier: false,
                                                     },
                                                 ],
                                             },
@@ -50,7 +46,6 @@ describe('WorkspaceKeyboardShortcutsDialogComponent', () => {
                                         id: 'play-pause',
                                         labelKey:
                                             'WORKSPACE.SHORTCUTS.ITEMS.PLAY_PAUSE',
-                                        icon: 'play_arrow',
                                         chords: [
                                             {
                                                 id: 'Space',
@@ -60,7 +55,6 @@ describe('WorkspaceKeyboardShortcutsDialogComponent', () => {
                                                         id: 'space',
                                                         label: 'Space',
                                                         ariaLabel: 'Space',
-                                                        isModifier: false,
                                                     },
                                                 ],
                                             },
@@ -72,7 +66,6 @@ describe('WorkspaceKeyboardShortcutsDialogComponent', () => {
                                                         id: 'k',
                                                         label: 'K',
                                                         ariaLabel: 'K',
-                                                        isModifier: false,
                                                     },
                                                 ],
                                             },
@@ -81,7 +74,6 @@ describe('WorkspaceKeyboardShortcutsDialogComponent', () => {
                                 ],
                             },
                         ],
-                        platformIcon: 'laptop_mac',
                         platformLabelKey: 'WORKSPACE.SHORTCUTS.PLATFORM.MAC',
                     },
                 },

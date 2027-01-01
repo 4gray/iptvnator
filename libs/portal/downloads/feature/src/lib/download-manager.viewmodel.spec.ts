@@ -1,4 +1,4 @@
-import type { DownloadItem } from '@iptvnator/services';
+import type { DownloadItem } from '@iptvnator/services/downloads';
 import type { Playlist } from '@iptvnator/shared/interfaces';
 import {
     buildDownloadManagerViewModel,
@@ -84,7 +84,7 @@ describe('normalizeDownloadFilter', () => {
     );
 
     it.each([null, undefined, '', 'unknown', 'MOVIE'])(
-        'normalizes %p to all',
+        'normalizes %o to all',
         (filter) => {
             expect(normalizeDownloadFilter(filter)).toBe('all');
         }

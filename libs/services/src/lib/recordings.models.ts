@@ -6,9 +6,3 @@ import type { ElectronRecordingItem } from '@iptvnator/shared/interfaces';
  * `fileAvailability`, so the renderer model is a direct alias.
  */
 export type RecordingItem = ElectronRecordingItem;
-
-export type {
-    RecordingProgramSnapshot,
-    RecordingSourceType,
-    RecordingStatus,
-} from '@iptvnator/shared/interfaces';

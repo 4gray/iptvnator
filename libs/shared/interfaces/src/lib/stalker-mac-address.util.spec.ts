@@ -34,7 +34,7 @@ describe('normalizeStalkerMacAddress', () => {
         expect(normalizeStalkerMacAddress(input)).toBeNull();
     });
 
-    it.each([[null], [undefined]])('rejects %p', (input) => {
+    it.each([[null], [undefined]])('rejects %o', (input) => {
         expect(normalizeStalkerMacAddress(input)).toBeNull();
     });
 });

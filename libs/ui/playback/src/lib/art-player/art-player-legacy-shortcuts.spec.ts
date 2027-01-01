@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import type Artplayer from 'artplayer';
 import type { LegacyPlayerShortcuts } from '../player-controls';
 import { attachArtPlayerLegacyShortcuts } from './art-player-legacy-shortcuts';
@@ -11,7 +12,7 @@ interface MockArt {
     fullscreenWeb: boolean;
     forward: number | null;
     backward: number | null;
-    toggle: jest.Mock;
+    toggle: Mock;
 }
 
 describe('attachArtPlayerLegacyShortcuts', () => {
@@ -30,7 +31,7 @@ describe('attachArtPlayerLegacyShortcuts', () => {
             fullscreenWeb: false,
             forward: null,
             backward: null,
-            toggle: jest.fn(),
+            toggle: vi.fn(),
         };
         shortcuts = attachArtPlayerLegacyShortcuts({
             player: () => art as unknown as Artplayer,
@@ -102,18 +103,22 @@ describe('attachArtPlayerLegacyShortcuts', () => {
         expect(art.volume).toBe(0.5);
     });
 
-    it('restores the remembered volume when unmuting after mute zeroed out', () => {
-        art.volume = 0.7;
-        dispatchKey('m');
-        expect(art.muted).toBe(true);
+    it.each([true, false])(
+        'restores the remembered volume from zero (muted: %s)',
+        (muted) => {
+            art.volume = 0.7;
+            dispatchKey('m');
+            expect(art.muted).toBe(true);
 
-        dispatchKey('ArrowDown');
-        expect(art.volume).toBe(0);
+            dispatchKey('ArrowDown');
+            expect(art.volume).toBe(0);
+            art.muted = muted;
 
-        dispatchKey('m');
-        expect(art.muted).toBe(false);
-        expect(art.volume).toBe(0.7);
-    });
+            dispatchKey('m');
+            expect(art.muted).toBe(false);
+            expect(art.volume).toBe(0.7);
+        }
+    );
 
     it('toggles the vendor fullscreen with F', () => {
         dispatchKey('f');

@@ -72,10 +72,12 @@ Thumbs.db
 .agents/*
 !.agents/skills/
 !.agents/skills/**
-# Track only the shared Claude directory symlinks; personal skills stay local.
+# Track only the shared settings and skill symlinks; personal files stay local.
 .claude/*
+!.claude/settings.json
 !.claude/skills/
 .claude/skills/*
+!.claude/skills/iptvnator-epg
 !.claude/skills/iptvnator-nx-architecture
 !.claude/skills/iptvnator-sqlite-db-worker
 !.claude/skills/iptvnator-theme-style
@@ -84,6 +86,7 @@ Thumbs.db
 !.claude/skills/release-notes
 !.claude/skills/stalker-portal
 !.claude/skills/xtream-electron
+!.claude/skills/issue-triage
 .codex/
 .plans
 
@@ -99,3 +102,5 @@ vendor/embedded-mpv/*/runtime-manifest.json
 # MemPalace per-project files (issue #185)
 mempalace.yaml
 entities.json
+.claude/settings.local.json
+CLAUDE.local.md

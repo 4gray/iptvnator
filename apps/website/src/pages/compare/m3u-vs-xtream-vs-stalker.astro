@@ -103,7 +103,7 @@ const jsonLd = buildComparisonPageSchema({ comparison, pageUrl, description, faq
     verdict="If your provider gave you a username and a password, use Xtream Codes. If they gave you a MAC address, use the Stalker portal form. Use a plain M3U playlist only when a link is all you have, because a playlist carries channels but no movie catalog, no provider guide and no account information."
   />
 
-  <DownloadSection id="matrix" eyebrow="Side by side" title="What each connection" accent="gives you" lead="Everything below is about the source type, not about the provider. A generous provider on a plain playlist still cannot send what the format cannot carry.">
+  <DownloadSection id="matrix" title="What each connection" accent="gives you" lead="Everything below is about the source type, not about the provider. A generous provider on a plain playlist still cannot send what the format cannot carry.">
     <ComparisonTable
       columns={columns}
       rows={rows}
@@ -112,12 +112,12 @@ const jsonLd = buildComparisonPageSchema({ comparison, pageUrl, description, faq
     />
   </DownloadSection>
 
-  <DownloadSection id="identify" eyebrow="Telling them apart" title="What did your provider" accent="actually send?" lead="Providers rarely name the format. The shape of what you received does it for them.">
+  <DownloadSection id="identify" title="What did your provider" accent="actually send?" lead="Providers rarely name the format. The shape of what you received does it for them.">
     <FeatureList items={identify} />
   </DownloadSection>
 
-  <DownloadSection id="switching" eyebrow="Good to know" title="One account," accent="two ways in">
-    <div class="max-w-3xl space-y-4 text-base leading-relaxed text-surface-400">
+  <DownloadSection id="switching" title="One account," accent="two ways in">
+    <div class="max-w-3xl space-y-4 text-base leading-relaxed text-surface-300">
       <p>
         The same subscription is often reachable as both a playlist and an Xtream account, because the panel builds the
         playlist link out of the account. Adding it as Xtream credentials is strictly better: you get the same channels
@@ -135,13 +135,13 @@ const jsonLd = buildComparisonPageSchema({ comparison, pageUrl, description, faq
     </div>
   </DownloadSection>
 
-  <DownloadSection id="faq" eyebrow="FAQ" title="Questions about" accent="connection types">
+  <DownloadSection id="faq" title="Questions about" accent="connection types">
     <div class="max-w-3xl">
       <FaqAccordion items={faq} />
     </div>
   </DownloadSection>
 
-  <DownloadSection id="guides" eyebrow="Set it up" title="One guide per" accent="connection type">
+  <DownloadSection id="guides" title="One guide per" accent="connection type">
     <RelatedPosts slugs={['m3u-playlist-epg-setup-guide', 'xtream-codes-setup-guide', 'stalker-portal-setup-guide']} />
     <div class="mt-10">
       <OfficialSourcesNote />

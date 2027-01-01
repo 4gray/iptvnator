@@ -1,12 +1,36 @@
+import { readFileSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import nx from '@nx/eslint-plugin';
 import { maxLinesBaseline } from './tools/eslint/max-lines-baseline.mjs';
+import {
+    CONSOLE_ALLOWED_GLOBS,
+    CONSOLE_SCAN_ROOTS,
+} from './tools/eslint/console-usage-config.mjs';
 import {
     MAX_LINES_OPTIONS,
     MAX_LINES_PROD,
     MAX_LINES_TEST,
     TEST_FILE_GLOBS,
 } from './tools/eslint/max-lines-config.mjs';
+
+const consoleUsageBaseline = JSON.parse(
+    readFileSync(
+        new URL('./tools/eslint/console-usage-baseline.json', import.meta.url),
+        'utf8'
+    )
+);
+
+// esquery requires escaped slashes in selector regular expressions.
+// Both renderer rule sets below need this check: flat config replaces rule arrays.
+const epgStorePath = String.raw`/^@iptvnator\u002Fshared\u002Fepg-store(\u002F|$)/`;
+const dynamicEpgStoreImport = {
+    selector: [
+        ":matches(ImportExpression, CallExpression[callee.name='require']) >",
+        `:matches(Literal[value=${epgStorePath}],`,
+        `TemplateLiteral[expressions.length=0][quasis.0.value.cooked=${epgStorePath}])`,
+    ].join(' '),
+    message: 'Keep XMLTV storage in a Node backend or worker.',
+};
 
 const legacyBareAliases = [
     'components',
@@ -56,6 +80,7 @@ export default [
                                 'domain:stalker',
                                 'domain:m3u',
                                 'domain:shared-contracts',
+                                'domain:shared-sync',
                             ],
                         },
                         {
@@ -274,8 +299,73 @@ export default [
         },
     },
     {
-        files: ['apps/tv/src/**/*.{ts,tsx}', 'libs/tv/**/*.{ts,tsx}'],
-        ignores: ['**/testing/**'],
+        // Renderer services and database share the same Nx tags. Keep Node
+        // imports out of the web and TV bundles, including workspace overrides.
+        files: [
+            'apps/{web,tv,remote-control-web,website}/src/**/*.{ts,tsx}',
+            'libs/**/*.{ts,tsx}',
+        ],
+        ignores: ['libs/shared/epg-store/**'],
+        rules: {
+            'no-restricted-syntax': ['error', dynamicEpgStoreImport],
+            '@typescript-eslint/no-restricted-imports': [
+                'error',
+                {
+                    patterns: [
+                        {
+                            group: [
+                                '@iptvnator/shared/epg-store',
+                                '@iptvnator/shared/epg-store/*',
+                            ],
+                            message: dynamicEpgStoreImport.message,
+                        },
+                    ],
+                },
+            ],
+        },
+    },
+    {
+        // The lazy /workspace route is entered at every start. Keep its imports
+        // limited to the playback and portal entry points it uses directly.
+        files: ['libs/workspace/shell/feature/src/**/*.ts'],
+        ignores: ['**/*.spec.ts'],
+        rules: {
+            'no-restricted-imports': [
+                'error',
+                {
+                    paths: [
+                        ...legacyBareAliases.map((name) => ({
+                            name,
+                            message:
+                                'Use the scoped @iptvnator/* path alias instead of the legacy bare alias.',
+                        })),
+                        {
+                            name: '@iptvnator/ui/playback',
+                            message:
+                                'The workspace shell loads at every start: use a narrow playback entry point such as @iptvnator/ui/playback/embedded-mpv-player.',
+                        },
+                        {
+                            name: '@iptvnator/portal/shared/ui',
+                            message:
+                                'The workspace shell loads at every start: use a file-level entry (e.g. @iptvnator/portal/shared/ui/global-favorites-list); the barrel adds the web players.',
+                        },
+                    ],
+                    patterns: legacyBareAliases.map((name) => ({
+                        group: [`${name}/*`],
+                        message:
+                            'Use the scoped @iptvnator/* path alias instead of the legacy bare alias.',
+                    })),
+                },
+            ],
+        },
+    },
+    {
+        files: [
+            'apps/tv/src/**/*.{ts,tsx}',
+            'libs/tv/**/*.{ts,tsx}',
+            'libs/portal/{xtream,stalker}/client/src/**/*.{ts,tsx}',
+        ],
+        ignores: ['**/testing/**', 'libs/portal/*/client/**/*.spec.ts'],
         rules: {
             'no-restricted-imports': [
                 'error',
@@ -283,18 +373,22 @@ export default [
                     paths: [...legacyBareAliases, ...builtinModules].map(
                         (name) => ({
                             name,
-                            message: 'TV uses scoped, browser-only imports.',
+                            message: 'TV and provider clients use scoped, browser-only imports.',
                         })
                     ),
                     patterns: [
                         ...legacyBareAliases.map((name) => `${name}/*`),
                         '@angular/*',
                         '@ngrx/*',
+                        'rxjs',
+                        'rxjs/*',
                         'electron',
                         'electron/*',
                         'node:*',
                         '@iptvnator/services',
+                        '@iptvnator/services/*',
                         '@iptvnator/portal/*/data-access',
+                        '@iptvnator/portal/*/data-access/*',
                     ],
                 },
             ],
@@ -330,14 +424,46 @@ export default [
         },
     },
     {
-        files: [
-            'apps/web/src/app/app.component.ts',
-            'apps/electron-backend/src/app/events/player.events.ts',
-            'libs/epg/data-access/**/*.ts',
-            'libs/ui/playback/**/*.ts',
+        // Production code logs through createLogger() from
+        // @iptvnator/shared/logging, which redacts credentials first. Files
+        // that predate the rule are ratcheted by call count in
+        // tools/eslint/console-usage-baseline.json
+        // (pnpm run code:console:validate).
+        files: CONSOLE_SCAN_ROOTS.flatMap((root) => [
+            `${root}/**/*.ts`,
+            `${root}/**/*.tsx`,
+        ]),
+        ignores: [...TEST_FILE_GLOBS, ...CONSOLE_ALLOWED_GLOBS],
+        rules: {
+            'no-console': 'error',
+        },
+    },
+    {
+        // Browsers glide a scripted 'smooth' scroll even when the system asks
+        // for reduced motion, so the behavior comes from the shared helper.
+        files: ['apps/web/src/**/*.ts', 'libs/**/*.ts'],
+        ignores: [
+            ...TEST_FILE_GLOBS,
+            'libs/ui/motion/src/lib/motion.ts',
+            // Still unguarded: the EPG timeline's scrolls are reworked apart.
+            'libs/ui/epg/src/lib/epg-timeline/epg-timeline-scroll.controller.ts',
         ],
         rules: {
-            'no-console': ['warn', { allow: ['debug', 'warn', 'error'] }],
+            'no-restricted-syntax': [
+                'error',
+                dynamicEpgStoreImport,
+                {
+                    selector: "Literal[value='smooth']",
+                    message:
+                        'Use smoothScrollBehavior() from @iptvnator/ui/motion: it jumps under prefers-reduced-motion.',
+                },
+            ],
+        },
+    },
+    {
+        files: Object.keys(consoleUsageBaseline),
+        rules: {
+            'no-console': 'off',
         },
     },
 ].map((config) => ({ basePath: import.meta.dirname, ...config }));

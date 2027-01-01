@@ -3,10 +3,50 @@ import sharp = require('sharp');
 
 /** Exercise the same live CSS boundary as SettingsService without navigating
  * away from (and therefore destroying) the player being measured. */
-export async function applyTheme(page: Page, theme: 'light' | 'dark') {
-    await page.evaluate((dark) => {
-        document.body.classList.toggle('dark-theme', dark);
-    }, theme === 'dark');
+export const themePresets = [
+    'light',
+    'dark',
+    'cream',
+    'mocha',
+    'night-owl',
+    'black-oled',
+    'high-contrast',
+    'catppuccin-latte',
+    'gruvbox-light',
+    'rose-pine-dawn',
+    'catppuccin-mocha',
+    'tokyo-night',
+    'dracula',
+    'nord',
+    'gruvbox-dark',
+    'rose-pine',
+    'monokai',
+    'catppuccin-macchiato',
+    'catppuccin-frappe',
+    'tokyo-night-storm',
+    'rose-pine-moon',
+    'everforest',
+    'kanagawa',
+] as const;
+const LIGHT_PRESETS: readonly string[] = [
+    'light',
+    'cream',
+    'catppuccin-latte',
+    'gruvbox-light',
+    'rose-pine-dawn',
+];
+export type ThemePreset = (typeof themePresets)[number];
+
+export async function applyTheme(page: Page, theme: ThemePreset) {
+    const dark = !LIGHT_PRESETS.includes(theme);
+    await page.evaluate(
+        ({ theme, dark }) => {
+            document.body.dataset['appTheme'] = theme;
+            document.body.classList.toggle('dark-theme', dark);
+            document.body.classList.toggle('light-theme', !dark);
+        },
+        { theme, dark }
+    );
 }
 
 /** Contrast for app panels with solid/alpha CSS background colors. Gradients,

@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 
@@ -15,10 +16,10 @@ const GATED_PLAYBACK = {
 
 describe('ElectronStreamHeadersService', () => {
     let service: ElectronStreamHeadersService;
-    let setUserAgent: jest.Mock;
+    let setUserAgent: Mock;
 
     beforeEach(() => {
-        setUserAgent = jest.fn().mockResolvedValue(true);
+        setUserAgent = vi.fn().mockResolvedValue(true);
         (window as unknown as { electron?: unknown }).electron = {
             setUserAgent,
         };
@@ -158,8 +159,24 @@ describe('ElectronStreamHeadersService', () => {
         expect(setUserAgent).toHaveBeenCalledWith(
             undefined,
             undefined,
-            STREAM_URL
+            STREAM_URL,
+            undefined,
+            undefined,
+            true
         );
+    });
+
+    it('keeps the page headers when the mini player releases the same URL', async () => {
+        const mini = Symbol();
+        const page = Symbol();
+        await service.apply(GATED_PLAYBACK, mini);
+        const opening = service.apply(GATED_PLAYBACK, page);
+        service.clear(STREAM_URL, mini);
+
+        await expect(opening).resolves.toBe(true);
+        expect(setUserAgent).toHaveBeenCalledTimes(2);
+        service.clear(STREAM_URL, page);
+        expect(setUserAgent).toHaveBeenCalledTimes(3);
     });
 
     it('does not clear twice for the same stream', async () => {
@@ -172,7 +189,7 @@ describe('ElectronStreamHeadersService', () => {
     });
 
     it('resolves instead of throwing when the bridge rejects', async () => {
-        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {
             /* silence */
         });
         setUserAgent.mockRejectedValue(new Error('ipc down'));

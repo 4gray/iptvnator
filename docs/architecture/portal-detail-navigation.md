@@ -6,6 +6,26 @@ Related:
 
 - [Embedded Inline Playback](./embedded-inline-playback.md)
 
+## Random episode
+
+Xtream and Stalker share the season container's Shuffle button at the right
+of the Episodes header: a 32px kit ghost icon action, centered beside the
+grid/list control with an 8px gap. In detail panes up to 640px wide, the actions
+form a second row aligned with the left edge of the heading when the grid/list
+control is present. It appears when any episode is available or a lazy season
+remains unloaded, independently of episode artwork and grid/list mode.
+With all seasons loaded, it samples uniformly across all episodes. Each unloaded
+Stalker season instead receives the average episode count of nonempty loaded
+seasons as its weight, or weight 1 if none is loaded. This estimates unknown
+sizes; it does not guarantee equal episode probabilities across unknown seasons.
+A selected unloaded season loads first, then one of its episodes is sampled;
+an empty response draws again from the remaining seasons. Selecting another
+season, switching profiles or accepting a newer playback intent cancels a waiting
+shuffle. A lookup started before Shuffle may finish without cancelling it. A lazy
+hero Play yields to a Shuffle requested during its season load.
+This action starts one episode through ordinary playback; it does not randomize
+automatic Next.
+
 ## Detail Scroll and Focus
 
 `PortalDetailShellComponent` is the single scroll owner for portal, collection,
@@ -30,6 +50,8 @@ after the current source's positions have loaded. The status survives technical
 category changes when opening an item from All movies, and the Back action
 continues to use browser history. Updated viewing history can remove a title
 from the filtered list; restoration stays within the remaining scroll range.
+The catalog saves the grid offset before routed detail navigation. While that
+navigation is pending, the outgoing view keeps that snapshot during teardown.
 
 The shell owns the page's Back action, but the workspace header renders it
 (the general contract, other pages and the history fallback are in
@@ -128,6 +150,11 @@ handler as the header Back.
   and mapping keys remain separate from result identity.
 - Favorites and recently viewed collections now use collection-owned inline detail
   for non-live Xtream and Stalker items.
+- That inline detail shares the list's URL, so the router skips a click on the
+  section's own rail link. The collection treats that skipped navigation as
+  "back to the list" and closes the detail in place, handing a playing title
+  to the mini player as the header Back does; skipped Back/Forward
+  navigations stay with the history entry.
 - Provider-scoped collection routes fall back to the matching global collection
   route when `All playlists` shows a non-live item from the other portal type,
   so the correct detail host still opens without switching playlist context.
@@ -215,9 +242,9 @@ handler as the header Back.
   the opened detail can no longer report and silently strand the affordance.
   A row identified only by those alternate fields would open with an empty
   identity, so the builder pins the resolved id onto the handoff state item
-  and those rows keep the history return as well. The marker is set only by this
-  builder and only alongside `returnTo`, so the dashboard handoff and every
-  other `stalkerReturnTo` caller keeps its re-navigating behaviour.
+  and those rows keep the history return as well. Collection and Similar
+  handoffs set the marker alongside `returnTo`. The dashboard handoff
+  uses the ordinary `stalkerReturnTo` re-navigation.
 - Live channels in the same collections (the unified live tab of global
   favorites/recent and a portal's own favorites/recent tabs) get the live
   counterpart of that bridge, "open in playlist". Targets come from
@@ -244,7 +271,9 @@ handler as the header Back.
   effect re-runs as the store switches and loads;
   M3U navigates to `/workspace/playlists/:id/all` with `openM3uChannelUrl`
   (`OPEN_M3U_CHANNEL_URL_STATE_KEY`), the same key global search writes and
-  the M3U player selects by URL; Stalker navigates to `/workspace/stalker/:id/itv`
+  the M3U player selects by URL (the Sports lab hands over the channel's
+  `id` instead, as `openM3uChannelId`, so no stream address crosses the
+  worker boundary; `resolveOpenM3uChannelUrl` reads either key); Stalker navigates to `/workspace/stalker/:id/itv`
   with `openStalkerLiveItemId` + `openStalkerLivePlaylistId` (+ the row's
   genre as `openStalkerLiveCategoryId` when known) from
   `buildStalkerLiveNavigationTarget`, which `StalkerLiveAutoOpen`
@@ -255,8 +284,9 @@ handler as the header Back.
   the previous portal's list must never match), then locates the channel in
   the full ITV channel list cache — `get_ordered_list` is server-paged, so
   the row may sit on any page of its genre — selects that genre (`'*'` for a
-  channel without one), expands the rail and plays it. While the list loads it
-  waits (the cache turning ready re-runs the effect); a portal that cannot
+  channel without one), expands the rail and plays it. A saved channel in a
+  hidden genre plays over the visible All list. The exact lookup checks parental
+  locks again before deferred playback starts. While the list loads it waits (the cache turning ready re-runs the effect); a portal that cannot
   serve a full list (`itvFullListUnsupported`, the cache's reactive
   unsupported set), a load that fails transiently (the cache only arms a
   retry cooldown and changes no signal, so the flow awaits the preload
@@ -306,7 +336,10 @@ handler as the header Back.
   toolbar through the panels' `[epgToolbarAction]` content slot beside the
   channel name (the "where is this from" answer sits on the now-playing
   surface and survives the collapsed state; it is absent for radio, which
-  has no EPG panel, and without EPG support), and an "Open in <playlist>"
+  has no EPG panel, and without EPG support). The toolbar uses the kit's
+  compact secondary button. Its visible label can end in an ellipsis while
+  its accessible label and tooltip retain the full display label. The other
+  surface is an "Open in <playlist>"
   entry in `app-global-favorites-list`'s row context menu
   (`openInPlaylistRequested`), which also covers radio rows and rows that
   are not playing. Both label with `playlistDisplayLabel` (a stored playlist
@@ -420,7 +453,53 @@ Download handoff behavior:
 
 ## Stalker
 
+A Stalker card in the "Similar" rail uses the same inline catalog handoff
+as "View in portal". Its fragment distinguishes history entries even for
+two titles in the same category. The browser history entry for the original
+catalog or search view holds a one-shot snapshot of the open detail. Back
+restores that title and its catalog or search context after rechecking the
+category lock. Search keeps numeric category IDs as text in the snapshot
+so the lock check can still identify the category. The latest return to a
+catalog or search keeps its loaded pages in memory while the source, list
+selection, and lock version still match. The catalog holds its saved offset
+until the original detail closes, including returns within one category.
+Collection origins use their existing history snapshots.
+
 Stalker details are represented by store state and inline detail rendering on the current screen.
+
+### Detail address from the local copy
+
+A portal cannot be asked for one title by id, so a Stalker detail has no
+route. Where the `stalkerCatalog` lab is on and the desktop app can read the
+local copy, the category route names its open detail in the address instead:
+`/workspace/stalker/:id/vod/:categoryId?item=<portal id>` (same for
+`series`). `catalog-item-address.ts` in the catalog feature owns it, through
+the optional `itemAddress` of `PortalCatalogFacade`.
+
+- The parameter follows `selectedItem`. It is written onto the current
+  history entry with `Location.replaceState`, not with a router navigation,
+  so the entry keeps its state (return markers, the Similar origin) and its
+  navigation id. Opening and closing a detail stays a change inside one
+  entry. The router does not know the parameter, so the helper writes it
+  again after every `NavigationEnd`.
+- Only a source that has a copy of the open section gets the parameter
+  (the sync snapshot lists that type). Reading does not wait for that
+  snapshot, which may still be loading after a reload.
+- A read that is still on its way is dropped when the view is destroyed:
+  the facade outlives the view.
+- A detail is opened from the address only when the user arrived at it: the
+  first navigation of the app (reload, pasted address) or `popstate`. A
+  navigation the app makes can carry the parameter along through
+  `queryParamsHandling` and must not reopen a title.
+- History state wins. The address is read only when the entry carries no
+  detail of its own (`openStalkerItem`, a collection handoff, the Similar
+  origin).
+- The category lock is rechecked for the row before it opens. A title the
+  copy does not hold, or one in a locked category, opens nothing and the
+  parameter is removed.
+- With the lab off, in the PWA, and on search, favorites and recent screens
+  nothing changes: the detail is a selection in memory and the handoffs below
+  carry the row in history state.
 
 Examples:
 
@@ -520,3 +599,58 @@ provider kind/ID and known content identity define that
 lifetime; display-name and category hints do not reset it. A real source edit or
 identity change still creates a fresh detail context. Pending source loads keep
 the existing request-owner fence before applying any store changes.
+
+
+## Global favorite channel folders
+
+Folder metadata and assignments live in a versioned document owned by
+`FavoriteChannelFoldersService`. Electron persists it through the existing
+SQLite app-state bridge when available. Browser/PWA uses `USER_DATA_STORAGE`.
+The connected profile has its own document, and folder organization is local to
+the device. The existing provider membership stores, favorite ordering, and
+optional favorite synchronization still own their respective data.
+Browser writes serialize across tabs. On HTTP origins without Web Locks, a
+dedicated IndexedDB connection holds exclusive ownership through the write.
+
+The assignment key contains the source kind, playlist ID and channel identity.
+For M3U, it stores a SHA-256 digest of the URL used to identify the favorite.
+Xtream uses the provider stream ID. Stalker uses the provider ID and distinguishes
+live and radio. Typed Stalker rows keep the same identity when another favorite
+with the same provider ID is added or removed. An old standalone order entry for
+the shared ID retains their group position and within-source order until the user
+reorders the rows. Legacy Stalker favorites without provider IDs can be cleared by
+matching their stored snapshots. A missing folder document is the existing flat
+list. Creating a folder, moving saved channels, and deleting a folder write only
+the folder document.
+Deleting a folder clears all its assignments in the same write.
+
+Adding directly to a folder writes a pending marker before asking the provider
+to save membership. The view publishes the folder change after both writes
+succeed. A failed or interrupted final write leaves the favorite unfiled and a
+retry checks membership before saving. A failed membership read stops the
+operation before saving and leaves the dialog open for another attempt.
+Folder choice and multi-select are independent of the playing channel. Reordering
+a filtered folder places the reordered channels back into their slots in the
+source scope’s full list. The collection header stays mounted above its content
+when switching between Live TV, Movies and Series, so the content-type toggle
+keeps its keyboard focus. On phones the channel list is capped to leave room
+for the player.
+Desktop drops highlight the destination and confirm the move with a brief CSS
+effect that becomes a static highlight with reduced motion.
+
+## Global favorite movie and series lists
+
+`FavoriteVodListsService` keeps lists of favorite movies and series in its own
+versioned document (`global-favorite-vod-lists-v1`, suffixed per household
+profile), stored and locked like the folder document. Memberships map a title
+key to list ids, because a title can be in several lists. The key is the source
+kind, playlist ID, movie or series kind and the provider's own id (Stalker uses
+`stalkerFavoriteReference` and adds the series mode when it is embedded or
+lazy, since one id can serve several modes), with no credentials; M3U favorites are channels
+and have no list key. Lists are a label over favorites: removing or clearing
+favorites on the collection page forgets the removed titles' memberships, and
+the Xtream and Stalker favorite stores report detail-page adds and removals
+through `FavoriteChannelMembershipEvents` (title changes carry `contentType`;
+the folder service ignores them), which forget them too. Deleting a list
+clears it from every
+membership in the same write. Empty memberships are not stored.

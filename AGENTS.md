@@ -3,6 +3,8 @@
 IPTVnator is an Angular/Electron IPTV player with a browser/PWA runtime.
 These are the common instructions for all coding agents. Read the relevant
 contracts below before changing a subsystem; do not load every document.
+Many contracts exceed 100 KB: list a document's headings first
+(`grep -n '^##' <file>`) and read only the sections your change touches.
 
 ## Bootstrap and commands
 
@@ -12,6 +14,8 @@ contracts below before changing a subsystem; do not load every document.
 - Repeat the install after checkout changes, pulls, resets or rebases. Compare
   `pnpm-lock.yaml` with `node_modules/.pnpm/lock.yaml`; a difference means stale
   dependencies. Do not diagnose stale modules as application failures.
+- Run Nx through local `pnpm nx`, never a global install; never guess flags.
+  Skills, MCP and generators: [working with Nx](docs/development/agent-workflow.md#general-guidelines-for-working-with-nx).
 - Verify discovery with `pnpm nx show projects`. Inspect the owning project's
   targets before choosing checks. Prefer the smallest relevant Nx target.
 - Development: `pnpm run serve:frontend` or `pnpm run serve:backend`.
@@ -46,26 +50,38 @@ contracts below before changing a subsystem; do not load every document.
 
 ## Validation and completion
 
-- Before finishing, assess affected projects and test impact. Bug fixes normally
-  include regression coverage that fails before the fix and passes afterwards.
-- Update stale tests, fixtures and E2E flows when behavior changes. Run targeted
-  unit checks and affected E2E for routing, persistence, playback and user flows.
+- Run the smallest checks that cover what you changed, once per change. Run the
+  full `pnpm run pr:check` once, on the final candidate before pushing a pull
+  request. Do not re-run passing checks, benchmark or compare builds unless asked
+  or the task is about performance. Migrations, playback engines, and bugs that
+  are hard to reproduce deserve as much checking as they need.
+- Do what was asked. List other problems you notice at the end of the report and
+  leave them alone.
+- Bug fixes normally include regression coverage that fails before the fix and
+  passes afterwards. Update stale tests, fixtures and E2E flows when behavior
+  changes; routing, persistence, playback and user flows need their affected E2E.
 - Electron-only IPC, database, packaging, players and filesystem changes need
   Electron E2E where available, otherwise CDP/manual validation with a reason.
-- Report checks and results, any skipped checks with reasons, documentation
-  changes, and whether a release note was added or why it was unnecessary.
+- Report the checks you ran with their results, skipped checks with reasons, and
+  whether documentation and a release note were needed.
 - Every user-visible change needs a note under `.changes/`; follow the
   [release-note format](.changes/README.md) and the repository release-notes skill.
   Docs, tests, CI and behavior-preserving refactors do not need a note. Apply
   `no-release-note` on exempt PRs touching runtime code.
-- Validate notes with `pnpm run release:notes:validate`. Release publication has
-  separate ordered gates; follow the release-cut skill and release contract.
-- Before the first push of a pull-request branch, and before each later push to
-  an open pull request, pass the
-  [local review gate](docs/development/agent-workflow.md#local-review-before-a-pull-request):
-  Codex and Greptile CLI reviews of the committed branch, repeated until both
-  are clean. CI and the GitHub review bots confirm a branch; they are not its
-  first reviewer.
+- A PR with a visible UI change attaches at least one screenshot: English UI
+  and only synthetic data from the local mock servers, never real sources. See
+  [screenshots in pull requests](docs/development/agent-workflow.md#screenshots-in-pull-requests).
+- Judge review findings yourself, whichever bot or person wrote them: fix
+  confirmed defects the change introduced, decline the rest with a short reason,
+  and stop after two rounds. Read [review scope](docs/development/agent-workflow.md#review-scope)
+  before reviewing or fixing findings, and the
+  [local review gate](docs/development/agent-workflow.md#local-review-before-a-pull-request)
+  before opening a PR.
+- Several chats can share one machine. Run heavy local commands through
+  `pnpm run check:local --` so they do not compete; `pr:check` already takes
+  that slot ([local resource budget](docs/development/agent-workflow.md#local-resource-budget)).
+  When another branch touches the same contract, see
+  [integration checkpoints](docs/development/agent-workflow.md#integration-checkpoints).
 
 ## Performance threads
 
@@ -81,9 +97,11 @@ contracts below before changing a subsystem; do not load every document.
   a `note` and the maintainer's `perf-baseline-increase` label
   ([Ratchet](docs/architecture/performance-journeys.md#ratchet)). Never change
   a probe or a journey to make a number pass.
-- Put user-visible performance changes behind a kill switch and remove it
-  within two releases. UX trade-offs and ratchet tolerances are maintainer
-  decisions: show the change and ask instead of deciding.
+- Put user-visible performance changes behind a kill switch, register it in
+  `tools/kill-switches/kill-switches.json` and remove it within two releases
+  (`pnpm run code:kill-switches:validate` fails once one is due). UX
+  trade-offs and ratchet tolerances are maintainer decisions: show the change
+  and ask instead of deciding.
 - When a counter stops moving, say so and propose the next bottleneck. Working
   rules and measurement hygiene:
   [working a performance thread](docs/architecture/performance-journeys.md#working-a-performance-thread).
@@ -96,17 +114,15 @@ contracts below before changing a subsystem; do not load every document.
 - Add to this file only repository-wide rules and navigation. Implementation
   details, incident history and multi-step procedures belong in linked docs.
   Do not duplicate subsystem contracts here.
-- `AGENTS.md` is the single source of common rules for all agents, including
-  Claude Code. Limit: 200 lines / 16 KiB. Do not raise loading limits to fit
-  more prose. Claude Code setup is in the
-  [agent workflow](docs/development/agent-workflow.md#claude-code).
+- `AGENTS.md` is the single source of common rules for all agents. Limit: 200
+  lines / 16 KiB. Each `CLAUDE.md` only imports the `AGENTS.md` next to it, so
+  that Claude Code cloud sessions load it; put no rules there. See
+  [Claude Code](docs/development/agent-workflow.md#claude-code).
 - Read the [context map](docs/maintenance/agent-context-map.md) when ownership
   is unclear. Read each affected domain for cross-domain tasks, not the whole map's documents.
 - Preserve exceptions and rationale when moving knowledge. Correct stale facts
   against code; do not silently discard a contract. Maintenance details are in
   the [agent workflow](docs/development/agent-workflow.md).
-- Never run whole-file `prettier --write` on AGENTS.md or `docs/**`.
-  Edit only intended lines; upstream Markdown is not uniformly Prettier-clean.
 - After changing guidance, run `pnpm run agents:validate`; after editing a
   repository skill or a literal path it documents, run `pnpm run skills:validate`.
   Keep Claude skill symlinks pointing to the canonical `.agents/skills/` sources.
@@ -126,8 +142,9 @@ contracts below before changing a subsystem; do not load every document.
 | Xtream / Stalker | [Xtream compatibility](docs/architecture/xtream-portal-compatibility.md), [Stalker contracts](docs/architecture/stalker-portal.md) (affected provider only) |
 | Player controls, diagnostics, radio, keep-awake | [Controls contract](docs/architecture/player-controls-contract.md) |
 | Embedded MPV, native runtime and packaging | [Embedded MPV](docs/architecture/embedded-mpv-native.md) |
-| UI, keyboard, detail navigation, remote control | [UI guidelines](docs/architecture/iptvnator-ui-guidelines.md), then matching topic in context map |
+| UI, keyboard, detail navigation, remote control | [Product](apps/web/PRODUCT.md) and [design system](apps/web/DESIGN.md), [UI guidelines](docs/architecture/iptvnator-ui-guidelines.md), then matching topic in context map |
 | PWA, backend networking, connectivity guard | [PWA contract](docs/architecture/pwa-self-hosted.md), [host connectivity](docs/architecture/host-connectivity-guard.md) |
+| Labs (experimental features), Explore | [Labs](docs/architecture/labs.md) |
 | Downloads, TMDB, multi-source, workspace, backup, website | [Context map](docs/maintenance/agent-context-map.md) |
 | Startup time, bundle size, journeys, ratchet baselines | [Performance journeys](docs/architecture/performance-journeys.md), [working a thread](docs/architecture/performance-journeys.md#working-a-performance-thread) |
 | Release or packaging metadata | [Release pipeline](docs/architecture/release-pipeline.md), release-cut skill |
@@ -136,28 +153,3 @@ Repository skills live in `.agents/skills/`. Their frontmatter owns trigger
 conditions; use the context map to locate a relevant skill. Read its linked
 contract before editing. A missing optional global skill/tool is not a blocker:
 use repository documentation and available CLI discovery.
-
-<!-- nx configuration start-->
-<!-- Leave the start & end comments to automatically receive updates. -->
-
-## General Guidelines for working with Nx
-
-- For workspace exploration, use the `nx-workspace` skill when available;
-  otherwise inspect project-local project.json files, `pnpm nx show projects` and `pnpm nx graph`.
-- Run project tasks through local `pnpm nx`, not a global Nx installation.
-- Use the Nx MCP server when available; otherwise use CLI discovery.
-- Check `node_modules/@nx/<plugin>/PLUGIN.md` for plugin guidance when present.
-- Never guess unfamiliar flags: consult `--help` or available `nx_docs`.
-
-## Scaffolding and generators
-
-- Use the `nx-generate` skill first when available. Otherwise discover the
-  generator with local Nx help and follow repository boundary rules.
-
-## When to use nx_docs
-
-- Use available `nx_docs` for migrations, unfamiliar configuration and flags.
-- Basic task syntax does not require a docs lookup; generator discovery belongs
-  to the generator skill or local CLI help.
-
-<!-- nx configuration end-->

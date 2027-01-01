@@ -4,60 +4,43 @@ import {
     output,
     ChangeDetectionStrategy,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
+import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
-import type { PlaylistType } from '../../add-playlist-menu/playlist-type';
 import { SOURCE_TYPE_ICONS } from '@iptvnator/shared/interfaces';
+import {
+    getAndroidLibraryControls,
+    getAndroidSettingsControls,
+    getAndroidShellControls,
+} from '@iptvnator/services/android-shell-controls';
+import { StandbyViewComponent } from '@iptvnator/ui/state';
+import { WelcomePasteComponent } from './welcome-paste/welcome-paste.component';
+import type { PlaylistType } from '../../add-playlist-menu/playlist-type';
 
-export type EmptyStateType =
-    'welcome-dashboard' | 'welcome-sources' | 'no-data';
-
-interface FeatureCard {
-    icon: string;
-    titleKey: string;
-    descKey: string;
-    electronOnly?: boolean;
-}
+/**
+ * The first-run welcome of the dashboard and of Sources, on the Standby
+ * Screen (`app-standby-view`). Every other empty, no-results, error and
+ * offline view is `app-state-view`.
+ */
+export type EmptyStateType = 'welcome-dashboard' | 'welcome-sources';
 
 interface SourceCard {
     type: PlaylistType;
     icon: string;
     nameKey: string;
+    /** The source type's short name, on the dashboard's button. */
+    linkKey: string;
     needsKey: string;
     addLabelKey: string;
     contentKeys: readonly string[];
 }
-
-const FEATURE_CARDS: readonly FeatureCard[] = [
-    {
-        icon: 'live_tv',
-        titleKey: 'HOME.PLAYLISTS.FEATURE_LIVE_TITLE',
-        descKey: 'HOME.PLAYLISTS.FEATURE_LIVE_DESC',
-    },
-    {
-        icon: 'movie',
-        titleKey: 'HOME.PLAYLISTS.FEATURE_VOD_TITLE',
-        descKey: 'HOME.PLAYLISTS.FEATURE_VOD_DESC',
-    },
-    {
-        icon: 'event_note',
-        titleKey: 'HOME.PLAYLISTS.FEATURE_EPG_TITLE',
-        descKey: 'HOME.PLAYLISTS.FEATURE_EPG_DESC',
-    },
-    {
-        icon: 'download_for_offline',
-        titleKey: 'HOME.PLAYLISTS.FEATURE_OFFLINE_TITLE',
-        descKey: 'HOME.PLAYLISTS.FEATURE_OFFLINE_DESC',
-        electronOnly: true,
-    },
-];
 
 const SOURCE_CARDS: readonly SourceCard[] = [
     {
         type: 'url',
         icon: SOURCE_TYPE_ICONS.m3u,
         nameKey: 'HOME.PLAYLISTS.FEATURE_M3U',
+        linkKey: 'DIALOGS.SOURCE_KIND.M3U',
         needsKey: 'HOME.PLAYLISTS.SOURCE_M3U_NEEDS',
         addLabelKey: 'HOME.PLAYLISTS.SOURCE_M3U_ADD',
         contentKeys: [
@@ -69,6 +52,7 @@ const SOURCE_CARDS: readonly SourceCard[] = [
         type: 'xtream',
         icon: SOURCE_TYPE_ICONS.xtream,
         nameKey: 'HOME.PLAYLISTS.FEATURE_XTREAM',
+        linkKey: 'DIALOGS.SOURCE_KIND.XTREAM',
         needsKey: 'HOME.PLAYLISTS.SOURCE_XTREAM_NEEDS',
         addLabelKey: 'HOME.PLAYLISTS.SOURCE_XTREAM_ADD',
         contentKeys: [
@@ -81,7 +65,8 @@ const SOURCE_CARDS: readonly SourceCard[] = [
     {
         type: 'stalker',
         icon: SOURCE_TYPE_ICONS.stalker,
-        nameKey: 'HOME.PLAYLISTS.FEATURE_STALKER',
+        nameKey: 'WORKSPACE.SHELL.STALKER_PORTAL',
+        linkKey: 'DIALOGS.SOURCE_KIND.STALKER',
         needsKey: 'HOME.PLAYLISTS.SOURCE_STALKER_NEEDS',
         addLabelKey: 'HOME.PLAYLISTS.SOURCE_STALKER_ADD',
         contentKeys: [
@@ -93,49 +78,46 @@ const SOURCE_CARDS: readonly SourceCard[] = [
     },
 ];
 
+let nextId = 0;
+
 @Component({
     selector: 'app-empty-state',
     templateUrl: './empty-state.component.html',
-    styleUrls: [
-        './empty-state.component.scss',
-        './empty-state.welcome-dashboard.scss',
-        './empty-state.welcome-sources.scss',
-        './empty-state.responsive.scss',
-    ],
+    styleUrl: './empty-state.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatButtonModule, MatIcon, TranslatePipe],
+    imports: [
+        MatButton,
+        MatIcon,
+        StandbyViewComponent,
+        TranslatePipe,
+        WelcomePasteComponent,
+    ],
 })
 export class EmptyStateComponent {
     readonly type = input.required<EmptyStateType>();
-
-    readonly icon = input<string>('inbox');
-    readonly titleKey = input<string>('');
-    readonly descriptionKey = input<string>('');
-    readonly primaryActionLabelKey = input<string | null>(null);
-    readonly secondaryActionLabelKey = input<string | null>(null);
-
-    readonly showElectronOnlyValueProps = input<boolean>(false);
+    private readonly androidSettings = getAndroidSettingsControls();
+    private readonly androidLibrary = getAndroidLibraryControls();
+    readonly handheld = !!getAndroidShellControls();
+    readonly connectLibraryAvailable =
+        !!this.androidSettings &&
+        !this.androidLibrary?.libraryConnection().origin;
 
     readonly addPlaylistClicked = output<PlaylistType | undefined>();
-    readonly primaryActionClicked = output<void>();
-    readonly secondaryActionClicked = output<void>();
+    /** Text pasted into the welcome field, for the add-source dialog. */
+    readonly pasteSubmitted = output<string>();
 
-    readonly featureCards = FEATURE_CARDS;
     readonly sourceCards = SOURCE_CARDS;
+    readonly typesLabelId = `welcome-types-${nextId++}`;
+
+    onConnectLibrary(): void {
+        this.androidSettings?.openSettingsSection('server');
+    }
 
     onAddPlaylist(type?: PlaylistType): void {
         this.addPlaylistClicked.emit(type);
     }
 
-    onPrimaryAction(): void {
-        this.primaryActionClicked.emit();
-    }
-
-    onSecondaryAction(): void {
-        this.secondaryActionClicked.emit();
-    }
-
-    isFeatureCardVisible(card: FeatureCard): boolean {
-        return !card.electronOnly || this.showElectronOnlyValueProps();
+    onPaste(text: string): void {
+        this.pasteSubmitted.emit(text);
     }
 }

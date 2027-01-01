@@ -1,8 +1,8 @@
 import { expect, test, Page } from '@playwright/test';
-import { backend, nav, stalker, start, xtream } from './helpers';
+import { fillTvField, backend, nav, stalker, start, xtream } from './helpers';
 async function connect(page: Page) {
     await start(page);
-    await page.getByLabel('IPTVnator backend URL').fill(backend);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
     await page.getByRole('button', { name: 'Check and connect' }).click();
     await expect(page.locator('.connection-status')).toHaveText('Connected');
 }
@@ -28,6 +28,11 @@ async function session(
     expect(response.status()).toBe(201);
     const data = await response.json();
     await expect(page.locator('.pairing-qr')).toBeVisible();
+    await expect(
+        page.locator('.phone-pairing').getByRole('heading', {
+            name: 'Add a TV source',
+        })
+    ).toBeVisible();
     expect(await page.locator('.pairing-qr').getAttribute('src')).toMatch(
         /^data:image\/png;base64,/
     );
@@ -48,6 +53,9 @@ for (const provider of ['xtream', 'stalker', 'm3u'] as const) {
         try {
             await phone.goto(`${backend}/tv/setup#${s.id}.${s.phoneToken}`);
             await expect(phone.getByLabel('Source type')).toBeVisible();
+            await expect(
+                phone.getByRole('heading', { name: 'Add a TV source' })
+            ).toBeVisible();
             expect(new URL(phone.url()).hash).toBe('');
             await phone.getByLabel('Source type').selectOption(provider);
             await phone
@@ -209,9 +217,10 @@ test('automatic discovery verifies a candidate and manual edits retire its conne
     await expect(page.getByLabel('IPTVnator backend URL')).toHaveValue(
         'http://iptvnator.local:3335'
     );
-    await page
-        .getByLabel('IPTVnator backend URL')
-        .fill('http://unrelated.example');
+    await fillTvField(
+        page.getByLabel('IPTVnator backend URL'),
+        'http://unrelated.example'
+    );
     await expect(page.locator('.connection-status')).toHaveText('Not checked');
     await expect(
         page.getByRole('button', { name: 'Add from phone', exact: true })
@@ -223,6 +232,29 @@ test('automatic discovery verifies a candidate and manual edits retire its conne
     await expect(page.locator('.connection-status')).toContainText(
         'not a compatible'
     );
+});
+test('a lost home server or TV network reads as advice, never a raw browser error', async ({
+    page,
+}) => {
+    await connect(page);
+    const status = page.locator('.connection-status');
+    const check = page.getByRole('button', { name: 'Check and connect' });
+    await page.route(`${backend}/tv/connection`, (route) =>
+        route.abort('connectionrefused')
+    );
+    await check.click();
+    await expect(status).toHaveText(
+        'Backend is unreachable. Check the address and that the server is running.'
+    );
+    await page.context().setOffline(true);
+    await check.click();
+    await expect(status).toHaveText(
+        'This TV is offline. Check its network connection, then retry.'
+    );
+    await page.context().setOffline(false);
+    await page.unroute(`${backend}/tv/connection`);
+    await check.click();
+    await expect(status).toHaveText('Connected');
 });
 test('multiple discovered backends require a choice and late checks cannot override edited addresses', async ({
     page,
@@ -286,11 +318,14 @@ test('multiple discovered backends require a choice and late checks cannot overr
             /* cancelled */
         }
     });
-    await page.getByLabel('IPTVnator backend URL').fill('http://slow.example');
+    await fillTvField(
+        page.getByLabel('IPTVnator backend URL'),
+        'http://slow.example'
+    );
     const started = page.waitForRequest('http://slow.example/tv/connection');
     await page.getByRole('button', { name: 'Check and connect' }).click();
     await started;
-    await page.getByLabel('IPTVnator backend URL').fill(backend);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
     release();
     await expect(page.locator('.connection-status')).toHaveText('Not checked');
     await page.getByRole('button', { name: 'Check and connect' }).click();

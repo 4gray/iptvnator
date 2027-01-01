@@ -30,12 +30,6 @@ import type { XtreamOperationOptions } from './xtream-data-source.interface';
 
 // Local dynamic-import target: keep restoration-only work off the startup path.
 export { XtreamDeferredCatalogRestoreService } from '@iptvnator/services/xtream-catalog-restore';
-export {
-    resolveAvailableCatalogs,
-    prepareLegacyCatalogHistoryRecovery,
-    clearCatalogHistoryRecovery,
-} from '@iptvnator/services/xtream-catalog-restore';
-
 /** Full recovery is cold work; keep it outside the warm-cache data-source module. */
 export async function prepareElectronFavoriteRestore(
     db: DatabaseService,
@@ -169,7 +163,7 @@ export async function restoreElectronUserData(
 }
 
 /** Native registration owns live history; pending JSON never overwrites newer actions. */
-export async function prepareUserDataRestore(
+async function prepareUserDataRestore(
     db: DatabaseService,
     deferred: XtreamDeferredCatalogRestoreService,
     playlistId: string,
@@ -222,7 +216,7 @@ export async function prepareUserDataRestore(
     );
 }
 
-export async function restoreCategoryVisibility(
+async function restoreCategoryVisibility(
     db: Pick<DatabaseService, 'updateCategoryVisibility'>,
     playlistId: string,
     categoriesByType: XCategoryFromDb[][],

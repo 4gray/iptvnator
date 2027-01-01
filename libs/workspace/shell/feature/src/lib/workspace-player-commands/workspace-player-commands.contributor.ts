@@ -1,5 +1,5 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { NotificationService } from '@iptvnator/services/notifications';
 import { TranslateService } from '@ngx-translate/core';
 import {
     WorkspaceCommandContribution,
@@ -7,6 +7,9 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Player commands');
 
 type PlayerCommandRequirement = 'none' | 'managed-external' | 'embedded-mpv';
 
@@ -81,7 +84,7 @@ const PLAYER_COMMAND_DEFS: readonly PlayerCommandDefinition[] = [
 export class WorkspacePlayerCommandsContributor {
     private readonly viewCommands = inject(WorkspaceViewCommandService);
     private readonly settingsStore = inject(SettingsStore);
-    private readonly snackBar = inject(MatSnackBar);
+    private readonly notifications = inject(NotificationService);
     private readonly translate = inject(TranslateService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly runtime = inject(RuntimeCapabilitiesService);
@@ -128,7 +131,7 @@ export class WorkspacePlayerCommandsContributor {
             this.embeddedMpvSupported.set(!!support?.supported);
             final = !support?.inconclusive;
         } catch (error) {
-            console.warn(
+            logger.warn(
                 'Failed to verify embedded MPV support for the command palette.',
                 error
             );
@@ -178,17 +181,9 @@ export class WorkspacePlayerCommandsContributor {
         void this.settingsStore.updateSettings({ player: def.player });
 
         const name = this.translate.instant(def.nameKey);
-        this.snackBar.open(
-            this.translate.instant(
-                'WORKSPACE.SHELL.COMMANDS.SWITCH_PLAYER_FEEDBACK',
-                { name }
-            ),
-            undefined,
-            {
-                duration: 2500,
-                horizontalPosition: 'center',
-                verticalPosition: 'bottom',
-            }
+        this.notifications.success(
+            'WORKSPACE.SHELL.COMMANDS.SWITCH_PLAYER_FEEDBACK',
+            { name }
         );
     }
 }

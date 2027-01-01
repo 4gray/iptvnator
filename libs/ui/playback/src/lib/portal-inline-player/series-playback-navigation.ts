@@ -4,6 +4,11 @@ export interface SeriesEpisodeMetadata {
     seasonNumber: number;
     episodeNumber: number;
     title?: string;
+    /**
+     * The source names no season for this episode; `seasonNumber` is then
+     * only an internal coordinate and must not be shown or looked up.
+     */
+    seasonUnknown?: boolean;
 }
 
 export interface SeriesPlaybackNavigation {
@@ -135,6 +140,7 @@ export function getSeriesEpisodeMetadata<
         seasonNumber: state.seasonNumber,
         episodeNumber: state.episodeNumber,
         title: state.episode.title,
+        ...(state.episode.seasonUnknown ? { seasonUnknown: true } : {}),
     };
 }
 

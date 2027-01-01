@@ -22,17 +22,118 @@ describe('PlaylistStorageBackend', () => {
         TestBed.resetTestingModule();
     });
 
-    function create(supportsSqlite: boolean) {
+    function create(
+        supportsSqlite: boolean,
+        supportsM3uFavoriteMutations = false
+    ) {
         TestBed.configureTestingModule({
             providers: [
                 {
                     provide: RuntimeCapabilitiesService,
-                    useValue: { supportsSqlite },
+                    useValue: { supportsSqlite, supportsM3uFavoriteMutations },
                 },
             ],
         });
         return TestBed.inject(PlaylistStorageBackend);
     }
+
+    it('exposes compact mutations only for the native standalone authority', () => {
+        const bridge = { dbMutateM3uFavorites: jest.fn() };
+        testWindow.electron = bridge;
+        const backend = create(true, true);
+        expect(backend.compactM3uFavoritesStore()).toBe(bridge);
+        (sourceConnection as jest.Mock).mockReturnValue({
+            instanceId: 'synthetic-server',
+        });
+        expect(backend.compactM3uFavoritesStore()).toBeNull();
+        (sourceConnection as jest.Mock).mockReturnValue(null);
+        (sourceConnectionReadFailed as jest.Mock).mockReturnValue(true);
+        expect(backend.compactM3uFavoritesStore()).toBeNull();
+        (sourceConnectionReadFailed as jest.Mock).mockReturnValue(false);
+        backend.installServerStore({} as never);
+        expect(backend.compactM3uFavoritesStore()).toBeNull();
+    });
+
+    it('reads playlists in two parts through the local store when the bridge offers it', async () => {
+        const bridge = {
+            splitPlaylistReadEnabled: true,
+            dbGetAppPlaylist: jest.fn().mockResolvedValue({
+                playlist: { _id: 'list', playlist: { items: [] } },
+                document: '{"playlist":{"items":[{"id":"aurora"}]}}',
+                channels: 1,
+            }),
+        };
+        testWindow.electron = bridge;
+        const backend = create(true);
+
+        const store = backend.localDocumentStore();
+        expect(backend.documentStore()).toBe(store);
+        await expect(store?.dbGetAppPlaylist('list')).resolves.toEqual({
+            _id: 'list',
+            playlist: { items: [{ id: 'aurora' }] },
+        });
+        expect(bridge.dbGetAppPlaylist).toHaveBeenCalledWith(
+            'list',
+            undefined,
+            { split: true }
+        );
+    });
+
+    it('saves playlists as text through the local store when the bridge offers it', async () => {
+        const bridge = {
+            textPlaylistWriteEnabled: true,
+            dbUpsertAppPlaylist: jest.fn().mockResolvedValue({ success: true }),
+        };
+        testWindow.electron = bridge;
+        const backend = create(true);
+        const playlist = {
+            _id: 'list',
+            playlist: { items: [{ id: 'aurora' }] },
+        };
+
+        const store = backend.localDocumentStore();
+        expect(backend.documentStore()).toBe(store);
+        await expect(
+            store?.dbUpsertAppPlaylist(playlist as never)
+        ).resolves.toEqual({ success: true });
+        expect(bridge.dbUpsertAppPlaylist).toHaveBeenCalledWith({
+            _id: 'list',
+            document: JSON.stringify(playlist),
+            channels: 1,
+        });
+    });
+
+    it('exposes compact history only for the native standalone authority', () => {
+        const bridge = { dbTouchM3uHistory: jest.fn() };
+        testWindow.electron = bridge;
+        const backend = TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: RuntimeCapabilitiesService,
+                    useValue: {
+                        supportsSqlite: true,
+                        supportsM3uHistoryMutations: true,
+                    },
+                },
+            ],
+        }).inject(PlaylistStorageBackend);
+        expect(backend.compactM3uHistoryStore()).toBe(bridge);
+        backend.installServerStore({} as never);
+        expect(backend.compactM3uHistoryStore()).toBeNull();
+    });
+
+    it.each([
+        [true, false],
+        [false, true],
+    ])(
+        'refuses compact mutations with SQLite=%s capability=%s',
+        (sqlite, compact) => {
+            testWindow.electron = { dbMutateM3uFavorites: jest.fn() };
+            expect(
+                create(sqlite, compact).compactM3uFavoritesStore()
+            ).toBeNull();
+        }
+    );
 
     it('uses the Electron bridge when the SQLite bridge is complete', () => {
         const bridge = { dbGetAppPlaylists: jest.fn() };

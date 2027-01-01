@@ -1,16 +1,16 @@
 import { computed, inject, Signal } from '@angular/core';
 import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
-import { RecordingsService } from '@iptvnator/services';
+import { RecordingsService } from '@iptvnator/services/recordings';
 import {
     buildStalkerEpgMappingKey,
     buildXtreamEpgMappingKey,
     EpgProgram,
     epgProviderClockMs,
-    filterRecordingProgramsOverlap,
     playlistDisplayLabel,
     RecordingStartMetadata,
     RecordingStoppedEvent,
     toRecordingProgramSnapshot,
+    recordingStopPrograms,
 } from '@iptvnator/shared/interfaces';
 
 export interface UnifiedLiveRecording {
@@ -79,28 +79,10 @@ export function createUnifiedLiveRecording(options: {
     return {
         metadata,
         handleRecordingStopped(event: RecordingStoppedEvent): void {
-            // A channel switch auto-stops the recording, and by now this host
-            // already describes the new channel — enriching then would attach
-            // the wrong schedule (and could promote an unrelated program to
-            // the recording's title).
-            if (
-                event.epgChannelId &&
-                event.epgChannelId !== metadata()?.epgChannelId
-            ) {
-                return;
-            }
-            // The EPG key alone cannot tell two same-keyed M3U items apart —
-            // the uid must also match the exact recorded selection.
-            if (
-                event.sourceItemKey &&
-                event.sourceItemKey !== metadata()?.sourceItemKey
-            ) {
-                return;
-            }
-            const programs = filterRecordingProgramsOverlap(
-                options.timelinePrograms().map(toRecordingProgramSnapshot),
-                event.startedAt,
-                event.endedAt,
+            const programs = recordingStopPrograms(
+                event,
+                metadata(),
+                options.timelinePrograms(),
                 options.epgOffsetMinutes()
             );
             if (programs.length === 0) {

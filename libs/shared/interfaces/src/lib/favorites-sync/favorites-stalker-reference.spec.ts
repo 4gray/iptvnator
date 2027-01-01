@@ -16,17 +16,79 @@ describe('historical Stalker favorite references', () => {
             id: '42',
         });
     });
+    it('ignores blank series IDs and keeps numeric zero as a series ID', () => {
+        const movie = { id: '', movie_id: '101', series_id: ' ' };
+        expect(stalkerFavoriteReference(movie)).toMatchObject({
+            kind: 'movie',
+            id: '101',
+        });
+        expect(
+            stalkerFavoriteReference({ ...movie, series_id: 0 })
+        ).toMatchObject({
+            kind: 'series',
+            id: '0',
+        });
+    });
     it.each([
         [{ id: '42', category_id: 'series', series: [1, 2] }, 'embedded'],
         [{ id: '42', category_id: 'series', is_series: '1' }, 'lazy'],
         [{ id: '42', category_id: 'series' }, 'regular'],
-    ] as const)('preserves legacy series origin for %o', (item, mode) => {
+    ] as const)('preserves legacy series origin for %o (%s)', (item, mode) => {
         expect(
             stalkerFavoriteReference({
                 ...item,
                 series: 'series' in item ? [...item.series] : undefined,
             })
         ).toEqual({ provider: 'stalker', kind: 'series', id: '42', mode });
+    });
+    it('treats a scalar series attribute as a lazy series origin', () => {
+        expect(
+            stalkerFavoriteReference({
+                id: '42',
+                category_id: 'vod',
+                series: 'true',
+            })
+        ).toEqual({
+            provider: 'stalker',
+            kind: 'series',
+            id: '42',
+            mode: 'lazy',
+        });
+    });
+    it.each([false, 0, '0', 'false', 'FALSE', '', null] as const)(
+        'keeps the explicit negative scalar series=%o on the movie path',
+        (series) => {
+            expect(
+                stalkerFavoriteReference({
+                    id: '42',
+                    category_id: 'vod',
+                    series,
+                })
+            ).toEqual({ provider: 'stalker', kind: 'movie', id: '42' });
+        }
+    );
+    it('keeps an unsupported scalar series marker local instead of inventing a movie identity', () => {
+        expect(
+            stalkerFavoriteReference({
+                id: '42',
+                category_id: 'vod',
+                series: 'invalid-series',
+            })
+        ).toBeNull();
+    });
+    it('keeps an explicit series category reference when series metadata is unsupported', () => {
+        expect(
+            stalkerFavoriteReference({
+                id: '42',
+                category_id: 'series',
+                series: 'invalid-series',
+            })
+        ).toEqual({
+            provider: 'stalker',
+            kind: 'series',
+            id: '42',
+            mode: 'regular',
+        });
     });
     it.each(['true', ' TRUE ', '1'])(
         'keeps the supported radio marker %s',

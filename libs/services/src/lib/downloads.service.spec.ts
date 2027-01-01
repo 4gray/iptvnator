@@ -1,3 +1,4 @@
+import { redactSensitiveData } from '@iptvnator/shared/logging';
 import {
     EnvironmentInjector,
     Injector,
@@ -442,8 +443,9 @@ describe('DownloadsService', () => {
         });
         expect(electron.downloadsGetList).not.toHaveBeenCalled();
         expect(console.error).toHaveBeenCalledWith(
-            '[DownloadsService] Metadata update error:',
-            error
+            '[DownloadsService]',
+            'Metadata update error:',
+            redactSensitiveData(error)
         );
     });
 
@@ -469,8 +471,9 @@ describe('DownloadsService', () => {
             success: false,
         });
         expect(console.error).toHaveBeenCalledWith(
-            '[DownloadsService] Metadata update error:',
-            error
+            '[DownloadsService]',
+            'Metadata update error:',
+            redactSensitiveData(error)
         );
     });
 
@@ -494,8 +497,9 @@ describe('DownloadsService', () => {
             success: false,
         });
         expect(console.error).toHaveBeenCalledWith(
-            '[DownloadsService] Metadata update error:',
-            error
+            '[DownloadsService]',
+            'Metadata update error:',
+            redactSensitiveData(error)
         );
     });
 
@@ -521,8 +525,9 @@ describe('DownloadsService', () => {
         expect(service.hasAuthoritativeDownloadList()).toBe(false);
         expect(service.hasLoadedDownloads()).toBe(true);
         expect(console.error).toHaveBeenCalledWith(
-            '[DownloadsService] Error loading downloads:',
-            error
+            '[DownloadsService]',
+            'Error loading downloads:',
+            redactSensitiveData(error)
         );
     });
 

@@ -1,4 +1,6 @@
+import type { Mocked } from 'vitest';
 import { WritableSignal, signal } from '@angular/core';
+import { ANDROID_PLAYBACK_ACTIONS } from './android-playback-actions';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DEFAULT_PLAYER_CAPABILITIES } from './player-controls-defaults';
@@ -18,21 +20,24 @@ function createFakeController() {
     const state: WritableSignal<PlayerControlsState> = signal(
         createEmptyControlsState()
     );
-    const commands: jest.Mocked<PlayerControlsCommands> = {
-        togglePlay: jest.fn(),
-        seekTo: jest.fn(),
-        seekBy: jest.fn(),
-        setVolume: jest.fn(),
-        setAudioTrack: jest.fn(),
-        setSubtitleTrack: jest.fn(),
-        addExternalSubtitleFile: jest.fn(),
-        setSubtitleDelay: jest.fn(),
-        setSubtitleStyle: jest.fn(),
-        setQualityLevel: jest.fn(),
-        setPlaybackSpeed: jest.fn(),
-        setAspectRatio: jest.fn(),
-        toggleRecording: jest.fn(),
-        togglePictureInPicture: jest.fn(),
+    const commands: Mocked<PlayerControlsCommands> = {
+        togglePlay: vi.fn(),
+        seekTo: vi.fn(),
+        seekBy: vi.fn(),
+        setVolume: vi.fn(),
+        setAudioTrack: vi.fn(),
+        setSubtitleTrack: vi.fn(),
+        addExternalSubtitleFile: vi.fn(),
+        setSubtitleDelay: vi.fn(),
+        setSubtitleStyle: vi.fn(),
+        setQualityLevel: vi.fn(),
+        setPlaybackSpeed: vi.fn(),
+        setVideoFit: vi.fn(),
+        setAspectRatio: vi.fn(),
+        toggleRecording: vi.fn(),
+        togglePictureInPicture: vi.fn(),
+        jumpToLiveEdge: vi.fn(),
+        setPictureAdjustments: vi.fn(),
     };
     const controller: PlayerController = { capabilities, state, commands };
     return { controller, capabilities, state, commands };
@@ -41,6 +46,9 @@ function createFakeController() {
 describe('PlayerControlsComponent', () => {
     let fixture: ComponentFixture<PlayerControlsComponent>;
     let fake: ReturnType<typeof createFakeController>;
+    const androidMenuOpen = signal(false);
+    const androidEngaged = signal(false);
+    const androidControlsVisible = signal(true);
 
     const setCapabilities = (
         overrides: Partial<PlayerControlsCapabilities>
@@ -59,8 +67,22 @@ describe('PlayerControlsComponent', () => {
         fixture.nativeElement.querySelector(selector) as HTMLElement | null;
 
     beforeEach(async () => {
+        androidMenuOpen.set(false);
+        androidEngaged.set(false);
+        androidControlsVisible.set(true);
         await TestBed.configureTestingModule({
             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
+            providers: [
+                {
+                    provide: ANDROID_PLAYBACK_ACTIONS,
+                    useValue: {
+                        visible: signal(true),
+                        menuOpen: androidMenuOpen,
+                        engaged: androidEngaged,
+                        controlsVisible: androidControlsVisible,
+                    },
+                },
+            ],
         }).compileComponents();
 
         // Load the real English values so aria-labels resolve to the same text
@@ -87,7 +109,6 @@ describe('PlayerControlsComponent', () => {
                     SUBTITLES: 'Subtitles',
                     SUBTITLES_OFF: 'Off',
                     PLAYBACK_SPEED: 'Playback speed',
-                    SPEED_TOOLTIP: 'Speed: {{speed}}',
                     ASPECT_RATIO: 'Aspect ratio',
                     ASPECT_DEFAULT: 'Default',
                     START_RECORDING: 'Start recording',
@@ -105,17 +126,20 @@ describe('PlayerControlsComponent', () => {
         fixture.detectChanges();
     });
 
+    it('keeps controls visible while the Android player menu is open', () => {
+        setState({ status: 'playing' });
+        androidMenuOpen.set(true);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.controlsAreVisible()).toBe(true);
+        expect(androidControlsVisible()).toBe(true);
+        expect(query('[data-test-id="android-open-external"]')).toBeNull();
+    });
+
     describe('capability gating', () => {
         it('hides every optional control when no capability is enabled', () => {
             expect(query('[aria-label="Back 10 seconds"]')).toBeNull();
             expect(
                 query('[data-test-id="player-controls-settings-button"]')
-            ).toBeNull();
-            expect(
-                query('[data-test-id="player-controls-subtitle-chip"]')
-            ).toBeNull();
-            expect(
-                query('[data-test-id="player-controls-speed-chip"]')
             ).toBeNull();
             expect(query('.player-controls__record-button')).toBeNull();
             expect(query('[aria-label="Enter fullscreen"]')).toBeNull();
@@ -166,16 +190,16 @@ describe('PlayerControlsComponent', () => {
             expect(query('[aria-label="Settings"]')).not.toBeNull();
         });
 
-        it('shows the speed chip and the settings button per their capabilities', () => {
+        it('exposes speed and aspect ratio through settings', () => {
             setCapabilities({ playbackSpeed: true, aspectRatio: true });
             fixture.detectChanges();
+            query('[data-test-id="player-controls-settings-button"]')?.click();
+            fixture.detectChanges();
             expect(
-                query('[data-test-id="player-controls-speed-chip"]')
+                query('[data-test-id="player-settings-speed"]')
             ).not.toBeNull();
-            // Aspect ratio has no chip of its own: it lives in the panel.
-            expect(query('[aria-label="Aspect ratio"]')).toBeNull();
             expect(
-                query('[data-test-id="player-controls-settings-button"]')
+                query('[data-test-id="player-settings-aspect"]')
             ).not.toBeNull();
         });
 
@@ -276,15 +300,15 @@ describe('PlayerControlsComponent', () => {
         const bar = () => query('.player-controls__bar') as HTMLElement | null;
 
         beforeEach(() => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             // Auto-hide only runs while playing.
             setState({ status: 'playing' });
             fixture.detectChanges();
         });
 
         afterEach(() => {
-            jest.runOnlyPendingTimers();
-            jest.useRealTimers();
+            vi.runOnlyPendingTimers();
+            vi.useRealTimers();
         });
 
         it('does NOT hide while the bar is hovered, then hides after leave', () => {
@@ -293,7 +317,7 @@ describe('PlayerControlsComponent', () => {
             bar()?.dispatchEvent(new MouseEvent('pointerenter'));
             fixture.detectChanges();
 
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             // Still visible: the pointer rests over the bar.
             expect(fixture.componentInstance.controlsAreVisible()).toBe(true);
@@ -301,10 +325,94 @@ describe('PlayerControlsComponent', () => {
             bar()?.dispatchEvent(new MouseEvent('pointerleave'));
             fixture.detectChanges();
 
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             // Now it auto-hides.
             expect(fixture.componentInstance.controlsAreVisible()).toBe(false);
+        });
+
+        it('still hides after a tap whose emulated hover lands on the bar', () => {
+            // Chromium follows a tap with a mouse-typed pointerenter on the
+            // controls fading in under the finger, and no pointerleave.
+            const touchDown = new MouseEvent('pointerdown', { bubbles: true });
+            Object.defineProperty(touchDown, 'pointerType', { value: 'touch' });
+            document.dispatchEvent(touchDown);
+            const emulated = new MouseEvent('pointerenter');
+            Object.defineProperty(emulated, 'pointerType', { value: 'mouse' });
+            bar()?.dispatchEvent(emulated);
+            fixture.detectChanges();
+
+            expect(fixture.componentInstance.chrome.hovered()).toBe(false);
+            vi.advanceTimersByTime(10000);
+            fixture.detectChanges();
+            expect(fixture.componentInstance.controlsAreVisible()).toBe(false);
+        });
+
+        it('does not open the volume popover on the emulated hover a tap leaves', () => {
+            setCapabilities({ volume: true });
+            fixture.detectChanges();
+            const anchor = query(
+                '.player-controls__popover-anchor'
+            ) as HTMLElement;
+            const touchDown = new MouseEvent('pointerdown', { bubbles: true });
+            Object.defineProperty(touchDown, 'pointerType', { value: 'touch' });
+            document.dispatchEvent(touchDown);
+            const emulated = new MouseEvent('pointerenter');
+            Object.defineProperty(emulated, 'pointerType', { value: 'mouse' });
+            anchor.dispatchEvent(emulated);
+            fixture.detectChanges();
+
+            expect(fixture.componentInstance.menus.volumeOpen()).toBe(false);
+            vi.advanceTimersByTime(10000);
+            fixture.detectChanges();
+            expect(fixture.componentInstance.controlsAreVisible()).toBe(false);
+        });
+
+        it('opens the volume popover when a real mouse moves over the anchor after a touch', () => {
+            setCapabilities({ volume: true });
+            fixture.detectChanges();
+            const anchor = query(
+                '.player-controls__popover-anchor'
+            ) as HTMLElement;
+            const typed = (type: string, pointerType: string) => {
+                const event = new MouseEvent(type, { bubbles: true });
+                Object.defineProperty(event, 'pointerType', {
+                    value: pointerType,
+                });
+                return event;
+            };
+            document.dispatchEvent(typed('pointerdown', 'touch'));
+            anchor.dispatchEvent(typed('pointerenter', 'mouse'));
+            expect(fixture.componentInstance.menus.volumeOpen()).toBe(false);
+
+            vi.advanceTimersByTime(1500);
+            anchor.dispatchEvent(typed('pointermove', 'mouse'));
+            fixture.detectChanges();
+            expect(fixture.componentInstance.menus.volumeOpen()).toBe(true);
+        });
+
+        it('lets a real mouse moving over the bar claim hover after a touch', () => {
+            const typed = (type: string, pointerType: string) => {
+                const event = new MouseEvent(type, { bubbles: true });
+                Object.defineProperty(event, 'pointerType', {
+                    value: pointerType,
+                });
+                return event;
+            };
+            document.dispatchEvent(typed('pointerdown', 'touch'));
+            // A genuine mouse enter inside the touch window is ignored...
+            bar()?.dispatchEvent(typed('pointerenter', 'mouse'));
+            expect(fixture.componentInstance.chrome.hovered()).toBe(false);
+
+            // ...and its next move, once the window has passed, claims hover.
+            vi.advanceTimersByTime(1500);
+            bar()?.dispatchEvent(typed('pointermove', 'mouse'));
+            fixture.detectChanges();
+            expect(fixture.componentInstance.chrome.hovered()).toBe(true);
+
+            vi.advanceTimersByTime(10000);
+            fixture.detectChanges();
+            expect(fixture.componentInstance.controlsAreVisible()).toBe(true);
         });
 
         it('reveals on focus, stays visible within the bar, and hides after focus leaves', () => {
@@ -315,7 +423,7 @@ describe('PlayerControlsComponent', () => {
                 durationSeconds: 600,
             });
             fixture.detectChanges();
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(fixture.componentInstance.controlsAreVisible()).toBe(false);
 
@@ -326,17 +434,17 @@ describe('PlayerControlsComponent', () => {
             fixture.detectChanges();
             expect(fixture.componentInstance.controlsAreVisible()).toBe(true);
 
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             buttons[1].focus();
             fixture.detectChanges();
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             expect(fixture.componentInstance.controlsAreVisible()).toBe(true);
 
             const outside = document.createElement('button');
             document.body.appendChild(outside);
             outside.focus();
             fixture.detectChanges();
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(fixture.componentInstance.controlsAreVisible()).toBe(false);
             outside.remove();
@@ -349,10 +457,10 @@ describe('PlayerControlsComponent', () => {
             document.body.appendChild(surface);
             (
                 surface as unknown as { requestFullscreen: unknown }
-            ).requestFullscreen = jest.fn(() => Promise.resolve());
+            ).requestFullscreen = vi.fn(() => Promise.resolve());
             (
                 document as unknown as { exitFullscreen: unknown }
-            ).exitFullscreen = jest.fn(() => Promise.resolve());
+            ).exitFullscreen = vi.fn(() => Promise.resolve());
             fixture.componentRef.setInput('playerSurface', surface);
             fixture.detectChanges();
 
@@ -377,7 +485,7 @@ describe('PlayerControlsComponent', () => {
             bar()?.dispatchEvent(new MouseEvent('pointerleave'));
             surface.dispatchEvent(new MouseEvent('pointermove'));
             fixture.detectChanges();
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(fixture.componentInstance.controlsAreVisible()).toBe(false);
 
@@ -404,7 +512,7 @@ describe('PlayerControlsComponent', () => {
             buttons[0].focus();
             fixture.detectChanges();
             bar()?.dispatchEvent(new MouseEvent('pointerleave'));
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(fixture.componentInstance.controlsAreVisible()).toBe(true);
             surface.remove();
@@ -424,7 +532,7 @@ describe('PlayerControlsComponent', () => {
             // Tab into the bar: pinned.
             buttons[0].focus();
             fixture.detectChanges();
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             expect(fixture.componentInstance.controlsAreVisible()).toBe(true);
 
             // Mouse click on a different control. The focus transfer stays
@@ -437,7 +545,7 @@ describe('PlayerControlsComponent', () => {
             buttons[1].click();
             fixture.detectChanges();
             bar()?.dispatchEvent(new MouseEvent('pointerleave'));
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(fixture.componentInstance.controlsAreVisible()).toBe(false);
         });
@@ -448,7 +556,7 @@ describe('PlayerControlsComponent', () => {
             ) as HTMLButtonElement[];
             buttons[0].focus();
             fixture.detectChanges();
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             expect(fixture.componentInstance.controlsAreVisible()).toBe(true);
 
             // A press on the already focused button produces no focus event;
@@ -461,7 +569,7 @@ describe('PlayerControlsComponent', () => {
             fixture.detectChanges();
             expect(document.activeElement).toBe(buttons[0]);
             bar()?.dispatchEvent(new MouseEvent('pointerleave'));
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(fixture.componentInstance.controlsAreVisible()).toBe(false);
         });
@@ -493,7 +601,7 @@ describe('PlayerControlsComponent', () => {
             fixture.detectChanges();
 
             bar()?.dispatchEvent(new MouseEvent('pointerleave'));
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(document.activeElement).toBe(buttons[1]);
             expect(fixture.componentInstance.controlsAreVisible()).toBe(true);
@@ -537,7 +645,7 @@ describe('PlayerControlsComponent', () => {
             fixture.detectChanges();
 
             bar()?.dispatchEvent(new MouseEvent('pointerleave'));
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(document.activeElement).toBe(buttons[1]);
             expect(fixture.componentInstance.controlsAreVisible()).toBe(true);
@@ -571,7 +679,7 @@ describe('PlayerControlsComponent', () => {
                 new KeyboardEvent('keydown', { key: ' ', bubbles: true })
             );
             fixture.detectChanges();
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(document.activeElement).toBe(buttons[1]);
             expect(fixture.componentInstance.controlsAreVisible()).toBe(true);
@@ -581,7 +689,7 @@ describe('PlayerControlsComponent', () => {
             document.body.appendChild(outside);
             outside.focus();
             fixture.detectChanges();
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(fixture.componentInstance.controlsAreVisible()).toBe(false);
             outside.remove();
@@ -592,14 +700,14 @@ describe('PlayerControlsComponent', () => {
         const bar = () => query('.player-controls__bar') as HTMLElement | null;
 
         beforeEach(() => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             setState({ status: 'playing' });
             fixture.detectChanges();
         });
 
         afterEach(() => {
-            jest.runOnlyPendingTimers();
-            jest.useRealTimers();
+            vi.runOnlyPendingTimers();
+            vi.useRealTimers();
         });
 
         /** A click as Chromium dispatches it: a PointerEvent whose
@@ -628,13 +736,13 @@ describe('PlayerControlsComponent', () => {
         const mountFullscreenSurface = () => {
             const surface = document.createElement('div');
             document.body.appendChild(surface);
-            const requestFullscreen = jest.fn(() => Promise.resolve());
+            const requestFullscreen = vi.fn(() => Promise.resolve());
             (
                 surface as unknown as { requestFullscreen: unknown }
             ).requestFullscreen = requestFullscreen;
             (
                 document as unknown as { exitFullscreen: unknown }
-            ).exitFullscreen = jest.fn(() => Promise.resolve());
+            ).exitFullscreen = vi.fn(() => Promise.resolve());
             setCapabilities({ fullscreen: true });
             fixture.componentRef.setInput('playerSurface', surface);
             fixture.detectChanges();
@@ -682,8 +790,9 @@ describe('PlayerControlsComponent', () => {
             );
             button.focus();
 
-            // jsdom dispatches a click without a pointerType.
-            button.click();
+            // A legacy MouseEvent click carries no pointerType at all
+            // (jsdom 31's element.click() is a PointerEvent like browsers').
+            button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
             fixture.detectChanges();
 
             expect(document.activeElement).not.toBe(button);
@@ -730,7 +839,7 @@ describe('PlayerControlsComponent', () => {
             fixture.detectChanges();
             expect(document.activeElement).not.toBe(mute);
 
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(fixture.componentInstance.menus.volumeOpen()).toBe(true);
             expect(bar()).not.toBeNull();
@@ -752,7 +861,7 @@ describe('PlayerControlsComponent', () => {
             document.body.appendChild(outside);
             outside.focus();
             fixture.detectChanges();
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(fixture.componentInstance.menus.volumeOpen()).toBe(false);
             outside.remove();
@@ -799,8 +908,8 @@ describe('PlayerControlsComponent', () => {
 
     describe('episode navigation outputs', () => {
         it('emits previous/next episode requests when navigable', () => {
-            const previous = jest.fn();
-            const next = jest.fn();
+            const previous = vi.fn();
+            const next = vi.fn();
             fixture.componentInstance.previousEpisodeRequested.subscribe(
                 previous
             );

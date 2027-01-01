@@ -6,9 +6,9 @@ export interface ScenarioConfig {
     itemsPerCategory: number;
     seasonsPerSeries: number;
     episodesPerSeason: number;
-    /** 'Active' | 'Disabled' — mirrors real Xtream user status values.
-     *  Expired accounts still have status 'Active' but exp_date is in the past. */
-    accountStatus: 'Active' | 'Disabled';
+    /** Mirrors real Xtream user status values. A panel can also leave a past
+     *  exp_date on an 'Active' account it still serves; that is not an expiry. */
+    accountStatus: 'Active' | 'Disabled' | 'Expired';
     /** ISO date string for subscription expiry */
     expiryDate: string;
     /** Optional deterministic EPG fixture profile for scenario-specific tests. */
@@ -33,6 +33,10 @@ export interface ScenarioConfig {
     vodDetailsFixture?: 'empty-metadata';
     /** Optional fictional release-marketing dataset with local demo artwork. */
     marketingFixture?: true;
+    /** Opt-in diagnostic catalog with incomplete metadata and local media faults. */
+    edgeFixture?: true;
+    /** The first movie is listed as separate 4K, FHD and HD streams. */
+    vodVersionsFixture?: true;
     /** Optional deterministic catalog profile reserved for performance tests. */
     performanceFixture?: 'catalog-100k';
     /** Build series details on demand instead of during portal initialization. */
@@ -67,7 +71,7 @@ export const LONG_PROGRAMME_TITLE =
  * Auth is username+password for Xtream (not MAC address like Stalker).
  * Unknown credential pairs use a hash of "username:password" as seed.
  */
-export const SCENARIOS: Record<string, ScenarioConfig> = {
+const SCENARIOS: Record<string, ScenarioConfig> = {
     'category-scroll:category-scroll': {
         name: 'category-scroll',
         description: '800 live categories, including 200 marked Visible',
@@ -266,12 +270,25 @@ export const SCENARIOS: Record<string, ScenarioConfig> = {
         accountStatus: 'Active',
         expiryDate: '2099-12-31',
     },
+    'edge:edge': {
+        name: 'edge',
+        description: 'Local logo, guide, media and metadata diagnostics',
+        seed: 53_000,
+        categoryCount: { live: 4, vod: 1, series: 0 },
+        itemsPerCategory: 4,
+        seasonsPerSeries: 0,
+        episodesPerSeason: 0,
+        accountStatus: 'Active',
+        expiryDate: '2099-12-31',
+        edgeFixture: true,
+        vodDetailsFixture: 'empty-metadata',
+    },
     'marketing:marketing': {
         name: 'marketing-demo',
         description:
             'Fictional catalog for release screenshots — local generated artwork, no real media covers',
         seed: 8020,
-        categoryCount: { live: 4, vod: 4, series: 4 },
+        categoryCount: { live: 8, vod: 4, series: 2 },
         itemsPerCategory: 6,
         seasonsPerSeries: 3,
         episodesPerSeason: 6,
@@ -280,12 +297,27 @@ export const SCENARIOS: Record<string, ScenarioConfig> = {
         marketingFixture: true,
         downloadStreamFixture: 'local-media',
     },
+    'versions:versions': {
+        name: 'vod-versions',
+        description:
+            'The marketing catalog with its first movie listed as 4K, FHD and HD streams',
+        seed: 8020,
+        categoryCount: { live: 8, vod: 4, series: 2 },
+        itemsPerCategory: 6,
+        seasonsPerSeries: 3,
+        episodesPerSeason: 6,
+        accountStatus: 'Active',
+        expiryDate: '2099-12-31',
+        marketingFixture: true,
+        vodVersionsFixture: true,
+        downloadStreamFixture: 'local-media',
+    },
     'marketing2:marketing2': {
         name: 'marketing-demo-b',
         description:
             'Second copy of the marketing catalog — a "backup subscription" for alternative-source screenshots',
         seed: 8020,
-        categoryCount: { live: 4, vod: 4, series: 4 },
+        categoryCount: { live: 8, vod: 4, series: 2 },
         itemsPerCategory: 6,
         seasonsPerSeries: 3,
         episodesPerSeason: 6,
@@ -302,7 +334,7 @@ export const SCENARIOS: Record<string, ScenarioConfig> = {
         itemsPerCategory: 10,
         seasonsPerSeries: 2,
         episodesPerSeason: 5,
-        accountStatus: 'Active', // Active but exp_date is in the past → service treats as expired
+        accountStatus: 'Expired',
         expiryDate: '2020-01-01',
     },
     'inactive:inactive': {
@@ -332,7 +364,7 @@ export const SCENARIOS: Record<string, ScenarioConfig> = {
 };
 
 /** Convert credential pair to a numeric seed for unknown credentials. */
-export function credentialsToSeed(username: string, password: string): number {
+function credentialsToSeed(username: string, password: string): number {
     const str = `${username}:${password}`;
     return (
         str

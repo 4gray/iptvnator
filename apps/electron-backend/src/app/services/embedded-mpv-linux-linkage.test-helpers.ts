@@ -22,7 +22,7 @@ const linkageModulePath = path.resolve(
 );
 const requireBuildHelper = createRequire(__filename);
 
-export interface RuntimeFileRecord {
+interface RuntimeFileRecord {
     name: string;
     size: number;
     sha256: string;
@@ -89,7 +89,7 @@ function sha256(contents: Buffer): string {
     return createHash('sha256').update(contents).digest('hex');
 }
 
-export function runtimeFile(
+function runtimeFile(
     name: string,
     contents: Buffer
 ): RuntimeFileRecord {
@@ -120,7 +120,7 @@ export function readelfDynamic(
  */
 const temporaryDirectories: string[] = [];
 
-export function createTemporaryDirectory(): string {
+function createTemporaryDirectory(): string {
     const directory = mkdtempSync(
         path.join(tmpdir(), 'iptvnator-mpv-linkage-')
     );

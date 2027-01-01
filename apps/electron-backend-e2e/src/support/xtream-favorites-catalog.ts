@@ -12,7 +12,10 @@ import {
 
 export type FavoritesCatalogMode =
     | { kind: 'normal' | 'empty' | 'failure' | 'offline' }
-    | { kind: 'omit' | 'duplicate'; xtreamId: number };
+    | { kind: 'omit' | 'duplicate' | 'retitle'; xtreamId: number };
+
+/** The title a provider shows after it gave a movie's id to another movie. */
+export const RETITLED_MOVIE_NAME = 'Fixture movie under a reused id';
 
 export interface FavoritesCatalogProxy {
     origin: string;
@@ -74,6 +77,22 @@ export async function createFavoritesCatalogProxy(): Promise<FavoritesCatalogPro
                         movies.filter(
                             (movie) =>
                                 Number(movie.stream_id) !== requestMode.xtreamId
+                        )
+                    );
+                }
+                if (
+                    action === 'get_vod_streams' &&
+                    requestMode.kind === 'retitle'
+                ) {
+                    const movies = JSON.parse(body) as Record<
+                        string,
+                        unknown
+                    >[];
+                    body = JSON.stringify(
+                        movies.map((movie) =>
+                            Number(movie['stream_id']) === requestMode.xtreamId
+                                ? { ...movie, name: RETITLED_MOVIE_NAME }
+                                : movie
                         )
                     );
                 }
@@ -197,11 +216,11 @@ export async function refreshFavoriteCatalog(
             )
             .click();
         await page
-            .getByRole('menuitem', { name: 'Refresh playlist', exact: true })
+            .getByRole('menuitem', { name: 'Refresh source', exact: true })
             .click();
         const dialog = page.locator('mat-dialog-container');
         await dialog
-            .getByRole('button', { name: 'Refresh playlist', exact: true })
+            .getByRole('button', { name: 'Refresh source', exact: true })
             .click();
         await expect(dialog).toHaveCount(0);
     }

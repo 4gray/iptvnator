@@ -1,4 +1,6 @@
 @use '../../../../../../ui/styles/portal-layout' as portal;
+@use '../../../../../../ui/styles/epg-guide-dock' as guide;
+@use '../../../../../../ui/styles/breakpoints' as bp;
 
 @include portal.live-layout;
 
@@ -77,7 +79,7 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    z-index: 1000;
+    z-index: var(--app-z-overlay);
     pointer-events: none;
 }
 
@@ -89,7 +91,7 @@
     background: rgba(0, 0, 0, 0.85);
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
     color: #fff;
-    font-family: 'DM Sans', sans-serif;
+    font-family: var(--app-font-family);
     font-size: 6rem;
     font-weight: 700;
     letter-spacing: 0.05em;
@@ -112,7 +114,7 @@
 // Matches the phone breakpoint in portal-layout's live-layout mixin, which
 // this component includes; a narrower one here would leave a band of widths
 // where only the mixin's generic stacking applied.
-@media only screen and (max-width: 640px) {
+@include bp.width-below(phone) {
     :host {
         flex-direction: column-reverse;
     }
@@ -122,6 +124,9 @@
         min-width: 100%;
         max-width: 100%;
         height: 50vh;
+        // Half the screen is where it starts; around a player, which takes
+        // only its own size, the drawer grows into what is left.
+        flex: 1 1 auto;
         // The mixin caps the list's share; here the explicit height is the
         // whole point of the bottom-drawer layout, so release the cap.
         max-height: none;
@@ -141,74 +146,11 @@
     // Keeps the mixin's player floor rather than releasing it: `height: 50vh`
     // is a preference, not a reservation, so on a short landscape phone the
     // drawer could otherwise squeeze the video away entirely.
-    .content-container {
+    // Around a player the pane takes the player's own size instead (the
+    // mixin's portrait rule), so the half applies to the other content only.
+    .content-container:not(:has(> .video-player)) {
         height: 50vh;
     }
 }
 
-// ─── Guide mode ─────────────────────────────────────────────────────────────
-// The sidebar stays MOUNTED while the guide is open and is only hidden: its
-// channel-list container dispatches `resetActiveChannel()` from `ngOnDestroy`,
-// so removing it would clear the active channel the guide needs and close the
-// guide again. `!important` beats the resizable directive's inline width, and
-// it is declared after the phone breakpoint so the bottom-drawer rules
-// (`height: 50vh`, borders) cannot leave a phantom band on small screens.
-// Hiding rather than removing also preserves the list's scroll position.
-.sidebar.sidebar--guide-hidden {
-    display: none !important;
-}
-
-// The player keeps its DOM position and is only re-flowed into a docked strip;
-// no remount, so playback (and native-view Embedded MPV bounds) survive.
-.content-container.is-guide {
-    .video-player {
-        flex: 0 0 auto;
-        height: 128px;
-        // The shared player mixin floors `.video-player` at 96px on phones;
-        // the docked strip is 128px expanded and 48px collapsed, so the floor
-        // has to go or the collapsed strip cannot shrink.
-        min-height: 0;
-        display: flex;
-        align-items: stretch;
-        gap: 18px;
-        padding: 14px 18px;
-        box-sizing: border-box;
-        background: var(--app-widget-bg);
-        border-bottom: 1px solid var(--app-separator);
-
-        > app-web-player-view {
-            flex: 0 0 auto;
-            height: 100%;
-            aspect-ratio: 16 / 9;
-            border-radius: 9px;
-            overflow: hidden;
-            background: #000;
-        }
-
-        > app-epg-guide-now-playing {
-            flex: 1;
-            min-width: 0;
-        }
-    }
-
-    .guide-dock--external {
-        height: 48px;
-        padding: 6px 18px;
-    }
-
-    .epg-guide-host {
-        flex: 1;
-        min-height: 0;
-        display: flex;
-        flex-direction: column;
-    }
-
-    &.is-guide-collapsed .video-player {
-        height: 48px;
-        padding: 6px 18px;
-
-        > app-web-player-view {
-            display: none;
-        }
-    }
-}
+@include guide.dock;

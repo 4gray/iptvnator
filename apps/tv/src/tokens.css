@@ -1,0 +1,118 @@
+/*
+ * TV design tokens for a 1920×1080 canvas viewed from about three metres.
+ * Type: nothing below 22px; Atkinson Hyperlegible Next for text, Archivo for
+ * content and channel titles. Both are bundled, so every TV renders the same.
+ * Spacing: 8px base, 64×48 safe area, one left content edge.
+ * Colour: the main app's graphite with its selection blue for brand and
+ * progress; focus is a light plate (see focus.css).
+ */
+:root {
+    /* Colour */
+    --tv-bg: #0b1018;
+    /* The same colour as channels, for scrims: rgba(var(--tv-bg-rgb), a). */
+    --tv-bg-rgb: 11, 16, 24;
+    --tv-surface: #141a26;
+    --tv-control: #1e2533;
+    --tv-control-hover: #283142;
+    --tv-raised: #212c45;
+    --tv-field-line: #3e4657;
+    --tv-text: #f2f5fa;
+    --tv-muted: #a9b4c8;
+    --tv-accent: #78adff;
+    --tv-on-accent: #0b1018;
+    --tv-live: #e5484d;
+    --tv-line: #262e3d;
+    --tv-scroll-thumb: #55617a;
+    --tv-selected: #303b52;
+    --tv-focus-bg: #f2f5fa;
+    --tv-focus-rgb: 242, 245, 250;
+    --tv-on-focus: #0b1018;
+    --tv-on-focus-muted: #3d4658;
+
+    /* Type families */
+    /* Bundled (Latin); other scripts fall back to the TV's system sans. */
+    --tv-font-sans:
+        'Atkinson Hyperlegible Next Variable', 'IPTVnator TV Symbols',
+        'IPTVnator TV Pictographs', 'IPTVnator TV Math', sans-serif;
+    --tv-font-display:
+        'Archivo Variable', 'IPTVnator TV Symbols', 'IPTVnator TV Pictographs',
+        'IPTVnator TV Math', sans-serif;
+
+    /* Type scale */
+    --tv-type-display: 88px;
+    --tv-type-title: 56px;
+    --tv-type-heading: 32px;
+    --tv-type-body: 28px;
+    --tv-type-meta: 24px;
+    --tv-type-eyebrow: 22px;
+    --tv-tracking-eyebrow: 0.14em;
+
+    /* Spacing: 8px base */
+    --tv-space-1: 8px;
+    --tv-space-2: 16px;
+    --tv-space-3: 24px;
+    --tv-space-4: 32px;
+    --tv-space-5: 40px;
+    --tv-space-6: 48px;
+    --tv-space-7: 56px;
+    --tv-space-8: 64px;
+    --tv-safe-x: 64px;
+    /* Main content starts close to the collapsed rail; focus lift retains room. */
+    --tv-content-left: 16px;
+    --tv-safe-y: 48px;
+    --tv-row-gap: 56px;
+    --tv-card-gap: 32px;
+
+    /* Icon rail: at rest, and open over the page */
+    --tv-rail: 64px;
+    --tv-rail-open: 156px;
+    --tv-rail-open-plate-inset: 6px;
+    --tv-rail-inset: 8px;
+    --tv-nav-inset: 8px;
+    --tv-nav-icon: 32px;
+
+    /* Controls */
+    --tv-control-height: 72px;
+    --tv-control-radius: 14px;
+    --tv-list-row: 96px;
+
+    /* Focus */
+    --tv-focus-reach: 10px;
+    --tv-focus-scale: 1.08;
+}
+
+/*
+ * The scale above is for the 1920×1080 TV canvas. Smaller browser windows used
+ * in development and on pointer devices keep the earlier, denser proportions.
+ */
+@media (max-width: 1400px) {
+    :root {
+        --tv-type-display: 60px;
+        --tv-type-title: 40px;
+        --tv-type-heading: 26px;
+        --tv-type-body: 20px;
+        --tv-type-meta: 18px;
+        --tv-type-eyebrow: 16px;
+        --tv-safe-x: 35px;
+        --tv-safe-y: 28px;
+        --tv-rail: 60px;
+        --tv-rail-open: 140px;
+        --tv-rail-inset: 6px;
+        --tv-nav-inset: 10px;
+        --tv-nav-icon: 28px;
+        --tv-control-height: 52px;
+        --tv-control-radius: 10px;
+        --tv-list-row: 72px;
+        --tv-row-gap: 40px;
+        --tv-card-gap: 24px;
+    }
+}
+
+@media (max-width: 900px) {
+    :root {
+        --tv-rail: 56px;
+        --tv-rail-open: 136px;
+        --tv-rail-inset: 4px;
+        --tv-nav-inset: 10px;
+    }
+}

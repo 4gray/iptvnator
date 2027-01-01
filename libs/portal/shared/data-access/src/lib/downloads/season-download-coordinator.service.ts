@@ -3,7 +3,7 @@ import {
     DownloadsService,
     type DownloadItem,
     type DownloadStartInput,
-} from '@iptvnator/services';
+} from '@iptvnator/services/downloads';
 import { ELECTRON_BRIDGE_DOWNLOAD_START_REASONS } from '@iptvnator/shared/interfaces';
 import {
     createEpisodeDownloadIdentityKey,

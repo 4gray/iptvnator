@@ -1,6 +1,7 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import {
     Component,
+    DestroyRef,
     effect,
     ElementRef,
     HostListener,
@@ -9,10 +10,20 @@ import {
     viewChild,
     ChangeDetectionStrategy,
 } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { Router, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { ExternalPlaybackDockComponent } from '@iptvnator/ui/components';
-import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback';
+import { map } from 'rxjs';
+import { SettingsStore } from '@iptvnator/services';
+import { focusIfFocusLost } from '@iptvnator/portal/shared/util';
+import { ExternalPlaybackDockComponent } from '@iptvnator/ui/components/external-playback-dock';
+import {
+    MINI_PLAYER_ACTION,
+    MiniPlayerService,
+} from '@iptvnator/ui/playback/mini-player';
+import { MiniPlayerComponent } from '@iptvnator/ui/playback/mini-player-window';
+import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback/embedded-mpv-player';
+import { loadWebPlaybackEngine } from '@iptvnator/ui/playback/web-engines';
 import {
     PlaylistDropOverlayComponent,
     PlaylistDropZoneDirective,
@@ -21,13 +32,20 @@ import { WorkspaceShellContextSidebarComponent } from './components/workspace-sh
 import { WorkspaceShellHeaderComponent } from './components/workspace-shell-header/workspace-shell-header.component';
 import { WorkspaceShellImportOverlayComponent } from './components/workspace-shell-import-overlay/workspace-shell-import-overlay.component';
 import { WorkspaceShellRailComponent } from './components/workspace-shell-rail/workspace-shell-rail.component';
+import {
+    touchPhoneViewport,
+    WorkspaceShellTabBarComponent,
+} from './components/workspace-shell-tab-bar/workspace-shell-tab-bar.component';
 import { WorkspaceShellServerBannerComponent } from './components/workspace-shell-server-banner/workspace-shell-server-banner.component';
 import { LayoutSlideDirective } from './layout-slide.directive';
 import { TrafficLightsClearanceDirective } from './traffic-lights-clearance.directive';
 import { WorkspaceShellFacade } from './services/workspace-shell.facade';
+import { WorkspaceShellCatalogSyncService } from './services/workspace-shell-catalog-sync.service';
+import { WorkspaceShellStalkerCatalogSyncService } from './services/workspace-shell-stalker-catalog-sync.service';
 import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
 import { WorkspaceShellCommandPaletteService } from './services/workspace-shell-command-palette.service';
 import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
+import { warmPlayerChunk } from './warm-player-chunk';
 import { WorkspaceShellRouteStateService } from './services/workspace-shell-route-state.service';
 import { WorkspaceShellSearchSyncService } from './services/workspace-shell-search-sync.service';
 import { WorkspaceShellSearchService } from './services/workspace-shell-search.service';
@@ -35,6 +53,10 @@ import { WorkspaceBackGesturesService } from '../workspace-back-gestures/workspa
 import { WorkspaceKeyboardShortcutsService } from '../workspace-keyboard-shortcuts/workspace-keyboard-shortcuts.service';
 import { WorkspaceLiveCategoriesPopoverService } from '../workspace-live-categories-popover/workspace-live-categories-popover.service';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
+import {
+    createHandheldSettingsController,
+    trackWorkspaceDrawer,
+} from '@iptvnator/workspace/shell/util/handheld-settings';
 import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
 
 @Component({
@@ -42,6 +64,7 @@ import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
     imports: [
         CdkTrapFocus,
         ExternalPlaybackDockComponent,
+        MiniPlayerComponent,
         LayoutSlideDirective,
         TranslatePipe,
         PlaylistDropOverlayComponent,
@@ -52,6 +75,7 @@ import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
         WorkspaceShellHeaderComponent,
         WorkspaceShellImportOverlayComponent,
         WorkspaceShellRailComponent,
+        WorkspaceShellTabBarComponent,
         WorkspaceShellServerBannerComponent,
     ],
     templateUrl: './workspace-shell.component.html',
@@ -64,8 +88,14 @@ import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
         WorkspaceShellSearchService,
         WorkspaceShellHeaderService,
         WorkspaceShellXtreamImportService,
+        WorkspaceShellCatalogSyncService,
+        WorkspaceShellStalkerCatalogSyncService,
         WorkspaceShellCommandPaletteService,
         WorkspaceKeyboardShortcutsService,
+        {
+            provide: MINI_PLAYER_ACTION,
+            useExisting: WorkspaceKeyboardShortcutsService,
+        },
         // Mouse Back, the Back chord and the Electron window gestures; the
         // shortcuts service creates it for the chord.
         WorkspaceBackGesturesService,
@@ -78,7 +108,10 @@ import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
     ],
 })
 export class WorkspaceShellComponent {
+    /** Touch phones navigate from the bottom tab bar instead of the rail. */
+    protected readonly showTabBar = touchPhoneViewport();
     readonly facade = inject(WorkspaceShellFacade);
+    readonly miniPlayer = inject(MiniPlayerService);
     readonly keyboardShortcuts = inject(WorkspaceKeyboardShortcutsService);
     readonly contextDrawer = inject(WorkspaceShellContextDrawerService);
     private readonly mpvOverlayVisibility = inject(
@@ -88,8 +121,76 @@ export class WorkspaceShellComponent {
         viewChild<WorkspaceShellHeaderShortcutTarget>('workspaceHeader');
     private readonly workspaceContent =
         viewChild<ElementRef<HTMLElement>>('workspaceContent');
+    private readonly contextSidebar = viewChild('contextSidebar', {
+        read: ElementRef<HTMLElement>,
+    });
 
     constructor() {
+        const destroyRef = inject(DestroyRef);
+        trackWorkspaceDrawer(inject(Router), destroyRef, () =>
+            this.contextDrawer.close()
+        );
+        const handheld = createHandheldSettingsController(
+            inject(Router),
+            destroyRef,
+            () => this.contextDrawer.close()
+        );
+        if (handheld)
+            destroyRef.onDestroy(
+                this.contextDrawer.attachHandheldSettings(handheld)
+            );
+        const settingsStore = inject(SettingsStore);
+        warmPlayerChunk(
+            inject(Router),
+            toObservable(this.facade.hasNoPlaylists).pipe(
+                map((empty) => !empty)
+            ),
+            inject(DestroyRef),
+            () =>
+                Promise.all([
+                    import('@iptvnator/playlist/m3u/feature-player'),
+                    loadWebPlaybackEngine(settingsStore.player()),
+                ])
+        );
+
+        // Kill switch for the compositor skeleton shimmer, removal within two
+        // releases (see libs/ui/styles/_skeleton-shimmer.scss).
+        try {
+            if (localStorage.getItem('ui:skeleton-shimmer') === 'legacy')
+                document.documentElement.dataset['legacyShimmer'] = '';
+        } catch {
+            // Storage unavailable: keep the default shimmer.
+        }
+
+        // A tab can remove its context panel without navigating.
+        effect(() => {
+            if (
+                !this.facade.showContextPanel() &&
+                this.contextDrawer.isOpen()
+            ) {
+                this.contextDrawer.close();
+            }
+        });
+
+        // The handheld settings index replaces the section in place. Pick up
+        // focus lost with the hidden page, leaving the header search alone.
+        let wasSettingsIndex = false;
+        effect(() => {
+            const index = this.contextDrawer.settingsIndexOpen();
+            if (
+                index !== wasSettingsIndex &&
+                this.contextDrawer.handheldSettings()
+            ) {
+                queueMicrotask(() => {
+                    const target = index
+                        ? this.contextSidebar()
+                        : this.workspaceContent();
+                    focusIfFocusLost(target?.nativeElement);
+                });
+            }
+            wasSettingsIndex = index;
+        });
+
         // Focus restoration is the closing half of the drawer's focus
         // contract: CdkTrapFocus captures focus into the drawer on open, but
         // deactivating a trap does not restore focus, and the closed drawer

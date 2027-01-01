@@ -60,4 +60,16 @@ describe('mpegts.js loader abort patch', () => {
             /LoaderStatus\.kBuffering\|\|![a-z]\.default\.chrome\)&&this\._abortController/
         );
     });
+
+    // Second patch: parseH265Payload drops NAL units with
+    // nuh_temporal_id_plus1 == 0 or nuh_layer_id != 0 (a stray `09 30` after
+    // every frame from some restreamers fails Chromium's HEVC decoder).
+    it('drops invalid HEVC NAL units in the shipped bundle', () => {
+        const bundle = readFileSync(path.join(packageDir, main), 'utf8');
+
+        assert.match(
+            bundle,
+            /parseH265Payload=function\([^)]*\)\{for\([^;]*;null!=\(s=o\.readNextNaluPayload\(\)\);\)\{if\(s\.data\.byteLength<2\|\|!\(7&s\.data\[1\]\)\|\|1&s\.data\[0\]\|\|s\.data\[1\]>>3\)continue;/
+        );
+    });
 });

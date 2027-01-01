@@ -6,6 +6,10 @@
     "projectType": "library",
     "tags": ["scope:portal", "domain:portal-shared", "type:util"],
     "targets": {
+        "test": {
+            "executor": "nx:run-commands",
+            "metadata": { "technologies": ["vitest"] }
+        },
         "lint": {
             "inputs": [
                 "default",

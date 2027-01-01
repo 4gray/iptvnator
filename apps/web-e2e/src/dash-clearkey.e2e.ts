@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { openAddSourceForm } from './add-source-form';
 
 /**
  * DASH + ClearKey playback (offline fixture, no network).
@@ -124,16 +125,14 @@ async function serveDashFixtures(page: Page): Promise<void> {
 
 async function importDashPlaylist(page: Page): Promise<void> {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Add playlist' }).click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.locator('mat-dialog-container');
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
+    await openAddSourceForm(dialog, 'text');
     await dialog.locator('textarea').fill(DASH_PLAYLIST);
     await Promise.all([
         page.waitForURL(/\/workspace\/playlists\/.+\/all$/),
-        dialog
-            .getByRole('button', { name: 'Add playlist', exact: true })
-            .click(),
+        dialog.getByRole('button', { name: 'Add source', exact: true }).click(),
     ]);
     await expect(page.getByText('3 channels')).toBeVisible();
 }
@@ -210,7 +209,7 @@ test('@web @m3u @dash ClearKey reopens from recent and favorites collections', a
     });
     await channel.locator('.favorite-button').click();
     await expect(channel.locator('.favorite-button mat-icon')).toHaveText(
-        'star'
+        'favorite'
     );
 
     for (const route of [
@@ -224,7 +223,7 @@ test('@web @m3u @dash ClearKey reopens from recent and favorites collections', a
         if (route.startsWith('/workspace/global-')) {
             const allPlaylists = page
                 .locator('.scope-toggle')
-                .getByRole('radio', { name: 'All playlists' });
+                .getByRole('radio', { name: 'All sources' });
             await allPlaylists.click();
             // The global routes default to the active playlist's scope; make
             // sure the toggle took before waiting for a row only "All
@@ -277,11 +276,8 @@ test('@web @m3u @dash manifest DRM and codecs survive a startup failure', async 
 }) => {
     await serveDashFixtures(page);
     let manifestRequests = 0;
-    const body = readFileSync(
-        join(FIXTURE_DIR, 'clear.mpd'),
-        'utf8'
-    ).replaceAll(
-        '<Representation ',
+    const body = readFileSync(join(FIXTURE_DIR, 'clear.mpd'), 'utf8').replace(
+        /<Representation /g,
         '<ContentProtection schemeIdUri="urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed"/>' +
             '<ContentProtection schemeIdUri="urn:uuid:9a04f079-9840-4286-ab92-e65be0885f95"/>' +
             '<!-- private-license-marker -->' +

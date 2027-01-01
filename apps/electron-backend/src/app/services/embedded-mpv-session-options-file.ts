@@ -28,7 +28,7 @@ export function resolveSessionOptionsDirectory(
     return path.join(root, `${INSTANCE_DIRECTORY_PREFIX}${pid}`);
 }
 
-export function isProcessAlive(pid: number): boolean {
+function isProcessAlive(pid: number): boolean {
     try {
         process.kill(pid, 0);
         return true;

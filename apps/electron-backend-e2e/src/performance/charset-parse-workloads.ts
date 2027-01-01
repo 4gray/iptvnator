@@ -1,6 +1,9 @@
+import {
+    StreamingEpgParser,
+    type ParsedProgram,
+} from '@iptvnator/shared/epg-parser';
 import { createPlaylistObject } from '@iptvnator/shared/m3u-utils';
 import { parse } from 'iptv-playlist-parser';
-import { resolve } from 'node:path';
 
 import type { CharsetBenchmarkVariant } from './charset-parse-benchmark-report';
 import { SYNTHETIC_TITLE_VOCABULARY } from './synthetic-charset';
@@ -20,20 +23,6 @@ const UTF8_BYTE_ORDER_MARK = Buffer.from([0xef, 0xbb, 0xbf]);
 
 type Variant = CharsetBenchmarkVariant;
 
-interface ParsedProgramme {
-    readonly title: readonly { readonly value: string }[];
-}
-
-interface StreamingEpgParserModule {
-    StreamingEpgParser: new (
-        onChannels: (channels: unknown[]) => void,
-        onPrograms: (programs: ParsedProgramme[]) => void,
-        onProgress: (channels: number, programs: number) => void,
-        channelBatchSize?: number,
-        programBatchSize?: number
-    ) => { write(chunk: string): void; finish(): { totalPrograms: number } };
-}
-
 export interface Workload {
     readonly name: string;
     /** Prepares untimed input, then returns the timed operation. */
@@ -44,12 +33,6 @@ export interface Workload {
 }
 
 export async function createWorkloads(): Promise<Workload[]> {
-    const epgModule = (await import(
-        resolve(
-            __dirname,
-            '../../../electron-backend/src/app/workers/epg-streaming-parser.ts'
-        )
-    )) as StreamingEpgParserModule;
     const m3uBuffers = buffersPerVariant((charset) =>
         createSyntheticM3uFixture(ENTRY_COUNT, { charset })
     );
@@ -72,11 +55,11 @@ export async function createWorkloads(): Promise<Workload[]> {
     };
     const parseXmltv = (
         variant: Variant,
-        onPrograms: (programs: ParsedProgramme[]) => void
+        onPrograms: (programs: ParsedProgram[]) => void
     ) => {
         const chunks = sliceText(xmltvInput(variant), XMLTV_CHUNK_CHARS);
         return () => {
-            const parser = new epgModule.StreamingEpgParser(
+            const parser = new StreamingEpgParser(
                 () => undefined,
                 onPrograms,
                 () => undefined,

@@ -2,10 +2,10 @@ import { VjsVideoElementSession } from './vjs-video-element-session';
 
 describe('VjsVideoElementSession', () => {
     it('binds native playback events once and forwards them', () => {
-        const clearPlaybackIssue = jest.fn();
-        const emitPlaybackEnded = jest.fn();
+        const clearPlaybackIssue = vi.fn();
+        const emitPlaybackEnded = vi.fn();
         const video = document.createElement('video');
-        const addEventListener = jest.spyOn(video, 'addEventListener');
+        const addEventListener = vi.spyOn(video, 'addEventListener');
         const session = new VjsVideoElementSession({
             clearPlaybackIssue,
             emitPlaybackEnded,
@@ -24,11 +24,11 @@ describe('VjsVideoElementSession', () => {
     });
 
     it('detaches the old Tech video before binding its replacement', () => {
-        const clearPlaybackIssue = jest.fn();
-        const emitPlaybackEnded = jest.fn();
+        const clearPlaybackIssue = vi.fn();
+        const emitPlaybackEnded = vi.fn();
         const firstVideo = document.createElement('video');
         const secondVideo = document.createElement('video');
-        const firstRemoveEventListener = jest.spyOn(
+        const firstRemoveEventListener = vi.spyOn(
             firstVideo,
             'removeEventListener'
         );
@@ -48,10 +48,10 @@ describe('VjsVideoElementSession', () => {
     });
 
     it('destroys idempotently and ignores events from the detached video', () => {
-        const clearPlaybackIssue = jest.fn();
-        const emitPlaybackEnded = jest.fn();
+        const clearPlaybackIssue = vi.fn();
+        const emitPlaybackEnded = vi.fn();
         const video = document.createElement('video');
-        const removeEventListener = jest.spyOn(video, 'removeEventListener');
+        const removeEventListener = vi.spyOn(video, 'removeEventListener');
         const session = new VjsVideoElementSession({
             clearPlaybackIssue,
             emitPlaybackEnded,

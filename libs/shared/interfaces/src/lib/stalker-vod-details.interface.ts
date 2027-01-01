@@ -24,6 +24,8 @@ export interface StalkerVodDetails {
 export interface StalkerVodInfo {
     /** Original provider metadata, retained across enriched favorites/recent snapshots. */
     tmdb_provider_info?: Omit<StalkerVodInfo, 'tmdb_provider_info'>;
+    /** Distinguishes confirmed automatic matches from saved manual overrides. */
+    tmdb_match_mode?: 'automatic' | 'manual';
     /** All country classifications supplied by TMDB. */
     tmdb_certifications?: readonly ContentCertification[];
     /** Poster/cover image URL */
@@ -34,6 +36,8 @@ export interface StalkerVodInfo {
     name: string;
     /** Original title (preferred, more descriptive) */
     o_name?: string;
+    /** The name in the portal's lists, when `name` is another one. */
+    listed_name?: string;
     /** Comma-separated list of actors */
     actors: string;
     /** Director name */

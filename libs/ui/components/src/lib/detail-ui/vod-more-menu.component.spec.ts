@@ -1,5 +1,6 @@
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
-import { TmdbRuntimeService } from '@iptvnator/services';
+import { TmdbRuntimeService } from '@iptvnator/shared/tmdb-runtime';
 import {
     VIEW_IN_PORTAL_HANDOFF,
     type ViewInPortalHandoff,
@@ -10,14 +11,14 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { VodMoreMenuComponent } from './vod-more-menu.component';
 import type { VodMoreMenuSection } from './vod-more-menu.model';
 import { LazyMatDialog } from '../lazy-dialog/lazy-mat-dialog';
-import { dialogSize } from '../dialog-shell/dialog-size';
+import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 
 const SECTIONS: VodMoreMenuSection[] = [
     {
         labelKey: 'GROUP_A',
         items: [
             { id: 'copy', labelKey: 'COPY', testId: 'menu-copy' },
-            { id: 'sources', labelKey: 'SOURCES', kind: 'sources', hint: 2 },
+            { id: 'category', labelKey: 'CATEGORY', hint: 2 },
         ],
     },
     {
@@ -28,12 +29,12 @@ const SECTIONS: VodMoreMenuSection[] = [
 describe('VodMoreMenuComponent', () => {
     let fixture: ComponentFixture<VodMoreMenuComponent>;
     let overlay: HTMLElement;
-    let openDialog: jest.Mock;
-    let resolveDialog: jest.Mock;
+    let openDialog: Mock;
+    let resolveDialog: Mock;
 
     beforeEach(async () => {
-        openDialog = jest.fn();
-        resolveDialog = jest.fn().mockResolvedValue({ open: openDialog });
+        openDialog = vi.fn();
+        resolveDialog = vi.fn().mockResolvedValue({ open: openDialog });
         await TestBed.configureTestingModule({
             imports: [VodMoreMenuComponent, TranslateModule.forRoot()],
             providers: [
@@ -51,9 +52,8 @@ describe('VodMoreMenuComponent', () => {
         translate.setTranslation('en', {
             GROUP_A: 'Watching',
             COPY: 'Copy stream URL',
-            SOURCES: 'Other sources',
+            CATEGORY: 'Show in category',
             RESET: 'Reset progress',
-            BACK: 'Back',
         });
         translate.use('en');
         overlay = TestBed.inject(OverlayContainer).getContainerElement();
@@ -65,7 +65,7 @@ describe('VodMoreMenuComponent', () => {
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     function trigger(): HTMLButtonElement {
@@ -86,14 +86,14 @@ describe('VodMoreMenuComponent', () => {
         expect(trigger().getAttribute('aria-expanded')).toBe('true');
         expect(overlay.querySelector('[role="menu"]')).toBeTruthy();
         expect(overlay.textContent).toContain('Watching');
-        expect(overlay.textContent).toContain('Other sources');
+        expect(overlay.textContent).toContain('Show in category');
         expect(
             overlay.querySelector('.more-menu__hint')?.textContent?.trim()
         ).toBe('2');
         const reset = rows().find((row) => row.textContent?.includes('Reset'))!;
         expect(reset.disabled).toBe(true);
 
-        const spy = jest.fn();
+        const spy = vi.fn();
         fixture.componentInstance.selected.subscribe(spy);
         overlay
             .querySelector<HTMLButtonElement>('[data-test-id="menu-copy"]')!
@@ -120,7 +120,7 @@ describe('VodMoreMenuComponent', () => {
             overlay.querySelector('[data-test-id="tmdb-match-menu"]')
         ).not.toBeNull();
         fixture.componentInstance.close();
-        jest.spyOn(
+        vi.spyOn(
             TestBed.inject(TmdbRuntimeService),
             'isEnabled'
         ).mockReturnValue(false);
@@ -153,7 +153,7 @@ describe('VodMoreMenuComponent', () => {
         };
         fixture.componentRef.setInput('tmdbMatch', context);
         fixture.detectChanges();
-        const selected = jest.fn();
+        const selected = vi.fn();
         fixture.componentInstance.selected.subscribe(selected);
         const opened = new Promise<void>((resolve) =>
             openDialog.mockImplementation(() => resolve())
@@ -194,7 +194,7 @@ describe('VodMoreMenuComponent', () => {
                         itemId: '42',
                     },
                 });
-                jest.spyOn(
+                vi.spyOn(
                     TestBed.inject(TmdbRuntimeService),
                     'isEnabled'
                 ).mockReturnValue(false);
@@ -230,26 +230,6 @@ describe('VodMoreMenuComponent', () => {
         expect(fixture.componentInstance.isOpen()).toBe(false);
     });
 
-    it('switches to the sources panel, moves focus into it, and back', async () => {
-        fixture.componentRef.setInput('sources', []);
-        trigger().click();
-        fixture.detectChanges();
-        rows()
-            .find((row) => row.textContent?.includes('Other sources'))!
-            .click();
-        fixture.detectChanges();
-        expect(fixture.componentInstance.view()).toBe('sources');
-        expect(overlay.querySelector('app-vod-sources-menu')).toBeTruthy();
-        // The focused row is gone; keyboard focus lands on the panel's first control.
-        await new Promise((resolve) => setTimeout(resolve));
-        expect(document.activeElement).toBe(
-            overlay.querySelector('.more-menu__back')
-        );
-        overlay.querySelector<HTMLButtonElement>('.more-menu__back')!.click();
-        fixture.detectChanges();
-        expect(fixture.componentInstance.view()).toBe('menu');
-    });
-
     it('disables the trigger when there are no rows', () => {
         fixture.componentRef.setInput('sections', [{ items: [] }]);
         fixture.detectChanges();
@@ -261,7 +241,7 @@ describe('VodMoreMenuComponent', () => {
 describe('VodMoreMenuComponent collection portal handoff', () => {
     const available = signal(true);
     const playlistName = signal<string | null>('My Portal');
-    const openInPortal = jest.fn();
+    const openInPortal = vi.fn();
     let fixture: ComponentFixture<VodMoreMenuComponent>;
     let overlay: HTMLElement;
 
@@ -312,7 +292,7 @@ describe('VodMoreMenuComponent collection portal handoff', () => {
         openMenu();
         expect(portalRow()?.getAttribute('role')).toBe('menuitem');
         expect(portalRow()?.textContent).toContain('Open in My Portal');
-        const selected = jest.fn();
+        const selected = vi.fn();
         fixture.componentInstance.selected.subscribe(selected);
         portalRow()!.click();
         fixture.detectChanges();
@@ -366,7 +346,7 @@ describe('VodMoreMenuComponent collection portal handoff', () => {
         fixture.detectChanges();
         openMenu();
         expect(overlay.querySelector('[role="menuitem"]')).toBe(portalRow());
-        const selected = jest.fn();
+        const selected = vi.fn();
         fixture.componentInstance.selected.subscribe(selected);
         overlay
             .querySelector<HTMLButtonElement>('[data-test-id="menu-copy"]')!

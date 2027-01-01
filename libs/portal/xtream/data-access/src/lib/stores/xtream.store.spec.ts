@@ -8,11 +8,14 @@ import {
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
-    TmdbEnrichmentService,
     XtreamPendingRestoreService,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util';
-import { XtreamVodStream } from '@iptvnator/shared/interfaces';
+import {
+    PlaybackPositionData,
+    XtreamVodStream,
+} from '@iptvnator/shared/interfaces';
 import {
     XTREAM_DATA_SOURCE,
     XtreamPlaylistData,
@@ -21,12 +24,10 @@ import { XtreamApiService } from '../services/xtream-api.service';
 import {
     resolveXtreamVodPlaybackSource,
     type XtreamVodPlaybackItem,
-} from '../services/xtream-vod-playback-source';
+} from '@iptvnator/portal/xtream/client/vod';
 import { XtreamUrlService } from '../services/xtream-url.service';
 import { XtreamXmltvFallbackService } from '../services/xtream-xmltv-fallback.service';
 import { XtreamStore } from './xtream.store';
-import * as tmdbHelpers from './xtream-tmdb-enrichment';
-import * as detailsHelpers from './xtream-details-request';
 
 const PLAYLIST: XtreamPlaylistData = {
     id: 'playlist-b',
@@ -74,7 +75,8 @@ function configureStore(
             .fn()
             .mockResolvedValue([{ id: 7, xtream_id: 701 }]),
         getCategories: jest.fn().mockResolvedValue([]),
-    }
+    },
+    tmdbEnrichment = { isEnabled: jest.fn(() => false) }
 ) {
     TestBed.configureTestingModule({
         providers: [
@@ -104,10 +106,7 @@ function configureStore(
                     preferUploadedEpgOverXtream: jest.fn(() => false),
                 },
             },
-            {
-                provide: TmdbEnrichmentService,
-                useValue: { isEnabled: jest.fn(() => false) },
-            },
+            { provide: TmdbEnrichmentService, useValue: tmdbEnrichment },
             { provide: XtreamPendingRestoreService, useValue: {} },
             { provide: DataService, useValue: { sendIpcEvent: jest.fn() } },
             { provide: XtreamUrlService, useValue: {} },
@@ -121,17 +120,77 @@ function configureStore(
     return store;
 }
 
+describe('XtreamStore source status', () => {
+    it('keeps catalog limits and cancellation separate from source failures', () => {
+        const store = configureStore({
+            getVodInfo: jest.fn(),
+            getVodStream: jest.fn(),
+        });
+        expect(store.isSourceSignalBlocked()).toBe(false);
+        store.setContentInitBlockReason('error');
+        expect(store.isSourceSignalBlocked()).toBe(true);
+        store.setContentInitBlockReason('movie-list-too-large');
+        expect(store.isSourceSignalBlocked()).toBe(false);
+        store.setContentInitBlockReason('response-too-large');
+        expect(store.isSourceSignalBlocked()).toBe(false);
+        store.setContentInitBlockReason('cancelled');
+        expect(store.isSourceSignalBlocked()).toBe(false);
+    });
+});
+
 describe('XtreamStore VOD details recovery', () => {
+    it('clears mounted progress and rejects old reads as soon as the profile moves', async () => {
+        const row: PlaybackPositionData = {
+            playlistId: PLAYLIST.id,
+            contentXtreamId: 42,
+            contentType: 'episode',
+            seriesXtreamId: 7,
+            positionSeconds: 100,
+            durationSeconds: 100,
+        };
+        const oldRead = createDeferred<PlaybackPositionData[]>();
+        const nextRead = createDeferred<PlaybackPositionData[]>();
+        const getAllPlaybackPositions = jest
+            .fn()
+            .mockResolvedValueOnce([row])
+            .mockReturnValueOnce(oldRead.promise)
+            .mockReturnValueOnce(nextRead.promise);
+        const dataSource = {
+            getAllCategories: jest.fn(),
+            getCategories: jest.fn(),
+            getAllPlaybackPositions,
+        };
+        const store = configureStore(
+            { getVodInfo: jest.fn(), getVodStream: jest.fn() },
+            dataSource
+        );
+        await store.loadAllPositions(PLAYLIST.id);
+        expect(store.isWatched(42, 'episode')).toBe(true);
+        const pending = store.loadAllPositions(PLAYLIST.id);
+
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(store.playbackPositions().size).toBe(0);
+        expect(store.seriesPositions().size).toBe(0);
+        expect(store.isWatched(42, 'episode')).toBe(false);
+        expect(getAllPlaybackPositions).toHaveBeenCalledTimes(3);
+
+        oldRead.resolve([row]);
+        await pending;
+        expect(store.playbackPositions().size).toBe(0);
+        const next = { ...row, positionSeconds: 20 };
+        nextRead.resolve([next]);
+        await nextRead.promise;
+        await Promise.resolve();
+        expect(store.playbackPositions().get('episode_42')).toEqual(next);
+        expect(store.currentPlaylist()?.id).toBe(PLAYLIST.id);
+    });
+
     afterEach(() => TestBed.resetTestingModule());
 
     it.each(['cancel', 'reset', 'playlist', 'newer'] as const)(
         'drops the provider result when %s takes ownership while detail helpers load',
         async (change) => {
             const info = createDeferred<{ info: [] }>();
-            const resolveDetails = jest.spyOn(
-                detailsHelpers,
-                'resolveXtreamVodDetailsSelection'
-            );
             const api = {
                 getVodInfo: jest.fn((_credentials: unknown, id: string) =>
                     id === '42'
@@ -144,43 +203,37 @@ describe('XtreamStore VOD details recovery', () => {
                 ),
                 getVodStream: jest.fn().mockResolvedValue(null),
             };
-            const store = configureStore(api);
-            try {
-                store.fetchVodDetailsWithMetadata({
-                    categoryId: 7,
-                    vodId: '42',
+            const dataSource = {
+                getAllCategories: jest.fn().mockResolvedValue([]),
+                getCategories: jest.fn().mockResolvedValue([]),
+            };
+            const store = configureStore(api, dataSource);
+            store.fetchVodDetailsWithMetadata({ categoryId: 7, vodId: '42' });
+            info.resolve({ info: [] });
+            // Let the provider-response callback start loading detail helpers.
+            await Promise.resolve();
+            if (change === 'cancel') store.cancelDetailsRequest();
+            else if (change === 'reset') store.resetStore();
+            else if (change === 'playlist') {
+                store.setCurrentPlaylist({
+                    ...PLAYLIST,
+                    id: 'synthetic-next-source',
                 });
-                info.resolve({ info: [] });
-                // Run the provider-response callback, leaving its dynamic import
-                // continuation pending before applying the ownership change.
-                await Promise.resolve();
-                expect(resolveDetails).not.toHaveBeenCalled();
-                if (change === 'cancel') store.cancelDetailsRequest();
-                else if (change === 'reset') store.resetStore();
-                else if (change === 'playlist') {
-                    store.setCurrentPlaylist({
-                        ...PLAYLIST,
-                        id: 'synthetic-next-source',
-                    });
-                    store.setIsLoadingDetails(false);
-                } else
-                    store.fetchVodDetailsWithMetadata({
-                        categoryId: 9,
-                        vodId: '99',
-                    });
-                await waitForCondition(() => !store.isLoadingDetails());
-                await new Promise((resolve) => setTimeout(resolve, 0));
-                expect(api.getVodStream).not.toHaveBeenCalled();
-                expect(store.detailsError()).toBeNull();
-                if (change === 'newer') {
-                    expect(store.selectedItem()?.stream_id).toBe(99);
-                    expect(resolveDetails).toHaveBeenCalledTimes(1);
-                } else {
-                    expect(store.selectedItem()).toBeNull();
-                    expect(resolveDetails).not.toHaveBeenCalled();
-                }
-            } finally {
-                resolveDetails.mockRestore();
+                store.setIsLoadingDetails(false);
+            } else
+                store.fetchVodDetailsWithMetadata({
+                    categoryId: 9,
+                    vodId: '99',
+                });
+            await waitForCondition(() => !store.isLoadingDetails());
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(dataSource.getAllCategories).not.toHaveBeenCalled();
+            expect(api.getVodStream).not.toHaveBeenCalled();
+            expect(store.detailsError()).toBeNull();
+            if (change === 'newer') {
+                expect(store.selectedItem()?.stream_id).toBe(99);
+            } else {
+                expect(store.selectedItem()).toBeNull();
             }
         }
     );
@@ -189,28 +242,34 @@ describe('XtreamStore VOD details recovery', () => {
         const warn = jest
             .spyOn(console, 'warn')
             .mockImplementation(() => undefined);
-        const failure = Promise.reject(
-            new Error('optional helper unavailable')
-        );
-        void failure.catch(() => undefined);
-        const enrich = jest
-            .spyOn(tmdbHelpers, 'enrichVodSelectionWithTmdb')
-            .mockReturnValueOnce(failure);
-        const store = configureStore({
-            getVodInfo: jest.fn().mockResolvedValue({ info: [] }),
-            getVodStream: jest.fn().mockResolvedValue(null),
-        });
-        store.fetchVodDetailsWithMetadata({ categoryId: 7, vodId: '42' });
-        await waitForCondition(() => !store.isLoadingDetails());
-        expect(store.selectedItem()?.stream_id).toBe(42);
-        expect(store.detailsError()).toBeNull();
-        expect(warn).toHaveBeenCalledWith(
-            '[XtreamStore]',
-            'TMDB unavailable',
-            expect.anything()
-        );
-        enrich.mockRestore();
-        warn.mockRestore();
+        try {
+            const tmdbEnrichment = {
+                isEnabled: jest.fn(() => true),
+                getMatches: jest
+                    .fn()
+                    .mockRejectedValue(new Error('TMDB unavailable')),
+            };
+            const store = configureStore(
+                {
+                    getVodInfo: jest.fn().mockResolvedValue({ info: [] }),
+                    getVodStream: jest.fn().mockResolvedValue(null),
+                },
+                undefined,
+                tmdbEnrichment
+            );
+            store.fetchVodDetailsWithMetadata({ categoryId: 7, vodId: '42' });
+            await waitForCondition(() => warn.mock.calls.length > 0);
+            expect(tmdbEnrichment.getMatches).toHaveBeenCalledTimes(1);
+            expect(store.selectedItem()?.stream_id).toBe(42);
+            expect(store.detailsError()).toBeNull();
+            expect(warn).toHaveBeenCalledWith(
+                '[XtreamStore]',
+                'TMDB unavailable',
+                expect.anything()
+            );
+        } finally {
+            warn.mockRestore();
+        }
     });
 
     it('publishes sparse details before upgrading them from the catalog', async () => {

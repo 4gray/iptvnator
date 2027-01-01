@@ -5,6 +5,7 @@ import { nxE2EPreset } from '@nx/playwright/preset';
 export default defineConfig({
     ...nxE2EPreset(__filename, { testDir: './src' }),
     testMatch: '**/*.e2e.ts',
+    tsconfig: './tsconfig.spec.json',
     workers: 1,
     timeout: 45000,
     use: {
@@ -24,6 +25,7 @@ export default defineConfig({
                 PORT: String(tvPorts.library),
                 CLIENT_URL: `${tvOrigins.app},null`,
                 IPTVNATOR_STORAGE: 'server',
+                IPTVNATOR_PROXY_ALLOW_PRIVATE_NETWORKS: '1',
                 IPTVNATOR_ACCESS_TOKEN: 'tv-library-test',
                 IPTVNATOR_DATA_DIR: `${workspaceRoot}/tmp/tv-library-e2e-${process.pid}`,
                 TSX_TSCONFIG_PATH: 'tsconfig.base.json',

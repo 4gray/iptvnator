@@ -3,6 +3,8 @@ import { handleIssue1844 } from '../handlers/issue1844.fixture.js';
 import { handleIssue1844Pagination } from '../handlers/issue1844-pagination.fixture.js';
 import { handleFlatSeriesRange } from '../handlers/flat-series-range.fixture.js';
 import { checkRequestAuthorization } from '../auth-store.js';
+import { extractMac } from '../request-mac.js';
+import { getScenario } from '../scenarios.js';
 import { handleHandshake } from '../handlers/handshake.handler.js';
 import { handleDoAuth } from '../handlers/do-auth.handler.js';
 import { handleGetEvents } from '../handlers/get-events.handler.js';
@@ -29,6 +31,29 @@ export interface DispatchOptions {
 }
 
 /**
+ * Answers a request that lacks a valid token, as the real middleware does:
+ * HTTP 200 with a plain-text body (never 401/403), because it exits before the
+ * JSON envelope is built. `emptyAuthFailure` scenarios always enforce the
+ * token and send an empty body, like some reseller panels.
+ */
+function sentAuthFailure(
+    req: Request,
+    res: Response,
+    enforceAuth: boolean
+): boolean {
+    const { emptyAuthFailure } = getScenario(extractMac(req));
+    const authFailure = checkRequestAuthorization(
+        req,
+        enforceAuth || Boolean(emptyAuthFailure)
+    );
+    if (!authFailure) return false;
+    res.status(200)
+        .type('html')
+        .send(emptyAuthFailure ? '' : authFailure);
+    return true;
+}
+
+/**
  * Shared Stalker action dispatcher.
  * Used by the direct portal routes and the /stalker CORS proxy route.
  */
@@ -39,16 +64,7 @@ export default function dispatchPortalAction(
 ): void {
     const action = req.query['action'] as string;
 
-    const authFailure = checkRequestAuthorization(
-        req,
-        options.enforceAuth ?? false
-    );
-    if (authFailure) {
-        // The real middleware echoes this as a plain-text body with HTTP 200 —
-        // never a 401/403 — because it exits before the JSON envelope is built.
-        res.status(200).type('html').send(authFailure);
-        return;
-    }
+    if (sentAuthFailure(req, res, options.enforceAuth ?? false)) return;
 
     if (handleIssue1844(req, res)) return;
     if (handleIssue1844Pagination(req, res)) return;

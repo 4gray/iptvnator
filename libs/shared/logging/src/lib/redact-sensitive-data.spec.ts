@@ -305,6 +305,28 @@ describe('redactSensitiveData', () => {
         expect(output).not.toContain(password);
     });
 
+    it('redacts credentials in a markerless Xtream stream URL', () => {
+        const username = 'markerless-user-secret';
+        const password = 'markerless-pass-secret';
+        const urls = [
+            `http://example.com/${username}/${password}/12345.ts`,
+            `http://example.com/${username}/${password}/67890`,
+        ];
+        const ordinaryPage = 'https://example.com/path/to/page.html';
+        const twoSegmentPath = 'https://example.com/help/contact';
+
+        const output = serialized(
+            redactSensitiveData({ urls, ordinaryPage, twoSegmentPath })
+        );
+
+        expect(output).not.toContain(username);
+        expect(output).not.toContain(password);
+        expect(output).toContain('12345.ts');
+        expect(output).toContain('67890');
+        expect(output).toContain(ordinaryPage);
+        expect(output).toContain(twoSegmentPath);
+    });
+
     it('redacts Xtream path credentials whatever the marker case', () => {
         const output = serialized(
             redactSensitiveData(

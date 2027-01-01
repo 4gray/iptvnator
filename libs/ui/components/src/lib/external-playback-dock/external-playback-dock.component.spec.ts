@@ -90,7 +90,7 @@ describe('ExternalPlaybackDockComponent', () => {
     });
 
     it('emits a single close action when the close button is clicked', () => {
-        const closeSpy = jest.fn();
+        const closeSpy = vi.fn();
         component.closeClicked.subscribe(closeSpy);
 
         const closeButton = fixture.debugElement.query(
@@ -132,7 +132,7 @@ describe('ExternalPlaybackDockComponent', () => {
     });
 
     it('keeps a failed session visible with a safe dismiss action and no retry', () => {
-        const dismissSpy = jest.fn();
+        const dismissSpy = vi.fn();
         component.dismissClicked.subscribe(dismissSpy);
         fixture.componentRef.setInput('session', {
             ...session,
@@ -195,8 +195,8 @@ describe('ExternalPlaybackDockComponent', () => {
     });
 
     it('preserves the only stop affordance when an errored process may still be alive', () => {
-        const closeSpy = jest.fn();
-        const dismissSpy = jest.fn();
+        const closeSpy = vi.fn();
+        const dismissSpy = vi.fn();
         component.closeClicked.subscribe(closeSpy);
         component.dismissClicked.subscribe(dismissSpy);
         fixture.componentRef.setInput('session', {
@@ -240,7 +240,7 @@ describe('ExternalPlaybackDockComponent', () => {
         });
         fixture.detectChanges();
 
-        const artworkSpy = jest.fn();
+        const artworkSpy = vi.fn();
         component.artworkClicked.subscribe(artworkSpy);
 
         const artwork = fixture.debugElement.query(

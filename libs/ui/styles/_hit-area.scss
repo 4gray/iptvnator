@@ -1,0 +1,14 @@
+// Grows a small control's pointer target to at least `$size` in both axes
+// (WCAG 2.5.8) without changing how it looks: a transparent, centred
+// `::after` that belongs to the control. An axis that is already large
+// enough is left alone. The control must not clip its overflow and must not
+// use `::after` itself; an ancestor that clips cuts the target too.
+@mixin min-target($size: 24px) {
+    position: relative;
+
+    &::after {
+        content: '';
+        position: absolute;
+        inset: min(0px, calc(50% - #{$size} / 2));
+    }
+}

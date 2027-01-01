@@ -78,13 +78,10 @@ describe('CrossPortalSimilarService', () => {
 
         expect(items).toHaveLength(1);
         expect(items[0].match.playlistName).toBe('Portal One');
-        expect(service.buildLink(items[0])).toEqual([
-            '/workspace/xtreams',
-            'pl-1',
-            'vod',
-            '7',
-            '42',
-        ]);
+        expect(matchTitles).toHaveBeenCalledWith(
+            ['The Matrix', 'Unmatched Title'],
+            { includeStalker: true }
+        );
     });
 
     it('excludes the current playlist but keeps other playlists', async () => {
@@ -142,16 +139,20 @@ describe('CrossPortalSimilarService', () => {
             posterUrl: null,
             year: null,
             match: match(),
+            candidates: [match({ queryTitle: 'A' })],
         };
         const locked = {
             title: 'B',
             posterUrl: null,
             year: null,
             match: match({ xtreamId: 99 }),
+            candidates: [match({ queryTitle: 'B', xtreamId: 99 })],
         };
         withheld.add(99);
 
-        expect(service.visible([kept, locked])).toEqual([kept]);
+        expect(
+            service.visible([kept, locked]).map(({ title }) => title)
+        ).toEqual(['A']);
     });
 
     it('falls back to an unlocked candidate when the chosen match is withheld', async () => {
@@ -176,5 +177,51 @@ describe('CrossPortalSimilarService', () => {
 
         withheld.add(43);
         expect(service.visible([item])).toEqual([]);
+    });
+
+    it('moves an item to the copy whose source ranks better, and drops it without one', async () => {
+        matchTitles.mockResolvedValue([
+            match({ playlistId: 'silent', trailingYear: 1999 }),
+            match({ playlistId: 'answers', xtreamId: 43 }),
+        ]);
+        const service = createService();
+        const [item] = await service.matchRecommendations(
+            [rec('The Matrix')],
+            'movie'
+        );
+        // The year decides while nothing is known about the sources.
+        expect(service.visible([item])[0].match.playlistId).toBe('silent');
+
+        const rankOf = ({ playlistId }: CatalogTitleMatch) =>
+            playlistId === 'silent' ? null : { group: 1, order: 0 };
+        expect(service.visible([item], rankOf)[0].match.playlistId).toBe(
+            'answers'
+        );
+        expect(service.visible([item], () => null)).toEqual([]);
+    });
+
+    it('fills the rail from titles past the ones left out', async () => {
+        const titles = Array.from({ length: 14 }, (_, index) => `T${index}`);
+        matchTitles.mockResolvedValue(
+            titles.map((queryTitle, xtreamId) =>
+                match({
+                    queryTitle,
+                    xtreamId,
+                    playlistId: xtreamId < 3 ? 'silent' : 'answers',
+                })
+            )
+        );
+        const service = createService();
+        const items = await service.matchRecommendations(
+            titles.map((title) => rec(title)),
+            'movie'
+        );
+
+        expect(service.visible(items)).toHaveLength(12);
+        const rankOf = ({ playlistId }: CatalogTitleMatch) =>
+            playlistId === 'silent' ? null : { group: 1, order: 0 };
+        expect(
+            service.visible(items, rankOf).map(({ title }) => title)
+        ).toEqual(titles.slice(3));
     });
 });

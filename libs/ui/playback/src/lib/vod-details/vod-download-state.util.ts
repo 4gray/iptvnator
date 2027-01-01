@@ -1,5 +1,5 @@
 import { computed, Signal } from '@angular/core';
-import { DownloadsService } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import { getVodNumericId, VodDetailsItem } from '@iptvnator/shared/interfaces';
 
 /**
@@ -7,7 +7,7 @@ import { getVodNumericId, VodDetailsItem } from '@iptvnator/shared/interfaces';
  * `downloadsService.downloads()` inside each computed creates the reactive
  * dependency on the download list.
  */
-export function createVodDownloadState(
+function createVodDownloadState(
     downloadsService: DownloadsService,
     item: Signal<VodDetailsItem>
 ) {

@@ -7,12 +7,33 @@ import {
     ensurePlaylistsPayloadLast,
     playlistsTableSql,
 } from './playlists-table';
+import { PLAYLIST_PAYLOADS_TABLE_SQL } from './playlist-payloads-table';
+import {
+    M3U_SEARCH_FTS_TABLE_SQL,
+    M3U_SEARCH_INDEX_TABLE_SQL,
+    M3U_SEARCH_INDEX_TRIGGERS_SQL,
+} from './m3u-search-index-table';
+import {
+    STALKER_CATALOG_FIRST_SEEN_COLUMN_SQL,
+    STALKER_CATALOG_FIRST_SEEN_INDEX_SQL,
+    STALKER_CATALOG_ITEMS_TABLE_SQL,
+    STALKER_CATALOG_STATE_TABLE_SQL,
+} from './stalker-catalog-table';
+import {
+    PLAYLIST_DOCUMENT_META_TABLE_SQL,
+    PLAYLIST_DOCUMENT_META_TRIGGERS_SQL,
+} from './playlist-document-meta-table';
 import {
     ensureDurableFavorites,
     favoritesTableSql,
     FAVORITES_RECEIPT_CLEANUP_TRIGGER,
 } from './favorites-table';
 import { xtreamCacheUniqueIndexesExist } from './xtream-cache-unique-indexes';
+import {
+    CONTENT_TITLE_FTS_TRIGGER_STATEMENTS,
+    isContentTitleFtsBuildPending,
+    prepareContentTitleFts,
+} from './content-title-fts';
 /**
  * Database connection and initialization for IPTVnator
  * Uses Drizzle ORM with better-sqlite3
@@ -21,21 +42,38 @@ import { xtreamCacheUniqueIndexesExist } from './xtream-cache-unique-indexes';
  *
  * Provides two connection modes:
  * - Full access (for electron-backend): creates tables, read-write
- * - Read-only access (for agent-backend): no table creation, read-only queries
+ * - Read-only access skips table creation and migrations.
  */
 
 import Database from 'better-sqlite3';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import {
+    createLogger,
     redactSensitiveData,
     summarizeSqlStatementForTrace,
 } from '@iptvnator/shared/logging';
 import * as schema from './schema';
+import {
+    EPG_CACHE_SCHEMA,
+    EPG_CACHE_SOURCE_INDEXES,
+    EPG_PROGRAM_SOURCE_URL_BACKFILL_MIGRATION_KEY,
+    closeEpgReader,
+    prepareGuideSearchIndex,
+} from './epg-cache';
+import { RECENTLY_VIEWED_CHRONOLOGY } from './recent-history-order';
 import { getIptvnatorDatabasePath } from './path-utils';
 import { notifyDatabaseConnectionOpened } from './connection-observer';
+import {
+    registerEpgChannelKeyFoldFunction,
+    registerEpgTimestampFunction,
+} from './epg-time';
 
-export type DatabaseInstance = BetterSQLite3Database<typeof schema>;
+const logger = createLogger('DB');
+
+export type DatabaseInstance = BetterSQLite3Database<typeof schema> & {
+    $client: Database.Database;
+};
 
 const TRACE_ENV_TRUE_VALUES = new Set(['1', 'true', 'yes', 'on']);
 
@@ -46,12 +84,6 @@ let initPromise: Promise<DatabaseInstance> | null = null;
 const XTREAM_ADDED_EPOCH_MILLISECONDS_THRESHOLD = 10_000_000_000;
 const XTREAM_ADDED_EPOCH_SECONDS_MIGRATION_KEY =
     'migration:xtream-content-added-epoch-seconds:v1';
-const CONTENT_TITLE_FTS_MIGRATION_KEY =
-    'migration:content-title-fts-trigram:v1';
-const CONTENT_TITLE_FTS_DIACRITICS_MIGRATION_KEY =
-    'migration:content-title-fts-remove-diacritics:v1';
-const EPG_PROGRAM_SOURCE_URL_BACKFILL_MIGRATION_KEY =
-    'migration:epg-program-source-url-backfill:v1';
 const TMDB_SEARCH_LOOKUP_V2_CACHE_CLEANUP_MIGRATION_KEY =
     'migration:tmdb-search-lookup-v2-cache-cleanup:v1';
 const TMDB_SEARCH_LOOKUP_V3_CACHE_CLEANUP_MIGRATION_KEY =
@@ -75,10 +107,12 @@ function isSqlTraceEnabled(): boolean {
 
 function traceSql(scope: string, message: string, payload?: unknown): void {
     if (payload === undefined) {
+        // eslint-disable-next-line no-console -- opt-in trace sink: E2E and CDP tooling parse the bare `[IPTVnator Trace]` line; the payload is redacted below
         console.log(`[IPTVnator Trace][${scope}] ${message}`);
         return;
     }
 
+    // eslint-disable-next-line no-console -- opt-in trace sink, see above
     console.log(
         `[IPTVnator Trace][${scope}] ${message} ${JSON.stringify(
             redactSensitiveData(payload)
@@ -144,6 +178,14 @@ const RECORDINGS_INDEX_STATEMENTS = [
 
 const CREATE_TABLE_STATEMENTS = [
     playlistsTableSql('playlists'),
+    PLAYLIST_PAYLOADS_TABLE_SQL,
+    PLAYLIST_DOCUMENT_META_TABLE_SQL,
+    ...PLAYLIST_DOCUMENT_META_TRIGGERS_SQL,
+    M3U_SEARCH_INDEX_TABLE_SQL,
+    M3U_SEARCH_FTS_TABLE_SQL,
+    ...M3U_SEARCH_INDEX_TRIGGERS_SQL,
+    STALKER_CATALOG_ITEMS_TABLE_SQL,
+    STALKER_CATALOG_STATE_TABLE_SQL,
     `CREATE TABLE IF NOT EXISTS app_state (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL,
@@ -157,24 +199,30 @@ const CREATE_TABLE_STATEMENTS = [
       xtream_id INTEGER NOT NULL,
       hidden INTEGER DEFAULT 0,
       locked INTEGER DEFAULT 0,
+      provider_order INTEGER,
+      raw_category_id TEXT,
       UNIQUE(playlist_id, type, xtream_id),
       FOREIGN KEY (playlist_id) REFERENCES playlists (id) ON DELETE CASCADE
   )`,
     `CREATE TABLE IF NOT EXISTS content (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       category_id INTEGER NOT NULL,
+      raw_category_id TEXT,
       title TEXT NOT NULL,
       rating TEXT,
       added TEXT,
+      catalog_added INTEGER,
       poster_url TEXT,
       backdrop_url TEXT,
       tmdb_id INTEGER,
       release_year INTEGER,
       original_title TEXT,
+      genre TEXT,
       epg_channel_id TEXT,
       tv_archive INTEGER,
       tv_archive_duration INTEGER,
       direct_source TEXT,
+      provider_order INTEGER,
       xtream_id INTEGER NOT NULL,
       type TEXT NOT NULL CHECK (type IN ('live', 'movie', 'series')),
       UNIQUE(category_id, type, xtream_id),
@@ -197,13 +245,6 @@ const CREATE_TABLE_STATEMENTS = [
     `CREATE INDEX IF NOT EXISTS idx_content_xtream ON content(xtream_id)`,
     `CREATE INDEX IF NOT EXISTS idx_content_type_added ON content(type, added)`,
     `CREATE INDEX IF NOT EXISTS idx_categories_type ON categories(type)`,
-    // Partial covering index for visible categories — supports the dashboard's
-    // getGlobalRecentlyAdded plus searchContent/globalSearch when excludeHidden
-    // is set. SQLite can satisfy the join (category_id PK lookup) plus the
-    // hidden = 0 filter directly from this index without touching the
-    // categories row, and hidden categories are absent so they're skipped
-    // before any row lookup.
-    `CREATE INDEX IF NOT EXISTS idx_categories_visible ON categories(id, playlist_id, type) WHERE hidden = 0`,
     // Trigram FTS index for global Xtream title search. It supports fast
     // contains matches such as "max" -> "beIN MAX" and "Cinemax" without
     // scanning the full content table.
@@ -213,20 +254,7 @@ const CREATE_TABLE_STATEMENTS = [
       content_rowid='id',
       tokenize='trigram'
   )`,
-    `CREATE TRIGGER IF NOT EXISTS content_title_fts_ai AFTER INSERT ON content BEGIN
-      INSERT INTO content_title_fts(rowid, title)
-      VALUES (new.id, new.title);
-  END`,
-    `CREATE TRIGGER IF NOT EXISTS content_title_fts_ad AFTER DELETE ON content BEGIN
-      INSERT INTO content_title_fts(content_title_fts, rowid, title)
-      VALUES ('delete', old.id, old.title);
-  END`,
-    `CREATE TRIGGER IF NOT EXISTS content_title_fts_au AFTER UPDATE ON content BEGIN
-      INSERT INTO content_title_fts(content_title_fts, rowid, title)
-      VALUES ('delete', old.id, old.title);
-      INSERT INTO content_title_fts(rowid, title)
-      VALUES (new.id, new.title);
-  END`,
+    ...CONTENT_TITLE_FTS_TRIGGER_STATEMENTS,
     `CREATE UNIQUE INDEX IF NOT EXISTS favorites_content_playlist_unique ON favorites(content_id, playlist_id)`,
     `CREATE INDEX IF NOT EXISTS favorites_playlist_idx ON favorites(playlist_id)`,
     `CREATE INDEX IF NOT EXISTS favorites_content_idx ON favorites(content_id)`,
@@ -234,71 +262,9 @@ const CREATE_TABLE_STATEMENTS = [
     `CREATE INDEX IF NOT EXISTS recently_viewed_playlist_idx ON recently_viewed(playlist_id)`,
     `CREATE INDEX IF NOT EXISTS recently_viewed_viewed_at_idx ON recently_viewed(viewed_at)`,
     `CREATE INDEX IF NOT EXISTS recently_viewed_playlist_viewed_idx ON recently_viewed(playlist_id, viewed_at DESC)`,
-    // EPG tables
-    `CREATE TABLE IF NOT EXISTS epg_channels (
-      id TEXT PRIMARY KEY,
-      display_name TEXT NOT NULL,
-      icon_url TEXT,
-      url TEXT,
-      source_url TEXT NOT NULL,
-      updated_at TEXT DEFAULT (datetime('now'))
-  )`,
-    `CREATE TABLE IF NOT EXISTS epg_channel_sources (
-      channel_id TEXT NOT NULL,
-      source_url TEXT NOT NULL,
-      display_name TEXT NOT NULL,
-      icon_url TEXT,
-      url TEXT,
-      updated_at TEXT DEFAULT (datetime('now')),
-      write_order INTEGER NOT NULL DEFAULT 0,
-      PRIMARY KEY (channel_id, source_url),
-      FOREIGN KEY (channel_id) REFERENCES epg_channels(id) ON DELETE CASCADE
-  )`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_channel_sources_source ON epg_channel_sources(source_url)`,
-    `CREATE TABLE IF NOT EXISTS epg_programs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      channel_id TEXT NOT NULL,
-      start TEXT NOT NULL,
-      stop TEXT NOT NULL,
-      title TEXT NOT NULL,
-      description TEXT,
-      category TEXT,
-      icon_url TEXT,
-      rating TEXT,
-      episode_num TEXT,
-      source_url TEXT,
-      FOREIGN KEY (channel_id) REFERENCES epg_channels(id) ON DELETE CASCADE
-  )`,
-    // EPG indexes
-    `CREATE INDEX IF NOT EXISTS idx_epg_channels_source ON epg_channels(source_url)`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_channels_name ON epg_channels(display_name)`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_programs_channel ON epg_programs(channel_id)`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_programs_start ON epg_programs(start)`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_programs_stop ON epg_programs(stop)`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_programs_time_range ON epg_programs(channel_id, start, stop)`,
-    // FTS5 virtual table for full-text search on EPG programs
-    `CREATE VIRTUAL TABLE IF NOT EXISTS epg_programs_fts USING fts5(
-      title,
-      description,
-      category,
-      content='epg_programs',
-      content_rowid='id'
-  )`,
-    // Triggers to keep FTS index in sync with epg_programs table
-    `CREATE TRIGGER IF NOT EXISTS epg_programs_ai AFTER INSERT ON epg_programs BEGIN
-      INSERT INTO epg_programs_fts(rowid, title, description, category)
-      VALUES (new.id, new.title, new.description, new.category);
-  END`,
-    `CREATE TRIGGER IF NOT EXISTS epg_programs_ad AFTER DELETE ON epg_programs BEGIN
-      INSERT INTO epg_programs_fts(epg_programs_fts, rowid, title, description, category)
-      VALUES ('delete', old.id, old.title, old.description, old.category);
-  END`,
-    `CREATE TRIGGER IF NOT EXISTS epg_programs_au AFTER UPDATE ON epg_programs BEGIN
-      INSERT INTO epg_programs_fts(epg_programs_fts, rowid, title, description, category)
-      VALUES ('delete', old.id, old.title, old.description, old.category);
-      INSERT INTO epg_programs_fts(rowid, title, description, category)
-      VALUES (new.id, new.title, new.description, new.category);
-  END`,
+    `CREATE INDEX IF NOT EXISTS recently_viewed_chronology_idx ON recently_viewed(${RECENTLY_VIEWED_CHRONOLOGY})`,
+    `CREATE INDEX IF NOT EXISTS recently_viewed_playlist_chronology_idx ON recently_viewed(playlist_id, ${RECENTLY_VIEWED_CHRONOLOGY})`,
+    ...EPG_CACHE_SCHEMA,
     // EPG channel mappings (manual user overrides)
     `CREATE TABLE IF NOT EXISTS epg_channel_mappings (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -359,6 +325,9 @@ const COLUMN_MIGRATION_STATEMENTS = [
     `ALTER TABLE categories ADD COLUMN hidden INTEGER DEFAULT 0`,
     // Parental lock: per-category lock index (issue #285)
     `ALTER TABLE categories ADD COLUMN locked INTEGER DEFAULT 0`,
+    `ALTER TABLE categories ADD COLUMN provider_order INTEGER`,
+    `ALTER TABLE categories ADD COLUMN raw_category_id TEXT`,
+    `ALTER TABLE content ADD COLUMN raw_category_id TEXT`,
     // v1.1.0 -> v1.2.0: Add playlist metadata/payload columns for M3U + unified playlist persistence
     `ALTER TABLE playlists ADD COLUMN portal_url TEXT`,
     `ALTER TABLE playlists ADD COLUMN count INTEGER`,
@@ -390,6 +359,11 @@ const COLUMN_MIGRATION_STATEMENTS = [
     `ALTER TABLE content ADD COLUMN tmdb_id INTEGER`,
     `ALTER TABLE content ADD COLUMN release_year INTEGER`,
     `ALTER TABLE content ADD COLUMN original_title TEXT`,
+    `ALTER TABLE content ADD COLUMN catalog_added INTEGER`,
+    // Catalog genre bar (#2560): filled by the next catalog import
+    `ALTER TABLE content ADD COLUMN genre TEXT`,
+    // Position in the provider's list once a refresh merged into kept rows.
+    `ALTER TABLE content ADD COLUMN provider_order INTEGER`,
     // v1.7.1: Scope XMLTV programs to their source URL for playlist-local EPG lookup
     `ALTER TABLE epg_programs ADD COLUMN source_url TEXT`,
     // Preserve writer order independently of wall-clock precision or changes.
@@ -400,11 +374,21 @@ const COLUMN_MIGRATION_STATEMENTS = [
     `ALTER TABLE downloads ADD COLUMN metadata_snapshot TEXT`,
     // Series queue: scope coordinate compatibility across provider series modes
     `ALTER TABLE downloads ADD COLUMN episode_identity_scope TEXT`,
+    // Stalker local copy: when a refresh first met a title.
+    STALKER_CATALOG_FIRST_SEEN_COLUMN_SQL,
 ];
 
 const INDEX_MIGRATION_STATEMENTS = [
     // Existing v0.19 content tables gain this column above, after CREATE TABLE.
     `CREATE INDEX IF NOT EXISTS idx_content_epg_channel ON content(epg_channel_id)`,
+    // Partial covering index for visible categories — supports the dashboard's
+    // getGlobalRecentlyAdded plus searchContent/globalSearch when excludeHidden
+    // is set. SQLite can satisfy the join (category_id PK lookup) plus the
+    // hidden = 0 filter directly from this index without touching the
+    // categories row, and hidden categories are absent so they're skipped
+    // before any row lookup. v0.17 categories tables gain `hidden` above, so
+    // the index cannot be created with the tables.
+    `CREATE INDEX IF NOT EXISTS idx_categories_visible ON categories(id, playlist_id, type) WHERE hidden = 0`,
     // v1.3.0 -> v1.4.0: Prevent duplicate Xtream categories/content rows
     `CREATE UNIQUE INDEX IF NOT EXISTS categories_playlist_type_xtream_unique ON categories(playlist_id, type, xtream_id)`,
     `CREATE UNIQUE INDEX IF NOT EXISTS content_category_type_xtream_unique ON content(category_id, type, xtream_id)`,
@@ -412,8 +396,8 @@ const INDEX_MIGRATION_STATEMENTS = [
     // v1.6.0 -> v1.7.0: Query global favorites in stable display order
     `CREATE INDEX IF NOT EXISTS favorites_playlist_position_idx ON favorites(playlist_id, position, added_at DESC)`,
     // v1.7.1 -> v1.7.2: Query playlist-scoped EPG by source URL and channel/time
-    `CREATE INDEX IF NOT EXISTS idx_epg_programs_source ON epg_programs(source_url)`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_programs_source_time_range ON epg_programs(source_url, channel_id, start, stop)`,
+    ...EPG_CACHE_SOURCE_INDEXES,
+    STALKER_CATALOG_FIRST_SEEN_INDEX_SQL,
 ];
 
 export const __databaseConnectionTestHooks = {
@@ -424,12 +408,10 @@ export const __databaseConnectionTestHooks = {
     ensureDownloadsPauseResumeSchema,
     deduplicateXtreamCache,
     normalizeXtreamContentAddedEpochs,
-    ensureContentTitleFts,
-    upgradeContentTitleFtsTokenizer,
-    contentTitleFtsStatement,
     backfillEpgProgramSourceUrls,
     cleanupLegacyTmdbSearchCache,
     runMigrations,
+    dropEpgProgrammeFts,
     traceSqlStatement,
 } as const;
 
@@ -646,182 +628,8 @@ function normalizeXtreamContentAddedEpochs(sqliteDb: Database.Database): void {
                 ? String((error as { message?: unknown }).message ?? error)
                 : String(error);
 
-        console.warn(
+        logger.warn(
             `Xtream added timestamp normalization failed (continuing): ${message}`
-        );
-    }
-}
-
-/**
- * The title index, folding diacritics when the runtime can.
- *
- * Cross-playlist matching compares NORMALIZED titles ("Amélie" -> "amelie"),
- * but the index holds the raw title, and the trigram tokenizer does not fold
- * diacritics by default. Every accented title was therefore invisible to it:
- * two identical `Amélie` entries produced no candidates at all.
- *
- * `remove_diacritics` needs SQLite 3.45+, so an older runtime keeps the plain
- * tokenizer rather than losing the index — accented titles stay unmatched
- * there, which is exactly the behaviour it had before.
- */
-function contentTitleFtsStatement(removeDiacritics: boolean): string {
-    const tokenize = removeDiacritics
-        ? `'trigram remove_diacritics 1'`
-        : `'trigram'`;
-    return `CREATE VIRTUAL TABLE IF NOT EXISTS content_title_fts USING fts5(
-      title,
-      content='content',
-      content_rowid='id',
-      tokenize=${tokenize}
-  )`;
-}
-
-/** Whether this SQLite accepts the folding tokenizer, asked without risk. */
-/**
- * Whether the title index that actually exists folds diacritics, read from its
- * own stored DDL rather than from the migration record.
- *
- * A missing table answers `false`, which is the useful answer: there is nothing
- * folded to keep, so the caller rebuilds.
- */
-function contentTitleFtsFoldsDiacritics(sqliteDb: Database.Database): boolean {
-    const row = sqliteDb
-        .prepare(
-            `SELECT sql FROM sqlite_master
-             WHERE type = 'table' AND name = 'content_title_fts'`
-        )
-        .get() as { sql?: unknown } | undefined;
-
-    return (
-        typeof row?.sql === 'string' && row.sql.includes('remove_diacritics')
-    );
-}
-
-function supportsTrigramDiacriticFolding(sqliteDb: Database.Database): boolean {
-    try {
-        sqliteDb.exec(
-            `CREATE VIRTUAL TABLE temp.content_title_fts_probe USING fts5(
-                title, tokenize='trigram remove_diacritics 1'
-            )`
-        );
-        sqliteDb.exec(`DROP TABLE temp.content_title_fts_probe`);
-        return true;
-    } catch {
-        return false;
-    }
-}
-
-/**
- * Rebuild the title index with diacritic folding.
- *
- * The tokenizer is fixed at CREATE time, so an existing database keeps the
- * old one until the table is recreated. Wrapped in a transaction: if the
- * CREATE is rejected the drop rolls back and the working index survives.
- */
-function upgradeContentTitleFtsTokenizer(sqliteDb: Database.Database): boolean {
-    try {
-        const migrationState = sqliteDb
-            .prepare(`SELECT value FROM app_state WHERE key = ?`)
-            .get(CONTENT_TITLE_FTS_DIACRITICS_MIGRATION_KEY) as
-            { value?: unknown } | undefined;
-
-        // The marker alone is not evidence. `createTables` declares this table
-        // too, with the plain tokenizer, so a table recreated by that path
-        // after the marker was written would be silently unfolded — and a
-        // degraded index is invisible: discovery just stops finding "Pokémon"
-        // for "pokemon". Ask the live table instead of trusting the record.
-        if (
-            migrationState?.value === 'done' &&
-            contentTitleFtsFoldsDiacritics(sqliteDb)
-        ) {
-            return false;
-        }
-
-        if (!supportsTrigramDiacriticFolding(sqliteDb)) {
-            // Not marked done: a later app version ships a newer SQLite, and
-            // this should upgrade itself then rather than stay degraded.
-            return false;
-        }
-
-        const executeMigration = sqliteDb.transaction(() => {
-            sqliteDb.exec(`DROP TABLE IF EXISTS content_title_fts`);
-            sqliteDb.exec(contentTitleFtsStatement(true));
-            sqliteDb
-                .prepare(
-                    `INSERT INTO content_title_fts(content_title_fts)
-                     VALUES ('rebuild')`
-                )
-                .run();
-
-            // The rebuild is also all that `ensureContentTitleFts` does, so
-            // its record is written too. Without it the next launch rebuilds
-            // the whole index again, on the main thread, on the first launch
-            // after a fresh install has imported its catalog.
-            const markDone = sqliteDb.prepare(
-                `INSERT INTO app_state (key, value, updated_at)
-                 VALUES (?, 'done', datetime('now'))
-                 ON CONFLICT(key) DO UPDATE SET
-                    value = excluded.value,
-                    updated_at = excluded.updated_at`
-            );
-            markDone.run(CONTENT_TITLE_FTS_DIACRITICS_MIGRATION_KEY);
-            markDone.run(CONTENT_TITLE_FTS_MIGRATION_KEY);
-        });
-
-        executeMigration();
-        return true;
-    } catch (error) {
-        const message =
-            typeof error === 'object' && error !== null && 'message' in error
-                ? String((error as { message?: unknown }).message ?? error)
-                : String(error);
-
-        console.warn(
-            `Content title FTS tokenizer upgrade failed (continuing): ${message}`
-        );
-        return false;
-    }
-}
-
-function ensureContentTitleFts(sqliteDb: Database.Database): void {
-    try {
-        const migrationState = sqliteDb
-            .prepare(`SELECT value FROM app_state WHERE key = ?`)
-            .get(CONTENT_TITLE_FTS_MIGRATION_KEY) as
-            { value?: unknown } | undefined;
-
-        if (migrationState?.value === 'done') {
-            return;
-        }
-
-        const executeMigration = sqliteDb.transaction(() => {
-            sqliteDb
-                .prepare(
-                    `INSERT INTO content_title_fts(content_title_fts)
-                     VALUES ('rebuild')`
-                )
-                .run();
-
-            sqliteDb
-                .prepare(
-                    `INSERT INTO app_state (key, value, updated_at)
-                     VALUES (?, 'done', datetime('now'))
-                     ON CONFLICT(key) DO UPDATE SET
-                        value = excluded.value,
-                        updated_at = excluded.updated_at`
-                )
-                .run(CONTENT_TITLE_FTS_MIGRATION_KEY);
-        });
-
-        executeMigration();
-    } catch (error) {
-        const message =
-            typeof error === 'object' && error !== null && 'message' in error
-                ? String((error as { message?: unknown }).message ?? error)
-                : String(error);
-
-        console.warn(
-            `Content title FTS rebuild failed (continuing): ${message}`
         );
     }
 }
@@ -891,7 +699,7 @@ function backfillEpgProgramSourceUrls(sqliteDb: Database.Database): void {
                 ? String((error as { message?: unknown }).message ?? error)
                 : String(error);
 
-        console.warn(
+        logger.warn(
             `EPG program source URL backfill failed (continuing): ${message}`
         );
     }
@@ -918,7 +726,7 @@ function runMigrationStatements(
                     ? String((error as { message?: unknown }).message ?? error)
                     : String(error);
 
-            console.warn(
+            logger.warn(
                 `Migration failed (continuing): ${compactStmt} :: ${message}`
             );
         }
@@ -947,11 +755,11 @@ function widenTmdbMetadataMediaTypeCheck(sqliteDb: Database.Database): void {
             sqliteDb.prepare(TMDB_METADATA_INDEX_SQL).run();
         });
         rebuild();
-        console.log(
-            '[DB] Rebuilt tmdb_metadata cache with widened media_type CHECK'
+        logger.info(
+            'Rebuilt tmdb_metadata cache with widened media_type CHECK'
         );
     } catch (error) {
-        console.warn('[DB] tmdb_metadata CHECK widening failed:', error);
+        logger.warn('tmdb_metadata CHECK widening failed:', error);
     }
 }
 
@@ -1036,7 +844,7 @@ function cleanupLegacyTmdbSearchCache(sqliteDb: Database.Database): void {
                     ? String((error as { message?: unknown }).message ?? error)
                     : String(error);
 
-            console.warn(
+            logger.warn(
                 `Legacy TMDB search cache cleanup failed (continuing): ${message}`
             );
         }
@@ -1160,9 +968,64 @@ function ensureDownloadsPauseResumeSchema(sqliteDb: Database.Database): void {
         });
 
         rebuild();
-        console.log('[DB] Rebuilt downloads table with local ownership schema');
+        logger.info('Rebuilt downloads table with local ownership schema');
     } catch (error) {
-        console.warn('[DB] downloads ownership migration failed:', error);
+        logger.warn('downloads ownership migration failed:', error);
+    }
+}
+
+/**
+ * Kill switch for the deferred title index rebuild: `1` rebuilds a catalog
+ * of any size inside `initDatabase()`, on the calling thread, as 0.23-0.26
+ * did. Remove after 0.28.
+ */
+const CONTENT_TITLE_FTS_STARTUP_REBUILD_ENV =
+    'IPTVNATOR_TITLE_INDEX_REBUILD_AT_STARTUP';
+
+function prepareContentTitleFtsAtStartup(sqliteDb: Database.Database): void {
+    const always =
+        process.env[CONTENT_TITLE_FTS_STARTUP_REBUILD_ENV]?.trim() === '1';
+    prepareContentTitleFts(
+        sqliteDb,
+        always ? { startupRebuildLimit: Infinity } : {}
+    );
+}
+
+/**
+ * Earlier releases kept `epg_programs_fts` current through three triggers, but no
+ * query ever read it: programme search matches substrings with LIKE. The
+ * triggers were more than half of every EPG publication's write-lock time.
+ * One transaction, so a database never keeps a trigger without its table; a
+ * failure (another writer holding the lock) leaves both for the next start.
+ * Dropping 1.5 million indexed programmes took 30 ms: the pages go to the
+ * freelist and the next import reuses them.
+ */
+function dropEpgProgrammeFts(sqliteDb: Database.Database): void {
+    try {
+        const leftovers = sqliteDb
+            .prepare(
+                `SELECT type, name FROM sqlite_master
+                 WHERE (type = 'table' AND name = 'epg_programs_fts')
+                    OR (type = 'trigger' AND name IN
+                        ('epg_programs_ai', 'epg_programs_ad', 'epg_programs_au'))`
+            )
+            .all() as { type: string; name: string }[];
+        if (leftovers.length === 0) return;
+        sqliteDb
+            .transaction(() => {
+                // Triggers first: one left without its table fails every
+                // programme write.
+                for (const { type, name } of leftovers) {
+                    if (type === 'trigger')
+                        sqliteDb
+                            .prepare(`DROP TRIGGER IF EXISTS ${name}`)
+                            .run();
+                }
+                sqliteDb.prepare('DROP TABLE IF EXISTS epg_programs_fts').run();
+            })
+            .immediate();
+    } catch (error) {
+        logger.warn('Dropping the unused EPG programme index failed:', error);
     }
 }
 
@@ -1170,17 +1033,16 @@ function ensureDownloadsPauseResumeSchema(sqliteDb: Database.Database): void {
  * Run migrations that may fail if already applied
  */
 function runMigrations(sqliteDb: Database.Database): void {
+    dropEpgProgrammeFts(sqliteDb);
     widenTmdbMetadataMediaTypeCheck(sqliteDb);
     cleanupLegacyTmdbSearchCache(sqliteDb);
     ensureDownloadsPauseResumeSchema(sqliteDb);
     runMigrationStatements(sqliteDb, COLUMN_MIGRATION_STATEMENTS);
     ensurePlaylistsPayloadLast(sqliteDb);
     ensureDownloadsCatchupSchema(sqliteDb);
-    // The tokenizer upgrade recreates and rebuilds the index itself, so the
-    // plain rebuild below would only repeat work it just did.
-    if (!upgradeContentTitleFtsTokenizer(sqliteDb)) {
-        ensureContentTitleFts(sqliteDb);
-    }
+    // Before the content-mutating migrations below: their trigger writes
+    // must meet a built index or none (see content-title-fts.ts).
+    prepareContentTitleFtsAtStartup(sqliteDb);
     // Capture the favorited row's metadata before duplicate cache rows disappear.
     ensureDurableFavorites(sqliteDb);
     deduplicateXtreamCache(sqliteDb);
@@ -1190,7 +1052,7 @@ function runMigrations(sqliteDb: Database.Database): void {
 }
 
 export interface DatabaseOptions {
-    /** Open database in read-only mode (for agent-backend) */
+    /** Open database in read-only mode */
     readonly?: boolean;
     /** Skip table creation (useful for read-only connections) */
     skipTableCreation?: boolean;
@@ -1209,7 +1071,7 @@ export async function initDatabase(
     if (db) return db;
     if (initPromise) return initPromise;
 
-    initPromise = (async () => {
+    const attempt = (async () => {
         const filePath = getDatabasePath();
         sqlite = new Database(filePath, {
             readonly,
@@ -1218,6 +1080,8 @@ export async function initDatabase(
                 : undefined,
         });
         notifyDatabaseConnectionOpened(sqlite);
+        registerEpgTimestampFunction(sqlite);
+        registerEpgChannelKeyFoldFunction(sqlite);
 
         if (isSqlTraceEnabled()) {
             traceSql('sql-main', 'open', {
@@ -1243,14 +1107,41 @@ export async function initDatabase(
         if (!readonly && !skipTableCreation) {
             createTables(sqlite);
             runMigrations(sqlite);
+            try {
+                prepareGuideSearchIndex(sqlite);
+            } catch {
+                logger.warn(
+                    'Optional EPG indexing failed. Will retry at next startup.'
+                );
+            }
         }
 
         const database = drizzle(sqlite, { schema });
         db = database;
         return database;
-    })();
+    })().catch((error: unknown) => {
+        // Every caller of this attempt sees its rejection; the next call
+        // starts a fresh attempt instead of replaying it (see README).
+        discardFailedConnection(attempt);
+        throw error;
+    });
+    initPromise = attempt;
 
     return initPromise;
+}
+
+/** Closes a half-open handle the failed attempt left and forgets it. */
+function discardFailedConnection(attempt: Promise<DatabaseInstance>): void {
+    // closeDatabase() during the attempt may already have moved on.
+    if (initPromise !== attempt) return;
+    try {
+        if (sqlite?.open) sqlite.close();
+    } catch {
+        // The handle is unusable either way; the original error matters.
+    }
+    sqlite = null;
+    db = null;
+    initPromise = null;
 }
 
 /**
@@ -1266,11 +1157,17 @@ export async function getDatabase(
 }
 
 /**
- * Get a read-only database connection
- * Used by agent-backend for safe read-only queries
+ * Whether initialization left the title index build to the database worker
+ * (`buildContentTitleFtsBatch`). The main process then asks the worker to
+ * run it.
  */
-export async function getReadOnlyDatabase(): Promise<DatabaseInstance> {
-    return getDatabase({ readonly: true, skipTableCreation: true });
+export function hasPendingContentTitleFtsBuild(): boolean {
+    if (!sqlite?.open || sqlite.readonly) return false;
+    try {
+        return isContentTitleFtsBuildPending(sqlite);
+    } catch {
+        return false;
+    }
 }
 
 /**
@@ -1284,6 +1181,7 @@ export function closeDatabase(): void {
             // Optimize is advisory; never block close on it.
         }
 
+        closeEpgReader(sqlite);
         sqlite.close();
 
         if (isSqlTraceEnabled()) {

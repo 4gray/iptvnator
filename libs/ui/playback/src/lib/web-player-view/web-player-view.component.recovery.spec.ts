@@ -1,10 +1,11 @@
+import { STREAM_HEAD_READER } from './stream-head-reader';
 import { ClipboardModule } from '@angular/cdk/clipboard';
 import {
     ComponentFixture,
     DeferBlockBehavior,
     TestBed,
 } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -31,7 +32,9 @@ import { of } from 'rxjs';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
 import {
     StubArtPlayerComponent,
+    StubChannelFramePosterComponent,
     StubEmbeddedMpvPlayerComponent,
+    StubSecondStreamComponent,
     StubFullscreenChannelPanelComponent,
     StubHtmlVideoPlayerComponent,
     StubVjsPlayerComponent,
@@ -39,10 +42,9 @@ import {
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
 
-jest.unstable_mockModule('video.js', () => ({ default: jest.fn() }));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('video.js', () => ({ default: vi.fn() }));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 describe('WebPlayerViewComponent recovery integration', () => {
     let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
@@ -50,20 +52,17 @@ describe('WebPlayerViewComponent recovery integration', () => {
     let component: WebPlayerViewComponentInstance;
     const storedSettings = { player: VideoPlayer.VideoJs };
     const storage = {
-        get: jest.fn((key: string) =>
+        get: vi.fn((key: string) =>
             of(key === STORE_KEY.Settings ? storedSettings : undefined)
         ),
     };
     let runtime: { supportsManagedExternalPlayers: boolean };
-    let activeExternalSession: ReturnType<
-        typeof signal<ExternalPlayerSession | null>
-    >;
-    let closeExternalSession: jest.Mock<Promise<void>, [ExternalPlayerSession]>;
+    let activeExternalSession: WritableSignal<ExternalPlayerSession | null>;
     let holdHeaderHandoff: boolean;
     let headerResolvers: Array<(stillCurrent: boolean) => void>;
     let headerRejectors: Array<(reason?: unknown) => void>;
     const streamHeaders = {
-        apply: jest.fn(
+        apply: vi.fn(
             () =>
                 (holdHeaderHandoff
                     ? new Promise<boolean>((resolve, reject) => {
@@ -72,7 +71,7 @@ describe('WebPlayerViewComponent recovery integration', () => {
                       })
                     : null) as Promise<boolean> | null
         ),
-        clear: jest.fn(),
+        clear: vi.fn(),
     };
 
     beforeAll(async () => {
@@ -83,14 +82,16 @@ describe('WebPlayerViewComponent recovery integration', () => {
     beforeEach(async () => {
         runtime = { supportsManagedExternalPlayers: true };
         activeExternalSession = signal<ExternalPlayerSession | null>(null);
-        closeExternalSession = jest.fn(async (session) => {
-            activeExternalSession.set({
-                ...session,
-                status: 'closed',
-                canClose: false,
-                updatedAt: '2026-08-08T10:00:02.000Z',
-            });
-        });
+        const closeExternalSession = vi.fn(
+            async (session: ExternalPlayerSession) => {
+                activeExternalSession.set({
+                    ...session,
+                    status: 'closed',
+                    canClose: false,
+                    updatedAt: '2026-08-08T10:00:02.000Z',
+                });
+            }
+        );
         holdHeaderHandoff = false;
         headerResolvers = [];
         headerRejectors = [];
@@ -100,6 +101,9 @@ describe('WebPlayerViewComponent recovery integration', () => {
             deferBlockBehavior: DeferBlockBehavior.Playthrough,
             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
             providers: [
+                // These specs pin the first failure's diagnostic; engine
+                // sniffing has its own spec.
+                { provide: STREAM_HEAD_READER, useValue: null },
                 { provide: StorageMap, useValue: storage },
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
                 {
@@ -118,7 +122,7 @@ describe('WebPlayerViewComponent recovery integration', () => {
                     useValue: {
                         activeSession: activeExternalSession,
                         visibleSession: activeExternalSession,
-                        dismissActiveSession: jest.fn(),
+                        dismissActiveSession: vi.fn(),
                         closeSession: closeExternalSession,
                     },
                 },
@@ -133,7 +137,9 @@ describe('WebPlayerViewComponent recovery integration', () => {
                         MatTooltipModule,
                         PlaybackDiagnosticPanelComponent,
                         StubArtPlayerComponent,
+                        StubChannelFramePosterComponent,
                         StubEmbeddedMpvPlayerComponent,
+                        StubSecondStreamComponent,
                         StubFullscreenChannelPanelComponent,
                         StubHtmlVideoPlayerComponent,
                         StubVjsPlayerComponent,
@@ -271,9 +277,6 @@ describe('WebPlayerViewComponent recovery integration', () => {
         fixture.detectChanges();
 
         const banner = query('playback-diagnostic-banner');
-        expect(banner?.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.NATIVE_FALLBACK_TITLE'
-        );
         expect(banner?.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.DESCRIPTION'
         );
@@ -533,7 +536,7 @@ describe('WebPlayerViewComponent recovery integration', () => {
         fixture.detectChanges();
         expect(query('playback-diagnostic-banner')).toBeNull();
 
-        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {
             // Expected when probing an output owned by a destroyed stub.
         });
         staleVjs.playbackIssue.emit(mediaIssue('videojs', 'stale.m3u8'));
@@ -573,7 +576,7 @@ describe('WebPlayerViewComponent recovery integration', () => {
         expect(currentVjs).not.toBe(staleVjs);
         expect(query('playback-diagnostic-banner')).toBeNull();
 
-        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {
             // Expected when probing an output owned by a destroyed stub.
         });
         staleVjs.playbackIssue.emit(mediaIssue('videojs', 'stale.m3u8'));
@@ -1107,7 +1110,8 @@ describe('WebPlayerViewComponent recovery integration', () => {
         fixture.detectChanges();
 
         expect(streamHeaders.clear).toHaveBeenCalledWith(
-            'https://example.com/source-a.m3u8'
+            'https://example.com/source-a.m3u8',
+            expect.any(Symbol)
         );
         expect(component.activeBinding()).toBeNull();
         expect(component.playbackDiagnostic()).toBeNull();
@@ -1121,7 +1125,8 @@ describe('WebPlayerViewComponent recovery integration', () => {
         expect(streamHeaders.apply).toHaveBeenLastCalledWith(
             expect.objectContaining({
                 streamUrl: 'https://example.com/source-b.m3u8',
-            })
+            }),
+            expect.any(Symbol)
         );
         expect(vjs().options()).toEqual(
             expect.objectContaining({

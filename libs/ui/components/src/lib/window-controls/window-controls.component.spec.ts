@@ -8,21 +8,21 @@ describe('WindowControlsComponent', () => {
     let stateChangeCallback:
         ((state: ElectronBridgeWindowState) => void) | undefined;
 
-    const unsubscribe = jest.fn();
+    const unsubscribe = vi.fn();
     const electronMock = {
-        showApplicationMenu: jest.fn(),
-        getWindowState: jest.fn(),
-        onWindowStateChange: jest.fn(),
-        minimizeWindow: jest.fn(),
-        toggleMaximizeWindow: jest.fn(),
-        closeWindow: jest.fn(),
+        showApplicationMenu: vi.fn(),
+        getWindowState: vi.fn(),
+        onWindowStateChange: vi.fn(),
+        minimizeWindow: vi.fn(),
+        toggleMaximizeWindow: vi.fn(),
+        closeWindow: vi.fn(),
     };
 
     const query = (testId: string): HTMLElement | null =>
         fixture.nativeElement.querySelector(`[data-test-id="${testId}"]`);
 
     beforeEach(async () => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         stateChangeCallback = undefined;
         electronMock.getWindowState.mockResolvedValue({
             isMaximized: false,

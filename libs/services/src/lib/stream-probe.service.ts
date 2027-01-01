@@ -3,7 +3,9 @@ import type {
     StreamProbeHeaders,
     VodSourceProbeResult,
 } from '@iptvnator/shared/interfaces';
-import { redactSensitiveData } from '@iptvnator/shared/logging';
+import { createLogger, redactSensitiveData } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Stream probe');
 
 /**
  * On-demand stream reachability checks via the Electron main process.
@@ -145,7 +147,7 @@ export class StreamProbeService {
         } catch (error) {
             // The probed URL is a stream URL, and Xtream builds those out
             // of the username and password — never log one raw.
-            console.warn('Stream probe failed:', redactSensitiveData(error));
+            logger.warn('Stream probe failed:', redactSensitiveData(error));
             result = { status: 'unknown' };
         }
 

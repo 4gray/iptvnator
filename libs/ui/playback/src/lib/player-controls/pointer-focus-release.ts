@@ -4,7 +4,7 @@
  * field must not end typing. Neither the shared controls bar nor the vendor
  * chrome holds one today.
  */
-export const POINTER_FOCUS_RELEASE_SELECTOR =
+const POINTER_FOCUS_RELEASE_SELECTOR =
     'button, input[type="range"], [role="slider"]';
 
 export interface BlurFocusedControlOptions {

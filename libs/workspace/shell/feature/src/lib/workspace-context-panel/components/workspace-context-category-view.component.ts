@@ -14,7 +14,8 @@ import {
 } from '@angular/core';
 import { MatListModule } from '@angular/material/list';
 import { TranslatePipe } from '@ngx-translate/core';
-import { WorkspaceContextErrorViewComponent } from './workspace-context-error-view.component';
+import { StateViewComponent } from '@iptvnator/ui/state';
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 
 export interface WorkspaceCategoryViewItem {
     readonly category_id?: string | number;
@@ -26,12 +27,21 @@ export interface WorkspaceCategoryViewItem {
      * genre); rendered through the pipe so a language switch re-labels it.
      */
     readonly labelKey?: string;
+    /**
+     * A row the app adds itself, not a provider category: it carries
+     * `category-all-row` instead of `category-item`.
+     */
+    readonly appRow?: boolean;
+    /** A count of the row itself, shown instead of `itemCounts`. */
+    readonly ownCount?: number;
+    /** `new`: the row of a source's new titles, marked apart from the rest. */
+    readonly accent?: 'new';
     readonly name?: string;
 }
 
 @Component({
     selector: 'app-workspace-context-category-view',
-    imports: [MatListModule, TranslatePipe, WorkspaceContextErrorViewComponent],
+    imports: [MatListModule, StateViewComponent, TranslatePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './workspace-context-category-view.component.html',
     styleUrl: './workspace-context-category-view.component.scss',
@@ -114,7 +124,7 @@ export class WorkspaceContextCategoryViewComponent {
             // ID, while data-category-id can contain a provider ID that
             // coincides with a different row's SQLite ID.
             const selected = container.querySelector<HTMLElement>(
-                '.category-item[aria-current="true"]'
+                '.category-item[aria-current="true"], .category-all-row[aria-current="true"]'
             );
             if (!selected) {
                 return;
@@ -146,7 +156,7 @@ export class WorkspaceContextCategoryViewComponent {
             );
 
             container.scrollTo({
-                behavior: 'smooth',
+                behavior: smoothScrollBehavior(),
                 top: Math.min(maxScrollTop, Math.max(0, targetTop)),
             });
         });

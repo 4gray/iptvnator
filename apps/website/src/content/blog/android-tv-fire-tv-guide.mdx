@@ -1,0 +1,163 @@
+---
+title: IPTVnator on Fire TV and Android TV - Install, Add a Source, Use the Remote
+description: Install the experimental IPTVnator APK on a Fire TV Stick, an Android TV or Google TV box, add your playlist with the remote, and know the remote keys, the built-in player and what to do when something goes wrong.
+pubDate: 2026-12-18
+author: 4gray
+heroImage: /iptvnator/blog/guides/screenshots/guide-android-home.webp
+tags:
+    - guide
+    - playback
+draft: false
+faq:
+    - q: Is IPTVnator in the Amazon Appstore or Google Play?
+      a: Not yet. The Android app is experimental and installed from the APK file attached to each GitHub release.
+    - q: Which devices work?
+      a: Fire TV sticks and boxes, Android TV and Google TV boxes, and Android phones and tablets. It was tested most on a Fire TV Stick Lite. The device needs an up-to-date Android System WebView (Amazon WebView on Fire TV).
+    - q: Do I need a computer or a server?
+      a: No. The app has its own small backend and keeps your sources on the device. A home server is optional, for sharing one library between devices.
+    - q: The update won't install ("App not installed"). Why?
+      a: The installed copy was signed with another key, for example a build from someone else. Uninstalling removes the sources stored on the device, and the Android app can import a backup but not export one. So note your source URLs and logins first (or keep a backup made in the desktop app), then uninstall the old copy, install the APK from the release and add your sources again.
+    - q: What doesn't the Android app do?
+      a: XMLTV guides from your own EPG files, downloads and Embedded MPV are desktop features. The programme guide that Xtream and Stalker providers send works.
+---
+
+import Alert from '../../components/blog/Alert.astro';
+import ContentDisclaimer from '../../components/blog/ContentDisclaimer.astro';
+import StepRail from '../../components/blog/StepRail.astro';
+import LinkCards from '../../components/blog/LinkCards.astro';
+
+IPTVnator runs on a **Fire TV Stick** and on **Android TV and Google TV** boxes. It is the same
+app you know from the browser, with a backend built into the APK and a layer that makes the
+remote work. You install it once from a link, add your source with the remote, and watch.
+
+<ContentDisclaimer />
+
+<Alert type="info" title="Experimental">
+The Android app is not in an app store yet. You install the APK from the
+[GitHub release](https://github.com/4gray/iptvnator/releases/latest). It is still an
+experimental build: some streams and devices behave differently from the desktop app.
+</Alert>
+
+## 1. Allow installing apps on the TV
+
+Fire TV and Android TV install apps from outside the store only if you allow it for one app,
+usually **Downloader**.
+
+<StepRail
+  title="Fire TV"
+  steps={[
+    'Install Downloader from the Amazon Appstore.',
+    'Open Settings → My Fire TV → Developer options.',
+    'Turn on Install unknown apps for Downloader (on older Fire OS: Apps from unknown sources).',
+  ]}
+/>
+
+No **Developer options** on your Fire TV? Open **Settings → My Fire TV → About** and press OK on
+the device name seven times.
+
+On **Android TV and Google TV** install Downloader from Google Play, then allow it under
+**Settings → Apps → Security & restrictions → Unknown sources** (the menu name differs a little
+between devices).
+
+## 2. Download and install the APK
+
+<StepRail
+  title="In Downloader"
+  steps={[
+    'Open Downloader and choose the address field.',
+    'Enter the link to the .apk file from the latest GitHub release.',
+    'Downloader fetches the file and asks to install it. Choose Install.',
+    'Choose Done, then delete the downloaded file when Downloader offers to.',
+  ]}
+/>
+
+For 0.26 the file is
+[iptvnator-tv-shell-0.1.0-869f294.apk](https://github.com/4gray/iptvnator/releases/download/v0.26.0/iptvnator-tv-shell-0.1.0-869f294.apk).
+Long addresses are tedious to type with a remote, so many people put the link behind a short
+URL first.
+
+Prefer a computer? Turn on **ADB debugging** in Developer options and install over the network:
+
+```sh
+adb connect 192.168.x.x
+adb install -r iptvnator-tv-shell-0.1.0-869f294.apk
+```
+
+The TV's address is under **Settings → My Fire TV → About → Network**. Accept the prompt on the
+TV the first time.
+
+New versions install over the old one in the same way, and your sources stay.
+
+## 3. Add your source
+
+Open **IPTVnator** from your apps. The first start shows **Welcome to IPTVnator**.
+
+<StepRail
+  title="Add a source"
+  steps={[
+    'Choose Add source.',
+    'Pick the tab for your source: M3U URL, Xtream credentials or Stalker portal.',
+    'Select a text field and press OK to open the keyboard.',
+    'Enter the playlist URL, or the server, user name and password, and choose Add source.',
+  ]}
+/>
+
+![Add source dialog on the TV with Xtream credentials](/iptvnator/blog/guides/screenshots/guide-android-sources.webp)
+
+Live TV, movies and series then appear as in the desktop app.
+
+![IPTVnator start page on Android TV](/iptvnator/blog/guides/screenshots/guide-android-home.webp)
+
+Typing a password with a remote is no fun. If you run an IPTVnator server at home, connect the
+app to it instead, and your sources are already there. See
+[Share your library from your computer](/iptvnator/blog/host-server-pairing-guide/).
+
+## 4. Use the remote
+
+| Key | What it does |
+| --- | --- |
+| D-pad | Move the focus. On the picture: ◀ ▶ seek, ▲ ▼ to the controls |
+| OK | Select. On the picture: fullscreen. On a text field: keyboard |
+| Back | Close a menu, leave fullscreen, go back. Twice on the start page: exit. **Hold**: IPTVnator settings |
+| Menu | Context menu of the focused item. On the picture: **Open in another player**. **Hold**: IPTVnator settings |
+| ▶⏸ ⏪ ⏩ | Play or pause, back 15 seconds, forward 30 seconds |
+
+Most Android TV remotes have no Menu key. Holding **Back** opens the same settings.
+
+## 5. If a stream won't play
+
+When a stream stays black or has no sound, press **Menu** on the picture (or use
+**Open in another player** at the top of the video) and try:
+
+- **Open in built-in player**. This is an experimental native player for HLS, TS and MKV that
+  handles more audio formats. Until you turn it on, the menu says
+  **Built-in player — enable in settings…** and takes you to the switch
+  **Enable built-in player (experimental)**.
+- **Another app…** to hand the stream to a player you installed, such as VLC.
+
+![Open in another player menu over the video](/iptvnator/blog/guides/screenshots/guide-android-other-player.webp)
+
+For Xtream sources you can also set the output format to `m3u8` in the source settings.
+
+## 6. Fix size and start-up problems
+
+- **The picture is cut off or too small.** Hold Back or Menu and change **Interface size**
+  (Large, Normal or Dense).
+
+![IPTVnator settings on Android TV with Interface size and the built-in player switch](/iptvnator/blog/guides/screenshots/guide-android-settings.webp)
+
+- **"The player could not be loaded".** Update **Amazon WebView** (Fire TV) or **Android System
+  WebView** (Android TV), then restart the app.
+- **Something else.** Hold Back or Menu and open the diagnostics. Attach them to a
+  [GitHub discussion](https://github.com/4gray/iptvnator/discussions), without stream URLs or
+  passwords.
+
+## Related
+
+<LinkCards
+  links={[
+    { label: 'Share your library from your computer', href: '/iptvnator/blog/host-server-pairing-guide/', hint: 'Pair the TV with a home server instead of typing sources.', icon: 'docs' },
+    { label: 'IPTVnator on LG and Samsung TVs', href: '/iptvnator/blog/tv-without-server-guide/', hint: 'The webOS and Tizen apps, without a home server.', icon: 'docs' },
+    { label: 'Add an Xtream Codes account', href: '/iptvnator/blog/xtream-codes-setup-guide/', hint: 'What the server URL, user name and password are.', icon: 'docs' },
+  ]}
+/>

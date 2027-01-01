@@ -80,11 +80,12 @@ describe('MPV launch queue', () => {
                     command: string[];
                 }
             ).command[0];
-        const answer = (socket: MpvSocketMock, id: number) =>
+        const answer = (socket: MpvSocketMock, id: number, data?: unknown) =>
             socket.emit(
                 'data',
                 Buffer.from(
-                    JSON.stringify({ request_id: id, error: 'success' }) + '\n'
+                    JSON.stringify({ request_id: id, error: 'success', data }) +
+                        '\n'
                 )
             );
 
@@ -105,13 +106,25 @@ describe('MPV launch queue', () => {
 
         answer(sockets[0], firstId);
         await expect(first).resolves.toMatchObject({ status: 'opened' });
-        answer(sockets[1], await writtenRequestId(sockets[1]));
-        while (sockets.length < 3) await nextTick();
-        answer(sockets[2], await writtenRequestId(sockets[2]));
+        const replies = [
+            undefined,
+            true,
+            'MPV test default',
+            undefined,
+            undefined,
+        ];
+        for (const [index, data] of replies.entries()) {
+            while (sockets.length <= index + 1) await nextTick();
+            const socket = sockets[index + 1];
+            answer(socket, await writtenRequestId(socket), data);
+        }
         await expect(second).resolves.toMatchObject({ status: 'opened' });
 
         expect(sockets.map(commandOf)).toEqual([
             'loadfile',
+            'stop',
+            'get_property',
+            'get_property',
             'set_property',
             'loadfile',
         ]);
@@ -157,6 +170,77 @@ describe('MPV launch queue', () => {
         expect(commandsOf(sockets)).toEqual(['loadfile', 'quit']);
         expect(spawnMock).toHaveBeenCalledTimes(1);
     });
+
+    it.each([false, true])(
+        'cancels only the exact relocked launch and preserves an eligible predecessor (%s)',
+        async (hasQueuedPredecessor) => {
+            const { proc } = await launchReusableSession();
+            const sockets = mockUnansweredSockets();
+            const first = openMpvPlayer({
+                title: 'Synthetic Allowed Channel',
+                url: 'https://example.test/allowed.m3u8',
+            });
+            const allowedId = externalPlayerSessions.getActiveSessionId();
+            const requestId = await writtenRequestId(sockets[0]);
+            const predecessor = hasQueuedPredecessor
+                ? openMpvPlayer({
+                      title: 'Synthetic Queued Channel',
+                      url: 'https://example.test/queued.m3u8',
+                  })
+                : undefined;
+            const survivingId = predecessor
+                ? externalPlayerSessions.getActiveSessionId()
+                : allowedId;
+            const second = openMpvPlayer({
+                title: 'Synthetic Restricted Channel',
+                url: 'https://example.test/restricted.m3u8',
+            });
+            const queuedId =
+                externalPlayerSessions.getActiveSessionId() as string;
+            await expect(
+                externalPlayerSessions.closeSession(queuedId, true)
+            ).resolves.toMatchObject({ id: queuedId, status: 'closed' });
+            expect(externalPlayerSessions.getActiveSessionId()).toBe(
+                survivingId
+            );
+            sockets[0].emit(
+                'data',
+                Buffer.from(
+                    JSON.stringify({
+                        request_id: requestId,
+                        error: 'success',
+                    }) + '\n'
+                )
+            );
+            await expect(first).resolves.toMatchObject({ status: 'opened' });
+            if (predecessor) {
+                await nextTick();
+                expect(sockets).toHaveLength(2);
+                const request = await writtenRequestId(sockets[1]);
+                sockets[1].emit(
+                    'data',
+                    Buffer.from(
+                        JSON.stringify({
+                            request_id: request,
+                            error: 'success',
+                        }) + '\n'
+                    )
+                );
+                await expect(predecessor).resolves.toMatchObject({
+                    id: survivingId,
+                    status: 'opened',
+                });
+            }
+            await expect(second).resolves.toMatchObject({
+                id: queuedId,
+                status: 'closed',
+            });
+            expect(commandsOf(sockets)).toEqual(
+                predecessor ? ['loadfile', 'loadfile'] : ['loadfile']
+            );
+            expect(proc.kill).not.toHaveBeenCalled();
+        }
+    );
 
     it('lets Stop on the newest queued launch cancel every launch queued before it', async () => {
         const { proc } = await launchReusableSession();
@@ -738,8 +822,8 @@ describe('MPV launch queue', () => {
         jest.useFakeTimers();
 
         try {
-            // The first launch still waits on its user-agent reply, so the
-            // child still belongs to the session before it.
+            // The first launch still waits for MPV to acknowledge Stop.
+            // Its write has transferred ownership to the attempted session.
             const first = openMpvPlayer({
                 title: 'Channel A',
                 url: 'https://example.com/a.m3u8',

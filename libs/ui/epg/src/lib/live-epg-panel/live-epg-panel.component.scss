@@ -1,0 +1,15 @@
+// Stands in for the view it wraps: the same box the timeline and list view
+// give their own host, so the hosts' layouts see no extra level.
+:host {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+app-epg-timeline,
+app-epg-list-view {
+    flex: 1;
+    min-height: 0;
+}

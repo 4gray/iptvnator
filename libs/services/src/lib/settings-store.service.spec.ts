@@ -1,6 +1,7 @@
+import { EPG_RUNTIME_BACKEND } from './epg-runtime-backend.token';
 import { EpgPreferencesService } from './epg-preferences.service';
 import { EpgSourceSettingsService } from './epg-source-settings.service';
-import { Injector } from '@angular/core';
+import { type DestroyableInjector, Injector } from '@angular/core';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { of, Subject } from 'rxjs';
 import {
@@ -14,6 +15,7 @@ import {
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { SettingsStore } from './settings-store.service';
+import { TMDB_KEY_CHANGE } from './settings-store.defaults';
 
 const expectedDashboardRails = (
     overrides: Partial<DashboardRailsSettings> = {}
@@ -32,7 +34,7 @@ const expectedDashboardRails = (
 
 describe('SettingsStore dashboard rail settings', () => {
     let storedSettings: Partial<Settings> | null;
-    let injector: Injector;
+    let injector: DestroyableInjector;
     let storage: {
         get: jest.Mock;
         set: jest.Mock;
@@ -51,11 +53,130 @@ describe('SettingsStore dashboard rail settings', () => {
                 SettingsStore,
                 EpgSourceSettingsService,
                 {
+                    provide: EPG_RUNTIME_BACKEND,
+                    useValue: () => window.electron,
+                },
+                {
                     provide: StorageMap,
                     useValue: storage,
                 },
             ],
         });
+    });
+
+    afterEach(() => injector.destroy());
+
+    it('keeps a Labs opt-out and migrates it to Playback on the next save', async () => {
+        storage.get.mockReturnValueOnce(
+            of({ labs: { miniPlayer: false, sports: true } })
+        );
+        const store = injector.get(SettingsStore);
+        expect(store.miniPlayerEnabled?.()).toBe(true);
+        await store.loadSettings();
+        expect(store.miniPlayerEnabled?.()).toBe(false);
+
+        await store.updateSettings({ showCaptions: true });
+        const saved = storage.set.mock.calls[0][1];
+        expect(saved.miniPlayerEnabled).toBe(false);
+        expect(saved.labs.sports).toBe(true);
+        expect(saved.labs).not.toHaveProperty('miniPlayer');
+    });
+
+    it.each([
+        {
+            stored: { miniPlayerEnabled: false, labs: { miniPlayer: true } },
+            expected: false,
+        },
+        {
+            stored: { miniPlayerEnabled: true, labs: { miniPlayer: false } },
+            expected: true,
+        },
+        { stored: { labs: { miniPlayer: true } }, expected: true },
+        { stored: { labs: { miniPlayer: 'false' } }, expected: true },
+        { stored: { labs: { sports: false } }, expected: true },
+        { stored: { miniPlayerEnabled: false }, expected: false },
+        { stored: {}, expected: true },
+    ])(
+        'loads the mini player preference from $stored',
+        async ({ stored, expected }) => {
+            storage.get.mockReturnValueOnce(of(stored));
+            const store = injector.get(SettingsStore);
+            await store.loadSettings();
+            expect(store.miniPlayerEnabled?.()).toBe(expected);
+        }
+    );
+
+    it('carries the old Stalker catalog switch over to its lab', async () => {
+        storedSettings = { stalkerLocalCatalog: true };
+        const store = injector.get(SettingsStore);
+        expect(store.stalkerCatalogLab()).toBe(false);
+
+        await store.loadSettings();
+
+        expect(store.stalkerCatalogLab()).toBe(true);
+        expect(store.resolvedLabs().stalkerCatalog).toBe(true);
+    });
+
+    it('keeps the Stalker catalog lab off once it was switched off there', async () => {
+        storedSettings = {
+            stalkerLocalCatalog: true,
+            labs: { stalkerCatalog: false },
+        } as never;
+        const store = injector.get(SettingsStore);
+
+        await store.loadSettings();
+
+        expect(store.stalkerCatalogLab()).toBe(false);
+    });
+
+    it('carries the old web catch-up switch over to its lab', async () => {
+        storedSettings = { webXtreamCatchUp: true };
+        const store = injector.get(SettingsStore);
+        expect(store.webCatchUpLab()).toBe(false);
+
+        await store.loadSettings();
+
+        expect(store.webCatchUpLab()).toBe(true);
+        expect(store.resolvedLabs().webCatchUp).toBe(true);
+    });
+
+    it('reflects a committed TMDB transfer without writing settings again', async () => {
+        storedSettings = {
+            tmdb: { enabled: true, apiKey: 'synthetic-old-key' },
+        };
+        const store = injector.get(SettingsStore);
+        await store.loadSettings();
+        store.applySavedTmdbKey('synthetic-new-key');
+        expect(store.tmdb?.()).toEqual({
+            enabled: true,
+            apiKey: 'synthetic-new-key',
+        });
+        expect(storage.set).not.toHaveBeenCalled();
+    });
+
+    it('rereads the key after another tab commits without touching unrelated settings', async () => {
+        storedSettings = {
+            tmdb: { enabled: true, apiKey: 'synthetic-old-key' },
+        };
+        const store = injector.get(SettingsStore);
+        await store.loadSettings();
+        storedSettings = {
+            tmdb: { enabled: false, apiKey: 'synthetic-new-key' },
+            showCaptions: true,
+        };
+        window.dispatchEvent(
+            new StorageEvent('storage', {
+                key: TMDB_KEY_CHANGE,
+                newValue: 'synthetic-change-notification',
+            })
+        );
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(store.tmdb?.()).toEqual({
+            enabled: true,
+            apiKey: 'synthetic-new-key',
+        });
+        expect(store.getSettings().showCaptions).toBe(false);
+        expect(storage.set).not.toHaveBeenCalled();
     });
 
     it('defaults EPG on for old settings and preserves sources on opt-out', async () => {
@@ -86,6 +207,26 @@ describe('SettingsStore dashboard rail settings', () => {
         ]);
         expect(preferences.enabled()).toBe(true);
     });
+
+    it.each([
+        {
+            saved: [null, 'https://example.test/guide.xml', '/tmp/guide.xml'],
+            expected: ['https://example.test/guide.xml', '/tmp/guide.xml'],
+        },
+        {
+            saved: 'https://example.test/legacy-guide.xml',
+            expected: ['https://example.test/legacy-guide.xml'],
+        },
+    ])(
+        'loads usable EPG sources from saved settings: $saved',
+        async ({ saved, expected }) => {
+            storage.get.mockReturnValue(of({ epgUrl: saved }));
+            const store = injector.get(SettingsStore);
+            await store.loadSettings();
+
+            expect(store.getSettings().epgUrl).toEqual(expected);
+        }
+    );
 
     it.each([false, true])(
         'uses the latest committed EPG save after an earlier enable finishes (later write fails: %s)',
@@ -181,6 +322,68 @@ describe('SettingsStore dashboard rail settings', () => {
         }
     });
 
+    it('reports the saved player to the desktop main process on load and on change', async () => {
+        const originalBridge = window.electron;
+        const updateSettings = jest.fn().mockResolvedValue(undefined);
+        window.electron = {
+            ...originalBridge,
+            updateSettings,
+        } as typeof window.electron;
+        try {
+            storedSettings = { player: VideoPlayer.Html5Player };
+            const store = injector.get(SettingsStore);
+            await store.loadSettings();
+            expect(updateSettings.mock.calls).toEqual([
+                [{ player: VideoPlayer.Html5Player }],
+            ]);
+
+            // The player also changes outside the settings page.
+            await store.updateSettings({ player: VideoPlayer.ArtPlayer });
+            await store.updateSettings({ showCaptions: true });
+            expect(updateSettings.mock.calls).toEqual([
+                [{ player: VideoPlayer.Html5Player }],
+                [{ player: VideoPlayer.ArtPlayer }],
+            ]);
+
+            // A main process that knew the answer at launch is not told
+            // again on load.
+            for (const [known, calls] of [
+                [false, 0],
+                [true, 1],
+            ] as const) {
+                updateSettings.mockClear();
+                window.electron = {
+                    ...window.electron,
+                    embeddedMpvSelectedAtLaunch: known,
+                } as typeof window.electron;
+                const fresh = Injector.create({
+                    providers: [
+                        EpgPreferencesService,
+                        SettingsStore,
+                        EpgSourceSettingsService,
+                        {
+                            provide: EPG_RUNTIME_BACKEND,
+                            useValue: () => window.electron,
+                        },
+                        { provide: StorageMap, useValue: storage },
+                    ],
+                });
+                await fresh.get(SettingsStore).loadSettings();
+                await Promise.resolve();
+                expect(updateSettings).toHaveBeenCalledTimes(calls);
+                fresh.destroy();
+            }
+
+            // A failing bridge must not fail the save.
+            updateSettings.mockRejectedValue(new Error('synthetic failure'));
+            await expect(
+                store.updateSettings({ player: VideoPlayer.VideoJs })
+            ).resolves.toBeUndefined();
+        } finally {
+            window.electron = originalBridge;
+        }
+    });
+
     it('keeps the committed EPG preference when persistence fails', async () => {
         const store = injector.get(SettingsStore);
         await store.loadSettings();
@@ -193,6 +396,115 @@ describe('SettingsStore dashboard rail settings', () => {
         expect(injector.get(EpgPreferencesService).enabled()).toBe(true);
         expect(store.getSettings().epgEnabled).toBe(true);
     });
+
+    it.each([false, true])(
+        'merges a form guide after a concurrent fallback write settles (backup succeeds: %s)',
+        async (backupSucceeds) => {
+            const original = 'https://example.test/saved.xml';
+            const imported = 'https://example.test/imported.xml';
+            const staged = 'https://example.test/staged.xml';
+            storedSettings = { epgUrl: [original] };
+            const store = injector.get(SettingsStore);
+            await store.loadSettings();
+            const backupWrite = new Subject<void>();
+            storage.set.mockReturnValueOnce(backupWrite);
+            const backup = store.updateSettings({
+                epgUrl: [original, imported],
+            });
+            const saving = store.updateSettings(
+                { epgUrl: [original, staged, imported] },
+                {
+                    mergeEpgUrls: (committed) => [
+                        original,
+                        staged,
+                        ...(committed?.includes(imported) ? [imported] : []),
+                    ],
+                }
+            );
+            if (backupSucceeds) {
+                backupWrite.next();
+                await backup;
+            } else {
+                backupWrite.error(new Error('Synthetic backup failure'));
+                await expect(backup).rejects.toThrow(
+                    'Synthetic backup failure'
+                );
+            }
+            await saving;
+            expect(store.epgUrl()).toEqual(
+                backupSucceeds
+                    ? [original, staged, imported]
+                    : [original, staged]
+            );
+        }
+    );
+
+    it.each([false, true])(
+        'preserves committed guides for an unrelated fallback save (backup succeeds: %s)',
+        async (backupSucceeds) => {
+            const original = 'https://example.test/saved.xml';
+            const imported = 'https://example.test/imported.xml';
+            storedSettings = { epgUrl: [original] };
+            const store = injector.get(SettingsStore);
+            await store.loadSettings();
+            const backupWrite = new Subject<void>();
+            storage.set.mockReturnValueOnce(backupWrite);
+            const backup = store.updateSettings({
+                epgUrl: [original, imported],
+            });
+            const saving = store.updateSettings({ showCaptions: true });
+            if (backupSucceeds) {
+                backupWrite.next();
+                await backup;
+            } else {
+                backupWrite.error(new Error('Synthetic backup failure'));
+                await expect(backup).rejects.toThrow(
+                    'Synthetic backup failure'
+                );
+            }
+            await saving;
+            const expected = backupSucceeds ? [original, imported] : [original];
+            expect(store.epgUrl()).toEqual(expected);
+            expect(storage.set).toHaveBeenLastCalledWith(
+                STORE_KEY.Settings,
+                expect.objectContaining({
+                    showCaptions: true,
+                    epgUrl: expected,
+                })
+            );
+        }
+    );
+
+    it.each([false, true])(
+        'keeps the latest committed EPG sources after an overlapping write fails (latest fails: %s)',
+        async (latestFails) => {
+            const initial = 'https://example.test/initial.xml';
+            const earlier = 'https://example.test/earlier.xml';
+            const latest = 'https://example.test/latest.xml';
+            storedSettings = { epgUrl: [initial] };
+            const store = injector.get(SettingsStore);
+            await store.loadSettings();
+            const firstWrite = new Subject<void>();
+            const secondWrite = new Subject<void>();
+            storage.set
+                .mockReturnValueOnce(firstWrite)
+                .mockReturnValueOnce(secondWrite);
+            const first = store.updateSettings({ epgUrl: [earlier] });
+            const second = store.updateSettings({ epgUrl: [latest] });
+            firstWrite.error(new Error('Earlier write failed'));
+            await expect(first).rejects.toThrow('Earlier write failed');
+            if (latestFails) {
+                secondWrite.error(new Error('Latest write failed'));
+                await expect(second).rejects.toThrow('Latest write failed');
+            } else {
+                secondWrite.next();
+                await second;
+            }
+            expect(store.getSettings().epgUrl).toEqual([
+                latestFails ? initial : latest,
+            ]);
+        }
+    );
 
     it('preserves an explicit age-rating country across saved settings reloads', async () => {
         storedSettings = { ageRatingCountry: 'DE' };
@@ -230,7 +542,13 @@ describe('SettingsStore dashboard rail settings', () => {
         expect(store.language()).toBe('pt-PT');
     });
 
-    it.each(['CREAM_THEME', 'MOCHA_THEME'])(
+    it.each([
+        'CREAM_THEME',
+        'MOCHA_THEME',
+        'NIGHT_OWL_THEME',
+        'BLACK_OLED_THEME',
+        'HIGH_CONTRAST_THEME',
+    ])(
         'preserves saved theme %s through unrelated partial updates',
         async (theme) => {
             storedSettings = { theme: theme as Theme };
@@ -277,15 +595,22 @@ describe('SettingsStore dashboard rail settings', () => {
         reconcile.mockClear();
         const write = new Subject<void>();
         storage.set.mockReturnValue(write);
-        const saving = store.updateSettings({ epgUrl: [] });
+        const onPersisted = jest.fn();
+        const saving = store.updateSettings({ epgUrl: [] }, {}, onPersisted);
+        expect(onPersisted).not.toHaveBeenCalled();
         expect(reconcile).not.toHaveBeenCalled();
         write.error(new Error('storage unavailable'));
         await expect(saving).rejects.toThrow('storage unavailable');
         expect(reconcile).not.toHaveBeenCalled();
         expect(store.epgUrl()).toEqual(['https://old.example/guide.xml']);
+        expect(onPersisted).not.toHaveBeenCalled();
         storage.set.mockReturnValue(of(undefined));
-        await store.updateSettings({ epgUrl: [] });
+        await store.updateSettings({ epgUrl: [] }, {}, onPersisted);
         expect(reconcile).toHaveBeenCalledWith([]);
+        expect(onPersisted).toHaveBeenCalledTimes(1);
+        expect(onPersisted.mock.invocationCallOrder[0]).toBeLessThan(
+            reconcile.mock.invocationCallOrder[0]
+        );
     });
 
     it('never reconciles empty defaults after settings storage fails to load', async () => {
@@ -397,6 +722,20 @@ describe('SettingsStore dashboard rail settings', () => {
         );
     });
 
+    it('keeps the buttons hidden through startup when the user hid them', async () => {
+        const pending = new Subject<Partial<Settings>>();
+        storage.get.mockReturnValue(pending);
+        const store = injector.get(SettingsStore);
+
+        expect(store.showWindowControls()).toBe(false);
+        pending.next({ hideWindowControls: true });
+        await store.loadSettings();
+        expect(store.showWindowControls()).toBe(false);
+
+        await store.updateSettings({ hideWindowControls: false });
+        expect(store.showWindowControls()).toBe(true);
+    });
+
     it('shares the pending initial settings load across startup waiters', async () => {
         const pendingSettings = new Subject<Partial<Settings> | null>();
         storage.get.mockReturnValue(pendingSettings.asObservable());
@@ -440,6 +779,7 @@ describe('SettingsStore dashboard rail settings', () => {
 
             failingSettings.error(new Error('storage unavailable'));
             await initialLoad;
+            expect(store.showWindowControls()).toBe(true);
             await store.loadSettings();
 
             expect(storage.get).toHaveBeenCalledTimes(2);
@@ -454,6 +794,7 @@ describe('SettingsStore dashboard rail settings', () => {
 
         await store.loadSettings();
 
+        expect(store.showWindowControls()).toBe(true);
         expect(store.getSettings().streamFormat).toBe('auto');
         expect(store.getSettings().dashboardRails).toEqual(
             expectedDashboardRails()
@@ -822,6 +1163,10 @@ describe('SettingsStore storage failure reporting', () => {
                 EpgPreferencesService,
                 SettingsStore,
                 EpgSourceSettingsService,
+                {
+                    provide: EPG_RUNTIME_BACKEND,
+                    useValue: () => window.electron,
+                },
                 {
                     provide: StorageMap,
                     useValue: storage,

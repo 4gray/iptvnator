@@ -20,7 +20,7 @@ export type ConditionalWriteResult =
     | { readonly conflict: ServerUserStateCurrent };
 
 /** Version tag of a stored value: its content, so equal values match. */
-export function userStateTag(serialized: string): string {
+function userStateTag(serialized: string): string {
     return createHash('sha256').update(serialized).digest('hex').slice(0, 16);
 }
 

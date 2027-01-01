@@ -17,11 +17,11 @@ pnpm nx show projects --withTarget test
 pnpm nx show projects --withTarget e2e
 ```
 
-Discovery is authoritative. The current app groups are `web`,
-`electron-backend`, `web-backend`, `remote-control-web`, `website`, `web-e2e`,
-`electron-backend-e2e`, `stalker-mock-server`, and `xtream-mock-server`. Current
-tool projects are `eslint-tools`, `packaging`, `release-tools`, and
-`repository-skills`.
+Discovery is authoritative. Inspect each project's root, tags and targets,
+including separate TV, companion, webOS service and performance projects.
+TV runtime code uses the framework-free `@iptvnator/portal/stalker/client`
+and `@iptvnator/portal/xtream/client` entrypoints. Keep Angular stores off
+that path and preserve lazy portal loading in the web app.
 
 ## Place Code by Ownership
 

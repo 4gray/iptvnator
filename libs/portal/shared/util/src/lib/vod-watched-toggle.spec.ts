@@ -93,12 +93,12 @@ describe('createVodWatchedToggle', () => {
         const feedback: VodWatchedToggleFeedback[] = [];
         const persisted: string[] = [];
         const playbackPositions = {
-            savePlaybackPositionOrThrow: jest.fn().mockResolvedValue(undefined),
-            clearPlaybackPositionOrThrow: jest
+            savePlaybackPositionOrThrow: vi.fn().mockResolvedValue(undefined),
+            clearPlaybackPositionOrThrow: vi
                 .fn()
                 .mockResolvedValue(undefined),
         };
-        const logger = { error: jest.fn() };
+        const logger = { error: vi.fn() };
         const toggle = createVodWatchedToggle({
             playbackPositions,
             position,
@@ -127,6 +127,35 @@ describe('createVodWatchedToggle', () => {
             target,
         };
     }
+
+    it.each(['mark', 'unmark', 'failure'])(
+        'ignores a late movie %s result after a profile switch',
+        async (mode) => {
+            const t = setup(mode === 'unmark' ? row(5400) : null);
+            let finish!: () => void;
+            let fail!: (reason: Error) => void;
+            const pending = new Promise<void>((resolve, reject) => {
+                finish = resolve;
+                fail = reject;
+            });
+            (mode === 'unmark'
+                ? t.playbackPositions.clearPlaybackPositionOrThrow
+                : t.playbackPositions.savePlaybackPositionOrThrow
+            ).mockReturnValueOnce(pending);
+            const write = t.toggle.toggle(t.target());
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            t.position.set(row(60));
+            if (mode === 'failure')
+                fail(new Error('old-profile write refused'));
+            else finish();
+            await expect(write).resolves.toBe(mode !== 'failure');
+            await Promise.resolve();
+            expect(t.position()?.positionSeconds).toBe(60);
+            expect(t.feedback).toEqual([]);
+            expect(t.persisted).toEqual([]);
+        }
+    );
 
     it('marks an unwatched movie by writing a full-progress row', async () => {
         const t = setup(null);
@@ -181,19 +210,19 @@ describe('createVodWatchedToggle', () => {
 
     it('logs a failed post-write refresh without failing the toggle', async () => {
         const position = signal<PlaybackPositionData | null>(null);
-        const logger = { error: jest.fn() };
+        const logger = { error: vi.fn() };
         const toggle = createVodWatchedToggle({
             playbackPositions: {
-                savePlaybackPositionOrThrow: jest
+                savePlaybackPositionOrThrow: vi
                     .fn()
                     .mockResolvedValue(undefined),
-                clearPlaybackPositionOrThrow: jest
+                clearPlaybackPositionOrThrow: vi
                     .fn()
                     .mockResolvedValue(undefined),
             },
             position,
             applyPosition: (next) => position.set(next),
-            notify: jest.fn(),
+            notify: vi.fn(),
             onPersisted: () => Promise.reject(new Error('ipc down')),
             logger,
         });
@@ -228,18 +257,18 @@ describe('createVodWatchedToggle', () => {
     it('stays disabled until the stored row is in hand', async () => {
         const position = signal<PlaybackPositionData | null>(null);
         const positionReady = signal(false);
-        const save = jest.fn().mockResolvedValue(undefined);
+        const save = vi.fn().mockResolvedValue(undefined);
         const toggle = createVodWatchedToggle({
             playbackPositions: {
                 savePlaybackPositionOrThrow: save,
-                clearPlaybackPositionOrThrow: jest
+                clearPlaybackPositionOrThrow: vi
                     .fn()
                     .mockResolvedValue(undefined),
             },
             position,
             applyPosition: (next) => position.set(next),
             positionReady,
-            notify: jest.fn(),
+            notify: vi.fn(),
         });
         const target = {
             playlistId: PLAYLIST,

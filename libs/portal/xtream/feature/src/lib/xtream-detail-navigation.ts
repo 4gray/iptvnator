@@ -3,20 +3,21 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
     createDiscoverFacetNavigation,
     type DiscoverFacetNavigation,
+    titleMatchNavigation,
     workspacePortalCommands,
 } from '@iptvnator/portal/shared/util';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
-    XTREAM_DATA_SOURCE,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
-import {
-    CrossPortalSimilarItem,
-    CrossPortalSimilarService,
-    RuntimeCapabilitiesService,
-    TmdbEnrichmentService,
-} from '@iptvnator/services';
-import type { TmdbEnrichedCastMember } from '@iptvnator/shared/interfaces';
+    isLibraryOrigin,
+    LIBRARY_ORIGIN_PARAMS,
+    libraryStalkerParams,
+    type TmdbEnrichedCastMember,
+} from '@iptvnator/shared/interfaces';
 import type { SimilarCatalogItem } from './tmdb-similar.util';
 
 /** Where an Xtream movie or series details page can send the viewer. */
@@ -48,12 +49,18 @@ export function injectXtreamDetailNavigation(
     const injector = inject(Injector);
     const runtime = inject(RuntimeCapabilitiesService);
     const xtreamStore = inject(XtreamStore);
-    const crossPortalSimilar = inject(CrossPortalSimilarService);
     const tmdbEnrichment = inject(TmdbEnrichmentService);
+
+    const fromLibrary = () =>
+        isLibraryOrigin(route.snapshot.queryParams?.['from']);
+    /** A similar title opened from a Library title stays in the Library. */
+    const originParams = () =>
+        fromLibrary() ? { queryParams: LIBRARY_ORIGIN_PARAMS } : {};
 
     return {
         back() {
             backNavigation.back(async () => {
+                if (fromLibrary()) return '/workspace/library';
                 const parent = workspacePortalCommands(
                     route,
                     'xtreams',
@@ -135,10 +142,18 @@ export function injectXtreamDetailNavigation(
         openSimilar(item) {
             void router.navigate(['../..', item.categoryId, item.id], {
                 relativeTo: route,
+                ...originParams(),
             });
         },
         openSimilarInPortals(item) {
-            void router.navigate(crossPortalSimilar.buildLink(item));
+            const target = titleMatchNavigation(item.match, router.url);
+            const row = item.match.stalker?.item;
+            void router.navigate(target.link, {
+                state: target.state,
+                ...(row && fromLibrary()
+                    ? { queryParams: libraryStalkerParams(row) }
+                    : originParams()),
+            });
         },
     };
 }

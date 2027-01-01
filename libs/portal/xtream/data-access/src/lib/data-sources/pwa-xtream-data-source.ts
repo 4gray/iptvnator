@@ -1,16 +1,19 @@
+import { captureCategoryOwnerGuard } from './category-owner-guard';
+import { dbCategoryType, canonicalCategoryId } from './pwa-category-identity';
 import { inject, Injectable, Injector } from '@angular/core';
 import {
     ALL_CATEGORIES_WITHHELD,
-    foldSearchText,
     ContentMetadataPatch,
     Playlist,
     PlaybackPositionData,
+    PlaybackPositionResetScope,
     XtreamPendingRestoreState,
     XtreamCategory,
     XtreamLiveStream,
     XtreamSerieItem,
     XtreamVodStream,
 } from '@iptvnator/shared/interfaces';
+import { xtreamCategoryVisibilityKey } from '@iptvnator/shared/interfaces/xtream-category-visibility';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import {
     CategoryType,
@@ -21,9 +24,8 @@ import {
 import {
     ParentalLockService,
     PlaylistsService,
+    readPwaXtreamVisibility,
     USER_DATA_STORAGE,
-    XTREAM_USER_DATA_KEYS,
-    writeXtreamUserDataMap,
 } from '@iptvnator/services';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -48,6 +50,7 @@ import {
     findCollectionItems,
     normalizeCollectionIdentity,
 } from './pwa-collection-identity';
+import { clearPlaylistPlaybackPositions } from './pwa-playback-position-storage';
 import { PwaCollectionStorage } from './pwa-collection-storage';
 import { PwaCollectionCatalog } from './pwa-collection-catalog';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
@@ -57,7 +60,6 @@ import type { XtreamCachedContentItem } from './pwa-cached-content';
  */
 const STORAGE_KEYS = {
     PLAYLISTS: 'xtream-playlists',
-    PLAYBACK_POSITIONS: XTREAM_USER_DATA_KEYS.playbackPositions,
 };
 
 type StoredXtreamPlaylistData = Omit<XtreamPlaylistData, 'password'> & {
@@ -169,7 +171,10 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         this.collectionStorage.clearCollectionItemsForPlaylist(playlistId);
         this.collectionStorage.clearFavoritesForPlaylist(playlistId);
         this.collectionStorage.clearRecentItemsForPlaylist(playlistId);
-        this.clearPlaybackPositionsForPlaylist(playlistId);
+        clearPlaylistPlaybackPositions(this.userDataStorage, playlistId);
+        this.userDataStorage.removeItem(
+            xtreamCategoryVisibilityKey(playlistId)
+        );
 
         // Clear cache
         this.clearCacheForPlaylist(playlistId);
@@ -237,6 +242,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             name: playlist.title,
             title: playlist.title,
             updateDate: playlist.updateDate,
+            importDate: playlist.importDate,
             serverUrl: playlist.serverUrl,
             username: playlist.username,
             password: playlist.password,
@@ -271,6 +277,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             name: playlist.name,
             title: playlist.title,
             updateDate: playlist.updateDate,
+            importDate: playlist.importDate,
             serverUrl: playlist.serverUrl,
             username: playlist.username,
             type: playlist.type,
@@ -295,6 +302,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             name: playlist.name,
             title: playlist.title,
             updateDate: playlist.updateDate,
+            importDate: playlist.importDate,
             serverUrl: playlist.serverUrl,
             username: playlist.username,
             password: this.playlistPasswords.get(playlist.id) ?? legacyPassword,
@@ -330,32 +338,41 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         type: CategoryType,
         options?: XtreamOperationOptions
     ): Promise<XtreamCategory[]> {
-        options?.signal?.throwIfAborted();
+        const requireScope = this.captureCatalogScope(options);
+        requireScope();
         const cacheKey = `${playlistId}-${type}-categories`;
 
         // Check in-memory cache first
         const cachedCategories = this.categoryCache.get(cacheKey);
         if (cachedCategories) {
-            return this.withoutLockedCategories(
+            return this.visibleCatalogRows(
                 playlistId,
                 type,
-                cachedCategories
+                cachedCategories,
+                true,
+                requireScope
             );
         }
 
         // Fetch from API
         options?.onPhaseChange?.('loading-categories');
+        requireScope();
         const categories = await this.apiService.getCategories(
             credentials,
             type,
-            ...(options?.signal ? [{ signal: options.signal }] as const : [])
+            ...(options?.signal ? ([{ signal: options.signal }] as const) : [])
         );
-        options?.signal?.throwIfAborted();
-
+        requireScope();
         // Cache in memory
         this.categoryCache.set(cacheKey, categories);
 
-        return this.withoutLockedCategories(playlistId, type, categories);
+        return this.visibleCatalogRows(
+            playlistId,
+            type,
+            categories,
+            true,
+            requireScope
+        );
     }
 
     /**
@@ -373,95 +390,103 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         if (this.parentalLock.withholdsEverything?.()) {
             return ALL_CATEGORIES_WITHHELD;
         }
-        const dbType =
-            type === 'vod' || type === 'movie'
-                ? 'movies'
-                : type === 'series'
-                  ? 'series'
-                  : 'live';
         return new Set(
             this.parentalLock
-                .lockedXtreamIds(playlistId, dbType)
+                .lockedXtreamIds(playlistId, dbCategoryType(type))
                 .map((id) => String(id))
         );
     }
 
-    private withoutLockedCategories(
+    private hiddenCategoryIds(
         playlistId: string,
-        type: CategoryType,
-        categories: XtreamCategory[]
-    ): XtreamCategory[] {
-        const withheld = this.withheldCategoryIds(playlistId, type);
-        return withheld.size === 0
-            ? categories
-            : categories.filter(
-                  (category) =>
-                      !withheld.has(canonicalCategoryId(category.category_id))
-              );
+        type: DbCategoryType
+    ): Set<string> {
+        try {
+            const hidden =
+                readPwaXtreamVisibility(this.userDataStorage, playlistId) ?? [];
+            return new Set(
+                hidden
+                    .filter((row) => row.categoryType === type)
+                    .map((row) => String(row.xtreamId))
+            );
+        } catch {
+            // Browsing is still available with storage blocked. The editor
+            // refuses to overwrite an unreadable preference on Save.
+            return new Set();
+        }
     }
 
-    private withoutLockedContent<T extends { category_id?: string | number }>(
-        playlistId: string,
-        type: StreamType,
-        items: T[]
-    ): T[] {
-        const withheld = this.withheldCategoryIds(playlistId, type);
-        return withheld.size === 0
-            ? items
-            : items.filter(
-                  (item) => !withheld.has(canonicalCategoryId(item.category_id))
-              );
+    private pwaCatalogContext() {
+        return {
+            injector: this.injector,
+            parentalLock: this.parentalLock,
+            apiService: this.apiService,
+            categoryCache: this.categoryCache,
+            contentCache: this.contentCache,
+            getPlaylist: this.getPlaylist.bind(this),
+            withheldCategoryIds: this.withheldCategoryIds.bind(this),
+            hiddenCategoryIds: this.hiddenCategoryIds.bind(this),
+        };
     }
-
-    /**
-     * The raw category list in the SQLite wire shape, locked ones included:
-     * the lock editor's candidates. Hidden/shown is not tracked in the PWA,
-     * so every row reports `hidden: false`. Reads the session cache and
-     * falls back to the API with the stored credentials on a cold session.
-     */
+    private captureCatalogScope(options?: XtreamOperationOptions) {
+        const requireOwner = captureCategoryOwnerGuard(options?.signal);
+        const version = this.parentalLock.version?.();
+        return () => {
+            requireOwner();
+            const current = version === this.parentalLock.version?.();
+            // Only initial hydration owns a deferred filtered reload after a relock.
+            if (!current && !options?.sessionId)
+                throw new Error('Catalog owner changed');
+            return current;
+        };
+    }
+    private async loadPwaCatalogRuntime(
+        requireScope = this.captureCatalogScope()
+    ) {
+        requireScope();
+        const { visibleCatalogRows, getAllCategories, searchContent } =
+            await import('./pwa-catalog-query');
+        requireScope();
+        return {
+            visibleCatalogRows,
+            getAllCategories,
+            searchContent,
+            requireScope,
+        };
+    }
+    private async visibleCatalogRows<
+        T extends { category_id?: string | number },
+    >(
+        playlistId: string,
+        type: CategoryType | StreamType,
+        items: T[],
+        excludeHidden = true,
+        requireScope = this.captureCatalogScope()
+    ): Promise<T[]> {
+        const { visibleCatalogRows } =
+            await this.loadPwaCatalogRuntime(requireScope);
+        const rows = await visibleCatalogRows(
+            this.pwaCatalogContext(),
+            requireScope,
+            playlistId,
+            type,
+            items,
+            excludeHidden
+        );
+        return requireScope() ? rows : [];
+    }
     async getAllCategories(
         playlistId: string,
         type: DbCategoryType
     ): Promise<XtreamCategoryFromDb[]> {
-        const categoryType: CategoryType = type === 'movies' ? 'vod' : type;
-        const cacheKey = `${playlistId}-${categoryType}-categories`;
-        let categories = this.categoryCache.get(cacheKey);
-        if (!categories) {
-            const playlist = await this.getPlaylist(playlistId);
-            if (!playlist) {
-                return [];
-            }
-            categories = await this.apiService.getCategories(
-                {
-                    serverUrl: playlist.serverUrl,
-                    username: playlist.username,
-                    password: playlist.password,
-                    userAgent: playlist.userAgent?.trim() || undefined,
-                },
-                categoryType
-            );
-            this.categoryCache.set(cacheKey, categories);
-        }
-        const locked = new Set(
-            this.parentalLock.lockedXtreamIds(playlistId, type)
+        const { getAllCategories, requireScope } =
+            await this.loadPwaCatalogRuntime();
+        return getAllCategories(
+            this.pwaCatalogContext(),
+            requireScope,
+            playlistId,
+            type
         );
-        const rows: XtreamCategoryFromDb[] = [];
-        for (const category of categories) {
-            const xtreamId = Number(category.category_id);
-            if (!Number.isFinite(xtreamId)) {
-                continue;
-            }
-            rows.push({
-                id: xtreamId,
-                name: category.category_name,
-                playlist_id: playlistId,
-                type,
-                xtream_id: xtreamId,
-                hidden: false,
-                locked: locked.has(xtreamId),
-            });
-        }
-        return rows;
     }
 
     async getCachedCategories(
@@ -498,16 +523,20 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         | XtreamSerieItem[]
         | XtreamContentItem[]
     > {
+        const requireScope = this.captureCatalogScope(options);
+        requireScope();
         const cacheKey = `${playlistId}-${type}-content`;
 
         // Check in-memory cache first
         const cachedContent = this.contentCache.get(cacheKey);
         if (cachedContent) {
-            return this.withoutLockedContent(
+            return (await this.visibleCatalogRows(
                 playlistId,
                 type,
-                cachedContent
-            ) as XtreamLiveStream[] | XtreamVodStream[] | XtreamSerieItem[];
+                cachedContent,
+                !options?.includeHidden,
+                requireScope
+            )) as XtreamLiveStream[] | XtreamVodStream[] | XtreamSerieItem[];
         }
 
         // Fetch from API
@@ -518,29 +547,35 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                   ? 'loading-movies'
                   : 'loading-series'
         );
-        options?.signal?.throwIfAborted();
-        const content = await this.normalizeContentItems(
-            await this.apiService.getStreams(
-                credentials,
-                type,
-                ...(options?.signal ? [{ signal: options.signal }] as const : [])
-            ),
-            type
+        requireScope();
+        const streams = await this.apiService.getStreams(
+            credentials,
+            type,
+            ...(options?.signal ? ([{ signal: options.signal }] as const) : [])
         );
-        options?.signal?.throwIfAborted();
-
+        requireScope();
+        const content = await this.normalizeContentItems(streams, type);
+        requireScope();
         // Report total and progress (PWA doesn't have incremental save, so report all at once)
         if (onTotal) {
             onTotal(content.length);
         }
+        requireScope();
         if (onProgress) {
             onProgress(content.length);
         }
 
+        requireScope();
         // Cache in memory
         this.contentCache.set(cacheKey, content);
 
-        return this.withoutLockedContent(playlistId, type, content);
+        return this.visibleCatalogRows(
+            playlistId,
+            type,
+            content,
+            !options?.includeHidden,
+            requireScope
+        );
     }
 
     async getCachedContent(
@@ -575,30 +610,16 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         types: string[],
         excludeHidden?: boolean
     ): Promise<XtreamContentItem[]> {
-        void excludeHidden;
-        const results: XtreamCachedContentItem[] = [];
-        const searchLower = foldSearchText(searchTerm);
-
-        for (const type of types) {
-            const cacheKey = `${playlistId}-${type}-content`;
-            // Same lock boundary as the catalog read: a search must not
-            // surface rows the category list withholds.
-            const content = this.withoutLockedContent(
-                playlistId,
-                type as StreamType,
-                this.contentCache.get(cacheKey) || []
-            );
-
-            const filtered = content.filter((item) => {
-                const title =
-                    item.name || item.title || item.stream_display_name || '';
-                return foldSearchText(title).includes(searchLower);
-            });
-
-            results.push(...filtered);
-        }
-
-        return results as XtreamContentItem[];
+        const { searchContent, requireScope } =
+            await this.loadPwaCatalogRuntime();
+        return searchContent(
+            this.pwaCatalogContext(),
+            requireScope,
+            playlistId,
+            searchTerm,
+            types,
+            excludeHidden
+        );
     }
 
     // =========================================================================
@@ -607,16 +628,21 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
 
     async getFavorites(
         playlistId: string,
-        hydrate = true
+        hydrate = true,
+        strict = false
     ): Promise<XtreamContentItem[]> {
-        await this.userDataRead();
+        const ready = await this.userDataRead();
+        if (strict && !ready) {
+            throw new Error('Favorite membership is unavailable');
+        }
         if (hydrate)
             await this.getCollectionItemsWithHydration(
                 playlistId,
-                this.collectionStorage.getFavoritesFromStorage()[playlistId] ||
-                    []
+                this.collectionStorage.getFavoritesFromStorage(strict)[
+                    playlistId
+                ] || []
             );
-        return this.collectionStorage.getLocalFavorites(playlistId);
+        return this.collectionStorage.getLocalFavorites(playlistId, strict);
     }
 
     async addFavorite(
@@ -811,21 +837,20 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
 
     async clearPlaybackPositionsBatch(
         playlistId: string,
-        items: { contentXtreamId: number; contentType: 'vod' | 'episode' }[]
+        items: { contentXtreamId: number; contentType: 'vod' | 'episode' }[],
+        scope?: PlaybackPositionResetScope
     ): Promise<void> {
         return (await this.playbackPositions()).clearPlaybackPositionsBatch(
             playlistId,
-            items
+            items,
+            scope
         );
     }
 
     private async playbackPositions() {
         const { PwaPlaybackPositions } =
             await import('./pwa-playback-positions');
-        return new PwaPlaybackPositions(
-            this.getPlaybackPositionsFromStorage.bind(this),
-            this.savePlaybackPositionsToStorage.bind(this)
-        );
+        return new PwaPlaybackPositions(this.userDataStorage);
     }
 
     /**
@@ -837,36 +862,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
      */
     private async userDataRead(fresh = false): Promise<boolean> {
         return (await this.userDataStorage.ready?.(fresh)) ?? true;
-    }
-
-    private getPlaybackPositionsFromStorage(): Record<
-        string,
-        PlaybackPositionData[]
-    > {
-        try {
-            const data = this.userDataStorage.getItem(
-                STORAGE_KEYS.PLAYBACK_POSITIONS
-            );
-            return data ? JSON.parse(data) : {};
-        } catch {
-            return {};
-        }
-    }
-
-    private savePlaybackPositionsToStorage(
-        positions: Record<string, PlaybackPositionData[]>
-    ): void {
-        writeXtreamUserDataMap(
-            this.userDataStorage,
-            STORAGE_KEYS.PLAYBACK_POSITIONS,
-            positions
-        );
-    }
-
-    private clearPlaybackPositionsForPlaylist(playlistId: string): void {
-        const allPositions = this.getPlaybackPositionsFromStorage();
-        delete allPositions[playlistId];
-        this.savePlaybackPositionsToStorage(allPositions);
     }
 
     // =========================================================================
@@ -930,15 +925,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         }
 
         const { removePwaRecentItem } = await import('./pwa-recent-write');
-        removePwaRecentItem(
-            this.collectionStorage,
-            playlistId,
-            (ids) =>
-                this.getMatchingCollectionKeys(
-                    playlistId,
-                    ids,
-                    normalizedContentId
-                )
+        removePwaRecentItem(this.collectionStorage, playlistId, (ids) =>
+            this.getMatchingCollectionKeys(playlistId, ids, normalizedContentId)
         );
     }
 
@@ -1078,9 +1066,15 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         xtreamId: number,
         playlistId: string,
         contentType?: 'live' | 'movie' | 'series',
-        identity?: ContentMetadataPatch
+        identity?: ContentMetadataPatch,
+        _categoryId?: number,
+        excludeLocked = false
     ): Promise<XtreamContentItem | null> {
-        if (!this.contentCache.size) return null;
+        if (
+            !this.contentCache.size ||
+            (excludeLocked && this.parentalLock.withholdsEverything?.())
+        )
+            return null;
         // Non-empty caches have already loaded this module through catalog normalization.
         const { findPwaCachedContent } = await import('./pwa-content-metadata');
         return findPwaCachedContent(
@@ -1088,7 +1082,24 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             playlistId,
             xtreamId,
             contentType ? [contentType] : ['live', 'movie', 'series'],
-            identity
+            identity,
+            excludeLocked
+                ? (item) => {
+                      if (
+                          this.parentalLock.active() &&
+                          !canonicalCategoryId(item.category_id)
+                      )
+                          return false;
+                      const kind =
+                          contentType ??
+                          (item.type === 'live' || item.type === 'series'
+                              ? item.type
+                              : 'movie');
+                      return !this.withheldCategoryIds(playlistId, kind).has(
+                          canonicalCategoryId(item.category_id)
+                      );
+                  }
+                : undefined
         );
     }
 
@@ -1133,12 +1144,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     ): Promise<void> {
         const { enrichPwaCatalogCache } =
             await import('./pwa-content-metadata');
-        enrichPwaCatalogCache(
-            this.contentCache,
-            playlistId,
-            key,
-            patch
-        );
+        enrichPwaCatalogCache(this.contentCache, playlistId, key, patch);
     }
 
     // =========================================================================
@@ -1190,15 +1196,4 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         });
         contentKeysToDelete.forEach((key) => this.contentCache.delete(key));
     }
-}
-
-/**
- * The lock store keys provider category ids as numbers (the lock editor
- * converts with `Number`), so a noncanonical provider id such as `"001"`
- * must be compared as `"1"`. Non-numeric and empty ids stay as they are.
- */
-function canonicalCategoryId(id: string | number | null | undefined): string {
-    const raw = String(id ?? '').trim();
-    const numeric = Number(raw);
-    return raw !== '' && Number.isFinite(numeric) ? String(numeric) : raw;
 }

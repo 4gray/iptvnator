@@ -5,16 +5,13 @@
 // ─── Card base ───────────────────────────────────────────────────────────────
 mat-card {
     overflow: hidden;
-    transition:
-        transform 0.18s ease,
-        box-shadow 0.18s ease;
     box-shadow: none;
     background: transparent;
 }
 
-mat-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+// A channel logo stays still: its card changes colour instead.
+mat-card:not(.grid-card--logo) {
+    @include grid.cover-hover('.stream-icon');
 }
 
 mat-card {
@@ -86,7 +83,7 @@ mat-card {
 
             .stream-icon {
                 object-fit: contain;
-                padding: 12px;
+                padding: var(--app-space-3);
                 border-radius: 0;
                 box-sizing: border-box;
             }
@@ -98,6 +95,11 @@ mat-card {
 
         .cover-title-overlay {
             @include grid.cover-title-overlay;
+
+            .cover-title-overlay__meta {
+                display: flex;
+                gap: var(--app-space-2);
+            }
         }
 
         &:hover .cover-title-overlay,
@@ -106,19 +108,50 @@ mat-card {
         }
 
         .title {
-            margin-top: 8px;
-            padding: 0 2px;
+            margin-top: var(--app-space-1-5);
+            padding: 0 var(--app-space-0-5);
             word-break: break-word;
-            text-align: center;
+            text-align: start;
             display: -webkit-box;
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
             overflow: hidden;
-            font-size: 0.8rem;
+            font-size: var(--app-text-sm);
             line-height: 1.35;
-            color: var(--app-body-color, var(--mat-sys-on-surface-variant));
+            font-weight: 500;
+            color: var(--app-on-surface);
+        }
+
+        .caption {
+            min-height: 1lh;
+            padding: 0 var(--app-space-0-5);
+            overflow: hidden;
+            text-align: start;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: var(--app-text-xs);
+            line-height: 1.35;
+            color: var(--app-muted-color, var(--mat-sys-on-surface-variant));
         }
     }
+}
+
+// Everything under the cover starts at its left edge, one line below another.
+mat-card-actions {
+    min-height: 0;
+    padding: 0;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+// Formats behind a grouped card, last in the line and the part that gives way
+// on a narrow cover: the movie page lists every version.
+.version-formats {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
 }
 
 // ─── Rating badge ─────────────────────────────────────────────────────────────
@@ -140,7 +173,7 @@ mat-card {
     left: 8px;
     width: 24px;
     height: 24px;
-    // Solid dark pill like .rating — no expensive backdrop-filter
+    // Solid dark pill, no expensive backdrop-filter
     background: rgba(0, 0, 0, 0.85);
     color: rgba(255, 255, 255, 0.88);
     border-radius: 50%;
@@ -157,64 +190,72 @@ mat-card {
     }
 }
 
-.rating {
+// A dark pill in the corner no other badge uses.
+.versions-badge {
     position: absolute;
-    top: 6px;
     right: 6px;
-    // Use a solid or highly opaque dark pill to avoid expensive backdrop-filter
-    background: rgba(0, 0, 0, 0.85);
-    color: #4ade80; // green-400, readable across themes
-    font-size: 0.72rem;
-    font-weight: 600;
+    bottom: 10px;
+    max-width: calc(100% - 12px);
+    box-sizing: border-box;
+    padding: var(--app-space-0-5) var(--app-space-1-5);
     border-radius: 6px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 2px 5px;
-    gap: 2px;
+    background: rgba(0, 0, 0, 0.85);
+    color: rgba(255, 255, 255, 0.88);
+    font-size: var(--app-text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: opacity 150ms ease-out;
 
-    mat-icon {
-        font-size: 13px;
-        height: 14px;
-        width: 14px;
+    // The caption takes this corner and repeats what the badge says.
+    .cover-title-overlay--pinned ~ &,
+    mat-card:hover .cover-title-overlay ~ &,
+    mat-card:focus-visible .cover-title-overlay ~ & {
+        opacity: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        transition: none;
     }
 }
 
-.grid-empty-state {
-    grid-column: 1 / -1;
-    min-height: clamp(320px, 56vh, 620px);
+// Year, rating and formats: one quiet line under the title, so the cover carries only
+// what changes with watching.
+.card-meta {
     display: flex;
     align-items: center;
-    justify-content: center;
-    padding: clamp(12px, 2.8vw, 30px);
-    box-sizing: border-box;
+    gap: var(--app-space-2);
+    min-height: 16px;
+    margin-top: var(--app-space-0-5);
+    padding: 0 var(--app-space-0-5);
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+}
 
-    app-playlist-error-view {
-        --error-empty-illustration-size: clamp(170px, 18vw, 250px);
-        --error-empty-max-width: min(480px, 100%);
-        --error-empty-title-size: clamp(1.45rem, 2vw, 1.9rem);
-        --error-empty-description-size: clamp(0.95rem, 1.15vw, 1.05rem);
-        --error-empty-title-weight: 600;
-        --error-empty-title-spacing: -0.014em;
-        --error-empty-copy-gap: 10px;
-        --error-empty-description-line-height: 1.44;
-        --error-empty-description-opacity: 0.9;
+.rating {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-0-5);
+
+    mat-icon {
+        width: 13px;
+        height: 13px;
+        font-size: 13px;
     }
+}
+
+.grid-list__state {
+    grid-column: 1 / -1;
+    display: flex;
+    min-height: clamp(320px, 56vh, 620px);
 }
 
 @media (max-width: 768px) {
-    .grid-empty-state {
+    .grid-list__state {
         min-height: clamp(260px, 48vh, 460px);
-        padding: 14px;
-
-        app-playlist-error-view {
-            --error-empty-illustration-size: 165px;
-            --error-empty-max-width: 310px;
-            --error-empty-title-size: 1.3rem;
-            --error-empty-description-size: 0.9rem;
-            --error-empty-title-weight: 600;
-            --error-empty-copy-gap: 8px;
-        }
     }
 }
 
@@ -239,12 +280,24 @@ mat-card {
     }
 }
 
+// ─── Windowed grid (TV shell) ────────────────────────────────────────────────
+// The spacers stand in for whole rows of one measured height, so every row
+// must have it: no skipped-layout placeholder heights, and the title always
+// takes its two clamped lines.
+:host.grid-list--windowed .grid-list__grid mat-card {
+    content-visibility: visible;
+
+    .title {
+        min-height: calc(2em * 1.35);
+    }
+}
+
 .grid-list__tail {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 12px;
-    padding: 18px 0 6px;
+    gap: var(--app-space-3);
+    padding: 18px 0 var(--app-space-1-5);
     color: var(--app-muted-color, inherit);
 
     &.grid-list__tail--error {
@@ -252,11 +305,12 @@ mat-card {
     }
 }
 
-.grid-list__tail--error button {
+// Load more and its retry after an error: the kit's secondary button.
+.grid-list__tail button {
     @include controls.secondary-button;
 }
 
-.grid-filter-clear,
+.grid-filter-clear button,
 .grid-list__tail button {
     app-region: no-drag;
 }
@@ -280,15 +334,13 @@ mat-card {
         }
 
         &:hover {
-            transform: none;
-            box-shadow: none;
             background: var(--app-card-hover-bg);
         }
 
         mat-card-actions {
             display: block;
             min-height: 0;
-            padding: 12px;
+            padding: var(--app-space-3);
         }
 
         .title {
@@ -300,7 +352,7 @@ mat-card {
             text-overflow: ellipsis;
             text-align: start;
             color: var(--app-on-surface);
-            font-size: 0.875rem;
+            font-size: var(--app-text-md);
             font-weight: 600;
             line-height: 20px;
         }
@@ -318,7 +370,7 @@ mat-card {
         box-sizing: border-box;
         height: 44px;
         margin: 0;
-        padding: 12px;
+        padding: var(--app-space-3);
         display: flex;
         flex-direction: column;
         justify-content: center;
@@ -327,19 +379,19 @@ mat-card {
     .grid-skeleton-epg {
         box-sizing: border-box;
         height: 48px;
-        padding: 0 12px 12px;
+        padding: 0 var(--app-space-3) var(--app-space-3);
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: var(--app-space-1-5);
     }
 }
 
 .grid-epg {
     min-height: 40px;
-    margin-top: 8px;
+    margin-top: var(--app-space-2);
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     color: var(--app-muted-color);
 }
 
@@ -348,15 +400,15 @@ mat-card {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.75rem;
+    font-size: var(--app-text-xs);
     line-height: 18px;
 }
 
 .grid-epg-timeline {
     display: flex;
     align-items: center;
-    gap: 6px;
-    font-size: 0.7rem;
+    gap: var(--app-space-1-5);
+    font-size: var(--app-text-2xs);
     line-height: 14px;
     font-variant-numeric: tabular-nums;
 }

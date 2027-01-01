@@ -11,7 +11,7 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { NotificationService } from '@iptvnator/services/notifications';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import {
@@ -35,8 +35,10 @@ import {
     createStalkerInlineDetailState,
     normalizeStalkerEntityId,
     StalkerSelectedVodItem,
-    StalkerStore,
+    StalkerCollectionMetadataService,
+    mergeStalkerDisplayInfo,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import type { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
 import {
     PlaybackPositionRuntimeBridgeService,
@@ -55,57 +57,23 @@ import {
 } from './stalker-collection-detail-mode';
 import { StalkerCollectionFavoritesController } from './stalker-collection-favorites.controller';
 import { StalkerCollectionPlaybackController } from './stalker-collection-playback.controller';
+import { resumeStalkerCollectionVodFromMiniPlayer } from './stalker-vod-mini-player-resume';
 import {
     captureStalkerCollectionStoreState,
     restoreStalkerCollectionStoreState,
 } from './stalker-collection-store-snapshot';
+import {
+    STALKER_VOD_SOURCES_PROVIDERS,
+    StalkerVodSources,
+} from './stalker-vod-sources/stalker-vod-sources.service';
 
 @Component({
     selector: 'app-stalker-collection-detail',
     imports: [PortalDetailShellComponent, StalkerInlineDetailComponent],
-    template: `
-        @if (inlineDetail().categoryId) {
-            <app-stalker-inline-detail
-                [playbackSessionKey]="playbackSessionKey()"
-                [categoryId]="inlineDetail().categoryId"
-                [seriesItem]="inlineDetail().seriesItem"
-                [isSeries]="inlineDetail().isSeries"
-                [vodDetailsItem]="inlineDetail().vodDetailsItem"
-                [isFavorite]="isSelectedVodFavorite()"
-                [playbackPosition]="selectedVodPlaybackPosition()"
-                [inlinePlayback]="inlinePlayback()"
-                [externalPlayback]="externalPlayback.activeSession()"
-                [isWatched]="playback.watchedToggle.isWatched()"
-                [watchedToggleBusy]="playback.watchedToggle.busy()"
-                [watchedToggleReady]="playback.positionLoaded()"
-                [playbackStartPending]="playback.playbackStartPending()"
-                (backClicked)="closeRequested.emit()"
-                (playClicked)="onVodPlay($event)"
-                (resumeClicked)="onVodResume($event)"
-                (favoriteToggled)="onVodFavoriteToggled($event)"
-                (watchedToggled)="playback.toggleSelectedVodWatched($event)"
-                (inlineTimeUpdated)="handleInlineTimeUpdate($event)"
-                (inlinePlaybackClosed)="closeInlinePlayer()"
-                (streamUrlCopied)="showCopyNotification()"
-                (inlineExternalFallbackRequested)="
-                    handleExternalFallbackRequest($event)
-                "
-                (externalPlayRequested)="
-                    playback.vodDetailActions.openExternal($event)
-                "
-                (resetProgressRequested)="
-                    playback.vodDetailActions.resetProgress($event)
-                "
-            />
-        } @else {
-            <app-portal-detail-shell
-                [isLoading]="true"
-                [backAvailable]="false"
-            />
-        }
-    `,
+    templateUrl: './stalker-collection-detail.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     providers: [
+        ...STALKER_VOD_SOURCES_PROVIDERS,
         {
             provide: VIEW_IN_PORTAL_HANDOFF,
             useExisting: forwardRef(() => StalkerCollectionDetailComponent),
@@ -138,10 +106,11 @@ export class StalkerCollectionDetailComponent implements ViewInPortalHandoff {
     private readonly playlistsService = inject(PlaylistsService);
     private readonly router = inject(Router);
     private readonly stalkerStore = inject(StalkerStore);
+    private readonly metadata = inject(StalkerCollectionMetadataService);
     readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK);
     private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
     private readonly portalPlayer = inject(PORTAL_PLAYER);
-    private readonly snackBar = inject(MatSnackBar);
+    private readonly notifications = inject(NotificationService);
     private readonly translateService = inject(TranslateService);
     private readonly logger = createLogger('StalkerCollectionDetail');
     private readonly originalState = captureStalkerCollectionStoreState(
@@ -154,15 +123,17 @@ export class StalkerCollectionDetailComponent implements ViewInPortalHandoff {
         vodDetailsItem: () => this.vodDetailsItem(),
     });
 
+    private readonly vodSources = inject(StalkerVodSources);
     readonly playback = new StalkerCollectionPlaybackController({
         item: () => this.item(),
         stalkerStore: this.stalkerStore,
         playbackPositions: this.playbackPositions,
         portalPlayer: this.portalPlayer,
         externalPlayback: this.externalPlayback,
-        snackBar: this.snackBar,
+        notifications: this.notifications,
         translateService: this.translateService,
         logger: this.logger,
+        vodSources: this.vodSources,
     });
 
     readonly inlinePlayback = this.playback.inlinePlayback;
@@ -204,6 +175,15 @@ export class StalkerCollectionDetailComponent implements ViewInPortalHandoff {
             this.playback.applyRuntimePosition(data)
         );
         inject(DestroyRef).onDestroy(() => unsubscribePositionUpdates?.());
+        resumeStalkerCollectionVodFromMiniPlayer(this);
+        this.vodSources.bind({
+            item: this.vodDetailsItem,
+            playlist: () => {
+                const item = this.item();
+                return item && { id: item.playlistId, name: item.playlistName };
+            },
+            ...this.playback.sourcesHost(),
+        });
 
         effect(() => {
             this.portalFavorites.value();
@@ -212,6 +192,7 @@ export class StalkerCollectionDetailComponent implements ViewInPortalHandoff {
 
         effect(() => {
             const item = this.item();
+            this.metadata.revision();
             const playbackOwnerKey = this.playbackSessionKey();
             untracked(() => {
                 if (playbackOwnerKey !== this.currentPlaybackOwnerKey) {
@@ -341,7 +322,17 @@ export class StalkerCollectionDetailComponent implements ViewInPortalHandoff {
         }
 
         const identity = stalkerCollectionPreparationKey(item, playlist);
-        if (identity === this.preparedIdentity && this.itemDetails()) return;
+        const stalkerItem = this.metadata.item(
+            playlist,
+            resolveStalkerCollectionItem(item)
+        );
+        if (identity === this.preparedIdentity && this.itemDetails()) {
+            const current = this.itemDetails()!;
+            const enriched = mergeStalkerDisplayInfo(current, stalkerItem);
+            if (enriched !== current)
+                this.stalkerStore.setSelectedItem(enriched);
+            return;
+        }
         if (this.preparedIdentity) this.closeInlinePlayer();
         await this.stalkerStore.setCurrentPlaylist(playlist);
         if (requestId !== this.initRequestId) {
@@ -349,7 +340,6 @@ export class StalkerCollectionDetailComponent implements ViewInPortalHandoff {
         }
 
         this.preparedIdentity = identity;
-        const stalkerItem = resolveStalkerCollectionItem(item);
         const detailMode = resolveStalkerCollectionDetailMode(
             item,
             stalkerItem

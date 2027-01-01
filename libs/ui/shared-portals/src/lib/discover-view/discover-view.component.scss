@@ -1,34 +1,35 @@
-// Same theme scope as the actor page — cascades into app-title-results.
+// The page sits on the workspace content surface and reads the app tokens.
+// The names below are the ones the embedded app-title-results grid expects.
 :host {
-    --surface-bg: #fffaf5;
-    --text-primary: #1a1a1a;
-    --text-muted: rgba(26, 26, 26, 0.5);
-    --chip-bg: rgba(0, 0, 0, 0.06);
-    --chip-border: rgba(0, 0, 0, 0.12);
-    --poster-fallback-bg: rgba(0, 0, 0, 0.08);
+    --text-primary: var(--app-on-surface);
+    --text-muted: var(--app-muted-color);
+    --chip-bg: var(--app-neutral-tag-surface);
+    --chip-border: var(--app-separator);
+    --poster-fallback-bg: var(--app-hover-overlay);
 
     display: block;
     height: 100%;
     min-height: 0;
 }
 
-:host-context(.dark-theme) {
-    --surface-bg: #141414;
-    --text-primary: #fff;
-    --text-muted: rgba(255, 255, 255, 0.5);
-    --chip-bg: rgba(255, 255, 255, 0.1);
-    --chip-border: rgba(255, 255, 255, 0.2);
-    --poster-fallback-bg: rgba(255, 255, 255, 0.08);
-}
-
 .discover-view {
-    background: var(--surface-bg);
     color: var(--text-primary);
     display: block;
     height: 100%;
     overflow-y: auto;
-    padding: 24px 32px 48px;
+    padding: var(--app-space-6) var(--app-space-8) var(--app-space-12);
     position: relative;
+
+    &:has(> app-standby-view) {
+        display: flex;
+        flex-direction: column;
+        padding: var(--app-space-6) 0 0;
+        box-sizing: border-box;
+
+        .discover-view__header {
+            padding-inline: var(--app-space-8);
+        }
+    }
 
     &__loading {
         align-items: center;
@@ -46,8 +47,8 @@
 
         h1 {
             color: var(--text-primary);
-            font-size: 2rem;
-            font-weight: 700;
+            font-size: var(--app-text-2xl);
+            font-weight: 600;
             margin: 0;
         }
     }
@@ -61,9 +62,9 @@
     &__facet-chip {
         background: var(--chip-bg);
         border: 1px solid var(--chip-border);
-        border-radius: 999px;
+        border-radius: var(--app-radius-full);
         color: var(--text-primary);
-        font-size: 0.875rem;
+        font-size: var(--app-text-md);
         font-weight: 500;
         padding: 4px 14px;
     }

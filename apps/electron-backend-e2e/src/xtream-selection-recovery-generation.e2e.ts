@@ -19,7 +19,10 @@ import {
     waitForSourceRowIdle,
     type LaunchedElectronApp,
 } from './electron-test-fixtures';
-import { recordCatalogRequests } from './xtream-selection.e2e-support';
+import {
+    recordCatalogRequests,
+    waitForNativeXtreamSource,
+} from './xtream-selection.e2e-support';
 
 async function setReplayFault(
     app: LaunchedElectronApp,
@@ -124,13 +127,7 @@ test('ordinary refresh retry retains recovery ownership before later history rem
             serverUrl: recorder.url,
             contentTypes: ['movie', 'live'],
         });
-        const id = await page.evaluate(async (title) => {
-            const source = (await window.electron.dbGetAppPlaylists()).find(
-                (row) => row.title === title
-            );
-            if (!source) throw new Error('Synthetic source is missing');
-            return source._id;
-        }, title);
+        const id = await waitForNativeXtreamSource(page, title);
         await expect
             .poll(() =>
                 page.evaluate(
@@ -183,6 +180,12 @@ test('ordinary refresh retry retains recovery ownership before later history rem
         ).toBeNull();
         await setReplayFault(app, dataDir, id, true);
         recorder.actions.length = 0;
+        // This case is about recovery after the catalog was cleared and its
+        // import failed. Refresh source no longer clears first, so the flow
+        // that does is selected through its kill switch.
+        await page.evaluate(() =>
+            localStorage.setItem('iptvnator.xtreamRefreshInPlace', 'off')
+        );
         releaseContent = recorder.hold('get_vod_streams');
         await refreshSource(page, title, { confirm: true });
         await expect
@@ -304,7 +307,7 @@ test('ordinary refresh retry retains recovery ownership before later history rem
             .locator('#backup')
             .getByRole('button', { name: 'Export', exact: true })
             .click();
-        await expect(page.getByText('Playlist backup exported.')).toBeVisible();
+        await expect(page.getByText('Source backup exported.')).toBeVisible();
         const exported = (
             JSON.parse(readFileSync(output, 'utf8')) as PlaylistBackupManifestV1
         ).playlists.find(

@@ -151,7 +151,7 @@ closes it on `SIGTERM`. Storage errors are logged by name and route only.
 - `PlaylistStorageBackend` (libs/services) resolves the document store:
   server store in server mode, Electron bridge when `supportsSqlite`, else
   IndexedDB.
-- `@iptvnator/services/server-storage` (sub-entry, kept out of the eager
+- `@iptvnator/shared/server-storage` (sub-entry, kept out of the eager
   barrel): API client, document store, user-data storage, session, migration.
 - `ServerStorageStatusService` (main barrel, tiny): connection state for the
   rail, banner and Settings.

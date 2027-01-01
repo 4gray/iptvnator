@@ -8,6 +8,43 @@ type WorkerIpcContractCase = {
 };
 
 export const playlistId = 'playlist-1';
+const categorySelection = {
+    version: 1,
+    address: {
+        instanceId: 'instance',
+        sourceId: playlistId,
+        sourceIncarnation: 'incarnation',
+        provider: 'xtream',
+        section: 'live',
+        scope: 'shared',
+    },
+    baseline: {
+        revision: 1,
+        defaultEnabled: false,
+        choices: [{ categoryId: '123', enabled: true }],
+    },
+    overrides: null,
+    etag: '"revision1"',
+};
+const categoryPolicy = {
+    categorySelections: [categorySelection],
+    categorySelectionLegacySources: [],
+};
+const m3uHistoryItem = {
+    source: 'm3u',
+    id: 'https://streams.example.test/a',
+    url: 'https://streams.example.test/a',
+    title: 'Synthetic Channel',
+    category_id: 'live',
+    added_at: '2026-06-21T10:00:00.000Z',
+};
+const startupCondition = {
+    playlistId,
+    serverUrl: 'https://provider.example.test',
+    username: 'synthetic',
+    password: 'synthetic',
+    previousUpdateDate: 100,
+};
 export const operationId = 'operation-1';
 const playlist = { id: playlistId, name: 'Playlist', type: 'xtream' };
 const playlists = [playlist];
@@ -18,7 +55,10 @@ const favorites = [{ contentId: 1, playlistId }];
 const recentlyViewed = [{ contentId: 2, playlistId }];
 const categoryIds = [10, 11];
 const reorderUpdates = [{ content_id: 12, position: 1 }];
-const recentItemsBatch = [{ contentId: 13, playlistId }];
+const recentItemsBatch = [
+    { contentId: 13, playlistId },
+    { liveXtreamId: 42, playlistId },
+];
 const contentMetadataPatch = {
     backdropUrl: 'https://image.example/backdrop.jpg',
     tmdbId: 603,
@@ -54,7 +94,27 @@ const tmdbCacheEntry = {
 const vodSourceRequest = {
     title: 'The Matrix',
     year: 1999,
-    excludePlaylistId: playlistId,
+};
+const stalkerCatalogGenreQuery = {
+    type: 'vod',
+    term: '',
+    listing: { categoryId: '7', sortBy: 'added' },
+};
+const stalkerCatalogPage = {
+    type: 'vod',
+    status: 'running',
+    run: 1,
+    nextPage: 2,
+    total: 40,
+    items: [
+        {
+            providerId: '7',
+            title: 'Sample',
+            categoryId: '3',
+            added: null,
+            payload: { id: '7' },
+        },
+    ],
 };
 const vodSourceMatchKeys = ['tmdb:603', 'title:the matrix:1999'];
 const vodSourcePin = {
@@ -65,6 +125,11 @@ const vodSourcePin = {
 };
 
 export const workerIpcContractCases: WorkerIpcContractCase[] = [
+    {
+        operation: 'DB_HISTORY_LOCAL',
+        args: [{ instanceId: 'activity-test-instance', operation: 'read' }],
+        payload: { instanceId: 'activity-test-instance', operation: 'read' },
+    },
     {
         operation: 'DB_FAVORITES_LOCAL',
         args: [{ instanceId: 'activity-test-instance', operation: 'pending' }],
@@ -80,6 +145,40 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         operation: 'DB_CREATE_PLAYLIST',
         args: [playlist],
         payload: playlist,
+    },
+    {
+        operation: 'DB_MUTATE_M3U_FAVORITES',
+        args: [
+            playlistId,
+            {
+                kind: 'add',
+                url: 'https://streams.example.test/a',
+                channelId: 'legacy',
+            },
+        ],
+        payload: {
+            playlistId,
+            mutation: {
+                kind: 'add',
+                url: 'https://streams.example.test/a',
+                channelId: 'legacy',
+            },
+        },
+    },
+    {
+        operation: 'DB_TOUCH_M3U_HISTORY',
+        args: [playlistId, m3uHistoryItem],
+        payload: { playlistId, item: m3uHistoryItem },
+    },
+    {
+        operation: 'DB_GET_M3U_DOCUMENT_META',
+        args: [playlistId],
+        payload: { playlistId },
+    },
+    {
+        operation: 'DB_SAVE_M3U_DOCUMENT_META',
+        args: [playlist],
+        payload: { playlist },
     },
     {
         operation: 'DB_UPSERT_APP_PLAYLIST',
@@ -112,7 +211,23 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId },
     },
     {
+        // The two-part read is the same operation with a flag.
+        operation: 'DB_GET_APP_PLAYLIST',
+        args: [playlistId, { split: true }],
+        payload: { playlistId, split: true },
+    },
+    {
+        operation: 'DB_GET_APP_PLAYLIST',
+        args: [playlistId, { split: false }],
+        payload: { playlistId },
+    },
+    {
         operation: 'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS',
+        args: [playlistId],
+        payload: { playlistId },
+    },
+    {
+        operation: 'DB_GET_M3U_FAVORITES_DOCUMENT',
         args: [playlistId],
         payload: { playlistId },
     },
@@ -125,6 +240,31 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         operation: 'DB_UPDATE_PLAYLIST',
         args: [playlistId, playlistUpdates],
         payload: { playlistId, updates: playlistUpdates },
+    },
+    {
+        operation: 'DB_UPDATE_PLAYLIST',
+        args: [
+            playlistId,
+            { updateDate: 42 },
+            {
+                playlistId,
+                serverUrl: 'https://portal.example.test',
+                username: 'synthetic-user',
+                password: 'synthetic-password',
+                previousUpdateDate: null,
+            },
+        ],
+        payload: {
+            playlistId,
+            updates: { updateDate: 42 },
+            condition: {
+                playlistId,
+                serverUrl: 'https://portal.example.test',
+                username: 'synthetic-user',
+                password: 'synthetic-password',
+                previousUpdateDate: null,
+            },
+        },
     },
     {
         operation: 'DB_SET_PLAYLIST_SERVER_TIMEZONE',
@@ -207,14 +347,32 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
     },
     {
         operation: 'DB_SAVE_CATEGORIES',
-        args: [playlistId, categories, 'live', categoryIds, categoryIds],
+        args: [
+            playlistId,
+            categories,
+            'live',
+            categoryIds,
+            categoryIds,
+            [[17, 42]],
+        ],
         payload: {
             playlistId,
             categories,
             type: 'live',
             hiddenCategoryXtreamIds: categoryIds,
             lockedCategoryXtreamIds: categoryIds,
+            retainedCategoryIds: [[17, 42]],
         },
+    },
+    {
+        operation: 'DB_RECOVER_XTREAM_CATEGORY_IDS',
+        args: [playlistId, categories, 'live', 'activity-test-instance'],
+        payload: { playlistId, categories, type: 'live' },
+    },
+    {
+        operation: 'DB_READ_STANDALONE_CATEGORY_SELECTION',
+        args: [playlistId, 'live', 'activity-test-instance', 'untrusted-path'],
+        payload: { playlistId, type: 'live' },
     },
     {
         operation: 'DB_GET_ALL_CATEGORIES',
@@ -247,9 +405,59 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId, type: 'movie' },
     },
     {
+        operation: 'DB_GET_CONTENT',
+        args: [playlistId, 'movie', { text: true }],
+        payload: { playlistId, type: 'movie', text: true },
+    },
+    {
+        // Only the exact request asks the worker for text.
+        operation: 'DB_GET_CONTENT',
+        args: [playlistId, 'movie', { text: 'yes' }],
+        payload: { playlistId, type: 'movie' },
+    },
+    {
+        operation: 'DB_GET_CONTENT',
+        args: [playlistId, 'live', categorySelection],
+        payload: { playlistId, type: 'live', categorySelection },
+    },
+    {
+        operation: 'DB_GET_CONTENT',
+        args: [playlistId, 'live', { ...categorySelection, text: true }],
+        payload: {
+            playlistId,
+            type: 'live',
+            categorySelection: { ...categorySelection, text: true },
+        },
+    },
+    {
+        operation: 'DB_GET_CONTENT_HEAD',
+        args: [playlistId, 'movie', 50, categorySelection],
+        payload: { playlistId, type: 'movie', limit: 50, categorySelection },
+    },
+    {
+        operation: 'DB_GET_CONTENT_HEAD',
+        args: [playlistId, 'movie', 50],
+        payload: { playlistId, type: 'movie', limit: 50 },
+    },
+    {
+        operation: 'DB_LIBRARY',
+        args: [{ action: 'sync', cursor: 0 }],
+        payload: { action: 'sync', cursor: 0 },
+    },
+    {
         operation: 'DB_GET_GLOBAL_RECENTLY_ADDED',
         args: ['vod', 50, 'xtream'],
         payload: { kind: 'vod', limit: 50, playlistType: 'xtream' },
+    },
+    {
+        operation: 'DB_GET_GLOBAL_RECENTLY_ADDED',
+        args: ['all', 20, 'xtream', categoryPolicy],
+        payload: {
+            kind: 'all',
+            limit: 20,
+            playlistType: 'xtream',
+            categoryPolicy,
+        },
     },
     {
         operation: 'DB_SAVE_CONTENT',
@@ -298,11 +506,75 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         },
     },
     {
+        operation: 'DB_GET_CONTENT_BY_XTREAM_ID',
+        args: [42, playlistId, 'live', undefined, 8, undefined, true],
+        payload: {
+            xtreamId: 42,
+            playlistId,
+            contentType: 'live',
+            categoryId: 8,
+            fallbackToUniqueCategory: true,
+        },
+    },
+    {
         operation: 'DB_SET_CONTENT_METADATA_IF_MISSING',
         // Same object on both sides: the patch must cross the boundary
         // unreshaped, or the worker reads fields the caller never sent.
         args: [12, contentMetadataPatch],
         payload: { contentId: 12, patch: contentMetadataPatch },
+    },
+    {
+        operation: 'DB_SEARCH_EPG_PROGRAMS',
+        args: ['  news  ', 25],
+        payload: { term: 'news', limit: 25 },
+    },
+    {
+        operation: 'DB_GET_CATEGORIES',
+        args: [playlistId, 'live', categorySelection],
+        payload: { playlistId, type: 'live', categorySelection },
+    },
+    {
+        operation: 'DB_GET_CONTENT',
+        args: [playlistId, 'live', categorySelection],
+        payload: { playlistId, type: 'live', categorySelection },
+    },
+    {
+        operation: 'DB_SEARCH_CONTENT',
+        args: [playlistId, 'news', ['live'], true, categoryPolicy],
+        payload: {
+            playlistId,
+            searchTerm: 'news',
+            types: ['live'],
+            excludeHidden: true,
+            categoryPolicy,
+        },
+    },
+    {
+        operation: 'DB_GLOBAL_SEARCH',
+        args: [
+            'news',
+            ['live'],
+            true,
+            ['xtream'],
+            { limit: 40, ...categoryPolicy },
+        ],
+        payload: {
+            searchTerm: 'news',
+            types: ['live'],
+            excludeHidden: true,
+            sources: ['xtream'],
+            options: { limit: 40, ...categoryPolicy },
+        },
+    },
+    {
+        operation: 'DB_SEARCH_CONTENT',
+        args: [playlistId, 'synthetic', ['movie']],
+        payload: {
+            playlistId,
+            searchTerm: 'synthetic',
+            types: ['movie'],
+            excludeHidden: false,
+        },
     },
     {
         operation: 'DB_SEARCH_CONTENT',
@@ -339,6 +611,28 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         operation: 'DB_DELETE_XTREAM_CONTENT',
         args: [playlistId, operationId],
         payload: { playlistId, operationId },
+        forwardsEvents: true,
+    },
+    {
+        operation: 'DB_DELETE_XTREAM_CONTENT',
+        args: [playlistId, operationId, ['live'], startupCondition],
+        payload: {
+            playlistId,
+            operationId,
+            contentTypes: ['live'],
+            startupCondition,
+        },
+        forwardsEvents: true,
+    },
+    {
+        operation: 'DB_DELETE_XTREAM_CONTENT',
+        args: [playlistId, operationId, ['movie'], undefined, true],
+        payload: {
+            playlistId,
+            operationId,
+            contentTypes: ['movie'],
+            retainRows: true,
+        },
         forwardsEvents: true,
     },
     {
@@ -426,9 +720,31 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         },
     },
     {
+        operation: 'DB_ADD_RECENT_ITEM',
+        args: [13, playlistId, undefined, '2026-01-01T00:00:00.123Z'],
+        payload: {
+            contentId: 13,
+            playlistId,
+            backdropUrl: undefined,
+            viewedAt: '2026-01-01T00:00:00.123Z',
+        },
+    },
+    {
         operation: 'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
         args: [playlistId],
         payload: { playlistId },
+    },
+    {
+        operation: 'DB_ADD_RECENT_ITEM',
+        args: [
+            { xtreamId: 42, viewedAt: '2026-01-01T00:00:00.123Z' },
+            playlistId,
+        ],
+        payload: {
+            contentId: { xtreamId: 42, viewedAt: '2026-01-01T00:00:00.123Z' },
+            playlistId,
+            backdropUrl: undefined,
+        },
     },
     {
         operation: 'DB_REMOVE_RECENT_ITEM',
@@ -553,5 +869,38 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         operation: 'DB_CLEAR_VOD_SOURCE_PIN',
         args: [vodSourceMatchKeys],
         payload: { matchKeys: vodSourceMatchKeys },
+    },
+    {
+        operation: 'DB_GET_STALKER_CATALOG_STATE',
+        args: ['playlist-1'],
+        payload: { playlistId: 'playlist-1' },
+    },
+    {
+        operation: 'DB_SAVE_STALKER_CATALOG_PAGE',
+        args: ['playlist-1', stalkerCatalogPage],
+        payload: { playlistId: 'playlist-1', page: stalkerCatalogPage },
+    },
+    {
+        operation: 'DB_CLEAR_STALKER_CATALOG',
+        args: ['playlist-1'],
+        payload: { playlistId: 'playlist-1' },
+    },
+    {
+        operation: 'DB_SEARCH_STALKER_CATALOG',
+        args: ['playlist-1', { type: 'vod', term: 'matrix', page: 1 }],
+        payload: {
+            playlistId: 'playlist-1',
+            query: { type: 'vod', term: 'matrix', page: 1 },
+        },
+    },
+    {
+        operation: 'DB_GET_STALKER_CATALOG_GENRES',
+        args: ['playlist-1', stalkerCatalogGenreQuery],
+        payload: { playlistId: 'playlist-1', query: stalkerCatalogGenreQuery },
+    },
+    {
+        operation: 'DB_GET_STALKER_CATALOG_ITEM',
+        args: ['playlist-1', 'vod', '42'],
+        payload: { playlistId: 'playlist-1', type: 'vod', providerId: '42' },
     },
 ];

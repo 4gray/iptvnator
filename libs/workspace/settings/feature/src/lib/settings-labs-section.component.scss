@@ -1,0 +1,118 @@
+// The settings page styles (.settings-card, .setting-item, chips) are
+// global to the page; only the lab row's own parts live here.
+:host {
+    display: contents;
+}
+
+// One card, one compact row per lab; what a lab needs opens under its row.
+.lab-card + .lab-card {
+    border-top: 1px solid var(--settings-item-border);
+}
+
+.lab-item {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--app-space-3);
+}
+
+.lab-item__glyph {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--app-radius-lg, 10px);
+    background: var(--app-selection-surface);
+    color: var(--app-selection-color);
+
+    mat-icon {
+        width: 20px;
+        height: 20px;
+        font-size: 20px;
+    }
+}
+
+// "2 of 5 ready" stays on the closed row, so nothing that blocks a lab is
+// hidden behind the disclosure.
+.lab-item__readiness {
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.lab-item__readiness--blocked {
+    color: var(--app-status-warning);
+}
+
+// A lab that is on but cannot work says why without opening the details.
+.lab-item__blocker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-1) var(--app-space-1-5);
+    color: var(--app-status-warning);
+    font-size: var(--app-text-xs);
+
+    mat-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+    }
+}
+
+.lab-item__blocker-link {
+    color: var(--app-selection-color);
+    font-weight: 500;
+}
+
+.lab-item__controls {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+}
+
+.lab-item__disclosure mat-icon {
+    transition: transform 160ms ease-out;
+}
+
+.lab-card--open .lab-item__disclosure mat-icon {
+    transform: rotate(180deg);
+}
+
+// Keeps the switches of labs with and without details in one column.
+.lab-item__disclosure-gap {
+    width: 32px;
+    height: 32px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lab-item__disclosure mat-icon {
+        transition: none;
+    }
+}
+
+// Aligned with the lab's text, under the glyph column.
+.lab-card__requirements {
+    padding: 0 var(--app-space-4) var(--app-space-2-5)
+        calc(var(--app-space-12) + var(--app-space-4) + var(--app-space-0-5));
+}
+
+@media (max-width: 560px) {
+    .lab-card__requirements {
+        padding-left: var(--app-space-4);
+    }
+}
+
+.lab-item__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-2);
+    margin-top: var(--app-space-3);
+}
+
+.lab-note {
+    margin-top: var(--app-space-2-5);
+}

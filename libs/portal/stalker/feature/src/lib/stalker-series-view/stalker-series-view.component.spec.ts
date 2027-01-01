@@ -1,4 +1,7 @@
-import { StalkerEpisodeResolver } from '@iptvnator/portal/stalker/data-access';
+import {
+    StalkerEpisodeResolver,
+    mapVodSeriesEpisodes,
+} from '@iptvnator/portal/stalker/data-access';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { PlaybackPositionData } from '@iptvnator/shared/interfaces';
@@ -19,9 +22,11 @@ describe('StalkerSeriesViewComponent', () => {
         vodSeriesSeasonsResource,
         fetchVodSeriesEpisodes,
         resolveVodPlayback,
+        getSeriesPlaybackPositions,
         openResolvedPlayback,
         openExternalPlayback,
         isEmbeddedPlayer,
+        seriesAutoplay,
         fetchLinkToPlay,
         currentPlaylist,
         createFixture,
@@ -153,6 +158,138 @@ describe('StalkerSeriesViewComponent', () => {
                 catalog,
             });
         }
+    });
+
+    it('starting an episode drops a shuffle still waiting for its season', async () => {
+        await stabilize();
+        const seasonContainer = fixture.debugElement.query(
+            By.directive(StubSeasonContainerComponent)
+        ).componentInstance as StubSeasonContainerComponent;
+        const episode = Object.values(
+            fixture.componentInstance.mappedSeasons()
+        )[0][0];
+
+        fixture.componentInstance.onEpisodeClicked(episode as never);
+
+        expect(seasonContainer.cancelRandomEpisodeCalls).toBe(1);
+    });
+
+    it('profile switch cancels a shuffle waiting for its season', async () => {
+        await stabilize();
+        const seasonContainer = fixture.debugElement.query(
+            By.directive(StubSeasonContainerComponent)
+        ).componentInstance as StubSeasonContainerComponent;
+
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+
+        expect(seasonContainer.cancelRandomEpisodeCalls).toBe(1);
+    });
+
+    it('lazy hero Play cancels shuffle before its season finishes loading', async () => {
+        await stabilize();
+        const component = fixture.componentInstance;
+        const seasonContainer = fixture.debugElement.query(
+            By.directive(StubSeasonContainerComponent)
+        ).componentInstance as StubSeasonContainerComponent;
+        let release!: (loaded: boolean) => void;
+        jest.spyOn(component, 'loadEpisodesForSeason').mockReturnValue(
+            new Promise<boolean>((resolve) => {
+                release = resolve;
+            })
+        );
+        jest.spyOn(component, 'quickStartAction').mockReturnValue({
+            disabled: false,
+            lazySeason: { id: 'season-2', video_id: '50001', episodes: [] },
+        } as never);
+
+        const start = component.playQuickStartEpisode();
+        try {
+            expect(component.loadEpisodesForSeason).toHaveBeenCalledTimes(1);
+            expect(seasonContainer.cancelRandomEpisodeCalls).toBe(1);
+            expect(resolveVodPlayback).not.toHaveBeenCalled();
+        } finally {
+            release(false);
+            await start;
+        }
+    });
+
+    it.each([false, true])(
+        'lazy hero completion respects a newer Shuffle: %s',
+        async (shuffleWhileLoading) => {
+            await stabilize();
+            const component = fixture.componentInstance;
+            const container = fixture.debugElement.query(
+                By.directive(StubSeasonContainerComponent)
+            ).componentInstance as StubSeasonContainerComponent;
+            let release!: () => void;
+            let loaded = false;
+            jest.spyOn(component, 'loadEpisodesForSeason').mockReturnValue(
+                new Promise<boolean>((resolve) => {
+                    release = () => resolve(true);
+                })
+            );
+            const episode = Object.values(component.mappedSeasons())[0][0];
+            jest.spyOn(component, 'quickStartAction').mockImplementation(() =>
+                loaded
+                    ? ({ disabled: false, action: { episode } } as never)
+                    : ({
+                          disabled: false,
+                          lazySeason: {
+                              id: 'season-2',
+                              video_id: '50001',
+                              episodes: [],
+                          },
+                      } as never)
+            );
+            const launch = jest.spyOn(component, 'onEpisodeClicked');
+            const start = component.playQuickStartEpisode();
+            expect(component.loadEpisodesForSeason).toHaveBeenCalledTimes(1);
+            expect(container.cancelRandomEpisodeCalls).toBe(1);
+            if (shuffleWhileLoading) {
+                container.randomEpisode.requestVersion.update((v) => v + 1);
+            }
+            loaded = true;
+            release();
+            await start;
+            await settleStart();
+
+            expect(launch).toHaveBeenCalledTimes(shuffleWhileLoading ? 0 : 1);
+            expect(container.cancelRandomEpisodeCalls).toBe(
+                shuffleWhileLoading ? 1 : 2
+            );
+        }
+    );
+
+    it('fullscreen season selection cancels shuffle without moving the detail list', async () => {
+        serialSeasonsResource.update((seasons) => [
+            ...seasons,
+            {
+                id: 'season-2',
+                name: 'Season 2',
+                cmd: '/media/file_30002.mpg',
+                series: [1],
+            },
+        ]);
+        await stabilize();
+        const component = fixture.componentInstance;
+        component.inlinePlayback.set({
+            streamUrl: 'https://media.example.test/episode',
+            title: 'Synthetic episode',
+        });
+        fixture.detectChanges();
+        const seasonContainer = fixture.debugElement.query(
+            By.directive(StubSeasonContainerComponent)
+        ).componentInstance as StubSeasonContainerComponent;
+        seasonContainer.selectedSeason.set('1');
+        seasonContainer.cancelRandomEpisodeCalls = 0;
+        const inlinePlayer = fixture.debugElement.query(
+            By.directive(StubPortalInlinePlayerComponent)
+        ).componentInstance as StubPortalInlinePlayerComponent;
+
+        inlinePlayer.episodePanelSeasonSelected.emit('2');
+
+        expect(seasonContainer.cancelRandomEpisodeCalls).toBe(1);
+        expect(seasonContainer.selectedSeason()).toBe('1');
     });
 
     it('keeps provider episodes playable while hiding download presentation', async () => {
@@ -390,7 +527,8 @@ describe('StalkerSeriesViewComponent', () => {
 
         expect(fetchVodSeriesEpisodes).toHaveBeenCalledWith(
             '50001',
-            'season-1'
+            'season-1',
+            expect.any(Function)
         );
         expect(resolveVodPlayback).toHaveBeenCalledWith(
             '/media/file_episode-1.mpg',
@@ -502,7 +640,8 @@ describe('StalkerSeriesViewComponent', () => {
 
         expect(fetchVodSeriesEpisodes).toHaveBeenCalledWith(
             '50001',
-            'season-1'
+            'season-1',
+            expect.any(Function)
         );
         expect(resolveVodPlayback).toHaveBeenCalledWith(
             '/media/file_episode-1.mpg',
@@ -620,6 +759,21 @@ describe('StalkerSeriesViewComponent', () => {
         const firstEpisodeKey = inlinePlayer.playbackSessionKey();
         expect(firstEpisodeKey).not.toBe('');
 
+        seriesAutoplay.set(false);
+        fixture.detectChanges();
+        inlinePlayer.playbackEnded.emit();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(inlinePlayer.playbackSessionKey()).toBe(firstEpisodeKey);
+        expect(inlinePlayer.seriesNavigation()).toEqual({
+            canPrevious: false,
+            canNext: true,
+            autoplayEnabled: false,
+        });
+
+        seriesAutoplay.set(true);
+        fixture.detectChanges();
         inlinePlayer.playbackEnded.emit();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -749,7 +903,8 @@ describe('StalkerSeriesViewComponent', () => {
 
         expect(fetchVodSeriesEpisodes).toHaveBeenCalledWith(
             '50001',
-            'season-2'
+            'season-2',
+            expect.any(Function)
         );
         expect(resolveVodPlayback).toHaveBeenCalledWith(
             '/media/file_episode-2.mpg',
@@ -759,5 +914,125 @@ describe('StalkerSeriesViewComponent', () => {
             expect.any(Number),
             undefined
         );
+    });
+
+    it('hydrates lazy VOD-series seasons when saved playback positions exist and points quick start to the next unwatched episode', async () => {
+        selectedContentType.set('vod');
+        selectedItem.set({
+            id: '50001',
+            is_series: true,
+            info: {
+                name: 'VOD Flagged Series',
+                description: 'Lazy seasons',
+                movie_image: 'vod-series.jpg',
+            },
+        });
+        serialSeasonsResource.set([]);
+        vodSeriesSeasonsResource.set([
+            {
+                id: 'season-1',
+                video_id: '50001',
+                season_number: '1',
+                name: 'Season 1',
+            },
+            {
+                id: 'season-2',
+                video_id: '50001',
+                season_number: '2',
+                name: 'Season 2',
+            },
+            {
+                id: 'season-3',
+                video_id: '50001',
+                season_number: '3',
+                name: 'Season 3',
+            },
+            {
+                id: 'season-4',
+                video_id: '50001',
+                season_number: '4',
+                name: 'Season 4',
+            },
+        ]);
+        const seasonFourMapped = mapVodSeriesEpisodes(
+            [
+                {
+                    id: 'season-4',
+                    video_id: '50001',
+                    season_number: '4',
+                    name: 'Season 4',
+                    episodes: [
+                        {
+                            id: 'season-4-ep-1',
+                            series_number: 1,
+                            name: 'season-4 Episode 1',
+                        },
+                        {
+                            id: 'season-4-ep-2',
+                            series_number: 2,
+                            name: 'season-4 Episode 2',
+                        },
+                    ],
+                    isLoading: false,
+                    isExpanded: false,
+                },
+            ],
+            { parentSeriesId: 50001 }
+        )['4'];
+        getSeriesPlaybackPositions.mockResolvedValue([
+            {
+                contentXtreamId: Number(seasonFourMapped[0].id),
+                contentType: 'episode',
+                seriesXtreamId: 50001,
+                seasonNumber: 4,
+                episodeNumber: 1,
+                positionSeconds: 95,
+                durationSeconds: 100,
+                updatedAt: '2026-10-05T10:00:00.000Z',
+            },
+            {
+                contentXtreamId: Number(seasonFourMapped[1].id),
+                contentType: 'episode',
+                seriesXtreamId: 50001,
+                seasonNumber: 4,
+                episodeNumber: 2,
+                positionSeconds: 95,
+                durationSeconds: 100,
+                updatedAt: '2026-10-05T11:00:00.000Z',
+            },
+        ]);
+        fetchVodSeriesEpisodes.mockImplementation(
+            async (_videoId: string, seasonId: string) => [
+                {
+                    id: `${seasonId}-ep-1`,
+                    series_number: 1,
+                    name: `${seasonId} Episode 1`,
+                },
+                {
+                    id: `${seasonId}-ep-2`,
+                    series_number: 2,
+                    name: `${seasonId} Episode 2`,
+                },
+                {
+                    id: `${seasonId}-ep-3`,
+                    series_number: 3,
+                    name: `${seasonId} Episode 3`,
+                },
+            ]
+        );
+
+        await stabilize();
+        await settleStart();
+        await stabilize();
+
+        expect(fetchVodSeriesEpisodes).toHaveBeenCalledTimes(4);
+        expect(fixture.componentInstance.hasUnloadedVodSeasons()).toBe(false);
+        expect(fixture.componentInstance.unloadedVodSeasonKeys()).toEqual([]);
+
+        const quickStartButton: HTMLButtonElement | null =
+            fixture.nativeElement.querySelector(
+                '[data-testid="series-quick-start"]'
+            );
+        expect(quickStartButton?.textContent).toContain('S04E03');
     });
 });

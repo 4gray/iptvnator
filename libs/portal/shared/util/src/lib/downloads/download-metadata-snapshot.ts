@@ -84,7 +84,8 @@ interface DownloadSnapshotFields {
     posterUrl?: string;
     backdropUrl?: string;
     tmdbId?: number;
-    providerCategoryId?: string;
+    /** Xtream and Stalker portals send category ids as strings or numbers. */
+    providerCategoryId?: string | number;
     cast?: readonly DownloadMetadataPerson[];
     creators?: readonly DownloadMetadataPerson[];
     enrichedAt?: string;
@@ -96,9 +97,28 @@ export interface DownloadSeriesEpisodeSnapshotInput extends DownloadSnapshotFiel
     episode: DownloadEpisodeMetadata;
 }
 
-function text(value: string | undefined): string | undefined {
-    const normalized = value?.trim();
+export function downloadMetadataString(value: unknown): string | undefined {
+    if (
+        value === null ||
+        value === undefined ||
+        typeof value === 'object' ||
+        typeof value === 'function'
+    ) {
+        return undefined;
+    }
+    return String(value);
+}
+
+function text(value: unknown): string | undefined {
+    const normalized = downloadMetadataString(value)?.trim();
     return normalized ? normalized : undefined;
+}
+
+function identifier(value: string | number | undefined): string | undefined {
+    if (typeof value === 'number') {
+        return Number.isFinite(value) ? String(value) : undefined;
+    }
+    return typeof value === 'string' ? text(value) : undefined;
 }
 
 function finite(value: number | undefined): number | undefined {
@@ -197,7 +217,7 @@ function stringList(
     values: readonly string[] | undefined,
     limit: number
 ): string[] | undefined {
-    if (!values) {
+    if (!Array.isArray(values)) {
         return undefined;
     }
     const normalized: string[] = [];
@@ -217,6 +237,9 @@ function stringList(
 }
 
 function person(value: DownloadMetadataPerson): DownloadMetadataPerson | null {
+    if (!value || typeof value !== 'object') {
+        return null;
+    }
     const name = text(value.name);
     if (!name) {
         return null;
@@ -235,7 +258,7 @@ function person(value: DownloadMetadataPerson): DownloadMetadataPerson | null {
 function people(
     values: readonly DownloadMetadataPerson[] | undefined
 ): DownloadMetadataPerson[] | undefined {
-    if (!values) {
+    if (!Array.isArray(values)) {
         return undefined;
     }
     const normalized: DownloadMetadataPerson[] = [];
@@ -277,14 +300,14 @@ function snapshotFields(input: DownloadSnapshotFields) {
     const posterUrl = artworkUrl(input.posterUrl);
     const backdropUrl = artworkUrl(input.backdropUrl);
     const tmdbId = integer(input.tmdbId);
-    const providerCategoryId = text(input.providerCategoryId);
+    const providerCategoryId = identifier(input.providerCategoryId);
     const cast = people(input.cast);
     const creators = people(input.creators);
 
     return {
         version: 1 as const,
-        language: input.language.trim(),
-        title: input.title.trim(),
+        language: text(input.language) ?? '',
+        title: text(input.title) ?? '',
         ...(originalTitle === undefined ? {} : { originalTitle }),
         ...(plot === undefined ? {} : { plot }),
         ...(releaseDate === undefined ? {} : { releaseDate }),

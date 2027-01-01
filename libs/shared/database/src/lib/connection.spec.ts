@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { getTableColumns } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { __databaseConnectionTestHooks } from './connection';
-import { categories, downloads } from './schema';
+import { categories, downloads, epgChannelNames } from './schema';
 
 function compactSql(statement: string): string {
     return statement.replace(/\s+/g, ' ').trim();
@@ -98,7 +98,7 @@ function rebuildDownloadsInElectron(metadataSnapshot: string): {
             metadataSnapshot,
             'stalker-lazy-vod'
         );
-        console.log = () => undefined;
+        console.log = console.info = () => undefined;
         __databaseConnectionTestHooks.ensureDownloadsPauseResumeSchema(sqlite);
         const row = sqlite.prepare(
             'SELECT metadata_snapshot, episode_identity_scope FROM downloads WHERE id = 1'
@@ -151,7 +151,6 @@ describe('database schema statements', () => {
         columnMigrationStatements,
         indexMigrationStatements,
         normalizeXtreamContentAddedEpochs,
-        ensureContentTitleFts,
     } = __databaseConnectionTestHooks;
     const ensureDownloadsPauseResumeSchema = (
         __databaseConnectionTestHooks as unknown as {
@@ -220,15 +219,16 @@ describe('database schema statements', () => {
         );
         const categoryForeignKeys = getTableConfig(categories).foreignKeys;
         const downloadForeignKeys = getTableConfig(downloads).foreignKeys;
+        const epgChannelNameForeignKeys =
+            getTableConfig(epgChannelNames).foreignKeys;
 
         expect(schemaSql).toContain('CREATE TABLE IF NOT EXISTS playlists');
         expect(schemaSql).toContain('CREATE TABLE IF NOT EXISTS categories');
         expect(schemaSql).toContain('CREATE TABLE IF NOT EXISTS content');
         expect(schemaSql).toContain('CREATE TABLE IF NOT EXISTS epg_channels');
+        expect(schemaSql).toContain('CREATE TABLE IF NOT EXISTS epg_channel_names');
         expect(schemaSql).toContain('CREATE TABLE IF NOT EXISTS epg_programs');
-        expect(schemaSql).toContain(
-            'CREATE VIRTUAL TABLE IF NOT EXISTS epg_programs_fts USING fts5'
-        );
+        expect(schemaSql).not.toContain('epg_programs_fts');
         expect(schemaSql).toContain(
             'CREATE VIRTUAL TABLE IF NOT EXISTS content_title_fts USING fts5'
         );
@@ -242,6 +242,7 @@ describe('database schema statements', () => {
         );
         expect(categoryForeignKeys).toHaveLength(1);
         expect(downloadForeignKeys).toHaveLength(0);
+        expect(epgChannelNameForeignKeys).toHaveLength(1);
         expect(schemaSql).toContain('request_headers TEXT');
         expect(schemaSql).toContain('resume_validator TEXT');
         expect(schemaSql).toContain('metadata_snapshot TEXT');
@@ -254,15 +255,6 @@ describe('database schema statements', () => {
         );
         expect(schemaSql).toContain(
             'CREATE UNIQUE INDEX IF NOT EXISTS recently_viewed_content_playlist_unique'
-        );
-        expect(schemaSql).toContain(
-            'CREATE TRIGGER IF NOT EXISTS epg_programs_ai'
-        );
-        expect(schemaSql).toContain(
-            'CREATE TRIGGER IF NOT EXISTS epg_programs_ad'
-        );
-        expect(schemaSql).toContain(
-            'CREATE TRIGGER IF NOT EXISTS epg_programs_au'
         );
         expect(schemaSql).toContain(
             'CREATE TRIGGER IF NOT EXISTS content_title_fts_ai'
@@ -417,58 +409,6 @@ describe('database schema statements', () => {
         expect(transaction).not.toHaveBeenCalled();
     });
 
-    it('rebuilds the content title FTS index once for existing content', () => {
-        const selectGet = jest.fn().mockReturnValue(undefined);
-        const rebuildRun = jest.fn();
-        const stateRun = jest.fn();
-        const prepare = jest.fn((statement: string) => {
-            if (statement.includes('SELECT value FROM app_state')) {
-                return { get: selectGet };
-            }
-            if (statement.includes('content_title_fts')) {
-                return { run: rebuildRun };
-            }
-            if (statement.includes('INSERT INTO app_state')) {
-                return { run: stateRun };
-            }
-
-            throw new Error(`Unexpected statement: ${compactSql(statement)}`);
-        });
-        const transaction = jest.fn((callback: () => void) => callback);
-        const sqlite = {
-            prepare,
-            transaction,
-        } as unknown as Parameters<typeof ensureContentTitleFts>[0];
-
-        ensureContentTitleFts(sqlite);
-
-        expect(transaction).toHaveBeenCalledTimes(1);
-        expect(rebuildRun).toHaveBeenCalledTimes(1);
-        expect(stateRun).toHaveBeenCalledWith(
-            'migration:content-title-fts-trigram:v1'
-        );
-    });
-
-    it('skips content title FTS rebuild after it has run', () => {
-        const selectGet = jest.fn().mockReturnValue({ value: 'done' });
-        const prepare = jest.fn((statement: string) => {
-            if (statement.includes('SELECT value FROM app_state')) {
-                return { get: selectGet };
-            }
-
-            throw new Error(`Unexpected statement: ${compactSql(statement)}`);
-        });
-        const transaction = jest.fn((callback: () => void) => callback);
-        const sqlite = {
-            prepare,
-            transaction,
-        } as unknown as Parameters<typeof ensureContentTitleFts>[0];
-
-        ensureContentTitleFts(sqlite);
-
-        expect(transaction).not.toHaveBeenCalled();
-    });
-
     it('backfills the content title FTS index before content-mutating migrations', () => {
         const callOrder: string[] = [];
         const runMigrations = (
@@ -496,6 +436,10 @@ describe('database schema statements', () => {
                             return undefined;
                         },
                     };
+                }
+                // A catalog small enough to rebuild during startup.
+                if (statement.includes('SELECT COUNT(*) AS n FROM')) {
+                    return { get: () => ({ n: 0 }) };
                 }
                 if (
                     statement.includes(

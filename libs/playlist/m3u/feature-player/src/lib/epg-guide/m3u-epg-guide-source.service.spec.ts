@@ -1,13 +1,27 @@
-import { signal } from '@angular/core';
+import {
+    EnvironmentInjector,
+    runInInjectionContext,
+    signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, Subject } from 'rxjs';
-import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
-import { ChannelActions } from '@iptvnator/m3u-state';
+import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+import {
+    EpgChannelLogoService,
+    EpgRuntimeBridgeService,
+    EpgService,
+} from '@iptvnator/epg/data-access';
+import { ChannelActions, EpgActions } from '@iptvnator/m3u-state';
 import { SettingsStore } from '@iptvnator/services';
+import { NotificationService } from '@iptvnator/services/notifications';
 import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
 import { M3uEpgGuideSourceService } from './m3u-epg-guide-source.service';
+import {
+    M3U_GUIDE_EPG_REFRESH_DEBOUNCE_MS,
+    M3U_GUIDE_KEEP_PROGRAMMES_KILL_SWITCH_KEY,
+} from './m3u-guide-stability';
 
 function makeChannel(
     id: string,
@@ -30,6 +44,8 @@ function makeChannel(
         },
         http: { referrer: '', 'user-agent': '', origin: '' },
         radio: overrides.radio ?? 'false',
+        ...(overrides.catchup ? { catchup: overrides.catchup } : {}),
+        ...(overrides.timeshift ? { timeshift: overrides.timeshift } : {}),
     } as Channel;
 }
 
@@ -50,20 +66,27 @@ describe('M3uEpgGuideSourceService', () => {
     const activeChannel = signal<Channel | null>(null);
     const activePlaybackUrl = signal<string | null>(null);
     const selectedGroup = signal<string | null>(null);
+    const resolvedEpgOffsetMinutes = signal(0);
     const dispatch = jest.fn();
+    const notifyError = jest.fn();
     const getProgramsForChannels = jest.fn();
     const getProgramCoverage = jest.fn();
     const searchPrograms = jest.fn();
     let service: M3uEpgGuideSourceService;
     let translateStub: { instant: (key: string) => string };
     let onLangChange: Subject<{ lang: string }>;
+    let epgDataRefreshed$: Subject<void>;
+    const clearRevision = signal(0);
 
     beforeEach(() => {
         dispatch.mockReset();
+        notifyError.mockReset();
         getProgramsForChannels.mockReset();
         getProgramCoverage.mockReset();
         searchPrograms.mockReset();
         onLangChange = new Subject<{ lang: string }>();
+        epgDataRefreshed$ = new Subject<void>();
+        clearRevision.set(0);
         translateStub = { instant: (key: string) => key };
         channels.set([
             makeChannel('a', { tvgId: 'a.tv', group: 'News' }),
@@ -73,21 +96,42 @@ describe('M3uEpgGuideSourceService', () => {
         favoriteKeys.set(['https://example.com/b.m3u8']);
         activeChannel.set(channels()[0]);
         selectedGroup.set(null);
+        resolvedEpgOffsetMinutes.set(0);
         TestBed.configureTestingModule({
             providers: [
                 M3uEpgGuideSourceService,
+                {
+                    provide: PlaylistContextFacade,
+                    useValue: { activePlaylist: signal(null) },
+                },
+                {
+                    provide: EpgChannelLogoService,
+                    useValue: {
+                        logoFor: (own: string | null) => own ?? '',
+                        requestFor: jest.fn(),
+                    },
+                },
+                { provide: EpgService, useValue: { epgDataRefreshed$ } },
                 { provide: Store, useValue: { dispatch } },
+                {
+                    provide: NotificationService,
+                    useValue: { error: notifyError },
+                },
                 {
                     provide: EpgRuntimeBridgeService,
                     useValue: {
                         getProgramsForChannels,
                         getProgramCoverage,
                         searchPrograms,
+                        clearRevision,
                     },
                 },
                 {
                     provide: SettingsStore,
-                    useValue: { stripCountryPrefix: signal(false) },
+                    useValue: {
+                        stripCountryPrefix: signal(false),
+                        resolvedEpgOffsetMinutes,
+                    },
                 },
                 {
                     provide: TranslateService,
@@ -109,6 +153,85 @@ describe('M3uEpgGuideSourceService', () => {
             activeChannel,
             activePlaybackUrl,
             selectedGroup,
+        });
+    });
+
+    it('keeps the favorite rows when an equal favorites array arrives', () => {
+        service.setScope('favorites');
+        const rows = service.channels();
+
+        favoriteKeys.set([...favoriteKeys()]);
+        expect(service.channels()).toBe(rows);
+
+        favoriteKeys.set(['https://example.com/a.m3u8']);
+        expect(service.channels().map((row) => row.name)).toEqual([
+            'Channel a',
+        ]);
+        favoriteKeys.set([]);
+        expect(service.channels()).toEqual([]);
+    });
+
+    describe('revision', () => {
+        beforeEach(() => jest.useFakeTimers());
+        afterEach(() => {
+            localStorage.removeItem(M3U_GUIDE_KEEP_PROGRAMMES_KILL_SWITCH_KEY);
+            jest.useRealTimers();
+        });
+
+        it('moves once per burst of stored-guide changes and keeps the rows', () => {
+            const rows = service.channels();
+            expect(service.revision()).toBe(0);
+
+            epgDataRefreshed$.next();
+            jest.advanceTimersByTime(M3U_GUIDE_EPG_REFRESH_DEBOUNCE_MS - 1);
+            epgDataRefreshed$.next();
+            jest.advanceTimersByTime(M3U_GUIDE_EPG_REFRESH_DEBOUNCE_MS - 1);
+            expect(service.revision()).toBe(0);
+            jest.advanceTimersByTime(1);
+            expect(service.revision()).toBe(1);
+
+            epgDataRefreshed$.next();
+            jest.advanceTimersByTime(M3U_GUIDE_EPG_REFRESH_DEBOUNCE_MS);
+            expect(service.revision()).toBe(2);
+            expect(service.channels()).toBe(rows);
+        });
+
+        it('moves at once when stored programmes are deleted', () => {
+            const rows = service.channels();
+            const before = service.revision();
+
+            clearRevision.update((count) => count + 1);
+
+            expect(service.revision()).not.toBe(before);
+            expect(service.channels()).toBe(rows);
+        });
+
+        it('restores the old reloads with the kill switch', () => {
+            localStorage.setItem(
+                M3U_GUIDE_KEEP_PROGRAMMES_KILL_SWITCH_KEY,
+                'off'
+            );
+            const inject = TestBed.inject(EnvironmentInjector);
+            service = runInInjectionContext(
+                inject,
+                () => new M3uEpgGuideSourceService()
+            );
+            service.bind({
+                channels,
+                favoriteKeys,
+                activeChannel,
+                activePlaybackUrl,
+                selectedGroup,
+            });
+            service.setScope('favorites');
+            const rows = service.channels();
+
+            favoriteKeys.set([...favoriteKeys()]);
+            expect(service.channels()).not.toBe(rows);
+            epgDataRefreshed$.next();
+            jest.advanceTimersByTime(M3U_GUIDE_EPG_REFRESH_DEBOUNCE_MS);
+            clearRevision.update((count) => count + 1);
+            expect(service.revision()).toBe(0);
         });
     });
 
@@ -246,8 +369,7 @@ describe('M3uEpgGuideSourceService', () => {
     });
 
     it('keeps duplicate channel ids apart and activates the row that was clicked', () => {
-        // `createChannel` falls back to the URL as the id, so one stream
-        // listed twice yields two channels sharing an id. A real id can also
+        // Two entries for one stream can share an id. A real id can also
         // look like a generated suffix (`x#1`), so suffixing the repeats made
         // the third row collide with the second; the position prefix cannot.
         const duplicated = signal<Channel[]>([
@@ -353,5 +475,280 @@ describe('M3uEpgGuideSourceService', () => {
             'XMLTV Name'
         );
         expect(searchPrograms).toHaveBeenCalledWith('news', 20);
+    });
+
+    it('falls back to all when the active group scope disappears from channels', () => {
+        service.setScope('group:News');
+        expect(service.scopeId()).toBe('group:News');
+        expect(service.channels().map((channel) => channel.name)).toEqual([
+            'Channel a',
+        ]);
+
+        const originalChannels = channels();
+        // Hidden/locked News group removed from host channels
+        channels.set([makeChannel('b', { name: 'Beta', group: 'Sports' })]);
+
+        expect(service.scopeId()).toBe('all');
+        expect(service.channels().map((channel) => channel.name)).toEqual([
+            'Beta',
+        ]);
+
+        channels.set(originalChannels);
+        expect(service.scopeId()).toBe('group:News');
+        expect(service.channels().map((channel) => channel.name)).toEqual([
+            'Channel a',
+        ]);
+    });
+
+    describe('catchUp', () => {
+        const nowMs = Date.UTC(2026, 11, 6, 12, 0, 0);
+        let nowSpy: jest.SpyInstance<number, []>;
+
+        function timedProgram(
+            channel: string,
+            startOffsetMs: number,
+            durationMs = 60 * 60_000
+        ): EpgProgram {
+            const startMs = nowMs + startOffsetMs;
+            const stopMs = startMs + durationMs;
+            return {
+                start: new Date(startMs).toISOString(),
+                stop: new Date(stopMs).toISOString(),
+                startTimestamp: Math.floor(startMs / 1000),
+                stopTimestamp: Math.floor(stopMs / 1000),
+                channel,
+                title: `${channel} show`,
+                desc: null,
+                category: null,
+            };
+        }
+
+        beforeEach(() => {
+            nowSpy = jest.spyOn(Date, 'now').mockReturnValue(nowMs);
+            channels.set([
+                makeChannel('shift', {
+                    tvgId: 'shift.tv',
+                    catchup: { type: 'shift', days: '7' },
+                }),
+                makeChannel('source', {
+                    tvgId: 'source.tv',
+                    catchup: {
+                        type: 'default',
+                        days: '3',
+                        source: 'https://archive.example.com/source.m3u8',
+                    },
+                }),
+                makeChannel('none', {
+                    tvgId: 'none.tv',
+                    catchup: { type: 'none', days: '7' },
+                }),
+                makeChannel('plain', { tvgId: 'plain.tv' }),
+            ]);
+            activeChannel.set(channels()[0]);
+        });
+
+        afterEach(() => {
+            nowSpy.mockRestore();
+        });
+
+        it('gates catch-up availability per channel type and archive window', () => {
+            const [shiftRow, sourceRow, noneRow, plainRow] = service.channels();
+            const past2h = timedProgram('shift.tv', -2 * 60 * 60_000);
+            const past10d = timedProgram('shift.tv', -10 * 24 * 60 * 60_000);
+            const airing = timedProgram('shift.tv', -30 * 60_000);
+            const future = timedProgram('shift.tv', 60 * 60_000);
+
+            expect(service.catchUp.canWatch(shiftRow, past2h)).toBe(true);
+            expect(service.catchUp.canWatch(sourceRow, past2h)).toBe(true);
+            expect(service.catchUp.canWatch(shiftRow, past10d)).toBe(false);
+            expect(service.catchUp.canWatch(shiftRow, airing)).toBe(false);
+            expect(service.catchUp.canWatch(shiftRow, future)).toBe(false);
+            expect(service.catchUp.canWatch(noneRow, past2h)).toBe(false);
+            expect(service.catchUp.canWatch(plainRow, past2h)).toBe(false);
+        });
+
+        it('respects EPG display offset when checking whether a programme has ended', () => {
+            const [shiftRow] = service.channels();
+            // Ends 30 minutes ago in raw UTC, so +60 min display offset puts its end 30 min in the future.
+            const ended30mAgo = timedProgram(
+                'shift.tv',
+                -90 * 60_000,
+                60 * 60_000
+            );
+            expect(service.catchUp.canWatch(shiftRow, ended30mAgo)).toBe(true);
+
+            resolvedEpgOffsetMinutes.set(60);
+            expect(service.catchUp.canWatch(shiftRow, ended30mAgo)).toBe(false);
+        });
+
+        it('dispatches only setActiveEpgProgram when watching catch-up on the active channel', () => {
+            const [shiftRow] = service.channels();
+            const past2h = timedProgram('shift.tv', -2 * 60 * 60_000);
+
+            service.catchUp.watch(shiftRow, past2h, service.channels());
+
+            expect(dispatch).toHaveBeenCalledTimes(1);
+            expect(dispatch).toHaveBeenCalledWith(
+                EpgActions.setActiveEpgProgram({ program: past2h })
+            );
+        });
+
+        it('switches active channel without launching external live playback before starting catch-up', () => {
+            const [, sourceRow] = service.channels();
+            const past2h = timedProgram('source.tv', -2 * 60 * 60_000);
+
+            service.catchUp.watch(sourceRow, past2h, service.channels());
+
+            expect(dispatch).toHaveBeenNthCalledWith(
+                1,
+                ChannelActions.setActiveChannel({
+                    channel: channels()[1],
+                    skipExternalPlayback: true,
+                })
+            );
+            expect(dispatch).toHaveBeenNthCalledWith(
+                2,
+                EpgActions.setActiveEpgProgram({ program: past2h })
+            );
+        });
+
+        it('switches active channel for duplicate entries sharing id and live url with different catchup settings', () => {
+            const firstCopy = makeChannel('dup', {
+                tvgId: 'dup.tv',
+                catchup: {
+                    type: 'default',
+                    days: '7',
+                    source: 'https://archive-a.example.com/dup.m3u8',
+                },
+            });
+            const secondCopy = makeChannel('dup', {
+                tvgId: 'dup.tv',
+                catchup: {
+                    type: 'default',
+                    days: '7',
+                    source: 'https://archive-b.example.com/dup.m3u8',
+                },
+            });
+            channels.set([firstCopy, secondCopy]);
+            activeChannel.set(firstCopy);
+
+            const [, secondRow] = service.channels();
+            const past2h = timedProgram('dup.tv', -2 * 60 * 60_000);
+
+            service.catchUp.watch(secondRow, past2h, service.channels());
+
+            expect(dispatch).toHaveBeenNthCalledWith(
+                1,
+                ChannelActions.setActiveChannel({
+                    channel: secondCopy,
+                    skipExternalPlayback: true,
+                })
+            );
+            expect(dispatch).toHaveBeenNthCalledWith(
+                2,
+                EpgActions.setActiveEpgProgram({ program: past2h })
+            );
+        });
+
+        it('rejects an archive row after its group disappears and restores catch-up when it returns', () => {
+            const catalog = channels().map((channel, index) => ({
+                ...channel,
+                group: { title: index === 0 ? 'News' : 'Sports' },
+            }));
+            channels.set(catalog);
+            service.setScope('group:News');
+            const oldRow = service.channels()[0];
+            const past = timedProgram('shift.tv', -2 * 60 * 60_000);
+            expect(service.catchUp.canWatch(oldRow, past)).toBe(true);
+
+            // The host removes a hidden/locked group while its dialog is open.
+            channels.set(catalog.slice(1));
+            expect(service.scopeId()).toBe('all');
+            expect(service.catchUp.canWatch(oldRow, past)).toBe(false);
+            service.catchUp.watch(oldRow, past, service.channels());
+            expect(dispatch).not.toHaveBeenCalled();
+
+            channels.set(catalog);
+            expect(service.scopeId()).toBe('group:News');
+            const restored = service.channels()[0];
+            expect(service.catchUp.canWatch(restored, past)).toBe(true);
+            service.catchUp.watch(restored, past, service.channels());
+            expect(dispatch).toHaveBeenLastCalledWith(
+                EpgActions.setActiveEpgProgram({ program: past })
+            );
+        });
+
+        it('rejects a stale duplicate row even when refresh reuses its row id', () => {
+            const first = makeChannel('duplicate', {
+                catchup: {
+                    source: 'https://archive.example.test/first',
+                    days: '7',
+                },
+            });
+            const second = makeChannel('duplicate', {
+                catchup: {
+                    source: 'https://archive.example.test/second',
+                    days: '7',
+                },
+            });
+            channels.set([first, second]);
+            const oldRow = service.channels()[0];
+            const past = timedProgram('duplicate', -2 * 60 * 60_000);
+            expect(service.catchUp.canWatch(oldRow, past)).toBe(true);
+
+            channels.set([second, first]);
+            expect(service.channels()[0].id).toBe(oldRow.id);
+            expect(service.catchUp.canWatch(oldRow, past)).toBe(false);
+            service.catchUp.watch(oldRow, past, service.channels());
+            expect(dispatch).not.toHaveBeenCalled();
+            expect(notifyError).toHaveBeenCalledWith(
+                'EPG.TIMELINE.CATCHUP_FAILED'
+            );
+            service.catchUp.watch(
+                service.channels()[0],
+                past,
+                service.channels()
+            );
+            expect(dispatch).toHaveBeenNthCalledWith(
+                1,
+                ChannelActions.setActiveChannel({
+                    channel: second,
+                    skipExternalPlayback: true,
+                })
+            );
+        });
+
+        it('reports an obsolete dialog row after refresh and accepts the current row on retry', () => {
+            const [, oldRow] = service.channels();
+            const past = timedProgram('source.tv', -2 * 60 * 60_000);
+            expect(service.catchUp.canWatch(oldRow, past)).toBe(true);
+
+            // Refresh inserts a channel before the open dialog's row.
+            channels.set([makeChannel('inserted'), ...channels()]);
+            service.catchUp.watch(oldRow, past, service.channels());
+
+            expect(dispatch).not.toHaveBeenCalled();
+            expect(notifyError).toHaveBeenCalledWith(
+                'EPG.TIMELINE.CATCHUP_FAILED'
+            );
+            const currentRow = service.channels()[2];
+            expect(service.catchUp.canWatch(currentRow, past)).toBe(true);
+            service.catchUp.watch(currentRow, past, service.channels());
+            expect(dispatch).toHaveBeenLastCalledWith(
+                EpgActions.setActiveEpgProgram({ program: past })
+            );
+            expect(notifyError).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not dispatch when catch-up is unsupported or outside the archive window', () => {
+            const [shiftRow, , noneRow] = service.channels();
+            const past2h = timedProgram('none.tv', -2 * 60 * 60_000);
+            const past10d = timedProgram('shift.tv', -10 * 24 * 60 * 60_000);
+
+            service.catchUp.watch(noneRow, past2h, service.channels());
+            service.catchUp.watch(shiftRow, past10d, service.channels());
+
+            expect(dispatch).not.toHaveBeenCalled();
+        });
     });
 });

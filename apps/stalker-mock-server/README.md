@@ -88,8 +88,10 @@ actually get wrong:
 | `00:1A:79:00:00:03` | **minimal** | 2 categories, 5 items — edge case testing (empty states, single items) |
 | `00:1A:79:00:00:04` | **is-series** | 60% of VOD items have `is_series=1` — tests the Ministra lazy-season flow |
 | `00:1A:79:00:00:05` | **embedded-series** | 50% of VOD items have embedded `series[]` arrays — tests the embedded series flow |
+| `00:1A:79:00:00:0D` | **inline-series-flag** | The first VOD item carries scalar `series=1` instead of `is_series` — tests inline series flags in the Movies catalog and Favorites |
 | `00:1A:79:00:00:06` | **legacy-pagination** | No `get_all_channels` support — tests the paginated `get_ordered_list` crawl fallback for the full ITV channel list |
-| `00:1A:79:00:00:07` | **marketing-demo** | 35 original poster movies with the newest 20 first, plus the fictional live channels shared with the Xtream mock (logos served from `/assets/marketing/logo/<slug>.svg`, no censored category) — safe for screenshots and marketing |
+| `00:1A:79:00:00:07` | **marketing-demo** | 53 movies, 12 series and 72 live channels shared with the Xtream mock (logos served from `/assets/marketing/logo/<slug>.svg`, no censored category) — safe for screenshots and marketing |
+| `00:1A:79:00:00:17` | **edge** | [16 diagnostic channels](../../docs/development/cinematic-demo.md#diagnostic-sources) with artwork, guide and playback cases, plus one movie without metadata |
 | `00:1A:79:00:00:08` | **login-required** | `get_profile` answers `status: 2` until the client completes `do_auth` with non-empty credentials. The app drives this end to end: enter a username and password in the Stalker import dialog and it runs `do_auth`, then retries `get_profile` with `auth_second_step=1`. Covered by `stalker.e2e.ts` (`@stalker full portal authentication`) |
 | `00:1A:79:AE:<slot>:02` | **login-required** | Parallel-slot-scoped alias range used by concurrent auth E2E runs; it has the same login contract as `00:1A:79:00:00:08` but independent per-MAC state |
 | `00:1A:79:00:00:09` | **gated-stream** | `create_link` returns a local `/stream/gated/…` URL that answers 403 without the mac cookie and the MAC's current Bearer token — proves a player's media requests really carry the portal credentials |
@@ -119,10 +121,10 @@ Besides the portal paths above, `src/main.ts` mounts:
 |---|---|---|
 | `/stalker?url=<portal_url>&macAddress=<mac>&action=<action>&…` | `GET` | CORS-proxy mirror of the IPTVnator web-backend `/stalker` endpoint, used by PWA/Playwright runs. `macAddress`, `token` and `serialNumber` are control params turned into headers and stripped from the portal query (except `handshake`'s candidate token); the response is wrapped as `{ payload }`. Strictness follows the proxied `url`'s shape |
 | `/stream/gated/:file` | `GET` | `video.mp4` / `audio.mp4` fixtures for the `gated-stream` scenario — 403 without the mac cookie **and** the MAC's current Bearer token |
-| `/assets/marketing/poster/<slug>.png` | `GET` | The committed screenshot-safe poster catalog shared with the Xtream mock, served from this process so `marketing-demo` needs no second server |
-| `/assets/marketing/logo/<slug>.svg[?size=WxH]` | `GET` | Generated channel logo (initials on a gradient) for the `marketing-demo` live channels and radio stations, rendered by `@iptvnator/shared/marketing-fixtures` |
+| `/assets/marketing/{poster,backdrop,episode}/<slug>.webp` | `GET` | The committed screenshot-safe poster catalog shared with the Xtream mock, served from this process so `marketing-demo` needs no second server |
+| `/assets/marketing/logo/<slug>.svg[?size=WxH]` | `GET` | Individual local SVGs for all 72 live channels and 32 radio stations, with initials for unknown slugs |
 | `/health` | `GET` | Health check — returns `{ status: "ok" }` |
-| `/reset[?macAddress=<mac>&macAddress=…]` | `POST` | Clear generated data, favorites, session/auth state (including pinned device IDs) and watchdog counters. **Pass the MACs you own**: state is per-MAC and parallel spec files share this process, so a bare `/reset` wipes their state mid-test. Repeated params clear several MACs in one request |
+| `/reset[?macAddress=<mac>&macAddress=…]` | `POST` | Clear generated data, favorites and session/auth state (including pinned device IDs). **Pass the MACs you own** because parallel spec files share this process and a bare `/reset` wipes their state mid-test. Repeated params clear several MACs in one request |
 | `/invalidate-session?macAddress=<mac>` | `POST` | Drop that MAC's tokens so the next portal call fails with `Authorization failed.` — lets tests assert the client re-handshakes and retries. Pinned device identity survives, as on a real portal |
 
 ## API Coverage
@@ -135,7 +137,7 @@ every portal path — `GET /portal.php?action=<action>&...` and the strict
 |---|---|
 | `handshake` | Issues the access token (idempotent) plus the 5.x `random` nonce and `not_valid` flag |
 | `get_profile` | Turns the handshake token into a session; enforces device-id pinning, and on the strict endpoint the MAC format |
-| `get_events` | Watchdog ping; records the call and returns an empty event set (never affects authorization, as on a real portal) |
+| `get_events` | A watchdog ping returns an empty event set and leaves authorization unchanged. |
 | `do_auth` | Boolean login step: `{js:true}` for non-empty credentials (recorded for the login-required scenario), `{js:false}` otherwise |
 | `get_main_info` | `account_info/get_main_info` — simple-mode subscription facts for the Stalker account-info dialog, in the nested `js.account_info` envelope |
 | `get_categories` | Category list filtered by `type` (itv/vod/series); `get_genres_itv` / `get_genres_vod` are handled by the same handler |
@@ -151,14 +153,13 @@ every portal path — `GET /portal.php?action=<action>&...` and the strict
 
 Generated scenarios use [Picsum Photos](https://picsum.photos) for cover images
 and logos, so they need an internet connection to display artwork. The
-`marketing-demo` scenario instead uses the committed, screenshot-safe poster
-catalog shared with the Xtream mock. Stalker serves those PNGs itself from
-`/assets/marketing/poster/<slug>.png`, so screenshots remain deterministic and
-offline once the repository is checked out.
+`marketing-demo` scenario serves its own logos and the shared WebP posters,
+backdrops and stills directly from this process. It also uses local sample
+media for playback, so it can run independently of the Xtream server.
 
 ## Stream URLs
 
-`create_link` returns real public HLS test streams so video actually plays:
+In ordinary generated scenarios, `create_link` returns public HLS test streams so video actually plays:
 
 - `https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8`
 - `https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8`

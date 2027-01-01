@@ -137,7 +137,9 @@ describe('login shell PATH', () => {
     });
 
     it('falls back to the paths fix-path used when the shell reports none', async () => {
-        await loadModule().hydratePathFromLoginShell(async () => undefined);
+        const module = loadModule();
+        module.scheduleDeferredFixPath(async () => undefined);
+        await module.whenLoginShellPathSettled();
 
         expect(process.env.PATH).toBe(
             './node_modules/.bin:/.nodebrew/current/bin:/usr/local/bin:/usr/bin:/bin'
@@ -170,8 +172,9 @@ describe('login shell PATH', () => {
 
         expect(process.env.PATH).toBe('/usr/bin:/bin');
         expect(warn).toHaveBeenCalledWith(
+            '[Startup]',
             'Login shell PATH lookup failed:',
-            expect.any(Error)
+            expect.objectContaining({ name: 'Error' })
         );
         warn.mockRestore();
     });

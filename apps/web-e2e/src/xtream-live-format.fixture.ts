@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { openAddSourceForm } from './add-source-form';
 
 export const liveFormatMock = `http://localhost:${process.env['XTREAM_MOCK_PORT'] ?? '3211'}`;
 export type LiveFormatPlayer = 'html5' | 'videojs' | 'artplayer';
@@ -33,19 +34,26 @@ export async function configureLiveFormat(
 }
 
 export async function addLiveFormatPortal(page: Page) {
-    await page.getByRole('button', { name: 'Add playlist' }).click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('radio', { name: /Xtream credentials/i }).click();
+    await openAddSourceForm(dialog, 'xtream');
     await dialog.locator('#title').fill('Synthetic live');
     await dialog.locator('#serverUrl').fill(liveFormatMock);
     await dialog.locator('#username').fill('live-fallback');
     await dialog.locator('#password').fill('live-fallback');
     await dialog
-        .getByRole('button', { name: 'Add playlist', exact: true })
+        .getByRole('button', { name: 'Add source', exact: true })
         .click();
     await page.waitForURL(/xtreams.*vod/);
     await page.getByRole('link', { name: 'Live TV', exact: true }).click();
-    await page.locator('.context-panel .category-item').first().click();
+    const liveRail = page.locator('app-workspace-context-panel').filter({
+        has: page.getByRole('heading', {
+            name: 'Live categories',
+            exact: true,
+        }),
+    });
+    // The mock's single Live category has a different ID from the VOD category.
+    await liveRail.locator('.category-item[data-category-id="101"]').click();
     await expect(liveChannels(page).first()).toBeVisible();
 }
 

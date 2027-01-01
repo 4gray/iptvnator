@@ -10,13 +10,13 @@ import {
     PlaylistContextFacade,
     PlaylistRecentHistoryService,
 } from '@iptvnator/playlist/shared/util';
+import { SourceActivityService } from '@iptvnator/services';
 import {
     SortBy,
     SortOptions,
     SortOrder,
     SortService,
-    SourceActivityService,
-} from '@iptvnator/services';
+} from '@iptvnator/services/sort';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { PlaylistRefreshActionService } from '../playlist-refresh-action.service';
 import { SourceRemovalService } from '../source-removal/source-removal.service';
@@ -210,6 +210,43 @@ describe('PlaylistSwitcherPanelComponent', () => {
         expect(selectPlaylist).toHaveBeenCalledWith(ALPHA);
         expect(closed).toHaveBeenCalled();
     });
+
+    it.each([
+        ['isComposing', { isComposing: true }],
+        ['keyCode 229 after compositionend', { keyCode: 229 }],
+    ])(
+        'leaves keys of an IME composition to the input method (%s)',
+        (_label, init) => {
+            const closed = jest.fn();
+            component.closeRequested.subscribe(closed);
+            press('ArrowDown');
+            const highlighted = input().getAttribute('aria-activedescendant');
+            // The switcher overlay closes on an Escape that reaches it.
+            const bubbled = jest.fn();
+            document.addEventListener('keydown', bubbled);
+            // Safari: commit keys follow compositionend with keyCode 229.
+            if (!('isComposing' in init)) {
+                input().dispatchEvent(
+                    new Event('compositionend', { bubbles: true })
+                );
+            }
+
+            press('ArrowDown', init);
+            press('Escape', init);
+            press('Enter', init);
+            document.removeEventListener('keydown', bubbled);
+            input().dispatchEvent(
+                new KeyboardEvent('keyup', { bubbles: true })
+            );
+
+            expect(input().getAttribute('aria-activedescendant')).toBe(
+                highlighted
+            );
+            expect(selectPlaylist).not.toHaveBeenCalled();
+            expect(closed).not.toHaveBeenCalled();
+            expect(bubbled).not.toHaveBeenCalled();
+        }
+    );
 
     it('scrolls a new search back to its first match at the top', () => {
         const list = (fixture.nativeElement as HTMLElement).querySelector(

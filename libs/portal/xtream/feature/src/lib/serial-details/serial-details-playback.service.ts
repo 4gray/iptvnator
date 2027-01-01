@@ -14,16 +14,20 @@ import {
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
     PORTAL_PLAYER,
+    createInlinePlaybackPositionWriter,
     createLogger,
     getSeriesQuickStartAction,
-    inlineProgressPosition,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import {
+    PlaybackPositionRuntimeBridgeService,
+    SettingsStore,
+} from '@iptvnator/services';
 import {
     ExternalPlayerName,
     ExternalPlayerSession,
     PlaybackPositionData,
+    PlaybackPositionUpdate,
     ResolvedPortalPlayback,
     XtreamSerieDetails,
     XtreamSerieEpisode,
@@ -33,6 +37,7 @@ import {
     SeasonContainerSeriesPlaybackToggleRequest,
 } from '@iptvnator/ui/components';
 import {
+    AutoplayStreakService,
     getSeriesEpisodeMetadata,
     getSeriesPlaybackNavigation,
     inlineSeriesEpisodeState,
@@ -51,6 +56,7 @@ import {
     queueEpisodeChoice,
 } from './serial-details-external-launch';
 import { SerialDetailsPlaybackPositionState } from './serial-details-playback-position-state';
+import { resumeEpisodeFromMiniPlayer } from './serial-details-mini-player-resume';
 import {
     SerialDetailsSeasonWatchService,
     type SerialDetailsWatchScope,
@@ -78,6 +84,8 @@ let pageInstances = 0;
 export class SerialDetailsPlaybackService {
     private readonly route = inject(ActivatedRoute);
     private readonly xtreamStore = inject(XtreamStore);
+    private readonly settingsStore = inject(SettingsStore);
+    private readonly autoplayStreak = inject(AutoplayStreakService);
     private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
     private readonly playbackPositionBridge = inject(
         PlaybackPositionRuntimeBridgeService
@@ -110,9 +118,20 @@ export class SerialDetailsPlaybackService {
         reloadStorePositions: (playlistId) =>
             this.xtreamStore.loadAllPositions(playlistId),
     });
-    private lastSaveTime = 0;
-
     readonly inlinePlayback = signal<ResolvedPortalPlayback | null>(null);
+    /**
+     * The shared writer, as the other inline hosts use: its resume latch
+     * keeps a resuming episode's ~0 ticks off the stored row, and closing or
+     * switching episodes persists the position its throttle still holds.
+     */
+    private readonly positionWriter = createInlinePlaybackPositionWriter({
+        playback: this.inlinePlayback,
+        save: (playlistId, position) => this.savePosition(playlistId, position),
+        onSaved: (position) => this.playbackPositionState.update(position),
+        // A switch to another series closes the player after the page
+        // already shows it; its episode map must not take the old row.
+        ownerKey: () => this.pageToken(),
+    });
     readonly inlinePlaybackSessionEpisodeState =
         signal<SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null>(null);
     readonly episodePlaybackPositions = this.playbackPositionState.positions;
@@ -142,10 +161,26 @@ export class SerialDetailsPlaybackService {
         getSeriesEpisodeMetadata(this.inlineEpisodeState())
     );
     readonly inlineSeriesNavigation = computed(() =>
-        getSeriesPlaybackNavigation(this.inlineEpisodeState())
+        getSeriesPlaybackNavigation(
+            this.inlineEpisodeState(),
+            this.settingsStore.seriesAutoplay?.() !== false
+        )
     );
 
     constructor() {
+        const switched = () => {
+            this.pageGeneration++;
+            this.closeInlinePlayer();
+            this.playbackPositionState.reset();
+            const id = this.currentPlaylistId();
+            const seriesId = Number(this.selectedItem()?.series_id);
+            if (id && seriesId)
+                void this.loadSeriesPlaybackPositions(id, seriesId);
+        };
+        window.addEventListener('iptvnator-profile-switched', switched);
+        inject(DestroyRef).onDestroy(() =>
+            window.removeEventListener('iptvnator-profile-switched', switched)
+        );
         inject(DestroyRef).onDestroy(
             observeActivityChanges(() => {
                 const id = this.currentPlaylistId();
@@ -185,6 +220,13 @@ export class SerialDetailsPlaybackService {
             }
 
             untracked(() => this.playEpisode(episode));
+        });
+
+        resumeEpisodeFromMiniPlayer({
+            loaded: this.playbackPositionState.loaded,
+            quickStart: this.quickStartAction,
+            episodes: () => this.selectedItem()?.episodes,
+            playEpisode: (episode) => this.playEpisode(episode),
         });
 
         const unsubscribePositionUpdates =
@@ -292,7 +334,11 @@ export class SerialDetailsPlaybackService {
 
     handleInlinePlaybackEnded(): void {
         const navigation = this.inlineSeriesNavigation();
-        if (!navigation?.autoplayEnabled || !navigation.canNext) {
+        if (
+            !navigation?.autoplayEnabled ||
+            !navigation.canNext ||
+            !this.autoplayStreak.beginAutoplay()
+        ) {
             return;
         }
         this.playNextEpisode();
@@ -301,20 +347,11 @@ export class SerialDetailsPlaybackService {
     closeInlinePlayer(): void {
         this.inlinePlayback.set(null);
         this.inlinePlaybackSessionEpisodeState.set(null);
-        this.lastSaveTime = 0;
+        this.positionWriter.reset();
     }
 
-    handleInlineTimeUpdate(event: {
-        currentTime: number;
-        duration: number;
-    }): void {
-        const playback = this.inlinePlayback();
-        const now = Date.now();
-        if (!playback?.contentInfo || now - this.lastSaveTime <= 15000) return;
-        this.lastSaveTime = now;
-        const position = inlineProgressPosition(playback.contentInfo, event);
-        void this.savePosition(playback.contentInfo.playlistId, position);
-        this.playbackPositionState.update(position);
+    handleInlineTimeUpdate(event: PlaybackPositionUpdate): void {
+        this.positionWriter.handleTimeUpdate(event);
     }
 
     handleExternalFallbackRequest(request: PlaybackFallbackRequest): void {
@@ -324,12 +361,19 @@ export class SerialDetailsPlaybackService {
         );
         request.trackLaunch(launch);
         const token = this.pageToken();
-        void this.playbackPositionState.recordExternalLaunch(
-            request.playback,
-            launch,
-            this.savePosition,
-            () => this.pageToken() === token
-        );
+        void this.playbackPositionState
+            .recordExternalLaunch(
+                request.playback,
+                launch,
+                this.savePosition,
+                () => this.pageToken() === token
+            )
+            .catch((error) =>
+                this.logger.warn(
+                    'Saving external launch progress failed',
+                    error
+                )
+            );
     }
 
     handlePlaybackToggleRequested(
@@ -391,7 +435,7 @@ export class SerialDetailsPlaybackService {
         episodeState: SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null,
         player?: ExternalPlayerName
     ): Promise<ExternalPlayerSession | void> | void {
-        this.lastSaveTime = 0;
+        this.positionWriter.reset();
         if (!player && this.portalPlayer.isEmbeddedPlayer()) {
             this.inlinePlaybackSessionEpisodeState.set(episodeState);
             this.inlinePlayback.set(playback);
@@ -410,12 +454,19 @@ export class SerialDetailsPlaybackService {
             this.logger.warn('External launch failed', error);
             return undefined;
         });
-        void this.playbackPositionState.recordExternalLaunch(
-            playback,
-            settled.then((session) => (stillShown() ? session : undefined)),
-            this.savePosition,
-            stillShown
-        );
+        void this.playbackPositionState
+            .recordExternalLaunch(
+                playback,
+                settled.then((session) => (stillShown() ? session : undefined)),
+                this.savePosition,
+                stillShown
+            )
+            .catch((error) =>
+                this.logger.warn(
+                    'Saving external launch progress failed',
+                    error
+                )
+            );
         return launch;
     }
 }

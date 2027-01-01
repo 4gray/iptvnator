@@ -37,12 +37,12 @@ describe('WebVideoControlsAdapter subtitle settings', () => {
     });
 
     it('derives the capabilities from the injected options', () => {
-        const canAdjustSubtitleDelay = jest.fn().mockReturnValue(false);
+        const canAdjustSubtitleDelay = vi.fn().mockReturnValue(false);
         adapter.attach(video, {
-            addExternalSubtitleFile: jest.fn(),
-            setSubtitleDelay: jest.fn(),
+            addExternalSubtitleFile: vi.fn(),
+            setSubtitleDelay: vi.fn(),
             canAdjustSubtitleDelay,
-            setSubtitleStyle: jest.fn(),
+            setSubtitleStyle: vi.fn(),
         });
 
         expect(adapter.capabilities().externalSubtitles).toBe(true);
@@ -69,10 +69,10 @@ describe('WebVideoControlsAdapter subtitle settings', () => {
     });
 
     it('delegates the commands and refreshes after synchronous setters', () => {
-        const addExternalSubtitleFile = jest.fn();
-        const setSubtitleDelay = jest.fn();
-        const setSubtitleStyle = jest.fn();
-        const getSubtitleDelay = jest.fn().mockReturnValue(0);
+        const addExternalSubtitleFile = vi.fn();
+        const setSubtitleDelay = vi.fn();
+        const setSubtitleStyle = vi.fn();
+        const getSubtitleDelay = vi.fn().mockReturnValue(0);
         adapter.attach(video, {
             addExternalSubtitleFile,
             getSubtitleDelay,

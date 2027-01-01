@@ -32,27 +32,7 @@ describe('ControlsMenuState', () => {
         expect(menus.anyOpen()).toBe(false);
     });
 
-    it('remembers the group the settings panel was opened for', () => {
-        const menus = new ControlsMenuState();
-
-        menus.openSettings('speed');
-        expect(menus.settingsOpen()).toBe(true);
-        expect(menus.settingsFocus()).toBe('speed');
-
-        // Re-opening on another group keeps the panel and moves the focus.
-        menus.openSettings('subtitles');
-        expect(menus.settingsOpen()).toBe(true);
-        expect(menus.settingsFocus()).toBe('subtitles');
-
-        menus.close('settings');
-        expect(menus.settingsFocus()).toBeNull();
-
-        menus.openSettings('audio');
-        menus.closeAll();
-        expect(menus.settingsFocus()).toBeNull();
-    });
-
-    it.each(['volume', 'settings', 'stats'] as const)(
+    it.each(['volume', 'settings', 'stats', 'scenes'] as const)(
         'closes an open %s menu when it becomes unavailable',
         (menu) => {
             const menus = new ControlsMenuState();
@@ -62,6 +42,7 @@ describe('ControlsMenuState', () => {
                 volume: menu !== 'volume',
                 settings: menu !== 'settings',
                 stats: menu !== 'stats',
+                scenes: menu !== 'scenes',
             });
 
             expect(changed).toBe(true);
@@ -74,7 +55,12 @@ describe('ControlsMenuState', () => {
         menus.open('settings');
 
         expect(
-            menus.reconcile({ volume: true, settings: true, stats: true })
+            menus.reconcile({
+                volume: true,
+                settings: true,
+                stats: true,
+                scenes: true,
+            })
         ).toBe(false);
         expect(menus.settingsOpen()).toBe(true);
     });
@@ -85,7 +71,12 @@ describe('ControlsMenuState', () => {
         menus.settingsOpen.set(true);
 
         expect(
-            menus.reconcile({ volume: false, settings: false, stats: false })
+            menus.reconcile({
+                volume: false,
+                settings: false,
+                stats: false,
+                scenes: false,
+            })
         ).toBe(true);
         expect(menus.anyOpen()).toBe(false);
     });
@@ -137,7 +128,7 @@ describe('ControlsMenuState', () => {
 
     it('keeps the settings panel while any group still exists', () => {
         const menus = new ControlsMenuState();
-        menus.openSettings('speed');
+        menus.open('settings');
 
         menus.reconcileControllerAvailability(
             true,

@@ -9,7 +9,7 @@ const runtime = {
     language: () => 'ru-RU',
     appLanguage: () => 'ru',
 };
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
 it('shares language-scoped season cache and fills missing text in the original show language', async () => {
     const cache = new TmdbMemoryCache();
@@ -21,7 +21,7 @@ it('shares language-scoped season cache and fills missing text in the original s
         payload: JSON.stringify({ original_language: 'en' }),
     });
     const requests: string[] = [];
-    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
         const url = new URL(String(input));
         requests.push(url.searchParams.get('language')!);
         return Response.json({
@@ -61,7 +61,7 @@ it('does not lose localized season artwork when original-language fallback fails
         tmdbId: 7,
         payload: JSON.stringify({ original_language: 'en' }),
     });
-    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
         new URL(String(input)).searchParams.get('language') === 'en'
             ? new Response('', { status: 503 })
             : Response.json({
@@ -69,7 +69,7 @@ it('does not lose localized season artwork when original-language fallback fails
                   episodes: [{ episode_number: 1, name: '' }],
               })
     );
-    const report = jest.fn();
+    const report = vi.fn();
     const result = await new TmdbSeasonClient(
         runtime,
         new TmdbApiClient(),
@@ -82,7 +82,7 @@ it('does not lose localized season artwork when original-language fallback fails
 
 it('disabled seasons perform no requests; corrupt cache refetches and failed requests remain retryable', async () => {
     const cache = new TmdbMemoryCache();
-    const fetch = jest
+    const fetch = vi
         .spyOn(globalThis, 'fetch')
         .mockResolvedValueOnce(new Response('', { status: 429 }))
         .mockImplementation(async () => Response.json({ episodes: [] }));

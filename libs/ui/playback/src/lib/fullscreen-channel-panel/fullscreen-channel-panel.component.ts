@@ -4,6 +4,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     ElementRef,
+    Injector,
     OnDestroy,
     ViewEncapsulation,
     computed,
@@ -18,12 +19,16 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
+import { channelFramePeekInjector } from '@iptvnator/ui/components';
 import { ControlsFullscreen } from '../player-controls/controls-fullscreen';
 import { FullscreenChannelPanelState } from './fullscreen-channel-panel-state';
 import {
     FULLSCREEN_CHANNEL_PANEL,
+    persistFullscreenPanelView,
+    restoreFullscreenPanelView,
     type FullscreenChannelPanelContext,
     type FullscreenPanelKind,
+    type FullscreenPanelView,
 } from './fullscreen-channel-panel.model';
 
 const EDITABLE_SELECTOR =
@@ -101,6 +106,8 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
      * affordance disappears, exactly like outside fullscreen.
      */
     readonly enabled = input(true);
+    /** Source of the playing channel: the rows' kept frames come from it. */
+    readonly framePlaylistId = input<string | null | undefined>(null);
     readonly searchInput =
         viewChild<ElementRef<HTMLInputElement>>('searchInput');
     private readonly panelElement = viewChild<ElementRef<HTMLElement>>('panel');
@@ -115,7 +122,29 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
     );
 
     readonly isFullscreen = this.fullscreen.isFullscreen;
-    readonly template = computed(() => this.panelHost?.panelTemplate() ?? null);
+    private readonly listTemplate = computed(
+        () => this.panelHost?.panelTemplate() ?? null
+    );
+    /** The host's timeline body; `null` hides the list/timeline switch. */
+    readonly timelineTemplate = computed(() =>
+        this.listTemplate() === null
+            ? null
+            : (this.panelHost?.timelineTemplate?.() ?? null)
+    );
+    private readonly preferredView = signal<FullscreenPanelView>(
+        restoreFullscreenPanelView()
+    );
+    /** The body shown now: the timeline only where the host offers one. */
+    readonly view = computed<FullscreenPanelView>(() =>
+        this.timelineTemplate() !== null && this.preferredView() === 'timeline'
+            ? 'timeline'
+            : 'list'
+    );
+    readonly template = computed(() =>
+        this.view() === 'timeline'
+            ? this.timelineTemplate()
+            : this.listTemplate()
+    );
     /**
      * The host's context label (playlist, category or series name). With the
      * search field it carries no row of its own: the placeholder reads
@@ -141,8 +170,16 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
             : 'EMBEDDED_MPV.PLAYER.HIDE_CHANNEL_LIST';
     /** Every affordance exists only in fullscreen and only with a host list. */
     readonly active = computed(
-        () => this.enabled() && this.isFullscreen() && this.template() !== null
+        () =>
+            this.enabled() &&
+            this.isFullscreen() &&
+            this.listTemplate() !== null
     );
+    /** Rows in the panel show a channel's kept frame on hover. */
+    readonly peekInjector = channelFramePeekInjector(inject(Injector), () =>
+        this.framePlaylistId()
+    );
+
     readonly context: FullscreenChannelPanelContext = {
         searchTerm: this.searchTerm.asReadonly(),
         open: this.state.open.asReadonly(),
@@ -278,6 +315,13 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
             return;
         }
         this.state.panelLeave();
+    }
+
+    toggleView(): void {
+        const next: FullscreenPanelView =
+            this.view() === 'timeline' ? 'list' : 'timeline';
+        this.preferredView.set(next);
+        persistFullscreenPanelView(next);
     }
 
     onSearchInput(event: Event): void {

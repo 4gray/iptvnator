@@ -7,8 +7,9 @@ import {
     output,
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import type { TmdbEnrichedCastMember } from '@iptvnator/shared/interfaces';
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 import { buildCastCrewEntries, type CastCrewEntry } from './cast-crew.util';
 import { DetailRailComponent } from './detail-rail.component';
 
@@ -16,7 +17,7 @@ import { DetailRailComponent } from './detail-rail.component';
 export function scrollToCastCrewRow(): void {
     document
         .getElementById('detail-cast-crew')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        ?.scrollIntoView({ behavior: smoothScrollBehavior(), block: 'start' });
 }
 
 /**

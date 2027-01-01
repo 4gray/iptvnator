@@ -1,21 +1,24 @@
 import { signal } from '@angular/core';
+import { NotificationService } from '@iptvnator/services/notifications';
+import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { TestBed } from '@angular/core/testing';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { XtreamSelectedCatalogRefreshService } from '@iptvnator/services/xtream-catalog-refresh';
 import { DialogService } from '@iptvnator/ui/components';
 import {
     DataService,
     DatabaseService,
     DbOperationEvent,
     PlaybackPositionService,
-    PlaylistRefreshService,
+    PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
     SourceActivityService,
 } from '@iptvnator/services';
+import { PlaylistRefreshService } from '@iptvnator/services/playlist-refresh';
 import { ChannelActions, PlaylistActions } from '@iptvnator/m3u-state';
 import {
     CONNECTIVITY_GUARD_RESET,
@@ -31,6 +34,11 @@ import {
 } from '@iptvnator/shared/logging';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { PlaylistRefreshActionService } from './playlist-refresh-action.service';
+
+const ERROR_TOAST = expect.objectContaining({
+    politeness: 'assertive',
+    panelClass: expect.arrayContaining(['app-notification--error']),
+});
 
 const performanceHookSymbol = Symbol.for(RENDERER_PERFORMANCE_PHASE_HOOK_KEY);
 
@@ -76,6 +84,10 @@ function createPlaylistMeta(
 }
 
 describe('PlaylistRefreshActionService', () => {
+    const inPlaceRefresh = {
+        progress: signal<unknown>(null),
+        refresh: jest.fn(),
+    };
     let service: PlaylistRefreshActionService;
     let databaseService: {
         readAppState: jest.Mock;
@@ -104,6 +116,9 @@ describe('PlaylistRefreshActionService', () => {
     let playlistRefreshService: {
         refreshPlaylist: jest.Mock;
     };
+    let playlistsService: {
+        updatePlaylist: jest.Mock;
+    };
     let playbackPositionService: {
         getAllPlaybackPositions: jest.Mock;
     };
@@ -123,6 +138,11 @@ describe('PlaylistRefreshActionService', () => {
 
     beforeEach(() => {
         localStorage.clear();
+        // The Xtream cases below cover the refresh that clears first; the
+        // in-place case removes the switch again.
+        localStorage.setItem('iptvnator.xtreamRefreshInPlace', 'off');
+        inPlaceRefresh.progress.set(null);
+        inPlaceRefresh.refresh.mockReset();
 
         databaseService = {
             readAppState: jest.fn().mockResolvedValue({ value: null }),
@@ -169,7 +189,7 @@ describe('PlaylistRefreshActionService', () => {
             navigate: jest.fn().mockResolvedValue(true),
         };
         snackBar = {
-            open: jest.fn(() => ({
+            open: jest.fn(async () => ({
                 onAction: () => of(undefined),
             })),
         };
@@ -198,10 +218,19 @@ describe('PlaylistRefreshActionService', () => {
         };
         routeProvider = signal<'playlists' | 'xtreams' | null>('xtreams');
         resolvedPlaylistId = signal<string | null>(null);
+        playlistsService = {
+            updatePlaylist: jest.fn((_id: string, playlist: Playlist) =>
+                of(playlist)
+            ),
+        };
 
         TestBed.configureTestingModule({
             providers: [
                 PlaylistRefreshActionService,
+                {
+                    provide: XtreamSelectedCatalogRefreshService,
+                    useValue: inPlaceRefresh,
+                },
                 {
                     provide: Router,
                     useValue: router,
@@ -217,7 +246,7 @@ describe('PlaylistRefreshActionService', () => {
                     },
                 },
                 {
-                    provide: MatSnackBar,
+                    provide: LazySnackBar,
                     useValue: snackBar,
                 },
                 {
@@ -239,6 +268,10 @@ describe('PlaylistRefreshActionService', () => {
                 {
                     provide: PlaybackPositionService,
                     useValue: playbackPositionService,
+                },
+                {
+                    provide: PlaylistsService,
+                    useValue: playlistsService,
                 },
                 {
                     provide: RuntimeCapabilitiesService,
@@ -365,6 +398,144 @@ describe('PlaylistRefreshActionService', () => {
         expect(activity.isBusy('playlist-url')).toBe(false);
     });
 
+    describe('refreshM3uSource outcome (#1677)', () => {
+        const m3u = (overrides: Partial<PlaylistMeta> = {}) =>
+            createPlaylistMeta({
+                _id: 'm3u-source',
+                title: 'M3U source',
+                serverUrl: undefined,
+                username: undefined,
+                password: undefined,
+                url: 'https://new.example.com/list.m3u',
+                ...overrides,
+            });
+
+        it('reports refreshed once the new source is loaded', async () => {
+            playlistRefreshService.refreshPlaylist.mockResolvedValue({
+                _id: 'm3u-source',
+                playlist: { items: [] },
+            } as Playlist);
+
+            await expect(service.refreshM3uSource(m3u())).resolves.toBe(
+                'refreshed'
+            );
+        });
+
+        it('offers to look at the channels the refresh added', async () => {
+            const success = jest.spyOn(
+                TestBed.inject(NotificationService),
+                'success'
+            );
+            playlistRefreshService.refreshPlaylist.mockImplementation(
+                async () =>
+                    ({
+                        _id: 'm3u-source',
+                        playlist: { items: [] },
+                        channelVisibility: {
+                            version: 1,
+                            entries: {},
+                            rules: [],
+                            onlySelected: [],
+                            added: { earlier: 1, fresh: Date.now() },
+                        },
+                    }) as unknown as Playlist
+            );
+
+            await service.refreshM3uSource(m3u());
+
+            expect(success).toHaveBeenCalledWith(
+                'CHANNEL_VISIBILITY.REFRESHED_WITH_NEW',
+                { count: 1 },
+                {
+                    action: {
+                        labelKey: 'CHANNEL_VISIBILITY.SHOW',
+                        run: expect.any(Function),
+                    },
+                }
+            );
+            success.mock.calls[0][2]?.action?.run();
+            expect(router.navigate).toHaveBeenCalledWith(
+                ['/workspace', 'sources', 'm3u-source', 'channels'],
+                { queryParams: { filter: 'new' } }
+            );
+        });
+
+        it('reports failed when the new file cannot be read', async () => {
+            playlistRefreshService.refreshPlaylist.mockRejectedValue(
+                new Error('ENOENT: no such file or directory')
+            );
+
+            await expect(
+                service.refreshM3uSource(
+                    m3u({ url: undefined, filePath: '/tmp/missing.m3u' })
+                )
+            ).resolves.toBe('failed');
+            expect(snackBar.open).toHaveBeenCalledWith(
+                'HOME.PLAYLISTS.PLAYLIST_UPDATE_FILE_NOT_FOUND',
+                'CLOSE',
+                ERROR_TOAST
+            );
+        });
+
+        it('reports failed when the browser backend cannot load the URL', async () => {
+            runtime.supportsPlaylistRefresh = false;
+            dataService.sendIpcEvent.mockResolvedValueOnce(false);
+
+            await expect(service.refreshM3uSource(m3u())).resolves.toBe(
+                'failed'
+            );
+        });
+
+        it('reports refreshed when the browser backend loads the URL', async () => {
+            runtime.supportsPlaylistRefresh = false;
+            dataService.sendIpcEvent.mockResolvedValueOnce(true);
+
+            await expect(service.refreshM3uSource(m3u())).resolves.toBe(
+                'refreshed'
+            );
+        });
+
+        it('reports failed when the browser backend call rejects', async () => {
+            runtime.supportsPlaylistRefresh = false;
+            dataService.sendIpcEvent.mockRejectedValueOnce(
+                new Error('Synthetic backend failure')
+            );
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+            await expect(service.refreshM3uSource(m3u())).resolves.toBe(
+                'failed'
+            );
+            expect(snackBar.open).toHaveBeenCalledWith(
+                'HOME.PLAYLISTS.PLAYLIST_UPDATE_ERROR',
+                'CLOSE',
+                ERROR_TOAST
+            );
+            expect(service.isSourceBusy('m3u-source')).toBe(false);
+        });
+
+        it('reports skipped when there is nothing to refresh from', async () => {
+            runtime.supportsPlaylistRefresh = false;
+
+            await expect(
+                service.refreshM3uSource(
+                    m3u({ url: undefined, filePath: '/tmp/local.m3u' })
+                )
+            ).resolves.toBe('skipped');
+            expect(dataService.sendIpcEvent).not.toHaveBeenCalled();
+        });
+
+        it('reports skipped while another refresh runs', async () => {
+            service.isRefreshing.set(true);
+
+            await expect(service.refreshM3uSource(m3u())).resolves.toBe(
+                'skipped'
+            );
+            expect(
+                playlistRefreshService.refreshPlaylist
+            ).not.toHaveBeenCalled();
+        });
+    });
+
     it('tracks a header M3U refresh by source until the operation settles', async () => {
         const playlist = createPlaylistMeta({
             _id: 'busy',
@@ -453,14 +624,21 @@ describe('PlaylistRefreshActionService', () => {
             )
         );
 
+        const error = jest.spyOn(TestBed.inject(NotificationService), 'error');
+
         service.refresh(playlist);
         await Promise.resolve();
         await Promise.resolve();
 
-        expect(snackBar.open).toHaveBeenCalledWith(
+        expect(error).toHaveBeenCalledWith(
             'HOME.URL_UPLOAD.ERROR_INVALID_TLS',
-            'HOME.URL_UPLOAD.TRUST_TLS_HOST',
-            { duration: 10000 }
+            undefined,
+            {
+                action: {
+                    labelKey: 'HOME.URL_UPLOAD.TRUST_TLS_HOST',
+                    run: expect.any(Function),
+                },
+            }
         );
         expect(store.dispatch).toHaveBeenCalledWith(
             ChannelActions.setChannelsLoading({ loading: true })
@@ -649,6 +827,50 @@ describe('PlaylistRefreshActionService', () => {
         expect(service.refreshPreparation()).toBeNull();
     });
 
+    it('shows download and save phases of an in-place Xtream refresh', async () => {
+        localStorage.removeItem('iptvnator.xtreamRefreshInPlace');
+        const item = createPlaylistMeta({ _id: 'playlist-in-place' });
+        const download = createDeferred<void>();
+        const started = createDeferred<void>();
+        inPlaceRefresh.refresh.mockImplementation(() => {
+            started.resolve();
+            return download.promise;
+        });
+        let confirmPromise: Promise<void> | undefined;
+        dialogService.openConfirmDialog.mockImplementation(
+            ({ onConfirm }: { onConfirm?: () => Promise<void> }) => {
+                confirmPromise = onConfirm?.();
+            }
+        );
+
+        service.refresh(item);
+        await started.promise;
+        inPlaceRefresh.progress.set({
+            playlistId: item._id,
+            type: 'live',
+            phase: 'saving-content',
+            current: 1,
+            total: 4,
+        });
+        TestBed.tick();
+
+        expect(service.refreshPreparation()).toEqual(
+            expect.objectContaining({
+                playlistId: item._id,
+                phase: 'saving-content',
+                current: 1,
+                total: 4,
+            })
+        );
+        expect(
+            databaseService.deleteXtreamPlaylistContent
+        ).not.toHaveBeenCalled();
+
+        download.resolve();
+        await confirmPromise;
+        expect(service.isRefreshing()).toBe(false);
+    });
+
     it('updates refresh-preparation phase and progress from worker events', async () => {
         const item = createPlaylistMeta();
         const refresh = createDeferred<{
@@ -773,22 +995,59 @@ describe('PlaylistRefreshActionService', () => {
             refreshedPlaylist
         );
 
-        service.refresh(item);
-        await Promise.resolve();
-        await Promise.resolve();
+        const saved = { ...refreshedPlaylist, title: 'Saved row' };
+        playlistsService.updatePlaylist.mockReturnValueOnce(of(saved));
+
+        await service.refreshM3uSource(item);
 
         expect(store.dispatch).toHaveBeenNthCalledWith(
             1,
             ChannelActions.setChannelsLoading({ loading: true })
         );
+        // The saved row is published once the write has finished.
+        expect(playlistsService.updatePlaylist).toHaveBeenCalledWith(
+            item._id,
+            refreshedPlaylist,
+            'playlist-refresh-op'
+        );
         expect(store.dispatch).toHaveBeenNthCalledWith(
             2,
             PlaylistActions.updatePlaylist({
-                playlist: refreshedPlaylist,
+                playlist: saved,
                 playlistId: item._id,
                 refreshEpg: true,
                 operationId: 'playlist-refresh-op',
+                persist: false,
             })
+        );
+    });
+
+    it('reports a failed write of the refreshed channels without publishing them', async () => {
+        const item = createPlaylistMeta({
+            _id: 'playlist-1',
+            serverUrl: undefined,
+            url: 'https://example.com/playlist.m3u',
+        });
+        playlistRefreshService.refreshPlaylist.mockResolvedValue({
+            _id: item._id,
+            playlist: { items: [] },
+        } as Playlist);
+        playlistsService.updatePlaylist.mockReturnValueOnce(
+            throwError(() => new Error('Synthetic write failure'))
+        );
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+        await expect(service.refreshM3uSource(item)).resolves.toBe('failed');
+
+        expect(store.dispatch).not.toHaveBeenCalledWith(
+            expect.objectContaining({
+                type: PlaylistActions.updatePlaylist.type,
+            })
+        );
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'HOME.PLAYLISTS.PLAYLIST_UPDATE_ERROR',
+            'CLOSE',
+            ERROR_TOAST
         );
     });
 

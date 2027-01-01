@@ -1,0 +1,115 @@
+// Compact Standby Screen (UI guidelines): a pane waiting for a pick. The
+// glow and waves take the selection colour, the mascot keeps its teal. The
+// waves move in steps, pause while the document is hidden and stop under
+// reduced motion.
+:host {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    container: standby-panel / size;
+
+    --standby-accent: var(--app-selection-color);
+
+    background: radial-gradient(
+        ellipse 46% 60% at 86% 96%,
+        color-mix(in srgb, var(--standby-accent) 16%, transparent),
+        transparent 70%
+    );
+}
+
+.standby-panel__copy {
+    position: relative;
+    max-width: 34ch;
+    padding: var(--app-space-6);
+}
+
+.standby-panel__title {
+    margin: 0;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-xl);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+}
+
+.standby-panel__description {
+    margin: var(--app-space-1-5) 0 0;
+    color: var(--app-body-color);
+    font-size: var(--app-text-sm);
+    line-height: 1.5;
+}
+
+.standby-panel__mascot {
+    --standby-panel-mascot: min(320px, 46cqw, 62cqh);
+
+    position: absolute;
+    right: var(--app-space-3);
+    bottom: calc(-1 * var(--standby-panel-edge) * var(--standby-panel-mascot));
+    display: none;
+    width: var(--standby-panel-mascot);
+    aspect-ratio: 1;
+    pointer-events: none;
+}
+
+.standby-panel__image,
+.standby-panel__waves {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.standby-panel__waves {
+    overflow: visible;
+}
+
+.standby-panel__ring {
+    fill: none;
+    stroke: var(--standby-accent);
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: standby-panel-ring 12s linear infinite;
+}
+
+@keyframes standby-panel-ring {
+    0% {
+        transform: scale(0.02);
+        opacity: 0;
+        animation-timing-function: steps(24);
+    }
+
+    7% {
+        opacity: 0.45;
+        animation-timing-function: steps(264);
+    }
+
+    100% {
+        transform: scale(1);
+        opacity: 0;
+    }
+}
+
+@container standby-panel (min-width: 420px) and (min-height: 280px) {
+    .standby-panel__mascot {
+        display: block;
+    }
+}
+
+:host(.app-standby-panel--paused) .standby-panel__ring {
+    animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .standby-panel__ring {
+        transform: scale(var(--standby-ring-rest, 0.5));
+        opacity: 0.25;
+        animation: none;
+    }
+}

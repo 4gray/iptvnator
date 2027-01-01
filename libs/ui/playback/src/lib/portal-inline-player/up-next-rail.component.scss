@@ -17,7 +17,7 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
-    padding: 14px 6px 14px 14px;
+    padding: 14px var(--app-space-1-5) 14px 14px;
     border-radius: 12px;
     background: rgba(16, 16, 18, 0.86);
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -25,8 +25,8 @@
 }
 
 .up-next__heading {
-    margin: 0 8px 10px 4px;
-    font-size: 0.72rem;
+    margin: 0 var(--app-space-2) var(--app-space-2-5) var(--app-space-1);
+    font-size: var(--app-text-xs);
     font-weight: 700;
     letter-spacing: 0.18em;
     text-transform: uppercase;
@@ -35,20 +35,20 @@
 
 .up-next__list {
     display: grid;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     align-content: start;
     overflow-y: auto;
     min-height: 0;
-    padding-right: 8px;
+    padding-right: var(--app-space-2);
     scrollbar-width: thin;
     scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
 }
 
 .up-next__item {
     display: flex;
-    gap: 10px;
+    gap: var(--app-space-2-5);
     align-items: center;
-    padding: 6px;
+    padding: var(--app-space-1-5);
     border: 0;
     border-radius: 10px;
     background: transparent;
@@ -122,22 +122,22 @@
 
 .up-next__meta {
     display: grid;
-    gap: 2px;
+    gap: var(--app-space-0-5);
     min-width: 0;
 }
 
 .up-next__label {
     display: flex;
-    gap: 8px;
+    gap: var(--app-space-2);
     align-items: baseline;
-    font-size: 0.78rem;
+    font-size: var(--app-text-xs);
     font-weight: 700;
     letter-spacing: 0.04em;
     color: rgba(255, 255, 255, 0.72);
 }
 
 .up-next__now-playing {
-    font-size: 0.62rem;
+    font-size: var(--app-text-2xs);
     font-weight: 700;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -145,7 +145,7 @@
 }
 
 .up-next__title {
-    font-size: 0.9rem;
+    font-size: var(--app-text-md);
     font-weight: 600;
     line-height: 1.25;
     color: #fff;

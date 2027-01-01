@@ -1,6 +1,5 @@
 import type {
     ActivityAddress,
-    ActivityApplyResult,
     ActivityOperation,
     ActivityState,
 } from './activity-sync.contract';
@@ -16,28 +15,14 @@ export interface ActivitySourceContext {
     sourceIncarnation: string;
     provider: 'xtream' | 'stalker';
 }
-export interface ActivityServerEntry {
+interface ActivityServerEntry {
     address: ActivityAddress;
     state: ActivityState;
 }
-export type ActivityServerRequest =
-    | { operation: 'activity-context'; id: string }
-    | { operation: 'activity-list'; id: string; cursor?: string }
-    | { operation: 'activity-read'; activity: { address: ActivityAddress } }
-    | {
-          operation: 'activity-apply';
-          activity: { address: ActivityAddress; operation: ActivityOperation };
-      };
 export interface ActivityListResponse {
     entries: ActivityServerEntry[];
     cursor?: string;
 }
-export type ActivityServerResult =
-    | ActivityApplyResult
-    | ActivityListResponse
-    | ActivitySourceContext
-    | ActivityState;
-
 /** Select fields before persistence: unknown snapshot/credential properties never cross the boundary. */
 export function parseActivityAddress(value: unknown): ActivityAddress {
     const input = value as ActivityAddress;
@@ -64,7 +49,7 @@ export function parseActivityAddress(value: unknown): ActivityAddress {
                 };
     return {
         instanceId: input.instanceId,
-        scope: 'shared',
+        scope: input.scope,
         sourceId: input.sourceId,
         sourceIncarnation: input.sourceIncarnation,
         content,
@@ -160,6 +145,13 @@ function parsePositionMetadata(
         (typeof value.title !== 'string' || value.title.length > 512)
     )
         throw new Error('Invalid activity title');
+    if (
+        value.playedAt !== undefined &&
+        (typeof value.playedAt !== 'string' ||
+            value.playedAt.length > 27 ||
+            !Number.isFinite(Date.parse(value.playedAt)))
+    )
+        throw new Error('Invalid playback timestamp');
     const result = {
         contentXtreamId: value.contentXtreamId,
         ...(value.seriesXtreamId === undefined
@@ -181,5 +173,8 @@ function parsePositionMetadata(
     return {
         ...result,
         ...(value.title === undefined ? {} : { title: value.title }),
+        ...(value.playedAt === undefined
+            ? {}
+            : { playedAt: new Date(value.playedAt).toISOString() }),
     };
 }

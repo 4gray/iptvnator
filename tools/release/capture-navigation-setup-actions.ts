@@ -58,14 +58,14 @@ async function openAddPlaylistXtream(page: Page): Promise<void> {
     await openAddPlaylistDialog(page);
     const dialog = page.locator('mat-dialog-container').last();
 
-    await clickDialogOption(dialog, /xtream credentials/i);
+    await clickDialogOption(dialog, /xtream (account|credentials)/i);
     await dialog.locator('#title').fill(XTREAM_FIXTURE_TITLE);
     await dialog.locator('#serverUrl').fill(XTREAM_MOCK_ORIGIN);
     await dialog.locator('#username').fill(XTREAM_FIXTURE_CREDENTIALS.username);
     await dialog.locator('#password').fill(XTREAM_FIXTURE_CREDENTIALS.password);
     // The server URL is plain http://, so the probe never tries HTTPS and
     // only talks to the local mock; the frame can show the successful
-    // "portal is active" verdict the guide explains.
+    // "account is active" verdict the guide explains.
     await dialog
         .getByRole('button', { name: 'Test HTTPS and HTTP', exact: true })
         .click();
@@ -74,14 +74,14 @@ async function openAddPlaylistXtream(page: Page): Promise<void> {
     // publishing a frame that contradicts the guide.
     const status = dialog.getByRole('status');
     await status
-        .filter({ hasText: /portal is active/i })
+        .filter({ hasText: /account is active/i })
         .waitFor({ state: 'visible', timeout: 30_000 })
         .catch(async () => {
             const shown = await status
                 .textContent({ timeout: 1_000 })
                 .catch(() => null);
             throw new Error(
-                `Xtream connection test did not report an active portal within 30s (status: ${shown?.trim() || 'none'})`
+                `Xtream connection test did not report an active account within 30s (status: ${shown?.trim() || 'none'})`
             );
         });
     // The dialog body scrolls. The verdict sits under the server URL,
@@ -96,7 +96,7 @@ async function openAddPlaylistAuto(page: Page): Promise<void> {
     await openAddPlaylistDialog(page);
     const dialog = page.locator('mat-dialog-container').last();
 
-    await clickDialogOption(dialog, /auto-detect/i);
+    // The dialog opens on its paste field.
     await dialog
         .locator('[data-test-id="auto-detect-textarea"]')
         .fill(AUTO_DETECT_FIXTURE_MESSAGE);
@@ -130,7 +130,7 @@ async function openAddPlaylistM3uUrl(page: Page): Promise<void> {
     await openAddPlaylistDialog(page);
     const dialog = page.locator('mat-dialog-container').last();
 
-    await clickDialogOption(dialog, /m3u url/i);
+    await clickDialogOption(dialog, /m3u (playlist|url)/i);
     // Typed only: the dialog fetches nothing until Add is clicked,
     // and the address points at the local mock anyway.
     await dialog
@@ -208,6 +208,28 @@ async function openSettingsSearch(
         .locator('[data-test-id^="settings-search-result-"]')
         .first()
         .waitFor({ state: 'visible', timeout: 10_000 });
+    await settleUi(page);
+}
+
+async function openAppearanceSettings(page: Page): Promise<void> {
+    await openSettings(page);
+    await page.locator('[data-test-id="settings-section-appearance"]').click();
+    await page.locator('[data-test-id="select-theme"]').waitFor();
+}
+
+async function openHostedServerSettings(page: Page): Promise<void> {
+    await openSettings(page);
+    await page.locator('[data-test-id="settings-section-server"]').click();
+    // Show the opt-in without starting a listener or creating an access code.
+    await page.locator('[data-test-id="hosted-server-start"]').scrollIntoViewIfNeeded();
+    await settleUi(page);
+}
+
+async function openParentalLockSetup(page: Page): Promise<void> {
+    await openSettings(page);
+    await page.locator('[data-test-id="settings-section-parental"]').click();
+    await page.locator('[data-test-id="parental-lock-enabled"] button[role="switch"]').click();
+    await page.locator('app-parental-lock-pin-dialog').waitFor();
     await settleUi(page);
 }
 
@@ -349,6 +371,9 @@ export const SETUP_ACTIONS: Readonly<Record<string, CaptureAction>> = {
     'open-add-playlist-m3u-url': openAddPlaylistM3uUrl,
     'open-settings-epg': openSettingsEpg,
     'open-settings-search': openSettingsSearch,
+    'open-settings-appearance': openAppearanceSettings,
+    'open-settings-hosted-server': openHostedServerSettings,
+    'open-settings-parental-lock': openParentalLockSetup,
     'open-settings-tmdb': openSettingsTmdb,
     'open-settings-remote-control': openSettingsRemoteControl,
     'enable-remote-control': enableRemoteControl,

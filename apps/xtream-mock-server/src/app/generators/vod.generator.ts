@@ -2,6 +2,7 @@ import { faker } from '@faker-js/faker';
 import { RawCategory } from './categories.generator.js';
 
 export interface RawVodStream {
+    genre?: string;
     num: number;
     name: string;
     stream_type: 'movie';
@@ -43,7 +44,10 @@ export interface RawVodDetails {
               backdrop_path: string[];
               duration_secs: number;
               duration: string;
-              video: string[];
+              /** Codec names, or the ffprobe object some panels send. */
+              video:
+                  | string[]
+                  | { codec_name: string; width: number; height: number };
               audio: string[];
               bitrate: number;
               rating: number;

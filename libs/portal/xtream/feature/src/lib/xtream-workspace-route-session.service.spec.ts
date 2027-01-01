@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
@@ -7,10 +8,12 @@ import {
     PortalStatusType,
     XtreamContentInitBlockReason,
     XtreamPlaylistData,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { SourceActivityService } from '@iptvnator/services';
+import { XtreamStartupRefreshService } from '@iptvnator/services/xtream-startup-refresh';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { XTREAM_CACHED_FIRST_KILL_SWITCH_KEY } from './xtream-route-sections';
 import { XtreamWorkspaceRouteSession } from './xtream-workspace-route-session.service';
 
 const PLAYLIST_ID = 'playlist-1';
@@ -92,6 +95,15 @@ describe('XtreamWorkspaceRouteSession', () => {
     const contentInitBlockReason = signal<XtreamContentInitBlockReason | null>(
         null
     );
+    const liveCategories = signal([{ id: 11, xtream_id: 7 }]);
+    const matchesUpdate = jest.fn();
+    const wasLiveCategoryRemoved = jest.fn();
+    const liveStreams = signal([
+        { id: 101, xtream_id: 42, category_id: 11, type: 'live' },
+    ]);
+    const selectedItem = signal<ReturnType<typeof liveStreams>[number] | null>(
+        null
+    );
     let hasUsableOfflineCache = false;
 
     const playlistContext = {
@@ -140,16 +152,39 @@ describe('XtreamWorkspaceRouteSession', () => {
             }
         ),
         isContentInitialized,
+        selectedCategoryId,
         contentLoadStateByType,
         contentInitBlockReason,
-        initializeContent: jest.fn().mockImplementation(async () => {
-            isContentInitialized.set(true);
-            contentLoadStateByType.set({
-                live: 'ready',
-                vod: 'ready',
-                series: 'ready',
-            });
+        liveCategories,
+        liveStreams,
+        selectedContentType,
+        selectedItem,
+        setSelectedItem: jest.fn((item: ReturnType<typeof selectedItem>) =>
+            selectedItem.set(item)
+        ),
+        reloadLiveCatalog: jest.fn(async () => {
+            liveCategories.set([{ id: 11, xtream_id: 7 }]);
+            liveStreams.set([
+                { id: 202, xtream_id: 42, category_id: 11, type: 'live' },
+            ]);
+            return true;
         }),
+        refreshSearchResults: jest.fn().mockResolvedValue(undefined),
+        // Models a cold cache: every read is remote, so a start made ahead
+        // of the account check reads nothing unless the answer is "active".
+        initializeContent: jest
+            .fn()
+            .mockImplementation(
+                async (_type?: string, accountActive?: Promise<boolean>) => {
+                    if (accountActive && !(await accountActive)) return;
+                    isContentInitialized.set(true);
+                    contentLoadStateByType.set({
+                        live: 'ready',
+                        vod: 'ready',
+                        series: 'ready',
+                    });
+                }
+            ),
         hydrateCachedContent: jest
             .fn()
             .mockImplementation(async (scope?: CachedScope | null) => {
@@ -199,10 +234,22 @@ describe('XtreamWorkspaceRouteSession', () => {
     const router = {
         url: `/workspace/xtreams/${PLAYLIST_ID}/vod`,
         events: routerEvents.asObservable(),
+        currentNavigation: jest.fn(),
+        navigateByUrl: jest.fn(),
     };
+    const location = { getState: jest.fn() };
 
     beforeEach(async () => {
         router.url = `/workspace/xtreams/${PLAYLIST_ID}/vod`;
+        router.currentNavigation.mockReset().mockReturnValue(null);
+        router.navigateByUrl
+            .mockReset()
+            .mockImplementation(async (url: string) => {
+                router.url = url;
+                routerEvents.next(new NavigationEnd(2, url, url));
+                return true;
+            });
+        location.getState.mockReset().mockReturnValue({});
         routeProvider.set('xtreams');
         routePlaylistId.set(PLAYLIST_ID);
         activePlaylist.set(ACTIVE_PLAYLIST);
@@ -218,6 +265,16 @@ describe('XtreamWorkspaceRouteSession', () => {
             series: 'idle',
         });
         contentInitBlockReason.set(null);
+        liveCategories.set([{ id: 11, xtream_id: 7 }]);
+        matchesUpdate.mockReset().mockReturnValue(false);
+        wasLiveCategoryRemoved.mockReset().mockReturnValue(false);
+        liveStreams.set([
+            { id: 101, xtream_id: 42, category_id: 11, type: 'live' },
+        ]);
+        selectedItem.set(null);
+        xtreamStore.setSelectedItem.mockClear();
+        xtreamStore.reloadLiveCatalog.mockClear();
+        xtreamStore.refreshSearchResults.mockClear();
         hasUsableOfflineCache = false;
 
         playlistContext.syncFromUrl.mockImplementation((url: string) => ({
@@ -252,6 +309,10 @@ describe('XtreamWorkspaceRouteSession', () => {
             providers: [
                 XtreamWorkspaceRouteSession,
                 {
+                    provide: XtreamStartupRefreshService,
+                    useValue: { matchesUpdate, wasLiveCategoryRemoved },
+                },
+                {
                     provide: PlaylistContextFacade,
                     useValue: playlistContext,
                 },
@@ -259,6 +320,7 @@ describe('XtreamWorkspaceRouteSession', () => {
                     provide: Router,
                     useValue: router,
                 },
+                { provide: Location, useValue: location },
                 {
                     provide: XtreamStore,
                     useValue: xtreamStore,
@@ -285,6 +347,166 @@ describe('XtreamWorkspaceRouteSession', () => {
         expect(xtreamStore.initializeContent).toHaveBeenCalled();
     });
 
+    it.each([11, null])(
+        'keeps the retained category URL and redirects a removed category (selection %s)',
+        async (newId) => {
+            const live = `/workspace/xtreams/${PLAYLIST_ID}/live`;
+            const suffix = '?q=News%20Live&filter=a&filter=b#channels';
+            const historyState = { openXtreamLiveItemId: 42 };
+            location.getState.mockReturnValue(historyState);
+            router.url = `${live}/11${suffix}`;
+            playlistId.set(PLAYLIST_ID);
+            currentPlaylist.set(XTREAM_PLAYLIST);
+            xtreamStore.checkPortalStatus.mockResolvedValue('active');
+            isContentInitialized.set(true);
+            contentLoadStateByType.set({
+                live: 'ready',
+                vod: 'idle',
+                series: 'idle',
+            });
+            TestBed.inject(XtreamWorkspaceRouteSession);
+            await flushEffects();
+            expect(selectedCategoryId()).toBe(11);
+            expect(contentLoadStateByType().live).toBe('ready');
+
+            if (newId === null) {
+                xtreamStore.reloadLiveCatalog.mockImplementationOnce(
+                    async () => {
+                        liveCategories.set([]);
+                        liveStreams.set([]);
+                        return true;
+                    }
+                );
+            }
+            selectedItem.set(liveStreams()[0]);
+            matchesUpdate.mockReturnValue(true);
+            wasLiveCategoryRemoved.mockImplementation(
+                (_playlistId: string, _updateDate: number, id: number) =>
+                    id === 11 && newId === null
+            );
+            activePlaylist.set({ ...ACTIVE_PLAYLIST, updateDate: 42 });
+            TestBed.flushEffects();
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+            expect(matchesUpdate).toHaveBeenCalledWith(PLAYLIST_ID, 42);
+            expect(xtreamStore.resetStore).not.toHaveBeenCalled();
+            expect(contentLoadStateByType().live).toBe('ready');
+            expect(xtreamStore.reloadLiveCatalog).toHaveBeenCalledWith(
+                PLAYLIST_ID
+            );
+            expect(xtreamStore.refreshSearchResults).toHaveBeenCalled();
+            expect(currentPlaylist()?.updateDate).toBe(42);
+            expect(selectedCategoryId()).toBe(newId);
+            if (newId !== null) {
+                expect(selectedItem()).toEqual({
+                    id: 202,
+                    xtream_id: 42,
+                    category_id: 11,
+                    type: 'live',
+                });
+            }
+            const replacedUrl = `${live}${newId === null ? '' : `/${newId}`}${suffix}`;
+            expect(router.navigateByUrl).toHaveBeenCalledTimes(
+                newId === null ? 1 : 0
+            );
+            if (newId === null) {
+                expect(router.navigateByUrl).toHaveBeenCalledWith(replacedUrl, {
+                    replaceUrl: true,
+                    state: historyState,
+                });
+            }
+
+            const away = `/workspace/xtreams/${PLAYLIST_ID}/vod`;
+            router.url = away;
+            routerEvents.next(new NavigationEnd(3, away, away));
+            await flushEffects();
+            const oldHistoryUrl = `${live}/11${suffix}`;
+            router.url = oldHistoryUrl;
+            routerEvents.next(
+                new NavigationEnd(4, oldHistoryUrl, oldHistoryUrl)
+            );
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+            expect(router.url).toBe(replacedUrl);
+            expect(selectedCategoryId()).toBe(newId);
+            expect(xtreamStore.reloadLiveCatalog).toHaveBeenCalledTimes(1);
+        }
+    );
+
+    it('rereads cached live rows and search after a failed replacement even with the same refresh date', async () => {
+        router.url = `/workspace/xtreams/${PLAYLIST_ID}/live/11`;
+        playlistId.set(PLAYLIST_ID);
+        currentPlaylist.set(XTREAM_PLAYLIST);
+        xtreamStore.checkPortalStatus.mockResolvedValue('active');
+        isContentInitialized.set(true);
+        contentLoadStateByType.set({
+            live: 'ready',
+            vod: 'idle',
+            series: 'idle',
+        });
+        TestBed.inject(XtreamWorkspaceRouteSession);
+        await flushEffects();
+        expect(selectedCategoryId()).toBe(11);
+
+        const activity = TestBed.inject(SourceActivityService);
+        activity.notifyLiveCatalogReplacement('unrelated', true);
+        activity.notifyLiveCatalogReplacement(PLAYLIST_ID);
+        expect(xtreamStore.reloadLiveCatalog).not.toHaveBeenCalled();
+
+        xtreamStore.reloadLiveCatalog.mockImplementationOnce(async () => {
+            liveCategories.set([]);
+            liveStreams.set([]);
+            return true;
+        });
+        activity.notifyLiveCatalogReplacement(PLAYLIST_ID, true);
+        await flushEffects();
+
+        expect(liveStreams()).toEqual([]);
+        expect(selectedCategoryId()).toBeNull();
+        expect(xtreamStore.refreshSearchResults).toHaveBeenCalledTimes(1);
+        expect(currentPlaylist()).toEqual(XTREAM_PLAYLIST);
+        expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
+    });
+
+    it('redirects a removed category on return when refresh completes during navigation', async () => {
+        const live = `/workspace/xtreams/${PLAYLIST_ID}/live`;
+        const oldUrl = `${live}/11?q=Sample`;
+        const away = `/workspace/xtreams/${PLAYLIST_ID}/vod`;
+        router.url = oldUrl;
+        playlistId.set(PLAYLIST_ID);
+        currentPlaylist.set(XTREAM_PLAYLIST);
+        isContentInitialized.set(true);
+        contentLoadStateByType.set({
+            live: 'ready',
+            vod: 'ready',
+            series: 'idle',
+        });
+        TestBed.inject(XtreamWorkspaceRouteSession);
+        await flushEffects();
+
+        router.currentNavigation.mockReturnValue({ id: 3 });
+        matchesUpdate.mockReturnValue(true);
+        wasLiveCategoryRemoved.mockImplementation(
+            (_playlistId: string, _updateDate: number, id: number) => id === 11
+        );
+        activePlaylist.set({ ...ACTIVE_PLAYLIST, updateDate: 42 });
+        TestBed.flushEffects();
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        expect(router.navigateByUrl).not.toHaveBeenCalled();
+        expect(currentPlaylist()?.updateDate).toBe(42);
+
+        router.currentNavigation.mockReturnValue(null);
+        router.url = away;
+        routerEvents.next(new NavigationEnd(3, away, away));
+        await flushEffects();
+        router.url = oldUrl;
+        routerEvents.next(new NavigationEnd(4, oldUrl, oldUrl));
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+        expect(router.url).toBe(`${live}?q=Sample`);
+        expect(selectedCategoryId()).toBeNull();
+        expect(xtreamStore.reloadLiveCatalog).toHaveBeenCalledTimes(1);
+    });
+
     it('holds the routed source busy until the import it awaits settles', async () => {
         xtreamStore.checkPortalStatus.mockImplementation(async () => {
             portalStatus.set('active');
@@ -307,6 +529,25 @@ describe('XtreamWorkspaceRouteSession', () => {
         importDone.resolve();
         await flushEffects();
         expect(activity.isBusy(PLAYLIST_ID)).toBe(false);
+    });
+
+    it('applies a section navigation made while the import is still awaited', async () => {
+        xtreamStore.checkPortalStatus.mockResolvedValue('active');
+        portalStatus.set('active');
+        xtreamStore.initializeContent.mockReturnValueOnce(
+            createDeferred<void>().promise
+        );
+        TestBed.inject(XtreamWorkspaceRouteSession);
+        await flushEffects();
+        expect(xtreamStore.initializeContent).toHaveBeenCalledTimes(1);
+
+        router.url = `/workspace/xtreams/${PLAYLIST_ID}/live/7`;
+        routerEvents.next(new NavigationEnd(1, router.url, router.url));
+
+        // The shell uncovers Live once its type is saved, long before the
+        // awaited import returns, so the store must already point at it.
+        expect(selectedContentType()).toBe('live');
+        expect(selectedCategoryId()).toBe(7);
     });
 
     it('applies an idle section navigation before its categories can be opened', async () => {
@@ -361,13 +602,17 @@ describe('XtreamWorkspaceRouteSession', () => {
         expect(xtreamStore.resetStore).toHaveBeenCalledWith(PLAYLIST_ID);
         expect(xtreamStore.prepareContentLoading).toHaveBeenCalledWith('vod');
         expect(contentLoadStateByType().vod).toBe('loading');
-        expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
+        // The saved catalog is read while the account check is pending.
+        expect(xtreamStore.initializeContent).toHaveBeenCalledWith(
+            'vod',
+            expect.any(Promise)
+        );
 
         portalStatus.set('active');
         portalStatusCheck.resolve('active');
         await flushEffects();
 
-        expect(xtreamStore.initializeContent).toHaveBeenCalled();
+        expect(xtreamStore.initializeContent).toHaveBeenCalledTimes(1);
     });
 
     it('prepares loading on navigation start when switching Xtream playlists', async () => {
@@ -634,8 +879,32 @@ describe('XtreamWorkspaceRouteSession', () => {
         expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
     });
 
+    it('waits for the account check when the cached-first kill switch is off', async () => {
+        localStorage.setItem(XTREAM_CACHED_FIRST_KILL_SWITCH_KEY, 'off');
+        try {
+            const portalStatusCheck = createDeferred<PortalStatusType>();
+            xtreamStore.checkPortalStatus.mockReturnValue(
+                portalStatusCheck.promise
+            );
+
+            TestBed.inject(XtreamWorkspaceRouteSession);
+            await flushEffects();
+            expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
+
+            portalStatus.set('active');
+            portalStatusCheck.resolve('active');
+            await flushEffects();
+            expect(xtreamStore.initializeContent).toHaveBeenCalledWith(
+                'vod',
+                undefined
+            );
+        } finally {
+            localStorage.removeItem(XTREAM_CACHED_FIRST_KILL_SWITCH_KEY);
+        }
+    });
+
     it.each(['expired', 'inactive', 'unavailable'] as const)(
-        'blocks %s portals before import-driven initialization starts',
+        'blocks %s portals: an early start is told the account is not active',
         async (status) => {
             xtreamStore.checkPortalStatus.mockImplementation(async () => {
                 portalStatus.set(status);
@@ -649,7 +918,10 @@ describe('XtreamWorkspaceRouteSession', () => {
             expect(xtreamStore.setContentInitBlockReason).toHaveBeenCalledWith(
                 status
             );
-            expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
+            // Started ahead of the check, but told the account is not active.
+            await expect(
+                xtreamStore.initializeContent.mock.calls[0][1]
+            ).resolves.toBe(false);
         }
     );
 
@@ -677,9 +949,45 @@ describe('XtreamWorkspaceRouteSession', () => {
             expect(xtreamStore.hydrateCachedContent).toHaveBeenCalledWith(
                 'vod'
             );
-            expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
+            // Started ahead of the check, but told the account is not active.
+            await expect(
+                xtreamStore.initializeContent.mock.calls[0][1]
+            ).resolves.toBe(false);
         }
     );
+
+    it('finishes the cached view when a refused early start already loaded the section', async () => {
+        hasUsableOfflineCache = true;
+        activePlaylist.set(UPDATED_ACTIVE_PLAYLIST);
+        // The routed type is saved; a later one would need the provider.
+        xtreamStore.initializeContent.mockImplementationOnce(
+            async (_type?: string, accountActive?: Promise<boolean>) => {
+                contentLoadStateByType.set({
+                    live: 'loading',
+                    vod: 'ready',
+                    series: 'loading',
+                });
+                await accountActive;
+                contentLoadStateByType.set({
+                    live: 'error',
+                    vod: 'ready',
+                    series: 'error',
+                });
+            }
+        );
+        xtreamStore.checkPortalStatus.mockImplementation(async () => {
+            portalStatus.set('expired');
+            return 'expired';
+        });
+
+        TestBed.inject(XtreamWorkspaceRouteSession);
+        await flushEffects();
+        await flushEffects();
+
+        expect(xtreamStore.hydrateCachedContent).toHaveBeenCalledWith('vod');
+        expect(isContentInitialized()).toBe(true);
+        expect(contentInitBlockReason()).toBeNull();
+    });
 
     it('keeps active cached playlists on the normal initialization path', async () => {
         hasUsableOfflineCache = true;
@@ -720,7 +1028,10 @@ describe('XtreamWorkspaceRouteSession', () => {
             null
         );
         expect(xtreamStore.hydrateCachedContent).toHaveBeenCalledWith('search');
-        expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
+        // Started ahead of the check, but told the account is not active.
+        await expect(
+            xtreamStore.initializeContent.mock.calls[0][1]
+        ).resolves.toBe(false);
     });
 
     it('rebootstraps the current Xtream playlist when its connection details change', async () => {

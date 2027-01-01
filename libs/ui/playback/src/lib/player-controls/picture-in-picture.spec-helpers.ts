@@ -1,3 +1,4 @@
+import type { MockedFunction } from 'vitest';
 export interface Deferred<T> {
     readonly promise: Promise<T>;
     resolve(value: T): void;
@@ -39,11 +40,9 @@ export class PictureInPictureTestEnvironment {
         VideoPropertyDescriptors
     >();
 
-    readonly exit: jest.MockedFunction<() => Promise<void>> = jest.fn(
-        async () => {
-            this.setActive(null);
-        }
-    );
+    readonly exit: MockedFunction<() => Promise<void>> = vi.fn(async () => {
+        this.setActive(null);
+    });
 
     constructor(private readonly ownerDocument: Document = document) {
         this.enabledDescriptor = Object.getOwnPropertyDescriptor(
@@ -72,7 +71,7 @@ export class PictureInPictureTestEnvironment {
     installVideo(
         video: HTMLVideoElement,
         options: PictureInPictureVideoOptions = {}
-    ): jest.MockedFunction<PictureInPictureRequest> | null {
+    ): MockedFunction<PictureInPictureRequest> | null {
         this.assertOwnerDocument(video);
         this.captureVideoDescriptors(video);
         this.setReadyState(video, options.readyState ?? 1);
@@ -95,8 +94,8 @@ export class PictureInPictureTestEnvironment {
                 this.setActive(video);
                 return {} as PictureInPictureWindow;
             });
-        const requestMock: jest.MockedFunction<PictureInPictureRequest> =
-            jest.fn(request);
+        const requestMock: MockedFunction<PictureInPictureRequest> =
+            vi.fn(request);
         Object.defineProperty(video, 'requestPictureInPicture', {
             configurable: true,
             value: requestMock,

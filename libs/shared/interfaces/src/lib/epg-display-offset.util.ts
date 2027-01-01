@@ -74,9 +74,9 @@ export function epgProviderClockMs(
 }
 
 /** Assumed minimum programme length when widening a short-EPG window. */
-export const SHORT_EPG_SLOT_MINUTES = 15;
+const SHORT_EPG_SLOT_MINUTES = 15;
 /** Upper bound for a widened short-EPG window. */
-export const SHORT_EPG_WINDOW_MAX = 50;
+const SHORT_EPG_WINDOW_MAX = 50;
 
 /**
  * Number of short-EPG entries to request so the window still reaches the

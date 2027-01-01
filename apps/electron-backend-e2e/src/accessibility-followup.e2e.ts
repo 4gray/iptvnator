@@ -14,6 +14,7 @@ import {
     waitForXtreamWorkspaceReady,
     writeTemporaryM3uFile,
 } from './electron-test-fixtures';
+import { THEME_PRESETS } from '@iptvnator/shared/interfaces';
 import { startAccessibilityFixture } from './accessibility-followup.fixture';
 import { applyTheme, expectTextContrast } from './theme-contrast';
 
@@ -32,11 +33,19 @@ test('@electron @a11y Settings text meets contrast in every preset', async ({
     const page = app.mainWindow;
     try {
         await openSettings(page);
-        await openSettingsSection(page, 'general');
-        for (const theme of ['light', 'dark', 'cream', 'mocha'] as const) {
+        await openSettingsSection(page, 'appearance');
+        for (const theme of [
+            'light',
+            'dark',
+            'cream',
+            'mocha',
+            'night-owl',
+            'black-oled',
+            'high-contrast',
+        ] as const) {
             await page
                 .getByTestId('select-theme')
-                .getByTestId(`${theme.toUpperCase()}_THEME`)
+                .getByTestId(`${theme.replace(/-/g, '_').toUpperCase()}_THEME`)
                 .click();
             await expect(page.locator('body')).toHaveAttribute(
                 'data-app-theme',
@@ -47,8 +56,9 @@ test('@electron @a11y Settings text meets contrast in every preset', async ({
             );
             const paletteLabels = page
                 .getByTestId('select-theme')
-                .locator('.theme-palette__label');
-            await expect(paletteLabels).toHaveCount(5);
+                .locator('.theme-system__label, .theme-palette__label');
+            // System plus one label per preset.
+            await expect(paletteLabels).toHaveCount(THEME_PRESETS.length + 1);
             for (const label of await paletteLabels.all()) {
                 await expectTextContrast(label);
             }
@@ -313,7 +323,12 @@ test('@electron @a11y Stalker inline detail restores its card and shares season 
             macAddress: '00:1A:79:00:00:07',
         });
         await page.getByRole('link', { name: 'Movies', exact: true }).click();
-        await page.locator('.category-item').first().click();
+        // Pick a fixture genre and wait for its grid. The initial All
+        // categories grid can be replaced while the tab finishes loading.
+        await page.locator('.category-item[data-category-id="2901"]').click();
+        await expect(page.locator('.category-title')).toHaveText(
+            'Action & Mystery'
+        );
         const grid = page.locator('app-grid-list');
         await expect(grid.locator('mat-card').first()).toBeVisible();
         const key = await grid
@@ -333,10 +348,13 @@ test('@electron @a11y Stalker inline detail restores its card and shares season 
         await page.keyboard.press('Enter');
         await expect(card).toBeFocused();
         await page.getByRole('link', { name: 'Series', exact: true }).click();
-        await page.locator('.category-item').first().click();
+        await page.locator('.category-item[data-category-id="3001"]').click();
+        await expect(page.locator('.category-title')).toHaveText(
+            'Urban Drama'
+        );
         await grid.locator('mat-card').first().click();
         const tabs = page.locator('app-season-tabs [role="tab"]');
-        await expect(tabs).toHaveCount(2);
+        await expect(tabs).toHaveCount(3);
         await tabs.first().focus();
         await page.keyboard.press('End');
         await expect(tabs.last()).toBeFocused();

@@ -1,4 +1,4 @@
-export const SQL_TRACE_STATEMENT_TYPE = {
+const SQL_TRACE_STATEMENT_TYPE = {
     SELECT: 'SELECT',
     INSERT: 'INSERT',
     UPDATE: 'UPDATE',
@@ -23,7 +23,7 @@ export const SQL_TRACE_STATEMENT_TYPE = {
     OTHER: 'OTHER',
 } as const;
 
-export type SqlTraceStatementType =
+type SqlTraceStatementType =
     (typeof SQL_TRACE_STATEMENT_TYPE)[keyof typeof SQL_TRACE_STATEMENT_TYPE];
 
 export interface SqlTraceSummary {

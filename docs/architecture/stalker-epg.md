@@ -20,7 +20,7 @@ Stalker now uses two EPG paths with different purposes:
 
 - The active channel EPG panel uses `get_epg_info` as a bulk endpoint, fetches a
   7-day window once per playlist session, caches programs by channel id, and
-  renders the selected channel through the shared `app-epg-timeline` component.
+  renders the selected channel through `app-live-epg-panel` in timeline or list mode.
 - Channel rows and the all-channels overview read the bulk cache first. The bulk EPG load is triggered
   **eagerly when the overview cache or a category's channels become available** (a constructor effect in
   `StalkerLiveStreamLayoutComponent` calls `ensureBulkItvEpg(168)` once ITV
@@ -83,8 +83,8 @@ support.
 │         │                  ensureBulkItvEpg(168)                           │
 │         │                  selectedItvEpgPrograms()                        │
 │         ▼                        │                                          │
-│  current program preview         ├── bulk hit → app-epg-timeline               │
-│  after first bulk load           └── empty/unsupported → short fallback    │
+│  bulk or queued short guide      ├── bulk hit → app-live-epg-panel         │
+│  after first bulk load           └── missing now → merge short guide       │
 └────────────────────────────────────────────────────────────────────────────┘
                    │                                │
                    ▼                                ▼
@@ -116,8 +116,10 @@ GET load.php?type=itv&action=get_short_epg&ch_id={channel_id}&size={n}&JsHttpReq
 
 **Current usage**
 
-- Active panel fallback path: `size=10`
-- Row-preview fallback queue: `size=3` (`EPG_PREVIEW_FETCH_SIZE`)
+The active panel starts at 10 entries and the preview queue at 3.
+`shortEpgWindowSize` widens both requests for negative display offsets.
+A positive offset may require a programme before the portal's window.
+See [EPG display offset](m3u-playlist-module.md#epg-display-offset).
 
 **Response**
 
@@ -230,9 +232,9 @@ Normalization rules:
 | File                                                                                                       | Purpose                                                             |
 | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | `libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts`                      | bulk cache and fallback handling                                    |
-| `libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts`   | active-channel EPG loading and controlled `app-epg-timeline` wiring |
+| `libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts`   | active-channel EPG loading and shared panel state                    |
 | `libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.html` | active panel template                                               |
-| `libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.ts`                                               | shared controlled EPG timeline with date navigator                  |
+| `libs/ui/epg/src/lib/live-epg-panel/live-epg-panel.component.ts`                                           | shared timeline and list host                                      |
 
 ### Store API
 
@@ -258,8 +260,8 @@ playlists.
 3. The component ensures `ensureBulkItvEpg(168)` has run; the eager row effect
    normally started the same de-duplicated request before playback
 4. `selectedItvEpgPrograms()` merged with the short-EPG fallback feeds
-   `app-epg-timeline` (`mergeEpgProgramLists`; bulk wins an exact start-time
-   collision)
+   `app-live-epg-panel`. In `mergeEpgProgramLists`, bulk wins an exact
+   start-time collision.
 5. The component falls back to `get_short_epg` whenever the bulk list cannot
    answer "what's on now" — because it is empty **or** because it only carries
    future programmes (some portals' `get_epg_info` omits the currently airing
@@ -308,6 +310,27 @@ so a fallback row rendered before the mapping lookup finished is removed by
 the rerun sync. The backlog is superseded whenever the rendered list empties (a
 legacy-paged category switch) or the view leaves ITV (radio), so abandoned
 rows stop consuming portal request capacity.
+
+### Rows of Favorites, Recently viewed and the dashboard
+
+`StreamResolverService.loadStalkerEpgBatch` has no bulk guide and sends one
+`get_short_epg` per channel. `StalkerRowEpgCache` (`stalker-row-epg-cache.ts`
+in `portal/shared/data-access`) keeps the raw items, so a reload after a list
+change does not ask the portal for every row again:
+
+- the key is the playlist, its endpoint and account (`stalkerSessionFingerprint`),
+  the channel and the window size. A display offset that needs a wider window
+  asks again; any other offset is applied to the kept items;
+- an answer is kept for 60 seconds, or until a programme in it ends, because
+  the rows ask for the current programme only. A failed or empty answer is kept
+  for 30 seconds;
+- loads that overlap share the request in flight;
+- `EpgSourceSettingsService.changed$` clears it, and an answer requested under
+  an older `revision` is never reused.
+
+There is no concurrency limit. The detail panel's own request is not cached.
+`localStorage['iptvnator.stalkerRowEpgCache'] = 'off'` turns the cache off
+(remove by 0.29.0).
 
 ## Cache Lifecycle
 
@@ -390,7 +413,8 @@ Row previews use the same per-channel fallback through the throttled
 `StalkerEpgPreviewQueue` once the bulk request has settled (see "Channel row
 preview flow").
 
-Manually mapped channels never take the portal fallback, on either path: the
+In the Stalker live layout, manually mapped channels never take the portal
+fallback for the selected panel or row previews. The
 component resolves the channel's mapping before falling back
 (`applyMappedItvEpg` for the one id, then
 `hasItvEpgMappingOverride`) and keeps mapped channels on their mapped
@@ -401,13 +425,14 @@ replace the portal EPG, so portal data must not be merged back in.
 
 Stalker channels carry no XMLTV identifier, so when the portal's own EPG is
 missing or wrong the only uploaded-EPG entry point is a **manual mapping**:
-right-click a channel in the ITV sidebar (or in global favorites) and pick
+right-click a channel in the ITV sidebar, Favorites or Recently Viewed and pick
 "Map EPG channel" to attach it to a channel from an uploaded XMLTV guide.
 
 - Mappings are stored in the shared `epg_channel_mappings` table under the
   playlist-scoped key `stalker:{playlistId}:{channelId}`
   (`buildStalkerEpgMappingKey` in
-  `libs/shared/interfaces/src/lib/epg-mapping-key.util.ts`).
+  `libs/shared/interfaces/src/lib/epg-mapping-key.util.ts`). Collection dialogs
+  use the provider channel ID in `stalkerId`, so their keys match the guide lookup.
 - `withStalkerEpg().applyMappedItvEpg(channelIds)` batch-resolves mappings
   (one `getEpgMappingsBatch` IPC per new id set) and overlays the mapped
   XMLTV programs onto `bulkItvEpgByChannel`, so both the active panel and
@@ -416,7 +441,10 @@ right-click a channel in the ITV sidebar (or in global favorites) and pick
   re-checked after the mapping dialog closes with a change.
 - The collection views (global favorites/recent) resolve the same keys in
   `StreamResolverService` (`loadStalkerEpgItems` for the detail panel,
-  `loadStalkerEpgBatch` + `prefetchEpgMappings` for row previews).
+  `loadStalkerEpgBatch` + `prefetchEpgMappings` for row previews). Collections
+  try the short portal guide if the mapping supplies no programmes for the
+  panel or no current programme for a preview. Test both collection paths
+  separately from the live layout when changing mapping behavior.
 - Everything is gated behind `supportsEpgMapping` (the store overlay also
   behind `supportsEpg`), so the PWA never shows the menu entry.
 

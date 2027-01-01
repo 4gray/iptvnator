@@ -139,6 +139,43 @@ describe('PlaylistInfoComponent password field', () => {
         ['Xtream', xtream],
         ['Stalker', stalker],
     ])(
+        'labels every %s text field from above, without Material form fields',
+        async (_, playlist) => {
+            const fixture = render(playlist);
+            await fixture.whenStable();
+            fixture.detectChanges();
+            const root = fixture.nativeElement as HTMLElement;
+            const inputs = Array.from(
+                root.querySelectorAll<HTMLInputElement>(
+                    'input.app-field__control'
+                )
+            );
+
+            expect(root.querySelector('mat-form-field')).toBeNull();
+            expect(inputs.length).toBeGreaterThan(3);
+            for (const input of inputs) {
+                const label = root.querySelector(`label[for="${input.id}"]`);
+                expect(label?.closest('app-field')).toBe(
+                    input.closest('app-field')
+                );
+            }
+            // Username and password share one row, as in the add forms.
+            expect(
+                root
+                    .querySelector('input[formcontrolname="username"]')
+                    ?.closest('.app-field-row')
+            ).toBe(
+                root
+                    .querySelector('input[formcontrolname="password"]')
+                    ?.closest('.app-field-row')
+            );
+        }
+    );
+
+    it.each([
+        ['Xtream', xtream],
+        ['Stalker', stalker],
+    ])(
         'masks a stored %s password until it is revealed',
         async (_, playlist) => {
             const fixture = render(playlist);
@@ -149,7 +186,7 @@ describe('PlaylistInfoComponent password field', () => {
                 'input[formcontrolname="password"]'
             ) as HTMLInputElement;
             const toggle = password
-                .closest('mat-form-field')
+                .closest('app-field')
                 ?.querySelector('button') as HTMLButtonElement;
 
             expect(password.value).toBe('pass1');

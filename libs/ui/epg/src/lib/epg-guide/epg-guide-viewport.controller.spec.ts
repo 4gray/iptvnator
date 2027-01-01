@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ListRange } from '@angular/cdk/collections';
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { DestroyRef } from '@angular/core';
@@ -59,11 +60,11 @@ interface Harness {
     scrolled$: Subject<Event>;
     destroy: () => void;
     destroyRef: DestroyRef;
-    ensureLoaded: jest.Mock;
-    setScrollLeft: jest.Mock;
-    scrollToIndex: jest.Mock;
-    checkViewportSize: jest.Mock;
-    scrollTo: jest.Mock;
+    ensureLoaded: Mock;
+    setScrollLeft: Mock;
+    scrollToIndex: Mock;
+    checkViewportSize: Mock;
+    scrollTo: Mock;
 }
 
 function harness(rowCount = 100): Harness {
@@ -76,7 +77,7 @@ function harness(rowCount = 100): Harness {
             return () => undefined;
         },
     } as unknown as DestroyRef;
-    const scrollTo = jest.fn();
+    const scrollTo = vi.fn();
     // A real element (a ResizeObserver, where one exists, only accepts one),
     // with the layout properties jsdom always reports as 0 shadowed.
     const element = document.createElement('div');
@@ -84,20 +85,22 @@ function harness(rowCount = 100): Harness {
     Object.defineProperty(element, 'clientHeight', { value: 400 });
     Object.defineProperty(element, 'scrollLeft', { value: 0, writable: true });
     element.scrollTo = scrollTo as unknown as HTMLElement['scrollTo'];
-    const scrollToIndex = jest.fn();
-    const checkViewportSize = jest.fn();
+    const scrollToIndex = vi.fn();
+    const checkViewportSize = vi.fn();
     const viewport = {
         elementRef: { nativeElement: element },
         renderedRangeStream: renderedRange$.asObservable(),
         elementScrolled: () => scrolled$.asObservable(),
-        measureScrollOffset: jest.fn(() => 0),
+        measureScrollOffset: vi.fn(() => 0),
         scrollToIndex,
         checkViewportSize,
     } as unknown as CdkVirtualScrollViewport;
-    const ensureLoaded = jest.fn();
-    const setScrollLeft = jest.fn();
+    const ensureLoaded = vi.fn();
+    const setScrollLeft = vi.fn();
     const rows = channels(rowCount);
+    const guide = document.createElement('div');
     const host: EpgGuideViewportHost = {
+        guideElement: () => guide,
         viewport: () => viewport,
         rows: () => rows,
         rowHeightPx: () => 60,
@@ -126,6 +129,37 @@ function harness(rowCount = 100): Harness {
 }
 
 describe('EpgGuideViewportController', () => {
+    it('reveals the moved grid focus and leaves a toolbar control focused', () => {
+        const test = harness();
+        test.controller.watch(test.viewport, test.destroyRef);
+        test.renderedRange$.next({ start: 30, end: 40 });
+        vi.mocked(test.viewport.measureScrollOffset).mockReturnValue(1800);
+        const old = document.createElement('button');
+        const next = document.createElement('button');
+        next.setAttribute('data-epg-guide-grid', '');
+        next.tabIndex = 0;
+        const toolbar = document.createElement('button');
+        test.element.append(old);
+        document.body.append(test.element, toolbar);
+        try {
+            old.focus();
+            test.controller.restoreFocus({ row: 5, block: null });
+            expect(test.scrollToIndex).toHaveBeenCalledTimes(1);
+            test.element.replaceChildren(next);
+            test.renderedRange$.next({ start: 0, end: 10 });
+            expect(document.activeElement).toBe(next);
+
+            toolbar.focus();
+            test.controller.restoreFocus({ row: 50, block: null });
+            expect(test.scrollToIndex).toHaveBeenCalledTimes(1);
+            expect(document.activeElement).toBe(toolbar);
+        } finally {
+            test.destroy();
+            test.element.remove();
+            toolbar.remove();
+        }
+    });
+
     it('requests the first screenful before the viewport reports a range', () => {
         const { controller, ensureLoaded } = harness();
         controller.loadRenderedRange();
@@ -205,7 +239,7 @@ describe('EpgGuideViewportController', () => {
 
     it('waits for the first rendered rows before the initial jump, once', () => {
         const test = harness();
-        const callback = jest.fn();
+        const callback = vi.fn();
         test.controller.whenRowsRendered(
             test.viewport,
             test.destroyRef,
@@ -223,8 +257,8 @@ describe('EpgGuideViewportController', () => {
 
     it('closes cleanly when the viewport completes without ever rendering rows', async () => {
         const test = harness();
-        const callback = jest.fn();
-        const onUnhandledError = jest.fn();
+        const callback = vi.fn();
+        const onUnhandledError = vi.fn();
         const previous = config.onUnhandledError;
         config.onUnhandledError = onUnhandledError;
         try {
@@ -249,7 +283,7 @@ describe('EpgGuideViewportController', () => {
 
     it('drops the initial jump when the host is destroyed first', () => {
         const test = harness();
-        const callback = jest.fn();
+        const callback = vi.fn();
         test.controller.whenRowsRendered(
             test.viewport,
             test.destroyRef,
@@ -270,7 +304,11 @@ describe('EpgGuideViewportController', () => {
         roving.setAttribute('data-epg-guide-grid', '');
         roving.tabIndex = 0;
         test.element.append(passive, roving);
-        document.body.append(test.element);
+        const guide = test.host.guideElement();
+        guide.tabIndex = -1;
+        guide.append(test.element);
+        document.body.append(guide);
+        guide.focus();
 
         test.controller.focusRovingTarget();
         expect(document.activeElement).toBe(roving);
@@ -285,7 +323,7 @@ describe('EpgGuideViewportController', () => {
         expect(document.activeElement).toBe(outside);
 
         outside.remove();
-        test.element.remove();
+        guide.remove();
     });
 
     it('focuses the roving target only once its row is rendered', () => {
@@ -295,7 +333,7 @@ describe('EpgGuideViewportController', () => {
         const cell = document.createElement('button');
         cell.setAttribute('data-epg-guide-grid', '');
         cell.tabIndex = 0;
-        const focus = jest.spyOn(cell, 'focus');
+        const focus = vi.spyOn(cell, 'focus');
 
         // A smooth jump to row 40: the row is not rendered yet.
         test.controller.focusRovingTargetOnRow(40);
@@ -322,7 +360,7 @@ describe('EpgGuideViewportController', () => {
         cell.setAttribute('data-epg-guide-grid', '');
         cell.tabIndex = 0;
         test.element.appendChild(cell);
-        const focus = jest.spyOn(cell, 'focus');
+        const focus = vi.spyOn(cell, 'focus');
 
         test.controller.focusRovingTargetOnRow(40);
         test.controller.focusRovingTargetOnRow(60);
@@ -339,7 +377,7 @@ describe('EpgGuideViewportController', () => {
         cell.setAttribute('data-epg-guide-grid', '');
         cell.tabIndex = 0;
         test.element.appendChild(cell);
-        const focus = jest.spyOn(cell, 'focus');
+        const focus = vi.spyOn(cell, 'focus');
         const field = document.createElement('input');
         document.body.appendChild(field);
         field.focus();

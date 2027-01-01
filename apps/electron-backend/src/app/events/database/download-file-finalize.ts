@@ -6,6 +6,9 @@ import {
 import { constants } from 'node:fs';
 import { copyFile, link, stat, unlink } from 'node:fs/promises';
 import type { ReservedPartialDownloadFile } from './download-file-path';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 export async function finalizePartialDownload(
     reservation: ReservedPartialDownloadFile,
@@ -31,10 +34,7 @@ export async function finalizePartialDownload(
             expectedFileSize
         );
         if (fileSize !== null) {
-            console.error(
-                '[Downloads] Failed to delete completed partial file:',
-                error
-            );
+            logger.error('Failed to delete completed partial file:', error);
             return fileSize;
         }
         throw error;
@@ -63,7 +63,10 @@ function canCopyCompletedPartialAfterLinkFailure(error: unknown): boolean {
         errorCode === 'ENOTSUP' ||
         errorCode === 'EOPNOTSUPP' ||
         errorCode === 'EPERM' ||
-        errorCode === 'EXDEV'
+        errorCode === 'EXDEV' ||
+        // Some Windows filesystems without hard-link support report these.
+        errorCode === 'EISDIR' ||
+        errorCode === 'UNKNOWN'
     );
 }
 
@@ -75,7 +78,7 @@ export function removePartialFile(
         removePartialDownloadFile(filePath);
         return true;
     } catch (error) {
-        console.error('[Downloads] Failed to delete partial file:', error);
+        logger.error('Failed to delete partial file:', error);
         return false;
     }
 }
@@ -84,7 +87,7 @@ export function getPausedByteCount(task: DownloadTask): number {
     try {
         return getPartialDownloadSize(task.filePath);
     } catch (error) {
-        console.error('[Downloads] Failed to inspect partial file:', error);
+        logger.error('Failed to inspect partial file:', error);
         return 0;
     }
 }

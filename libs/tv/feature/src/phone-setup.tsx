@@ -1,5 +1,6 @@
 import { PhoneReview } from './phone-review';
 import { PhoneInstructions, PhoneSetupPanel } from './phone-setup-panel';
+import type { JSX, Ref } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import QRCode from 'qrcode';
 import {
@@ -17,17 +18,24 @@ import {
 } from '@iptvnator/tv/util';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import { TvModel } from './use-tv';
+
+interface PhoneSetupProps {
+    tv: TvModel;
+    purpose?: SetupPurpose;
+    compact?: boolean;
+    onSettingsApplied?: () => void;
+    startButtonRef?: Ref<HTMLButtonElement>;
+    onStartKeyDown?: JSX.KeyboardEventHandler<HTMLButtonElement>;
+}
+
 export function PhoneSetup({
     tv,
     purpose = 'source',
     compact = false,
     onSettingsApplied,
-}: {
-    tv: TvModel;
-    purpose?: SetupPurpose;
-    compact?: boolean;
-    onSettingsApplied?: () => void;
-}) {
+    startButtonRef,
+    onStartKeyDown,
+}: PhoneSetupProps) {
     const settings = purpose === 'settings';
     const [session, setSession] = useState<PairingSession>();
     const [state, setState] = useState<PairingState>();
@@ -233,11 +241,13 @@ export function PhoneSetup({
             </div>
             {!session ? (
                 <button
+                    ref={startButtonRef}
                     type="button"
                     class="primary"
                     data-focus="phone-start"
                     disabled={!tv.backend.connected || busy}
                     onClick={() => void start()}
+                    onKeyDown={onStartKeyDown}
                 >
                     {busy
                         ? 'Preparing QR…'
@@ -257,7 +267,11 @@ export function PhoneSetup({
                             decline={() => void finish('rejected')}
                         />
                     ) : (
-                        <PhoneInstructions qr={qr} remaining={remaining} />
+                        <PhoneInstructions
+                            qr={qr}
+                            remaining={remaining}
+                            settings={settings}
+                        />
                     )}
                     <button
                         type="button"

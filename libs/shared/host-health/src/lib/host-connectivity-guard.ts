@@ -147,7 +147,7 @@ export interface HostConnectivityGuardOptions {
  * Whether the guard is switched off. Read at call time, not at module load, so
  * a debugging session can toggle it (matches `IPTVNATOR_ALLOW_INSECURE_TLS`).
  */
-export function isHostConnectivityGuardDisabled(): boolean {
+function isHostConnectivityGuardDisabled(): boolean {
     const value = process.env[GUARD_DISABLED_ENV]?.trim().toLowerCase();
     return value === '1' || value === 'true';
 }

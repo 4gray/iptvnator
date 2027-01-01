@@ -71,13 +71,8 @@ describe('favorites.operations', () => {
         placeholderMock.mockClear();
     });
 
-    it('filters live global favorites after scanning the small favorites set', async () => {
+    it('filters live global favorites in SQL with a 300-row limit', async () => {
         const { db, query } = createGlobalFavoritesDbMock([
-            {
-                id: 1,
-                title: 'Saved Movie',
-                type: 'movie',
-            },
             {
                 id: 2,
                 title: 'Saved Live Channel',
@@ -90,7 +85,8 @@ describe('favorites.operations', () => {
         expect(whereMock).toHaveBeenCalledWith(
             expect.objectContaining({ kind: 'and' })
         );
-        expect(query.limit).not.toHaveBeenCalled();
+        expect(eqMock).toHaveBeenCalledWith(schema.favorites.type, 'live');
+        expect(query.limit).toHaveBeenCalledWith(300);
         expect(result).toEqual([
             expect.objectContaining({
                 id: 2,

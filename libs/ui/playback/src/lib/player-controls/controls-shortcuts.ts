@@ -1,3 +1,12 @@
+import {
+    SEEK_REQUEST_EVENT,
+    type SeekRequestEvent,
+} from '@iptvnator/shared/interfaces';
+import {
+    PLAYER_SUSPENDED_ATTRIBUTE,
+    watchPlayerSuspension,
+} from './controls-suspension';
+
 export interface ControlsShortcutHandlers {
     isAvailable: () => boolean;
     /**
@@ -14,13 +23,37 @@ export interface ControlsShortcutHandlers {
     canSeek: () => boolean;
     canAdjustVolume: () => boolean;
     canToggleFullscreen: () => boolean;
-    onEscape: () => void;
+    /**
+     * Escape, before any other check. Return true when it closed something
+     * (a popover, the Up next card) so the key goes no further.
+     */
+    onEscape: () => boolean | void;
+    captureInlineEscape?: boolean;
     togglePaused: () => void;
     toggleFullscreen: () => void;
     seekBy: (deltaSeconds: number) => void;
     adjustVolume: (delta: number) => void;
     toggleMute: () => void;
+    /**
+     * The "Skip intro" offer, when the controls mount one. `S` activates it
+     * (skips, or undoes the last skip) and Escape dismisses it once
+     * `onEscape` had nothing to close. Both report false when there was
+     * nothing to do, so the key stays free.
+     */
+    skipOffer?: () => ControlsSkipOffer | undefined;
+    /**
+     * Page Up / Page Down: the previous or next scene. False when the file
+     * has none, so the key keeps scrolling the page.
+     */
+    stepScene?: (direction: 1 | -1) => boolean;
 }
+
+interface ControlsSkipOffer {
+    activate(): boolean;
+    dismiss(): boolean;
+}
+
+export const PLAYER_SHORTCUTS_SUSPENDED_SELECTOR = `[inert], [${PLAYER_SUSPENDED_ATTRIBUTE}]`;
 
 const INTERACTIVE_SELECTOR = [
     'a[href]',
@@ -45,19 +78,114 @@ const INTERACTIVE_SELECTOR = [
     '[role="textbox"]',
 ].join(',');
 
+const SEEK_KEY_SECONDS: Readonly<Record<string, number>> = {
+    ArrowLeft: -5,
+    ArrowRight: 5,
+};
+const SCENE_KEY_DIRECTION: Readonly<Record<string, 1 | -1 | undefined>> = {
+    PageUp: -1,
+    PageDown: 1,
+};
+const VOLUME_KEY_STEP: Readonly<Record<string, number>> = {
+    ArrowUp: 0.05,
+    ArrowDown: -0.05,
+};
+
+export function targetsInteractivePlayerControl(event: KeyboardEvent): boolean {
+    const path =
+        typeof event.composedPath === 'function' ? event.composedPath() : [];
+    const nodes = path.length > 0 ? path : [event.target];
+    return nodes.some((node) => {
+        const element = node as HTMLElement | null;
+        if (!element || typeof element.tagName !== 'string') {
+            return false;
+        }
+        if (
+            typeof element.matches === 'function' &&
+            element.matches(INTERACTIVE_SELECTOR)
+        ) {
+            return true;
+        }
+        return element.isContentEditable === true;
+    });
+}
+
 export class ControlsShortcuts {
     private static readonly instances = new Set<ControlsShortcuts>();
     private static active: ControlsShortcuts | null = null;
 
     private handlers: ControlsShortcutHandlers | null = null;
+    private stopSuspensionWatch: (() => void) | null = null;
     private readonly listener = (event: KeyboardEvent) => this.handle(event);
+    private readonly seekListener = (event: Event) =>
+        this.handleSeekRequest(event as SeekRequestEvent);
+
+    // The inline detail shell sees a bubbling Escape before document listeners.
+    private readonly inlineEscapeListener = (event: KeyboardEvent) => {
+        if (
+            event.key !== 'Escape' ||
+            event.defaultPrevented ||
+            event.repeat ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey ||
+            document.fullscreenElement ||
+            !this.handlers?.captureInlineEscape
+        )
+            return;
+        const host = this.handlers.hostElement?.();
+        if (
+            !host?.closest('app-portal-detail-shell') ||
+            ControlsShortcuts.resolvePlaybackOwner() !== this
+        )
+            return;
+        const target = event.target;
+        if (
+            target instanceof HTMLElement &&
+            (target.isContentEditable ||
+                target.closest('input, textarea, select'))
+        )
+            return;
+
+        const overlays = document.querySelectorAll<HTMLElement>(
+            '.cdk-overlay-backdrop, [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]'
+        );
+        if (
+            Array.from(overlays).some(
+                (overlay) =>
+                    !host.contains(overlay) &&
+                    !overlay.closest(
+                        '[hidden], [inert], [aria-hidden="true"]'
+                    ) &&
+                    overlay.checkVisibility?.({ checkVisibilityCSS: true }) !==
+                        false
+            )
+        )
+            return;
+        this.handle(event);
+    };
 
     attach(handlers: ControlsShortcutHandlers): void {
         this.handlers = handlers;
+        // Being suspended acts like Escape for the popovers: the surface
+        // that takes over (the docked guide) owns the chrome, and a settings
+        // sheet left open would keep the bar inert under hidden controls.
+        this.stopSuspensionWatch?.();
+        const host = handlers.hostElement?.();
+        this.stopSuspensionWatch = host
+            ? watchPlayerSuspension(host, () => handlers.onEscape())
+            : null;
         ControlsShortcuts.instances.add(this);
         ControlsShortcuts.active ??= this;
         if (typeof document !== 'undefined') {
+            document.addEventListener(
+                'keydown',
+                this.inlineEscapeListener,
+                true
+            );
             document.addEventListener('keydown', this.listener);
+            document.addEventListener(SEEK_REQUEST_EVENT, this.seekListener);
         }
     }
 
@@ -68,8 +196,16 @@ export class ControlsShortcuts {
     }
 
     detach(): void {
+        this.stopSuspensionWatch?.();
+        this.stopSuspensionWatch = null;
         if (typeof document !== 'undefined') {
+            document.removeEventListener(
+                'keydown',
+                this.inlineEscapeListener,
+                true
+            );
             document.removeEventListener('keydown', this.listener);
+            document.removeEventListener(SEEK_REQUEST_EVENT, this.seekListener);
         }
         this.handlers = null;
         ControlsShortcuts.instances.delete(this);
@@ -100,13 +236,15 @@ export class ControlsShortcuts {
         if (
             handlers
                 .hostElement?.()
-                ?.closest('[inert], [data-player-shortcuts-suspended]')
+                ?.closest(PLAYER_SHORTCUTS_SUSPENDED_SELECTOR)
         ) {
             return;
         }
 
         if (event.key === 'Escape') {
-            handlers.onEscape();
+            if (this.handleEscape(handlers)) {
+                event.preventDefault();
+            }
             return;
         }
 
@@ -136,32 +274,24 @@ export class ControlsShortcuts {
                 handlers.toggleFullscreen();
                 return;
             case 'ArrowLeft':
-                if (!handlers.canSeek()) {
-                    return;
-                }
-                event.preventDefault();
-                handlers.seekBy(-5);
-                return;
             case 'ArrowRight':
                 if (!handlers.canSeek()) {
                     return;
                 }
                 event.preventDefault();
-                handlers.seekBy(5);
+                handlers.seekBy(SEEK_KEY_SECONDS[event.key]);
                 return;
             case 'ArrowUp':
-                if (!handlers.canAdjustVolume()) {
-                    return;
-                }
-                event.preventDefault();
-                handlers.adjustVolume(0.05);
-                return;
             case 'ArrowDown':
                 if (!handlers.canAdjustVolume()) {
                     return;
                 }
                 event.preventDefault();
-                handlers.adjustVolume(-0.05);
+                handlers.adjustVolume(VOLUME_KEY_STEP[event.key]);
+                return;
+            case 's':
+            case 'S':
+                this.handleSkipKey(event, handlers);
                 return;
             case 'm':
             case 'M':
@@ -171,7 +301,56 @@ export class ControlsShortcuts {
                 event.preventDefault();
                 handlers.toggleMute();
                 return;
+            default:
+                this.handleSceneKey(event, handlers);
         }
+    }
+
+    /** A jump asked for without a key goes to whoever owns the arrows. */
+    private handleSeekRequest(event: SeekRequestEvent): void {
+        const handlers = this.handlers;
+        if (
+            !handlers ||
+            event.defaultPrevented ||
+            handlers
+                .hostElement?.()
+                ?.closest(PLAYER_SHORTCUTS_SUSPENDED_SELECTOR) ||
+            ControlsShortcuts.resolvePlaybackOwner() !== this ||
+            !handlers.canSeek()
+        ) {
+            return;
+        }
+        event.preventDefault();
+        handlers.seekBy(event.detail.seconds);
+    }
+
+    /** `S` is claimed only when a segment was skipped or a skip undone. */
+    private handleSkipKey(
+        event: KeyboardEvent,
+        handlers: ControlsShortcutHandlers
+    ): void {
+        if (!event.shiftKey && handlers.skipOffer?.()?.activate()) {
+            event.preventDefault();
+        }
+    }
+
+    /** Page Up / Page Down, claimed only when the file has scenes. */
+    private handleSceneKey(
+        event: KeyboardEvent,
+        handlers: ControlsShortcutHandlers
+    ): void {
+        const direction = SCENE_KEY_DIRECTION[event.key];
+        if (direction && !event.shiftKey && handlers.stepScene?.(direction)) {
+            event.preventDefault();
+        }
+    }
+
+    /** Popovers and the Up next card first, then the skip offer. */
+    private handleEscape(handlers: ControlsShortcutHandlers): boolean {
+        return (
+            handlers.onEscape() === true ||
+            handlers.skipOffer?.()?.dismiss() === true
+        );
     }
 
     /**
@@ -185,24 +364,7 @@ export class ControlsShortcuts {
             return true;
         }
 
-        const path =
-            typeof event.composedPath === 'function'
-                ? event.composedPath()
-                : [];
-        const nodes = path.length > 0 ? path : [event.target];
-        return nodes.some((node) => {
-            const element = node as HTMLElement | null;
-            if (!element || typeof element.tagName !== 'string') {
-                return false;
-            }
-            if (
-                typeof element.matches === 'function' &&
-                element.matches(INTERACTIVE_SELECTOR)
-            ) {
-                return true;
-            }
-            return element.isContentEditable === true;
-        });
+        return targetsInteractivePlayerControl(event);
     }
 
     private static resolvePlaybackOwner(): ControlsShortcuts | null {

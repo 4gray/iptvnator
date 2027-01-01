@@ -1,8 +1,9 @@
+import { tvBackCodes } from '@iptvnator/tv/util';
 import { expect, test } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { workspaceRoot } from '@nx/devkit';
-import { addSource, nav, start } from './helpers';
+import { fillTvField, addSource, nav, start } from './helpers';
 
 test('TV picker separates remote focus, confirmation and Back cancellation', async ({
     page,
@@ -24,7 +25,7 @@ test('TV picker separates remote focus, confirmation and Back cancellation', asy
     await expect(dialog.getByRole('option', { selected: true })).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(
-        dialog.getByRole('option', { name: 'Витрина · Showcase' })
+        dialog.getByRole('option', { name: 'Showcase' })
     ).toBeFocused();
     await expect(trigger).toHaveAttribute('data-value', 'cinema');
     await page.keyboard.press('Tab');
@@ -37,7 +38,7 @@ test('TV picker separates remote focus, confirmation and Back cancellation', asy
         .toBe(true);
     await dialog.dispatchEvent('keydown', {
         key: 'Unidentified',
-        keyCode: 461,
+        keyCode: tvBackCodes.webos,
     });
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
@@ -48,7 +49,13 @@ test('TV picker separates remote focus, confirmation and Back cancellation', asy
     await expect(trigger).toHaveAttribute('data-value', 'shelf');
     await expect(trigger).toBeFocused();
     await expect(page.locator('.tv-app')).toHaveClass(/cinema/);
+    // Past the Theme and Language selects to Save.
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowRight');
+    await expect(
+        page.getByRole('button', { name: 'Save settings', exact: true })
+    ).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.locator('.tv-app')).toHaveClass(/shelf/);
 });
@@ -102,7 +109,10 @@ test('long TV choices have large rows, scrolling, filtering and pointer selectio
     const output = join(workspaceRoot, 'dist/tv-p1-verification');
     await mkdir(output, { recursive: true });
     await page.screenshot({ path: join(output, 'category-picker.png') });
-    await page.getByRole('searchbox', { name: 'Filter Category' }).fill('079');
+    await fillTvField(
+        page.getByRole('searchbox', { name: 'Filter Category' }),
+        '079'
+    );
     await expect(dialog.getByRole('option')).toHaveCount(1);
     await dialog.getByRole('option').click();
     await expect(trigger).toHaveAttribute('data-value', '79');
@@ -167,7 +177,7 @@ test('long descriptions can be read with a remote and return to their trigger', 
     await page.screenshot({ path: join(output, 'full-description.png') });
     await dialog.dispatchEvent('keydown', {
         key: 'Unidentified',
-        keyCode: 461,
+        keyCode: tvBackCodes.webos,
     });
     await expect(dialog).toBeHidden();
     await expect(more).toBeFocused();

@@ -9,13 +9,13 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 @Component({
     selector: 'app-detail-section-header',
     template: `
-        <h3
+        <h2
             class="section-header__title"
             [attr.id]="headingId()"
             [attr.data-test-id]="titleTestId()"
         >
             {{ title() }}
-        </h3>
+        </h2>
         <ng-content select="[section-header-lead]" />
         @if (count() !== null && count() !== '') {
             <span class="section-header__count">{{ count() }}</span>

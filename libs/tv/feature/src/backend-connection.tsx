@@ -1,4 +1,4 @@
-import { TvIcon } from '@iptvnator/tv/ui';
+import { restoreFocus, TvIcon } from '@iptvnator/tv/ui';
 import { TvModel } from './use-tv';
 import { HomeServer } from './home-server';
 export function BackendConnection({
@@ -11,10 +11,14 @@ export function BackendConnection({
     const b = tv.backend;
     return (
         <section class="backend-connection" aria-label="Backend connection">
-            <h2>Connect your home server</h2>
+            <h2>Home server</h2>
             <p class="muted">
-                Find IPTVnator on your home network, or enter your server
-                address below.
+                {b.mode === 'server'
+                    ? 'Sources connect through your home server. Find IPTVnator on your home network, or enter your server address below.'
+                    : 'Optional: sources connect from this TV without one. A home server adds phone setup and your server library.'}
+                {b.mode === 'direct'
+                    ? ' Stalker portals need a home server on this TV.'
+                    : ''}
             </p>
             <div
                 class={`connection-status ${b.connected ? 'connected' : ''}`}
@@ -33,7 +37,6 @@ export function BackendConnection({
                     data-focus="backend:url"
                     name="backend"
                     type="url"
-                    required
                     value={b.url}
                     onInput={(event) => b.editUrl(event.currentTarget.value)}
                     placeholder="http://your-server:3333"
@@ -73,6 +76,22 @@ export function BackendConnection({
                 >
                     {b.searching ? 'Cancel search' : 'Find backend'}
                 </button>
+                {tv.data.backend ? (
+                    <button
+                        type="button"
+                        data-focus="backend:forget"
+                        onClick={() =>
+                            void b
+                                .forget()
+                                .then(
+                                    (saved) =>
+                                        saved && restoreFocus('backend:find')
+                                )
+                        }
+                    >
+                        Stop using home server
+                    </button>
+                ) : null}
             </div>
             {b.found.length ? (
                 <div class="backend-results">

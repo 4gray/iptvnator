@@ -1,1 +1,3 @@
 apps/web-e2e/src/fixtures/playback/unsupported.mkv binary
+/tools/release/release-index.json text eol=lf
+/tools/release/releases/*.json text eol=lf

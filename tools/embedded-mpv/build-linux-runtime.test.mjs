@@ -121,6 +121,7 @@ test('pins the complete source stack and preserves dependency build order', () =
             { id: 'fontconfig', version: '2.16.0' },
             { id: 'libass', version: '0.17.3' },
             { id: 'openssl', version: '3.5.7' },
+            { id: 'libxml2', version: '2.15.4' },
             { id: 'ffmpeg', version: '8.1' },
             { id: 'libplacebo', version: '7.360.1' },
             { id: 'hwdata', version: '0.409' },
@@ -214,6 +215,8 @@ test('hardcodes the verified official archive digests and libplacebo commit', ()
         libass: 'eae425da50f0015c21f7b3a9c7262a910f0218af469e22e2931462fed3c50959',
         'libdisplay-info':
             '0d8731588e9f82a9cac96324a3d7c82e2ba5b1b5e006143fefe692c74069fb60',
+        libxml2:
+            '98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821',
         mpv: 'ee21092a5ee427353392360929dc64645c54479aefdb5babc5cfbb5fad626209',
         openssl:
             'a8c0d28a529ca480f9f36cf5792e2cd21984552a3c8e4aa11a24aa31aeac98e8',
@@ -451,6 +454,7 @@ test('defines shared-only source recipes with font discovery before playback', (
     assert.ok(
         BUILD_ORDER.indexOf('fontconfig') < BUILD_ORDER.indexOf('libass')
     );
+    assert.ok(BUILD_ORDER.indexOf('libxml2') < BUILD_ORDER.indexOf('ffmpeg'));
     assert.ok(BUILD_ORDER.indexOf('openssl') < BUILD_ORDER.indexOf('ffmpeg'));
     assert.equal(BUILD_RECIPES.hwdata.buildSystem, 'data');
     assert.equal(BUILD_RECIPES.hwdata.sharedOnly, false);
@@ -973,7 +977,7 @@ test('preserves relative library symlinks copied out of DESTDIR', async (t) => {
     );
 });
 
-test('uses an explicit LGPL FFmpeg HTTPS and HLS protocol baseline', () => {
+test('uses an explicit LGPL FFmpeg HTTPS, HLS and DASH baseline', () => {
     const required = [
         '--enable-shared',
         '--disable-static',
@@ -996,6 +1000,9 @@ test('uses an explicit LGPL FFmpeg HTTPS and HLS protocol baseline', () => {
         '--enable-protocol=crypto',
         '--enable-protocol=data',
         '--enable-demuxer=hls',
+        '--enable-libxml2',
+        '--enable-demuxer=dash',
+        '--disable-demuxer=imf',
         '--enable-vaapi',
     ];
 

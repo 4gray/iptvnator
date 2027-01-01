@@ -11,8 +11,8 @@
     @if (data.playlistsLoaded() && !hasPlaylists()) {
         <app-empty-state
             [type]="'welcome-dashboard'"
-            [showElectronOnlyValueProps]="isElectron"
             (addPlaylistClicked)="onAddPlaylist($event)"
+            (pasteSubmitted)="onPaste($event)"
         />
     } @else {
         <!-- Hero: rotating cinematic banner. Renders its own skeleton while
@@ -36,6 +36,12 @@
                 [seeAllState]="continueWatchingSeeAllState()"
                 [testId]="'dashboard-continue-watching-rail'"
                 [reserveMetaLine]="true"
+                [observeCardsInViewport]="true"
+                [manageImageFailures]="false"
+                (visibleCardsChanged)="
+                    continueWatchingPosters.setVisibleCards($event)
+                "
+                (imageFailed)="continueWatchingPosters.markFailed($event)"
                 (actionSelected)="onContinueWatchingActionSelected($event)"
             />
         }
@@ -80,6 +86,7 @@
                 (visibleCardsChanged)="
                     liveEpg.setVisibleCards('recent', $event)
                 "
+                (actionSelected)="onRecentLiveActionSelected($event)"
             />
         }
 
@@ -157,6 +164,7 @@
                 [label]="recommendationsRailLabel()"
                 [items]="recommendationCards()"
                 [totalCount]="recommendationCards().length"
+                [seeAllLink]="forYouLink()"
                 [testId]="'dashboard-tmdb-recommendations-rail'"
                 [reserveMetaLine]="true"
             />
@@ -179,6 +187,13 @@
             <lib-dashboard-rail-skeleton
                 testId="dashboard-tmdb-trending-rail-skeleton"
             />
+        }
+
+        <!-- Nothing saved yet: one standby strip stands in for both
+             favorites rails. It comes last: it appears once favorites have
+             loaded, and from here it moves no rail that is already drawn. -->
+        @if (showFavoritesStandby()) {
+            <lib-dashboard-favorites-standby />
         }
     }
 </section>

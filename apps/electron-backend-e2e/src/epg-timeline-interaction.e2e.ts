@@ -37,8 +37,8 @@ const epgCredentials = {
 };
 
 /**
- * Every opener shares one dialog config: the programme dialog is named by its
- * `mat-dialog-title` and opens in the same 540px pane wherever it starts.
+ * Every opener shares one dialog config: the programme dialog is named by the
+ * shell's heading and opens in the same 560px (`md`) pane wherever it starts.
  */
 async function expectProgrammeDialog(
     page: Page,
@@ -46,7 +46,7 @@ async function expectProgrammeDialog(
 ): Promise<Locator> {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    const heading = dialog.locator('.epg-dialog__title');
+    const heading = dialog.locator('.app-dialog__title');
     if (title) {
         await expect(heading).toHaveText(title);
     }
@@ -61,15 +61,20 @@ async function expectProgrammeDialog(
                         ?.offsetWidth
             )
         )
-        .toBe(540);
+        .toBe(560);
     return dialog;
 }
 
 async function closeProgrammeDialog(page: Page, dialog: Locator) {
-    // The footer Close is the dialog's only visible dismiss.
-    await expect(dialog.getByRole('button', { name: 'Close' })).toHaveCount(1);
+    // The footer Close is the dialog's only "Close"; the shell's header close
+    // is named "Close dialog".
+    await expect(
+        dialog.getByRole('button', { name: 'Close', exact: true })
+    ).toHaveCount(1);
     await dialog.locator('.epg-dialog__close').click();
-    await page.waitForSelector('.epg-dialog', { state: 'detached' });
+    await page.waitForSelector('app-epg-item-description', {
+        state: 'detached',
+    });
 }
 
 test('@epg @xtream @electron opens the programme dialog from a timeline block and reacts to zoom', async ({
@@ -218,10 +223,10 @@ test('@epg @xtream @electron opens the programme dialog from a timeline block an
         );
         // An on-air programme offers "watch live" as the primary action, last
         // in the footer and to the right of the dismiss.
-        const footer = dialog.locator('.epg-dialog__actions button');
+        const footer = dialog.locator('.app-dialog__footer button');
         await expect(footer).toHaveCount(2);
         await expect(footer.first()).toHaveClass(/epg-dialog__close/);
-        await expect(footer.last()).toHaveClass(/epg-dialog__btn--primary/);
+        await expect(footer.last()).toHaveClass(/epg-dialog__primary/);
         // Layout offsets, not bounding boxes: the dialog may still be scaling
         // in, which transforms client rects.
         const [closeBox, primaryBox] = await footer.evaluateAll((buttons) =>
@@ -235,8 +240,12 @@ test('@epg @xtream @electron opens the programme dialog from a timeline block an
 
         for (const theme of ['light', 'dark', 'light'] as const) {
             await applyTheme(app.mainWindow, theme);
-            await expectThemeSurface(dialog.locator('.epg-dialog'), theme);
-            await expectTextContrast(dialog.locator('.epg-dialog__title'));
+            await expectThemeSurface(
+                dialog.locator('.mat-mdc-dialog-surface'),
+                theme
+            );
+            await expectTextContrast(dialog.locator('.app-dialog__title'));
+            await expectTextContrast(dialog.locator('.app-dialog__subtitle'));
             await expectTextContrast(dialog.locator('.epg-dialog__desc'));
             await expectTextContrast(dialog.locator('.epg-dialog__close'), 3);
         }
@@ -245,8 +254,11 @@ test('@epg @xtream @electron opens the programme dialog from a timeline block an
         });
         await closeProgrammeDialog(app.mainWindow, dialog);
 
-        // The channel row's info button opens the same dialog.
-        await channelRow.locator('.program-info-button').click();
+        // The channel row's menu opens the same dialog.
+        await channelRow.click({ button: 'right' });
+        await app.mainWindow
+            .locator('[data-testid="channel-program-details"]')
+            .click();
         await closeProgrammeDialog(
             app.mainWindow,
             await expectProgrammeDialog(app.mainWindow)
@@ -394,21 +406,26 @@ test('@epg @xtream @electron stacks the programme dialog actions on a phone', as
             .click();
         const dialog = app.mainWindow.getByRole('dialog');
         await expect(dialog).toBeVisible();
-        await expect(dialog.locator('.epg-dialog__btn--primary')).toContainText(
+        await expect(dialog.locator('.epg-dialog__primary')).toContainText(
             fr.EPG.TIMELINE.WATCH_FROM_START
         );
 
         // Every action row stacks one full-width button per row in DOM
         // order, and no label spills out of its button.
         const rows = await dialog
-            .locator('.epg-dialog__tools, .epg-dialog__actions')
+            .locator('.epg-dialog__tools, .app-dialog__footer')
             .evaluateAll((containers) =>
                 containers.map((container) => {
                     const buttons = Array.from(
                         container.querySelectorAll<HTMLElement>('button')
                     );
+                    const style = getComputedStyle(container);
                     return {
-                        width: (container as HTMLElement).clientWidth,
+                        // The content box: the footer pads its buttons.
+                        width:
+                            (container as HTMLElement).clientWidth -
+                            parseFloat(style.paddingLeft) -
+                            parseFloat(style.paddingRight),
                         buttons: buttons.map((button) => ({
                             top: button.offsetTop,
                             bottom: button.offsetTop + button.offsetHeight,
@@ -480,17 +497,13 @@ test('@epg @stalker @theme @electron applies live themes to the shared Stalker g
     }
 });
 
-/** Title of the programme block holding keyboard focus, if any. */
-async function focusedTimelineBlockTitle(page: Page): Promise<string | null> {
+/** Absolute position identifies repeated shows across the whole ribbon. */
+async function focusedTimelineBlockPosition(page: Page): Promise<string | null> {
     return page.evaluate(() => {
         const block = document.activeElement?.closest(
             'app-epg-timeline .epg-timeline__block'
         );
-        return (
-            block
-                ?.querySelector('.epg-timeline__block-title')
-                ?.textContent?.trim() ?? null
-        );
+        return (block as HTMLElement | null)?.style.left ?? null;
     });
 }
 
@@ -510,8 +523,7 @@ test('@epg @xtream @electron reaches programmes beyond the rendered range with T
 }) => {
     // The ribbon renders only the programmes near the visible range; keyboard
     // focus scrolls a block into view, which renders its neighbours before
-    // the next key press. A generated schedule (240 half-hour slots) is far
-    // wider than that range.
+    // the next key press. The varied five-day schedule is wider than that range.
     test.setTimeout(180000);
     await resetMockServers(request, ['xtream']);
     const credentials = { username: 'minimal', password: 'minimal' };
@@ -539,9 +551,11 @@ test('@epg @xtream @electron reaches programmes beyond the rendered range with T
         const timeline = app.mainWindow.locator('app-epg-timeline');
         const nowBlock = timeline.locator('.epg-timeline__block.is-now');
         await expect(nowBlock).toBeVisible({ timeout: 20000 });
-        const titles = timeline.locator('.epg-timeline__block-title');
+        // Repeated show titles are normal; track each block's absolute position.
         const initial = new Set(
-            (await titles.allInnerTexts()).map((title) => title.trim())
+            await timeline.locator('.epg-timeline__block').evaluateAll(
+                (blocks) => blocks.map((block) => (block as HTMLElement).style.left)
+            )
         );
         expect(initial.size).toBeLessThan(120);
 
@@ -551,7 +565,23 @@ test('@epg @xtream @electron reaches programmes beyond the rendered range with T
             // The previous walk moved the window away from now.
             await timeline.locator('.epg-timeline__jump').click();
             await expect(nowBlock).toBeVisible();
-            await nowBlock.focus();
+            // The jump scrolls smoothly and the ribbon re-windows on scroll:
+            // focus once the window has caught up on both sides of "now",
+            // or Shift+Tab can leave from a "now" rendered at its edge.
+            await expect
+                .poll(() =>
+                    nowBlock.evaluate(
+                        (block) =>
+                            !!block.previousElementSibling?.matches(
+                                '.epg-timeline__block, .epg-timeline__group'
+                            ) &&
+                            !!block.nextElementSibling?.matches(
+                                '.epg-timeline__block, .epg-timeline__group'
+                            )
+                    )
+                )
+                .toBe(true);
+            await nowBlock.locator('.epg-timeline__block-main').focus();
             const reached = new Set<string>();
             for (let press = 0; press < 400 && reached.size < 10; press++) {
                 await app.mainWindow.keyboard.press(key);
@@ -565,9 +595,11 @@ test('@epg @xtream @electron reaches programmes beyond the rendered range with T
                 expect(inRibbon, `${key} press ${press} left the ribbon`).toBe(
                     true
                 );
-                const title = await focusedTimelineBlockTitle(app.mainWindow);
-                if (title && !initial.has(title)) {
-                    reached.add(title);
+                const position = await focusedTimelineBlockPosition(
+                    app.mainWindow
+                );
+                if (position && !initial.has(position)) {
+                    reached.add(position);
                 }
             }
             expect(reached.size, `${key} programmes beyond the range`).toBe(10);

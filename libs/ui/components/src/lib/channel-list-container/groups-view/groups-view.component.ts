@@ -1,19 +1,31 @@
 import { ChannelScrollFocusDirective } from '../../channel-scroll-focus/channel-scroll-focus.directive';
-import { KeyValue, TitleCasePipe } from '@angular/common';
+import { NgTemplateOutlet, TitleCasePipe } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
+import {
+    CdkOverlayOrigin,
+    ConnectedPosition,
+    OverlayModule,
+} from '@angular/cdk/overlay';
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
     ElementRef,
     OutputEmitterRef,
+    afterRenderEffect,
     computed,
     effect,
     inject,
+    Injector,
     input,
     output,
     signal,
     viewChild,
 } from '@angular/core';
-import { ScrollingModule } from '@angular/cdk/scrolling';
+import {
+    CdkVirtualScrollViewport,
+    ScrollingModule,
+} from '@angular/cdk/scrolling';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -27,23 +39,25 @@ import {
     ParentalLockService,
     SettingsStore,
 } from '@iptvnator/services';
+import { categorySelectionClientFor } from '@iptvnator/services/category-selection';
 import {
     foldSearchText,
     Channel,
     EpgProgram,
     epgProviderClockMs,
+    getNameSortModeLabelKey,
+    NameSortMode,
+    persistNameSortMode,
+    restoreNameSortMode,
+    sortByName,
 } from '@iptvnator/shared/interfaces';
 import { ChannelContextMenuComponent } from '../channel-context-menu/channel-context-menu.component';
+import { M3U_FAVORITE_FOLDER_MENU } from '../channel-context-menu/m3u-favorite-folder-menu';
 import { buildChannelEpgMetadataMap } from '../epg-enrichment.util';
-import {
-    PlaylistChannelSortMode,
-    getPlaylistChannelSortModeLabelKey,
-    persistPlaylistChannelSortMode,
-    restorePlaylistChannelSortMode,
-    sortPlaylistChannelItems,
-} from '../channel-list-sort.util';
+import { scrollChannelViewportToIndex } from '../channel-reveal.util';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
+import { ChannelStreamUrlCopier } from '../channel-stream-url-copier';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { ChannelListItemComponent } from '../channel-list-item/channel-list-item.component';
 import {
@@ -51,17 +65,40 @@ import {
     MenuItemRadioDirective,
 } from '../../menu-item-radio/menu-item-radio.directive';
 import { CategoryLockMenuComponent } from '../../category-lock-menu/category-lock-menu.component';
+import { CategoryRailHeaderComponent } from '../../category-rail-header/category-rail-header.component';
 import { ResizableDirective } from '../../resizable/resizable.directive';
 import {
     GroupManagementDialogComponent,
     GroupManagementDialogGroup,
 } from './group-management-dialog/group-management-dialog.component';
-import { dialogSize } from '../../dialog-shell/dialog-size';
+import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
+import { NotificationService } from '@iptvnator/services/notifications';
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
+import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { createGroupsRailReveal } from './groups-rail-reveal';
+import { StateViewComponent } from '@iptvnator/ui/state';
+import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
 
+const GROUP_SORT_STORAGE_KEY = 'm3u-groups-sort-mode';
 const GROUP_CHANNEL_SORT_STORAGE_KEY = 'm3u-groups-channel-sort-mode';
 /** Rail width inside the fullscreen channel panel; see the `compact` input. */
 const COMPACT_GROUPS_NAV_WIDTH = 148;
+/** The groups rail's default width; see `navDefaultWidth`. */
+const GROUPS_NAV_DEFAULT_WIDTH = 232;
+const GROUPS_NAV_STORAGE_KEY = 'm3u-groups-nav-width';
+/**
+ * The width the last fold took from the sidebar, so unfolding restores it
+ * exactly: the rail and the sidebar can both render narrower than saved.
+ */
+const GROUPS_SIDEBAR_UNFOLD_DELTA_STORAGE_KEY =
+    'm3u-groups-sidebar-unfold-delta';
+
+/** Map keeps insertion order for numeric group names ("10", "2") where plain objects hoist integer keys. */
+function groupedChannelEntries(
+    grouped: ReadonlyMap<string, Channel[]> | Record<string, Channel[]>
+): Iterable<[string, Channel[]]> {
+    return grouped instanceof Map ? grouped.entries() : Object.entries(grouped);
+}
 
 interface GroupView {
     readonly channels: Channel[];
@@ -82,8 +119,11 @@ interface FilteredGroupView {
     styleUrls: ['./groups-view.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        A11yModule,
+        StateViewComponent,
         ChannelContextMenuComponent,
         CategoryLockMenuComponent,
+        CategoryRailHeaderComponent,
         ChannelScrollFocusDirective,
         ChannelListItemComponent,
         MatButtonModule,
@@ -92,6 +132,8 @@ interface FilteredGroupView {
         MatTooltipModule,
         MenuItemRadioCheckDirective,
         MenuItemRadioDirective,
+        NgTemplateOutlet,
+        OverlayModule,
         ResizableDirective,
         ScrollingModule,
         TitleCasePipe,
@@ -101,6 +143,8 @@ interface FilteredGroupView {
 export class GroupsViewComponent {
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly dialog = inject(MatDialog);
+    private readonly destroyRef = inject(DestroyRef);
+    private readonly streamUrlCopier = inject(ChannelStreamUrlCopier);
     private readonly parentalLock = inject(ParentalLockService);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly settingsStore = inject(SettingsStore);
@@ -111,14 +155,16 @@ export class GroupsViewComponent {
     }
     private readonly hostEl = inject(ElementRef<HTMLElement>);
 
+    readonly canFavorite = input(true);
     readonly channelContextMenu = viewChild.required(
         ChannelContextMenuComponent
     );
-    readonly groupSearchInput =
-        viewChild<ElementRef<HTMLInputElement>>('groupSearchInput');
+    readonly folderMenu = inject(M3U_FAVORITE_FOLDER_MENU, { optional: true });
 
-    /** Grouped channels object */
-    readonly groupedChannels = input.required<{ [key: string]: Channel[] }>();
+    /** Grouped channels map or object */
+    readonly groupedChannels = input.required<
+        ReadonlyMap<string, Channel[]> | Record<string, Channel[]>
+    >();
     readonly searchTerm = input('');
     /**
      * The selected group's title / sort / collapse header over the channel
@@ -126,6 +172,11 @@ export class GroupsViewComponent {
      * its own header since it carries the group search.
      */
     readonly showHeader = input(true);
+    /**
+     * Whether the list's title is the page's h1. False while the content
+     * beside the list names the page itself (an M3U movie's detail).
+     */
+    readonly pageHeading = input(true);
     /**
      * Inside the fullscreen channel panel (≤400px wide): the groups rail is
      * pinned to {@link COMPACT_GROUPS_NAV_WIDTH} with no resize handle, and
@@ -141,14 +192,55 @@ export class GroupsViewComponent {
         this.compact() ? COMPACT_GROUPS_NAV_WIDTH : 320
     );
     readonly navDefaultWidth = computed(() =>
-        this.compact() ? COMPACT_GROUPS_NAV_WIDTH : 208
+        this.compact() ? COMPACT_GROUPS_NAV_WIDTH : GROUPS_NAV_DEFAULT_WIDTH
     );
     /** A key of its own, so the pinned width never overwrites the sidebar's. */
     readonly navStorageKey = computed(() =>
         this.compact()
             ? 'm3u-groups-nav-width-fullscreen'
-            : 'm3u-groups-nav-width'
+            : GROUPS_NAV_STORAGE_KEY
     );
+
+    private readonly liveSidebarState = inject(LiveLayoutSidebarStateService);
+    private readonly groupsFolded =
+        this.liveSidebarState.areCategoriesHiddenFor('m3u');
+    /**
+     * The groups rail can fold away like the Xtream/Stalker categories rail
+     * (`LiveSidebarState` `categories-hidden` of the `m3u` surface): the
+     * channel header's title then becomes a dropdown of the same list. Only
+     * where that header exists; the fullscreen panel keeps its pinned rail.
+     */
+    readonly canHideGroupsRail = computed(
+        () => !this.compact() && this.showHeader()
+    );
+    readonly groupsRailHidden = computed(
+        () => this.canHideGroupsRail() && this.groupsFolded()
+    );
+    readonly isGroupsPopoverOpen = signal(false);
+    readonly groupsPopoverPositions: ConnectedPosition[] = [
+        {
+            originX: 'start',
+            originY: 'bottom',
+            overlayX: 'start',
+            overlayY: 'top',
+            offsetY: 6,
+        },
+        {
+            originX: 'start',
+            originY: 'top',
+            overlayX: 'start',
+            overlayY: 'bottom',
+            offsetY: -6,
+        },
+    ];
+    private readonly groupDropdown =
+        viewChild<CdkOverlayOrigin>('groupDropdown');
+    private readonly groupsPopover = viewChild('groupsPopover', {
+        read: ElementRef,
+    });
+    private readonly showGroupsButton = viewChild('showGroupsButton', {
+        read: ElementRef,
+    });
 
     /** EPG map for channel enrichment */
     readonly channelEpgMap = input.required<Map<string, EpgProgram | null>>();
@@ -167,6 +259,8 @@ export class GroupsViewComponent {
     /** Set of favorite channel URLs */
     readonly favoriteIds = input<Set<string>>(new Set());
     readonly hiddenGroupTitles = input<string[]>([]);
+    readonly legacyHiddenGroupTitles = input<string[] | undefined>(undefined);
+    private readonly injector = inject(Injector);
     /**
      * Parental lock. `lockedGroupTitles` is `null` while the lock feature is
      * off (no toggles in the dialog); `managementGroups` lists EVERY group
@@ -189,9 +283,13 @@ export class GroupsViewComponent {
     /** Current outer sidebar width */
     readonly sidebarWidth = input<number | null>(null);
 
+    /** Whether the menu offers "Hide channel": the source keeps that choice. */
+    readonly canHide = input(false);
+
     /** Emits when a channel is selected */
     readonly channelSelected = output<Channel>();
     readonly channelPlaybackRequested = output<Channel>();
+    readonly hideRequested = output<Channel>();
 
     /** Emits when favorite is toggled */
     readonly favoriteToggled = output<{
@@ -211,6 +309,24 @@ export class GroupsViewComponent {
 
     /** Emits when the user clicks the inline collapse toggle in the groups header */
     readonly sidebarToggleRequested = output<void>();
+    /** Emits when revealing the playing channel requires clearing an active search filter */
+    readonly clearSearchRequested = output<void>();
+
+    private readonly viewport = viewChild(CdkVirtualScrollViewport);
+    private readonly revealRequest = signal<{
+        url: string;
+        groupKey: string;
+        sequence: number;
+    } | null>(null);
+    private revealSequence = 0;
+
+    readonly canRevealPlayingChannel = computed(() => {
+        const groupKey = this.activeChannelGroupKey();
+        return (
+            groupKey !== null &&
+            this.visibleGroups().some((group) => group.key === groupKey)
+        );
+    });
 
     /**
      * The group currently shown in the channel pane, by title. Emitted for
@@ -227,11 +343,17 @@ export class GroupsViewComponent {
     readonly isGroupSearchOpen = signal(false);
     readonly localGroupSearchTerm = signal('');
     readonly selectedGroupKey = signal<string | null>(null);
-    readonly groupChannelSortMode = signal<PlaylistChannelSortMode>(
-        restorePlaylistChannelSortMode(GROUP_CHANNEL_SORT_STORAGE_KEY)
+    readonly groupSortMode = signal<NameSortMode>(
+        restoreNameSortMode(GROUP_SORT_STORAGE_KEY)
+    );
+    readonly groupChannelSortMode = signal<NameSortMode>(
+        restoreNameSortMode(GROUP_CHANNEL_SORT_STORAGE_KEY)
     );
     readonly groupChannelSortLabelKey = computed(() =>
-        getPlaylistChannelSortModeLabelKey(this.groupChannelSortMode())
+        getNameSortModeLabelKey(
+            this.groupChannelSortMode(),
+            'CHANNELS.SORT_PLAYLIST_ORDER'
+        )
     );
     readonly hasSearchQuery = computed(
         () =>
@@ -243,6 +365,8 @@ export class GroupsViewComponent {
 
     private previousActiveChannelUrl: string | undefined;
     private preservedContentWidth = 0;
+    /** The outer sidebar's width when a rail resize started. */
+    private sidebarWidthAtResizeStart: number | null = null;
 
     constructor() {
         effect(() => {
@@ -253,14 +377,21 @@ export class GroupsViewComponent {
             const currentSelection = this.selectedGroupKey();
             const activeGroupKey = this.activeChannelGroupKey();
             const activeChannelUrl = this.activeChannelUrl();
+            const pendingReveal = this.revealRequest();
             const activeChannelChanged =
                 activeChannelUrl !== this.previousActiveChannelUrl;
 
             this.previousActiveChannelUrl = activeChannelUrl;
 
-            let nextSelection: string | null = null;
+            let nextSelection: string | null;
 
             if (
+                pendingReveal &&
+                pendingReveal.url === activeChannelUrl &&
+                visibleGroupKeys.has(pendingReveal.groupKey)
+            ) {
+                nextSelection = pendingReveal.groupKey;
+            } else if (
                 activeChannelChanged &&
                 activeGroupKey &&
                 visibleGroupKeys.has(activeGroupKey)
@@ -289,34 +420,79 @@ export class GroupsViewComponent {
             this.selectedGroupChange.emit(this.selectedGroupKey());
         });
 
+        // The popover belongs to the folded rail's dropdown: unfolding the
+        // rail, by any route, drops it.
+        effect(() => {
+            if (!this.groupsRailHidden()) {
+                this.isGroupsPopoverOpen.set(false);
+            }
+        });
+
         // Reveal lifecycle lives in its own controller: this component
         // only wires its selection and rows to it.
         createGroupsRailReveal({
-            host: this.hostEl.nativeElement,
             selectedGroupKey: this.selectedGroupKey,
             rowsChanged: () => this.filteredGroups(),
+            listRoot: () =>
+                this.isGroupsPopoverOpen()
+                    ? (this.groupsPopover()?.nativeElement ?? null)
+                    : this.groupsRailHidden()
+                      ? null
+                      : (this.hostEl.nativeElement as HTMLElement),
         });
 
-        effect(() => {
-            if (!this.isGroupSearchOpen()) {
+        let appliedReveal = -1;
+        afterRenderEffect((onCleanup) => {
+            const request = this.revealRequest();
+            const viewport = this.viewport();
+            const channels = this.selectedGroupChannels();
+            const selectedKey = this.selectedGroupKey();
+            const activeUrl = this.activeChannelUrl();
+            if (
+                !request ||
+                !viewport ||
+                appliedReveal === request.sequence ||
+                request.url !== activeUrl ||
+                selectedKey !== request.groupKey
+            ) {
                 return;
             }
-
-            queueMicrotask(() => {
-                this.groupSearchInput()?.nativeElement.focus();
+            const index = channels.findIndex(
+                (channel) => channel.url === request.url
+            );
+            if (index < 0) {
+                return;
+            }
+            const frame = requestAnimationFrame(() => {
+                if (
+                    this.revealRequest()?.sequence !== request.sequence ||
+                    this.viewport() !== viewport ||
+                    this.activeChannelUrl() !== request.url ||
+                    this.selectedGroupKey() !== request.groupKey
+                ) {
+                    return;
+                }
+                appliedReveal = request.sequence;
+                scrollChannelViewportToIndex(viewport, index, this.itemSize());
+                this.revealRequest.set(null);
             });
+            onCleanup(() => cancelAnimationFrame(frame));
         });
     }
 
     readonly allGroups = computed<GroupView[]>(() => {
-        const grouped = this.groupedChannels();
-        const groups = Object.entries(grouped).map(([key, channels]) => ({
-            channels,
-            count: channels.length,
-            key,
-        }));
+        const groups = Array.from(
+            groupedChannelEntries(this.groupedChannels()),
+            ([key, channels]) => ({
+                channels,
+                count: channels.length,
+                key,
+            })
+        );
 
-        return groups.sort(this.groupsComparator);
+        return [
+            ...sortByName(groups, this.groupSortMode(), (group) => group.key),
+        ];
     });
 
     readonly visibleGroups = computed(() => {
@@ -400,11 +576,7 @@ export class GroupsViewComponent {
             return [];
         }
 
-        return sortPlaylistChannelItems(
-            group.channels,
-            sortMode,
-            (channel) => channel?.name
-        );
+        return sortByName(group.channels, sortMode, (channel) => channel?.name);
     });
 
     /**
@@ -434,13 +606,17 @@ export class GroupsViewComponent {
 
     /** Resolves the channel logo. Called per visible row from the template. */
     getLogoForChannel(channel: Channel): string {
-        return resolveChannelLogo(channel, this.channelIconMap());
+        return resolveChannelLogo(
+            channel,
+            this.channelIconMap(),
+            this.settingsStore.preferEpgChannelLogos?.() ?? false
+        );
     }
 
     private readonly groupKeyByChannelUrl = computed(() => {
         const groupKeys = new Map<string, string>();
 
-        for (const [groupKey, channels] of Object.entries(
+        for (const [groupKey, channels] of groupedChannelEntries(
             this.groupedChannels()
         )) {
             for (const channel of channels) {
@@ -467,22 +643,173 @@ export class GroupsViewComponent {
         this.selectedGroupKey.set(groupKey);
     }
 
+    /** A group row: picking one in the popover also closes it. */
+    onGroupPicked(groupKey: string): void {
+        this.selectGroup(groupKey);
+        if (this.isGroupsPopoverOpen()) {
+            this.closeGroupsPopover();
+        }
+    }
+
+    /**
+     * Folds the groups rail. The sidebar gives the rail's width back to the
+     * player instead of handing it to the channel list, as the portal
+     * layouts do when their categories rail folds.
+     */
+    hideGroupsRail(): void {
+        const host = this.hostEl.nativeElement as HTMLElement;
+        const navWidth = this.readWidth(
+            host.querySelector('.groups-nav-panel')
+        );
+        const preferred = this.sidebarWidth();
+        // The live layout caps the sidebar with the viewport (36vw), so the
+        // stored width can be wider than what is on screen: fold from what
+        // is rendered, or the freed width would stay in the channel pane.
+        const rendered = this.readWidth(host.closest('.sidebar'));
+        this.liveSidebarState.hideCategories('m3u');
+        if (preferred !== null && navWidth > 0) {
+            const base =
+                rendered > 0 ? Math.min(preferred, rendered) : preferred;
+            const folded = Math.round(base - navWidth);
+            this.sidebarWidthRequestEnded.emit(folded);
+            try {
+                // What unfolding adds back: the rail plus any width the
+                // viewport cap hid, so a resize while folded is kept.
+                localStorage.setItem(
+                    GROUPS_SIDEBAR_UNFOLD_DELTA_STORAGE_KEY,
+                    String(Math.round(preferred) - folded)
+                );
+            } catch {
+                // Storage unavailable: unfolding adds the rail's width back.
+            }
+        }
+        afterNextFrame(() =>
+            (
+                this.showGroupsButton()?.nativeElement as
+                    HTMLElement | undefined
+            )?.focus()
+        );
+    }
+
+    showGroupsRail(): void {
+        this.closeGroupsPopover(false);
+        this.liveSidebarState.showCategories('m3u');
+        this.resizeSidebarBy(this.takeUnfoldDelta() ?? this.savedNavWidth());
+        afterNextFrame(() =>
+            (this.hostEl.nativeElement as HTMLElement)
+                .querySelector<HTMLElement>('[data-test-id="m3u-hide-groups"]')
+                ?.focus()
+        );
+    }
+
+    toggleGroupsPopover(): void {
+        if (this.isGroupsPopoverOpen()) {
+            this.closeGroupsPopover();
+            return;
+        }
+        this.isGroupsPopoverOpen.set(true);
+    }
+
+    closeGroupsPopover(restoreFocus = true): void {
+        if (!this.isGroupsPopoverOpen()) {
+            return;
+        }
+        this.isGroupsPopoverOpen.set(false);
+        if (restoreFocus) {
+            (
+                this.groupDropdown()?.elementRef.nativeElement as
+                    HTMLElement | undefined
+            )?.focus();
+        }
+    }
+
+    /**
+     * Escape from anywhere in the popover. Bound on the panel as well as the
+     * overlay: a header action's tooltip is an overlay of its own, stacked
+     * above this one, and would take the overlay keydown stream.
+     */
+    onGroupsPopoverKeydown(event: KeyboardEvent): void {
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+            event.preventDefault();
+            // The search field's own Escape has just closed the search.
+            if ((event.target as Element | null)?.closest?.('.rail-search')) {
+                return;
+            }
+            // The group search closes first, as it does in the rail.
+            if (this.isGroupSearchOpen()) {
+                this.closeGroupSearch();
+                return;
+            }
+            this.closeGroupsPopover();
+        }
+    }
+
+    private resizeSidebarBy(delta: number): void {
+        const current = this.sidebarWidth();
+        if (current === null || !delta) {
+            return;
+        }
+        this.sidebarWidthRequestEnded.emit(Math.round(current + delta));
+    }
+
+    /** The width the last fold took from the sidebar, once. */
+    private takeUnfoldDelta(): number | null {
+        try {
+            const width = Number.parseInt(
+                localStorage.getItem(GROUPS_SIDEBAR_UNFOLD_DELTA_STORAGE_KEY) ??
+                    '',
+                10
+            );
+            localStorage.removeItem(GROUPS_SIDEBAR_UNFOLD_DELTA_STORAGE_KEY);
+            return Number.isFinite(width) && width > 0 ? width : null;
+        } catch {
+            return null;
+        }
+    }
+
+    /** The rail's width as the resize directive will restore it. */
+    private savedNavWidth(): number {
+        try {
+            const stored = Number.parseInt(
+                localStorage.getItem(GROUPS_NAV_STORAGE_KEY) ?? '',
+                10
+            );
+            if (Number.isFinite(stored) && stored > 0) {
+                return Math.min(320, Math.max(164, stored));
+            }
+        } catch {
+            // Storage unavailable: the directive falls back to the default.
+        }
+        return GROUPS_NAV_DEFAULT_WIDTH;
+    }
+
+    revealPlayingChannel(): void {
+        const url = this.activeChannelUrl();
+        const groupKey = this.activeChannelGroupKey();
+        if (!url || groupKey === null || !this.canRevealPlayingChannel()) {
+            return;
+        }
+        this.closeGroupSearch();
+        const targetGroup = this.workspaceFilteredGroups().find(
+            (group) => group.key === groupKey
+        );
+        if (
+            this.searchTerm().trim() &&
+            !targetGroup?.channels.some((channel) => channel.url === url)
+        ) {
+            this.clearSearchRequested.emit();
+        }
+        this.selectGroup(groupKey);
+        this.revealRequest.set({
+            url,
+            groupKey,
+            sequence: ++this.revealSequence,
+        });
+    }
+
     closeGroupSearch(): void {
         this.localGroupSearchTerm.set('');
         this.isGroupSearchOpen.set(false);
-    }
-
-    toggleGroupSearch(): void {
-        if (this.isGroupSearchOpen()) {
-            this.closeGroupSearch();
-            return;
-        }
-
-        this.isGroupSearchOpen.set(true);
-    }
-
-    updateGroupSearchTerm(value: string): void {
-        this.localGroupSearchTerm.set(value);
     }
 
     /**
@@ -522,13 +849,13 @@ export class GroupsViewComponent {
         // rewrite the locks — so it sits behind the PIN like the portal
         // dialogs do.
         const playlistId = this.playlistId();
-        if (
-            !(await this.parentalLock.requestUnlock()) ||
-            this.playlistId() !== playlistId
-        ) {
+        const requireScope = capturePersonalScopeGuard();
+        const isCurrent = () =>
+            !this.destroyRef.destroyed && this.playlistId() === playlistId;
+        if (!(await this.parentalLock.requestUnlock()) || !isCurrent()) {
             return;
         }
-        const groups =
+        const rawGroups =
             this.managementGroups() ??
             this.allGroups().map<GroupManagementDialogGroup>(
                 ({ key, count }) => ({
@@ -536,6 +863,13 @@ export class GroupsViewComponent {
                     count,
                 })
             );
+        const groups = [
+            ...sortByName(
+                rawGroups,
+                this.groupSortMode(),
+                (group) => group.key
+            ),
+        ];
         // Lock toggles only from a lock store that was read: a draft built
         // from the empty fail-closed snapshot would, if storage recovered by
         // Save, replace the real locks with nothing. Hidden groups stay
@@ -544,43 +878,79 @@ export class GroupsViewComponent {
             this.lockedGroupTitles() !== null &&
             playlistId &&
             (await this.parentalLock.ensureLocksReadable()) &&
-            this.playlistId() === playlistId
+            isCurrent()
                 ? this.parentalLock.lockedGroupTitles(playlistId)
                 : null;
         // Relocked while the store was being read: the dialog lists every
         // group, locked ones included.
-        if (this.parentalLock.active() || this.playlistId() !== playlistId) {
+        if (this.parentalLock.active() || !isCurrent()) {
+            return;
+        }
+        let snapshot: CategorySelectionSnapshot | undefined;
+        try {
+            if (playlistId)
+                snapshot = await categorySelectionClientFor(
+                    this.injector
+                )?.read(
+                    { sourceId: playlistId, provider: 'm3u', section: 'live' },
+                    true
+                );
+            requireScope();
+            if (this.parentalLock.active() || !isCurrent()) return;
+        } catch {
+            if (!isCurrent()) return;
+            this.injector
+                .get(NotificationService)
+                .error('PORTALS.CATALOG_LOAD_ERROR.TITLE');
             return;
         }
         const dialogRef = this.dialog.open(GroupManagementDialogComponent, {
             data: {
+                playlistId,
                 groups,
-                hiddenGroupTitles: this.hiddenGroupTitles(),
+                hiddenGroupTitles: snapshot
+                    ? (this.legacyHiddenGroupTitles() ??
+                      this.hiddenGroupTitles())
+                    : this.hiddenGroupTitles(),
+                ...(snapshot ? { snapshot, isCurrent } : {}),
                 ...(lockedGroupTitles ? { lockedGroupTitles } : {}),
             },
             ...dialogSize('md'),
         });
 
         dialogRef.afterClosed().subscribe((result) => {
-            if (result === undefined || this.playlistId() !== playlistId) {
+            if (result === undefined || !isCurrent()) {
                 return;
             }
 
-            this.hiddenGroupTitlesChanged.emit(result.hiddenGroupTitles);
+            try {
+                requireScope();
+            } catch {
+                return;
+            }
+            if (!result.remoteSelectionSaved)
+                this.hiddenGroupTitlesChanged.emit(result.hiddenGroupTitles);
             if (result.lockedGroupTitles) {
                 this.lockedGroupTitlesChanged.emit(result.lockedGroupTitles);
             }
         });
     }
 
-    setGroupChannelSortMode(mode: PlaylistChannelSortMode): void {
+    setGroupSortMode(mode: NameSortMode): void {
+        this.groupSortMode.set(mode);
+        persistNameSortMode(GROUP_SORT_STORAGE_KEY, mode);
+    }
+
+    setGroupChannelSortMode(mode: NameSortMode): void {
         this.groupChannelSortMode.set(mode);
-        persistPlaylistChannelSortMode(GROUP_CHANNEL_SORT_STORAGE_KEY, mode);
+        persistNameSortMode(GROUP_CHANNEL_SORT_STORAGE_KEY, mode);
     }
 
     onGroupsNavResizeStart(): void {
         if (this.compact()) return;
-        this.preservedContentWidth = this.measureContentPanelWidth();
+        this.preservedContentWidth =
+            this.measureContentPanelWidth() + this.measureSidebarChrome();
+        this.sidebarWidthAtResizeStart = this.sidebarWidth();
     }
 
     onGroupsNavWidthChange(width: number): void {
@@ -593,6 +963,21 @@ export class GroupsViewComponent {
         if (this.compact()) return;
         this.emitSidebarWidthRequest(width, this.sidebarWidthRequestEnded);
         this.preservedContentWidth = 0;
+    }
+
+    /**
+     * The rail's edge did not move (a click, or a drag the sidebar's
+     * responsive cap stopped): nothing is committed, and the live width the
+     * drag requested goes back to where it started.
+     */
+    onGroupsNavResizeCancel(): void {
+        if (this.compact()) return;
+        const width = this.sidebarWidthAtResizeStart;
+        if (width !== null && width > 0) {
+            this.sidebarWidthRequested.emit(width);
+        }
+        this.preservedContentWidth = 0;
+        this.sidebarWidthAtResizeStart = null;
     }
 
     trackByChannel(_: number, channel: Channel): string {
@@ -615,6 +1000,11 @@ export class GroupsViewComponent {
 
     onFavoriteToggle(channel: Channel, event: MouseEvent): void {
         this.favoriteToggled.emit({ channel, event });
+    }
+
+    requestHideChannel(): void {
+        const channel = this.contextMenuChannel();
+        if (channel) this.hideRequested.emit(channel);
     }
 
     onChannelContextMenu(channel: Channel, event: MouseEvent): void {
@@ -640,6 +1030,10 @@ export class GroupsViewComponent {
         });
     }
 
+    copyStreamUrl(): void {
+        void this.streamUrlCopier.copy(this.contextMenuChannel()?.url);
+    }
+
     openChannelDetails(): void {
         const channel = this.contextMenuChannel();
         if (!channel) {
@@ -649,31 +1043,6 @@ export class GroupsViewComponent {
         this.channelContextMenu().close();
         ChannelDetailsDialogComponent.open(this.dialog, channel);
     }
-
-    /**
-     * Comparator for sorting groups - numeric groups first, then alphabetical
-     */
-    readonly groupsComparator = (
-        a: KeyValue<string, Channel[]> | { key: string },
-        b: KeyValue<string, Channel[]> | { key: string }
-    ): number => {
-        const numA = parseInt(a.key.replace(/\D/g, ''), 10);
-        const numB = parseInt(b.key.replace(/\D/g, ''), 10);
-
-        if (!Number.isNaN(numA) && !Number.isNaN(numB) && numA !== numB) {
-            return numA - numB;
-        }
-
-        if (!Number.isNaN(numA) && Number.isNaN(numB)) {
-            return -1;
-        }
-
-        if (Number.isNaN(numA) && !Number.isNaN(numB)) {
-            return 1;
-        }
-
-        return a.key.localeCompare(b.key);
-    };
 
     private emitSidebarWidthRequest(
         navWidth: number,
@@ -712,6 +1081,23 @@ export class GroupsViewComponent {
         return 0;
     }
 
+    /**
+     * The part of the enclosing resizable sidebar's `width` that is neither
+     * rail nor channel pane (its padding and border). A requested sidebar
+     * width that left it out took that much from the rail on every commit
+     * once the rail's responsive cap followed the sidebar.
+     */
+    private measureSidebarChrome(): number {
+        const host: HTMLElement = this.hostEl.nativeElement;
+        const sidebar =
+            host.parentElement?.closest<HTMLElement>('.resizable-element');
+        if (!sidebar) return 0;
+        const sidebarWidth = parseFloat(getComputedStyle(sidebar).width);
+        const hostWidth = this.readWidth(host);
+        if (!Number.isFinite(sidebarWidth) || hostWidth <= 0) return 0;
+        return Math.max(0, sidebarWidth - hostWidth);
+    }
+
     private readWidth(element: Element | null): number {
         if (!element) {
             return 0;
@@ -744,4 +1130,8 @@ export class GroupsViewComponent {
 
         return 0;
     }
+}
+
+function afterNextFrame(run: () => void): void {
+    requestAnimationFrame(() => run());
 }

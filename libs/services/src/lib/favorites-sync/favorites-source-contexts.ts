@@ -48,6 +48,39 @@ export function retireFavoriteSourceContext(
     instanceId: string,
     sourceId: string
 ): void {
+    if (
+        localStorage.getItem(
+            `iptvnator-server:${instanceId}:history-consent-v1`
+        )
+    ) {
+        localStorage.setItem(
+            `iptvnator-server:${instanceId}:history-source-epoch:${sourceId}`,
+            createRandomId()
+        );
+        // Default keeps the unscoped key; every other profile appends `:<scope>`.
+        const historyKey = `iptvnator-server:${instanceId}:history-contexts-v1`;
+        const keys = Array.from({ length: localStorage.length }, (_, index) =>
+            localStorage.key(index)
+        ).filter(
+            (key): key is string =>
+                key === historyKey || !!key?.startsWith(`${historyKey}:`)
+        );
+        for (const key of keys) {
+            let history: unknown;
+            try {
+                history = JSON.parse(localStorage.getItem(key) ?? '[]');
+            } catch {
+                // A damaged sibling cache cannot block retirement of healthy owners.
+                continue;
+            }
+            if (!Array.isArray(history)) continue;
+            const retained = history.filter(
+                (context) => context?.sourceId !== sourceId
+            );
+            if (retained.length !== history.length)
+                localStorage.setItem(key, JSON.stringify(retained));
+        }
+    }
     const sourceIncarnation = cachedContexts(instanceId).find(
         (item) => item.sourceId === sourceId
     )?.sourceIncarnation;

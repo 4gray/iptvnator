@@ -1,9 +1,9 @@
 import { Injectable, Injector, inject, signal } from '@angular/core';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
     PortalStatus,
     PortalStatusService,
-    RuntimeCapabilitiesService,
-} from '@iptvnator/services';
+} from '@iptvnator/services/portal-status';
 import {
     PlaylistMeta,
     SourceHealthReason,

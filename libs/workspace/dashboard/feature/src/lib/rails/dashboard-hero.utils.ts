@@ -1,6 +1,12 @@
 import type { CollectionContentType } from '@iptvnator/portal/shared/util';
+import { TMDB_IMAGE_BASE_URL } from '@iptvnator/shared/tmdb-runtime';
+import type { DashboardAddedArtwork } from '@iptvnator/workspace/dashboard/data-access';
 import type { DashboardRemainingLabel } from './dashboard-playback.utils';
-import type { DashboardHeroSlideKind } from './dashboard-hero-slides.utils';
+import type {
+    DashboardHeroSlideKind,
+    DashboardHeroSource,
+} from './dashboard-hero-slides.utils';
+import type { DashboardHeroTmdbService } from './dashboard-hero-tmdb.service';
 
 /** A hero call to action: a router link, never an in-place side effect. */
 export interface DashboardHeroAction {
@@ -42,14 +48,22 @@ export interface DashboardHeroSlide extends DashboardHeroArtwork {
     readonly progress: number | null;
     /** Title-derived hue (0-359): the live glow and the no-artwork gradient */
     readonly accentHue: number;
+    /**
+     * Live channel shown with a frame captured while it was watched: the
+     * frame is the backdrop and this says when it was taken.
+     */
+    readonly frameLabel: string | null;
     readonly primaryAction: DashboardHeroAction;
     readonly secondaryAction: DashboardHeroAction | null;
 }
 
-export type DashboardHeroBackdropSource = 'backdrop' | 'poster' | 'fallback';
+type DashboardHeroBackdropSource = 'backdrop' | 'poster' | 'fallback';
 
 export interface DashboardHeroArtworkInput {
     readonly backdropUrl?: string | null;
+    readonly tmdbBackdropUrl?: string | null;
+    readonly provider?: DashboardAddedArtwork;
+    readonly recoveredBackdropUrl?: string | null;
     readonly posterUrl?: string | null;
 }
 
@@ -60,18 +74,41 @@ export interface DashboardHeroArtwork {
     readonly posterUrl?: string;
 }
 
+/** A first-saved TMDB backdrop may predate the viewer's current match. */
+export function savedHeroBackdrop(
+    source: DashboardHeroSource,
+    tmdb: Pick<DashboardHeroTmdbService, 'isEnabled' | 'choiceFor'>
+): string | undefined {
+    const url = source.item.backdrop_url;
+    if (
+        source.kind === 'added' &&
+        url?.startsWith(`${TMDB_IMAGE_BASE_URL}/`) &&
+        tmdb.isEnabled() &&
+        tmdb.choiceFor(source.item) !== null
+    ) {
+        return undefined;
+    }
+    return url;
+}
+
 export function resolveDashboardHeroArtwork(
     item: DashboardHeroArtworkInput,
     failedImages: Record<string, true>
 ): DashboardHeroArtwork {
-    const posterUrl =
-        item.posterUrl && !failedImages[item.posterUrl]
-            ? item.posterUrl
-            : undefined;
+    const available = (url: string | null | undefined): url is string =>
+        !!url && !failedImages[url];
+    const posterUrl = available(item.posterUrl)
+        ? item.posterUrl
+        : item.provider?.posters.find(available);
+    const candidateBackdrop =
+        item.recoveredBackdropUrl &&
+        !failedImages[item.recoveredBackdropUrl] &&
+        item.backdropUrl?.startsWith(`${TMDB_IMAGE_BASE_URL}/`)
+            ? item.recoveredBackdropUrl
+            : item.backdropUrl;
     const explicitBackdropUrl =
-        item.backdropUrl && !failedImages[item.backdropUrl]
-            ? item.backdropUrl
-            : undefined;
+        [candidateBackdrop, item.tmdbBackdropUrl].find(available) ??
+        item.provider?.backdrops.find(available);
     const backdropUrl = explicitBackdropUrl ?? posterUrl;
     const backdropSource: DashboardHeroBackdropSource = explicitBackdropUrl
         ? 'backdrop'

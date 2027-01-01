@@ -1,10 +1,14 @@
+import {
+    SEEK_REQUEST_EVENT,
+    type SeekRequestEvent,
+} from '@iptvnator/shared/interfaces';
+import { PLAYER_SHORTCUTS_SUSPENDED_SELECTOR } from '../player-controls/controls-shortcuts';
+
 export interface EmbeddedMpvShortcutHandlers {
     isAvailable: () => boolean;
     /**
-     * The player's host element, used to opt out of every shortcut while an
-     * ancestor is `inert` (e.g. behind the workspace's phone context
-     * drawer): inert strips pointer and Tab access, but this document-level
-     * listener still fires, so shortcuts must check it themselves.
+     * The player's host element, used to yield document shortcuts to an
+     * owning surface such as a modal drawer or the programme guide.
      */
     hostElement?: () => HTMLElement | null;
     /**
@@ -23,17 +27,21 @@ export interface EmbeddedMpvShortcutHandlers {
 export class EmbeddedMpvShortcuts {
     private handlers: EmbeddedMpvShortcutHandlers | null = null;
     private readonly listener = (event: KeyboardEvent) => this.handle(event);
+    private readonly seekListener = (event: Event) =>
+        this.handleSeekRequest(event as SeekRequestEvent);
 
     attach(handlers: EmbeddedMpvShortcutHandlers): void {
         this.handlers = handlers;
         if (typeof document !== 'undefined') {
             document.addEventListener('keydown', this.listener);
+            document.addEventListener(SEEK_REQUEST_EVENT, this.seekListener);
         }
     }
 
     detach(): void {
         if (typeof document !== 'undefined') {
             document.removeEventListener('keydown', this.listener);
+            document.removeEventListener(SEEK_REQUEST_EVENT, this.seekListener);
         }
         this.handlers = null;
     }
@@ -44,10 +52,11 @@ export class EmbeddedMpvShortcuts {
             return;
         }
 
-        // Inside an inert region the player is outside the interaction
-        // model entirely — the modal surface above it owns the keyboard,
-        // including Escape.
-        if (handlers.hostElement?.()?.closest('[inert]')) {
+        if (
+            handlers
+                .hostElement?.()
+                ?.closest(PLAYER_SHORTCUTS_SUSPENDED_SELECTOR)
+        ) {
             return;
         }
 
@@ -108,6 +117,23 @@ export class EmbeddedMpvShortcuts {
                 handlers.toggleMute();
                 return;
         }
+    }
+
+    /** A jump asked for without a key follows the arrows' availability. */
+    private handleSeekRequest(event: SeekRequestEvent): void {
+        const handlers = this.handlers;
+        if (
+            !handlers ||
+            event.defaultPrevented ||
+            handlers
+                .hostElement?.()
+                ?.closest(PLAYER_SHORTCUTS_SUSPENDED_SELECTOR) ||
+            !handlers.isAvailable()
+        ) {
+            return;
+        }
+        event.preventDefault();
+        handlers.seekBy(event.detail.seconds);
     }
 
     private shouldIgnore(event: KeyboardEvent): boolean {

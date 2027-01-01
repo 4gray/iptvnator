@@ -52,7 +52,8 @@ function readJsonFile(filePath, label) {
         throw new Error(
             `Unable to read ${label} at ${filePath}: ${
                 error instanceof Error ? error.message : String(error)
-            }`
+            }`,
+            { cause: error }
         );
     }
     try {
@@ -61,7 +62,8 @@ function readJsonFile(filePath, label) {
         throw new Error(
             `Invalid JSON in ${label} at ${filePath}: ${
                 error instanceof Error ? error.message : String(error)
-            }`
+            }`,
+            { cause: error }
         );
     }
 }

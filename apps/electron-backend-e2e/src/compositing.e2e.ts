@@ -85,6 +85,14 @@ test.describe('Compositing budget', () => {
                 page.getByTestId('channel-item').first()
             ).toBeVisible();
             expect((await clipMasks()).masks, 'Live TV').toEqual([]);
+            await page.getByTestId('channel-item').first().click();
+            const guideShortcut = page.getByTestId('xtream-epg-guide');
+            await guideShortcut.click();
+            await expect(page.locator('app-epg-guide')).toBeVisible();
+            expect((await clipMasks()).masks, 'Xtream programme guide').toEqual(
+                []
+            );
+            await guideShortcut.click();
 
             await page
                 .getByRole('link', { exact: true, name: 'Movies' })
@@ -122,8 +130,8 @@ test.describe('Compositing budget', () => {
                 page.getByTestId('dashboard-xtream-recently-added-rail')
             ).toBeVisible({ timeout: 20_000 });
             const dashboard = await clipMasks();
-            // The composited effects this guards: every rail has two
-            // backdrop-filtered chevrons, the hero its controls. Without this
+            // The composited effects this guards: the hero's backdrop-filtered
+            // controls (the rail chevrons use a dense fill now). Without this
             // the mask check would pass on a page with nothing to clip.
             expect(dashboard.backdropFilterLayers, 'dashboard').toBeGreaterThan(
                 0

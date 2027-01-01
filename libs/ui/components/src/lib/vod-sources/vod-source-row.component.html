@@ -1,47 +1,55 @@
-<div class="source-row" [class.source-row--active]="source().isActive">
-    <span class="source-row__monogram" aria-hidden="true">{{
-        monogram()
-    }}</span>
+<div class="source-row" [class.source-row--active]="isMarked()">
+    <mat-icon class="source-row__icon" aria-hidden="true">{{
+        portalIcon()
+    }}</mat-icon>
 
     <div class="source-row__info">
         <div class="source-row__name-line">
             <span class="source-row__name" [title]="displayLabel()">{{
                 displayLabel()
             }}</span>
-            @if (source().isActive) {
-                <span class="source-row__badge">{{
-                    (playbackLive()
-                        ? 'PORTALS.MULTI_SOURCE.PLAYING'
-                        : 'PORTALS.MULTI_SOURCE.CURRENT'
-                    ) | translate
+            <span class="source-row__portal">{{ portalLabel() }}</span>
+            @if (showTitle() && source().rawTitle; as rawTitle) {
+                <span class="source-row__title" [title]="rawTitle">{{
+                    rawTitle
                 }}</span>
             }
         </div>
 
         <div class="source-row__tags">
             <app-vod-source-tag-list [tags]="tags()" />
-            @if (showCheckChip()) {
-                <button
-                    type="button"
-                    class="source-tag source-tag--action"
-                    (click)="onCheck($event)"
-                    [matTooltip]="
-                        'PORTALS.MULTI_SOURCE.CHECK_TOOLTIP' | translate
-                    "
-                    [attr.aria-label]="
-                        'PORTALS.MULTI_SOURCE.CHECK_TOOLTIP' | translate
-                    "
+            @if (isMarked()) {
+                <span class="source-row__badge">
+                    <mat-icon aria-hidden="true">check</mat-icon>
+                    {{
+                        (playbackLive()
+                            ? 'PORTALS.MULTI_SOURCE.PLAYING'
+                            : 'PORTALS.MULTI_SOURCE.CURRENT'
+                        ) | translate
+                    }}</span
                 >
-                    <mat-icon class="source-tag__icon">refresh</mat-icon>
-                    <span>{{ 'PORTALS.MULTI_SOURCE.CHECK' | translate }}</span>
-                </button>
             }
         </div>
     </div>
 
     <div class="source-row__actions">
+        @if (showCheckChip()) {
+            <button
+                mat-button
+                type="button"
+                class="source-tag--action"
+                (click)="onCheck($event)"
+                [matTooltip]="'PORTALS.MULTI_SOURCE.CHECK_TOOLTIP' | translate"
+                [attr.aria-label]="
+                    'PORTALS.MULTI_SOURCE.CHECK_TOOLTIP' | translate
+                "
+            >
+                {{ 'PORTALS.MULTI_SOURCE.CHECK' | translate }}
+            </button>
+        }
         @if (showPin()) {
             <button
+                mat-icon-button
                 type="button"
                 class="source-row__action"
                 [class.is-active]="source().isPinned"
@@ -54,6 +62,7 @@
             </button>
         }
         <button
+            mat-icon-button
             type="button"
             class="source-row__action source-row__action--play"
             (click)="onPlay($event)"

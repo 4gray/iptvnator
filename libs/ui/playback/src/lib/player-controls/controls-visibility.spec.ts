@@ -2,11 +2,11 @@ import { ControlsVisibility } from './controls-visibility';
 
 describe('ControlsVisibility', () => {
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('reveals and auto-hides when the canHide predicate allows it', () => {
@@ -15,7 +15,7 @@ describe('ControlsVisibility', () => {
         visibility.reveal();
         expect(visibility.visible()).toBe(true);
 
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(visibility.visible()).toBe(false);
     });
 
@@ -23,7 +23,7 @@ describe('ControlsVisibility', () => {
         const visibility = new ControlsVisibility(() => false, 1000);
 
         visibility.reveal();
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(visibility.visible()).toBe(true);
     });
 
@@ -49,7 +49,7 @@ describe('ControlsVisibility', () => {
         const visibility = new ControlsVisibility(() => true, 1000);
 
         visibility.reveal({ scheduleHide: false });
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(visibility.visible()).toBe(true);
     });
 
@@ -58,18 +58,18 @@ describe('ControlsVisibility', () => {
         const visibility = new ControlsVisibility(() => canHide, 1000);
 
         visibility.reveal();
-        jest.advanceTimersByTime(400);
+        vi.advanceTimersByTime(400);
 
         canHide = false;
         visibility.reveal({ scheduleHide: false });
-        jest.advanceTimersByTime(100);
+        vi.advanceTimersByTime(100);
 
         canHide = true;
         visibility.scheduleHide();
-        jest.advanceTimersByTime(999);
+        vi.advanceTimersByTime(999);
         expect(visibility.visible()).toBe(true);
 
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
         expect(visibility.visible()).toBe(false);
     });
 
@@ -78,7 +78,7 @@ describe('ControlsVisibility', () => {
 
         visibility.reveal();
         visibility.dispose();
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(visibility.visible()).toBe(true);
     });
 });

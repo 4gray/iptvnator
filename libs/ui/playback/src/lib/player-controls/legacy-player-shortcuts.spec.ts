@@ -1,31 +1,32 @@
+import type { Mock } from 'vitest';
 import { LegacyPlayerShortcuts } from './legacy-player-shortcuts';
 
 describe('LegacyPlayerShortcuts', () => {
     let shortcuts: LegacyPlayerShortcuts;
     let handlers: {
-        isAvailable: jest.Mock<boolean, []>;
-        hostElement: jest.Mock<HTMLElement | null, []>;
-        canSeek: jest.Mock<boolean, []>;
-        canToggleFullscreen: jest.Mock<boolean, []>;
-        togglePaused: jest.Mock;
-        toggleFullscreen: jest.Mock;
-        seekBy: jest.Mock;
-        adjustVolume: jest.Mock;
-        toggleMute: jest.Mock;
+        isAvailable: Mock<() => boolean>;
+        hostElement: Mock<() => HTMLElement | null>;
+        canSeek: Mock<() => boolean>;
+        canToggleFullscreen: Mock<() => boolean>;
+        togglePaused: Mock;
+        toggleFullscreen: Mock;
+        seekBy: Mock;
+        adjustVolume: Mock;
+        toggleMute: Mock;
     };
 
     beforeEach(() => {
         shortcuts = new LegacyPlayerShortcuts();
         handlers = {
-            isAvailable: jest.fn(() => true),
-            hostElement: jest.fn(() => null),
-            canSeek: jest.fn(() => true),
-            canToggleFullscreen: jest.fn(() => true),
-            togglePaused: jest.fn(),
-            toggleFullscreen: jest.fn(),
-            seekBy: jest.fn(),
-            adjustVolume: jest.fn(),
-            toggleMute: jest.fn(),
+            isAvailable: vi.fn(() => true),
+            hostElement: vi.fn(() => null),
+            canSeek: vi.fn(() => true),
+            canToggleFullscreen: vi.fn(() => true),
+            togglePaused: vi.fn(),
+            toggleFullscreen: vi.fn(),
+            seekBy: vi.fn(),
+            adjustVolume: vi.fn(),
+            toggleMute: vi.fn(),
         };
         shortcuts.attach(handlers);
     });
@@ -59,7 +60,7 @@ describe('LegacyPlayerShortcuts', () => {
 
     it('forwards Escape to a provided handler', () => {
         shortcuts.detach();
-        const onEscape = jest.fn();
+        const onEscape = vi.fn();
         shortcuts.attach({ ...handlers, onEscape });
 
         dispatchKey('Escape');

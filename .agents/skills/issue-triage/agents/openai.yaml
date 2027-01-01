@@ -1,0 +1,4 @@
+interface:
+  display_name: "IPTVnator issue triage"
+  short_description: "Review issues against code, replies and releases"
+  default_prompt: "Use $issue-triage to review IPTVnator issues and report changed recommendations with supporting evidence."

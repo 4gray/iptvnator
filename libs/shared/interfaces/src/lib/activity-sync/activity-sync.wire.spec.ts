@@ -88,12 +88,13 @@ describe('activity wire boundary', () => {
         {
             contentXtreamId: 42,
             title: 'Synthetic saved item',
+            playedAt: '2025-01-01T00:00:00.000Z',
             seriesXtreamId: 7,
             seasonNumber: 1,
             episodeNumber: 2,
         },
     ])(
-        'retains safe display metadata and removes unknown fields',
+        'retains safe display metadata and removes unknown fields (case %#)',
         (positionMetadata) => {
             const operation = {
                 ...base,
@@ -151,7 +152,7 @@ describe('activity wire boundary', () => {
             watched: 'yes',
             resume: null,
         },
-    ])('rejects malformed commands before storage', (operation) => {
+    ])('rejects malformed commands before storage (case %#)', (operation) => {
         expect(() => parseActivityOperation(operation)).toThrow();
     });
 });

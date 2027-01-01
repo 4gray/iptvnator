@@ -1,14 +1,15 @@
+import type { Mock } from 'vitest';
 import { Location } from '@angular/common';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { SettingsStore } from '@iptvnator/services';
 import {
     type DownloadItem,
     DownloadsService,
-    SettingsStore,
-} from '@iptvnator/services';
+} from '@iptvnator/services/downloads';
 import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import type { WorkspaceNavigationTarget } from '@iptvnator/portal/shared/util';
@@ -28,6 +29,9 @@ import { DownloadOfflineSeasonSelectionService } from './download-offline-season
 import { DownloadOfflineRouteNavigationService } from './download-offline-route-navigation.service';
 
 const TRANSLATIONS = {
+    PORTALS: {
+        VIEW_IN_PORTAL: 'View in source',
+    },
     DOWNLOADS: {
         ACTION_FAILED: 'Action failed',
         MORE_ACTIONS: 'More actions',
@@ -36,7 +40,6 @@ const TRANSLATIONS = {
         OFFLINE_DETAIL: {
             AVAILABLE: 'Available offline',
             PLAY: 'Play offline',
-            VIEW_IN_PORTAL: 'View in portal',
             VIEW_IN_PORTAL_UNAVAILABLE: 'The source is unavailable',
             DOWNLOADED_EPISODES: '{{count}} downloaded episodes',
             FILE_SIZE: '{{size}}',
@@ -65,17 +68,16 @@ interface DownloadsFake {
     readonly downloads: ReturnType<typeof signal<DownloadItem[]>>;
     readonly isLoadingDownloads: ReturnType<typeof signal<boolean>>;
     readonly hasLoadedDownloads: ReturnType<typeof signal<boolean>>;
-    readonly loadDownloads: jest.Mock<Promise<void>, []>;
-    readonly formatBytes: jest.Mock<string, [number]>;
+    readonly loadDownloads: Mock<() => Promise<void>>;
+    readonly formatBytes: Mock<(bytes: number) => string>;
 }
 
 interface ActionsFake {
     readonly pendingIds: ReturnType<typeof signal<ReadonlySet<number>>>;
-    readonly run: jest.Mock<
-        Promise<DownloadActionResult>,
-        [DownloadItemAction]
+    readonly run: Mock<
+        (action: DownloadItemAction) => Promise<DownloadActionResult>
     >;
-    readonly showActionError: jest.Mock<void, []>;
+    readonly showActionError: Mock<() => void>;
 }
 
 function deferred<T>(): Deferred<T> {
@@ -129,25 +131,23 @@ describe('DownloadOfflineDetailComponent', () => {
     let downloads: DownloadsFake;
     let actions: ActionsFake;
     let navigation: {
-        resolveProviderTarget: jest.Mock<
-            Promise<WorkspaceNavigationTarget | null>,
-            [DownloadItem]
+        resolveProviderTarget: Mock<
+            (item: DownloadItem) => Promise<WorkspaceNavigationTarget | null>
         >;
-        navigateResolvedTarget: jest.Mock<
-            Promise<boolean>,
-            [WorkspaceNavigationTarget]
+        navigateResolvedTarget: Mock<
+            (target: WorkspaceNavigationTarget) => Promise<boolean>
         >;
     };
     let metadata: {
-        resolve: jest.Mock<Promise<DownloadMetadataSnapshot>, [unknown]>;
+        resolve: Mock<(value: unknown) => Promise<DownloadMetadataSnapshot>>;
     };
     let router: {
         url: string;
-        navigate: jest.Mock;
-        navigateByUrl: jest.Mock;
+        navigate: Mock;
+        navigateByUrl: Mock;
     };
     let historyState: Record<string, unknown>;
-    let location: { back: jest.Mock; getState: jest.Mock };
+    let location: { back: Mock; getState: Mock };
 
     beforeEach(async () => {
         routeParams = new BehaviorSubject(
@@ -157,20 +157,20 @@ describe('DownloadOfflineDetailComponent', () => {
             downloads: signal<DownloadItem[]>([]),
             isLoadingDownloads: signal(false),
             hasLoadedDownloads: signal(true),
-            loadDownloads: jest.fn().mockResolvedValue(undefined),
-            formatBytes: jest.fn((bytes: number) => `${bytes / 1_024} KB`),
+            loadDownloads: vi.fn().mockResolvedValue(undefined),
+            formatBytes: vi.fn((bytes: number) => `${bytes / 1_024} KB`),
         };
         actions = {
             pendingIds: signal<ReadonlySet<number>>(new Set()),
-            run: jest.fn().mockResolvedValue('success'),
-            showActionError: jest.fn(),
+            run: vi.fn().mockResolvedValue('success'),
+            showActionError: vi.fn(),
         };
         navigation = {
-            resolveProviderTarget: jest.fn().mockResolvedValue(PROVIDER_TARGET),
-            navigateResolvedTarget: jest.fn().mockResolvedValue(true),
+            resolveProviderTarget: vi.fn().mockResolvedValue(PROVIDER_TARGET),
+            navigateResolvedTarget: vi.fn().mockResolvedValue(true),
         };
         metadata = {
-            resolve: jest.fn(async (detail: unknown) => {
+            resolve: vi.fn(async (detail: unknown) => {
                 const value = detail as {
                     kind: 'movie' | 'series';
                     item?: DownloadItem;
@@ -186,13 +186,13 @@ describe('DownloadOfflineDetailComponent', () => {
         };
         router = {
             url: '/workspace/downloads/17',
-            navigate: jest.fn().mockResolvedValue(true),
-            navigateByUrl: jest.fn().mockResolvedValue(true),
+            navigate: vi.fn().mockResolvedValue(true),
+            navigateByUrl: vi.fn().mockResolvedValue(true),
         };
         historyState = {};
         location = {
-            back: jest.fn(),
-            getState: jest.fn(() => historyState),
+            back: vi.fn(),
+            getState: vi.fn(() => historyState),
         };
 
         const activatedRoute = {
@@ -333,7 +333,7 @@ describe('DownloadOfflineDetailComponent', () => {
         ).toBeTruthy();
         expect(button('offline-play').textContent).toContain('Play offline');
         expect(button('view-in-portal').textContent).toContain(
-            'View in portal'
+            'View in source'
         );
         expect(
             (fixture.nativeElement as HTMLElement)
@@ -433,7 +433,10 @@ describe('DownloadOfflineDetailComponent', () => {
         expect(
             firstSeasonEpisodes.map(({ dataset }) => dataset['testid'])
         ).toEqual(['offline-episode-19', 'offline-episode-18']);
-        expect(firstSeasonEpisodes[0].textContent).toContain('S01E01');
+        // The list draws its separators between adjacent items only.
+        expect(firstSeasonEpisodes[0].nextElementSibling).toBe(
+            firstSeasonEpisodes[1]
+        );
         expect(firstSeasonEpisodes[0].textContent).toContain('Arrival');
         expect(firstSeasonEpisodes[0].textContent).toContain(
             'Available offline'
@@ -442,8 +445,11 @@ describe('DownloadOfflineDetailComponent', () => {
         expect(button('episode-play-19').getAttribute('aria-label')).toBe(
             'Play offline: S01E01 Arrival'
         );
-        expect(button('episode-overflow-19')).toBeTruthy();
-        button('episode-overflow-19').click();
+        const overflow = firstSeasonEpisodes[0].querySelector(
+            '[data-testid="episode-more-button"]'
+        ) as HTMLButtonElement;
+        expect(overflow).toBeTruthy();
+        overflow.click();
         await fixture.whenStable();
         expect(button('episode-reveal-19').getAttribute('aria-label')).toBe(
             'Show in folder: S01E01 Arrival'
@@ -453,7 +459,13 @@ describe('DownloadOfflineDetailComponent', () => {
         await fixture.whenStable();
 
         expect(seasons[1].getAttribute('aria-selected')).toBe('true');
-        expect(text()).toContain('S02E01');
+        expect(
+            (fixture.nativeElement as HTMLElement)
+                .querySelector(
+                    '[data-testid^="episode-play-"]:not([data-testid="episode-play-target"])'
+                )
+                ?.getAttribute('aria-label')
+        ).toContain('S02E01');
         expect(text()).not.toContain('Missing');
         const panel = (fixture.nativeElement as HTMLElement).querySelector(
             '[role="tabpanel"]'
@@ -461,6 +473,82 @@ describe('DownloadOfflineDetailComponent', () => {
         expect(panel?.getAttribute('aria-labelledby')).toBe(
             'offline-season-2-tab'
         );
+    });
+
+    it('shows downloaded stills and plots on the shared episode item with the list/grid switch', async () => {
+        localStorage.removeItem('iptvnator_episode_view_mode');
+        const seriesMetadata = snapshot('series', 'Northwind');
+        await render([
+            download(17, {
+                contentType: 'episode',
+                seriesXtreamId: 78,
+                seasonNumber: 1,
+                episodeNumber: 1,
+                title: 'Arrival',
+                metadataSnapshot: {
+                    ...seriesMetadata,
+                    episode: {
+                        seasonNumber: 1,
+                        episodeNumber: 1,
+                        title: 'Arrival',
+                        plot: 'The crew lands.',
+                        stillUrl: 'https://images.example.test/still-1.jpg',
+                    },
+                },
+            }),
+        ]);
+        const root = fixture.nativeElement as HTMLElement;
+        const row = root.querySelector(
+            '[data-testid="offline-episode-17"]'
+        ) as HTMLElement;
+
+        expect(row.tagName.toLowerCase()).toBe('app-episode-item');
+        expect(row.classList).toContain('episode-list-item');
+        expect(row.querySelector('img')?.getAttribute('src')).toBe(
+            'https://images.example.test/still-1.jpg'
+        );
+        expect(row.textContent).toContain('The crew lands.');
+        expect(
+            row.querySelector('[data-testid="episode-watched-toggle"]')
+        ).toBeNull();
+
+        const grid = root.querySelector(
+            '[data-testid="episode-view-grid"] button'
+        ) as HTMLButtonElement;
+        grid.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(row.classList).toContain('episode-card');
+        expect(localStorage.getItem('iptvnator_episode_view_mode')).toBe(
+            'grid'
+        );
+        localStorage.removeItem('iptvnator_episode_view_mode');
+    });
+
+    it('keeps compact rows without the switch when no episode has a still or plot', async () => {
+        localStorage.setItem('iptvnator_episode_view_mode', 'grid');
+        const seriesMetadata = snapshot('series', 'Northwind');
+        await render([
+            download(17, {
+                contentType: 'episode',
+                seriesXtreamId: 79,
+                seasonNumber: 1,
+                episodeNumber: 1,
+                title: 'Arrival',
+                metadataSnapshot: {
+                    ...seriesMetadata,
+                    episode: { seasonNumber: 1, episodeNumber: 1 },
+                },
+            }),
+        ]);
+        const root = fixture.nativeElement as HTMLElement;
+
+        expect(root.querySelector('app-episode-view-toggle')).toBeNull();
+        const row = root.querySelector('[data-testid="offline-episode-17"]');
+        expect(row?.classList).toContain('episode-item--bare');
+        expect(row?.classList).toContain('episode-list-item');
+        localStorage.removeItem('iptvnator_episode_view_mode');
     });
 
     it('resolves the provider target with parent metadata merged from an older series member', async () => {

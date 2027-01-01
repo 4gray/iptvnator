@@ -17,6 +17,7 @@ jest.mock('child_process', () => ({
 }));
 
 import type { EmbeddedMpvFrameCopyAdapter } from './embedded-mpv-frame-copy.adapter';
+import { frameCopyHwdecArgs } from './embedded-mpv-frame-copy-spawn';
 import { EmbeddedMpvSessionGoneError } from './embedded-mpv-session-errors';
 import {
     createFrameCopyAdapter,
@@ -46,6 +47,112 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
 
     const createSession = () => createFrameCopySession(adapter);
 
+    describe('HLS timestamp resets', () => {
+        const platform = process.platform;
+        const option = 'gapless-audio';
+
+        afterEach(() => {
+            Object.defineProperty(process, 'platform', { value: platform });
+        });
+
+        it('scopes continuous audio output to each Linux live HLS load', () => {
+            Object.defineProperty(process, 'platform', { value: 'linux' });
+            const id = createSession();
+            const live = {
+                streamUrl: 'https://example.test/stream.m3u8',
+                title: 'Synthetic channel',
+                isLive: true,
+            };
+            const load = (input: typeof live) => {
+                adapter.loadPlayback(id, input);
+                return child.stdin.written.at(-1);
+            };
+            expect(child.stdin.written[0]).not.toContain(option);
+            const command = load(live);
+            expect(command).toContain(`opt.${option}=yes`);
+            expect(command).toContain('opt.audio-buffer=0.5');
+            expect(command).not.toContain('linearize-timestamps');
+            expect(load({ ...live, isLive: false })).not.toContain(option);
+            expect(
+                load({ ...live, streamUrl: 'https://example.test/live.ts' })
+            ).not.toContain(option);
+            expect(
+                load({ ...live, streamUrl: 'https://example.test/live' })
+            ).not.toContain(option);
+            expect(
+                load({ ...live, streamUrl: 'https://example.test/live.m3u' })
+            ).toContain(`opt.${option}=yes`);
+            expect(
+                load({
+                    ...live,
+                    streamUrl: 'https://example.test/live?extension=m3u8',
+                })
+            ).toContain(`opt.${option}=yes`);
+        });
+
+        it.each([
+            ['linux', 'gapless-audio=no'],
+            ['linux', 'gapless-audio=weak'],
+            ['linux', 'gapless-audio=yes'],
+            ['linux', 'audio-spdif=ac3'],
+            ['darwin', ''],
+            ['win32', ''],
+        ])('leaves %s with "%s" untouched', (os, value) => {
+            Object.defineProperty(process, 'platform', { value: os });
+            const command = loadWithOptions(value ? [value] : []);
+            expect(command).not.toContain('opt.gapless-audio=');
+            expect(command).not.toContain('opt.audio-buffer=');
+        });
+
+        it('rejects a late HLS load after the session was disposed', () => {
+            const id = createSession();
+            adapter.disposeSession(id);
+
+            expect(() =>
+                adapter.loadPlayback(id, {
+                    streamUrl: 'https://example.test/live.m3u8',
+                    title: 'Synthetic channel',
+                    isLive: true,
+                })
+            ).toThrow('was not found');
+            expect(child.stdin.written.at(-1)).toBe('quit\n');
+        });
+
+        it('keeps a custom buffer when enabling gapless audio', () => {
+            Object.defineProperty(process, 'platform', { value: 'linux' });
+            const command = loadWithOptions(['audio-buffer=0.25']);
+            expect(command).toContain('opt.gapless-audio=yes');
+            expect(command).not.toContain('opt.audio-buffer=');
+        });
+
+        function loadWithOptions(options: string[]) {
+            const id = adapter.createSession(
+                Buffer.alloc(0),
+                { x: 0, y: 0, width: 640, height: 360 },
+                'Synthetic channel',
+                0.8,
+                options
+            );
+            adapter.loadPlayback(id, {
+                streamUrl: 'https://example.test/live.m3u8',
+                title: 'Synthetic channel',
+                isLive: true,
+            });
+            return child.stdin.written.at(-1);
+        }
+    });
+
+    it.each(['original', 'crop', 'stretch'])(
+        'forwards %s fit to its helper session',
+        (mode) => {
+            const id = createSession();
+            adapter.setVideoFit(id, mode);
+            expect(child.stdin.written.at(-1)).toBe(
+                `video-fit\tvalue=${mode}\n`
+            );
+        }
+    );
+
     it('spawns the helper with device-pixel size and initial volume', () => {
         const sessionId = createSession();
         expect(sessionId).toMatch(/^impv-fc-/);
@@ -63,6 +170,112 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
             '--mpv-options-stdin',
         ]);
         expect(child.stdin.written[0]).toBe('mpv-options\n');
+    });
+
+    it.each([
+        [true, undefined, true],
+        [false, undefined, false],
+        [undefined, undefined, false],
+        [false, '1', true],
+        [true, '0', false],
+    ] as const)(
+        'video-size rendering: setting %s with env override %s -> flag %s',
+        (setting, override, expected) => {
+            if (override === undefined) {
+                delete process.env.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE;
+            } else {
+                process.env.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE =
+                    override;
+            }
+            try {
+                adapter.createSession(
+                    Buffer.alloc(0),
+                    { x: 0, y: 0, width: 640, height: 360 },
+                    'Title',
+                    0.8,
+                    [],
+                    setting
+                );
+            } finally {
+                delete process.env.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE;
+            }
+            expect(
+                spawnMock.mock.calls[0][1].includes('--render-at-video-size')
+            ).toBe(expected);
+        }
+    );
+
+    it.each([
+        [undefined, false],
+        ['1', true],
+        ['0', false],
+    ] as const)(
+        'deferred publish env %s -> flag %s',
+        (value, expected) => {
+            const key = 'IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_DEFERRED_PUBLISH';
+            if (value === undefined) {
+                delete process.env[key];
+            } else {
+                process.env[key] = value;
+            }
+            try {
+                createSession();
+            } finally {
+                delete process.env[key];
+            }
+            expect(
+                spawnMock.mock.calls[0][1].includes('--deferred-publish')
+            ).toBe(expected);
+        }
+    );
+
+    it.each([
+        ['darwin', '1', ['--hwdec', 'videotoolbox-copy']],
+        ['darwin', undefined, []],
+        ['darwin', '0', []],
+        ['linux', '1', []],
+        ['win32', '1', []],
+    ] as const)(
+        'zero-copy kill switch on %s with env %s -> %j',
+        (platform, value, expected) => {
+            expect(
+                frameCopyHwdecArgs(platform, {
+                    IPTVNATOR_DISABLE_EMBEDDED_MPV_ZERO_COPY_DECODING: value,
+                })
+            ).toEqual(expected);
+        }
+    );
+
+    it('waits for native completion before confirming a volume change', async () => {
+        const id = createSession();
+        const finished = jest.fn();
+        const pending = adapter.setVolume(id, 0.4).then(finished);
+        await Promise.resolve();
+        expect(finished).not.toHaveBeenCalled();
+        child.emitStdout({
+            event: 'command-result',
+            requestId: '1',
+            success: true,
+        });
+        await pending;
+        expect(adapter.getSessionSnapshot(id)?.volume).toBe(0.4);
+    });
+
+    it('confirms helper exit before rejecting an ambiguous volume timeout', async () => {
+        const id = createSession();
+        child.kill.mockImplementation(() => true);
+        const failed = jest.fn();
+        const pending = adapter.setVolume(id, 0.7).catch(failed);
+        await jest.advanceTimersByTimeAsync(3000);
+        expect(child.kill).toHaveBeenCalledWith('SIGTERM');
+        expect(failed).not.toHaveBeenCalled();
+        await jest.advanceTimersByTimeAsync(500);
+        expect(child.kill).toHaveBeenCalledWith('SIGKILL');
+        expect(failed).not.toHaveBeenCalled();
+        child.exitCode = 0;
+        child.emit('exit', 0, 'SIGKILL');
+        await pending;
+        expect(failed).toHaveBeenCalledTimes(1);
     });
 
     it('caches helper snapshot events for getSessionSnapshot', () => {
@@ -260,8 +473,8 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
             });
 
             expect(warn).toHaveBeenCalledTimes(1);
-            expect(warn.mock.calls[0][0]).toContain(sessionId);
-            expect(warn.mock.calls[0][0]).toContain(
+            expect(warn.mock.calls[0][1]).toContain(sessionId);
+            expect(warn.mock.calls[0][1]).toContain(
                 'rejected session option nonexistent-option'
             );
         } finally {
@@ -299,6 +512,18 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         expect(child.stdin.written.at(-1)).toBe('seek-by\tseconds=-5\n');
     });
 
+    it('tells the helper to stop and resume producing frames', () => {
+        const sessionId = createSession();
+
+        adapter.setFrameVisible(sessionId, false);
+        expect(child.stdin.written.at(-1)).toBe('render\tvalue=0\n');
+
+        adapter.setFrameVisible(sessionId, true);
+        expect(child.stdin.written.at(-1)).toBe('render\tvalue=1\n');
+
+        expect(() => adapter.setFrameVisible('ended', false)).not.toThrow();
+    });
+
     it('sends the subtitle protocol commands over stdin', () => {
         const sessionId = createSession();
 
@@ -313,18 +538,36 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         adapter.setSubtitleStyle(sessionId, {
             sizePercent: 150,
             color: '#ffe94f',
+            raisePercent: 20,
         });
-        expect(child.stdin.written.slice(-2)).toEqual([
+        expect(child.stdin.written.slice(-3)).toEqual([
             'sub-scale\tvalue=1.5\n',
+            'sub-pos\tvalue=80\n',
             'sub-color\tvalue=#ffe94f\n',
         ]);
 
-        // A null color resets mpv's default so a previous pick cannot linger.
+        // Defaults are sent too, so a previous pick cannot linger.
         adapter.setSubtitleStyle(sessionId, { sizePercent: 100, color: null });
-        expect(child.stdin.written.slice(-2)).toEqual([
+        expect(child.stdin.written.slice(-3)).toEqual([
             'sub-scale\tvalue=1\n',
+            'sub-pos\tvalue=100\n',
             'sub-color\tvalue=#FFFFFF\n',
         ]);
+    });
+
+    it('sends all picture values in one video-eq command', () => {
+        const sessionId = createSession();
+
+        adapter.setPictureAdjustments(sessionId, {
+            brightness: 12,
+            contrast: -8,
+            saturation: 0,
+            gamma: 4,
+            hue: 0,
+        });
+        expect(child.stdin.written.at(-1)).toBe(
+            'video-eq\tbrightness=12\tcontrast=-8\tsaturation=0\tgamma=4\thue=0\n'
+        );
     });
 
     it('percent-escapes protocol-reserved characters in subtitle paths', () => {
@@ -378,6 +621,19 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
     describe('isSupported platform gate', () => {
         const originalPlatform = process.platform;
         const originalArch = process.arch;
+        const envName = 'IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY';
+        const originalEnv = process.env[envName];
+
+        // Set, it opens the gate on Intel Macs.
+        beforeEach(() => {
+            delete process.env[envName];
+        });
+
+        afterAll(() => {
+            if (originalEnv !== undefined) {
+                process.env[envName] = originalEnv;
+            }
+        });
 
         afterEach(() => {
             Object.defineProperty(process, 'platform', {

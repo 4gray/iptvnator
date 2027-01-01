@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+@use '../../../../styles/app-controls' as controls;
 @use '../../../../styles/focus-ring';
 
 :host {
@@ -34,7 +36,7 @@
     display: block;
     height: 100%;
     min-height: 0;
-    background: #000;
+    background: var(--embedded-mpv-background, #000);
     border-radius: inherit;
     overflow: hidden;
 }
@@ -48,19 +50,121 @@
     width: 100vw;
     height: 100vh;
     border-radius: 0;
-    background: #000;
+    background: var(--embedded-mpv-background, #000);
+}
+
+// Frame-copy fullscreen belongs to the stage; each tile keeps its own bounds.
+.embedded-mpv-player--frame-copy.embedded-mpv-player--fullscreen {
+    width: 100%;
+    height: 100%;
 }
 
 .embedded-mpv-player:fullscreen .embedded-mpv-player__viewport,
 .embedded-mpv-player--fullscreen .embedded-mpv-player__viewport {
-    background: #000;
+    background: var(--embedded-mpv-background, #000);
 }
 
 .embedded-mpv-player__viewport {
     position: absolute;
     inset: 0;
     min-height: 0;
-    background: #000;
+    background: var(--embedded-mpv-background, #000);
+}
+
+// Native-view video is an OS child window painted above all DOM, so a layout
+// control floating over the video can never show. A host layout reserves room
+// for such a control with --embedded-mpv-native-inset-start (the live layouts'
+// collapsed-sidebar handle, #1571); the native bounds follow the viewport.
+.embedded-mpv-player:not(.embedded-mpv-player--frame-copy):not(
+        .embedded-mpv-player--fullscreen
+    ):not(:fullscreen)
+    .embedded-mpv-player__viewport {
+    left: var(--embedded-mpv-native-inset-start, 0);
+}
+
+:host(.embedded-mpv-player-host--selected) {
+    --embedded-mpv-audio-badge-right: 64px;
+}
+
+// Multiview: the tile that owns the transport is outlined only while the
+// keyboard drives the stage (arrows move it). A pointer user sees the dock on
+// the tile they clicked, so a permanent frame would only add noise.
+:host-context(
+        .embedded-mpv-pair:focus-visible .embedded-mpv-player-host--selected
+    )
+    .embedded-mpv-player__viewport::after {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    box-sizing: border-box;
+    border: 2px solid var(--app-focus-ring);
+    pointer-events: none;
+    content: '';
+}
+
+// Multiview: choosing a window flashes its edge once (fixed stage palette)
+// so the eye finds the active tile; it fades out instead of staying framed.
+:host(.embedded-mpv-player-host--flash) .embedded-mpv-player__viewport::before {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    box-sizing: border-box;
+    border: 2px solid rgb(231 236 243 / 85%);
+    pointer-events: none;
+    content: '';
+    animation: embedded-mpv-tile-flash 700ms ease-out forwards;
+}
+
+@keyframes embedded-mpv-tile-flash {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :host(.embedded-mpv-player-host--flash)
+        .embedded-mpv-player__viewport::before {
+        animation: none;
+    }
+}
+
+// Multiview: a quiet speaker in the top-right corner of the tile the sound
+// comes from, shown on hover next to Stream info. Fixed stage palette (light
+// glyph on a dark scrim), never app tokens; the bottom strip stays the
+// persistent, accessible indicator.
+:host(.embedded-mpv-player-host--audible) .embedded-mpv-player::after {
+    position: absolute;
+    z-index: 4;
+    top: 22px;
+    right: var(--embedded-mpv-audio-badge-right, 26px);
+    width: 28px;
+    height: 28px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='8' fill='%23000' fill-opacity='.64'/%3E%3Cpath fill='%23e7ecf3' transform='translate(6 6) scale(.6667)' d='M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z'/%3E%3C/svg%3E")
+        center / 28px 28px no-repeat;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms ease-out;
+    content: '';
+}
+
+:host(.embedded-mpv-player-host--audible.embedded-mpv-player-host--muted)
+    .embedded-mpv-player::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='8' fill='%23000' fill-opacity='.64'/%3E%3Cpath fill='%23e7ecf3' transform='translate(6 6) scale(.6667)' d='M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z'/%3E%3C/svg%3E");
+}
+
+:host(.embedded-mpv-player-host--audible:hover) .embedded-mpv-player::after,
+:host(.embedded-mpv-player-host--audible:focus-within)
+    .embedded-mpv-player::after {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :host(.embedded-mpv-player-host--audible) .embedded-mpv-player::after {
+        transition: none;
+    }
 }
 
 // Frame-copy engine: video frames are painted onto this canvas by the
@@ -74,11 +178,16 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
+    border-radius: var(--embedded-mpv-frame-radius, 0);
     background: transparent;
 }
 
 .embedded-mpv-player--controls-enabled .embedded-mpv-player__viewport {
     bottom: var(--embedded-mpv-controls-height);
+}
+
+.embedded-mpv-player--controls-overlay .embedded-mpv-player__viewport {
+    bottom: 0;
 }
 
 .embedded-mpv-player__loader {
@@ -88,9 +197,9 @@
     grid-auto-rows: max-content;
     place-content: center;
     justify-items: center;
-    gap: 12px;
+    gap: var(--app-space-3);
     color: var(--embedded-mpv-text);
-    font-size: 0.85rem;
+    font-size: var(--app-text-md);
     pointer-events: none;
     z-index: 1;
 }
@@ -107,14 +216,14 @@
     place-content: center;
     justify-items: center;
     gap: 14px;
-    padding: 24px;
+    padding: var(--app-space-6);
     text-align: center;
     color: var(--embedded-mpv-text);
     z-index: 1;
 }
 
 .embedded-mpv-player__stalled > mat-icon {
-    color: var(--app-live-color);
+    color: var(--app-status-live);
     font-size: 36px;
     width: 36px;
     height: 36px;
@@ -126,6 +235,22 @@
     color: var(--embedded-mpv-text-muted);
 }
 
+// The kit's secondary button, in the scrim's fixed white pair: the overlay
+// is black in both themes.
+.embedded-mpv-player__retry {
+    $fill: rgba(255, 255, 255, 0.14);
+    @include controls.secondary-button(md);
+    @include mat.button-overrides(
+        (
+            filled-container-color: $fill,
+            filled-disabled-container-color: $fill,
+            filled-label-text-color: #fff,
+            filled-disabled-label-text-color: #fff,
+            filled-state-layer-color: #fff,
+        )
+    );
+}
+
 .embedded-mpv-player__feedback {
     position: absolute;
     top: 50%;
@@ -133,12 +258,12 @@
     transform: translate(-50%, -50%);
     display: inline-flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px 18px;
+    gap: var(--app-space-2-5);
+    padding: var(--app-space-2-5) 18px;
     color: var(--embedded-mpv-text);
     background: color-mix(in srgb, #000 65%, transparent);
     border-radius: 999px;
-    font-size: 0.95rem;
+    font-size: var(--app-text-lg);
     font-variant-numeric: tabular-nums;
     pointer-events: none;
     z-index: 2;
@@ -175,13 +300,13 @@
     position: absolute;
     inset: 16px 16px auto auto;
     max-width: min(60%, 360px);
-    padding: 10px 12px;
+    padding: var(--app-space-2-5) var(--app-space-3);
     color: var(--embedded-mpv-text);
     background: var(--embedded-mpv-glass);
     border: 1px solid var(--embedded-mpv-border);
     border-radius: 12px;
     backdrop-filter: blur(14px);
-    font-size: 0.85rem;
+    font-size: var(--app-text-md);
     line-height: 1.4;
     pointer-events: none;
     z-index: 1;
@@ -195,11 +320,14 @@
     z-index: 2;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 16px;
+    gap: var(--app-space-4);
     align-items: center;
     align-content: center;
+    // Padding and border stay inside the reserved strip: whatever rises above
+    // it lies under the native video.
+    box-sizing: border-box;
     min-height: var(--embedded-mpv-controls-height);
-    padding: 8px 16px 10px;
+    padding: var(--app-space-2) var(--app-space-4) var(--app-space-2-5);
     opacity: 0;
     pointer-events: none;
     transform: translateY(8px);
@@ -217,16 +345,29 @@
     transform: translateY(0);
 }
 
+// The native video uncovers this strip at once, so a fade would show the
+// black behind it. Hiding waits until the video covers the strip again.
+.embedded-mpv-player--controls-overlay {
+    .embedded-mpv-player__controls {
+        transform: none;
+        transition: opacity 0s 150ms;
+    }
+
+    .embedded-mpv-player__controls--visible {
+        transition: none;
+    }
+}
+
 .embedded-mpv-player__transport {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
 }
 
 .embedded-mpv-player__timeline {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     min-width: 0;
 }
 
@@ -234,19 +375,19 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
+    gap: var(--app-space-3);
     color: var(--embedded-mpv-text-muted);
-    font-size: 0.78rem;
+    font-size: var(--app-text-xs);
     font-variant-numeric: tabular-nums;
 }
 
 .embedded-mpv-player__recording-status {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     min-width: 0;
     color: var(--embedded-mpv-text-muted);
-    font-size: 0.72rem;
+    font-size: var(--app-text-xs);
     font-variant-numeric: tabular-nums;
 }
 
@@ -266,23 +407,23 @@
 }
 
 .embedded-mpv-player__recording-status--active {
-    color: var(--app-live-color);
+    color: var(--app-status-live);
     font-weight: 700;
 }
 
 .embedded-mpv-player__recording-status--active mat-icon {
-    color: var(--app-live-color);
+    color: var(--app-status-live);
 }
 
 .embedded-mpv-player__live-badge {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 2px 8px;
+    gap: var(--app-space-1-5);
+    padding: var(--app-space-0-5) var(--app-space-2);
     border-radius: 4px;
     color: var(--app-widget-bg);
-    background: var(--app-live-color);
-    font-size: 0.66rem;
+    background: var(--app-status-live);
+    font-size: var(--app-text-2xs);
     font-weight: 700;
     letter-spacing: 0.08em;
 }
@@ -292,19 +433,12 @@
     height: 6px;
     border-radius: 50%;
     background: currentColor;
-    animation: embedded-mpv-live-pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes embedded-mpv-live-pulse {
-    50% {
-        opacity: 0.35;
-    }
 }
 
 .embedded-mpv-player__actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     // Let the actions cell shrink below its content so the inline volume
     // (a scroll container) clips its own slider instead of pushing the
     // fullscreen button past the overflow:hidden player edge on narrow
@@ -329,7 +463,7 @@
 }
 
 .embedded-mpv-player__record-button--active {
-    color: var(--app-live-color);
+    color: var(--app-status-live);
 }
 
 .embedded-mpv-player__slider {
@@ -386,46 +520,12 @@
     box-shadow: none;
 }
 
-/* Firefox — native ::-moz-range-progress for played portion. */
-.embedded-mpv-player__slider::-moz-range-track {
-    height: 4px;
-    border-radius: 999px;
-    background: var(--embedded-mpv-track);
-}
-
-.embedded-mpv-player__slider::-moz-range-progress {
-    height: 4px;
-    border-radius: 999px;
-    background: var(--embedded-mpv-accent);
-}
-
-.embedded-mpv-player__slider::-moz-range-thumb {
-    width: 14px;
-    height: 14px;
-    border: 2px solid var(--embedded-mpv-thumb-ring);
-    border-radius: 50%;
-    background: var(--embedded-mpv-accent);
-    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
-    transition: transform 120ms ease-out;
-}
-
-.embedded-mpv-player__slider:hover::-moz-range-thumb,
-.embedded-mpv-player__slider:focus-visible::-moz-range-thumb {
-    transform: scale(1.18);
-}
-
-.embedded-mpv-player__slider:disabled::-moz-range-thumb {
-    background: var(--embedded-mpv-disabled);
-    border-color: var(--embedded-mpv-disabled);
-    box-shadow: none;
-}
-
 /* Volume expands inline next to the mute icon, inside the actions row —
    never above the strip, so it needs no compositor workarounds. */
 .embedded-mpv-player__volume-inline {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     overflow: hidden;
     animation: embedded-mpv-volume-in 160ms ease-out;
 }
@@ -447,7 +547,7 @@
 
 .embedded-mpv-player__volume-value {
     color: var(--embedded-mpv-text-muted);
-    font-size: 0.74rem;
+    font-size: var(--app-text-xs);
     font-variant-numeric: tabular-nums;
     min-width: 34px;
     text-align: end;
@@ -478,31 +578,99 @@
     background: rgba(0, 0, 0, 0.82);
 }
 
-.embedded-mpv-player__stalled button {
-    --mat-button-outlined-label-text-color: #fff;
-    --mat-button-outlined-outline-color: rgba(255, 255, 255, 0.6);
-}
-
 .embedded-mpv-player__feedback {
     color: #fff;
 }
 
-@media (max-width: 720px) {
-    .embedded-mpv-player {
-        --embedded-mpv-controls-height: 88px;
+// Narrow players (EmbeddedMpvDockLayout measures the player itself, not the
+// window): the strip keeps its 64px so the native view never moves. The seek
+// bar becomes a full-width line along the strip's top edge, time reads
+// "12:04 / 45:10" in the row, and folded actions wait behind More.
+.embedded-mpv-player--dock-compact {
+    .embedded-mpv-player__controls {
+        gap: var(--app-space-2);
+        padding: var(--app-space-3) var(--app-space-3) var(--app-space-2);
     }
 
-    .embedded-mpv-player__controls {
-        grid-template-columns: 1fr;
-        gap: 8px;
+    .embedded-mpv-player__transport {
+        gap: var(--app-space-1);
+    }
+
+    .embedded-mpv-player__seek {
+        position: absolute;
+        top: 0;
+        right: 0;
+        left: 0;
+        width: auto;
+        height: 12px;
+        margin: 0;
+    }
+
+    .embedded-mpv-player__seek::-webkit-slider-runnable-track {
+        height: 3px;
+        border-radius: 0;
+    }
+
+    .embedded-mpv-player__seek::-webkit-slider-thumb {
+        width: 12px;
+        height: 12px;
+        opacity: 0;
+    }
+
+    .embedded-mpv-player__seek:is(
+            :hover,
+            :focus-visible,
+            :active
+        )::-webkit-slider-thumb {
+        opacity: 1;
+    }
+
+    .embedded-mpv-player__time {
+        // One line high and wrapping: while the volume slider is open, a value
+        // that no longer fits drops out whole instead of being cut mid-digit.
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        height: 18px;
+        gap: var(--app-space-2) var(--app-space-1-5);
+        overflow: hidden;
+        line-height: 18px;
+        color: var(--embedded-mpv-text);
+        font-size: var(--app-text-sm);
+        white-space: nowrap;
+    }
+
+    .embedded-mpv-player__time > span:first-child + span:not([class])::before {
+        color: var(--embedded-mpv-text-muted);
+        content: '/ ';
+    }
+
+    .embedded-mpv-player__time > span:first-child + span:not([class]) {
+        color: var(--embedded-mpv-text-muted);
+    }
+
+    // The badge leads so LIVE reads first, before the elapsed time.
+    .embedded-mpv-player__live-badge {
+        order: -1;
+        line-height: 14px;
     }
 
     .embedded-mpv-player__actions {
-        justify-content: flex-end;
-        min-width: 0;
+        gap: var(--app-space-1);
     }
 
     .embedded-mpv-player__volume-inline .embedded-mpv-player__slider--volume {
-        width: 96px;
+        width: 88px;
     }
+
+    .embedded-mpv-player__volume-value {
+        display: none;
+    }
+}
+
+/* Picture strip: back button + five sliders in the panel-mode row. */
+.embedded-mpv-player__picture-dock {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-3);
+    min-width: 0;
 }

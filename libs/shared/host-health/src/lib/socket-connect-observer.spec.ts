@@ -41,7 +41,7 @@ function requestOnce(
 describe('observeAgentSocketConnections', () => {
     it('reports the connect of a fresh connection even when the host then never answers', async () => {
         await withSilentServer(async (port) => {
-            const onConnect = jest.fn();
+            const onConnect = vi.fn();
             const agent = observeAgentSocketConnections(new Agent(), onConnect);
 
             const { error } = await requestOnce(agent, port, 100);
@@ -54,7 +54,7 @@ describe('observeAgentSocketConnections', () => {
     it('stays silent when the host refuses the connection', async () => {
         // A listener that has just closed: nothing is accepting on that port.
         const port = await withSilentServer(async (port) => port);
-        const onConnect = jest.fn();
+        const onConnect = vi.fn();
         const agent = observeAgentSocketConnections(new Agent(), onConnect);
 
         const { error } = await requestOnce(agent, port, 1_000);
@@ -68,7 +68,7 @@ describe('observeAgentSocketConnections', () => {
         await new Promise<void>((resolve) =>
             server.listen(0, '127.0.0.1', resolve)
         );
-        const onConnect = jest.fn();
+        const onConnect = vi.fn();
         const agent = observeAgentSocketConnections(
             new Agent({ keepAlive: true }),
             onConnect

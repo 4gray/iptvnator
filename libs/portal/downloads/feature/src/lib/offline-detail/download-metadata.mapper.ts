@@ -2,12 +2,15 @@ import {
     mergeSerieInfoWithTmdb,
     mergeStalkerInfoWithTmdb,
     mergeVodInfoWithTmdb,
-} from '@iptvnator/services/tmdb-merge';
+} from '@iptvnator/shared/tmdb-runtime/merge';
 import {
     createMovieDownloadSnapshot,
     createSeriesEpisodeDownloadSnapshot,
 } from '@iptvnator/portal/shared/util';
-import { type TmdbMovieDetails, type TmdbTvDetails } from '@iptvnator/services';
+import {
+    type TmdbMovieDetails,
+    type TmdbTvDetails,
+} from '@iptvnator/shared/tmdb-runtime';
 import type {
     DownloadMetadataPerson,
     DownloadMetadataSnapshot,

@@ -1,5 +1,7 @@
 import { expect, test } from './fixtures';
 import axe from 'axe-core';
+import { expectNavigationFocus } from './navigation-focus.fixture';
+import { pressTab } from './e2e-helpers';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
     addStalkerPortal,
@@ -10,7 +12,7 @@ test.use({ serviceWorkers: 'block' });
 
 function headerGeometry(element: HTMLElement) {
     const button = element.querySelector('.overview-restore');
-    const title = element.querySelector('h2');
+    const title = element.querySelector('.category-title');
     if (!button || !title)
         throw new Error('Overview header controls are missing');
     const b = button.getBoundingClientRect();
@@ -142,8 +144,16 @@ test('@stalker @epg overview loads programmes before category selection and shar
         const background = await card.evaluate(
             (e) => getComputedStyle(e).backgroundColor
         );
-        await card.hover();
-        await expect(card).not.toHaveCSS('background-color', background);
+        // The grid can still reflow after the resize above, moving the card
+        // out from under a pointer placed on its old box; hover again until
+        // the pointer is really inside the first card.
+        await expect(async () => {
+            await card.hover();
+            expect(await card.evaluate((e) => e.matches(':hover'))).toBe(true);
+            await expect(card).not.toHaveCSS('background-color', background, {
+                timeout: 1_000,
+            });
+        }).toPass({ timeout: 10_000 });
         await expect(card).toHaveCSS('transform', 'none');
         await expect(card).toHaveCSS('box-shadow', 'none');
         await card.focus();
@@ -161,6 +171,53 @@ test('@stalker @epg overview loads programmes before category selection and shar
         });
     }
 });
+
+for (const theme of ['light', 'dark']) {
+    test(`@stalker live sidebar header reaches the divider (${theme})`, async ({
+        page,
+        browserName,
+    }, testInfo) => {
+        await page.getByRole('link', { name: /live|itv/i }).click();
+        // The context panel is shared with the previous section. Wait for
+        // live channels before selecting its first category.
+        await expect(
+            page.locator('app-stalker-itv-all-items mat-card .title').first()
+        ).toBeVisible();
+        await page.locator('.context-panel .category-item').nth(1).click();
+        const sidebar = page.locator('app-stalker-live-stream-layout .sidebar');
+        await expect(sidebar.locator('.channel-name').first()).toBeVisible();
+        await page.evaluate((dark) => {
+            document.body.classList.toggle('dark-theme', dark);
+            document.body.classList.toggle('light-theme', !dark);
+        }, theme === 'dark');
+
+        const selected = page.locator(
+            '.context-panel .category-item[aria-current="true"]'
+        );
+        await selected.focus();
+        await pressTab(page, browserName);
+        await pressTab(page, browserName, 'backward');
+        await expectNavigationFocus(selected);
+
+        for (const width of [1280, 360]) {
+            await page.setViewportSize({ width, height: 800 });
+            const gap = await sidebar.evaluate((el) => {
+                const header = el.querySelector('.sidebar-header');
+                if (!header) throw new Error('Missing sidebar header');
+                return (
+                    el.getBoundingClientRect().right -
+                    parseFloat(getComputedStyle(el).borderRightWidth) -
+                    header.getBoundingClientRect().right
+                );
+            });
+            expect(Math.abs(gap)).toBeLessThanOrEqual(1);
+            await sidebar.screenshot({
+                path: testInfo.outputPath(`live-sidebar-${theme}-${width}.png`),
+                animations: 'disabled',
+            });
+        }
+    });
+}
 
 test('@stalker loading reserves logo-card geometry and respects reduced motion in both modes', async ({
     page,

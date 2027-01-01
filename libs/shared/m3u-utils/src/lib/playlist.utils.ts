@@ -1,11 +1,15 @@
 import {
-    Channel,
     createRandomId,
     isRemoteEpgSourceUrl,
     ParsedPlaylist,
     ParsedPlaylistItem,
     Playlist,
 } from '@iptvnator/shared/interfaces';
+import {
+    applyM3uHeaderCatchup,
+    extractM3uHeaderCatchup,
+    type M3uHeaderCatchup,
+} from './header-catchup.util';
 import { extractDrmFromRaw } from './kodiprop.utils';
 
 /**
@@ -26,7 +30,7 @@ const M3U_EPG_HEADER_ATTRS = ['x-tvg-url', 'url-tvg', 'tvg-url'] as const;
 // but only when the user types the path in Settings or the playlist dialog.
 const M3U_EPG_URL_PATTERN = /\bhttps?:\/\/[^\s,"']+/gi;
 export const M3U_AUTO_IMPORT_EPG_URL_LIMIT = 5;
-export const M3U_RECOMMENDED_EPG_URL_LIMIT = 12;
+const M3U_RECOMMENDED_EPG_URL_LIMIT = 12;
 
 export interface M3uEpgUrlSelection {
     detectedEpgUrls: string[];
@@ -133,11 +137,59 @@ export function extractM3uEpgUrls(
     return Array.from(new Set(urls));
 }
 
-export function resolveM3uEpgUrlSelection(
+function resolveM3uEpgUrlSelection(
     playlist: Pick<ParsedPlaylist, 'header' | 'items'> | null | undefined
 ): M3uEpgUrlSelection {
     const detectedEpgUrls = extractM3uEpgUrls(playlist);
+    if (detectedEpgUrls.length <= M3U_AUTO_IMPORT_EPG_URL_LIMIT) {
+        return selectM3uEpgUrls(detectedEpgUrls);
+    }
 
+    const hints = createM3uEpgRegionHints();
+    for (const item of playlist?.items ?? []) {
+        addM3uEpgRegionHints(hints, item);
+    }
+    return selectM3uEpgUrls(detectedEpgUrls, hints);
+}
+
+/** Item hints that pick recommended EPG sources, collected one item at a time. */
+export interface M3uEpgRegionHints {
+    readonly countries: Set<string>;
+    readonly languages: Set<string>;
+}
+
+export function createM3uEpgRegionHints(): M3uEpgRegionHints {
+    return { countries: new Set<string>(), languages: new Set<string>() };
+}
+
+export function addM3uEpgRegionHints(
+    hints: M3uEpgRegionHints,
+    item: Pick<ParsedPlaylistItem, 'raw' | 'tvg'>
+): void {
+    addDelimitedCodes(
+        hints.countries,
+        extractExtinfAttribute(item.raw, 'tvg-country')
+    );
+    addDelimitedCodes(hints.countries, extractCountrySuffix(item.tvg?.id));
+
+    const languageCode = normalizeLanguageCode(
+        extractExtinfAttribute(item.raw, 'tvg-language')
+    );
+    if (languageCode) {
+        hints.languages.add(languageCode);
+    }
+}
+
+/**
+ * The selection {@link resolveM3uEpgUrlSelection} makes from header sources.
+ * `hints` must cover every item when more than
+ * {@link M3U_AUTO_IMPORT_EPG_URL_LIMIT} sources are declared, and is unused
+ * otherwise, so a playlist read in parts only collects them in that case.
+ */
+export function selectM3uEpgUrls(
+    detectedEpgUrls: string[],
+    hints: M3uEpgRegionHints = createM3uEpgRegionHints()
+): M3uEpgUrlSelection {
     if (detectedEpgUrls.length <= M3U_AUTO_IMPORT_EPG_URL_LIMIT) {
         return {
             detectedEpgUrls,
@@ -145,10 +197,7 @@ export function resolveM3uEpgUrlSelection(
         };
     }
 
-    const recommendedEpgUrls = selectRecommendedEpgUrls(
-        detectedEpgUrls,
-        playlist?.items ?? []
-    );
+    const recommendedEpgUrls = selectRecommendedEpgUrls(detectedEpgUrls, hints);
 
     return {
         detectedEpgUrls,
@@ -156,6 +205,21 @@ export function resolveM3uEpgUrlSelection(
             recommendedEpgUrls.length > 0
                 ? recommendedEpgUrls
                 : detectedEpgUrls.slice(0, M3U_AUTO_IMPORT_EPG_URL_LIMIT),
+    };
+}
+
+/** A new playlist object's EPG fields for its source selection. */
+export function playlistEpgFields(
+    selection: M3uEpgUrlSelection
+): Pick<Playlist, 'epgUrls' | 'detectedEpgUrls'> {
+    const epgSourceState = resolvePlaylistEpgSourceState(selection);
+    return {
+        ...(epgSourceState.epgUrls.length > 0
+            ? { epgUrls: epgSourceState.epgUrls }
+            : {}),
+        ...(epgSourceState.detectedEpgUrls.length > 0
+            ? { detectedEpgUrls: epgSourceState.detectedEpgUrls }
+            : {}),
     };
 }
 
@@ -195,9 +259,8 @@ function extractUrlsFromHeaderValue(value: string | undefined): string[] {
 
 function selectRecommendedEpgUrls(
     urls: string[],
-    items: ParsedPlaylistItem[]
+    hints: M3uEpgRegionHints
 ): string[] {
-    const hints = collectPlaylistEpgRegionHints(items);
     const recommendations: string[] = [];
 
     for (const url of urls) {
@@ -220,31 +283,6 @@ function selectRecommendedEpgUrls(
     }
 
     return recommendations;
-}
-
-function collectPlaylistEpgRegionHints(items: ParsedPlaylistItem[]): {
-    countries: Set<string>;
-    languages: Set<string>;
-} {
-    const countries = new Set<string>();
-    const languages = new Set<string>();
-
-    for (const item of items) {
-        addDelimitedCodes(
-            countries,
-            extractExtinfAttribute(item.raw, 'tvg-country')
-        );
-        addDelimitedCodes(countries, extractCountrySuffix(item.tvg?.id));
-
-        const languageCode = normalizeLanguageCode(
-            extractExtinfAttribute(item.raw, 'tvg-language')
-        );
-        if (languageCode) {
-            languages.add(languageCode);
-        }
-    }
-
-    return { countries, languages };
 }
 
 function extractExtinfAttribute(
@@ -317,7 +355,7 @@ function extractEpgGuideCodes(url: string): {
     country?: string;
     language?: string;
 } {
-    let path = '';
+    let path: string;
 
     try {
         path = new URL(url).pathname;
@@ -358,13 +396,7 @@ export const createPlaylistObject = (
     urlOrPath?: string,
     uploadType?: 'URL' | 'FILE' | 'TEXT'
 ): Playlist => {
-    const { detectedEpgUrls, enabledEpgUrls } =
-        resolveM3uEpgUrlSelection(playlist);
-    const epgSourceState = resolvePlaylistEpgSourceState({
-        detectedEpgUrls,
-        enabledEpgUrls,
-    });
-
+    const headerCatchup = extractM3uHeaderCatchup(playlist.header?.raw);
     return {
         _id: createRandomId(),
         filename: name,
@@ -372,29 +404,34 @@ export const createPlaylistObject = (
         count: playlist.items.length,
         playlist: {
             ...playlist,
-            items: playlist.items.map((item: ParsedPlaylistItem) => {
-                const drm = extractDrmFromRaw(item.raw);
-                return {
-                    ...item,
-                    id: createRandomId(),
-                    ...(drm ? { drm } : {}),
-                };
-            }),
+            items: playlist.items.map((item: ParsedPlaylistItem) =>
+                createPlaylistItem(item, createRandomId(), headerCatchup)
+            ),
         },
         importDate: new Date().toISOString(),
         lastUsage: new Date().toISOString(),
         favorites: [],
         autoRefresh: false,
-        ...(epgSourceState.epgUrls.length > 0
-            ? { epgUrls: epgSourceState.epgUrls }
-            : {}),
-        ...(epgSourceState.detectedEpgUrls.length > 0
-            ? { detectedEpgUrls: epgSourceState.detectedEpgUrls }
-            : {}),
+        ...playlistEpgFields(resolveM3uEpgUrlSelection(playlist)),
         ...(uploadType === 'URL' ? { url: urlOrPath } : {}),
         ...(uploadType === 'FILE' ? { filePath: urlOrPath } : {}),
     };
 };
+
+/** A parsed item as a playlist stores it: with its id, inherited header catch-up, and any KODIPROP DRM. */
+export function createPlaylistItem(
+    item: ParsedPlaylistItem,
+    id: string,
+    headerCatchup?: M3uHeaderCatchup
+) {
+    const normalized = applyM3uHeaderCatchup(item, headerCatchup);
+    const drm = extractDrmFromRaw(normalized.raw);
+    return {
+        ...normalized,
+        id,
+        ...(drm ? { drm } : {}),
+    };
+}
 
 /**
  * Extract the file extension from a URL, ignoring query strings and fragments.

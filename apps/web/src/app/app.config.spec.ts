@@ -1,6 +1,10 @@
 import { ANIMATION_MODULE_TYPE, RendererFactory2 } from '@angular/core';
+import {
+    APP_BUILD_INFO,
+    type AppBuildInfo,
+} from '@iptvnator/workspace/runtime/data-access';
 
-type ProviderEntry = { provide?: unknown };
+type ProviderEntry = { provide?: unknown; useValue?: unknown };
 
 function flattenProviders(providers: readonly unknown[]): ProviderEntry[] {
     return providers.flatMap((provider) => {
@@ -29,5 +33,17 @@ describe('appConfig', () => {
 
         expect(tokens).not.toContain(RendererFactory2);
         expect(tokens).not.toContain(ANIMATION_MODULE_TYPE);
+    });
+
+    // Libraries read the build's commit and service-worker switch through
+    // this token, because the environment files stay in the app.
+    it('provides the build info that libraries cannot import', async () => {
+        const { appConfig } = await import('./app.config');
+        const buildInfo = flattenProviders(appConfig.providers).find(
+            (provider) => provider?.provide === APP_BUILD_INFO
+        )?.useValue as AppBuildInfo | undefined;
+
+        expect(typeof buildInfo?.commit).toBe('string');
+        expect(buildInfo?.serviceWorkerEnabled()).toBe(false);
     });
 });

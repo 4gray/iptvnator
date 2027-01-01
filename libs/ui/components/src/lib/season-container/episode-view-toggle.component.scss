@@ -1,0 +1,9 @@
+@use '../../../../styles/app-controls' as controls;
+
+:host {
+    display: inline-flex;
+}
+
+mat-button-toggle-group {
+    @include controls.segmented-control(26px, 16px, 30px);
+}

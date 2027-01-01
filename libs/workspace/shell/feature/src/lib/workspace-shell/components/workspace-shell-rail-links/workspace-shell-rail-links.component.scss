@@ -1,3 +1,4 @@
+@use '../../../../../../../../ui/styles/breakpoints' as bp;
 :host {
     display: block;
     width: 100%;
@@ -25,6 +26,11 @@
     color: var(--rail-link-color);
     text-decoration: none;
     app-region: no-drag;
+    // MatTooltip writes an inline `touch-action: none` on touch platforms
+    // (iOS, Android) for its long-press. A swipe that starts on a link then
+    // never scrolls the rail, so only the gaps between icons would scroll.
+    // `manipulation` lets the rail pan; the long-press tooltip still works.
+    touch-action: manipulation !important;
     animation: rail-link-enter 0.2s ease-out both;
     transition:
         background-color 0.2s ease,
@@ -84,7 +90,7 @@
 // The rail turns into a horizontal top bar below this width, so the links
 // have to follow. Without the row direction the host keeps stacking its
 // links downwards out of the 52px bar and they overlap the header.
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     :host {
         width: auto;
     }

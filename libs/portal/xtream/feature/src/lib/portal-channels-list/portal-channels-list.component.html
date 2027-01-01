@@ -11,7 +11,7 @@
                 <app-channel-list-skeleton
                     [count]="9"
                     [showEpg]="supportsProviderEpg"
-                    [actionCount]="1"
+                    [actionCount]="0"
                 />
             </div>
         </div>
@@ -29,8 +29,9 @@
                     trackBy: trackBy;
                     templateCacheSize: 0
                 "
+                [attr.data-channel-id]="item.xtream_id"
                 [name]="item.title || item.name || ''"
-                [logo]="item.stream_icon ?? item.poster_url"
+                [logo]="logoFor(item)"
                 [selected]="
                     xtreamStore.selectedItem()?.xtream_id === item.xtream_id
                 "
@@ -48,9 +49,16 @@
                 [catchupAvailable]="isCatchupAvailable(item)"
                 [catchupDays]="catchupDays(item)"
                 [showFavoriteButton]="true"
-                [showProgramInfoButton]="true"
-                [showDetailsContextMenu]="supportsEpgMapping"
+                [showProgramDetails]="true"
+                [showDetailsContextMenu]="
+                    supportsEpgMapping || getContentTypeForItem(item) === 'live'
+                "
+                [showContextMenuButton]="
+                    showFavoriteFolderMenu() &&
+                    getContentTypeForItem(item) === 'live'
+                "
                 [isFavorite]="favorites.get(favoriteKeyFor(item)) ?? false"
+                [canFavorite]="favoritesReady"
                 (clicked)="playClicked.emit(item)"
                 (activated)="playbackRequested.emit(item)"
                 (keyboardActivated)="playbackRequested.emit(item)"
@@ -60,20 +68,42 @@
         </cdk-virtual-scroll-viewport>
 
         <app-channel-context-menu
-            [showMapEpg]="true"
+            [showMapEpg]="supportsEpgMapping"
+            [showDetails]="contextMenuIsLive()"
+            [showCopyStreamUrl]="contextMenuIsLive()"
+            [favoriteFolderAction]="favoriteFolderMenuAction()"
+            [showHide]="canHideChannel()"
             (mapEpg)="openEpgMapping()"
+            (details)="openChannelDetails()"
+            (copyStreamUrl)="copyStreamUrl()"
+            (hide)="hideChannel()"
+            (favoriteFolderRequested)="openFavoriteFolderMenu($event)"
+        />
+    } @else if (searchTermInput() && searchClearable()) {
+        <!-- The result is expected here, so the way out sits here too. -->
+        <app-state-view
+            size="panel"
+            variant="no-results"
+            data-test-id="live-search-no-matches"
+            [heading]="
+                'CHANNELS.NO_MATCHES_FOR'
+                    | translate: { term: searchTermInput().trim() }
+            "
+            [description]="'CHANNELS.NO_MATCHES_HINT' | translate"
+            [actionLabel]="'CLEAR_SEARCH' | translate"
+            (action)="clearSearchRequested.emit()"
         />
     } @else {
-        <div class="empty-search-state">
-            <mat-icon class="empty-state-icon">search_off</mat-icon>
-            <h3 class="empty-state-title">
-                {{ 'CHANNELS.NO_CHANNELS_FOUND' | translate }}
-            </h3>
-            @if (searchTermInput()) {
-                <p class="empty-state-hint">
-                    {{ 'CHANNELS.TRY_DIFFERENT_SEARCH' | translate }}
-                </p>
-            }
-        </div>
+        <app-state-view
+            size="panel"
+            [variant]="searchTermInput() ? 'no-results' : 'empty'"
+            [icon]="searchTermInput() ? null : 'tv_off'"
+            [heading]="'CHANNELS.NO_CHANNELS_FOUND' | translate"
+            [description]="
+                searchTermInput()
+                    ? ('CHANNELS.TRY_DIFFERENT_SEARCH' | translate)
+                    : null
+            "
+        />
     }
 </div>

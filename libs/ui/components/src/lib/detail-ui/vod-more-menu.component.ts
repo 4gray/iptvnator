@@ -17,29 +17,24 @@ import {
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
-import { TmdbRuntimeService, type TmdbMatchContext } from '@iptvnator/services';
+import {
+    TmdbRuntimeService,
+    type TmdbMatchContext,
+} from '@iptvnator/shared/tmdb-runtime';
 import { LazyMatDialog } from '../lazy-dialog/lazy-mat-dialog';
-import { dialogSize } from '../dialog-shell/dialog-size';
-import type {
-    VodSourceDescriptor,
-    VodSourceMatchKind,
-} from '@iptvnator/shared/interfaces';
+import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { VIEW_IN_PORTAL_HANDOFF } from '../view-in-portal-action/view-in-portal-handoff.token';
-import { VodSourcesMenuComponent } from '../vod-sources/vod-sources-menu.component';
 import type {
     VodMoreMenuItem,
     VodMoreMenuSection,
 } from './vod-more-menu.model';
-
-type MenuView = 'menu' | 'sources';
 
 /**
  * The "…" button of the details action row and its dropdown. It prefers the
  * button's right edge, flips upward, and shifts inside the viewport when
  * neither position fits. Rows are plain buttons
  * with `role="menuitem"`, reachable with the arrow keys; Escape and an
- * outside click close the menu. Selecting the `sources` row swaps the panel
- * to the alternative-sources list.
+ * outside click close the menu.
  */
 @Component({
     selector: 'app-vod-more-menu',
@@ -49,7 +44,6 @@ type MenuView = 'menu' | 'sources';
         MatIcon,
         MatTooltip,
         TranslatePipe,
-        VodSourcesMenuComponent,
     ],
     templateUrl: './vod-more-menu.component.html',
     styleUrl: './vod-more-menu.component.scss',
@@ -63,23 +57,9 @@ export class VodMoreMenuComponent {
     private readonly runtime = inject(TmdbRuntimeService);
     private readonly dialogs = inject(LazyMatDialog);
 
-    // Alternative sources, shown by the `sources` row.
-    readonly sources = input<VodSourceDescriptor[]>([]);
-    readonly sourcesTitle = input('');
-    readonly matchKind = input<VodSourceMatchKind>('title-year');
-    readonly autoFailoverEnabled = input(false);
-    readonly autoFailoverSupported = input(true);
-    readonly playbackLive = input(false);
-    readonly resumeLabel = input<string | null>(null);
-
     readonly selected = output<string>();
-    readonly sourcePlayRequested = output<string>();
-    readonly sourcePinRequested = output<string>();
-    readonly sourceCheckRequested = output<string>();
-    readonly autoFailoverToggled = output<boolean>();
 
     readonly isOpen = signal(false);
-    readonly view = signal<MenuView>('menu');
     private readonly handoff = inject(VIEW_IN_PORTAL_HANDOFF, {
         optional: true,
     });
@@ -151,7 +131,6 @@ export class VodMoreMenuComponent {
             this.close();
             return;
         }
-        this.view.set('menu');
         this.isOpen.set(true);
         this.focusRow(0);
     }
@@ -161,24 +140,13 @@ export class VodMoreMenuComponent {
             return;
         }
         this.isOpen.set(false);
-        this.view.set('menu');
         if (restoreFocus) {
             this.trigger().nativeElement.focus();
         }
     }
 
-    showMenu(): void {
-        this.view.set('menu');
-        this.focusRow(0);
-    }
-
     select(item: VodMoreMenuItem): void {
         if (item.disabled) {
-            return;
-        }
-        if (item.kind === 'sources') {
-            this.view.set('sources');
-            this.focusFirstControl();
             return;
         }
         this.close(true);
@@ -226,9 +194,6 @@ export class VodMoreMenuComponent {
     }
 
     onMenuKeydown(event: KeyboardEvent): void {
-        if (this.view() !== 'menu') {
-            return;
-        }
         const rows = this.rows();
         if (rows.length === 0) {
             return;
@@ -255,17 +220,6 @@ export class VodMoreMenuComponent {
         }
     }
 
-    /** Playing from a row hands the screen back to the player. */
-    onSourcePlay(sourceId: string): void {
-        this.close();
-        this.sourcePlayRequested.emit(sourceId);
-    }
-
-    onSourcePin(sourceId: string): void {
-        this.close();
-        this.sourcePinRequested.emit(sourceId);
-    }
-
     private rows(): HTMLElement[] {
         const panel = this.panel()?.nativeElement;
         return panel
@@ -280,16 +234,5 @@ export class VodMoreMenuComponent {
     private focusRow(index: number): void {
         // The overlay attaches after this change detection pass.
         setTimeout(() => this.rows()[index]?.focus());
-    }
-
-    /** The sources panel replaces the focused row; focus follows into it. */
-    private focusFirstControl(): void {
-        setTimeout(() =>
-            this.panel()
-                ?.nativeElement.querySelector<HTMLElement>(
-                    'button:not([disabled])'
-                )
-                ?.focus()
-        );
     }
 }

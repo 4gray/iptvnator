@@ -1,9 +1,10 @@
 import { EnvironmentInjector, Injectable, inject } from '@angular/core';
-import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
-import { TranslateService } from '@ngx-translate/core';
+import { NotificationService } from '@iptvnator/services/notifications';
 import type { PlaylistFileImportService } from '@iptvnator/playlist/shared/util/playlist-file-import';
 import type { ElectronBridgePlaylistOpenRequest } from '@iptvnator/shared/interfaces';
-import { redactSensitiveData } from '@iptvnator/shared/logging';
+import { createLogger, redactSensitiveData } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Playlists');
 
 type PlaylistOpenRequestBridge = {
     acknowledgePlaylistOpenRequest?: (requestId: string) => Promise<void>;
@@ -25,8 +26,7 @@ type PlaylistOpenRequestBridge = {
 @Injectable({ providedIn: 'root' })
 export class PlaylistOpenRequestService {
     private readonly injector = inject(EnvironmentInjector);
-    private readonly snackBar = inject(LazySnackBar);
-    private readonly translate = inject(TranslateService);
+    private readonly notifications = inject(NotificationService);
 
     // Keep the listener eager, but load file parsing only after an OS request.
     // Imports and root DI are cached; a rejected chunk load is retried next time.
@@ -75,7 +75,7 @@ export class PlaylistOpenRequestService {
         });
 
         void bridge.announcePlaylistOpenListener().catch((error) => {
-            console.error(
+            logger.error(
                 'Failed to announce the playlist open listener:',
                 redactSensitiveData(error)
             );
@@ -85,7 +85,7 @@ export class PlaylistOpenRequestService {
     /** Appends a step to the import chain, never breaking it on failure. */
     private chain(step: () => Promise<void>): void {
         this.importChain = this.importChain.then(step).catch((error) => {
-            console.error(
+            logger.error(
                 'Failed to open a playlist file:',
                 redactSensitiveData(error)
             );
@@ -110,7 +110,7 @@ export class PlaylistOpenRequestService {
                 importService.importFromPath(request.filePath, request.fileName)
             )
             .catch((error) => {
-                console.error(
+                logger.error(
                     'Failed to open a playlist file:',
                     redactSensitiveData(error)
                 );
@@ -121,13 +121,9 @@ export class PlaylistOpenRequestService {
             return;
         }
 
-        void this.snackBar.open(
-            this.translate.instant('HOME.FILE_UPLOAD.OPEN_FAILED', {
-                filename: request.fileName || request.filePath,
-            }),
-            this.translate.instant('CLOSE'),
-            { duration: 7000, panelClass: ['error-snackbar'] }
-        );
+        this.notifications.error('HOME.FILE_UPLOAD.OPEN_FAILED', {
+            filename: request.fileName || request.filePath,
+        });
     }
 
     private getBridge(): PlaylistOpenRequestBridge | undefined {

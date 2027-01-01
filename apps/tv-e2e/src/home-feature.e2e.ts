@@ -1,6 +1,15 @@
 import { expect, Page, test } from '@playwright/test';
 import { checkHorizontalRail } from './horizontal-rail';
-import { chooseTv, addSource, nav, start, xtream } from './helpers';
+import {
+    chooseTv,
+    addSource,
+    forgetStoredLists,
+    nav,
+    start,
+    xtream,
+    cardAction,
+    backFromPlayback,
+} from './helpers';
 
 async function watch(page: Page, index: number, episode = false) {
     await nav(page, episode ? 'Series' : 'Movies');
@@ -21,7 +30,7 @@ async function watch(page: Page, index: number, episode = false) {
         )
         .toBe(true);
     await page.getByRole('button', { name: 'Pause', exact: false }).click();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await nav(page, 'Home');
     await expect(page.locator('[data-focus="nav:home"]')).toBeFocused();
     // Clicking the nav button focuses it before its scheduled restoration runs.
@@ -37,7 +46,7 @@ async function watch(page: Page, index: number, episode = false) {
     return title;
 }
 
-test('home features three unfinished titles with manual wrap, remote focus, details and resume', async ({
+test('home features the title in focus, with remote focus, details and resume', async ({
     page,
 }) => {
     test.setTimeout(90000);
@@ -50,27 +59,22 @@ test('home features three unfinished titles with manual wrap, remote focus, deta
     await expect(page.locator('[data-focus="hero"]')).toHaveText(
         'Explore title →'
     );
-    await expect(page.locator('.hero-switcher')).toHaveCount(0);
     const titles: string[] = [];
     for (let i = 0; i < 4; i++) titles.push(await watch(page, i));
     const heading = page.locator('.hero h1');
-    const next = page.getByRole('button', { name: 'Next unfinished title' });
-    const previous = page.getByRole('button', {
-        name: 'Previous unfinished title',
-    });
     await expect(heading).toHaveText(titles[3]);
     await expect(page.locator('.resume-card')).toHaveCount(4);
-    await expect(page.locator('.hero-switcher')).toContainText('1 / 3');
-    await previous.focus();
-    await expect(previous).toBeFocused();
-    await page.keyboard.press('ArrowRight');
-    await expect(next).toBeFocused();
-    for (const index of [2, 1, 3]) {
-        await page.keyboard.press('Enter');
+    // The hero follows the card in focus; the newest title comes first.
+    await page.locator('.rail .resume-card').first().focus();
+    for (const index of [2, 1, 0]) {
+        await page.keyboard.press('ArrowRight');
         await expect(heading).toHaveText(titles[index]);
-        await expect(next).toBeFocused();
     }
-    await previous.click();
+    await page.keyboard.press('ArrowLeft');
+    await expect(heading).toHaveText(titles[1]);
+    // Its own buttons act on that title and keep it featured.
+    await page.keyboard.press('ArrowUp');
+    await expect(page.locator('.hero button:focus')).toHaveCount(1);
     await expect(heading).toHaveText(titles[1]);
     await page.locator('[data-focus="hero"]').click();
     await expect(page.locator('.detail-hero h1')).toHaveText(titles[1]);
@@ -82,7 +86,7 @@ test('home features three unfinished titles with manual wrap, remote focus, deta
         await page.setViewportSize({ width, height: 1080 });
         const geometry = await page.locator('.hero').evaluate((hero) => {
             const switcher = hero
-                .querySelector('.hero-switcher')!
+                .querySelector('.actions')!
                 .getBoundingClientRect();
             const rail = document
                 .querySelector('.resume-card')!
@@ -96,6 +100,8 @@ test('home features three unfinished titles with manual wrap, remote focus, deta
         });
         expect(geometry.bottom).toBeLessThan(geometry.rail);
         expect(geometry.bottom).toBeLessThan(900);
+        // Continue watching starts on the first screen, right under the hero.
+        expect(geometry.rail).toBeLessThan(width === 1920 ? 760 : 1080);
         expect(geometry.overflow).toBe(false);
     }
     await page.locator('[data-focus="hero-resume"]').click();
@@ -106,12 +112,11 @@ test('home features three unfinished titles with manual wrap, remote focus, deta
                 .evaluate((v: HTMLVideoElement) => v.currentTime)
         )
         .toBeGreaterThan(7);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('[data-focus="hero-resume"]')).toBeFocused();
     await expect(heading).toHaveText(titles[1]);
     await page.reload();
     await expect(heading).toHaveText(titles[1]);
-    await expect(page.locator('.hero-switcher')).toContainText('1 / 3');
     await expect(page.locator('.resume-card')).toHaveCount(4);
     await addSource(page, 'm3u');
     await nav(page, 'Home');
@@ -149,7 +154,6 @@ for (const provider of ['xtream', 'stalker'] as const)
         );
         await page.reload();
         await expect(page.locator('.hero-position')).toContainText('S1 · E1');
-        await expect(page.locator('.hero-switcher')).toHaveCount(0);
         const title = await page.locator('.hero h1').innerText();
         expect(title).toBe(seriesTitle);
         await expect(page.locator('.resume-card strong').first()).toHaveText(
@@ -178,7 +182,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                     .evaluate((v: HTMLVideoElement) => v.currentTime)
             )
             .toBeGreaterThan(7);
-        await page.keyboard.press('Escape');
+        await backFromPlayback(page);
         await expect(page.locator('[data-focus="hero-resume"]')).toBeFocused();
         await page.locator('[data-focus="hero-resume"]').click();
         await page.locator('[data-focus="player-series-details"]').click();
@@ -190,7 +194,7 @@ for (const provider of ['xtream', 'stalker'] as const)
         const resumeScroll = await page
             .locator('main')
             .evaluate((el) => el.scrollTop);
-        await resume.click();
+        await cardAction(page, resume);
         await expect(
             page.locator('[data-focus="player-series-details"]')
         ).toBeVisible();
@@ -273,6 +277,38 @@ test('historical Home episodes recover exact series details and cover without re
     );
 });
 
+async function forgetStoredSeriesParents(page: Page) {
+    await page.evaluate(
+        () =>
+            new Promise<void>((resolve, reject) => {
+                const request = indexedDB.open('iptvnator-tv-user-data', 1);
+                request.onsuccess = () => {
+                    const db = request.result;
+                    const tx = db.transaction('state', 'readwrite');
+                    const store = tx.objectStore('state');
+                    const read = store.get('user');
+                    read.onsuccess = () => {
+                        const saved = read.result;
+                        for (const progress of [
+                            ...saved.data.history,
+                            ...Object.values(saved.data.positions),
+                        ] as { item: Record<string, unknown> }[])
+                            delete progress.item.parentSeries;
+                        store.put(saved, 'user');
+                    };
+                    tx.oncomplete = () => {
+                        db.close();
+                        resolve();
+                    };
+                    tx.onerror = () => {
+                        db.close();
+                        reject(Error('Fixture write failed'));
+                    };
+                };
+            })
+    );
+}
+
 for (const action of ['exit', 'play'] as const) {
     const name =
         action === 'exit'
@@ -323,35 +359,7 @@ for (const action of ['exit', 'play'] as const) {
             await route.fulfill({ response, json });
         });
         const title = await watch(page, 0, true);
-        await page.evaluate(
-            () =>
-                new Promise<void>((resolve, reject) => {
-                    const request = indexedDB.open('iptvnator-tv-user-data', 1);
-                    request.onsuccess = () => {
-                        const db = request.result;
-                        const tx = db.transaction('state', 'readwrite');
-                        const store = tx.objectStore('state');
-                        const read = store.get('user');
-                        read.onsuccess = () => {
-                            const saved = read.result;
-                            for (const progress of [
-                                ...saved.data.history,
-                                ...Object.values(saved.data.positions),
-                            ] as { item: Record<string, unknown> }[])
-                                delete progress.item.parentSeries;
-                            store.put(saved, 'user');
-                        };
-                        tx.oncomplete = () => {
-                            db.close();
-                            resolve();
-                        };
-                        tx.onerror = () => {
-                            db.close();
-                            reject(Error('Fixture write failed'));
-                        };
-                    };
-                })
-        );
+        await forgetStoredSeriesParents(page);
         historical = true;
         try {
             await page.reload();
@@ -359,20 +367,37 @@ for (const action of ['exit', 'play'] as const) {
             await expect.poll(() => held).toBe(1);
             if (action === 'exit') {
                 await page.locator('[data-focus="hero-resume"]').click();
-                await page
-                    .locator('[data-focus="player-series-details"]')
-                    .click();
+                await expect
+                    .poll(() =>
+                        page
+                            .locator('video')
+                            .evaluate((v: HTMLVideoElement) => v.currentTime)
+                    )
+                    .toBeGreaterThan(0.1);
+                const details = page.locator(
+                    '[data-focus="player-series-details"]'
+                );
+                await details.click();
+                await expect(details).toBeDisabled();
             } else await page.locator('[data-focus="hero"]').click();
-            await expect.poll(() => held).toBe(2);
+            await expect.poll(() => held).toBeGreaterThanOrEqual(2);
             if (action === 'exit') {
+                // One Back cancels the pending details and leaves playback.
                 await page.keyboard.press('Escape');
+                await expect(
+                    page.locator('.native-player.fullscreen')
+                ).toHaveCount(0);
                 await expect(page.locator('[data-focus="hero"]')).toBeEnabled();
             } else {
                 await page.locator('[data-focus="hero-resume"]').click();
                 await expect(page.locator('.player-controls')).toBeVisible();
             }
             release();
-            await expect.poll(() => released).toBe(2);
+            // The fullscreen sequence lookup may start before the exit Back. The
+            // initial Home lookup, explicit details, fullscreen sequence and
+            // returning Home sequence are the four eligible owners.
+            await expect.poll(() => released).toBeGreaterThanOrEqual(2);
+            expect(held).toBeLessThanOrEqual(action === 'exit' ? 4 : 3);
             await expect
                 .poll(() =>
                     page.evaluate(
@@ -401,7 +426,7 @@ for (const action of ['exit', 'play'] as const) {
                 )
                 .toBe(true);
             await expect(page.locator('.hero h1')).toHaveText(title);
-            if (action === 'play') await page.keyboard.press('Escape');
+            if (action === 'play') await backFromPlayback(page);
             await expect(page.locator('.hero h1')).toHaveText(title);
             await expect(page.locator('.detail-hero')).toHaveCount(0);
             await expect(page.locator('video[src], video source')).toHaveCount(
@@ -432,7 +457,21 @@ test('a retained series-details retry cannot reopen the previous source', async 
         name: 'Retry series details',
         exact: true,
     });
+    // A fully populated episode needs no repair, so a failed progress save
+    // alone cannot exercise the series-details retry. Recreate a historical
+    // episode on each attempt and keep the autoplay lookup from repairing it.
+    let repairing = false;
+    await page.route('**/xtream?**', (route) =>
+        repairing &&
+        new URL(route.request().url()).searchParams.get('action') ===
+            'get_series_info'
+            ? route.fulfill({ status: 503 })
+            : route.fallback()
+    );
     async function failDetails() {
+        repairing = true;
+        await forgetStoredSeriesParents(page);
+        await page.reload();
         await page.locator('[data-focus="hero-resume"]').click();
         await expect(
             page.locator('[data-focus="player-series-details"]')
@@ -452,6 +491,7 @@ test('a retained series-details retry cannot reopen the previous source', async 
         });
         await page.locator('[data-focus="player-series-details"]').click();
         await expect(retry).toBeVisible();
+        repairing = false;
         await page.evaluate(() =>
             window.dispatchEvent(new Event('release-fixture-quota'))
         );
@@ -468,7 +508,7 @@ test('a retained series-details retry cannot reopen the previous source', async 
     await nav(page, 'Movies');
     await chooseTv(page, 'Active source', { label: 'TV m3u · M3U' });
     await expect(page.locator('.loading')).toBeHidden();
-    await expect(page.locator('.poster-grid')).toBeVisible();
+    await expect(page.locator('.empty')).toContainText('No titles');
     // An already queued click remains harmless after its original notice is retired.
     await retained!.evaluate((button: HTMLButtonElement) => button.click());
     await page.evaluate(
@@ -485,7 +525,10 @@ test('a retained series-details retry cannot reopen the previous source', async 
     await expect(page.locator('.hero')).toBeVisible();
     await expect(page.locator('.detail-hero')).toHaveCount(0);
     await expect(retry).toHaveCount(0);
-    await expect(page.locator('.error')).toBeHidden();
+    // The injected quota failure can leave an independent progress-save notice.
+    await expect(
+        page.locator('.error:not([data-progress-save-notice])')
+    ).toBeHidden();
 });
 
 test('Home retains saved series-wide artwork without using episode stills and prefers a current parent backdrop', async ({
@@ -543,7 +586,8 @@ test('Home retains saved series-wide artwork without using episode stills and pr
     await addSource(page, 'xtream');
     const title = await watch(page, 0, true);
     await expect(page.locator('.hero h1')).toHaveText(title);
-    await expect(page.locator('.hero p')).toHaveText(overview);
+    // While resuming, the description lives in Details, not in the hero.
+    await expect(page.locator('.hero p')).toHaveCount(0);
     await expect(page.locator('.page-backdrop img')).toHaveAttribute(
         'src',
         savedWide
@@ -552,11 +596,11 @@ test('Home retains saved series-wide artwork without using episode stills and pr
         'src',
         poster
     );
-    const cover = page.locator('.resume-art').first();
+    const cover = page.locator('.resume-card .poster-art').first();
     const box = await cover.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.width / box!.height).toBeCloseTo(2 / 3, 2);
-    await expect(cover.locator('img')).toHaveCSS('object-fit', 'contain');
+    await expect(cover.locator('img')).toHaveCSS('object-fit', 'cover');
     const cardBox = await page.locator('.resume-card').first().boundingBox();
     const actionBox = await page
         .locator('.resume-action')
@@ -619,6 +663,8 @@ test('Home retains saved series-wide artwork without using episode stills and pr
     );
     currentWide = 'https://artwork.test/current-parent-wide.jpg';
     currentPoster = 'https://artwork.test/current-parent-poster.jpg';
+    // The provider's changed series list is downloaded again, not read from the TV.
+    await forgetStoredLists(page);
     await page.reload();
     await expect(page.locator('.hero h1')).toHaveText(title);
     await expect(page.locator('.page-backdrop img')).toHaveAttribute(
@@ -685,6 +731,8 @@ test('browser Back on loading Home keeps its catalog requests alive', async ({
         await route.fulfill({ response });
     });
     try {
+        // Without stored lists, the reloaded Home waits for their downloads.
+        await forgetStoredLists(page);
         await page.reload();
         await expect.poll(() => held).toBeGreaterThan(0);
         await expect(page.locator('.loading')).toBeVisible();

@@ -39,6 +39,7 @@ import {
     recordPortalRequests,
 } from './stalker-portal.fixture';
 import { expect, test } from './fixtures';
+import { openAddSourceForm } from './add-source-form';
 
 /**
  * Stalker Portal E2E Tests
@@ -201,7 +202,7 @@ test('@stalker account info dialog shows subscription facts from the portal', as
 
     const dialog = page.locator('mat-dialog-container');
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByText('Account Information')).toBeVisible();
+    await expect(dialog.getByText('Account information')).toBeVisible();
     // Facts served by the mock's account_info/get_main_info handler.
     await expect(dialog.getByText('Mock Premium 180').first()).toBeVisible();
     await expect(dialog.getByText(DEFAULT_MAC).first()).toBeVisible();
@@ -234,6 +235,58 @@ test('@stalker VOD — content list loads after selecting a category', async ({
     await expect(contentItems.first()).toBeVisible({ timeout: 10_000 });
 });
 
+test('@stalker VOD — missing provider artwork keeps the grid and rail tooltip working', async ({
+    page,
+}) => {
+    const artworkErrors: string[] = [];
+    page.on('console', (message) => {
+        if (
+            message.type() === 'error' &&
+            message.text().includes('trim is not a function')
+        ) {
+            artworkErrors.push(message.text());
+        }
+    });
+    await page.route('**/localhost:3000/stalker**', async (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        if (
+            params.get('action') !== 'get_ordered_list' ||
+            params.get('type') !== 'vod'
+        ) {
+            return route.fallback();
+        }
+        return route.fulfill({
+            json: {
+                payload: {
+                    js: {
+                        data: [
+                            {
+                                id: '99001',
+                                name: 'Synthetic Movie',
+                                category_id: '2001',
+                                screenshot_uri: false,
+                            },
+                        ],
+                        total_items: 1,
+                        max_page_items: 14,
+                    },
+                },
+            },
+        });
+    });
+    await addStalkerPortal(page);
+
+    const card = page.getByRole('button', { name: 'Synthetic Movie' });
+    await expect(card.locator('img')).toHaveAttribute(
+        'src',
+        /default-poster\.png$/
+    );
+    await card.hover();
+    await page.getByRole('link', { name: 'Dashboard' }).hover();
+    await expect(page.locator('.mat-mdc-tooltip-show')).toHaveText('Dashboard');
+    expect(artworkErrors).toEqual([]);
+});
+
 test('@stalker minimal scenario — correct item counts', async ({ page }) => {
     await addStalkerPortal(page, {
         name: 'Minimal Portal',
@@ -251,6 +304,8 @@ test('@stalker minimal scenario — correct item counts', async ({ page }) => {
 test('@stalker @epg PWA shows provider EPG for ITV channels', async ({
     page,
 }) => {
+    // Keep the row's current programme on air while opening the player.
+    await page.clock.setFixedTime(new Date());
     await addStalkerPortal(page);
 
     const epgInfoRequests: string[] = [];
@@ -268,17 +323,12 @@ test('@stalker @epg PWA shows provider EPG for ITV channels', async ({
     await expect(categories.nth(1)).toBeVisible({ timeout: 10_000 });
     await categories.nth(1).click();
 
-    // The bulk guide comes through the backend proxy and fills the row line;
-    // the mock titles every programme "<channel name>: …".
+    // The bulk guide fills the row line with the current fictional show.
     const channels = page.locator('[data-test-id="channel-item"]');
     await expect(channels.first()).toBeVisible({ timeout: 20_000 });
-    const channelName = (
-        await channels.first().locator('.channel-name').innerText()
-    ).trim();
-    await expect(channels.first().locator('.epg-title')).toContainText(
-        `${channelName}:`,
-        { timeout: 20_000 }
-    );
+    const currentTitle = channels.first().locator('.epg-title');
+    await expect(currentTitle).toHaveText(/\S+/, { timeout: 20_000 });
+    const programmeTitle = (await currentTitle.innerText()).trim();
     expect(epgInfoRequests.length).toBeGreaterThan(0);
 
     await channels.first().click();
@@ -288,14 +338,15 @@ test('@stalker @epg PWA shows provider EPG for ITV channels', async ({
     });
     await expect(
         page.locator('app-epg-timeline .epg-timeline__block.is-now')
-    ).toContainText(`${channelName}:`, { timeout: 20_000 });
+    ).toContainText(programmeTitle, { timeout: 20_000 });
 });
 
 test('@stalker ITV favorite opens inside its portal from global favorites', async ({
     page,
 }) => {
-    await addStalkerPortal(page);
-    await verifyStalkerOpenInPlaylist(page, 'Mock Stalker Portal');
+    const portalName = 'Mock Stalker Portal for Fictional Channels';
+    await addStalkerPortal(page, { name: portalName });
+    await verifyStalkerOpenInPlaylist(page, portalName);
 });
 
 test('@stalker ITV playback survives a category switch', async ({ page }) => {
@@ -505,6 +556,21 @@ test('@stalker ITV full channel list loads via get_all_channels and search cover
         timeout: 10_000,
     });
     await expect(categories.nth(1).locator('.item-count')).toHaveText('40');
+
+    // The categories column can be folded on "All Items" too: the grid
+    // header then carries the way back.
+    const categoriesRailOnRoot = page.locator('aside.context-panel--route');
+    await page
+        .getByRole('button', { name: 'Hide categories', exact: true })
+        .click();
+    await expect(categoriesRailOnRoot).toHaveAttribute('inert', '');
+    const showCategories = allItemsGrid.locator(
+        '[data-test-id="live-show-categories"]'
+    );
+    await expect(showCategories).toBeFocused();
+    await showCategories.click();
+    await expect(categoriesRailOnRoot).not.toHaveAttribute('inert');
+    await expect(showCategories).toHaveCount(0);
 
     // Starting from All Items leaves the category unset. Its fullscreen
     // list must still show and window the full cache without a search term.
@@ -1002,18 +1068,26 @@ test.describe('@stalker full portal authentication', () => {
             });
         });
         await page.reload();
-        expect(await page.evaluate(() => typeof crypto.subtle)).toBe('undefined');
+        expect(await page.evaluate(() => typeof crypto.subtle)).toBe(
+            'undefined'
+        );
         const requests = recordPortalRequests(page);
         const mac = getStatefulAuthMacs(testInfo).authenticatedFlow;
 
         await addFullStalkerPortal(page, { mac });
         await expect(page.locator('.category-item').first()).toBeVisible();
-        expect(requests.some((entry) => entry.action === 'handshake')).toBe(true);
-        expect(requests.some((entry) => entry.action === 'get_profile')).toBe(true);
+        expect(requests.some((entry) => entry.action === 'handshake')).toBe(
+            true
+        );
+        expect(requests.some((entry) => entry.action === 'get_profile')).toBe(
+            true
+        );
 
         await page.reload();
         await expect(page.locator('.category-item').first()).toBeVisible();
-        expect(await page.evaluate(() => typeof crypto.subtle)).toBe('undefined');
+        expect(await page.evaluate(() => typeof crypto.subtle)).toBe(
+            'undefined'
+        );
     });
 
     test('handshakes and authenticates before loading content', async ({
@@ -1137,10 +1211,10 @@ test.describe('@stalker full portal authentication', () => {
         const mac = getStatefulAuthMacs(testInfo).loginRequired;
         // First attempt without credentials: the import must fail with the
         // portal's actual reason, not a generic "check URL and MAC" error.
-        await page.getByRole('button', { name: 'Add playlist' }).click();
+        await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.locator('mat-dialog-container');
         await expect(dialog).toBeVisible();
-        await dialog.getByRole('radio', { name: /Stalker portal/i }).click();
+        await openAddSourceForm(dialog, 'stalker');
 
         await setInputValue(dialog.locator('input#title'), 'Login Portal');
         await setInputValue(dialog.locator('input#portalUrl'), FULL_PORTAL_URL);
@@ -1157,7 +1231,7 @@ test.describe('@stalker full portal authentication', () => {
         await expect(dialog.locator('input#username')).toBeHidden();
 
         const addButton = dialog.getByRole('button', {
-            name: 'Add playlist',
+            name: 'Add source',
             exact: true,
         });
         await expect(addButton).toBeEnabled({ timeout: 10_000 });
@@ -1268,10 +1342,10 @@ test.describe('@stalker full portal authentication', () => {
         ).json();
         expect(failureBody.payload).toBe('Authorization failed.');
 
-        await page.getByRole('button', { name: 'Add playlist' }).click();
+        await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.locator('mat-dialog-container');
         await expect(dialog).toBeVisible();
-        await dialog.getByRole('radio', { name: /Stalker portal/i }).click();
+        await openAddSourceForm(dialog, 'stalker');
 
         await setInputValue(dialog.locator('input#title'), 'Rejected Portal');
         await setInputValue(dialog.locator('input#portalUrl'), FULL_PORTAL_URL);
@@ -1281,7 +1355,7 @@ test.describe('@stalker full portal authentication', () => {
         );
 
         const addButton = dialog.getByRole('button', {
-            name: 'Add playlist',
+            name: 'Add source',
             exact: true,
         });
         await expect(addButton).toBeEnabled({ timeout: 10_000 });
@@ -1330,10 +1404,10 @@ test.describe('@stalker full portal authentication', () => {
         // below would fail for some other reason and still show an error.
         expect(pinned.js?.msg).toBeUndefined();
 
-        await page.getByRole('button', { name: 'Add playlist' }).click();
+        await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.locator('mat-dialog-container');
         await expect(dialog).toBeVisible();
-        await dialog.getByRole('radio', { name: /Stalker portal/i }).click();
+        await openAddSourceForm(dialog, 'stalker');
 
         await setInputValue(dialog.locator('input#title'), 'Conflict Portal');
         await setInputValue(dialog.locator('input#portalUrl'), FULL_PORTAL_URL);
@@ -1345,7 +1419,7 @@ test.describe('@stalker full portal authentication', () => {
         );
 
         const addButton = dialog.getByRole('button', {
-            name: 'Add playlist',
+            name: 'Add source',
             exact: true,
         });
         await expect(addButton).toBeEnabled({ timeout: 10_000 });

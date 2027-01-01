@@ -10,115 +10,85 @@ import {
 } from './xtream-ui-action-probe';
 
 describe('Xtream raw iteration assembler background UI evidence', () => {
-    it('binds samples to the full refresh lifecycle after the delete prelude', () => {
-        const input = createXtreamAssemblerFixture(
-            XTREAM_SCENARIO_ID.BACKGROUND_UI
-        );
-        const request = input.mainCapture.requests.find(
-            ({ operation }) => operation === 'DB_DELETE_XTREAM_CONTENT'
-        );
-        const background = input.terminal.backgroundProbe;
-        const operation = input.terminal.operation;
-        const storeTerminalEpochMs =
-            input.rendererCapture.probe.storeTerminalEpochMs;
-        assert.ok(request?.workStartedEpochMs);
-        assert.ok(request.workEndedEpochMs);
-        assert.ok(background);
-        assert.ok(operation);
-        assert.ok(storeTerminalEpochMs);
-        const deleteStartedEpochMs = request.workStartedEpochMs;
-        const step = (storeTerminalEpochMs - request.workEndedEpochMs) / 12;
-        assert.ok(step > 0);
-        const samples = uiResult(background).samples.map((sample, index) => {
-            const startEpochMs =
-                Number(request.workEndedEpochMs) + step * (index * 2 + 1);
-            const endEpochMs = startEpochMs + step;
-            return {
-                ...sample,
-                endEpochMs,
-                latencyMs: step,
-                startEpochMs,
-            };
-        });
-        const summary = summarizeXtreamUiActionSamples(samples);
-
+    it('accepts actions during the download and the saves', () => {
         assert.doesNotThrow(() =>
-            assembleXtreamRawIteration({
-                ...input,
-                terminal: {
-                    ...input.terminal,
-                    backgroundProbe: {
-                        ...background,
-                        completedEpochMs: samples.at(-1)?.endEpochMs ?? 0,
-                        result: {
-                            ...summary,
-                            dashboardPaintVisibility: 'visible-without-overlay',
-                            samples,
-                        },
-                        startedEpochMs: deleteStartedEpochMs,
-                    },
-                    operation: {
-                        ...operation,
-                        terminalEpochMs: request.workEndedEpochMs,
-                    },
-                },
-            })
+            assembleXtreamRawIteration(
+                createXtreamAssemblerFixture(XTREAM_SCENARIO_ID.BACKGROUND_UI)
+            )
         );
     });
 
-    it('accepts samples that finish before the delete prelude completes', () => {
+    it('rejects actions outside their part of the refresh', () => {
         const input = createXtreamAssemblerFixture(
             XTREAM_SCENARIO_ID.BACKGROUND_UI
         );
-        const request = input.mainCapture.requests.find(
-            ({ operation }) => operation === 'DB_DELETE_XTREAM_CONTENT'
+        const work = (operation: string) =>
+            input.mainCapture.requests.filter(
+                (request) => request.operation === operation
+            );
+        const deleteStart = Number(
+            work('DB_DELETE_XTREAM_CONTENT')[0]?.workStartedEpochMs
+        );
+        const saves = work('DB_SAVE_CONTENT');
+        const savingStart = Math.min(
+            ...saves.map(({ workStartedEpochMs }) => Number(workStartedEpochMs))
+        );
+        const savingEnd = Math.max(
+            ...saves.map(({ workEndedEpochMs }) => Number(workEndedEpochMs))
         );
         const background = input.terminal.backgroundProbe;
-        const operation = input.terminal.operation;
-        assert.ok(request?.workStartedEpochMs);
-        assert.ok(request.workEndedEpochMs);
         assert.ok(background);
-        assert.ok(operation);
-        const step =
-            (request.workEndedEpochMs - background.startedEpochMs) / 12;
-        assert.ok(step > 0);
-        const samples = uiResult(background).samples.map((sample, index) => {
-            const startEpochMs =
-                background.startedEpochMs + step * (index * 2 + 1);
-            const endEpochMs = startEpochMs + step;
+        const original = uiResult(background).samples;
+        const withSamples = (
+            moves: Readonly<Partial<Record<number, readonly [number, number]>>>
+        ) => {
+            const samples = original.map((sample, index) => {
+                const [startEpochMs, endEpochMs] = moves[index] ?? [
+                    sample.startEpochMs,
+                    sample.endEpochMs,
+                ];
+                return {
+                    ...sample,
+                    endEpochMs,
+                    latencyMs: endEpochMs - startEpochMs,
+                    startEpochMs,
+                };
+            });
             return {
-                ...sample,
-                endEpochMs,
-                latencyMs: step,
-                startEpochMs,
-            };
-        });
-        const summary = summarizeXtreamUiActionSamples(samples);
-        assert.ok(
-            Number(samples.at(-1)?.endEpochMs) < request.workEndedEpochMs
-        );
-
-        assert.doesNotThrow(() =>
-            assembleXtreamRawIteration({
                 ...input,
                 terminal: {
                     ...input.terminal,
                     backgroundProbe: {
                         ...background,
-                        completedEpochMs: samples.at(-1)?.endEpochMs ?? 0,
+                        completedEpochMs: Number(samples.at(-1)?.endEpochMs),
                         result: {
-                            ...summary,
+                            ...summarizeXtreamUiActionSamples(samples),
                             dashboardPaintVisibility: 'visible-without-overlay',
                             samples,
                         },
                     },
-                    operation: {
-                        ...operation,
-                        terminalEpochMs: request.workEndedEpochMs,
-                    },
                 },
-            })
-        );
+            };
+        };
+        assert.doesNotThrow(() => assembleXtreamRawIteration(withSamples({})));
+
+        for (const moves of [
+            // Every action after the download.
+            {
+                0: [deleteStart, deleteStart + 0.1],
+                1: [deleteStart + 0.2, deleteStart + 0.3],
+                2: [deleteStart + 0.4, deleteStart + 0.5],
+            },
+            // The sort before the first save.
+            { 3: [savingStart - 0.2, savingStart - 0.1] },
+            // The search after the last save.
+            { 4: [savingEnd - 0.1, savingEnd + 0.1] },
+        ] as const) {
+            assert.throws(
+                () => assembleXtreamRawIteration(withSamples(moves)),
+                /xtream-iteration-assembly-invalid/
+            );
+        }
     });
 
     it('rejects overlapping samples', () => {
@@ -150,50 +120,6 @@ describe('Xtream raw iteration assembler background UI evidence', () => {
                         ...input.terminal,
                         backgroundProbe: {
                             ...background,
-                            result: {
-                                ...summary,
-                                dashboardPaintVisibility:
-                                    'visible-without-overlay',
-                                samples,
-                            },
-                        },
-                    },
-                }),
-            /xtream-iteration-assembly-invalid/
-        );
-    });
-
-    it('rejects a sample after the final refresh store terminal', () => {
-        const input = createXtreamAssemblerFixture(
-            XTREAM_SCENARIO_ID.BACKGROUND_UI
-        );
-        const background = input.terminal.backgroundProbe;
-        const storeTerminalEpochMs =
-            input.rendererCapture.probe.storeTerminalEpochMs;
-        assert.ok(background);
-        assert.ok(storeTerminalEpochMs);
-        const samples = uiResult(background).samples.map(
-            (sample, index, all) => {
-                if (index !== all.length - 1) return sample;
-                const endEpochMs = storeTerminalEpochMs + 0.1;
-                return {
-                    ...sample,
-                    endEpochMs,
-                    latencyMs: endEpochMs - sample.startEpochMs,
-                };
-            }
-        );
-        const summary = summarizeXtreamUiActionSamples(samples);
-
-        assert.throws(
-            () =>
-                assembleXtreamRawIteration({
-                    ...input,
-                    terminal: {
-                        ...input.terminal,
-                        backgroundProbe: {
-                            ...background,
-                            completedEpochMs: samples.at(-1)?.endEpochMs ?? 0,
                             result: {
                                 ...summary,
                                 dashboardPaintVisibility:

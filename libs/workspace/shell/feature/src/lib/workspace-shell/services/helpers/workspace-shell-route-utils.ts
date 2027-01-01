@@ -5,7 +5,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { WorkspacePortalContext } from '@iptvnator/workspace/shell/util';
 
-export function toQueryString(queryParams: Record<string, unknown>): string {
+function toQueryString(queryParams: Record<string, unknown>): string {
     const urlSearchParams = new URLSearchParams();
 
     Object.entries(queryParams).forEach(([key, value]) => {

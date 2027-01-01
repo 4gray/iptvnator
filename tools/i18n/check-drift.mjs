@@ -188,12 +188,16 @@ function readBaseline(baselinePath) {
         if (error?.code === 'ENOENT') {
             return new Map();
         }
-        throw new Error(`${baselinePath}: ${formatError(error)}`);
+        throw new Error(`${baselinePath}: ${formatError(error)}`, {
+            cause: error,
+        });
     }
     try {
         return parseBaseline(raw);
     } catch (error) {
-        throw new Error(`${baselinePath}: ${formatError(error)}`);
+        throw new Error(`${baselinePath}: ${formatError(error)}`, {
+            cause: error,
+        });
     }
 }
 

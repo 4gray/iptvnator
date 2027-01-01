@@ -12,8 +12,8 @@ import { BASE_PATH as BASE, distRoot, launchBrowser, serveDist } from './website
  * markup is already correct for a visitor whose OS cannot be guessed. The
  * browser half loads the page under desktop and phone user agents and checks
  * the client-side OS detection: the hero's primary button and the "Detected"
- * row in the download panel follow the platform, phones get the generic
- * markup, and the copy buttons write to the clipboard. Without a Chromium the
+ * row in the download panel follow the platform, a phone is offered the TV
+ * builds first, tablets and TVs keep the generic markup, and the copy buttons write to the clipboard. Without a Chromium the
  * browser half is skipped locally and fails in CI (see
  * website-browser-support.mjs).
  */
@@ -89,7 +89,7 @@ const AGENTS = {
   },
 };
 
-test('browser: the download CTA and the Detected row follow the visitor OS, phones stay generic', async (t) => {
+test('browser: the download CTA and the Detected row follow the visitor OS, phones get the TV first', async (t) => {
   const browser = await launchBrowser();
   if (!browser) {
     t.skip('no Chromium available for the browser half');
@@ -131,6 +131,15 @@ test('browser: the download CTA and the Detected row follow the visitor OS, phon
         userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Mobile Safari/537.36',
         viewport: { width: 390, height: 844 },
         hasTouch: true,
+        primary: '/iptvnator/download/#tv',
+        label: 'Put it on your TV',
+      },
+      {
+        // webOS browsers carry "Linux" in the user agent; no desktop package runs there.
+        name: 'LG TV',
+        userAgent: 'Mozilla/5.0 (Linux; NetCast; U) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/108.0 Safari/537.36 SmartTV/10.0 Web0S',
+        viewport: { width: 1280, height: 720 },
+        hasTouch: false,
       },
       {
         // iPadOS asks for the desktop site with a Macintosh user agent; only the touch points give it away.
@@ -144,8 +153,8 @@ test('browser: the download CTA and the Detected row follow the visitor OS, phon
       const page = await browser.newPage({ userAgent: device.userAgent, viewport: device.viewport, hasTouch: device.hasTouch });
       await page.goto(`${origin}${BASE}/`, { waitUntil: 'networkidle' });
       const state = await readState(page);
-      assert.equal(state.primary, '/iptvnator/download/', `${device.name} keeps the generic CTA`);
-      assert.equal(state.label, 'Download for desktop', `${device.name} keeps the generic label`);
+      assert.equal(state.primary, device.primary ?? '/iptvnator/download/', `${device.name} primary CTA`);
+      assert.equal(state.label, device.label ?? 'Download for desktop', `${device.name} primary label`);
       assert.deepEqual(state.detected, [], `${device.name} highlights no platform row`);
       await page.close();
     }

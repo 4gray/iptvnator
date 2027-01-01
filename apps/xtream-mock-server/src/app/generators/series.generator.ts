@@ -2,6 +2,7 @@ import { faker } from '@faker-js/faker';
 import { RawCategory } from './categories.generator.js';
 
 export interface RawSeriesItem {
+    added?: string;
     num: number;
     name: string;
     series_id: number;
@@ -58,7 +59,7 @@ export interface RawEpisode {
     direct_source: string;
 }
 
-export interface RawSeriesInfoMeta {
+interface RawSeriesInfoMeta {
     name: string;
     cover: string;
     plot: string;

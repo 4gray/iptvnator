@@ -7,6 +7,7 @@ import {
     launchElectronApp,
     test,
 } from './electron-test-fixtures';
+import { openAddSourceForm } from './add-source-form';
 
 test('Video.js HLS waiting is explained and Retry resumes the same channel', async ({
     dataDir,
@@ -41,23 +42,21 @@ test('Video.js HLS waiting is explained and Retry resumes the same channel', asy
     const launched = await launchElectronApp(dataDir);
     const page = launched.mainWindow;
     try {
-        await page
-            .getByRole('button', { name: 'Add playlist', exact: true })
-            .click();
+        await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.getByRole('dialog');
+        await openAddSourceForm(dialog, 'text');
         expect(
-            (await dialog.locator('.apd-method-grid').boundingBox())!.height
-        ).toBeLessThan(125);
+            (await dialog.locator('.apd-kinds').boundingBox())!.height
+        ).toBeLessThan(60);
         await page.screenshot({
             animations: 'disabled',
             path: testInfo.outputPath('compact-electron-light.png'),
         });
-        await dialog.getByRole('radio', { name: /Raw m3u text/ }).click();
         await dialog
             .locator('textarea')
             .fill(`#EXTM3U\n#EXTINF:-1,Recoverable HLS\n${origin}/live.m3u8`);
         await dialog
-            .getByRole('button', { name: 'Add playlist', exact: true })
+            .getByRole('button', { name: 'Add source', exact: true })
             .click();
         await page.locator('[data-test-id="channel-item"]').first().click();
         const notice = page.locator('.vjs-hls-wait');

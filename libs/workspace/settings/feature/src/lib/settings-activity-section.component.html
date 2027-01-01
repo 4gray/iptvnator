@@ -1,0 +1,244 @@
+<section
+    class="settings-section"
+    aria-labelledby="activity-sync-title"
+    data-test-id="activity-sync-settings"
+>
+    <div class="settings-section__header">
+        <h2 id="activity-sync-title">
+            {{ 'ACTIVITY_SYNC.TITLE' | translate }}
+        </h2>
+    </div>
+    <p class="settings-section__desc">
+        {{ 'ACTIVITY_SYNC.SHARED_HINT' | translate }}
+    </p>
+    <div class="settings-card">
+        @if (runtime(); as activity) {
+            @let blocked =
+                busy() || activity.busy() || activity.state() === 'disabling';
+            <div class="setting-item">
+                <div class="setting-item__meta">
+                    <mat-checkbox
+                        class="sync-toggle"
+                        [checked]="activity.enabled()"
+                        [disabled]="busy() || activity.busy()"
+                        (change)="setActivityEnabled($event)"
+                        data-test-id="activity-sync-enabled"
+                    >
+                        {{ 'ACTIVITY_SYNC.ENABLE' | translate }}
+                    </mat-checkbox>
+                    <p>{{ 'ACTIVITY_SYNC.IMPORT_HINT' | translate }}</p>
+                    <p>{{ 'ACTIVITY_SYNC.LOCAL_HINT' | translate }}</p>
+                </div>
+            </div>
+            <div class="setting-item">
+                <div class="setting-item__meta">
+                    <app-settings-sync-status
+                        [state]="activity.state()"
+                        [stateKey]="activity.stateKey()"
+                        [lastSync]="activity.lastSync()"
+                        testId="activity-sync-state"
+                    />
+                    @if (activity.error() || failed()) {
+                        <p class="server-message--error" role="alert">
+                            {{ 'ACTIVITY_SYNC.ERROR' | translate }}
+                        </p>
+                    }
+                </div>
+                @if (activity.enabled()) {
+                    <div class="setting-item__control inline-actions">
+                        <button
+                            mat-button
+                            type="button"
+                            (click)="refresh()"
+                            [disabled]="busy() || activity.busy()"
+                            data-test-id="activity-sync-refresh"
+                        >
+                            <mat-icon aria-hidden="true">refresh</mat-icon>
+                            {{ 'SOURCE_SYNC.REFRESH' | translate }}
+                        </button>
+                        <button
+                            mat-flat-button
+                            type="button"
+                            (click)="previewImport()"
+                            [disabled]="blocked"
+                            data-test-id="activity-import-preview"
+                        >
+                            <mat-icon aria-hidden="true">upload</mat-icon>
+                            {{ 'ACTIVITY_SYNC.PREVIEW_IMPORT' | translate }}
+                        </button>
+                    </div>
+                }
+            </div>
+            @if (activity.enabled()) {
+                @if (activity.pending()) {
+                    <div class="setting-item">
+                        <div class="setting-item__meta">
+                            <p>
+                                {{
+                                    'ACTIVITY_SYNC.PENDING'
+                                        | translate
+                                            : { count: activity.pending() }
+                                }}
+                            </p>
+                        </div>
+                        <div class="setting-item__control inline-actions">
+                            <button
+                                mat-button
+                                type="button"
+                                (click)="parked(true)"
+                                [disabled]="blocked"
+                            >
+                                {{ 'ACTIVITY_SYNC.SEND_PENDING' | translate }}
+                            </button>
+                            <button
+                                mat-button
+                                type="button"
+                                (click)="parked(false)"
+                                [disabled]="blocked"
+                            >
+                                {{
+                                    'ACTIVITY_SYNC.KEEP_PENDING_LOCAL'
+                                        | translate
+                                }}
+                            </button>
+                        </div>
+                    </div>
+                }
+                @for (
+                    conflict of activity.conflicts();
+                    track addressKey(conflict.address)
+                ) {
+                    <div
+                        class="setting-item activity-conflict"
+                        data-test-id="activity-conflict"
+                    >
+                        <div class="setting-item__meta">
+                            <div class="setting-item__title">
+                                {{ 'ACTIVITY_SYNC.CONFLICT' | translate }} ·
+                                {{
+                                    conflict.record.position?.activityTitle ??
+                                        ''
+                                }}
+                            </div>
+                            <p>
+                                {{
+                                    conflict.record.position?.seasonNumber
+                                        ? 'S' +
+                                          conflict.record.position
+                                              ?.seasonNumber +
+                                          ' E' +
+                                          conflict.record.position
+                                              ?.episodeNumber
+                                        : ('ACTIVITY_SYNC.MOVIE' | translate)
+                                }}
+                                · {{ conflict.address.content.id }}
+                            </p>
+                            <p>
+                                {{
+                                    'ACTIVITY_SYNC.LOCAL_POSITION' | translate
+                                }}:
+                                {{
+                                    conflict.record.position?.positionSeconds ??
+                                        0
+                                }}
+                                s ·
+                                {{
+                                    'ACTIVITY_SYNC.SERVER_POSITION' | translate
+                                }}:
+                                {{
+                                    conflict.record.conflict?.resume
+                                        ?.positionSeconds ?? 0
+                                }}
+                                s
+                            </p>
+                        </div>
+                        <div class="setting-item__control inline-actions">
+                            <button
+                                mat-button
+                                type="button"
+                                (click)="resolve(conflict.address, false)"
+                                data-test-id="activity-keep-server"
+                                [disabled]="blocked"
+                            >
+                                {{ 'ACTIVITY_SYNC.KEEP_SERVER' | translate }}
+                            </button>
+                            <button
+                                mat-button
+                                type="button"
+                                (click)="resolve(conflict.address, true)"
+                                data-test-id="activity-use-local"
+                                [disabled]="blocked"
+                            >
+                                {{ 'ACTIVITY_SYNC.USE_LOCAL' | translate }}
+                            </button>
+                        </div>
+                    </div>
+                }
+                @if (preview(); as items) {
+                    <div class="setting-item">
+                        <div class="setting-item__meta">
+                            <p>
+                                {{
+                                    'ACTIVITY_SYNC.IMPORT_PREVIEW'
+                                        | translate
+                                            : {
+                                                  count: count(),
+                                                  sources: items.length,
+                                              }
+                                }}
+                            </p>
+                            <p>
+                                {{
+                                    'ACTIVITY_SYNC.IMPORT_CONFLICT_HINT'
+                                        | translate
+                                }}
+                            </p>
+                        </div>
+                        <div class="setting-item__control inline-actions">
+                            <button
+                                mat-button
+                                type="button"
+                                (click)="preview.set(null)"
+                            >
+                                {{ 'CANCEL' | translate }}
+                            </button>
+                            <button
+                                mat-flat-button
+                                type="button"
+                                (click)="importPositions()"
+                                [disabled]="blocked || !count()"
+                                data-test-id="activity-import-confirm"
+                            >
+                                {{ 'SETTINGS.IMPORT_DATA' | translate }}
+                            </button>
+                        </div>
+                    </div>
+                }
+                @if (unresolved()) {
+                    <div class="setting-item__sub setting-item__meta">
+                        <p role="status">
+                            {{
+                                'ACTIVITY_SYNC.UNRESOLVED'
+                                    | translate: { count: unresolved() }
+                            }}
+                        </p>
+                    </div>
+                }
+            }
+        } @else {
+            <div class="setting-item">
+                <div class="setting-item__meta">
+                    @if (failed()) {
+                        <p class="server-message--error" role="alert">
+                            {{ 'ACTIVITY_SYNC.ERROR' | translate }}
+                        </p>
+                    } @else {
+                        <p role="status">
+                            {{ 'ACTIVITY_SYNC.STATE_initializing' | translate }}
+                        </p>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</section>

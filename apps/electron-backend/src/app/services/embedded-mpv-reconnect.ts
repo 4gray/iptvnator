@@ -50,18 +50,18 @@ import { isEmbeddedMpvSessionGoneError } from './embedded-mpv-session-errors';
  */
 
 export const EMBEDDED_MPV_RECONNECT_MAX_ATTEMPTS = 6;
-export const EMBEDDED_MPV_RECONNECT_BASE_DELAY_MS = 2_000;
-export const EMBEDDED_MPV_RECONNECT_MAX_DELAY_MS = 30_000;
+const EMBEDDED_MPV_RECONNECT_BASE_DELAY_MS = 2_000;
+const EMBEDDED_MPV_RECONNECT_MAX_DELAY_MS = 30_000;
 export const EMBEDDED_MPV_RECONNECT_STABLE_PLAYBACK_MS = 30_000;
 /**
  * A VOD EOF is the end of the file when less than this much remained
  * (seconds, or the ratio of the duration when that is longer): the margin
  * absorbs frame and container rounding and duration estimates.
  */
-export const EMBEDDED_MPV_EARLY_EOF_MIN_REMAINING_SECONDS = 10;
-export const EMBEDDED_MPV_EARLY_EOF_MIN_REMAINING_RATIO = 0.01;
+const EMBEDDED_MPV_EARLY_EOF_MIN_REMAINING_SECONDS = 10;
+const EMBEDDED_MPV_EARLY_EOF_MIN_REMAINING_RATIO = 0.01;
 /** Playback a resumed reload must make before another early EOF counts. */
-export const EMBEDDED_MPV_EARLY_EOF_PROGRESS_SECONDS = 5;
+const EMBEDDED_MPV_EARLY_EOF_PROGRESS_SECONDS = 5;
 
 export interface EmbeddedMpvReconnectState {
     /** `Settings.embeddedMpvAutoReconnect`, captured at session creation. */
@@ -145,7 +145,7 @@ export function resolveEmbeddedMpvReconnectDelayMs(
     );
 }
 
-export function isEmbeddedMpvStreamLoss(
+function isEmbeddedMpvStreamLoss(
     status: EmbeddedMpvSessionStatus,
     isLive: boolean
 ): boolean {
@@ -153,7 +153,7 @@ export function isEmbeddedMpvStreamLoss(
 }
 
 /** Whether a VOD EOF at `positionSeconds` came well before the end. */
-export function isEmbeddedMpvEarlyEof(
+function isEmbeddedMpvEarlyEof(
     positionSeconds: number,
     durationSeconds: number | null | undefined
 ): boolean {

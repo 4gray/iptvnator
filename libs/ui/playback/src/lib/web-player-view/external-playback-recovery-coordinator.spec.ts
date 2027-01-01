@@ -4,16 +4,16 @@ import type { ExternalPlayerSession } from '@iptvnator/shared/interfaces';
 import { ExternalPlaybackRecoveryCoordinator } from './external-playback-recovery-coordinator';
 
 describe('ExternalPlaybackRecoveryCoordinator', () => {
-    beforeEach(() => jest.useFakeTimers());
+    beforeEach(() => vi.useFakeTimers());
     afterEach(() => {
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
     });
     it('does not launch beside a replacement live session that appears during close', async () => {
         const previous = session({ id: 'previous', player: 'mpv' });
         const activeSession = signal<ExternalPlayerSession | null>(previous);
         let releaseClose: (() => void) | undefined;
-        const closeSession = jest.fn(
+        const closeSession = vi.fn(
             () =>
                 new Promise<void>((resolve) => {
                     releaseClose = resolve;
@@ -23,15 +23,15 @@ describe('ExternalPlaybackRecoveryCoordinator', () => {
             activeSession,
             visibleSession: activeSession,
             closeSession,
-            dismissActiveSession: jest.fn(),
+            dismissActiveSession: vi.fn(),
         };
         const coordinator = new ExternalPlaybackRecoveryCoordinator(
             externalPlayback
         );
         coordinator.syncSession('content-a');
-        const ready = jest.fn(() => true);
+        const ready = vi.fn(() => true);
 
-        coordinator.request('vlc', jest.fn(), ready);
+        coordinator.request('vlc', vi.fn(), ready);
         activeSession.set(session({ id: 'replacement', player: 'mpv' }));
         releaseClose?.();
         await Promise.resolve();
@@ -44,7 +44,7 @@ describe('ExternalPlaybackRecoveryCoordinator', () => {
     it('applies the confirmed old-session close before launching a replacement', async () => {
         const previous = session({ id: 'previous', player: 'mpv' });
         const activeSession = signal<ExternalPlayerSession | null>(null);
-        const closeSession = jest.fn(async () => {
+        const closeSession = vi.fn(async () => {
             activeSession.set(
                 session({
                     id: 'previous',
@@ -58,13 +58,13 @@ describe('ExternalPlaybackRecoveryCoordinator', () => {
             activeSession,
             visibleSession: activeSession,
             closeSession,
-            dismissActiveSession: jest.fn(),
+            dismissActiveSession: vi.fn(),
         });
         coordinator.syncSession('content-a');
         let trackFirst:
             | ((launch: Promise<ExternalPlayerSession | void>) => void)
             | undefined;
-        coordinator.request('mpv', jest.fn(), (trackLaunch) => {
+        coordinator.request('mpv', vi.fn(), (trackLaunch) => {
             trackFirst = trackLaunch;
             return true;
         });
@@ -73,7 +73,7 @@ describe('ExternalPlaybackRecoveryCoordinator', () => {
         activeSession.set(previous);
 
         let stateAtReady: string | undefined;
-        coordinator.request('vlc', jest.fn(), () => {
+        coordinator.request('vlc', vi.fn(), () => {
             stateAtReady = coordinator.states().mpv.status;
             return true;
         });
@@ -91,19 +91,19 @@ describe('ExternalPlaybackRecoveryCoordinator', () => {
         'reports %s to the view',
         async (_label, launched: ExternalPlayerSession, calls: number) => {
             const activeSession = signal<ExternalPlayerSession | null>(null);
-            const onLaunched = jest.fn();
+            const onLaunched = vi.fn();
             const coordinator = new ExternalPlaybackRecoveryCoordinator(
                 {
                     activeSession,
                     visibleSession: activeSession,
-                    closeSession: jest.fn(),
-                    dismissActiveSession: jest.fn(),
+                    closeSession: vi.fn(),
+                    dismissActiveSession: vi.fn(),
                 },
                 onLaunched
             );
             coordinator.syncSession('content-a');
 
-            coordinator.request('mpv', jest.fn(), (trackLaunch) => {
+            coordinator.request('mpv', vi.fn(), (trackLaunch) => {
                 trackLaunch(Promise.resolve(launched));
                 return true;
             });
@@ -123,7 +123,7 @@ describe('ExternalPlaybackRecoveryCoordinator', () => {
             canClose: true,
         });
         const activeSession = signal<ExternalPlayerSession | null>(previous);
-        const closeSession = jest.fn(async () => {
+        const closeSession = vi.fn(async () => {
             activeSession.set({
                 ...previous,
                 status: 'closed',
@@ -134,12 +134,12 @@ describe('ExternalPlaybackRecoveryCoordinator', () => {
             activeSession,
             visibleSession: activeSession,
             closeSession,
-            dismissActiveSession: jest.fn(),
+            dismissActiveSession: vi.fn(),
         });
         coordinator.syncSession('content-a');
-        const ready = jest.fn(() => true);
+        const ready = vi.fn(() => true);
 
-        coordinator.request('vlc', jest.fn(), ready);
+        coordinator.request('vlc', vi.fn(), ready);
         await Promise.resolve();
 
         expect(closeSession).toHaveBeenCalledWith(previous);
@@ -154,7 +154,7 @@ describe('ExternalPlaybackRecoveryCoordinator', () => {
         const coordinator = new ExternalPlaybackRecoveryCoordinator({
             activeSession,
             visibleSession: activeSession,
-            closeSession: jest.fn(
+            closeSession: vi.fn(
                 () =>
                     new Promise<void>((resolve) => {
                         releaseClose = () => {
@@ -169,11 +169,11 @@ describe('ExternalPlaybackRecoveryCoordinator', () => {
                         };
                     })
             ),
-            dismissActiveSession: jest.fn(),
+            dismissActiveSession: vi.fn(),
         });
         coordinator.syncSession('content-a');
 
-        coordinator.request('vlc', jest.fn(), () => false);
+        coordinator.request('vlc', vi.fn(), () => false);
         releaseClose?.();
         await Promise.resolve();
 
@@ -187,22 +187,22 @@ describe('ExternalPlaybackRecoveryCoordinator', () => {
         const coordinator = new ExternalPlaybackRecoveryCoordinator({
             activeSession,
             visibleSession: activeSession,
-            closeSession: jest.fn(),
-            dismissActiveSession: jest.fn(),
+            closeSession: vi.fn(),
+            dismissActiveSession: vi.fn(),
         });
         coordinator.syncSession('content-a');
         let firstTracker:
             | ((launch: Promise<ExternalPlayerSession | void>) => void)
             | undefined;
-        coordinator.request('mpv', jest.fn(), (trackLaunch) => {
+        coordinator.request('mpv', vi.fn(), (trackLaunch) => {
             firstTracker = trackLaunch;
             return true;
         });
-        jest.advanceTimersByTime(10_000);
+        vi.advanceTimersByTime(10_000);
         let retryTracker:
             | ((launch: Promise<ExternalPlayerSession | void>) => void)
             | undefined;
-        coordinator.request('mpv', jest.fn(), (trackLaunch) => {
+        coordinator.request('mpv', vi.fn(), (trackLaunch) => {
             retryTracker = trackLaunch;
             return true;
         });

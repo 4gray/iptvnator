@@ -5,7 +5,11 @@ import {
     Playlist,
     PlaylistRefreshEvent,
     PlaylistRefreshPayload,
+    readPlaylistRefreshResult,
 } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Playlist refresh');
 
 export interface PlaylistRefreshOptions {
     onEvent?: (event: PlaylistRefreshEvent) => void;
@@ -37,7 +41,13 @@ export class PlaylistRefreshService {
         );
 
         try {
-            const result = await window.electron.refreshPlaylist(payload);
+            const result = readPlaylistRefreshResult(
+                await window.electron.refreshPlaylist(
+                    window.electron.textPlaylistRefreshEnabled === true
+                        ? { ...payload, textResult: true }
+                        : payload
+                )
+            );
             if (isPlaylistRefreshCancelledResult(result)) {
                 const error = new Error(
                     `Playlist refresh "${result.operationId}" was cancelled`
@@ -73,7 +83,7 @@ export class PlaylistRefreshService {
                 await window.electron.cancelPlaylistRefresh(operationId);
             return result.success;
         } catch (error) {
-            console.error('Failed to cancel playlist refresh:', error);
+            logger.error('Failed to cancel playlist refresh:', error);
             return false;
         }
     }

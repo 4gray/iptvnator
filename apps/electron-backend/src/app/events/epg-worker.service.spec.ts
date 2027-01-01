@@ -171,12 +171,15 @@ describe('EpgWorkerService worker lifecycle', () => {
             expect(Worker).toHaveBeenCalledWith(expect.any(URL), {
                 resourceLimits: {
                     maxOldGenerationSizeMb: 4096,
-                    maxYoungGenerationSizeMb: 512,
+                    maxYoungGenerationSizeMb: 16,
                 },
                 workerData: {
                     nativeModuleSearchPaths: [
                         '/mock/resources/app.asar.unpacked/node_modules',
                     ],
+                    cancelSignal: expect.any(SharedArrayBuffer),
+                    manualProxy: undefined,
+                    proxyMode: 'system',
                 },
             });
 
@@ -219,7 +222,12 @@ describe('EpgWorkerService worker lifecycle', () => {
                 localPath,
                 'error',
                 undefined,
-                expect.stringContaining('was not allowed')
+                expect.stringContaining('was not allowed'),
+                undefined,
+                undefined,
+                undefined,
+                expect.any(Number),
+                { importId: expect.any(Number) }
             );
             expect(service.hasFetchedUrl(localPath)).toBe(false);
         });
@@ -254,7 +262,8 @@ describe('EpgWorkerService worker lifecycle', () => {
                 undefined,
                 undefined,
                 undefined,
-                generation
+                generation,
+                { importId: expect.any(Number) }
             );
         });
 
@@ -336,7 +345,12 @@ describe('EpgWorkerService worker lifecycle', () => {
                 url,
                 'error',
                 undefined,
-                'spawn EAGAIN'
+                'spawn EAGAIN',
+                undefined,
+                undefined,
+                undefined,
+                expect.any(Number),
+                { importId: expect.any(Number) }
             );
             expect(mockWorkerInstances).toHaveLength(0);
             expect(service.hasFetchedUrl(url)).toBe(false);
@@ -770,6 +784,7 @@ describe('EpgWorkerService worker lifecycle', () => {
         await new Promise((resolve) => setImmediate(resolve));
         for (const next of mockWorkerInstances.slice(1)) {
             next.emit('message', { type: 'READY' });
+            await new Promise((resolve) => setImmediate(resolve));
             next.emit('message', {
                 type:
                     next.postMessage.mock.calls[0][0].type === 'FETCH_EPG'
@@ -789,7 +804,8 @@ describe('EpgWorkerService worker lifecycle', () => {
             undefined,
             undefined,
             undefined,
-            generation
+            generation,
+            { importId: expect.any(Number) }
         );
     });
 
@@ -830,6 +846,7 @@ describe('EpgWorkerService worker lifecycle', () => {
         await new Promise((resolve) => setImmediate(resolve));
         for (const next of mockWorkerInstances.slice(beforeRetry)) {
             next.emit('message', { type: 'READY' });
+            await new Promise((resolve) => setImmediate(resolve));
             next.emit('message', {
                 type:
                     next.postMessage.mock.calls[0][0].type === 'FETCH_EPG'

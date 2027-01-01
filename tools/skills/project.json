@@ -22,7 +22,7 @@
                 }
             ],
             "options": {
-                "command": "node --test tools/skills/validate-repository-skills.test.mjs tools/skills/validate-agent-guidance.test.mjs",
+                "command": "node --test tools/skills/validate-repository-skills.test.mjs tools/skills/validate-agent-guidance.test.mjs tools/skills/local-check.test.mjs",
                 "cwd": "{workspaceRoot}"
             }
         },
@@ -34,7 +34,9 @@
                     "node --check tools/skills/validate-repository-skills.test.mjs",
                     "node --check tools/skills/validate-agent-guidance.mjs",
                     "node --check tools/skills/validate-agent-guidance.test.mjs",
-                    "node --check tools/skills/agent-guidance-markdown.mjs"
+                    "node --check tools/skills/agent-guidance-markdown.mjs",
+                    "node --check tools/skills/local-check.mjs",
+                    "node --check tools/skills/local-check.test.mjs"
                 ],
                 "cwd": "{workspaceRoot}"
             },

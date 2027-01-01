@@ -206,7 +206,7 @@ describe('playlist IPC events', () => {
                 httpsAgent: expect.any(Object),
                 maxRedirects: 0,
                 method: 'GET',
-                timeout: 30000,
+                timeout: 120000,
                 url: 'https://example.test/remote.m3u',
             })
         );
@@ -218,6 +218,22 @@ describe('playlist IPC events', () => {
             'URL'
         );
         expect(result).toEqual(playlist);
+    });
+
+    it('gives source synchronization a 30-second provider timeout', async () => {
+        mockAxiosGet.mockResolvedValue({ data: '#EXTM3U' });
+        mockParse.mockReturnValue({ items: [] });
+        mockCreatePlaylistObject.mockReturnValue(createPlaylist());
+        await getHandler('fetch-playlist-by-url')(
+            createIpcEvent(),
+            'https://example.test/synthetic.m3u',
+            undefined,
+            { background: true }
+        );
+
+        expect(mockAxiosGet).toHaveBeenCalledWith(
+            expect.objectContaining({ timeout: 30_000 })
+        );
     });
 
     it.each(['  IPTVnator-Test/1.0  ', '', '   '])(
@@ -351,6 +367,40 @@ describe('playlist IPC events', () => {
         expect(mockParse).not.toHaveBeenCalled();
     });
 
+    it('logs a scoped error and reports a generic failure when the opened file cannot be read', async () => {
+        mockShowOpenDialog.mockResolvedValue({
+            canceled: false,
+            filePaths: ['/playlists/locked.m3u'],
+        });
+        mockReadFile.mockRejectedValue(new Error('EACCES: locked'));
+
+        await expect(
+            getHandler('open-playlist-from-file')(createIpcEvent())
+        ).rejects.toThrow('Failed to process the selected file.');
+        expect(consoleErrorSpy).toHaveBeenCalledWith(
+            '[Playlists]',
+            'Error reading or parsing the file:',
+            expect.objectContaining({ message: 'EACCES: locked' })
+        );
+    });
+
+    it('logs a scoped error and rethrows when a file playlist cannot be refreshed', async () => {
+        mockReadFile.mockRejectedValue(new Error('ENOENT: gone'));
+
+        await expect(
+            getHandler('update-playlist-from-file-path')(
+                createIpcEvent(),
+                '/playlists/gone.m3u',
+                'gone'
+            )
+        ).rejects.toThrow('ENOENT: gone');
+        expect(consoleErrorSpy).toHaveBeenCalledWith(
+            '[Playlists]',
+            'Error reading playlist from file:',
+            expect.objectContaining({ message: 'ENOENT: gone' })
+        );
+    });
+
     it('opens a playlist file, derives its title, parses it, and returns the created playlist', async () => {
         const parsedPlaylist = { items: [{ name: 'Local news' }] };
         const playlist = createPlaylist({
@@ -478,7 +528,7 @@ describe('playlist IPC events', () => {
                 httpsAgent: expect.any(Object),
                 maxRedirects: 0,
                 method: 'GET',
-                timeout: 30000,
+                timeout: 30_000,
                 url: 'https://example.test/list.m3u',
             })
         );
@@ -487,6 +537,7 @@ describe('playlist IPC events', () => {
             'utf-8'
         );
         expect(consoleWarnSpy).toHaveBeenCalledWith(
+            '[Playlists]',
             'Skipping playlist "Missing source": no URL or file path found'
         );
     });

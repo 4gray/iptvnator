@@ -1,0 +1,71 @@
+@if (channel(); as channel) {
+    <div class="editor-details__head">
+        <div class="editor-details__logo" aria-hidden="true">
+            @if (logo(); as url) {
+                <img [src]="url" alt="" (error)="logo.set(undefined)" />
+            } @else {
+                <mat-icon>live_tv</mat-icon>
+            }
+        </div>
+        <div class="editor-details__titles">
+            <h2 class="editor-details__name">{{ channel.name }}</h2>
+            <p class="editor-details__category">
+                {{ categoryName() || ('CHANNELS.UNGROUPED' | translate) }}
+            </p>
+        </div>
+    </div>
+    <mat-slide-toggle
+        class="editor-details__switch"
+        labelPosition="before"
+        hideIcon
+        data-test-id="channel-editor-details-visible"
+        [checked]="!isHidden()"
+        (change)="setVisible($event.checked)"
+    >
+        {{ 'CHANNEL_VISIBILITY.SHOW_IN_LISTS' | translate }}
+    </mat-slide-toggle>
+    <section class="editor-details__section">
+        <h3>{{ 'CHANNEL_VISIBILITY.GUIDE' | translate }}</h3>
+        <p>
+            @if (channel.guideId) {
+                {{ 'CHANNEL_VISIBILITY.GUIDE_ID' | translate }}
+                <code>{{ channel.guideId }}</code>
+            } @else {
+                {{ 'CHANNEL_VISIBILITY.NO_GUIDE_ID' | translate }}
+            }
+        </p>
+        @if (mappingKey(); as key) {
+            <button
+                mat-flat-button
+                type="button"
+                class="editor-details__button"
+                (click)="mapGuide(key)"
+            >
+                {{ 'CHANNELS.MAP_EPG' | translate }}…
+            </button>
+        }
+    </section>
+    <section class="editor-details__section">
+        <button
+            mat-flat-button
+            type="button"
+            class="editor-details__button"
+            (click)="addToFolder.emit()"
+        >
+            {{ 'WORKSPACE.FAVORITE_FOLDERS.ADD_TITLE' | translate }}…
+        </button>
+        <button
+            mat-flat-button
+            type="button"
+            class="editor-details__button"
+            data-test-id="channel-editor-similar"
+            (click)="findSimilar(channel.name)"
+        >
+            {{ 'CHANNEL_VISIBILITY.FIND_SIMILAR' | translate }}
+        </button>
+    </section>
+} @else {
+    <p class="editor-details__empty">
+        {{ 'CHANNEL_VISIBILITY.DETAILS_EMPTY' | translate }}
+    </p>
+}

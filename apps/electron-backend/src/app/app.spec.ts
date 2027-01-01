@@ -18,6 +18,7 @@ jest.mock('electron', () => ({
         buildFromTemplate: jest.fn(),
     },
     screen: {
+        getAllDisplays: jest.fn(),
         getPrimaryDisplay: jest.fn(),
     },
     session: {
@@ -30,11 +31,20 @@ jest.mock('electron', () => ({
     },
 }));
 
+// The couch mode's remote keys have their own specs and need a native window.
+jest.mock('./services/window-couch-voice', () => ({
+    attachCouchVoiceButton: jest.fn(),
+}));
+jest.mock('./services/window-couch-home', () => ({
+    attachCouchHomeKey: jest.fn(),
+}));
+
 jest.mock('./services/store.service', () => ({
     store: {
         get: jest.fn(),
         set: jest.fn(),
     },
+    EMBEDDED_MPV_SELECTED: 'EMBEDDED_MPV_SELECTED',
     STARTUP_WINDOW_MODE: 'startupWindowMode',
     WINDOW_BOUNDS: 'windowBounds',
     ZOOM_LEVEL: 'zoomLevel',
@@ -58,7 +68,7 @@ import App from './app';
 import { app as electronApp, BrowserWindow, screen, shell } from 'electron';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
-import { store } from './services/store.service';
+import { store, WINDOW_BOUNDS } from './services/store.service';
 import { markZoomLevelApplied } from './services/window-zoom-level';
 import { getPendingFullScreenTarget } from './services/native-fullscreen-transitions';
 
@@ -152,9 +162,13 @@ describe('Electron app security helpers', () => {
         appInternals.rendererLoadingEnabled = false;
         appInternals.mainWindowListeners.length = 0;
         (electronApp as unknown as { isPackaged: boolean }).isPackaged = false;
-        (screen.getPrimaryDisplay as jest.Mock).mockReturnValue({
-            workAreaSize: { height: 720, width: 1280 },
-        });
+        const workAreaSize = { height: 720, width: 1280 };
+        const primaryDisplay = {
+            workAreaSize,
+            workArea: { x: 0, y: 0, ...workAreaSize },
+        };
+        (screen.getPrimaryDisplay as jest.Mock).mockReturnValue(primaryDisplay);
+        (screen.getAllDisplays as jest.Mock).mockReturnValue([primaryDisplay]);
         (store.get as jest.Mock).mockReturnValue(undefined);
         mockHasSwitch.mockReturnValue(false);
     });
@@ -169,6 +183,17 @@ describe('Electron app security helpers', () => {
                 backgroundThrottling: true,
             })
         );
+    });
+
+    it('tells the preload whether Embedded MPV is the recorded player', () => {
+        expect(getMainWindowWebPreferences()?.additionalArguments).toEqual([]);
+
+        (store.get as jest.Mock).mockImplementation(
+            (key: string) => key === 'EMBEDDED_MPV_SELECTED'
+        );
+        expect(getMainWindowWebPreferences()?.additionalArguments).toEqual([
+            '--iptvnator-embedded-mpv-selected',
+        ]);
     });
 
     it('keeps the renderer sandboxed when frame-copy is requested without a usable runtime', () => {
@@ -194,14 +219,6 @@ describe('Electron app security helpers', () => {
             expect(mockIsFrameCopyRuntimeUsable).not.toHaveBeenCalled();
         }
     );
-
-    it('probes frame-copy runtime for an explicit opt-in', () => {
-        process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY = '1';
-        mockIsEmbeddedMpvFeatureEnabled.mockReturnValue(true);
-
-        expect(getMainWindowWebPreferences()?.sandbox).toBe(true);
-        expect(mockIsFrameCopyRuntimeUsable).toHaveBeenCalledTimes(1);
-    });
 
     it('keeps the renderer sandboxed when frame-copy is requested but embedded MPV is disabled', () => {
         process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY = '1';
@@ -306,8 +323,9 @@ describe('Electron app security helpers', () => {
             expect.stringContaining('index.html')
         );
         expect(warnSpy).toHaveBeenCalledWith(
+            '[App]',
             'Failed to clear Electron service worker storage:',
-            expect.any(Error)
+            expect.objectContaining({ name: 'Error' })
         );
 
         warnSpy.mockRestore();
@@ -373,6 +391,42 @@ describe('Electron app security helpers', () => {
             expect(mainWindow.maximize).not.toHaveBeenCalled();
             expect(mainWindow.setFullScreen).not.toHaveBeenCalled();
             expect(mainWindow.show).toHaveBeenCalledTimes(1);
+        });
+
+        it('centers the window when its saved display is disconnected', () => {
+            (store.get as jest.Mock).mockImplementation((key: string) =>
+                key === WINDOW_BOUNDS
+                    ? { x: -1100, y: 20, width: 1000, height: 650 }
+                    : undefined
+            );
+
+            const mainWindow = createWindowViaOnReady();
+
+            expect(BrowserWindow).toHaveBeenCalledWith(
+                expect.not.objectContaining({ x: expect.any(Number) })
+            );
+            expect(mainWindow.center).toHaveBeenCalledTimes(1);
+        });
+
+        it('restores bounds on a connected secondary display', () => {
+            const bounds = { x: -1100, y: 20, width: 1000, height: 650 };
+            jest.mocked(screen.getAllDisplays).mockReturnValueOnce([
+                screen.getPrimaryDisplay(),
+                {
+                    ...screen.getPrimaryDisplay(),
+                    workArea: { x: -1280, y: 0, width: 1280, height: 720 },
+                },
+            ]);
+            (store.get as jest.Mock).mockImplementation((key: string) =>
+                key === WINDOW_BOUNDS ? bounds : undefined
+            );
+
+            const mainWindow = createWindowViaOnReady();
+
+            expect(BrowserWindow).toHaveBeenCalledWith(
+                expect.objectContaining(bounds)
+            );
+            expect(mainWindow.center).not.toHaveBeenCalled();
         });
 
         it('shows the window at did-finish-load when ready-to-show has not come yet', () => {

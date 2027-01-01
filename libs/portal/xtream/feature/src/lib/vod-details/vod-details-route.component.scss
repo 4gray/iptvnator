@@ -4,26 +4,6 @@
     height: 100%;
     min-height: 0;
 
-    // "Playing from: SharkTV · 1080p · mkv — also found in 2 playlists".
-    // Projected into the hero's credits block, on a line of its own.
-    ::ng-deep .source-caption {
-        flex: 0 0 100%;
-        margin: 0;
-        font-size: 0.75rem;
-        line-height: 1.4;
-        color: var(--text-muted);
-
-        .source-caption__source {
-            margin-left: 6px;
-            font-weight: 600;
-            color: var(--text-secondary);
-        }
-
-        .source-caption__extra {
-            margin-left: 6px;
-        }
-    }
-
     // The download button's circular progress: track + value arc, spinning
     // when the total size — and so the percent — is unknown.
     ::ng-deep .download-glyph {
@@ -67,8 +47,8 @@
 
     ::ng-deep .details__fallback-note {
         flex: 1 0 100%;
-        margin-bottom: 4px;
-        padding: 14px 16px;
+        margin-bottom: var(--app-space-1);
+        padding: 14px var(--app-space-4);
         border: 1px solid color-mix(in srgb, var(--tag-border) 85%, transparent);
         border-radius: 14px;
         background: linear-gradient(
@@ -81,6 +61,10 @@
         backdrop-filter: blur(14px);
     }
 
+    ::ng-deep .details__fallback-source {
+        flex: 1 0 100%;
+    }
+
     ::ng-deep .details__meta-item--fallback {
         min-width: min(220px, 100%);
 
@@ -88,7 +72,7 @@
             font-family:
                 ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas,
                 monospace;
-            font-size: 0.8125rem;
+            font-size: var(--app-text-sm);
             letter-spacing: 0.03em;
         }
     }

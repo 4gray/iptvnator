@@ -1,9 +1,12 @@
-import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import {
+    isFullStalkerPortalPlaylist,
+    type PlaylistMeta,
+} from '@iptvnator/shared/interfaces';
 import {
     getStalkerRequestErrorStatus,
     isStalkerAuthFailureMessage,
     isStalkerAuthFailureResponse,
-} from './stalker-portal-discovery.utils';
+} from '@iptvnator/portal/stalker/client';
 
 /** Only failures that can prove a wrong endpoint or mode trigger discovery. */
 export function shouldAttemptStalkerPortalRepair(
@@ -15,6 +18,16 @@ export function shouldAttemptStalkerPortalRepair(
     }
 
     if (isStalkerAuthFailureResponse(failure)) {
+        return true;
+    }
+
+    // Reseller panels answer a token-less request with an EMPTY 200 body
+    // instead of "Authorization failed." (rows saved before discovery knew).
+    if (
+        typeof failure === 'string' &&
+        failure.trim() === '' &&
+        !isFullStalkerPortalPlaylist(playlist)
+    ) {
         return true;
     }
 

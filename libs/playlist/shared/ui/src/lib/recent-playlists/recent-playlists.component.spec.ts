@@ -18,12 +18,14 @@ import {
 } from '@iptvnator/playlist/shared/util';
 import {
     RuntimeCapabilitiesService,
+    SourceActivityService,
+} from '@iptvnator/services';
+import {
     SortBy,
     SortOptions,
     SortOrder,
     SortService,
-    SourceActivityService,
-} from '@iptvnator/services';
+} from '@iptvnator/services/sort';
 import { PlaylistMeta, SourceStatus } from '@iptvnator/shared/interfaces';
 import { PlaylistRefreshActionService } from '../playlist-refresh-action.service';
 import { SourceRemovalService } from '../source-removal/source-removal.service';
@@ -207,6 +209,16 @@ describe('RecentPlaylistsComponent', () => {
         }
     );
 
+    it('opens the channel editor of a source', () => {
+        component.editChannels(XTREAM);
+        expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith([
+            '/workspace',
+            'sources',
+            XTREAM._id,
+            'channels',
+        ]);
+    });
+
     it('preserves browser navigation without applying desktop catalog selections', () => {
         Object.assign(TestBed.inject(RuntimeCapabilitiesService), {
             supportsXtreamSqliteDataSource: false,
@@ -307,7 +319,9 @@ describe('RecentPlaylistsComponent', () => {
         const element = fixture.nativeElement as HTMLElement;
         expect(element.textContent).toContain('WORKSPACE.SOURCES.NO_MATCHES');
         element
-            .querySelector<HTMLButtonElement>('.sources-empty__reset')
+            .querySelector<HTMLButtonElement>(
+                '.sources-empty [data-state-action="action"]'
+            )
             ?.click();
         expect(viewState.filter()).toEqual({ type: 'all', status: 'all' });
     });
@@ -394,8 +408,28 @@ describe('RecentPlaylistsComponent', () => {
             PlaylistActions.updatePlaylistPositions({
                 positionUpdates: [
                     { id: 'file', changes: { position: 0 } },
-                    { id: 'xtream', changes: { position: 1 } },
                     { id: 'm3u', changes: { position: 2 } },
+                ],
+            })
+        );
+    });
+
+    it('stores a first position for sources that have none', () => {
+        store.overrideSelector(selectAllPlaylistsMeta, [
+            M3U,
+            XTREAM,
+            source('new-a'),
+            source('new-b'),
+        ]);
+        store.refreshState();
+        component.drop({ previousIndex: 1, currentIndex: 0 } as never);
+        expect(store.dispatch).toHaveBeenCalledWith(
+            PlaylistActions.updatePlaylistPositions({
+                positionUpdates: [
+                    { id: 'xtream', changes: { position: 0 } },
+                    { id: 'm3u', changes: { position: 1 } },
+                    { id: 'new-a', changes: { position: 2 } },
+                    { id: 'new-b', changes: { position: 3 } },
                 ],
             })
         );

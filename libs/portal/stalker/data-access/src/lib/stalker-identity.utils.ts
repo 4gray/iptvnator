@@ -7,7 +7,6 @@ import {
 export {
     buildStalkerSerialCfduid,
     LEGACY_DEFAULT_STALKER_SERIAL,
-    normalizeStalkerIdentityValue,
     normalizeStalkerPortalIdentity,
     normalizeStalkerSerialNumber,
     type StalkerPortalIdentity,

@@ -367,6 +367,53 @@ describe('Embedded MPV native source recording invariants', () => {
         expect(widEofBranch).toContain('SessionStatus::Ended');
     });
 
+    it('keeps the session alive in the software renderer main-queue block', () => {
+        const start = nativeSource.indexOf('void renderSoftwareFrame(');
+        const end = nativeSource.indexOf('void renderOpenGLFrame(');
+        expect(start).toBeGreaterThan(-1);
+        expect(end).toBeGreaterThan(start);
+        const body = nativeSource.slice(start, end);
+        const dispatch = body.indexOf(
+            'dispatch_async(dispatch_get_main_queue()'
+        );
+        expect(dispatch).toBeGreaterThan(-1);
+        // A block captures the `const std::shared_ptr<Session>&` parameter
+        // as a reference, which dangles once the caller returns.
+        expect(body.slice(dispatch)).not.toMatch(/\bsession->/);
+        expect(body.slice(dispatch)).toContain('sessionCopy->containerView');
+    });
+
+    it('reports a swap for every software frame, as hidden frames do', () => {
+        // mpv waits up to 200 ms per frame for a client that reports swaps
+        // only sometimes: one hidden period would slow playback for good.
+        const start = nativeSource.indexOf('void renderSoftwareFrame(');
+        const body = nativeSource.slice(
+            start,
+            nativeSource.indexOf('void renderOpenGLFrame(')
+        );
+        const render = body.indexOf('mpv_render_context_render(');
+        expect(render).toBeGreaterThan(-1);
+        expect(body.indexOf('mpv_render_context_report_swap(')).toBeGreaterThan(
+            render
+        );
+    });
+
+    it('reads mpv string properties through the char** the API hands out', () => {
+        expect(nativeSource).not.toMatch(
+            /static_cast<char\*>\(property->data\)/
+        );
+    });
+
+    it('sets the P3 target primaries before the user session options', () => {
+        const targetPrim = nativeSource.indexOf(
+            'mpv_set_option_string(session->handle, "target-prim", "display-p3")'
+        );
+        expect(targetPrim).toBeGreaterThan(-1);
+        expect(targetPrim).toBeLessThan(
+            nativeSource.indexOf('readEmbeddedMpvExtraOptions(info, 4)')
+        );
+    });
+
     it('keeps Windows/Linux non-load async MPV command failures non-fatal', () => {
         expect(widCommonSource).toContain('pendingPlaybackLoadRequestId');
         expect(widCommonSource).toContain('reconcilePlaybackLoadReply');
@@ -396,23 +443,42 @@ describe('Embedded MPV native source recording invariants', () => {
         expect(commandReplyCase).not.toContain('SessionStatus::Error');
     });
 
-    it('populates the Linux audio track menu from scalar track-list sub-properties', () => {
+    it('populates Linux audio and subtitle menus in one scalar track-list walk', () => {
         expect(widCommonSource).toContain(
             'queryLinuxMpvInteger(socketPath, "track-list/count")'
         );
         expect(widCommonSource).toContain(
             '"track-list/" + std::to_string(index) + "/"'
         );
-        expect(widCommonSource).toContain('queryLinuxMpvAudioTracks');
+        expect(widCommonSource).toContain('queryLinuxMpvTracks');
         expect(widCommonSource).toContain(
             'queryLinuxMpvInteger(socketPath, "aid")'
         );
-        // Full track walks only happen when the track count changes; the
-        // per-tick cost stays at two extra scalar queries.
         expect(widCommonSource).toContain(
-            'if (trackCount && *trackCount != cachedTrackCount) {'
+            'queryLinuxMpvInteger(socketPath, "sid")'
+        );
+        // Full track walks only happen when the track count changes.
+        expect(widCommonSource).toContain(
+            'trackCount && *trackCount != cachedTrackCount;'
         );
         expect(widCommonSource).toContain('session->mpvTrackListCount = -1;');
+    });
+
+    it('retries a Linux track walk when a required property was unavailable', () => {
+        const walk = sourceFunctionBody(
+            widCommonSource,
+            'queryLinuxMpvTracks(',
+            'queryLinuxMpvTracks'
+        );
+        expect(walk).toMatch(/if \(!type\) \{\s*return std::nullopt;/);
+        expect(walk).toMatch(/if \(!id\) \{\s*return std::nullopt;/);
+        expect(widCommonSource).toMatch(
+            /if \(trackCount && refreshedTracks\) \{\s*session->mpvTrackListCount = \*trackCount;/
+        );
+        // A 2 → 3 → 2 transition must retry even when the last count matches.
+        expect(widCommonSource).toMatch(
+            /else if \(needsTrackRefresh\) \{\s*session->mpvTrackListCount = -1;/
+        );
     });
 
     it('clears transient Windows/Linux MPV operation errors after healthy playback states', () => {
@@ -536,6 +602,21 @@ describe('Embedded MPV native source recording invariants', () => {
         expect(widCommonSource).not.toContain(
             'closeInheritedFileDescriptors(fileDescriptorLimit);'
         );
+    });
+
+    it('asks Linux out-of-process MPV for safe GPU decoding before session options', () => {
+        const hwdec = widCommonSource.indexOf(
+            'arguments.push_back("--hwdec=auto-safe");'
+        );
+        const sessionOptions = widCommonSource.indexOf(
+            'for (const auto& option : session->extraOptions)'
+        );
+        expect(hwdec).toBeGreaterThan(
+            widCommonSource.indexOf(
+                'std::vector<std::string> buildLinuxMpvArguments('
+            )
+        );
+        expect(sessionOptions).toBeGreaterThan(hwdec);
     });
 
     it('drives Linux out-of-process MPV state and controls over JSON IPC', () => {
@@ -918,14 +999,46 @@ describe('Embedded MPV native source recording invariants', () => {
 
         expect(runLoop).toContain('bool targetsRebuilt = false;');
         expect(runLoop).toContain('targetsRebuilt = true;');
-        expect(runLoop).toContain(
-            'if (targetsRebuilt || (flags & MPV_RENDER_UPDATE_FRAME))'
+        expect(runLoop).toMatch(
+            /else if \(targetsRebuilt \|\| redraw \|\|\s+\(flags & MPV_RENDER_UPDATE_FRAME\)\)/
+        );
+    });
+
+    it('skips rendering and readback while nothing displays the frames', () => {
+        const runLoop = sourceFunctionBody(
+            frameHelperRenderSource,
+            'inline void RenderPipeline::runLoop()',
+            'RenderPipeline::runLoop'
+        );
+        const skipFrame = sourceFunctionBody(
+            frameHelperRenderSource,
+            'inline void RenderPipeline::skipFrame()',
+            'RenderPipeline::skipFrame'
+        );
+        const setPublishing = sourceFunctionBody(
+            frameHelperRenderSource,
+            'inline void RenderPipeline::setPublishing(bool publishing)',
+            'RenderPipeline::setPublishing'
+        );
+
+        // mpv keeps its frame timing; no FBO render, PBO readback or copy.
+        expect(runLoop).toMatch(
+            /if \(!publishing\) \{[^}]*if \(flags & MPV_RENDER_UPDATE_FRAME\) skipFrame\(\);/
+        );
+        expect(skipFrame).toContain('MPV_RENDER_PARAM_SKIP_RENDERING');
+        expect(skipFrame).toContain('mpv_render_context_report_swap');
+        expect(skipFrame).not.toContain('glReadPixels');
+        // Resuming redraws the current frame, also while paused.
+        expect(setPublishing).toContain('redrawPending_ = publishing;');
+        expect(frameHelperSource).toContain(
+            'g_state.pipeline.setPublishing(command.getDouble("value", 1) != 0);'
         );
     });
 
     it('keeps Electron Builder defaults and exact Snap runtime plugs', () => {
         expect(electronBuilderConfig.snap?.plugs).toEqual([
             'default',
+            'screen-inhibit-control',
             {
                 'graphics-core22': {
                     interface: 'content',

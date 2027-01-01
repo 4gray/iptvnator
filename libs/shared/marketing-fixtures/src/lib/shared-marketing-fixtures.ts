@@ -19,15 +19,15 @@ export type MarketingMovieFixture = {
 export const NEW_MARKETING_MOVIES = [
     {
         categoryKey: 'action-mystery',
-        name: 'Black Harbor',
-        slug: 'black-harbor',
+        name: 'The Bellora Job',
+        slug: 'the-bellora-job',
         description:
-            'When an unregistered freighter arrives in a fogbound port, dock inspector Mara Venn finds a cargo ledger that records tomorrow’s departures. With one night before the tide turns, she must trace a missing crew through the silent terminals and decide which secret the harbor can afford to keep.',
+            'Two art thieves make a flawless getaway on a borrowed scooter. Halfway down the hill they notice they’ve stolen an empty frame. A note tucked into the gilding sends them racing through Bellora to find out who beat them to the painting.',
         director: 'Nadia Rook',
         actors: 'Mara Venn, Elias Shore, Tomas Bell, June Cross',
-        genre: 'Maritime Crime Thriller',
+        genre: 'Heist Comedy',
         rating: 8.2,
-        tagline: 'Every tide returns a secret.',
+        tagline: 'Perfect getaway. Wrong frame.',
         year: 2026,
     },
     {
@@ -279,7 +279,7 @@ export const NEW_MARKETING_MOVIES = [
     },
 ] as const satisfies readonly MarketingMovieFixture[];
 
-export const EXISTING_MARKETING_MOVIES = [
+const EXISTING_MARKETING_MOVIES = [
     {
         categoryKey: 'drama-documentary',
         name: 'Orchard Walls',

@@ -1,8 +1,23 @@
+<!-- Poster results: the next chunk is asked for two rows (~303 px each) ahead. -->
 <app-search-layout
+    [nearEndThresholdPx]="640"
     [searchTerm]="searchTerm()"
-    [resultsCount]="xtreamStore.searchResults().length"
-    [isLoading]="xtreamStore.isSearching()"
-    [hasError]="xtreamStore.searchError()"
+    [resultsCount]="
+        isGlobalSearch
+            ? globalResults().length
+            : xtreamStore.searchResults().length
+    "
+    [isLoading]="
+        isGlobalSearch
+            ? globalResults().length === 0 &&
+              (xtreamStore.isSearching() || additionalSearchPending())
+            : xtreamStore.isSearching()
+    "
+    [hasError]="
+        xtreamStore.searchError() &&
+        (!isGlobalSearch || globalResults().length === 0)
+    "
+    [hideEmpty]="isGlobalSearch && additionalSearchFailed()"
     (retryClick)="executeSearch()"
     [backAvailable]="backAvailable"
     [showResultsCount]="!isGlobalSearch || !groupByPlaylist()"
@@ -43,15 +58,6 @@
     <ng-container subheader>
         @if (isGlobalSearch) {
             <div class="global-search-subheader">
-                <div class="global-search-note">
-                    <mat-icon aria-hidden="true">info</mat-icon>
-                    <span>
-                        {{
-                            'PORTALS.SEARCH_VIEW.GLOBAL_SEARCH_SOURCE_NOTE'
-                                | translate
-                        }}
-                    </span>
-                </div>
                 <div class="global-search-controls">
                     <div class="global-search-filters">
                         @for (filter of filterConfig; track filter.key) {
@@ -90,6 +96,24 @@
         }
     </ng-container>
 
+    <ng-container results-prefix>
+        <ng-content select="[global-search-prefix]" />
+        @if (
+            isGlobalSearch &&
+            xtreamStore.searchError() &&
+            globalResults().length > 0
+        ) {
+            <div class="global-search-retry">
+                <span role="status">{{
+                    'PORTALS.SEARCH_VIEW.ERROR_TITLE' | translate
+                }}</span>
+                <button type="button" mat-button (click)="executeSearch()">
+                    {{ 'PORTALS.GRID.RETRY' | translate }}
+                </button>
+            </div>
+        }
+    </ng-container>
+
     <!-- Results -->
     <ng-container results>
         @if (isGlobalSearch) {
@@ -102,8 +126,7 @@
                             'XTREAM.GLOBAL_SEARCH_SUMMARY'
                                 | translate
                                     : {
-                                          count: xtreamStore.searchResults()
-                                              .length,
+                                          count: globalResults().length,
                                           playlists: groupedResults().length,
                                       }
                         }}
@@ -144,7 +167,7 @@
             } @else {
                 <!-- Flat list -->
                 <div class="results-grid">
-                    @for (item of xtreamStore.searchResults(); track item.id) {
+                    @for (item of globalResults(); track item.id) {
                         <app-content-card
                             [allowPostersOnly]="false"
                             [posterUrl]="item.poster_url ?? undefined"
@@ -158,7 +181,7 @@
             }
             @if (isLoadingMoreGlobalResults()) {
                 <div class="global-search-loading-more">
-                    <mat-spinner diameter="18" />
+                    <mat-spinner diameter="16" />
                     <span>
                         {{
                             'PORTALS.SEARCH_VIEW.LOADING_MORE_RESULTS'
@@ -182,5 +205,43 @@
                 }
             </div>
         }
+    </ng-container>
+    @if (
+        excludeHidden() ||
+        !filters().live ||
+        !filters().movie ||
+        !filters().series
+    ) {
+        <!-- Nothing matched while part of the catalog was left out: the
+             empty state offers the wider search instead of only a retype. -->
+        <div
+            no-results-actions
+            class="search-widen"
+            data-test-id="search-widen"
+        >
+            @if (!filters().live || !filters().movie || !filters().series) {
+                <button
+                    mat-button
+                    type="button"
+                    data-test-id="search-widen-types"
+                    (click)="searchAllTypes()"
+                >
+                    {{ 'PORTALS.SEARCH_VIEW.WIDEN_ALL_TYPES' | translate }}
+                </button>
+            }
+            @if (excludeHidden()) {
+                <button
+                    mat-button
+                    type="button"
+                    data-test-id="search-widen-hidden"
+                    (click)="toggleExcludeHidden(false)"
+                >
+                    {{ 'PORTALS.SEARCH_VIEW.WIDEN_HIDDEN' | translate }}
+                </button>
+            }
+        </div>
+    }
+    <ng-container empty>
+        <ng-content select="[global-search-suffix]" />
     </ng-container>
 </app-search-layout>

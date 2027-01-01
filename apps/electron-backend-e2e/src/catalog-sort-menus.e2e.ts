@@ -10,6 +10,7 @@ import {
     expect,
     launchElectronApp,
     openSettings,
+    openSettingsSection,
     openSources,
     openWorkspaceSection,
     resetMockServers,
@@ -40,7 +41,7 @@ const locales = ['en', 'de', 'ru', 'hu'] as const;
 type Locale = (typeof locales)[number];
 
 /**
- * Per locale, in menu order: the visible chip text of the six content sorts
+ * Per locale, in menu order: the visible chip text of the content sorts
  * and the full text screen readers get instead.
  */
 function sortChipLabels(
@@ -57,6 +58,7 @@ function sortChipLabels(
                 SORT_LABEL: string;
                 SORT_DATE_DESC: string;
                 SORT_DATE_ASC: string;
+                SORT_PROVIDER_ORDER: string;
                 SORT_NAME_ASC: string;
                 SORT_NAME_DESC: string;
                 SORT_TOP_RATED: string;
@@ -64,6 +66,7 @@ function sortChipLabels(
                 SORT_CHIP: {
                     NEWEST: string;
                     OLDEST: string;
+                    PROVIDER: string;
                     TOP_RATED: string;
                     LOWEST_RATED: string;
                 };
@@ -74,6 +77,7 @@ function sortChipLabels(
         [
             [workspace.SORT_CHIP.NEWEST, workspace.SORT_DATE_DESC],
             [workspace.SORT_CHIP.OLDEST, workspace.SORT_DATE_ASC],
+            [workspace.SORT_CHIP.PROVIDER, workspace.SORT_PROVIDER_ORDER],
             [workspace.SORT_NAME_ASC, workspace.SORT_NAME_ASC],
             [workspace.SORT_NAME_DESC, workspace.SORT_NAME_DESC],
             [workspace.SORT_CHIP.TOP_RATED, workspace.SORT_TOP_RATED],
@@ -262,6 +266,26 @@ test.describe('Electron catalog sort menus', () => {
                 page.locator('app-category-content-view mat-card').first()
             ).toBeVisible({ timeout: 20_000 });
 
+            const card = page.locator('app-grid-list mat-card').first();
+            const title = card.locator('.title');
+            await expect(title).toBeVisible();
+            const catalogUrl = page.url();
+            for (const showTitles of [false, true]) {
+                await openSettings(page);
+                await openSettingsSection(page, 'appearance');
+                const toggle = page
+                    .getByTestId('cover-titles-toggle')
+                    .getByRole('switch');
+                await expect(toggle).toBeChecked({ checked: !showTitles });
+                await toggle.click();
+                await saveSettings(page);
+
+                await page.getByTestId('workspace-header-back').click();
+                await expect(page).toHaveURL(catalogUrl);
+                await expect(card).toBeVisible();
+                await expect(title).toHaveCount(Number(showTitles));
+            }
+
             // A rating threshold shows the second chip next to the sort one.
             let menu = await openRefineMenu(page);
             const thresholds = await openRatingSubmenu(page);
@@ -338,7 +362,11 @@ test.describe('Electron catalog sort menus', () => {
                 menu = await openRefineMenu(page);
                 const groups = menu.getByRole('group');
                 await expect(groups).toHaveCount(1);
-                await expectRadioGroup(groups.nth(0), 5, `${locale} sort`);
+                await expectRadioGroup(
+                    groups.nth(0),
+                    chipLabels.length - 1,
+                    `${locale} sort`
+                );
                 // The thresholds row starts its label on the sort labels'
                 // edge and names the active threshold.
                 const ratingRow = menu.locator('.refine-rating-trigger');
@@ -403,14 +431,22 @@ test.describe('Electron catalog sort menus', () => {
                             chipsTop: chips.top,
                             chipsRight: chips.right,
                             actionLeft: action.left,
+                            actionCenter: action.y + action.height / 2,
+                            actionBottom: action.bottom,
                         };
                     });
                 expect(
                     bounds.overflow,
                     `${width}: toolbar fits`
                 ).toBeLessThanOrEqual(1);
-                expect(bounds.actionLeft).toBeGreaterThan(bounds.chipsRight);
+                expect(
+                    Math.abs(bounds.metaCenter - bounds.actionCenter),
+                    `${width}: Refine shares the title row`
+                ).toBeLessThanOrEqual(1);
                 if (bounds.paneWidth > 640) {
+                    expect(bounds.actionLeft).toBeGreaterThan(
+                        bounds.chipsRight
+                    );
                     expect(
                         Math.abs(bounds.metaCenter - bounds.chipsCenter),
                         `${width}: long title shares the controls row`
@@ -419,7 +455,9 @@ test.describe('Electron catalog sort menus', () => {
                     expect(
                         bounds.chipsTop,
                         `${width}: narrow toolbar keeps a separate controls row`
-                    ).toBeGreaterThan(bounds.metaBottom);
+                    ).toBeGreaterThan(
+                        Math.max(bounds.metaBottom, bounds.actionBottom)
+                    );
                 }
             }
         } finally {

@@ -91,7 +91,7 @@ Relevant commands:
 ```sh
 pnpm nx test tv-tests
 pnpm nx test shared-tmdb --runInBand --coverage
-pnpm nx test services --runInBand --testPathPatterns=libs/services/src/lib/tmdb/
+pnpm nx test shared-tmdb-runtime --runInBand
 pnpm nx run-many -t lint -p tv,tv-feature,tv-ui,tv-data-access,tv-util,tv-tests,tv-e2e,shared-tmdb,services --parallel=3
 pnpm nx run-many -t typecheck -p tv,tv-tests,tv-e2e --parallel=3
 TV_E2E_PORT_OFFSET=700 pnpm nx e2e tv-e2e

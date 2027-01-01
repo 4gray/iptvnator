@@ -324,3 +324,72 @@ test('an exact match cannot auto-open when a portal repeats pages instead of com
     );
     assert.equal(calls, 2);
 });
+
+for (const [pageSize, rows, expectedPages] of [
+    [40, 801, 21],
+    [40, 1200, 30],
+    [60, 1200, 20],
+    [50, 1000, 20],
+    [15, 300, 20],
+] as const) {
+    test(`filmography combines early and late matches across ${rows} rows with ${pageSize}-item pages`, async () => {
+        const wanted = [item('early'), item('late')];
+        const items = Array.from({ length: rows }, (_, i) =>
+            i === 0
+                ? wanted[0]
+                : i === rows - 1
+                  ? wanted[1]
+                  : item('other-' + i, { title: 'Unrelated' })
+        );
+        let requests = 0;
+        const client = provider(async (_kind, _category, page) => {
+            requests++;
+            return {
+                items: items.slice(page * pageSize, (page + 1) * pageSize),
+                total: items.length,
+                page,
+                pageSize,
+                categories: [],
+            };
+        });
+        assert.deepEqual(
+            await findFilmographyTitle(client, 'source', credit, signal()),
+            {
+                status: 'choices',
+                items: wanted,
+            }
+        );
+        assert.equal(requests, expectedPages);
+    });
+}
+
+for (const [pageSize, limit] of [
+    [40, 30],
+    [60, 20],
+    [50, 20],
+    [15, 20],
+] as const) {
+    test(`filmography with ${pageSize}-item pages refuses incomplete results after ${limit} requests`, async () => {
+        const items = Array.from({ length: pageSize * limit + 1 }, (_, i) =>
+            i === 0
+                ? item('possible-match')
+                : item('other-' + i, { title: 'Unrelated' })
+        );
+        let requests = 0;
+        const client = provider(async (_kind, _category, page) => {
+            requests++;
+            return {
+                items: items.slice(page * pageSize, (page + 1) * pageSize),
+                total: items.length,
+                page,
+                pageSize,
+                categories: [],
+            };
+        });
+        await assert.rejects(
+            findFilmographyTitle(client, 'source', credit, signal()),
+            /incomplete/
+        );
+        assert.equal(requests, limit);
+    });
+}

@@ -5,6 +5,10 @@
     "projectType": "library",
     "tags": ["scope:shared", "domain:shared-contracts", "type:util"],
     "targets": {
+        "test": {
+            "executor": "nx:run-commands",
+            "metadata": { "technologies": ["vitest"] }
+        },
         "build": {
             "executor": "@nx/js:tsc",
             "outputs": ["{options.outputPath}"],

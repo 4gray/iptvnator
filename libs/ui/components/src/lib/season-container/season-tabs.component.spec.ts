@@ -14,7 +14,7 @@ describe('Season tabs keyboard navigation', () => {
         const tabs = Array.from(
             fixture.nativeElement.querySelectorAll('[role="tab"]')
         ) as HTMLButtonElement[];
-        const selected = jest.fn((key: string) => {
+        const selected = vi.fn((key: string) => {
             fixture.componentRef.setInput('selectedSeason', key);
             fixture.detectChanges();
         });
@@ -73,7 +73,7 @@ describe('Season tabs keyboard navigation', () => {
         const tabs = Array.from(
             fixture.nativeElement.querySelectorAll('[role="tab"]')
         ) as HTMLButtonElement[];
-        const selected = jest.fn();
+        const selected = vi.fn();
         fixture.componentInstance.seasonSelected.subscribe(selected);
         tabs[0].dispatchEvent(
             new KeyboardEvent('keydown', {

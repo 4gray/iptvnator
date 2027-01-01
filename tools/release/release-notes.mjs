@@ -264,7 +264,7 @@ export function validateNote(note) {
  * @returns {{ notes: object[], errors: string[] }}
  */
 export function loadNotes(directory) {
-    let entries = [];
+    let entries;
 
     try {
         entries = readdirSync(directory);

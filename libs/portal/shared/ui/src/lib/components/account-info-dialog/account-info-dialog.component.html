@@ -1,0 +1,235 @@
+<app-dialog-shell
+    icon="account_circle"
+    [bodyFocusable]="true"
+    [heading]="headingKey() | translate"
+    [subtitle]="subtitle()"
+>
+    <!-- The slot wrapper stays outside the loop: a control-flow block at the
+         content's top level would be projected into the body. -->
+    <div appDialogHeaderEnd class="account-dialog__status-cluster">
+        @for (pill of pills(); track $index) {
+            <span
+                class="account-dialog__status-pill"
+                [class.account-dialog__status-pill--active]="
+                    pill.modifier === 'active'
+                "
+                [class.account-dialog__status-pill--trial]="
+                    pill.modifier === 'trial'
+                "
+                [class.account-dialog__status-pill--cached]="
+                    pill.modifier === 'cached'
+                "
+            >
+                @if (pill.translate) {
+                    {{ pill.text | translate }}
+                } @else {
+                    {{ pill.text }}
+                }
+            </span>
+        }
+    </div>
+    <section class="account-dialog__hero">
+        <div class="account-dialog__hero-copy">
+            <div class="account-dialog__eyebrow">
+                <span class="account-dialog__eyebrow-mark"></span>
+                @for (segment of eyebrow(); track $index) {
+                    @if (!$first) {
+                        <span class="account-dialog__eyebrow-divider"></span>
+                    }
+                    @if (segment.translate) {
+                        {{ segment.text | translate }}
+                    } @else {
+                        {{ segment.text }}
+                    }
+                }
+            </div>
+
+            @if (message(); as heroMessage) {
+                <div class="account-dialog__message">
+                    @if (heroMessage.translate) {
+                        {{ heroMessage.text | translate }}
+                    } @else {
+                        {{ heroMessage.text }}
+                    }
+                    @if (heroMessage.retry) {
+                        <button mat-button (click)="retry.emit()">
+                            {{ 'PORTALS.REQUESTS_PAUSED.RETRY' | translate }}
+                        </button>
+                    }
+                </div>
+            } @else if (loadState() === 'loading') {
+                <p class="account-dialog__loading-copy">
+                    {{ 'LOADING' | translate }}...
+                </p>
+            }
+        </div>
+
+        <div
+            class="account-dialog__hero-stats"
+            [class.account-dialog__hero-stats--three]="statColumns() === 3"
+        >
+            @if (loadState() === 'ready') {
+                @for (stat of stats(); track stat.labelKey) {
+                    <article class="account-stat">
+                        <div class="account-stat__icon">
+                            <mat-icon>{{ stat.icon }}</mat-icon>
+                        </div>
+                        <div class="account-stat__label">
+                            {{ stat.labelKey | translate }}
+                        </div>
+                        <div
+                            class="account-stat__value"
+                            [class.account-stat__value--warning]="stat.warning"
+                        >
+                            {{ stat.value }}
+                        </div>
+                        @if (stat.meter !== null && stat.meter !== undefined) {
+                            <div class="account-stat__meter">
+                                <span [style.width.%]="stat.meter"></span>
+                            </div>
+                        }
+                    </article>
+                }
+            } @else if (loadState() === 'loading') {
+                @for (item of skeletonStats(); track item) {
+                    <div class="account-skeleton account-skeleton--stat"></div>
+                }
+            }
+        </div>
+    </section>
+
+    <div class="account-dialog__content">
+        @if (loadState() === 'error') {
+            <section class="account-dialog__error-state">
+                <div class="account-dialog__error-icon">
+                    <mat-icon>signal_wifi_connected_no_internet_4</mat-icon>
+                </div>
+                <h3>
+                    {{
+                        (requestsPaused()
+                            ? 'PORTALS.REQUESTS_PAUSED.TITLE'
+                            : 'PORTALS.ERROR_VIEW.PORTAL_UNAVAILABLE.TITLE'
+                        ) | translate
+                    }}
+                </h3>
+                <p>
+                    {{
+                        (requestsPaused()
+                            ? 'PORTALS.REQUESTS_PAUSED.DESCRIPTION'
+                            : 'PORTALS.ERROR_VIEW.PORTAL_UNAVAILABLE.DESCRIPTION'
+                        ) | translate
+                    }}
+                </p>
+                <button mat-flat-button type="button" (click)="retry.emit()">
+                    {{
+                        (requestsPaused()
+                            ? 'PORTALS.REQUESTS_PAUSED.RETRY'
+                            : 'RETRY'
+                        ) | translate
+                    }}
+                </button>
+            </section>
+        } @else if (loadState() === 'loading') {
+            <div class="account-dialog__grid">
+                @for (panel of skeletonPanels; track panel) {
+                    <section class="account-panel account-panel--loading">
+                        <div
+                            class="account-skeleton account-skeleton--heading"
+                        ></div>
+                        @for (row of skeletonRowItems(); track row) {
+                            <div
+                                class="account-skeleton account-skeleton--row"
+                            ></div>
+                        }
+                        <div
+                            class="account-skeleton account-skeleton--row short"
+                        ></div>
+                    </section>
+                }
+            </div>
+        } @else {
+            <div class="account-dialog__grid">
+                @for (panel of panels(); track panel.titleKey) {
+                    <section class="account-panel">
+                        <div class="account-panel__header">
+                            <h3>{{ panel.titleKey | translate }}</h3>
+                            @if (panel.descriptionKey) {
+                                <p class="account-panel__description">
+                                    {{ panel.descriptionKey | translate }}
+                                </p>
+                            }
+                        </div>
+
+                        @if (panel.rows.length === 0 && panel.empty) {
+                            <div class="account-dialog__empty-copy">
+                                <h4>{{ panel.empty.titleKey | translate }}</h4>
+                                <p>
+                                    {{ panel.empty.descriptionKey | translate }}
+                                </p>
+                            </div>
+                        } @else {
+                            <dl class="account-detail-list">
+                                @for (row of panel.rows; track row.labelKey) {
+                                    <div class="account-detail-row">
+                                        <dt>{{ row.labelKey | translate }}</dt>
+                                        <dd
+                                            [class.account-detail-row__value--mono]="
+                                                row.mono
+                                            "
+                                            [class.account-detail-row__value--accent]="
+                                                row.tone === 'accent'
+                                            "
+                                            [class.account-detail-row__value--positive]="
+                                                row.tone === 'positive'
+                                            "
+                                            [class.account-detail-row__value--warning]="
+                                                row.tone === 'warning'
+                                            "
+                                        >
+                                            @if (row.translateValue) {
+                                                {{ row.value | translate }}
+                                            } @else {
+                                                {{ row.value }}
+                                            }
+                                        </dd>
+                                    </div>
+                                }
+                            </dl>
+                        }
+
+                        @if (panel.chips; as chips) {
+                            <div class="account-chip-section">
+                                <p class="account-chip-section__label">
+                                    {{ chips.labelKey | translate }}
+                                </p>
+                                <div class="account-chip-group">
+                                    @for (chip of chips.items; track $index) {
+                                        <span
+                                            class="account-chip"
+                                            [class.account-chip--mono]="
+                                                chips.mono
+                                            "
+                                        >
+                                            {{
+                                                chip.labelKey
+                                                    ? (chip.labelKey
+                                                          | translate) + ' '
+                                                    : ''
+                                            }}{{ chip.value }}
+                                        </span>
+                                    } @empty {
+                                        <span
+                                            class="account-chip account-chip--muted"
+                                        >
+                                            -
+                                        </span>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </section>
+                }
+            </div>
+        }
+    </div>
+</app-dialog-shell>

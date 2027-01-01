@@ -21,4 +21,23 @@ export interface CatalogTitleMatch {
      * "Blade Runner" from claiming a catalog "Blade Runner 2049".
      */
     trailingYear: number | null;
+    /**
+     * Present when the row comes from the local copy of a Stalker catalog.
+     * `categoryId` and `xtreamId` are 0 then: a Stalker title is opened by
+     * handing over `item`, the row as the portal listed it.
+     */
+    stalker?: CatalogTitleMatchStalkerRow;
+}
+
+interface CatalogTitleMatchStalkerRow {
+    /** The catalog section the row is listed in. */
+    section: 'vod' | 'series';
+    providerId: string;
+    categoryId: string | null;
+    item: Record<string, unknown>;
+}
+
+export interface CatalogTitleMatchOptions {
+    /** Also match the finished local copies of Stalker catalogs. */
+    stalker?: boolean;
 }

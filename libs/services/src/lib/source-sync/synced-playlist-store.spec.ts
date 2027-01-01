@@ -588,6 +588,33 @@ describe('source synchronization with local activity', () => {
             updateDate: 2,
         });
     });
+    it('rejects a legacy server remap to a different M3U path before merging activity', async () => {
+        const { store, request, rows } = setup();
+        const original: SourceDefinition = {
+            id: 'a',
+            title: 'First',
+            kind: 'm3u-url',
+            url: 'https://host.test/list',
+        };
+        rows.set('a', applySourceDefinition(original));
+        request.mockResolvedValueOnce({
+            status: 200,
+            body: original,
+            etag: '"2"',
+        });
+        await expect(
+            store.dbUpsertAppPlaylist({
+                ...applySourceDefinition({
+                    ...original,
+                    id: 'draft',
+                    url: 'https://host.test/list/',
+                }),
+                favorites: ['https://media.example.test/demo.ts'],
+            })
+        ).rejects.toThrow('SOURCE_SYNC.CONFLICT');
+        expect(rows.get('a')?.favorites).toEqual([]);
+    });
+
     it('returns a deduplicated canonical source without mutating the dispatched input', async () => {
         const { store, request, rows } = setup();
         const draft = Object.freeze({

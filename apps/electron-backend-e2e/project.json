@@ -8,6 +8,7 @@
         "electron-backend",
         "web",
         "web-backend",
+        "remote-control-web",
         "stalker-mock-server",
         "xtream-mock-server"
     ],
@@ -20,6 +21,14 @@
             "options": {
                 "cwd": "{workspaceRoot}",
                 "command": "playwright test --config=apps/electron-backend-e2e/playwright.source-sync.config.ts"
+            }
+        },
+        "hosted-server": {
+            "dependsOn": ["electron-backend:build-e2e", "web-backend:build", "web:build-hosted"],
+            "executor": "nx:run-commands",
+            "options": {
+                "command": "playwright test --config=apps/electron-backend-e2e/playwright.config.ts hosted-server.e2e.ts",
+                "env": { "IPTVNATOR_E2E_HOSTED_SERVER": "1" }
             }
         },
         "e2e": {
@@ -81,6 +90,43 @@
                 "command": "playwright test --config=playwright.journeys.config.ts"
             }
         },
+        "journeys-m3u-favorites": {
+            "dependsOn": ["electron-backend:build-performance"],
+            "executor": "nx:run-commands",
+            "cache": false,
+            "parallelism": false,
+            "options": {
+                "cwd": "apps/electron-backend-e2e",
+                "env": { "IPTVNATOR_JOURNEY_M3U_FAVORITES": "1" },
+                "command": "playwright test --config=playwright.journeys.config.ts src/journeys/m3u-favorite-mutation.journey.ts"
+            }
+        },
+        "journeys-search-large": {
+            "dependsOn": ["electron-backend:build-performance"],
+            "executor": "nx:run-commands",
+            "cache": false,
+            "parallelism": false,
+            "options": {
+                "cwd": "apps/electron-backend-e2e",
+                "env": {
+                    "IPTVNATOR_JOURNEY_SEARCH_LARGE": "1"
+                },
+                "command": "playwright test --config=playwright.journeys.config.ts src/journeys/search-large.journey.ts"
+            }
+        },
+        "journeys-open-source-large": {
+            "dependsOn": ["electron-backend:build-performance"],
+            "executor": "nx:run-commands",
+            "cache": false,
+            "parallelism": false,
+            "options": {
+                "cwd": "apps/electron-backend-e2e",
+                "env": {
+                    "IPTVNATOR_JOURNEY_OPEN_SOURCE_LARGE": "1"
+                },
+                "command": "playwright test --config=playwright.journeys.config.ts src/journeys/open-source-large.journey.ts"
+            }
+        },
         "journeys-large-library": {
             "dependsOn": ["electron-backend:build-performance"],
             "executor": "nx:run-commands",
@@ -110,6 +156,18 @@
             "options": {
                 "cwd": "apps/electron-backend-e2e",
                 "command": "playwright test --config=playwright.compositing.config.ts"
+            }
+        },
+        "packaged-native-view-smoke": {
+            "executor": "nx:run-commands",
+            "cache": false,
+            "outputs": [
+                "{workspaceRoot}/dist/playwright-report/electron-backend-e2e/packaged-native-view-smoke",
+                "{workspaceRoot}/dist/test-results/electron-backend-e2e/packaged-native-view-smoke"
+            ],
+            "options": {
+                "cwd": "apps/electron-backend-e2e",
+                "command": "playwright test --config=playwright.packaged-native-view.config.ts"
             }
         },
         "packaged-frame-copy-smoke": {

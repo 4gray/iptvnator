@@ -2,6 +2,7 @@ import {
     APP_KEYBOARD_SHORTCUTS,
     getKeyboardShortcutGroups,
     isKeyboardShortcutHelpTrigger,
+    isMiniPlayerShortcut,
     isWorkspaceBackShortcut,
     resolveZoomShortcutAction,
 } from './keyboard-shortcuts';
@@ -105,6 +106,32 @@ describe('keyboard shortcuts registry', () => {
                 ['Cmd', '['],
             ]);
         }
+    });
+
+    describe('isMiniPlayerShortcut', () => {
+        const key = (init: KeyboardEventInit) =>
+            new KeyboardEvent('keydown', init);
+
+        it('is a plain I, in either case', () => {
+            expect(isMiniPlayerShortcut(key({ key: 'i' }))).toBe(true);
+            expect(isMiniPlayerShortcut(key({ key: 'I' }))).toBe(true);
+        });
+
+        it('is not a chord, a held key or another key', () => {
+            expect(isMiniPlayerShortcut(key({ key: 'i', ctrlKey: true }))).toBe(
+                false
+            );
+            expect(isMiniPlayerShortcut(key({ key: 'i', metaKey: true }))).toBe(
+                false
+            );
+            expect(isMiniPlayerShortcut(key({ key: 'i', altKey: true }))).toBe(
+                false
+            );
+            expect(isMiniPlayerShortcut(key({ key: 'i', repeat: true }))).toBe(
+                false
+            );
+            expect(isMiniPlayerShortcut(key({ key: 'o' }))).toBe(false);
+        });
     });
 
     describe('isWorkspaceBackShortcut', () => {
@@ -225,7 +252,10 @@ describe('keyboard shortcuts registry', () => {
 
         it('maps Ctrl and +/=/-/_/0 on Windows and Linux', () => {
             expect(
-                resolveZoomShortcutAction(press({ key: '=', ctrlKey: true }), other)
+                resolveZoomShortcutAction(
+                    press({ key: '=', ctrlKey: true }),
+                    other
+                )
             ).toBe('in');
             // Ctrl+Shift+= reports the shifted character.
             expect(
@@ -235,7 +265,10 @@ describe('keyboard shortcuts registry', () => {
                 )
             ).toBe('in');
             expect(
-                resolveZoomShortcutAction(press({ key: '-', ctrlKey: true }), other)
+                resolveZoomShortcutAction(
+                    press({ key: '-', ctrlKey: true }),
+                    other
+                )
             ).toBe('out');
             expect(
                 resolveZoomShortcutAction(
@@ -244,7 +277,10 @@ describe('keyboard shortcuts registry', () => {
                 )
             ).toBe('out');
             expect(
-                resolveZoomShortcutAction(press({ key: '0', ctrlKey: true }), other)
+                resolveZoomShortcutAction(
+                    press({ key: '0', ctrlKey: true }),
+                    other
+                )
             ).toBe('reset');
         });
 
@@ -271,13 +307,22 @@ describe('keyboard shortcuts registry', () => {
 
         it('uses Cmd on macOS and Ctrl elsewhere, never Alt', () => {
             expect(
-                resolveZoomShortcutAction(press({ key: '=', metaKey: true }), mac)
+                resolveZoomShortcutAction(
+                    press({ key: '=', metaKey: true }),
+                    mac
+                )
             ).toBe('in');
             expect(
-                resolveZoomShortcutAction(press({ key: '=', ctrlKey: true }), mac)
+                resolveZoomShortcutAction(
+                    press({ key: '=', ctrlKey: true }),
+                    mac
+                )
             ).toBeNull();
             expect(
-                resolveZoomShortcutAction(press({ key: '=', metaKey: true }), other)
+                resolveZoomShortcutAction(
+                    press({ key: '=', metaKey: true }),
+                    other
+                )
             ).toBeNull();
             expect(
                 resolveZoomShortcutAction(
@@ -294,14 +339,24 @@ describe('keyboard shortcuts registry', () => {
         });
 
         it('ignores unmodified keys and unrelated combinations', () => {
-            expect(resolveZoomShortcutAction(press({ key: '=' }), other)).toBeNull();
             expect(
-                resolveZoomShortcutAction(press({ key: 'k', ctrlKey: true }), other)
+                resolveZoomShortcutAction(press({ key: '=' }), other)
+            ).toBeNull();
+            expect(
+                resolveZoomShortcutAction(
+                    press({ key: 'k', ctrlKey: true }),
+                    other
+                )
             ).toBeNull();
             // Digit0 with Shift is ")" on US layouts — not a reset.
             expect(
                 resolveZoomShortcutAction(
-                    press({ key: ')', code: 'Digit0', ctrlKey: true, shiftKey: true }),
+                    press({
+                        key: ')',
+                        code: 'Digit0',
+                        ctrlKey: true,
+                        shiftKey: true,
+                    }),
                     other
                 )
             ).toBeNull();
@@ -332,10 +387,7 @@ describe('keyboard shortcuts registry', () => {
             isElectron: true,
         });
 
-        expect(findChordLabels(groups, 'seek')).toEqual([
-            ['←'],
-            ['→'],
-        ]);
+        expect(findChordLabels(groups, 'seek')).toEqual([['←'], ['→']]);
         expect(findChordLabels(groups, 'close-dialogs')).toEqual([['Esc']]);
     });
 

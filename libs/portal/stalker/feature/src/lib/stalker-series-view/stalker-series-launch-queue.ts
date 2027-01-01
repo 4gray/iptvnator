@@ -16,6 +16,14 @@ export interface StalkerSeriesLaunchRelease {
  * launch of one series settling must not drop what another series holds.
  */
 export class StalkerSeriesLaunchQueue {
+    private generation = 0;
+
+    retire(): void {
+        this.generation++;
+        this.launching.clear();
+        this.choices.clear();
+    }
+
     private readonly launching = new Map<string, number>();
     private readonly choices = new Map<string, () => void>();
 
@@ -43,21 +51,26 @@ export class StalkerSeriesLaunchQueue {
         launch: () => Promise<void>,
         release: StalkerSeriesLaunchRelease
     ): Promise<void> {
+        const generation = this.generation;
         this.count(seriesKey, 1);
         try {
             await launch();
         } finally {
-            try {
-                await this.releaseChoice(seriesKey, release);
-            } finally {
-                this.count(seriesKey, -1);
+            if (generation === this.generation) {
+                try {
+                    await this.releaseChoice(seriesKey, release, generation);
+                } finally {
+                    if (generation === this.generation)
+                        this.count(seriesKey, -1);
+                }
             }
         }
     }
 
     private async releaseChoice(
         seriesKey: string,
-        release: StalkerSeriesLaunchRelease
+        release: StalkerSeriesLaunchRelease,
+        generation: number
     ): Promise<void> {
         if (!this.choices.has(seriesKey)) return;
         if (!release.stillShown()) {
@@ -65,6 +78,7 @@ export class StalkerSeriesLaunchQueue {
             return;
         }
         const replaced = await release.replacePlayer();
+        if (generation !== this.generation) return;
         // The latest choice wins, including one held while the player closed.
         const choice = this.choices.get(seriesKey);
         this.choices.delete(seriesKey);

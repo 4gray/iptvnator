@@ -1,4 +1,4 @@
-import { spawn } from 'child_process';
+import type { ChildProcess } from 'child_process';
 import {
     ExternalPlayerSession,
     PlayerContentInfo,
@@ -6,29 +6,25 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     MPV_PLAYER_ARGUMENTS,
-    MPV_PLAYER_PATH,
     MPV_REUSE_INSTANCE,
     store,
 } from '../services/store.service';
 import {
     buildExternalPlayerSpawnSpec,
+    buildFreshMpvArgs,
     buildPlayerArgsWithCustomArguments,
-    getDefaultMpvPath,
     isRunningInFlatpak,
-    normalizeCustomPlayerPath,
-    parseExternalPlayerArguments,
-    PlayerPathOptions,
     resolveExternalPlayerLaunchContext,
     shouldReuseMpvInstance,
     shouldUseMpvSocketBridge,
 } from './external-player-launch-context';
-import { joinMpvHeaderFields } from '../util/mpv-string-list.util';
+import { mpvHttpOptions } from './mpv-http-options';
+import { traceOpenMpvPlayer } from './mpv-open-trace';
+import { getMpvPath } from './mpv-path';
 import { resolveEffectiveExternalPlaybackRequest } from './external-player-playback-request';
 import {
     buildPlayerStartError,
     externalPlayerSessions,
-    maskUrlForLogs,
-    sendPlayerErrorNotification,
     traceExternalPlayer,
 } from './external-player-runtime';
 import { externalPlayerProcessTeardownGate } from './external-player-process';
@@ -38,11 +34,22 @@ import {
     QueuedMpvLaunch,
     settleCancelledQueuedLaunch,
 } from './mpv-launch-queue';
+import { MpvReusableProcess } from './mpv-reusable-process';
+import type { MpvReuseAttemptState } from './mpv-reuse-types';
 import {
-    MpvReusableProcess,
-    MpvReuseAttemptState,
-} from './mpv-reusable-process';
-import { attachMpvOutputHandlers } from './mpv-output-errors';
+    completeFreshMpvLaunch,
+    freshMpvChildTermination,
+    prepareFreshMpvPlayback,
+    settleVetoedFreshMpvLaunch,
+} from './mpv-ipc-playback';
+import {
+    createMpvIpcEndpoint,
+    spawnPlayerWithEndpoint,
+} from './mpv-ipc-endpoint';
+import {
+    attachMpvOutputHandlers,
+    markMpvExitFailure,
+} from './mpv-output-errors';
 import {
     startPositionPolling,
     stopPositionPolling,
@@ -58,16 +65,11 @@ export interface OpenExternalPlayerRequest {
     contentInfo?: PlayerContentInfo;
     startTime?: number;
     headers?: Record<string, string>;
+    launchId?: string;
+    requestId?: string;
 }
 
 const reusableMpvProcess = new MpvReusableProcess();
-function getMpvPath(options: PlayerPathOptions = {}): string {
-    return (
-        normalizeCustomPlayerPath(store.get(MPV_PLAYER_PATH)) ??
-        getDefaultMpvPath(options)
-    );
-}
-
 export function setMpvReuseInstance(reuseInstance: boolean): void {
     traceExternalPlayer('set mpv reuse instance', { reuseInstance });
     store.set(MPV_REUSE_INSTANCE, reuseInstance);
@@ -92,6 +94,7 @@ export function shutdownMpvSession(): void {
         'kill reused mpv process on app shutdown',
         stopPositionPolling
     );
+    stopPositionPolling();
 }
 
 // MPV launches run one at a time; see MpvLaunchQueue. Each launch begins its
@@ -110,11 +113,9 @@ export function openMpvPlayer(
     }
     const displacedSessionId = externalPlayerSessions.getActiveSessionId();
     const session = externalPlayerSessions.beginSession({
+        ...request,
         player: 'mpv',
-        title: request.title,
-        thumbnail: request.thumbnail,
         streamUrl: request.url,
-        contentInfo: request.contentInfo,
     });
     return mpvLaunchQueue.enqueue(session, (queue) =>
         launchMpvPlayer(request, session, displacedSessionId, queue)
@@ -122,7 +123,13 @@ export function openMpvPlayer(
 }
 
 async function launchMpvPlayer(
-    {
+    request: OpenExternalPlayerRequest,
+    session: ExternalPlayerSession,
+    displacedSessionId: string | null,
+    queue: QueuedMpvLaunch,
+    forcePositional = false
+): Promise<ExternalPlayerSession> {
+    const {
         url,
         title,
         userAgent,
@@ -131,17 +138,13 @@ async function launchMpvPlayer(
         contentInfo,
         startTime,
         headers,
-    }: OpenExternalPlayerRequest,
-    session: ExternalPlayerSession,
-    displacedSessionId: string | null,
-    queue: QueuedMpvLaunch
-): Promise<ExternalPlayerSession> {
+    } = request;
     const current = externalPlayerSessions.getSession(session.id);
+    const settleStop = () =>
+        settleCancelledQueuedLaunch(session, queue.pendingStop());
     // Stopped while it waited in the queue, directly or by a later Stop.
     if (current?.status === 'closed') return current;
-    if (queue.queued && queue.cancelled()) {
-        return settleCancelledQueuedLaunch(session, queue.pendingStop());
-    }
+    if (queue.queued && queue.cancelled()) return settleStop();
     if (queue.queued) {
         // The last started launch owns the child the gate waits for; the
         // session displaced at enqueue time is the fallback.
@@ -171,13 +174,8 @@ async function launchMpvPlayer(
             requestedReuseInstance,
             isFlatpak
         );
-        const useMpvSocketBridge = shouldUseMpvSocketBridge(isFlatpak);
-        const {
-            effectiveOrigin,
-            effectiveReferer,
-            effectiveUserAgent,
-            headerFields,
-        } = resolveEffectiveExternalPlaybackRequest({
+        const useSocketBridge = shouldUseMpvSocketBridge(isFlatpak);
+        const playback = resolveEffectiveExternalPlaybackRequest({
             url,
             userAgent,
             referer,
@@ -185,31 +183,26 @@ async function launchMpvPlayer(
             headers,
         });
 
-        traceExternalPlayer('open mpv player', {
-            path: mpvLaunchContext.playerPath,
-            launchMode: mpvLaunchContext.mode,
+        const httpOptions = mpvHttpOptions(playback);
+
+        traceOpenMpvPlayer({
+            launchContext: mpvLaunchContext,
             requestedReuseInstance,
             reuseInstance,
-            stream: maskUrlForLogs(url),
-            hasUserAgent: Boolean(effectiveUserAgent),
-            hasReferer: Boolean(effectiveReferer),
-            hasOrigin: Boolean(effectiveOrigin),
-            headerCount: headerFields.length,
-            hasContentInfo: Boolean(contentInfo),
-            startTime: startTime ?? null,
-            customArgumentCount:
-                parseExternalPlayerArguments(customMpvArguments).length,
+            url,
+            playback,
+            contentInfo,
+            startTime,
+            customArguments: customMpvArguments,
         });
 
-        if (reuseInstance) {
-            const reused = await reusableMpvProcess.tryReuse({
+        if (reuseInstance && !forcePositional) {
+            const reused = await reusableMpvProcess.reuseOrRetire({
                 session,
                 previousProcessSessionId,
                 url,
                 title,
-                effectiveUserAgent,
-                effectiveReferer,
-                headerFields,
+                httpOptions,
                 contentInfo,
                 startTime,
                 state: reuseState,
@@ -217,68 +210,45 @@ async function launchMpvPlayer(
                 stopPositionPolling,
             });
             if (reused) return reused;
+            if (queue.stopped()) return settleStop();
         }
 
-        traceExternalPlayer('create new mpv instance');
+        const endpoint = useSocketBridge ? createMpvIpcEndpoint() : undefined;
+        const socketPath = endpoint?.path ?? null;
+        const tracksProcess = reuseInstance && !!socketPath;
+        const guideLaunch = !!session.launchId && !contentInfo;
+        const { media, overrides, startupOptions } = prepareFreshMpvPlayback(
+            mpvLaunchContext.playerPath,
+            socketPath,
+            tracksProcess,
+            guideLaunch,
+            forcePositional,
+            httpOptions
+        );
+        if (tracksProcess) media?.watchStop(reusableMpvProcess.watchStop());
+        const args = buildFreshMpvArgs(socketPath, {
+            ...startupOptions,
+            title,
+            startTime,
+            customArguments: customMpvArguments,
+        });
+        if (!media) args.push(url);
 
-        let socketPath: string | null = null;
-        const args: string[] = [];
-
-        if (useMpvSocketBridge) {
-            socketPath =
-                process.platform === 'win32'
-                    ? `\\\\.\\pipe\\mpv-${Date.now()}`
-                    : `/tmp/mpvsocket-${Date.now()}`;
-            args.push(`--input-ipc-server=${socketPath}`, '--idle=yes');
-        }
-
-        args.push('--ytdl=no');
-
-        if (effectiveUserAgent) {
-            args.push(`--user-agent=${effectiveUserAgent}`);
-        }
-
-        if (effectiveReferer) {
-            args.push(`--referrer=${effectiveReferer}`);
-        }
-
-        if (headerFields.length > 0) {
-            args.push(
-                `--http-header-fields=${joinMpvHeaderFields(headerFields)}`
-            );
-        }
-
-        if (title) {
-            args.push(`--force-media-title=${title}`);
-        }
-
-        if (startTime) {
-            args.push(`--start=${startTime}`);
-        }
-
-        args.push(url);
-
-        await new Promise<void>((resolve, reject) => {
+        let fallingBack = false;
+        let requestedClose: Promise<void> | undefined;
+        const terminate = freshMpvChildTermination();
+        const proc = await new Promise<ChildProcess>((resolve, reject) => {
             let settled = false;
-            let startConfirmationTimer: NodeJS.Timeout | null = null;
             const resolveLaunch = () => {
-                if (settled) {
-                    return;
-                }
+                if (settled) return;
                 settled = true;
-                if (startConfirmationTimer) {
-                    clearTimeout(startConfirmationTimer);
-                }
-                resolve();
+                clearTimeout(startConfirmationTimer);
+                resolve(proc);
             };
             const rejectLaunch = (error: Error) => {
-                if (settled) {
-                    return;
-                }
+                if (settled) return;
                 settled = true;
-                if (startConfirmationTimer) {
-                    clearTimeout(startConfirmationTimer);
-                }
+                clearTimeout(startConfirmationTimer);
                 reject(error);
             };
             const spawnSpec = buildExternalPlayerSpawnSpec(
@@ -288,16 +258,17 @@ async function launchMpvPlayer(
             // Reuse teardown yields while waiting for the old child. Another
             // external process may enter teardown during that window, so the
             // process-wide invariant must be checked at the actual spawn too.
-            externalPlayerProcessTeardownGate.assertLaunchAllowed();
-            const proc = spawn(spawnSpec.command, spawnSpec.args, {
-                shell: false,
-                detached: !reuseInstance,
-                stdio: reuseInstance ? ['ignore', 'pipe', 'pipe'] : 'ignore',
-            });
+            const proc = spawnPlayerWithEndpoint(
+                spawnSpec.command,
+                spawnSpec.args,
+                tracksProcess,
+                endpoint
+            );
 
             attachMpvOutputHandlers(proc);
 
             proc.on('error', (err) => {
+                media?.abort();
                 console.error('Failed to start MPV player:', err);
                 const processSessionId = reusableMpvProcess.sessionIdFor(
                     proc,
@@ -305,6 +276,7 @@ async function launchMpvPlayer(
                 );
                 reusableMpvProcess.clear(proc);
                 stopPositionPolling(processSessionId);
+                if (fallingBack) return resolveLaunch();
                 externalPlayerSessions.markError(
                     processSessionId,
                     `Failed to start MPV player: ${err.message}`,
@@ -316,54 +288,42 @@ async function launchMpvPlayer(
             });
 
             proc.on('exit', (code) => {
-                traceExternalPlayer('mpv exited', { code });
+                media?.abort();
                 const processSessionId = reusableMpvProcess.sessionIdFor(
                     proc,
                     session.id
                 );
                 reusableMpvProcess.clear(proc);
                 stopPositionPolling(processSessionId);
-
-                if (code !== 0 && code !== null) {
-                    console.error(
-                        `[MPV ERROR] MPV exited with error code ${code}`
-                    );
-                    sendPlayerErrorNotification(
-                        'MPV',
-                        `MPV player closed unexpectedly (exit code: ${code})`,
-                        'closed-unexpectedly'
-                    );
-                    externalPlayerSessions.markError(
-                        processSessionId,
-                        `MPV player closed unexpectedly (exit code: ${code})`,
-                        { code: 'closed-unexpectedly' }
-                    );
-                    resolveLaunch();
-                    return;
-                }
-
-                externalPlayerSessions.markClosed(processSessionId);
+                const stopping =
+                    externalPlayerSessions.isCloseRequested(processSessionId);
+                fallingBack ||= !!media?.awaitingDispatch && !stopping;
+                if (fallingBack && !stopping) return resolveLaunch();
+                if (code && !stopping)
+                    markMpvExitFailure(processSessionId, code);
+                else externalPlayerSessions.markClosed(processSessionId);
                 resolveLaunch();
             });
 
-            if (reuseInstance && socketPath) {
-                reusableMpvProcess.track(proc, socketPath, session.id);
-                traceExternalPlayer('stored mpv process for reuse', {
+            if (tracksProcess && socketPath) {
+                reusableMpvProcess.track(
+                    proc,
                     socketPath,
-                });
-            } else {
-                proc.unref();
-            }
+                    session.id,
+                    overrides
+                );
+            } else proc.unref();
 
-            externalPlayerSessions.attachCloser(session.id, async () => {
+            const closeChild = async () => {
+                media?.abort();
                 if (
-                    reuseInstance &&
+                    tracksProcess &&
                     !reusableMpvProcess.owns(proc, session.id)
                 ) {
                     return;
                 }
                 try {
-                    await externalPlayerProcessTeardownGate.terminate(proc);
+                    await terminate(proc);
                 } catch (error) {
                     const teardownError =
                         error instanceof Error
@@ -378,26 +338,60 @@ async function launchMpvPlayer(
                     rejectLaunch(teardownError);
                     throw teardownError;
                 }
-            });
+            };
+            externalPlayerSessions.attachCloser(
+                session.id,
+                () => (requestedClose = closeChild())
+            );
+            if (!tracksProcess && media)
+                mpvLaunchQueue.watchDetachedDispatch(session.id, media);
 
-            if (useMpvSocketBridge && contentInfo && socketPath) {
+            if (useSocketBridge && contentInfo && socketPath) {
                 startPositionPolling(socketPath, contentInfo, session.id);
             }
 
-            startConfirmationTimer = setTimeout(() => {
-                if (!proc.killed) {
-                    resolveLaunch();
-                }
+            const startConfirmationTimer = setTimeout(() => {
+                if (!proc.killed) resolveLaunch();
             }, 100);
             startConfirmationTimer.unref();
         });
 
-        return externalPlayerSessions.markOpened(session.id) ?? session;
+        const opened = await completeFreshMpvLaunch(
+            session,
+            socketPath,
+            () =>
+                !tracksProcess ||
+                reusableMpvProcess.currentSessionId() === session.id,
+            guideLaunch,
+            media,
+            tracksProcess
+        );
+        media?.settleDispatch();
+        if (opened && !fallingBack && !requestedClose && !media?.stopped)
+            return opened;
+        fallingBack = true;
+        try {
+            await (requestedClose ?? terminate(proc));
+        } catch (error) {
+            fallingBack = false;
+            freshTeardownUnconfirmed = true;
+            throw error;
+        }
+        if (queue.stopped() || requestedClose || media?.stopped)
+            return settleStop();
+        const vetoed = settleVetoedFreshMpvLaunch(session.id);
+        if (vetoed) return vetoed;
+        return launchMpvPlayer(
+            request,
+            session,
+            displacedSessionId,
+            queue,
+            true
+        );
     } catch (error) {
         console.error('Error opening MPV player:', error);
-        if (!reuseState.teardownUnconfirmed && !freshTeardownUnconfirmed) {
+        if (!reuseState.teardownUnconfirmed && !freshTeardownUnconfirmed)
             stopPositionPolling(session.id);
-        }
         const restoredSession =
             reuseState.teardownUnconfirmed &&
             !reuseState.contentMutated &&

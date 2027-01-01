@@ -8,6 +8,7 @@ import { TmdbSearchResult } from './tmdb.types';
 
 // Re-exported for existing consumers of the tmdb barrel
 export { extractYear, normalizeTitle } from '@iptvnator/shared/interfaces';
+export { resolveTmdbSearchDetails } from './tmdb-search-details';
 
 /**
  * Title matching for TMDB search results. Provider titles are noisy
@@ -326,9 +327,7 @@ export function pickConfidentMatch(
     }
 
     const exactTitleMatches = results.filter((result) =>
-        resultTitles(result, mediaType).some(
-            (title) => normalizeTitle(title) === wantedTitle
-        )
+        resultMatchesTitle(result, mediaType, wantedTitle)
     );
 
     if (exactTitleMatches.length === 0) {
@@ -371,4 +370,41 @@ export function pickConfidentMatch(
 
     // Without a year the title must be unambiguous
     return exactTitleMatches.length === 1 ? exactTitleMatches[0] : null;
+}
+
+function resultMatchesTitle(
+    result: TmdbSearchResult,
+    mediaType: TmdbMediaType,
+    normalizedTitle: string
+): boolean {
+    return resultTitles(result, mediaType).some(
+        (title) => normalizeTitle(title) === normalizedTitle
+    );
+}
+
+/** Keep confirmed deletions out of the title/year ranking. */
+export async function pickAvailableConfidentMatch(
+    results: TmdbSearchResult[],
+    query: Parameters<typeof pickConfidentMatch>[1],
+    mediaType: TmdbMediaType,
+    missingIds: readonly number[],
+    isRemoved: (id: number) => Promise<boolean>
+): Promise<TmdbSearchResult | null> {
+    const title = normalizeTitle(query.title);
+    if (!title) return null;
+    const candidates = results.filter(
+        (result) =>
+            !missingIds.includes(result.id) &&
+            resultMatchesTitle(result, mediaType, title)
+    );
+    const available = await Promise.all(
+        candidates.map(async (result) =>
+            (await isRemoved(result.id)) ? null : result
+        )
+    );
+    return pickConfidentMatch(
+        available.filter((result) => result !== null),
+        query,
+        mediaType
+    );
 }

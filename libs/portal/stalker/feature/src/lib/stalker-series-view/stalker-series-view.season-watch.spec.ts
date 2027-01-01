@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
+import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import {
@@ -9,21 +9,20 @@ import {
     PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
 import {
-    StalkerStore,
     StalkerEpisodeResolver,
     mapVodSeriesEpisodes,
     type StalkerMappedEpisode,
     type StalkerVodSource,
     type VodSeriesSeasonVm,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
-import {
-    CrossPortalSimilarService,
-    DownloadsService,
-    PlaybackPositionRuntimeBridgeService,
-    TmdbEnrichmentService,
-} from '@iptvnator/services';
+import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
+import { CrossPortalSimilarService } from '@iptvnator/services/cross-portal-similar';
+import { DownloadsService } from '@iptvnator/services/downloads';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { EMPTY, of } from 'rxjs';
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { StalkerCatalogFacadeService } from '../stalker-catalog-facade.service';
 import { StalkerSeriesPositionPartialSaveError } from './stalker-series-position-compatibility';
 import { StalkerSeriesViewComponent } from './stalker-series-view.component';
@@ -84,6 +83,7 @@ function createPosition(
 }
 
 describe('StalkerSeriesViewComponent season watched toggle', () => {
+    afterEach(() => setActivePersonalScope('shared'));
     let fixture: ComponentFixture<StalkerSeriesViewComponent>;
     let repositoryRows: PlaybackPositionData[];
     let repositoryOrder: string[];
@@ -147,14 +147,22 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
     }
 
     function snackBarCalls(): unknown[][] {
-        return (TestBed.inject(MatSnackBar).open as jest.Mock).mock.calls;
+        return (TestBed.inject(LazySnackBar).open as jest.Mock).mock.calls;
     }
 
     function expectSeasonToggleSnackbar(key: string): void {
-        expect(TestBed.inject(MatSnackBar).open).toHaveBeenCalledWith(
+        const failed = key === 'XTREAM.SERIES_WATCH_UPDATE_FAILED';
+        expect(TestBed.inject(LazySnackBar).open).toHaveBeenCalledWith(
             key,
-            undefined,
-            { duration: 5000 }
+            failed ? 'CLOSE' : undefined,
+            expect.objectContaining({
+                politeness: failed ? 'assertive' : 'polite',
+                panelClass: expect.arrayContaining([
+                    failed
+                        ? 'app-notification--error'
+                        : 'app-notification--success',
+                ]),
+            })
         );
     }
 
@@ -277,7 +285,6 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
                     useValue: {
                         isAvailable: false,
                         matchRecommendations: jest.fn(),
-                        buildLink: jest.fn(),
                     },
                 },
                 {
@@ -300,8 +307,8 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
                     },
                 },
                 {
-                    provide: MatSnackBar,
-                    useValue: { open: jest.fn() },
+                    provide: LazySnackBar,
+                    useValue: { open: jest.fn().mockResolvedValue(null) },
                 },
                 {
                     provide: StalkerCatalogFacadeService,
@@ -368,6 +375,118 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
         );
     });
 
+    it('stops a season batch before the next episode when the profile changes', async () => {
+        const [first, second] = await startWithTwoLoadedEpisodes();
+        const resolvePlayback = jest
+            .spyOn(TestBed.inject(StalkerStore), 'resolveVodPlayback')
+            .mockResolvedValue(null as never);
+        let release!: () => void;
+        savePlaybackPositionOrThrow.mockImplementationOnce(
+            () => new Promise<void>((resolve) => (release = resolve))
+        );
+        const pending =
+            fixture.componentInstance.handleSeasonPlaybackToggleRequested(
+                seasonToggleRequest([first, second], true)
+            );
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        fixture.componentInstance.onEpisodeClicked(
+            fixture.componentInstance.mappedSeasons()['1'][0]
+        );
+        setActivePersonalScope('profile:22222222-2222-4222-8222-222222222222');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        release();
+        await pending;
+        expect(savePlaybackPositionOrThrow).toHaveBeenCalledTimes(1);
+        expect(repositoryOrder).toEqual([]);
+        expect(resolvePlayback).not.toHaveBeenCalled();
+    });
+
+    it('starts an incoming profile episode without waiting for the retired watch batch', async () => {
+        const [first, second] = await startWithTwoLoadedEpisodes();
+        const resolvePlayback = jest
+            .spyOn(TestBed.inject(StalkerStore), 'resolveVodPlayback')
+            .mockResolvedValue({
+                streamUrl: 'https://media.example.test/episode',
+                title: 'Synthetic episode',
+            });
+        let finish!: () => void;
+        savePlaybackPositionOrThrow.mockImplementationOnce(
+            () => new Promise<void>((done) => (finish = done))
+        );
+        const old =
+            fixture.componentInstance.handleSeasonPlaybackToggleRequested(
+                seasonToggleRequest([first, second], true)
+            );
+        await new Promise((done) => setTimeout(done, 0));
+        setActivePersonalScope('profile:22222222-2222-4222-8222-222222222222');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        await settle();
+        try {
+            expect(fixture.componentInstance.seasonWatchBatchRunning()).toBe(
+                false
+            );
+            fixture.componentInstance.onEpisodeClicked(
+                fixture.componentInstance.mappedSeasons()['1'][0]
+            );
+            await Promise.resolve();
+            expect(resolvePlayback).toHaveBeenCalledTimes(1);
+        } finally {
+            finish();
+            await old;
+        }
+    });
+
+    it('keeps a new profile batch and its held episode when the outgoing batch finally settles', async () => {
+        const [first, second] = await startWithTwoLoadedEpisodes();
+        const resolvePlayback = jest
+            .spyOn(TestBed.inject(StalkerStore), 'resolveVodPlayback')
+            .mockResolvedValue({
+                streamUrl: 'https://media.example.test/episode',
+                title: 'Synthetic episode',
+            });
+        let finishOld!: () => void;
+        let finishNew!: () => void;
+        savePlaybackPositionOrThrow
+            .mockImplementationOnce(
+                () => new Promise<void>((done) => (finishOld = done))
+            )
+            .mockImplementationOnce(
+                () => new Promise<void>((done) => (finishNew = done))
+            );
+        const old =
+            fixture.componentInstance.handleSeasonPlaybackToggleRequested(
+                seasonToggleRequest([first], true)
+            );
+        await new Promise((done) => setTimeout(done, 0));
+        setActivePersonalScope('profile:22222222-2222-4222-8222-222222222222');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        await settle();
+        const incoming =
+            fixture.componentInstance.handleSeasonPlaybackToggleRequested(
+                seasonToggleRequest([second], true)
+            );
+        await new Promise((done) => setTimeout(done, 0));
+        try {
+            expect(savePlaybackPositionOrThrow).toHaveBeenCalledTimes(2);
+            fixture.componentInstance.onEpisodeClicked(
+                fixture.componentInstance.mappedSeasons()['1'][0]
+            );
+            finishOld();
+            await old;
+            expect(fixture.componentInstance.seasonWatchBatchRunning()).toBe(
+                true
+            );
+            expect(resolvePlayback).not.toHaveBeenCalled();
+            finishNew();
+            await incoming;
+            expect(resolvePlayback).toHaveBeenCalledTimes(1);
+        } finally {
+            finishOld();
+            finishNew?.();
+            await Promise.all([old, incoming]);
+        }
+    });
+
     it('marks a season watched sequentially, counting failed legacy cleanup as watched', async () => {
         const [firstId, secondId] = await startWithTwoLoadedEpisodes();
         const loadsBefore = getSeriesPlaybackPositions.mock.calls.length;
@@ -429,6 +548,38 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
         finishSave();
         await batch;
         expect(fixture.componentInstance.seasonWatchBatchRunning()).toBe(false);
+        expect(resolvePlayback).toHaveBeenCalledTimes(1);
+    });
+
+    it('releases a held Play for the incoming series after the outgoing batch settles', async () => {
+        const [firstId, secondId] = await startWithTwoLoadedEpisodes();
+        const resolvePlayback = jest
+            .spyOn(TestBed.inject(StalkerStore), 'resolveVodPlayback')
+            .mockResolvedValue(null as never);
+        let finishSave!: () => void;
+        savePlaybackPositionOrThrow.mockImplementationOnce(
+            () => new Promise<void>((resolve) => (finishSave = resolve))
+        );
+        const component = fixture.componentInstance;
+        const batch = component.handleSeasonPlaybackToggleRequested(
+            seasonToggleRequest([firstId, secondId], true)
+        );
+        await Promise.resolve();
+        selectedItem.set(createVodItem(SERIES_B_ID));
+        vodSeriesSeasonsResource.set([createSeason(SERIES_B_ID)]);
+        await settle();
+        component.vodSeriesSeasons.set([
+            createSeason(SERIES_B_ID, [
+                createProviderEpisode('synthetic-b-episode'),
+            ]),
+        ]);
+        await settle();
+        expect(component.mappedSeasons()['1'][0]).toBeDefined();
+        component.onEpisodeClicked(component.mappedSeasons()['1'][0]);
+        expect(resolvePlayback).not.toHaveBeenCalled();
+        finishSave();
+        await batch;
+        await settle();
         expect(resolvePlayback).toHaveBeenCalledTimes(1);
     });
 
@@ -621,6 +772,41 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
             return fetch;
         }
 
+        it.each([false, true])(
+            'abandons lazy series edits across a profile switch, return=%s',
+            async (returnToOwner) => {
+                const owner =
+                    'profile:11111111-1111-4111-8111-111111111111' as const;
+                setActivePersonalScope(owner);
+                const firstId = await startWithLazySecondSeason();
+                let release!: (episodes: unknown[]) => void;
+                const fetch = mockSecondSeasonFetch();
+                fetch.mockImplementation(
+                    () => new Promise((resolve) => (release = resolve))
+                );
+                const pending =
+                    fixture.componentInstance.handleSeriesPlaybackToggleRequested(
+                        seriesToggleRequest([firstId], true)
+                    );
+                setActivePersonalScope(
+                    'profile:22222222-2222-4222-8222-222222222222'
+                );
+                window.dispatchEvent(new Event('iptvnator-profile-switched'));
+                if (returnToOwner) {
+                    setActivePersonalScope(owner);
+                    window.dispatchEvent(
+                        new Event('iptvnator-profile-switched')
+                    );
+                }
+                release([s2ProviderEpisode()]);
+                await pending;
+                expect(repositoryOrder).toEqual([]);
+                expect(
+                    fixture.componentInstance.seasonWatchBatchRunning()
+                ).toBe(false);
+            }
+        );
+
         it('marks every season directly when all seasons are loaded', async () => {
             const [firstId, secondId] = await startWithTwoLoadedEpisodes();
 
@@ -658,7 +844,11 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
                 seriesToggleRequest([firstId], true)
             );
 
-            expect(fetch).toHaveBeenCalledWith(String(SERIES_A_ID), 'season-2');
+            expect(fetch).toHaveBeenCalledWith(
+                String(SERIES_A_ID),
+                'season-2',
+                expect.any(Function)
+            );
             expect(repositoryOrder).toEqual([
                 `save:${firstId}`,
                 `save:${S2_SCOPED_ID}`,

@@ -1,0 +1,304 @@
+:host {
+    display: block;
+    min-height: 0;
+}
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-4);
+    box-sizing: border-box;
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--app-space-5) var(--app-space-5) var(--app-space-6);
+}
+
+// ─── Centre ────────────────────────────────────────────────────────────────
+.panel__centre {
+    display: flex;
+    gap: var(--app-space-3);
+    min-width: 0;
+}
+
+.panel__poster {
+    flex-shrink: 0;
+    width: 72px;
+    height: 108px;
+    border-radius: var(--app-radius-md, 8px);
+    background: var(--app-widget-bg);
+    object-fit: cover;
+}
+
+.panel__poster--person {
+    height: 72px;
+    border-radius: 50%;
+}
+
+.panel__head {
+    min-width: 0;
+
+    h2 {
+        margin: var(--app-space-0-5) 0 var(--app-space-2);
+        color: var(--app-heading-color);
+        font-size: var(--app-text-xl);
+        font-weight: 600;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
+        text-wrap: balance;
+    }
+}
+
+.panel__kind {
+    color: var(--app-muted-color);
+    font-size: var(--app-text-sm);
+}
+
+.panel__year {
+    color: var(--app-muted-color);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+.panel__have {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    margin: 0;
+    color: var(--app-muted-color);
+    font-size: var(--app-text-sm);
+}
+
+.panel__have--on {
+    color: var(--app-body-color);
+}
+
+.panel__dot {
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    border: 1px dashed var(--app-muted-color);
+    border-radius: 50%;
+}
+
+.panel__dot--on {
+    border: 0;
+    background: var(--app-selection-color);
+}
+
+// The panel's one primary action.
+.panel__play {
+    align-self: stretch;
+}
+
+.panel__overview {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--app-body-color);
+    font-size: var(--app-text-sm);
+    line-height: 1.55;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+}
+
+// ─── Filters ───────────────────────────────────────────────────────────────
+.panel__filters {
+    display: flex;
+    gap: var(--app-space-1-5);
+    // One row; a narrow panel scrolls it sideways instead of wrapping.
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-top: var(--app-space-3);
+    border-top: 1px solid var(--app-separator);
+}
+
+.panel__filter-gap {
+    flex: none;
+    width: 6px;
+}
+
+.panel__chip {
+    flex: none;
+    white-space: nowrap;
+    padding: var(--app-space-1) var(--app-space-3);
+    border: 1px solid var(--app-line-strong);
+    border-radius: var(--app-radius-full, 999px);
+    background: transparent;
+    color: var(--app-body-color);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--app-text-sm);
+    line-height: 1.4;
+    transition:
+        background-color 150ms ease,
+        border-color 150ms ease;
+
+    &:hover {
+        background: var(--app-hover-overlay);
+    }
+
+    &:focus-visible {
+        outline: var(--app-focus-ring-width, 2px) solid var(--app-focus-ring);
+        outline-offset: 1px;
+    }
+}
+
+.panel__chip--on {
+    border-color: transparent;
+    background: var(--app-selection-surface);
+    color: var(--app-selection-color);
+    font-weight: 500;
+
+    &:hover {
+        background: var(--app-selection-surface);
+    }
+}
+
+.panel__checking {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    margin: 0;
+    color: var(--app-muted-color);
+    font-size: var(--app-text-sm);
+}
+
+// ─── Lists ─────────────────────────────────────────────────────────────────
+.panel__group h3 {
+    display: flex;
+    align-items: baseline;
+    gap: var(--app-space-2);
+    margin: 0 0 var(--app-space-1);
+    color: var(--app-muted-color);
+    font-size: var(--app-text-sm);
+    font-weight: 500;
+}
+
+.panel__count {
+    font-size: var(--app-text-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.panel__group ul {
+    display: flex;
+    flex-direction: column;
+    margin: 0 calc(var(--app-space-0-5) - var(--app-space-2-5));
+    padding: 0;
+    list-style: none;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    min-width: 0;
+}
+
+.row__main {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--app-space-2-5);
+    min-width: 0;
+    padding: var(--app-space-1-5) var(--app-space-2);
+    border: 0;
+    border-radius: var(--app-radius-md, 8px);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    text-align: start;
+
+    &:hover {
+        background: var(--app-hover-overlay);
+    }
+
+    &:focus-visible {
+        outline: var(--app-focus-ring-width, 2px) solid var(--app-focus-ring);
+        outline-offset: -2px;
+    }
+}
+
+.row__thumb {
+    flex-shrink: 0;
+    width: 28px;
+    height: 42px;
+    border-radius: 4px;
+    background: var(--app-widget-bg);
+    object-fit: cover;
+}
+
+.row__thumb--person {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+}
+
+.row__thumb--empty {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--app-muted-color);
+    font-weight: 600;
+}
+
+.row__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.row__title,
+.row__meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.row__title {
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+    font-weight: 500;
+}
+
+.row__meta {
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.row__air {
+    flex-shrink: 0;
+    padding: var(--app-space-0-5) var(--app-space-2);
+    border-radius: var(--app-radius-full, 999px);
+    background: var(--app-selection-surface);
+    color: var(--app-selection-color);
+    font-size: var(--app-text-2xs);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.row__air--live {
+    background: color-mix(in srgb, var(--app-status-live) 16%, transparent);
+    color: var(--app-status-live);
+}
+
+.row__open {
+    flex-shrink: 0;
+    color: var(--app-selection-color);
+}
+
+.panel__credit {
+    margin: auto 0 0;
+    padding-top: var(--app-space-2);
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .panel__chip {
+        transition: none;
+    }
+}

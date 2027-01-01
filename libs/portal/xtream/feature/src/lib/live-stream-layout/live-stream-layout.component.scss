@@ -1,9 +1,13 @@
 @use '@angular/material' as mat;
 @use '../../../../../../ui/styles/panel-header' as panel;
 @use '../../../../../../ui/styles/portal-layout' as portal;
+@use '../../../../../../ui/styles/epg-guide-dock' as guide;
 @use '../../../../../../ui/styles/portal-sidebar';
+@use '../../../../../../ui/styles/breakpoints' as bp;
+@use '../../../../../../ui/styles/app-controls' as controls;
 
 @include portal.live-layout;
+@include guide.dock;
 
 // ─── Sidebar-header overrides ──────────────────────────────────────────────
 // Base .sidebar-header styles come from portal-sidebar
@@ -54,6 +58,26 @@
     @include panel.standard-panel-meta();
 }
 
+// Floats over the header's leading edge (the header reserves the room) so
+// it can stay one element while the view swaps between loading and ready.
+.all-items-show-categories {
+    position: absolute;
+    top: 6px;
+    inset-inline-start: 12px;
+    z-index: 6;
+    app-region: no-drag;
+}
+
+.category-content-header.category-content-header--rail-folded {
+    padding-inline-start: 56px;
+}
+
+// With both rails folded the shared .sidebar-restore handle floats here
+// instead; it is anchored with a physical `left`, so the room is too.
+.category-content-header.category-content-header--panels-collapsed {
+    padding-left: 56px;
+}
+
 .category-title {
     @include panel.standard-panel-title();
 }
@@ -83,14 +107,36 @@ mat-paginator {
     );
 }
 
+.view-toggle {
+    flex-shrink: 0;
+    app-region: no-drag;
+
+    @include controls.segmented-control(34px, 16px);
+}
+
+.live-all-items-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--app-space-4) var(--app-space-5) var(--app-space-5);
+}
+
+.live-all-items-list__rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-0-5);
+    max-width: 960px;
+    margin-inline: auto;
+}
+
 app-grid-list.live-all-items-grid {
-    --cover-grid-min-width: 148px;
+    --cover-grid-min-width: 180px;
 
     display: block;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 16px 20px 20px;
+    padding: var(--app-space-4) var(--app-space-5) var(--app-space-5);
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--app-muted-color) 55%, transparent)
         transparent;
@@ -99,12 +145,12 @@ app-grid-list.live-all-items-grid {
 .loading-indicator {
     display: flex;
     justify-content: center;
-    padding: 16px;
+    padding: var(--app-space-4);
 }
 
 .archive-unavailable-banner {
-    margin: 12px 12px 0;
-    padding: 12px 14px;
+    margin: var(--app-space-3) var(--app-space-3) 0;
+    padding: var(--app-space-3) 14px;
     border-radius: 14px;
     border: 1px solid color-mix(in srgb, var(--app-on-surface) 8%, transparent);
     background: var(--app-widget-bg);
@@ -112,14 +158,14 @@ app-grid-list.live-all-items-grid {
 }
 
 .archive-unavailable-banner__title {
-    font-size: 0.85rem;
+    font-size: var(--app-text-md);
     font-weight: 600;
     letter-spacing: 0.01em;
 }
 
 .archive-unavailable-banner__description {
-    margin-top: 4px;
-    font-size: 0.78rem;
+    margin-top: var(--app-space-1);
+    font-size: var(--app-text-xs);
     line-height: 1.45;
     opacity: 0.74;
 }
@@ -127,9 +173,9 @@ app-grid-list.live-all-items-grid {
 // The header is one flex row of "N channels" plus the paginator. The
 // paginator's intrinsic width alone exceeds a phone, which crushed the count
 // to zero width and left the two drawn on top of each other.
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .category-content-header {
-        padding-inline: 12px;
+        padding-inline: var(--app-space-3);
     }
 
     // The paginator already states "1 – 25 of 320" right next to it, and the

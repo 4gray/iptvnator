@@ -205,7 +205,9 @@
         "package": {
             "dependsOn": [
                 "electron-backend:build",
-                "electron-backend:generate-builder-metadata"
+                "electron-backend:generate-builder-metadata",
+                "web-backend:build",
+                "web:build-hosted"
             ],
             "executor": "nx-electron:package",
             "options": {
@@ -226,7 +228,9 @@
         "make": {
             "dependsOn": [
                 "electron-backend:build",
-                "electron-backend:generate-builder-metadata"
+                "electron-backend:generate-builder-metadata",
+                "web-backend:build",
+                "web:build-hosted"
             ],
             "executor": "nx-electron:make",
             "options": {
@@ -250,10 +254,13 @@
             "inputs": [
                 "{workspaceRoot}/package.json",
                 "{workspaceRoot}/electron-builder.json",
+                "{workspaceRoot}/apps/electron-backend/linux/com.fourgray.iptvnator.metainfo.xml",
+                "{workspaceRoot}/tools/release/release-index.json",
                 "{workspaceRoot}/tools/packaging/generate-electron-builder-metadata.mjs"
             ],
             "outputs": [
                 "{workspaceRoot}/apps/electron-backend/src/app/options/electron-builder.metadata.generated.json",
+                "{workspaceRoot}/dist/packaging/com.fourgray.iptvnator.metainfo.xml",
                 "{workspaceRoot}/dist/apps/electron-backend/package.json"
             ],
             "options": {
@@ -264,6 +271,7 @@
         "lint": {
             "inputs": [
                 "default",
+                "eslintConfig",
                 "{workspaceRoot}/tools/embedded-mpv/linux-source-archive-contract.cjs",
                 "{workspaceRoot}/tools/embedded-mpv/linux-source-archive-contract.d.cts",
                 "{workspaceRoot}/tools/embedded-mpv/runtime-probe-contract.cjs",
@@ -272,9 +280,11 @@
             "command": "eslint \"apps/electron-backend/**/*.ts\" \"apps/electron-backend/src/app/services/embedded-mpv-frame-copy-runtime.ts\" \"apps/electron-backend/src/app/services/embedded-mpv-frame-copy-runtime/**/*.ts\""
         },
         "test": {
+            "dependsOn": ["electron-test-tools:ensure-electron-binary"],
             "inputs": [
                 "default",
                 "^production",
+                "{workspaceRoot}/tools/testing/electron/**/*",
                 "{workspaceRoot}/jest.preset.js",
                 "{workspaceRoot}/tools/embedded-mpv/linux-source-archive-contract.cjs",
                 "{workspaceRoot}/tools/embedded-mpv/linux-source-archive-contract.d.cts",

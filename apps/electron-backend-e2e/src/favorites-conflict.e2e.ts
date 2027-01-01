@@ -5,6 +5,7 @@ import {
     clickGridListCardByTitle,
     closeElectronApp,
     contentCardByTitle,
+    removeCollectionCard,
     expect,
     launchElectronApp,
     openSources,
@@ -21,6 +22,7 @@ import { fetchXtreamVodFixture, getXtreamTitle } from './portal-mock-fixtures';
 import {
     createFavoritesCatalogProxy,
     refreshFavoriteCatalog,
+    RETITLED_MOVIE_NAME,
     readSavedFavorites,
     savedFavoriteIdentity,
 } from './support/xtream-favorites-catalog';
@@ -229,9 +231,7 @@ for (const identityKnown of [true, false]) {
 
             await openWorkspaceSection(app.mainWindow, 'Global favorites');
             const oldCard = contentCardByTitle(app.mainWindow, oldTitle);
-            await oldCard
-                .getByRole('button', { name: /remove from favorites/i })
-                .click();
+            await removeCollectionCard(oldCard);
             await expect(oldCard).toHaveCount(0);
             await openSources(app.mainWindow);
             await sourceRowByTitle(app.mainWindow, sourceTitle).first().click();
@@ -438,6 +438,9 @@ test('@critical @persistence @xtream @electron keeps known conflicts through spa
             title: 'Saved original before reuse',
             id: null,
         });
+        // A refresh keeps what was resolved for a title that did not change,
+        // so the row comes back sparse only under another title.
+        proxy.setMode({ kind: 'retitle', xtreamId });
         await refreshFavoriteCatalog(
             app.mainWindow,
             proxy,
@@ -445,6 +448,19 @@ test('@critical @persistence @xtream @electron keeps known conflicts through spa
             sourceTitle,
             'sources'
         );
+        expect(
+            await app.mainWindow.evaluate(
+                async ({ playlistId, xtreamId }) => {
+                    const row = await window.electron.dbGetContentByXtreamId(
+                        xtreamId,
+                        playlistId,
+                        'movie'
+                    );
+                    return row && [row.title, row.tmdb_id ?? null];
+                },
+                { playlistId, xtreamId }
+            )
+        ).toEqual([RETITLED_MOVIE_NAME, null]);
         await openWorkspaceSection(app.mainWindow, 'Global favorites');
         expect(
             (await readSavedFavorites(app.mainWindow, playlistId))[0]

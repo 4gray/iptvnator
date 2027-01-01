@@ -6,7 +6,7 @@ import {
     inject,
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     DialogShellComponent,
     ImportProgressComponent,
@@ -35,6 +35,7 @@ const typeKeys = {
         <app-dialog-shell
             icon="sync"
             [heading]="'WORKSPACE.SHELL.XTREAM_IMPORT_TITLE' | translate"
+            [subtitle]="'DIALOGS.XTREAM_SYNC' | translate"
             [showClose]="false"
         >
             <app-import-progress [view]="view()" [inline]="true" />

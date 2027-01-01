@@ -2,7 +2,7 @@ import { expect, Page, test } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { workspaceRoot } from '@nx/devkit';
-import { addSource, nav, start } from './helpers';
+import { addSource, nav, start, cardAction, backFromPlayback } from './helpers';
 
 const sourceA = 'Synthetic source A';
 const sourceB = 'Synthetic source B';
@@ -32,7 +32,7 @@ async function watch(page: Page, name: string, episode = false, index = 0) {
         )
         .toBeGreaterThanOrEqual(8);
     await page.getByRole('button', { name: 'Pause', exact: false }).click();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await nav(page, 'Home');
 }
 const resume = (page: Page, name: string) =>
@@ -41,76 +41,71 @@ const resume = (page: Page, name: string) =>
         .filter({ has: page.getByText(name, { exact: true }) });
 
 for (const intent of ['details', 'resume'] as const)
-    for (const direction of ['Next', 'Previous'] as const)
-        test(`changing the featured title with ${direction} cancels delayed ${intent}`, async ({
-            page,
-        }) => {
-            await start(page);
-            await watch(page, sourceA);
-            await watch(page, sourceB, false, 1);
-            await addSource(page, 'xtream', {
-                name: 'Synthetic source C',
-                username: 'marketing',
-                password: 'marketing',
-            });
-            await expect(page.locator('.hero .home-source-name')).toHaveText(
-                sourceB
-            );
-            let held = 0;
-            let release!: () => void;
-            const gate = new Promise<void>((resolve) => (release = resolve));
-            await page.route('**/xtream?**', async (route) => {
-                const action =
-                    new URL(route.request().url()).searchParams.get('action') ??
-                    '';
-                if (!['get_account_info', '', 'get_profile'].includes(action))
-                    return route.fallback();
-                held++;
-                await gate;
-                try {
-                    await route.fallback();
-                } catch {
-                    /* The retired source request can already be aborted. */
-                }
-            });
+    test(`focusing another title cancels delayed ${intent}`, async ({
+        page,
+    }) => {
+        await start(page);
+        await watch(page, sourceA);
+        await watch(page, sourceB, false, 1);
+        await addSource(page, 'xtream', {
+            name: 'Synthetic source C',
+            username: 'marketing',
+            password: 'marketing',
+        });
+        await expect(page.locator('.hero .home-source-name')).toHaveText(
+            sourceB
+        );
+        let held = 0;
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => (release = resolve));
+        await page.route('**/xtream?**', async (route) => {
+            const action =
+                new URL(route.request().url()).searchParams.get('action') ?? '';
+            if (!['get_account_info', '', 'get_profile'].includes(action))
+                return route.fallback();
+            held++;
+            await gate;
             try {
-                await page
-                    .locator(
-                        intent === 'details'
-                            ? '[data-focus="hero"]'
-                            : '[data-focus="hero-resume"]'
-                    )
-                    .click();
-                await expect.poll(() => held).toBeGreaterThan(0);
-                await expect(
-                    page.getByRole('button', { name: 'Cancel opening title' })
-                ).toBeVisible();
-                const control = page.getByRole('button', {
-                    name: `${direction} unfinished title`,
-                });
-                await control.focus();
-                await page.keyboard.press('Enter');
-                await expect(
-                    page.locator('.hero .home-source-name')
-                ).toHaveText(sourceA);
-                await expect(
-                    page.getByRole('button', { name: 'Cancel opening title' })
-                ).toBeHidden();
-                release();
-                await expect(page.locator('.loading')).toBeHidden();
-                await expect(
-                    page.locator('.hero .home-source-name')
-                ).toHaveText(sourceA);
-                await expect(control).toBeFocused();
-                await expect(
-                    page.locator(
-                        '.detail-hero,.player-controls,video[src],video source'
-                    )
-                ).toHaveCount(0);
-            } finally {
-                release();
+                await route.fallback();
+            } catch {
+                /* The retired source request can already be aborted. */
             }
         });
+        try {
+            await page
+                .locator(
+                    intent === 'details'
+                        ? '[data-focus="hero"]'
+                        : '[data-focus="hero-resume"]'
+                )
+                .click();
+            await expect.poll(() => held).toBeGreaterThan(0);
+            await expect(
+                page.getByRole('button', { name: 'Cancel opening title' })
+            ).toBeVisible();
+            const control = resume(page, sourceA);
+            await control.focus();
+            await expect(page.locator('.hero .home-source-name')).toHaveText(
+                sourceA
+            );
+            await expect(
+                page.getByRole('button', { name: 'Cancel opening title' })
+            ).toBeHidden();
+            release();
+            await expect(page.locator('.loading')).toBeHidden();
+            await expect(page.locator('.hero .home-source-name')).toHaveText(
+                sourceA
+            );
+            await expect(control).toBeFocused();
+            await expect(
+                page.locator(
+                    '.detail-hero,.player-controls,video[src],video source'
+                )
+            ).toHaveCount(0);
+        } finally {
+            release();
+        }
+    });
 async function active(page: Page) {
     return page.evaluate(
         () =>
@@ -145,13 +140,20 @@ test('Home combines sources and resumes the selected movie with its own provider
     await expect(cardA).toBeVisible();
     await expect(resume(page, sourceB)).toBeVisible();
     expect(await active(page)).not.toBe(JSON.parse(idA!)[0]);
+    // Hover can target a partially clipped cover. Start fully in view so the
+    // saved scroll is compatible with revealing the restored focus target.
+    await cardA.evaluate((card) =>
+        card.scrollIntoView({ block: 'center', inline: 'nearest' })
+    );
     await cardA.hover();
     await expect(page.locator('video[src],video source')).toHaveCount(0);
-    const scroll = await page.locator('main').evaluate((e) => e.scrollTop);
     const output = join(workspaceRoot, 'dist/tv-home-verification');
     await mkdir(output, { recursive: true });
     await page.screenshot({ path: join(output, 'global-home.png') });
-    await cardA.click();
+    const scroll = await page
+        .locator('.home-rows')
+        .evaluate((e) => e.scrollTop);
+    await cardAction(page, cardA);
     await expect(page.locator('.player-controls')).toBeVisible();
     await expect.poll(() => active(page)).toBe(JSON.parse(idA!)[0]);
     await expect
@@ -161,11 +163,12 @@ test('Home combines sources and resumes the selected movie with its own provider
                 .evaluate((v: HTMLVideoElement) => v.currentTime)
         )
         .toBeGreaterThan(7);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(cardA).toBeFocused();
     expect(
         Math.abs(
-            (await page.locator('main').evaluate((e) => e.scrollTop)) - scroll
+            (await page.locator('.home-rows').evaluate((e) => e.scrollTop)) -
+                scroll
         )
     ).toBeLessThan(5);
     await page.reload();
@@ -226,7 +229,7 @@ for (const exit of ['Back', 'Settings'] as const)
             }
         });
         try {
-            await resume(page, sourceA).click();
+            await cardAction(page, resume(page, sourceA));
             await expect.poll(() => held).toBeGreaterThan(0);
             await expect(
                 page.getByRole('button', { name: 'Cancel opening title' })
@@ -283,7 +286,7 @@ test('navigation during the source save cannot return to Home or launch playback
             return original.call(this, value, key);
         };
     }, target);
-    await resume(page, sourceA).click();
+    await cardAction(page, resume(page, sourceA));
     await expect(
         page.getByRole('heading', { name: 'Settings', exact: true })
     ).toBeVisible();
@@ -320,9 +323,9 @@ test('a newer Home resume supersedes a delayed source activation', async ({
         }
     });
     try {
-        await resume(page, sourceA).click();
+        await cardAction(page, resume(page, sourceA));
         await expect.poll(() => held).toBe(true);
-        await resume(page, sourceB).click();
+        await cardAction(page, resume(page, sourceB));
         await expect(page.locator('.player-controls')).toBeVisible();
         expect(await active(page)).toBe(expected);
         release();
@@ -333,7 +336,7 @@ test('a newer Home resume supersedes a delayed source activation', async ({
                     .evaluate((v: HTMLVideoElement) => v.currentTime)
             )
             .toBeGreaterThan(7);
-        await page.keyboard.press('Escape');
+        await backFromPlayback(page);
         await expect(resume(page, sourceB)).toBeFocused();
         await expect(page.locator('.error')).toBeHidden();
     } finally {
@@ -368,7 +371,7 @@ test('a failed foreign source retries only the requested Home title', async ({
         }
         return route.fallback();
     });
-    await resume(page, sourceA).click();
+    await cardAction(page, resume(page, sourceA));
     const retry = page.getByRole('button', {
         name: 'Retry Home title',
         exact: true,
@@ -434,7 +437,7 @@ test('a removed source retains visible history and cannot use a different provid
     await nav(page, 'Home');
     const missing = resume(page, 'Source unavailable');
     await expect(missing).toBeVisible();
-    await missing.click();
+    await cardAction(page, missing);
     await expect(page.getByRole('alert')).toContainText('no longer available');
     await expect(page.locator('video[src],video source')).toHaveCount(0);
 });
@@ -566,6 +569,11 @@ test('cross-source playback retry restores the complete Home origin', async ({
     );
     await page.reload();
     await expect(resume(page, sourceA)).toBeVisible();
+    // Scroll a settled Home: its rails can still change the layout above the card.
+    await expect(
+        page.locator('.rail .poster-card:not(.channel-card)').first()
+    ).toBeVisible();
+    await expect(page.locator('.loading')).toBeHidden();
     let fail = true;
     await page.route('**/xtream?**', async (route) => {
         const params = new URL(route.request().url()).searchParams;
@@ -580,11 +588,16 @@ test('cross-source playback retry restores the complete Home origin', async ({
             });
         return route.fallback();
     });
-    await page.locator('main').evaluate((e) => (e.scrollTop = 400));
     await resume(page, sourceA).focus();
-    const scroll = await page.locator('main').evaluate((e) => e.scrollTop);
-    expect(scroll).toBeGreaterThan(0);
-    await resume(page, sourceA).click();
+    const scroll = await page
+        .locator('.home-rows')
+        .evaluate((e) => e.scrollTop);
+    // OK on the focused card, as with a remote: a pointer click may scroll it first.
+    await page.keyboard.press('Enter');
+    await page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Resume', exact: true })
+        .click();
     const retry = page.getByRole('button', {
         name: 'Retry playback',
         exact: true,
@@ -600,11 +613,12 @@ test('cross-source playback retry restores the complete Home origin', async ({
                 .evaluate((v: HTMLVideoElement) => v.currentTime)
         )
         .toBeGreaterThan(7);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(resume(page, sourceA)).toBeFocused();
     expect(
         Math.abs(
-            (await page.locator('main').evaluate((e) => e.scrollTop)) - scroll
+            (await page.locator('.home-rows').evaluate((e) => e.scrollTop)) -
+                scroll
         )
     ).toBeLessThan(5);
 });
@@ -650,7 +664,7 @@ test('a ready-source resume waits behind an earlier source save', async ({
         };
     }, target);
     try {
-        await resume(page, sourceA).click();
+        await cardAction(page, resume(page, sourceA));
         await expect
             .poll(() =>
                 page.evaluate(() =>
@@ -661,7 +675,7 @@ test('a ready-source resume waits behind an earlier source save', async ({
                 )
             )
             .toBe(true);
-        await resume(page, sourceB).click();
+        await cardAction(page, resume(page, sourceB));
         await expect(
             page.getByRole('button', { name: 'Cancel opening title' })
         ).toBeVisible();
@@ -680,7 +694,7 @@ test('a ready-source resume waits behind an earlier source save', async ({
                     .evaluate((v: HTMLVideoElement) => v.currentTime)
             )
             .toBeGreaterThan(7);
-        await page.keyboard.press('Escape');
+        await backFromPlayback(page);
         await expect(resume(page, sourceB)).toBeFocused();
         await expect(page.locator('.error')).toBeHidden();
     } finally {
@@ -692,7 +706,7 @@ test('a ready-source resume waits behind an earlier source save', async ({
     }
 });
 
-for (const action of ['resume', 'Back', 'Next', 'Previous'] as const)
+for (const action of ['resume', 'Back', 'another title'] as const)
     test(`episode-details persistence cannot navigate after ${action}`, async ({
         page,
     }) => {
@@ -739,9 +753,7 @@ for (const action of ['resume', 'Back', 'Next', 'Previous'] as const)
         );
         await page.reload();
         await expect(resume(page, sourceB)).toBeVisible();
-        await page
-            .getByRole('button', { name: 'Next unfinished title' })
-            .click();
+        await resume(page, sourceA).focus();
         await expect(page.locator('.hero .home-source-name')).toHaveText(
             sourceA
         );
@@ -800,14 +812,9 @@ for (const action of ['resume', 'Back', 'Next', 'Previous'] as const)
                 )
                 .toBe(true);
             if (action === 'Back') await page.keyboard.press('Escape');
-            else if (action === 'resume') await resume(page, sourceB).click();
-            else {
-                const control = page.getByRole('button', {
-                    name: `${action} unfinished title`,
-                });
-                await control.focus();
-                await page.keyboard.press('Enter');
-            }
+            else if (action === 'resume')
+                await cardAction(page, resume(page, sourceB));
+            else await resume(page, sourceB).focus();
             await page.evaluate(() =>
                 (
                     window as unknown as { releaseSeriesSave?: () => void }
@@ -828,17 +835,13 @@ for (const action of ['resume', 'Back', 'Next', 'Previous'] as const)
                             .evaluate((v: HTMLVideoElement) => v.currentTime)
                     )
                     .toBeGreaterThan(7);
-                await page.keyboard.press('Escape');
+                await backFromPlayback(page);
                 await expect(resume(page, sourceB)).toBeFocused();
             } else {
                 await expect(
                     page.locator('.hero .home-source-name')
                 ).toHaveText(sourceB);
-                await expect(
-                    page.getByRole('button', {
-                        name: `${action} unfinished title`,
-                    })
-                ).toBeFocused();
+                await expect(resume(page, sourceB)).toBeFocused();
                 await expect(
                     page.locator('video[src],video source')
                 ).toHaveCount(0);

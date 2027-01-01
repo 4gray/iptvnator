@@ -16,11 +16,11 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { StateViewComponent } from '@iptvnator/ui/state';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
     GridListComponent,
     InfiniteScrollDirective,
-    PlaylistErrorViewComponent,
 } from '@iptvnator/portal/shared/ui';
 import {
     StalkerItvChannel,
@@ -31,6 +31,11 @@ import {
     ChannelListItemComponent,
     ChannelListSkeletonComponent,
 } from '@iptvnator/ui/components';
+import {
+    LIVE_OVERVIEW_VIEW_MODE_UI,
+    liveOverviewViewModes,
+    restoreLiveOverviewViewMode,
+} from '@iptvnator/portal/shared/util';
 import { SettingsStore } from '@iptvnator/services';
 
 /** Initial render window and per-`loadMore` growth over the cached list. */
@@ -38,16 +43,6 @@ const RENDER_CHUNK = 50;
 const VIEW_MODE_KEY = 'stalker-itv-overview-view';
 const VIEW_MODE = { grid: 'grid', list: 'list' } as const;
 type ViewMode = (typeof VIEW_MODE)[keyof typeof VIEW_MODE];
-
-function restoreViewMode(): ViewMode {
-    try {
-        return localStorage.getItem(VIEW_MODE_KEY) === VIEW_MODE.list
-            ? VIEW_MODE.list
-            : VIEW_MODE.grid;
-    } catch {
-        return VIEW_MODE.grid;
-    }
-}
 
 /**
  * "All channels" grid shown in the Live TV main area before a category is
@@ -69,7 +64,7 @@ function restoreViewMode(): ViewMode {
         MatTooltip,
         ChannelListItemComponent,
         ChannelListSkeletonComponent,
-        PlaylistErrorViewComponent,
+        StateViewComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './stalker-itv-all-items.component.html',
@@ -82,6 +77,8 @@ export class StalkerItvAllItemsComponent {
     readonly progress = input<StalkerItvLoadProgress | null>(null);
     readonly searchTerm = input('');
     readonly sidebarCollapsed = input(false);
+    /** The categories rail is folded and this header carries the way back. */
+    readonly categoriesFolded = input(false);
     readonly showEpg = input(false);
     readonly epgLoading = input(false);
     readonly epgPrograms = input<ReadonlyMap<string | number, EpgProgram>>(
@@ -92,11 +89,25 @@ export class StalkerItvAllItemsComponent {
     );
 
     readonly channelActivated = output<StalkerItvChannel>();
+    /** A right-click on a row: the layout owns the one channel menu. */
+    readonly channelContextMenu = output<{
+        channel: StalkerItvChannel;
+        event: MouseEvent;
+    }>();
     readonly restorePanels = output<void>();
+    readonly showCategories = output<void>();
     readonly visibleChannelsChanged = output<StalkerItvChannel[]>();
     readonly previewRefreshRequested = output<void>();
-    readonly viewMode = signal<ViewMode>(restoreViewMode());
+    readonly viewMode = signal<ViewMode>(
+        restoreLiveOverviewViewMode(VIEW_MODE_KEY)
+    );
+    /** List first on a phone, where it is the view the overview opens in. */
+    readonly viewModes = liveOverviewViewModes();
+    readonly viewModeUi = LIVE_OVERVIEW_VIEW_MODE_UI;
     readonly restoreButton = viewChild('restoreButton', {
+        read: ElementRef<HTMLButtonElement>,
+    });
+    readonly showCategoriesButton = viewChild('showCategoriesButton', {
         read: ElementRef<HTMLButtonElement>,
     });
     private readonly scrollContainer =

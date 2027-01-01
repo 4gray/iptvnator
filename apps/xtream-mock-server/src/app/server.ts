@@ -1,4 +1,5 @@
 import { installTvFixtures } from './tv-fixtures.js';
+import { installTmdbFixtures } from './tmdb-fixtures.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import cors from 'cors';
@@ -7,7 +8,13 @@ import express, {
     type Request,
     type Response,
 } from 'express';
+import { installEngineSniffFixture } from './engine-sniff-fixture.js';
 import { installLiveFormatFixture } from './live-format-fixture.js';
+import {
+    installDemoMediaRoutes,
+    serveDemoLive,
+    serveEdgeMovie,
+} from './demo-media.js';
 import { resolveXtreamMockPortString } from './mock-port.js';
 import { resetAccount, resetAll } from './data-store.js';
 import {
@@ -22,7 +29,8 @@ import {
 } from './performance-control.js';
 import { dispatchAction } from './routes/dispatch.js';
 import { getScenario, type ScenarioConfig } from './scenarios.js';
-import { renderDemoXmltv } from './demo-xmltv.js';
+import { installDemoGuideRoutes } from './demo-xmltv.js';
+import { installEdgeRoutes } from './edge-routes.js';
 import {
     LOCAL_MEDIA_EPISODE_DOWNLOAD_OPTIONS,
     LOCAL_MEDIA_LIVE_STREAM_OPTIONS,
@@ -85,7 +93,13 @@ export function createXtreamMockApp(
         installPerformanceControlRoutes(app, controller, options.control.token);
     }
     app.use(cors());
-    if (!controlEnabled) installTvFixtures(app);
+    if (!controlEnabled) {
+        installTvFixtures(app);
+        installTmdbFixtures(app);
+        installEdgeRoutes(app);
+        installDemoGuideRoutes(app);
+        installDemoMediaRoutes(app);
+    }
     app.use(express.json());
 
     app.get('/health', (_request, response) => {
@@ -132,14 +146,16 @@ export function createXtreamMockApp(
             .send(M3U_FIXTURE);
     });
     installMarketingAssetRoute(app);
-    installDemoGuideRoute(app);
 
     app.get('/player_api.php', (request, response, next) => {
         dispatchWithControl(controller, request, response, next, 'direct', () =>
             dispatchAction(request, response)
         );
     });
-    if (!controlEnabled) installLiveFormatFixture(app);
+    if (!controlEnabled) {
+        installLiveFormatFixture(app);
+        installEngineSniffFixture(app);
+    }
     installStreamRoutes(app, controlEnabled);
     app.get('/xtream', (request, response, next) => {
         dispatchWithControl(controller, request, response, next, 'proxy', () =>
@@ -240,17 +256,6 @@ function dispatchProxyAction(request: Request, response: Response): void {
     response.json({ payload, action });
 }
 
-/** XMLTV for the marketing live channels; see `demo-xmltv.ts`. */
-function installDemoGuideRoute(app: express.Express): void {
-    app.get('/demo/guide.xml', (request, response) => {
-        const origin = `${request.protocol}://${request.get('host') ?? `localhost:${resolveXtreamMockPortString(process.env)}`}`;
-        response
-            .type('application/xml')
-            .set('Cache-Control', 'no-store')
-            .send(renderDemoXmltv(origin));
-    });
-}
-
 function installMarketingAssetRoute(app: express.Express): void {
     app.get('/assets/marketing/:kind/:slug', (request, response) => {
         const kind = request.params['kind'] as
@@ -266,17 +271,18 @@ function installMarketingAssetRoute(app: express.Express): void {
             response.status(404).send('Unknown marketing asset kind');
             return;
         }
-        const rasterSlug = slug.replace(/\.(svg|png)$/i, '');
-        const rasterPath = join(
-            marketingRasterAssetRoot,
-            kind,
-            `${rasterSlug}.png`
-        );
-        if (existsSync(rasterPath)) {
+        // Keep provider URLs stable for existing profiles and metadata images.
+        const rasterSlug = slug.replace(/\.(svg|png|webp)$/i, '');
+        if (!/^[a-z0-9-]+$/i.test(rasterSlug)) {
+            response.sendStatus(404);
+            return;
+        }
+        const root = join(marketingRasterAssetRoot, kind);
+        const file = `${rasterSlug}.webp`;
+        if (existsSync(join(root, file))) {
             response
-                .type('image/png')
                 .set('Cache-Control', 'public, max-age=3600')
-                .send(readFileSync(rasterPath));
+                .sendFile(file, { root });
             return;
         }
         response
@@ -295,7 +301,20 @@ function installStreamRoutes(
             response.status(410).json({ error: 'performance-media-disabled' });
             return;
         }
-        if (downloadStreamFixtureOf(request) === 'local-media') {
+        const scenario = streamScenario(request);
+        if (
+            !controlEnabled &&
+            request.path.startsWith('/live/') &&
+            (scenario.marketingFixture || scenario.edgeFixture)
+        ) {
+            serveDemoLive(
+                request,
+                response,
+                scenario.edgeFixture ? 'edge' : 'marketing'
+            );
+            return;
+        }
+        if (scenario.downloadStreamFixture === 'local-media') {
             streamSlowSeriesDownload(
                 request,
                 response,
@@ -310,7 +329,12 @@ function installStreamRoutes(
             response.status(410).json({ error: 'performance-media-disabled' });
             return;
         }
-        if (downloadStreamFixtureOf(request) === 'local-media') {
+        const scenario = streamScenario(request);
+        if (!controlEnabled && scenario.edgeFixture) {
+            serveEdgeMovie(request, response);
+            return;
+        }
+        if (scenario.downloadStreamFixture === 'local-media') {
             streamSlowSeriesDownload(
                 request,
                 response,
@@ -325,7 +349,7 @@ function installStreamRoutes(
             response.status(410).json({ error: 'performance-media-disabled' });
             return;
         }
-        const fixture = downloadStreamFixtureOf(request);
+        const fixture = streamScenario(request).downloadStreamFixture;
         if (fixture === 'slow-series') {
             streamSlowSeriesDownload(request, response);
             return;
@@ -370,12 +394,10 @@ function installStreamRoutes(
     app.all('/streaming/timeshift.php', streamResponse);
 }
 
-function downloadStreamFixtureOf(
-    request: Request
-): ScenarioConfig['downloadStreamFixture'] {
+function streamScenario(request: Request): ScenarioConfig {
     const username = String(request.params['username'] ?? '');
     const password = String(request.params['password'] ?? '');
-    return getScenario(username, password).downloadStreamFixture;
+    return getScenario(username, password);
 }
 
 function isPerformanceMediaRequest(

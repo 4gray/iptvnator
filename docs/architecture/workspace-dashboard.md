@@ -91,9 +91,9 @@ Render rules:
    becomes a hero slide.
 4. Each rail is emitted via `@if (cards.length > 0)`. Empty rails are hidden
    — there is no "empty widget" placeholder.
-5. Hero slides prefer a stored `backdrop_url`, then the TMDB backdrop; when
-   both are missing the poster becomes a blurred wash plus key art on the
-   right instead of a flat panel.
+5. Hero slides prefer a stored `backdrop_url`, then the TMDB backdrop,
+   then the poster. See [Cinematic Hero](#cinematic-hero) for the
+   Recently added artwork fallback.
 6. Live favorites are promoted into their own live rail; movie/series
    favorites render in a separate `Favorite movies & series` rail
    (`favoriteMoviesAndSeriesCards`, `data-test-id="dashboard-favorite-vod-rail"`,
@@ -150,9 +150,20 @@ discovery slides open the detail page; live slides open the channel. TMDB
 extras (backdrop, rating, genres, overview, year) come from
 `DashboardHeroTmdbService` per featured title and vanish when TMDB is off.
 
-Artwork: a title's backdrop, else its poster blurred and scaled past the
-edges (no second, sharp copy); a live channel's logo sits on the right as key
-art over its own wash. Series titles drop their season marker
+When a title has no wide backdrop, its poster fills the background with a
+blurred image. Recently added slides also show the sharp poster on the right,
+where live slides show the channel logo. The Recently added query includes
+the backdrop and TMDB identity saved by the detail page. With TMDB enabled,
+a saved TMDB backdrop is used only after the match store confirms there is
+no manual match or provider-only choice. If the active
+Recently added slide has no usable image after the optional TMDB lookup,
+`createDashboardAddedArtwork` asks Xtream for that title's details once per
+catalog row during the visit. It keeps only the row key and image URLs in
+memory. Neither a reload of the same row nor rotating back to the slide
+repeats a failed request.
+
+Stalker hero posters follow the same saved artwork
+selection and TMDB match checks as Continue Watching. Series titles drop their season marker
 (`splitSeasonSuffix`) — the `S1·E1` chip names the season. Chips are
 `app-meta-chip`; the primary is the details pages' light primary
 (`light-primary-button` from `libs/ui/styles`). With no artwork at all the
@@ -170,10 +181,30 @@ a scrim-coloured text shadow, and the slide enters without a fade so that
 scrim never flashes the art on a rotation. Body text is 85% of the heading
 colour; the rating chip uses `--app-rating-color`, set per theme in
 `m3-theme.scss`. Buttons end long labels in an ellipsis.
+At the phone breakpoint (≤640px) the slide moves up over the art, as on
+wide screens. The art area is as tall as the banner is wide, capped at 52% of
+the small viewport height (`--hero-art-height`), and the slides begin 60% of
+the way down it (`--hero-overlap-top`), so they cover its lower ~40%. The art
+itself spans the whole banner. One long vertical scrim (no side gradient, no
+text-block scrim) leaves the art clear, rises over the lower part of the art
+to 90% of the page colour where the slides begin, keeps closing behind them,
+and reaches the page colour across the first rail's heading: a 64px
+`--hero-tail` tucks that rail into the fade, as on desktop. All the stops are
+fractions of the overlap, so a short landscape phone keeps the same curve,
+only shorter. The overlap is a share of the viewport, never of a slide, so
+it is the same for every slide; the tallest slide still sets the banner's
+total height (the slides share one cell aligned to its bottom, so a shorter
+slide starts lower, over more scrim). A live slide's logo sits in the clear
+area above the slides.
 `dashboard-hero-legibility.e2e.ts` replaces every image with a black-and-white
 checkerboard and measures each piece of slide text from the screen in both
-themes, at a wide and a narrow width, for a backdrop, a blurred-poster, a
-no-artwork and a live slide.
+themes, at wide, narrow and phone widths, for a backdrop, a blurred poster, a
+no-artwork and a live slide, and checks the phone geometry at two heights.
+`apps/web-e2e/src/mobile-layout.e2e.ts` checks the phone hero in Chromium and
+WebKit at 390×844, 430×932 and a 640×360 landscape: overlap, art under the
+whole banner, the first rail's heading inside the tail, one height across
+slides, a reachable primary action, and the hero starting under the header
+when the installed PWA pads the top bar for the status bar.
 
 Semantics: the page has one stable, visually hidden `h1` ("Dashboard",
 `dashboard-page-heading`); each slide title is an `h2`, like the rail titles.
@@ -243,7 +274,25 @@ all, and none inside the hero.
     1. The hero slides — built by `DashboardHeroSlidesPresenter`, see
        [Cinematic Hero](#cinematic-hero).
     2. `continueWatchingCards` — maps `continueWatchingItems()` to movie/series
-       cover cards. The list and its loading gate are built by
+       cover cards. Visible cards with missing or failed artwork use the
+       dashboard's shared TMDB lookup when enrichment is enabled. Image failures
+       are scoped to each card and URL. Confirmed saved TMDB artwork can be
+       reused while enrichment is enabled and the current match agrees. This
+       includes Stalker artwork saved before manual overrides were supported.
+       Stalker artwork candidates include the history entry's saved covers
+       and screenshot plus the matching favorite's cover. URLs resolve against
+       the portal. The favorite's confirmed automatic TMDB ID can look up a
+       replacement if its own cover fails. The metadata lookup refreshes cached
+       details that point to any failed TMDB poster for the active card. Newly
+       fetched posters retry the download before refreshing metadata. Recovery
+       shares results and retry delays for the same lookup and set of failed
+       URLs. Image errors apply to the currently selected artwork.
+       TMDB lookups follow saved match choices, including Stalker rows that
+       store an alternate provider ID. When a card returns into view after
+       the cooldown, it can retry a failed lookup or poster download. The
+       retry can also refresh hero details that lacked a poster. A successful
+       recovery updates any open hero slide using the same TMDB lookup.
+       The list and its loading gate are built by
        `createDashboardContinueWatching` (`dashboard-continue-watching.ts`)
        from the history and the playback positions `DashboardDataService`
        holds, which exposes them as `continueWatchingItems()` and
@@ -251,16 +300,16 @@ all, and none inside the hero.
        `PORTAL_WATCHED_PROGRESS_PERCENT` (`isPortalPlaybackWatched`). The
        threshold is 90%, the Plex/Jellyfin/Emby/Kodi default, so stopping
        during the end credits finishes a title, as does "Mark watched". That
-       command clears inherited player session metadata and carries explicit
-       `mark-watched` intent through the shared playback-position boundary, so
-       consented activity reaches the server. Shared-activity invalidation
+       command clears inherited player session and checkpoint metadata and
+       carries explicit `mark-watched` intent through the shared playback-position
+       boundary, so consented activity reaches the server. Shared-activity invalidation
        reloads the cached positions so an open Continue Watching rail reflects
        progress and watched changes from another device. A series stays while
        it has something to continue: once its newest episode is watched, or is
        an extra (season 0),
        `DashboardSeriesEpisodesService` fetches its episode list
-       (`get_series_info`, two lookups at a time) and
-       `resolveDashboardSeriesContinuation` applies
+       (Xtream `get_series_info` or Stalker series metadata, two lookups at
+       a time) and the shared series classifier applies
        `getSeriesNextUp`, the rule the series page's quick start follows
        too. Like Plex's On Deck and Jellyfin's Next Up it goes on from the
        episode watched last, not from the first gap in the list: the first
@@ -279,7 +328,7 @@ all, and none inside the hero.
        in (loading, failed, empty, or not holding the episode played last:
        a list cached before that episode is fetched again in the next
        round), for
-       series that cannot be looked up (Stalker), and for series never
+       series that cannot be looked up, and for series never
        looked up, a series keeps its newest episode rather than vanish on a
        guess. `planDashboardSeriesLookups` picks the series to look up:
        newest first until `CONTINUE_WATCHING_VISIBLE_ITEMS` (20, the rail's
@@ -287,7 +336,7 @@ all, and none inside the hero.
        and series that need no lookup; a finished series frees its slot, so
        an older one is looked up next, up to
        `CONTINUE_WATCHING_SERIES_LOOKUP_LIMIT` (40) lookups. Lists are kept
-       per session and per source (server and username: an edited playlist
+       per session and per provider identity (an edited playlist
        is looked up again, and a late answer for the old source is
        dropped). Lookups are background requests (`suppressErrorLog`: a
        failure is logged, never a toast). Each `reloadPlaybackPositions()`
@@ -298,15 +347,14 @@ all, and none inside the hero.
        than `DASHBOARD_SERIES_EPISODES_MAX_AGE_MS` (1 h) is fetched again so
        newly added episodes show up, the old list standing until the new
        one arrives (a failed refresh keeps it, and waits for the same delay).
-       A source that failed two lookups in a row is not asked for its other
+       A source that failed two transport lookups in a row is not asked for its other
        series until the delay has passed either: a portal that is down or
        expired costs two requests per delay, not one per series per dashboard
        visit. Within one round, more
        series to look past never repeat a request, and the request list
        compares by value, so playlist store churn elsewhere in the app does
        not trigger lookups. Finished titles
-       stay in `globalRecentVodItems()` and on the Global Recent page ("See
-       all");
+       stay in `globalRecentVodItems()` and on the [Global Recent page](workspace-shell.md#watched-history);
        the rail's count badge counts only the listed ones. The list stays
        empty until `continueWatchingSettled()`: the history has loaded (on
        the PWA that includes its Xtream data-source read, not only the
@@ -470,8 +518,14 @@ all, and none inside the hero.
        recently watched movies/series and only shows titles present in an
        imported library, hiding itself below five matched cards; its rail
        label names the seed ("Because you watched X") when exactly one
-       seed contributed. `trendingCards` shows TMDB's weekly trending and
-       falls back to a prefilled global search for unmatched titles.
+       seed contributed. A watched title the viewer switched off and a
+       card they dismissed on the For you page (`ForYouPreferencesService`,
+       [labs.md](labs.md), "The For you lab") are left out, and while that
+       lab is on the rail's "See all" link opens the page. `trendingCards`
+       shows TMDB's weekly trending and falls back to a prefilled global
+       search for unmatched titles. Both open the copy whose source
+       responds; a title held only by a source that does not is dropped
+       from the recommendations and searched for from the trending rail.
        Contracts: `docs/architecture/tmdb-metadata-enrichment.md`
        ("Dashboard Integration").
     6. `sourceCards` — maps `recentPlaylists()` to rail cards. `recentPlaylists()`
@@ -481,7 +535,8 @@ all, and none inside the hero.
 3. `DashboardDataService` is passive on construction. The dashboard feature
    owns the initial reloads for recent items, favorites, and Xtream recently
    added rows on page entry.
-4. No dashboard-local `Layout` state, no localStorage keys, no migrations.
+4. No dashboard-local `Layout` state, no migrations. The one localStorage
+   document is the For you lab's list of muted titles and dismissed cards.
    Per-rail visibility is the one persisted preference, and it lives in the
    global settings store (`Settings.dashboardRails`), not in a
    dashboard-owned layout blob.
@@ -492,9 +547,9 @@ all, and none inside the hero.
 6. Xtream VOD and series detail pages opportunistically backfill
    `content.backdrop_url` when metadata exposes a backdrop, but that write
    must not refresh recently viewed ordering by itself.
-7. The dashboard feature triggers a fresh reload of DB-backed recent/favorite
-   rows on dashboard entry so newly backfilled backdrop data is visible as soon
-   as the user returns from a detail page.
+7. The dashboard feature reloads DB-backed recent, favorite and recently
+   added rows on entry so a newly saved backdrop is visible as soon as the
+   user returns from a detail page.
 8. Playback-position reloads are keyed by the VOD/series recent set and should
    call `reloadPlaybackPositions()` through `untracked()` so live-only recent
    changes do not trigger unnecessary IPC round-trips.

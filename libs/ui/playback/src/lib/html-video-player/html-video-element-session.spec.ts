@@ -1,6 +1,121 @@
 import { HtmlVideoElementSession } from './html-video-element-session';
 
 describe('HtmlVideoElementSession', () => {
+    it('keeps recovery available when native HLS fails before its first frame', () => {
+        const video = document.createElement('video');
+        const emitPlaybackStarted = vi.fn();
+        const emitPlaybackIssue = vi.fn();
+        const session = createSession(video, {
+            getChannelUrl: () => 'https://example.test/live.htm',
+            emitPlaybackStarted,
+            emitPlaybackIssue,
+        });
+        Object.defineProperties(video, {
+            videoWidth: { value: 160 },
+            getVideoPlaybackQuality: { value: () => ({ totalVideoFrames: 0 }) },
+            error: { value: { code: 3 } },
+        });
+        session.attach();
+        video.dispatchEvent(new Event('playing'));
+        video.dispatchEvent(new Event('error'));
+
+        expect(emitPlaybackStarted).not.toHaveBeenCalled();
+        expect(emitPlaybackIssue).toHaveBeenLastCalledWith(
+            expect.objectContaining({ code: 'media-decode-error' })
+        );
+        session.destroy();
+    });
+
+    it('confirms delayed video once frames arrive without another playing event', () => {
+        const video = document.createElement('video');
+        const emitPlaybackStarted = vi.fn();
+        let frames = 0;
+        Object.defineProperties(video, {
+            videoWidth: { value: 160 },
+            getVideoPlaybackQuality: {
+                value: () => ({ totalVideoFrames: frames }),
+            },
+        });
+        const session = createSession(video, { emitPlaybackStarted });
+        session.attach();
+        video.dispatchEvent(new Event('playing'));
+        video.dispatchEvent(new Event('timeupdate'));
+        expect(emitPlaybackStarted).not.toHaveBeenCalled();
+        frames = 2;
+        video.dispatchEvent(new Event('timeupdate'));
+        video.dispatchEvent(new Event('timeupdate'));
+        expect(emitPlaybackStarted).toHaveBeenCalledTimes(1);
+        session.destroy();
+    });
+
+    it('confirms a frame before reporting a later decode error', () => {
+        const video = document.createElement('video');
+        const events: string[] = [];
+        const session = createSession(video, {
+            emitPlaybackStarted: () => events.push('started'),
+            emitPlaybackIssue: (issue) => {
+                if (issue) events.push(issue.code);
+            },
+        });
+        let frames = 0;
+        Object.defineProperties(video, {
+            videoWidth: { value: 160 },
+            getVideoPlaybackQuality: {
+                value: () => ({ totalVideoFrames: frames }),
+            },
+            error: { value: { code: 3 } },
+        });
+        session.attach();
+        video.dispatchEvent(new Event('playing'));
+        frames = 1;
+        video.dispatchEvent(new Event('error'));
+        expect(events).toEqual(['started', 'media-decode-error']);
+        session.destroy();
+    });
+
+    it.each([
+        ['audio only', 0, 'https://example.test/live', 0],
+        ['MediaSource', 160, 'blob:synthetic', 0],
+        ['moving clock', 160, 'https://example.test/live', 1],
+    ] as const)(
+        'reports playing immediately for %s',
+        (_, videoWidth, currentSrc, currentTime) => {
+            const video = document.createElement('video');
+            const emitPlaybackStarted = vi.fn();
+            const session = createSession(video, { emitPlaybackStarted });
+            Object.defineProperties(video, {
+                videoWidth: { value: videoWidth },
+                currentSrc: { value: currentSrc },
+                currentTime: { value: currentTime },
+                getVideoPlaybackQuality: {
+                    value: () => ({ totalVideoFrames: 0 }),
+                },
+            });
+            session.attach();
+            video.dispatchEvent(new Event('playing'));
+            expect(emitPlaybackStarted).toHaveBeenCalledTimes(1);
+            session.destroy();
+        }
+    );
+
+    it('keeps the playing signal when the frame counter is unavailable', () => {
+        const video = document.createElement('video');
+        const emitPlaybackStarted = vi.fn();
+        const session = createSession(video, { emitPlaybackStarted });
+        Object.defineProperties(video, {
+            videoWidth: { value: 160 },
+            getVideoPlaybackQuality: {
+                value: () => {
+                    throw new Error('No frame statistics');
+                },
+            },
+        });
+        session.attach();
+        video.dispatchEvent(new Event('playing'));
+        expect(emitPlaybackStarted).toHaveBeenCalledTimes(1);
+        session.destroy();
+    });
+
     it('owns native video events and detaches them idempotently', () => {
         const video = document.createElement('video');
         const playbackIssues: unknown[] = [];
@@ -9,8 +124,8 @@ describe('HtmlVideoElementSession', () => {
             duration: number;
             playing?: boolean;
         }> = [];
-        const playbackEnded = jest.fn();
-        const removeEventListener = jest.spyOn(video, 'removeEventListener');
+        const playbackEnded = vi.fn();
+        const removeEventListener = vi.spyOn(video, 'removeEventListener');
         const session = new HtmlVideoElementSession({
             video,
             getChannelUrl: () => 'https://example.test/video.ts',
@@ -72,7 +187,39 @@ describe('HtmlVideoElementSession', () => {
         video.dispatchEvent(new Event('ended'));
 
         expect(playbackEnded).toHaveBeenCalledTimes(1);
-        expect(removeEventListener).toHaveBeenCalledTimes(7);
+        expect(removeEventListener).toHaveBeenCalledTimes(8);
+    });
+
+    it('reports a source that cannot load, but not a failed caption track', () => {
+        const video = document.createElement('video');
+        const source = document.createElement('source');
+        const track = document.createElement('track');
+        video.append(source, track);
+        const emitPlaybackIssue = vi.fn();
+        const session = new HtmlVideoElementSession({
+            video,
+            getChannelUrl: () => 'https://example.test/video.mkv',
+            getStartTime: () => 0,
+            emitPlaybackIssue,
+            emitTimeUpdate: vi.fn(),
+            emitPlaybackEnded: vi.fn(),
+        });
+        session.attach();
+
+        track.dispatchEvent(new Event('error'));
+        expect(emitPlaybackIssue).not.toHaveBeenCalled();
+
+        source.dispatchEvent(new Event('error'));
+        expect(emitPlaybackIssue).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+                code: 'unsupported-container',
+                source: 'native',
+            })
+        );
+
+        session.destroy();
+        source.dispatchEvent(new Event('error'));
+        expect(emitPlaybackIssue).toHaveBeenCalledTimes(1);
     });
 
     it('persists volume changes from the native video element', () => {
@@ -101,7 +248,7 @@ describe('HtmlVideoElementSession', () => {
             configurable: true,
             value: tracks,
         });
-        jest.spyOn(video, 'play').mockResolvedValue(undefined);
+        vi.spyOn(video, 'play').mockResolvedValue(undefined);
         const session = createSession(video);
 
         session.play();
@@ -115,13 +262,42 @@ describe('HtmlVideoElementSession', () => {
 
     it('swallows autoplay rejections', async () => {
         const video = document.createElement('video');
-        jest.spyOn(video, 'play').mockRejectedValue(
+        vi.spyOn(video, 'play').mockRejectedValue(
             new Error('autoplay blocked')
         );
         const session = createSession(video);
 
         expect(() => session.play()).not.toThrow();
         await Promise.resolve();
+    });
+
+    it('reports and resumes on a catch-up archive clock when one is given', () => {
+        const video = document.createElement('video');
+        const timeUpdates: Array<{ currentTime: number; duration: number }> =
+            [];
+        const resumeAt = vi.fn();
+        const session = createSession(video, {
+            getStartTime: () => 120,
+            timeline: () => ({
+                position: () => 300,
+                duration: () => 600,
+                seekTo: () => undefined,
+            }),
+            resumeAt,
+            emitTimeUpdate: (value) => timeUpdates.push(value),
+        });
+
+        session.attach();
+        video.dispatchEvent(new Event('loadedmetadata'));
+        const [seconds, seekElement] = resumeAt.mock.calls[0];
+        expect(seconds).toBe(120);
+        seekElement(7);
+        expect(video.currentTime).toBe(7);
+        video.dispatchEvent(new Event('timeupdate'));
+        expect(timeUpdates.at(-1)).toEqual(
+            expect.objectContaining({ currentTime: 300, duration: 600 })
+        );
+        session.destroy();
     });
 });
 
@@ -135,9 +311,9 @@ function createSession(
         video,
         getChannelUrl: () => undefined,
         getStartTime: () => 0,
-        emitPlaybackIssue: jest.fn(),
-        emitTimeUpdate: jest.fn(),
-        emitPlaybackEnded: jest.fn(),
+        emitPlaybackIssue: vi.fn(),
+        emitTimeUpdate: vi.fn(),
+        emitPlaybackEnded: vi.fn(),
         ...overrides,
     });
 }

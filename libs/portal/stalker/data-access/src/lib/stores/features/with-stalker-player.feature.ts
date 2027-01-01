@@ -1,7 +1,9 @@
+import { createStalkerRecentCapture } from '../utils/stalker-recent-capture';
+import { stalkerPlaybackWithRenewal } from '../utils/stalker-renewable-playback';
 import { stalkerSessionFingerprint } from '@iptvnator/shared/interfaces/stalker-session';
 import { StalkerFavoritePlaybackResolver } from '../../stalker-favorite-playback.service';
 import { inject, Injector } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { NotificationService } from '@iptvnator/services/notifications';
 import { signalStoreFeature, withMethods } from '@ngrx/signals';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
@@ -26,18 +28,14 @@ import {
     normalizeStalkerEntityId,
     normalizeStalkerEntityIdAsNumber,
 } from '../../stalker-vod.utils';
+import { StalkerPlayerFeatureStoreContract } from '../stalker-store.contracts';
 import {
-    StalkerPlayerFeatureStoreContract,
-    StalkerRecentlyViewedItem,
-} from '../stalker-store.contracts';
-import {
-    buildStalkerRecentlyViewedPayload,
-    dispatchStalkerPlaylistMetaUpdate,
     fetchStalkerExpireDate,
     fetchStalkerMovieFileId,
     fetchStalkerPlaybackLink,
     hasStalkerLinkFlagEvidence,
     shouldResolveMovieFileId,
+    resolveStalkerPlaybackLink,
     type StalkerLinkFlagSource,
 } from '../utils';
 
@@ -62,7 +60,7 @@ export function withStalkerPlayer() {
                 playerService = inject(PORTAL_PLAYER),
                 stalkerSession = inject(StalkerSessionService),
                 portalRepair = inject(StalkerPortalRepairService),
-                snackBar = inject(MatSnackBar),
+                notifications = inject(NotificationService),
                 translate = inject(TranslateService),
                 ngrxStore = inject(Store),
                 historyGate = inject(PlaybackHistoryGate)
@@ -93,72 +91,13 @@ export function withStalkerPlayer() {
                     };
                 };
 
-                const persistRecentlyViewed = (
-                    playlistId: string,
-                    recentItem: StalkerRecentlyViewedItem
-                ): void => {
-                    playlistService
-                        .addPortalRecentlyViewed(playlistId, recentItem)
-                        .subscribe((updatedPlaylist) => {
-                            dispatchStalkerPlaylistMetaUpdate(
-                                ngrxStore,
-                                playlistId,
-                                {
-                                    recentlyViewed:
-                                        updatedPlaylist?.recentlyViewed,
-                                }
-                            );
-                        });
-                };
-
-                const buildRecentlyViewedItem = (
-                    item: StalkerPlayableItem,
-                    cmd?: string,
-                    cover?: string,
-                    title?: string
-                ): StalkerRecentlyViewedItem =>
-                    buildStalkerRecentlyViewedPayload(
-                        {
-                            ...item,
-                            cmd,
-                            cover,
-                            title,
-                        },
-                        storeState.selectedContentType()
-                    );
-
-                /**
-                 * Resolving a link is not watching it: the write waits until
-                 * the player (inline ≥2 s of progress, or a launched MPV/VLC)
-                 * confirms `streamUrl`. The item and its portal are captured
-                 * now, so switching portal or section meanwhile cannot
-                 * misfile it.
-                 */
-                const recordRecentlyViewed = (
-                    streamUrl: string,
-                    item: StalkerPlayableItem | null | undefined,
-                    cmd?: string,
-                    cover?: string,
-                    title?: string
-                ): void => {
-                    const playlistId = storeState.currentPlaylist()?._id;
-                    if (!item || !playlistId) {
-                        return;
-                    }
-
-                    const recentItem = buildRecentlyViewedItem(
-                        item,
-                        cmd,
-                        cover,
-                        title
-                    );
-                    historyGate.defer({ streamUrls: [streamUrl] }, () =>
-                        persistRecentlyViewed(playlistId, {
-                            ...recentItem,
-                            added_at: Date.now(),
-                        })
-                    );
-                };
+                const captureRecentlyViewed = createStalkerRecentCapture({
+                    store: storeState,
+                    playlists: playlistService,
+                    ngrxStore,
+                    historyGate,
+                    logError: (message, error) => logger.error(message, error),
+                });
 
                 const injector = inject(Injector);
                 const resolveVodPlaybackInternal = async (
@@ -172,6 +111,7 @@ export function withStalkerPlayer() {
                     let item = storeState.selectedItem() as
                         StalkerPlayableItem | null | undefined;
                     const playlist = storeState.currentPlaylist();
+                    const recordRecent = captureRecentlyViewed();
                     if (!cmd && !item?.cmd && item?.id && playlist) {
                         item = (await injector
                             .get(StalkerFavoritePlaybackResolver)
@@ -211,63 +151,40 @@ export function withStalkerPlayer() {
                         }
                     }
 
-                    const streamUrl = await fetchStalkerPlaybackLink(
-                        requestDeps,
-                        {
-                            playlist,
-                            selectedContentType:
-                                storeState.selectedContentType(),
-                            cmd: cmdToUse,
-                            series: episodeNum,
-                            linkFlags: item,
-                        }
-                    );
+                    const link = {
+                        playlist,
+                        selectedContentType: storeState.selectedContentType(),
+                        cmd: cmdToUse,
+                        series: episodeNum,
+                        linkFlags: item,
+                    };
+                    const { streamUrl, requiresFreshStreamUrl } =
+                        await resolveStalkerPlaybackLink(requestDeps, link);
 
-                    recordRecentlyViewed(
-                        streamUrl,
-                        item,
-                        cmd,
-                        thumbnail,
-                        title
-                    );
+                    recordRecent(streamUrl, item, cmd, thumbnail, title);
 
                     const isEpisode =
                         episodeNum !== undefined || episodeId !== undefined;
                     const selectedItemId =
                         normalizeStalkerEntityIdAsNumber(item?.id) ?? 0;
 
-                    // VOD and series streams sit behind the same portal gate
-                    // as ITV: without the mac cookie/Bearer token an
-                    // auth-enforcing portal answers 403 (they previously
-                    // carried no portal headers at all — audit finding 5).
-                    const token = stalkerSession.getCachedToken(playlist._id);
-                    const headers = buildStalkerExternalPlaybackHeaders(
-                        playlist,
-                        token,
-                        streamUrl
-                    );
-                    const crossOriginStream = isCrossOriginStalkerStream(
-                        playlist,
-                        streamUrl
-                    );
-                    const portalOrigin = getStalkerPortalOrigin(playlist);
-
-                    return {
+                    return stalkerPlaybackWithRenewal(requestDeps, link, {
                         streamUrl,
+                        requiresFreshStreamUrl:
+                            isEpisode || requiresFreshStreamUrl,
                         title: title ?? '',
                         thumbnail,
                         startTime,
-                        headers,
-                        userAgent:
-                            headers['User-Agent'] ||
-                            playlist.userAgent ||
-                            STALKER_MAG_USER_AGENT,
-                        referer: crossOriginStream
-                            ? undefined
-                            : playlist.referrer || portalOrigin,
-                        origin: crossOriginStream
-                            ? undefined
-                            : playlist.origin || portalOrigin,
+                        catalogIdentity:
+                            !isEpisode &&
+                            item?.id != null &&
+                            selectedItemId === 0
+                                ? {
+                                      playlistId: playlist._id,
+                                      type: 'vod',
+                                      id: item.id,
+                                  }
+                                : undefined,
                         contentInfo: {
                             playlistId: playlist._id,
                             contentXtreamId:
@@ -279,13 +196,17 @@ export function withStalkerPlayer() {
                                 ? selectedItemId
                                 : undefined,
                         },
-                    };
+                    });
                 };
 
                 const resolveItvPlaybackInternal = async (
-                    item: StalkerPlayableItem
+                    item: StalkerPlayableItem,
+                    freshLink = false
                 ): Promise<ResolvedPortalPlayback> => {
                     const playlist = storeState.currentPlaylist();
+                    const recordRecent = freshLink
+                        ? null
+                        : captureRecentlyViewed();
                     if (!item.cmd && playlist) {
                         item = (await injector
                             .get(StalkerFavoritePlaybackResolver)
@@ -311,31 +232,18 @@ export function withStalkerPlayer() {
                         throw new Error('nothing_to_play');
                     }
 
-                    const streamUrl = await fetchStalkerPlaybackLink(
-                        requestDeps,
-                        {
-                            playlist,
-                            selectedContentType:
-                                storeState.selectedContentType(),
-                            cmd: item.cmd,
-                            forcedContentType: 'itv',
-                            linkFlags: item,
-                        }
-                    );
-
-                    const token = stalkerSession.getCachedToken(playlist._id);
-                    const headers = buildStalkerExternalPlaybackHeaders(
+                    const link = {
                         playlist,
-                        token,
-                        streamUrl
-                    );
-                    const crossOriginStream = isCrossOriginStalkerStream(
-                        playlist,
-                        streamUrl
-                    );
-                    const portalOrigin = getStalkerPortalOrigin(playlist);
+                        selectedContentType: storeState.selectedContentType(),
+                        cmd: item.cmd,
+                        forcedContentType: 'itv' as const,
+                        linkFlags: item,
+                        freshLink,
+                    };
+                    const { streamUrl, requiresFreshStreamUrl } =
+                        await resolveStalkerPlaybackLink(requestDeps, link);
 
-                    recordRecentlyViewed(
+                    recordRecent?.(
                         streamUrl,
                         item,
                         item.cmd,
@@ -343,29 +251,27 @@ export function withStalkerPlayer() {
                         item.o_name || item.name || item.title
                     );
 
-                    return {
+                    return stalkerPlaybackWithRenewal(requestDeps, link, {
                         streamUrl,
+                        requiresFreshStreamUrl,
                         title: item.o_name || item.name || item.title || '',
                         thumbnail: item.logo ?? item.cover ?? null,
                         isLive: true,
-                        headers,
-                        userAgent:
-                            headers['User-Agent'] ||
-                            playlist.userAgent ||
-                            STALKER_MAG_USER_AGENT,
-                        referer: crossOriginStream
-                            ? undefined
-                            : playlist.referrer || portalOrigin,
-                        origin: crossOriginStream
-                            ? undefined
-                            : playlist.origin || portalOrigin,
-                    };
+                        catalogIdentity: {
+                            playlistId: playlist._id,
+                            type: 'live',
+                            id:
+                                normalizeStalkerEntityId(item.id) ||
+                                normalizeStalkerEntityId(item.stream_id),
+                        },
+                    });
                 };
 
                 const resolveRadioPlaybackInternal = async (
                     item: StalkerPlayableItem
                 ): Promise<ResolvedPortalPlayback> => {
                     const playlist = storeState.currentPlaylist();
+                    const recordRecent = captureRecentlyViewed();
                     if (!item.cmd && playlist) {
                         item = (await injector
                             .get(StalkerFavoritePlaybackResolver)
@@ -418,7 +324,7 @@ export function withStalkerPlayer() {
                         }
                     );
 
-                    recordRecentlyViewed(
+                    recordRecent(
                         streamUrl,
                         item,
                         item.cmd,
@@ -526,10 +432,27 @@ export function withStalkerPlayer() {
                             startTime
                         );
                     },
+                    /** The movie on screen plays from a copy in another source. */
+                    recordVodViewed(
+                        streamUrl: string,
+                        title?: string,
+                        thumbnail?: string
+                    ): void {
+                        const item =
+                            storeState.selectedItem() as StalkerPlayableItem | null;
+                        captureRecentlyViewed()(
+                            streamUrl,
+                            item,
+                            item?.cmd,
+                            thumbnail,
+                            title
+                        );
+                    },
                     async resolveItvPlayback(
-                        item: StalkerPlayableItem
+                        item: StalkerPlayableItem,
+                        { freshLink = false }: { freshLink?: boolean } = {}
                     ): Promise<ResolvedPortalPlayback> {
-                        return resolveItvPlaybackInternal(item);
+                        return resolveItvPlaybackInternal(item, freshLink);
                     },
                     async resolveRadioPlayback(
                         item: StalkerPlayableItem
@@ -560,19 +483,12 @@ export function withStalkerPlayer() {
                             );
                         } catch (error) {
                             logger.error('Failed to get playback URL', error);
-                            const errorMessage =
+                            notifications.error(
                                 error instanceof Error &&
-                                error.message === 'nothing_to_play'
-                                    ? translate.instant(
-                                          'PORTALS.CONTENT_NOT_AVAILABLE'
-                                      )
-                                    : translate.instant(
-                                          'PORTALS.PLAYBACK_ERROR'
-                                      );
-
-                            snackBar.open(errorMessage, undefined, {
-                                duration: 3000,
-                            });
+                                    error.message === 'nothing_to_play'
+                                    ? 'PORTALS.CONTENT_NOT_AVAILABLE'
+                                    : 'PORTALS.PLAYBACK_ERROR'
+                            );
                         }
                     },
                 };

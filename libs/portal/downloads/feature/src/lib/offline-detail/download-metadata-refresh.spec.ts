@@ -1,4 +1,4 @@
-import { TMDB_DETAILS_CACHE_TTL_MS } from '@iptvnator/services';
+import { TMDB_DETAILS_CACHE_TTL_MS } from '@iptvnator/shared/tmdb-runtime';
 import {
     COMPLETED_METADATA_REFRESH_MAX_ENTRIES,
     CompletedMetadataRefreshThrottle,
@@ -6,12 +6,12 @@ import {
 
 describe('CompletedMetadataRefreshThrottle', () => {
     beforeEach(() => {
-        jest.useFakeTimers();
-        jest.setSystemTime(new Date('2026-07-31T08:30:00.000Z'));
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-07-31T08:30:00.000Z'));
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('expires completed attempts with the TMDB details TTL', () => {
@@ -20,7 +20,7 @@ describe('CompletedMetadataRefreshThrottle', () => {
 
         expect(throttle.isCompleted('download:17', 'en')).toBe(true);
 
-        jest.advanceTimersByTime(TMDB_DETAILS_CACHE_TTL_MS + 1);
+        vi.advanceTimersByTime(TMDB_DETAILS_CACHE_TTL_MS + 1);
 
         expect(throttle.isCompleted('download:17', 'en')).toBe(false);
     });

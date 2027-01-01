@@ -1,15 +1,17 @@
+import { Store } from '@ngrx/store';
 import { Location } from '@angular/common';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { NotificationService } from '@iptvnator/services/notifications';
 import { ActivatedRoute } from '@angular/router';
 import {
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
     PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { DownloadsService, SettingsStore } from '@iptvnator/services';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { DataService, SettingsStore } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import {
     VideoPlayer,
     XtreamCategory,
@@ -74,7 +76,9 @@ export function createVodDetailsRouteStubs() {
         isEmbeddedPlayer: jest.fn().mockReturnValue(false),
         openResolvedPlayback: jest.fn(),
         openExternalPlayback: jest.fn(),
-        snackBarOpen: jest.fn(),
+        notifySuccess: jest.fn(),
+        notifyInfo: jest.fn(),
+        notifyError: jest.fn(),
         startDownload: jest.fn().mockResolvedValue(undefined),
         locationBack: jest.fn(),
         selectedPlayer: signal<VideoPlayer>(VideoPlayer.Html5Player),
@@ -203,6 +207,9 @@ export async function configureVodDetailsRouteTestBed(
                     vodCategoriesPlaylistId: stubs.vodCategoriesPlaylistId,
                 },
             },
+            // The error page asks the failed source for its state.
+            { provide: DataService, useValue: {} },
+            { provide: Store, useValue: { selectSignal: () => signal([]) } },
             {
                 provide: SettingsStore,
                 useValue: {
@@ -255,7 +262,14 @@ export async function configureVodDetailsRouteTestBed(
                     openExternalPlayback: stubs.openExternalPlayback,
                 },
             },
-            { provide: MatSnackBar, useValue: { open: stubs.snackBarOpen } },
+            {
+                provide: NotificationService,
+                useValue: {
+                    success: stubs.notifySuccess,
+                    info: stubs.notifyInfo,
+                    error: stubs.notifyError,
+                },
+            },
             { provide: Location, useValue: { back: stubs.locationBack } },
         ],
     }).compileComponents();

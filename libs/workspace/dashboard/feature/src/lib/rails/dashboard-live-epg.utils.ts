@@ -1,7 +1,8 @@
 import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
 import {
-    epgDisplayTimeMs,
+    epgProgramTimestampMs as epgTimestampMs,
     epgProviderClockMs,
+    formatEpgTimeRange,
     type DashboardRailsSettings,
     type EpgProgram,
 } from '@iptvnator/shared/interfaces';
@@ -17,48 +18,8 @@ export const LIVE_EPG_TICK_MS = 30_000;
 // else tells the dashboard.
 export const LIVE_EPG_MAX_ANSWER_AGE_MS = 5 * 60_000;
 
-// Reads either an ISO `start`/`stop` or the pre-computed `startTimestamp`
-// when present. The parsed XMLTV pipeline populates both, but legacy rows
-// only carry the strings. `startTimestamp`/`stopTimestamp` are unix SECONDS
-// (the same contract `getProgramTimeMs` in `@iptvnator/ui/epg` reads), so a
-// usable value is scaled to milliseconds; zero, negative or non-finite
-// values are treated as absent and fall back to the ISO string.
-function epgTimestampMs(
-    program: EpgProgram,
-    side: 'start' | 'stop'
-): number | null {
-    const cached =
-        side === 'start' ? program.startTimestamp : program.stopTimestamp;
-    if (Number.isFinite(cached) && Number(cached) > 0) {
-        return Number(cached) * 1000;
-    }
-    const iso = side === 'start' ? program.start : program.stop;
-    const ms = iso ? new Date(iso).getTime() : NaN;
-    return Number.isFinite(ms) ? ms : null;
-}
-
-function formatEpgTime(ms: number): string {
-    const d = new Date(ms);
-    return `${d.getHours().toString().padStart(2, '0')}:${d
-        .getMinutes()
-        .toString()
-        .padStart(2, '0')}`;
-}
-
-/** "HH:mm – HH:mm" in display time (raw times + the EPG display offset). */
-export function formatEpgTimeRange(
-    program: EpgProgram,
-    offsetMinutes = 0
-): string | null {
-    const start = epgTimestampMs(program, 'start');
-    const stop = epgTimestampMs(program, 'stop');
-    if (start == null || stop == null) {
-        return null;
-    }
-    return `${formatEpgTime(epgDisplayTimeMs(start, offsetMinutes))} – ${formatEpgTime(
-        epgDisplayTimeMs(stop, offsetMinutes)
-    )}`;
-}
+// The time range is shared with the other channel-card hosts.
+export { formatEpgTimeRange };
 
 export function calcEpgProgress(
     program: EpgProgram,

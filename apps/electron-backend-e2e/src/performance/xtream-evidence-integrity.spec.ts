@@ -80,135 +80,83 @@ test('enforces producer-coherent request identities and source-to-worker chronol
     }
 });
 
-test('binds populated and empty playlist deletes to their real producer identities', () => {
+test('binds the playlist delete to its producer operation', () => {
     const raw = createRaw(XTREAM_SCENARIO_ID.DELETE_LARGE);
-    const deletes = raw.databaseWorker.requests.evidence.filter(
-        ({ operation }) => operation === 'DB_DELETE_PLAYLIST'
-    );
-    const populated = deletes.find(
-        (candidate) =>
-            JSON.stringify(requestItemCounts(candidate)) ===
-            JSON.stringify([100_100, 100_101])
-    );
-    const emptyFollowUp = deletes.find(
-        (candidate) =>
-            JSON.stringify(requestItemCounts(candidate)) ===
-            JSON.stringify([0, 1])
-    );
-    assert.ok(populated?.operationId);
-    assert.ok(emptyFollowUp);
+    const [remove, ...others] = raw.databaseWorker.requests.evidence;
+    assert.ok(remove?.operationId);
+    assert.equal(others.length, 0);
 
-    const producerCoherent = replaceRequest(raw, emptyFollowUp, {
-        operationId: null,
-        operationIdUnavailableReason: null,
-    });
-    assert.doesNotThrow(() =>
-        assertXtreamIterationResult(withRequests(raw, producerCoherent))
-    );
-
-    const missingPopulatedIdentity = replaceRequest(raw, populated, {
+    const missingIdentity = replaceRequest(raw, remove, {
         operationId: null,
         operationIdUnavailableReason: null,
     });
     assert.throws(
-        () =>
-            assertXtreamIterationResult(
-                withRequests(raw, missingPopulatedIdentity)
-            ),
-        /invalid Xtream iteration/
-    );
-    const fabricatedFollowUpIdentity = replaceRequest(raw, emptyFollowUp, {
-        operationId: 'fabricated-follow-up-operation',
-        operationIdUnavailableReason: null,
-    });
-    assert.throws(
-        () =>
-            assertXtreamIterationResult(
-                withRequests(raw, fabricatedFollowUpIdentity)
-            ),
+        () => assertXtreamIterationResult(withRequests(raw, missingIdentity)),
         /invalid Xtream iteration/
     );
 });
 
 test('requires producer IPC IDs to preserve per-producer source chronology', () => {
-    const raw = createRaw(XTREAM_SCENARIO_ID.DELETE_LARGE);
-    const [first, second] = raw.databaseWorker.requests.evidence;
-    assert.ok(first);
-    assert.ok(second);
-    assert.ok(first.ipcCallId !== null);
-    assert.ok(second.ipcCallId !== null);
-    assert.ok(first.sourceEpochMs !== null);
-    assert.ok(second.sourceEpochMs !== null);
-    const laterSourceEpochMs = first.sourceEpochMs + 0.25;
-    const chronologicalRequests = raw.databaseWorker.requests.evidence.map(
-        (candidate) =>
-            candidate === second
-                ? { ...candidate, sourceEpochMs: laterSourceEpochMs }
-                : candidate
-    );
-    const chronologicalIpcSpans = raw.phaseCapture.ipcSpans.map((span) =>
-        span.ipcCallId === second.ipcCallId
-            ? { ...span, sourceEpochMs: laterSourceEpochMs }
-            : span
-    );
-    const swapped = chronologicalRequests.map((candidate) => {
-        if (candidate === first) {
-            return { ...candidate, ipcCallId: second.ipcCallId };
-        }
-        return candidate.ipcCallId === second.ipcCallId
-            ? { ...candidate, ipcCallId: first.ipcCallId }
-            : candidate;
-    });
+    const raw = createRaw(XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE);
+    const [first, second] = raw.databaseWorker.requests.evidence
+        .filter(({ operation }) => operation === 'DB_SAVE_CONTENT')
+        .sort(
+            (left, right) => Number(left.ipcCallId) - Number(right.ipcCallId)
+        );
+    assert.ok(first && first.ipcCallId !== null);
+    assert.ok(second && second.ipcCallId !== null);
+    const firstId = first.ipcCallId;
+    const secondId = second.ipcCallId;
+    // Every call after the first moves later, in the request and its IPC span.
+    const withLaterCalls = (
+        delayMs: number,
+        callId: (id: number) => number = (id) => id
+    ) => {
+        const rewrite = <
+            T extends {
+                readonly ipcCallId: number | null;
+                readonly sourceEpochMs: number | null;
+            },
+        >(
+            call: T
+        ): T =>
+            call.ipcCallId === null || call.sourceEpochMs === null
+                ? call
+                : {
+                      ...call,
+                      ipcCallId: callId(call.ipcCallId),
+                      sourceEpochMs:
+                          call.sourceEpochMs +
+                          (call.ipcCallId > firstId ? delayMs : 0),
+                  };
+        return {
+            ...withRequests(
+                raw,
+                raw.databaseWorker.requests.evidence.map(rewrite)
+            ),
+            phaseCapture: {
+                ...raw.phaseCapture,
+                ipcSpans: raw.phaseCapture.ipcSpans.map(rewrite),
+            },
+        };
+    };
+
     assert.throws(
         () =>
-            assertXtreamIterationResult({
-                ...withRequests(raw, swapped),
-                phaseCapture: {
-                    ...raw.phaseCapture,
-                    ipcSpans: chronologicalIpcSpans,
-                },
-            }),
+            assertXtreamIterationResult(
+                withLaterCalls(0.25, (id) =>
+                    id === firstId ? secondId : id === secondId ? firstId : id
+                )
+            ),
         /invalid Xtream iteration/
     );
-    const gapped = raw.databaseWorker.requests.evidence.map(
-        (candidate, index) => ({
-            ...candidate,
-            ipcCallId: index === 0 ? 10 : 30,
-        })
-    );
-    const gappedIpcSpans = raw.phaseCapture.ipcSpans.map((span) => ({
-        ...span,
-        ipcCallId: span.ipcCallId === first.ipcCallId ? 10 : 30,
-    }));
+    // Gaps between IDs and equal source epochs are both valid.
     assert.doesNotThrow(() =>
-        assertXtreamIterationResult({
-            ...withRequests(raw, gapped),
-            phaseCapture: {
-                ...raw.phaseCapture,
-                ipcSpans: gappedIpcSpans,
-            },
-        })
+        assertXtreamIterationResult(
+            withLaterCalls(0.25, (id) => (id > firstId ? id + 100 : id))
+        )
     );
-
-    const tied = raw.databaseWorker.requests.evidence.map((candidate) =>
-        candidate === second
-            ? { ...candidate, sourceEpochMs: first.sourceEpochMs }
-            : candidate
-    );
-    const tiedIpcSpans = raw.phaseCapture.ipcSpans.map((span) =>
-        span.ipcCallId === second.ipcCallId
-            ? { ...span, sourceEpochMs: first.sourceEpochMs as number }
-            : span
-    );
-    assert.doesNotThrow(() =>
-        assertXtreamIterationResult({
-            ...withRequests(raw, tied),
-            phaseCapture: {
-                ...raw.phaseCapture,
-                ipcSpans: tiedIpcSpans,
-            },
-        })
-    );
+    assert.doesNotThrow(() => assertXtreamIterationResult(withLaterCalls(0)));
 });
 
 test('does not let caller-owned evidence methods hide a missing populated delete identity', () => {

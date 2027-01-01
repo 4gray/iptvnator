@@ -75,18 +75,18 @@ picker), so each marks itself on the form's `events` through
 
 - [x] `apps/web/src/app/app.component.ts` (idle audit root)
 - [x] `apps/web/src/app/app-update-notification-panel.component.ts` (idle audit root)
-- [x] `apps/web/src/app/settings/app-update-release-notes-dialog.component.ts`
-- [x] `apps/web/src/app/settings/settings.component.ts`
-- [x] `apps/web/src/app/settings/settings-about-section.component.ts`
-- [x] `apps/web/src/app/settings/settings-backup-section.component.ts`
-- [x] `apps/web/src/app/settings/settings-dashboard-section.component.ts`
-- [x] `apps/web/src/app/settings/settings-delete-all-playlists-dialog.component.ts`
-- [x] `apps/web/src/app/settings/settings-epg-section.component.ts`
-- [x] `apps/web/src/app/settings/settings-general-section.component.ts`
-- [x] `apps/web/src/app/settings/settings-playback-section.component.ts`
-- [x] `apps/web/src/app/settings/settings-remote-control-section.component.ts`
-- [x] `apps/web/src/app/settings/settings-tmdb-section.component.ts`
-- [x] `apps/web/src/app/settings/settings-unsaved-changes-dialog.component.ts`
+- [x] `libs/workspace/release-notes/ui/src/lib/app-update-release-notes-dialog.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-about-section.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-backup-section.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-dashboard-section.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-delete-all-playlists-dialog.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-epg-section.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-general-section.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-playback-section.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-remote-control-section.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-tmdb-section.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-unsaved-changes-dialog.component.ts`
 
 ### libs/ui (20 files, 21 components)
 
@@ -144,14 +144,12 @@ picker), so each marks itself on the form's `events` through
 
 `libs/playlist/m3u/feature-player` (2) goes with the playback PR.
 
-### libs/portal (8)
+### libs/portal (6)
 
 - [x] `libs/portal/shared/ui/src/lib/components/playlist-error-view/playlist-error-view.component.ts`
-- [x] `libs/portal/shared/ui/src/lib/navigation/portal-rail-links.component.ts`
 - [x] `libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.ts`
 - [x] `libs/portal/stalker/feature/src/lib/stalker-favorites-button/stalker-favorites-button.component.ts`
 - [x] `libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.ts`
-- [x] `libs/portal/xtream/feature/src/lib/global-search-results/global-search-results.component.ts`
 - [x] `libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts`
 
 Test-only files that set Eager are not listed; they do not ship. The guard
@@ -177,7 +175,7 @@ the field a signal (or a `computed`), or writes it through one.
 | [x] | `libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts` (favorites load) | `favorites` Map filled in a `subscribe` without `markForCheck`; the component is OnPush already, so this is a latent bug today | portal |
 | [x] | `libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts` (favorites load) | same pattern; the neighbouring `favoriteMarks.changes$` handler does call `markForCheck` | portal |
 | [x] | same file, programme dialog `afterClosed` | deletes from `epgPrograms`/`currentProgramsProgress` after `await` without marking | portal |
-| [x] | `apps/web/src/app/settings/settings-backup.facade.ts` (backup import) | `change` listener on a detached file input → `hydrateFromStore()`; section templates read `form().value.theme`/`coverSize`; each section now marks itself on its form's `events` (`markSectionForCheckOnFormEvents`), which `settings.component.form.spec.ts` guards without a forced render | apps/web |
+| [x] | `libs/workspace/settings/feature/src/lib/settings-backup.facade.ts` (backup import) | `change` listener on a detached file input → `hydrateFromStore()`; section templates read `form().value.theme`/`coverSize`; each section now marks itself on its form's `events` (`markSectionForCheckOnFormEvents`), which `settings.component.form.spec.ts` guards without a forced render | apps/web |
 | [x] | `libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts` (jump to now, keyboard focus) | `afterNextRender` registered from CDK/RxJS callbacks; zone.js followed them with a tick, zoneless schedules no render, so the guide opened at midnight. It now marks itself when it registers the hook. Found by `epg-guide.e2e.ts` on the zoneless build | flag |
 | [x] | `libs/ui/remote-control/src/lib/remote-control/remote-control.component.ts` | plain `isLoading`/`error`/`status` written after `await` and from a 2 s `setInterval` | remote pilot: explicit notifications and request lifecycle guards; Zone bootstrap retained |
 
@@ -188,7 +186,7 @@ and `runOutsideAngular` just call through) and were removed in the flip PR,
 because with zone.js on they still mattered. The embedded MPV position poll's
 spec case that asserted `runOutsideAngular` went with it.
 
-- [x] `apps/web/src/app/settings/settings-unload-guard.service.ts`: two
+- [x] `libs/workspace/settings/feature/src/lib/settings-unload-guard.service.ts`: two
   `zone.run` calls around the window-close dialog (IPC
   `onWindowCloseRequested` and `beforeunload`).
 - [x] `libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-session-controller.ts`:
@@ -305,8 +303,8 @@ Build `electron-performance` and run the journeys as described in
 `renderer.cdTicksToFirstPage` and `renderer.cdTicksToPlaying` before and
 after. Until the flip, while zone.js was on, removing Eager did not change
 the number of ticks, only the work per tick. Since the flip (#1929)
-`renderer.cdTicksToFirstCard` (5, with one tick of slack for the lazy
-Material chunk since #1931), `renderer.cdTicksIdle30s` (3) and
+`renderer.cdTicksToFirstCard` (6 since 2026-12-26, with one tick of slack for
+the lazy Material chunk since #1931), `renderer.cdTicksIdle30s` (3) and
 `renderer.cdTicksToFirstPage` (9) are ratchet baselines: a change that adds a
 tick to launch, to the idle dashboard or to opening a source fails the
 journeys job.

@@ -1,3 +1,4 @@
+import type { Mocked } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { WritableSignal, signal } from '@angular/core';
@@ -19,7 +20,7 @@ interface FakeController {
     controller: PlayerController;
     capabilities: WritableSignal<PlayerControlsCapabilities>;
     state: WritableSignal<PlayerControlsState>;
-    commands: jest.Mocked<PlayerControlsCommands>;
+    commands: Mocked<PlayerControlsCommands>;
 }
 
 const PLAYER_CONTROLS_STYLE_SOURCE = readFileSync(
@@ -29,25 +30,35 @@ const PLAYER_CONTROLS_STYLE_SOURCE = readFileSync(
     ),
     'utf8'
 );
+const PLAYER_TIMELINE_STYLE_SOURCE = readFileSync(
+    resolve(
+        process.cwd(),
+        'libs/ui/playback/src/lib/player-controls/player-timeline.component.scss'
+    ),
+    'utf8'
+);
 
 function createFakeController(): FakeController {
     const capabilities = signal({ ...DEFAULT_PLAYER_CAPABILITIES });
     const state = signal(createEmptyControlsState());
-    const commands: jest.Mocked<PlayerControlsCommands> = {
-        togglePlay: jest.fn(),
-        seekTo: jest.fn(),
-        seekBy: jest.fn(),
-        setVolume: jest.fn(),
-        setAudioTrack: jest.fn(),
-        setSubtitleTrack: jest.fn(),
-        addExternalSubtitleFile: jest.fn(),
-        setSubtitleDelay: jest.fn(),
-        setSubtitleStyle: jest.fn(),
-        setQualityLevel: jest.fn(),
-        setPlaybackSpeed: jest.fn(),
-        setAspectRatio: jest.fn(),
-        toggleRecording: jest.fn(),
-        togglePictureInPicture: jest.fn(),
+    const commands: Mocked<PlayerControlsCommands> = {
+        togglePlay: vi.fn(),
+        seekTo: vi.fn(),
+        seekBy: vi.fn(),
+        setVolume: vi.fn(),
+        setAudioTrack: vi.fn(),
+        setSubtitleTrack: vi.fn(),
+        addExternalSubtitleFile: vi.fn(),
+        setSubtitleDelay: vi.fn(),
+        setSubtitleStyle: vi.fn(),
+        setQualityLevel: vi.fn(),
+        setPlaybackSpeed: vi.fn(),
+        setVideoFit: vi.fn(),
+        setAspectRatio: vi.fn(),
+        toggleRecording: vi.fn(),
+        togglePictureInPicture: vi.fn(),
+        jumpToLiveEdge: vi.fn(),
+        setPictureAdjustments: vi.fn(),
     };
     return {
         controller: { capabilities, state, commands },
@@ -270,6 +281,7 @@ describe('PlayerControlsComponent capability contract', () => {
         const fake = createFakeController();
         const fixture = createControls(fake);
         const component = fixture.componentInstance;
+        const root = fixture.nativeElement as HTMLElement;
 
         fake.capabilities.set({
             ...DEFAULT_PLAYER_CAPABILITIES,
@@ -283,7 +295,9 @@ describe('PlayerControlsComponent capability contract', () => {
             ],
         });
         fixture.detectChanges();
-        component.settings.open('audio');
+        root.querySelector<HTMLButtonElement>(
+            '[data-test-id="player-controls-settings-button"]'
+        )?.click();
         expect(component.menus.settingsOpen()).toBe(true);
 
         fake.state.set({
@@ -298,7 +312,9 @@ describe('PlayerControlsComponent capability contract', () => {
             playbackSpeed: true,
         });
         fixture.detectChanges();
-        component.settings.open('speed');
+        root.querySelector<HTMLButtonElement>(
+            '[data-test-id="player-controls-settings-button"]'
+        )?.click();
         expect(component.menus.settingsOpen()).toBe(true);
 
         fake.capabilities.set({ ...DEFAULT_PLAYER_CAPABILITIES });
@@ -450,5 +466,17 @@ describe('PlayerControlsComponent capability contract', () => {
         fixture.detectChanges();
 
         expect(fixture.componentInstance.feedback.current()).toBeNull();
+    });
+
+    it('zeroes the timeline range thumb only on devices with fine pointers and no coarse pointer', () => {
+        const finePointerRules = PLAYER_TIMELINE_STYLE_SOURCE.match(
+            /@media \(pointer: fine\) and \(not \(any-pointer: coarse\)\) \{([\s\S]*?)\n\}/
+        )?.[1];
+        expect(finePointerRules).toMatch(
+            /\.player-controls__slider--timeline::-webkit-slider-thumb\s*\{[^}]*width:\s*0;[^}]*height:\s*0;/
+        );
+        expect(finePointerRules).toMatch(
+            /\.player-controls__slider--timeline::-moz-range-thumb\s*\{[^}]*width:\s*0;[^}]*height:\s*0;/
+        );
     });
 });

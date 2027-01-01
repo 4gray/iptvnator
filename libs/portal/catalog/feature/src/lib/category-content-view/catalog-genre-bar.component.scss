@@ -1,0 +1,54 @@
+@use '../../../../../../ui/styles/app-controls' as controls;
+
+:host {
+    display: block;
+    min-width: 0;
+}
+
+// One row that scrolls sideways; the grid below keeps the vertical scroll.
+.genre-bar {
+    display: flex;
+    gap: var(--app-space-1-5);
+    overflow-x: auto;
+    padding: var(--app-space-2) var(--app-space-5) var(--app-space-1);
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+.genre-chip {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    white-space: nowrap;
+    cursor: pointer;
+    @include controls.native-secondary-button(sm);
+    border-radius: 999px;
+
+    // The chosen genre takes the selection blue, like a chosen filter.
+    &--active,
+    &--active:hover:not([disabled]),
+    &--active:focus-visible {
+        background: var(--app-selection-color);
+        color: var(--app-selection-on-color);
+    }
+}
+
+.genre-chip__count {
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+    font-variant-numeric: tabular-nums;
+
+    .genre-chip--active & {
+        color: inherit;
+        opacity: 0.8;
+    }
+}
+
+@media (max-width: 768px) {
+    .genre-bar {
+        padding-inline: var(--app-space-4);
+    }
+}

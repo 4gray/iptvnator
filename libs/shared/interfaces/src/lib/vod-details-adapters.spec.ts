@@ -220,7 +220,7 @@ describe('youtubeEmbedUrl', () => {
 
 describe('malformed saved age classifications', () => {
     it.each([{}, 'broken', null])(
-        'keeps provider classification when TMDB field is %p',
+        'keeps provider classification when TMDB field is %o',
         (tmdb_certifications) => {
             const details = {
                 info: {

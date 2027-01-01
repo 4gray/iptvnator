@@ -1,5 +1,13 @@
 import { expect, Page, test } from '@playwright/test';
-import { addSource, chooseTv, nav, start } from './helpers';
+import { tvBackCodes } from '@iptvnator/tv/util';
+import {
+    backFromPlayback,
+    addSource,
+    chooseTv,
+    forgetStoredLists,
+    nav,
+    start,
+} from './helpers';
 import { prepareLiveMedia } from './live-media';
 
 const sourceA = 'Synthetic playlist A';
@@ -104,6 +112,9 @@ test('historical favorites combine sources for every type and persist their scop
         await expect(page.getByText(sourceB, { exact: true })).toBeVisible();
     }
     await chooseTv(page, 'Favorite sources', 'current');
+    await expect(page.locator('[data-focus="favorite-sources"]')).toContainText(
+        'Current ·'
+    );
     await expect(page.locator('.poster-card')).toHaveCount(1);
     await page.reload();
     await nav(page, 'Favorites');
@@ -115,42 +126,59 @@ test('historical favorites combine sources for every type and persist their scop
     await expect(page.locator('.poster-card')).toHaveCount(2);
 });
 
-test('favorite channel activates its exact source, opens fullscreen and restores Favorites after playlist browsing', async ({
-    page,
-}) => {
-    await favorites(page);
-    await page.locator('[data-focus="favorites:live"]').click();
-    const card = savedChannel(page, sourceA);
-    await card.focus();
-    await page.keyboard.press('Enter');
-    await expect(page.locator('.native-player.fullscreen')).toBeVisible();
-    await expect(page.locator('.player-source-name')).toHaveText(sourceA);
-    await expect
-        .poll(() =>
-            page
-                .locator('video')
-                .evaluate((video: HTMLVideoElement) => video.currentTime)
-        )
-        .toBeGreaterThan(0.1);
-    await page.locator('[data-focus="player-guide"]').click();
-    await expect(page.locator('.programme-guide .source-name')).toHaveText(
-        sourceA
-    );
-    await page.keyboard.press('Escape');
-    await page.locator('[data-focus="player-playlist"]').click();
-    await expect(page.locator('.live-layout')).toBeVisible();
-    await expect(page.locator('.native-player.preview')).toBeVisible();
-    await expect(
-        page.getByRole('combobox', { name: 'Active source' })
-    ).toContainText(sourceA);
-    await expect(page.locator('.channel.is-playing')).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(page.locator('.native-player.fullscreen')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(card).toBeFocused();
-    await expect(page.locator('video[src],video source')).toHaveCount(0);
-    await expect(page.locator('.channel-card')).toHaveCount(2);
-});
+for (const back of ['Escape', 'Samsung Return'] as const)
+    test(`favorite channel activates its exact source, opens fullscreen and restores Favorites after playlist browsing (${back})`, async ({
+        page,
+    }) => {
+        const pressBack = () =>
+            back === 'Escape'
+                ? page.keyboard.press('Escape')
+                : page.evaluate((keyCode) => {
+                      const event = new KeyboardEvent('keydown', {
+                          key: 'Unidentified',
+                          bubbles: true,
+                          cancelable: true,
+                      });
+                      Object.defineProperty(event, 'keyCode', {
+                          get: () => keyCode,
+                      });
+                      (document.activeElement ?? document.body).dispatchEvent(
+                          event
+                      );
+                  }, tvBackCodes.tizen);
+        await favorites(page);
+        await page.locator('[data-focus="favorites:live"]').click();
+        const card = savedChannel(page, sourceA);
+        await card.focus();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('.native-player.fullscreen')).toBeVisible();
+        await expect(page.locator('.player-source-name')).toHaveText(sourceA);
+        await expect
+            .poll(() =>
+                page
+                    .locator('video')
+                    .evaluate((video: HTMLVideoElement) => video.currentTime)
+            )
+            .toBeGreaterThan(0.1);
+        await page.locator('[data-focus="player-guide"]').click();
+        await expect(page.locator('.programme-guide .source-name')).toHaveText(
+            sourceA
+        );
+        await page.keyboard.press('Escape');
+        await page.locator('[data-focus="player-playlist"]').click();
+        await expect(page.locator('.live-layout')).toBeVisible();
+        await expect(page.locator('.native-player.preview')).toBeVisible();
+        await expect(
+            page.getByRole('combobox', { name: 'Active source' })
+        ).toContainText(sourceA);
+        await expect(page.locator('.channel.is-playing')).toBeFocused();
+        await pressBack();
+        await expect(page.locator('.native-player.fullscreen')).toBeVisible();
+        await backFromPlayback(page, pressBack);
+        await expect(card).toBeFocused();
+        await expect(page.locator('video[src],video source')).toHaveCount(0);
+        await expect(page.locator('.channel-card')).toHaveCount(2);
+    });
 
 for (const section of ['Movies', 'Series', 'TV', 'Search'])
     test(`manual source selection retains ${section} and picker focus`, async ({
@@ -281,7 +309,7 @@ for (const action of ['Back', 'Settings', 'newer channel'] as const)
                 await expect(page.locator('.player-source-name')).toHaveText(
                     sourceB
                 );
-                await page.keyboard.press('Escape');
+                await backFromPlayback(page);
                 await expect(savedChannel(page, sourceB)).toBeFocused();
             } else {
                 await expect(page.locator('.loading')).toBeHidden();
@@ -381,7 +409,29 @@ for (const provider of ['stalker', 'm3u'] as const)
                 release();
             }
         }
-        await card.click();
+        if (provider === 'm3u') {
+            let held = false;
+            let release!: () => void;
+            const gate = new Promise<void>((resolve) => (release = resolve));
+            // Without a stored playlist, opening the other source waits for its parse.
+            await forgetStoredLists(page);
+            await page.clock.install();
+            await page.route('**/parse?**', async (route) => {
+                held = true;
+                await gate;
+                await route.fallback();
+            });
+            try {
+                await card.click();
+                await expect.poll(() => held).toBe(true);
+                await page.clock.fastForward(41_000);
+                await expect(
+                    page.getByRole('button', { name: 'Cancel opening title' })
+                ).toBeVisible();
+            } finally {
+                release();
+            }
+        } else await card.click();
         await expect(page.locator('.native-player.fullscreen')).toBeVisible();
         await expect(page.locator('.player-source-name')).toHaveText(sourceA);
         await expect
@@ -391,7 +441,7 @@ for (const provider of ['stalker', 'm3u'] as const)
                     .evaluate((video: HTMLVideoElement) => video.currentTime)
             )
             .toBeGreaterThan(0.1);
-        await page.keyboard.press('Escape');
+        await backFromPlayback(page);
         await expect(card).toBeFocused();
         await expect(page.locator('video[src],video source')).toHaveCount(0);
     });
@@ -416,7 +466,7 @@ test('fullscreen Back restores a favorite beyond the first virtual window and it
     expect(scroll).toBeGreaterThan(1000);
     await page.keyboard.press('Enter');
     await expect(page.locator('[data-focus="player-toggle"]')).toBeFocused();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(
         page.locator('[data-focus=' + JSON.stringify(key) + ']')
     ).toBeFocused();
@@ -460,7 +510,7 @@ test('removing a playing favorite preserves the same provider ID in another sour
             .locator('.player-bottom')
             .getByRole('button', { name: 'Save', exact: false })
     ).toHaveAttribute('aria-pressed', 'false');
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('[data-focus="favorites:live"]')).toBeFocused();
     await expect(page.locator('.channel-card')).toHaveCount(1);
     await expect(savedChannel(page, sourceB)).toBeVisible();

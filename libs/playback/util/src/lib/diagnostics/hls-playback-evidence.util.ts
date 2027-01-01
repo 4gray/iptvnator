@@ -10,9 +10,13 @@ import {
     HlsPlaybackFailure,
     HlsPlaybackStage,
     HlsPlaybackUnknownEngineType,
+    type PlaybackDiagnostic,
     type PlaybackDiagnosticCode,
     PlaybackDiagnosticCode as DiagnosticCode,
+    PlaybackDiagnosticSource,
+    type PlaybackSourceMetadata,
 } from './playback-diagnostics.model';
+import { createPlaybackDiagnostic } from './playback-diagnostics.util';
 
 const ENGINE_TYPES = new Set<string>(Object.values(ErrorTypes));
 const ENGINE_DETAILS = new Set<string>(Object.values(ErrorDetails));
@@ -132,7 +136,24 @@ export function createHlsPlaybackEvidence(
         : { ...evidence, httpStatus };
 }
 
-export function getHlsPlaybackDiagnosticCode(
+export function classifyHlsPlaybackIssue(
+    evidence: HlsPlaybackEvidence,
+    metadata: PlaybackSourceMetadata
+): PlaybackDiagnostic | null {
+    if (evidence.disposition === HlsPlaybackDisposition.Recoverable) {
+        return null;
+    }
+
+    return createPlaybackDiagnostic({
+        code: getHlsPlaybackDiagnosticCode(evidence),
+        source: PlaybackDiagnosticSource.Hls,
+        metadata,
+        httpStatus: evidence.httpStatus,
+        hls: evidence,
+    });
+}
+
+function getHlsPlaybackDiagnosticCode(
     evidence: HlsPlaybackEvidence
 ): PlaybackDiagnosticCode {
     if (CODEC_DETAILS.has(evidence.engineDetails)) {

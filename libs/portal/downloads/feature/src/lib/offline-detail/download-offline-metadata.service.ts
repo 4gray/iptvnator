@@ -2,12 +2,14 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
     DatabaseService,
-    DownloadsService,
     PlaylistsService,
     SettingsStore,
-    TmdbEnrichmentService,
-    type DownloadItem,
 } from '@iptvnator/services';
+import {
+    DownloadsService,
+    type DownloadItem,
+} from '@iptvnator/services/downloads';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
     createMovieDownloadSnapshot,
     createSeriesEpisodeDownloadSnapshot,

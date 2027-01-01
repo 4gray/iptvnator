@@ -1,3 +1,19 @@
+@use '../../../../../../../../ui/styles/breakpoints' as bp;
+
+// Widths of the phone bar's edge fades, registered so the scroll timeline
+// can interpolate them. Both stay 0 while the bar does not scroll.
+@property --rail-fade-start {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --rail-fade-end {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
 :host {
     display: block;
     min-width: 0;
@@ -58,6 +74,8 @@
         box-shadow 0.2s ease,
         transform 0.2s ease;
     app-region: no-drag;
+    // MatTooltip pins `touch-action: none` inline; see the rail links.
+    touch-action: manipulation !important;
 
     mat-icon {
         font-size: 20px;
@@ -169,7 +187,15 @@
         align-items: center;
         justify-content: center;
         color: var(--app-body-color);
+        // The profile switcher is a button: clear the browser's own look.
+        border: 0;
+        background: transparent;
+        font-family: inherit;
+        cursor: pointer;
         app-region: no-drag;
+        // Links and buttons (the profile switcher) alike: MatTooltip pins
+        // `touch-action: none` inline; see the rail links.
+        touch-action: manipulation !important;
 
         mat-icon {
             font-size: 20px;
@@ -184,18 +210,42 @@
     }
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
+    :host {
+        background: var(--app-rail-bg, var(--mat-sys-surface-container-low));
+        // On the host, so the bar's edge fades do not fade the line too.
+        border-bottom: 1px solid var(--mat-sys-outline-variant);
+    }
+
     .app-rail {
+        height: 52px;
         flex-direction: row;
         justify-content: flex-start;
         gap: 4px;
         padding: 6px 8px;
         border-right: none;
-        border-bottom: 1px solid var(--mat-sys-outline-variant);
         // A phone cannot fit every portal section at once, so the bar
         // scrolls sideways instead of squeezing the icons into overlap.
         overflow-x: auto;
         overflow-y: hidden;
+        overscroll-behavior-x: contain;
+        touch-action: pan-x;
+        touch-action: pan-x pinch-zoom;
+        // Icons fade out at an edge with more of the bar behind it: the only
+        // hint that the bar scrolls. A mask, so it never takes a tap.
+        // Without scroll timelines the bar simply has no fade: the
+        // animation would otherwise end at once on its last keyframe.
+        @supports (animation-timeline: scroll()) {
+            mask-image: linear-gradient(
+                to right,
+                transparent,
+                #000 var(--rail-fade-start),
+                #000 calc(100% - var(--rail-fade-end)),
+                transparent
+            );
+            animation: rail-edge-fade linear both;
+            animation-timeline: scroll(self inline);
+        }
 
         &.is-macos {
             padding-top: 6px;
@@ -234,21 +284,137 @@
         }
     }
 
-    // Settings sits at the end of a bar that scrolls sideways once a portal
-    // adds its sections, so it is pinned instead of scrolling out of reach.
+    // Settings is the bar's last item and scrolls with the sections.
     .rail-footer {
         margin-top: 0;
         margin-left: auto;
         flex: 0 0 auto;
-        position: sticky;
-        right: 0;
-        padding-left: 4px;
-        background: linear-gradient(
-            to right,
-            transparent,
-            var(--app-rail-bg, var(--mat-sys-surface-container-low)) 25%
-        );
     }
+
+    @keyframes rail-edge-fade {
+        0% {
+            --rail-fade-start: 0px;
+            --rail-fade-end: var(--app-space-8);
+        }
+        10%,
+        90% {
+            --rail-fade-start: var(--app-space-8);
+            --rail-fade-end: var(--app-space-8);
+        }
+        100% {
+            --rail-fade-start: var(--app-space-8);
+            --rail-fade-end: 0px;
+        }
+    }
+}
+
+@media #{bp.width-below(phone)} and (display-mode: standalone) {
+    // Keep the spacing below the system status bar outside the scroller.
+    :host {
+        padding-top: max(8px, env(safe-area-inset-top, 0px));
+    }
+}
+
+@media #{bp.width-below(phone)} and (pointer: coarse) {
+    .app-rail {
+        app-region: no-drag;
+    }
+}
+
+// Windows/Linux frameless window: at the phone breakpoint (a narrow or
+// zoomed-in window) the rail is the top band, so the renderer-drawn menu and
+// window controls (196px, as reserved in .workspace-header above it) sit
+// over the rail. The host keeps their room outside the rail's sideways
+// scroller, so no link of the bar, Settings included, slides
+// under them (a click on Settings closed the window).
+@include bp.width-below(phone) {
+    :host-context(body.frameless-platform) {
+        padding-right: 196px;
+        // Continues the rail's bottom border under the controls.
+        box-shadow: inset 0 -1px 0 var(--mat-sys-outline-variant);
+    }
+}
+
+@media #{bp.width-below(phone)} and (not (pointer: coarse)) {
+    // The strip beside the controls still moves the window, like the rail.
+    :host-context(body.frameless-platform) {
+        app-region: drag;
+    }
+}
+
+// Household profile switcher: the avatar of the active profile opens a menu.
+// The avatar is the button's whole look; the 44px target around it stays
+// clear and only shows a surface while the menu is open.
+.rail-footer .rail-shortcut.rail-profile {
+    &:hover:not(.is-active) {
+        background: transparent;
+
+        .rail-profile__avatar {
+            filter: brightness(1.12);
+        }
+    }
+
+    &[aria-expanded='true'],
+    &[aria-expanded='true']:hover:not(.is-active) {
+        background: var(--app-hover-overlay);
+    }
+}
+
+.rail-profile__avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    box-sizing: border-box;
+    width: 36px;
+    height: 36px;
+    // Keeps the darkest profile colours apart from the dark rail.
+    border: 1px solid color-mix(in srgb, var(--app-on-surface) 14%, transparent);
+    // Same shape as app-profile-avatar; the rail keeps its own element so the
+    // profiles libraries stay out of the start-up bundle.
+    border-radius: var(--app-radius-lg);
+    font-size: var(--app-text-xl);
+    font-weight: 700;
+    line-height: 1;
+    user-select: none;
+}
+
+.rail-profile__avatar--menu {
+    width: 24px;
+    height: 24px;
+    margin-inline-end: var(--app-space-2-5);
+    border-radius: var(--app-radius-sm);
+    font-size: var(--app-text-xs);
+}
+
+.rail-profile__name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rail-profile__kids {
+    flex: none;
+    margin-inline-start: var(--app-space-3);
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+}
+
+.rail-profile__check {
+    display: inline-flex;
+    flex: none;
+    margin-inline-start: var(--app-space-2-5);
+
+    .mat-icon {
+        margin: 0;
+    }
+}
+
+// As wide as an avatar, so every label starts on one edge.
+.rail-profile__manage.mat-icon {
+    width: 24px;
+    text-align: center;
 }
 
 // Server storage indicator (self-hosted PWA only): the dot carries the
@@ -267,10 +433,10 @@
     }
 
     &[data-state='offline'] {
-        color: var(--app-expiry-warn-text);
+        color: var(--app-status-expiry);
 
         .rail-server__dot {
-            background: var(--app-expiry-warn-text);
+            background: var(--app-status-expiry);
         }
     }
 

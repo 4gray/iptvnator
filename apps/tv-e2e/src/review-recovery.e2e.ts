@@ -43,7 +43,7 @@ test('delayed catalog append does not steal focus after moving to search', async
         await route.continue();
     });
     try {
-        await page.locator('.poster-card[data-virtual-index="59"]').focus();
+        await page.locator('.poster-card[data-virtual-index="39"]').focus();
         await page.keyboard.press('ArrowDown');
         await expect.poll(() => requested).toBe(true);
         const search = page.getByLabel('Search this source');
@@ -52,7 +52,7 @@ test('delayed catalog append does not steal focus after moving to search', async
         release();
         await expect(page.locator('.virtual-collection')).toHaveAttribute(
             'data-loaded',
-            '120'
+            '80'
         );
         await expect(search).toBeFocused();
         await expect(search).toBeInViewport();

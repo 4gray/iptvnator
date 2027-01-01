@@ -22,11 +22,14 @@ import {
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
 import { WEB_PLAYER_SHARED_CONTROLS } from '../player-controls';
 import {
     StubArtPlayerComponent,
+    StubChannelFramePosterComponent,
     StubEmbeddedMpvPlayerComponent,
+    StubSecondStreamComponent,
     StubFullscreenChannelPanelComponent,
     StubHtmlVideoPlayerComponent,
     StubVjsPlayerComponent,
@@ -38,12 +41,11 @@ import {
 } from '@iptvnator/playback/util';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
 
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
+vi.doMock('video.js', () => ({
+    default: vi.fn(),
 }));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 const webPlayerSharedControls = signal(false);
 const showCaptionsSetting = signal(false);
@@ -69,7 +71,7 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
                 {
                     provide: StorageMap,
                     useValue: {
-                        get: jest.fn(() => of({ player: VideoPlayer.VideoJs })),
+                        get: vi.fn(() => of({ player: VideoPlayer.VideoJs })),
                     },
                 },
                 {
@@ -89,7 +91,9 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
                 set: {
                     imports: [
                         StubArtPlayerComponent,
+                        StubChannelFramePosterComponent,
                         StubEmbeddedMpvPlayerComponent,
+                        StubSecondStreamComponent,
                         StubFullscreenChannelPanelComponent,
                         StubHtmlVideoPlayerComponent,
                         StubVjsPlayerComponent,
@@ -414,8 +418,13 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
         // Every apply gets its own pending promise: a superseded apply (the
         // view can restart the application while settling) must resolve too,
         // and only the newest one hands the source over.
+        // Angular stability does not track the Electron promise chain.
+        const apply = vi.spyOn(
+            TestBed.inject(ElectronStreamHeadersService),
+            'apply'
+        );
         const resolvers: Array<(value: boolean) => void> = [];
-        const setUserAgent = jest.fn(
+        const setUserAgent = vi.fn(
             () =>
                 new Promise<boolean>((resolve) => {
                     resolvers.push(resolve);
@@ -447,6 +456,7 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
             for (const resolve of resolvers.splice(0)) {
                 resolve(true);
             }
+            await Promise.all(apply.mock.results.map(({ value }) => value));
             await hostFixture.whenStable();
             hostFixture.detectChanges();
 

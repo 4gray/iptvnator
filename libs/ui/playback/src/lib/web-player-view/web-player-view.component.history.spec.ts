@@ -22,7 +22,9 @@ import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import { of } from 'rxjs';
 import {
     StubArtPlayerComponent,
+    StubChannelFramePosterComponent,
     StubEmbeddedMpvPlayerComponent,
+    StubSecondStreamComponent,
     StubFullscreenChannelPanelComponent,
     StubHtmlVideoPlayerComponent,
     StubVjsPlayerComponent,
@@ -30,10 +32,9 @@ import {
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
 
-jest.unstable_mockModule('video.js', () => ({ default: jest.fn() }));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('video.js', () => ({ default: vi.fn() }));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 describe('WebPlayerViewComponent playback history', () => {
     let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
@@ -68,7 +69,7 @@ describe('WebPlayerViewComponent playback history', () => {
                 },
                 {
                     provide: ElectronStreamHeadersService,
-                    useValue: { apply: () => null, clear: jest.fn() },
+                    useValue: { apply: () => null, clear: vi.fn() },
                 },
                 {
                     provide: SettingsStore,
@@ -82,8 +83,8 @@ describe('WebPlayerViewComponent playback history', () => {
                     useValue: {
                         activeSession: externalSession,
                         visibleSession: externalSession,
-                        dismissActiveSession: jest.fn(),
-                        closeSession: jest.fn(),
+                        dismissActiveSession: vi.fn(),
+                        closeSession: vi.fn(),
                     },
                 },
             ],
@@ -92,7 +93,9 @@ describe('WebPlayerViewComponent playback history', () => {
                 set: {
                     imports: [
                         StubArtPlayerComponent,
+                        StubChannelFramePosterComponent,
                         StubEmbeddedMpvPlayerComponent,
+                        StubSecondStreamComponent,
                         StubFullscreenChannelPanelComponent,
                         StubHtmlVideoPlayerComponent,
                         StubVjsPlayerComponent,
@@ -114,7 +117,7 @@ describe('WebPlayerViewComponent playback history', () => {
     afterEach(() => fixture.destroy());
 
     it('records a channel once its stream has played for two seconds', () => {
-        const commit = jest.fn();
+        const commit = vi.fn();
         gate.defer({ sessionKey: 'live:p1:a' }, commit);
 
         playTo(0, 1);
@@ -125,7 +128,7 @@ describe('WebPlayerViewComponent playback history', () => {
     });
 
     it('confirms by stream URL for writers that only know the link', () => {
-        const commit = jest.fn();
+        const commit = vi.fn();
         gate.defer({ streamUrls: ['https://example.com/a'] }, commit);
 
         playTo(0, 1, 2);
@@ -134,7 +137,7 @@ describe('WebPlayerViewComponent playback history', () => {
     });
 
     it('does not record a channel whose stream fails before playing', () => {
-        const commit = jest.fn();
+        const commit = vi.fn();
         gate.defer({ sessionKey: 'live:p1:a' }, commit);
 
         playTo(0);
@@ -154,7 +157,7 @@ describe('WebPlayerViewComponent playback history', () => {
     });
 
     it('does not count seeks of paused media as watched time', () => {
-        const commit = jest.fn();
+        const commit = vi.fn();
         gate.defer({ sessionKey: 'live:p1:a' }, commit);
 
         [0, 1, 2, 3].forEach((currentTime) =>
@@ -165,7 +168,7 @@ describe('WebPlayerViewComponent playback history', () => {
     });
 
     it('does not credit the next channel with the previous one', async () => {
-        const next = jest.fn();
+        const next = vi.fn();
         playTo(0, 1.5);
 
         fixture.componentRef.setInput('streamUrl', 'https://example.com/b');

@@ -1,0 +1,12 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "emitDecoratorMetadata": false,
+        "outDir": "../../../dist/out-tsc",
+        "module": "preserve",
+        "moduleResolution": "bundler",
+        "types": ["vitest/globals", "node"]
+    },
+    "files": ["../../../global.d.ts"],
+    "include": ["src/**/*.test.ts", "src/**/*.spec.ts", "src/**/*.d.ts"]
+}

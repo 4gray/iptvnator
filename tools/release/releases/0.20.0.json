@@ -1,0 +1,501 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.20.0",
+  "date": "2026-04-26",
+  "tag": "v0.20.0",
+  "publishedAt": "2026-04-26T14:05:58Z",
+  "source": {
+    "kind": "external",
+    "digest": "085dadf09ba838f927dd624c48fb99c874e2dc84a4857aa6672dfd66beee7ebc",
+    "sources": [
+      {
+        "id": "github",
+        "kind": "github-release",
+        "url": "https://github.com/4gray/iptvnator/releases/tag/v0.20.0",
+        "publishedAt": "2026-04-26T14:05:58Z",
+        "retrievedOn": "2026-12-07"
+      },
+      {
+        "id": "blog",
+        "kind": "website-post",
+        "url": "https://4gray.github.io/iptvnator/blog/v0-20-release-notes/",
+        "path": "apps/website/src/content/blog/v0-20-release-notes.mdx",
+        "revision": "812ec69fd4a41d0e384c789dcab023e42a46bb52",
+        "contentDigest": "8c168b87fdae9d8806cd8c021a886ed0188a96091032d9d63cad838bd4612d83",
+        "retrievedOn": "2026-12-07"
+      }
+    ]
+  },
+  "limitations": [
+    "Curated change descriptions from published announcements, not an exhaustive commit history. Repeated features may describe improvements or documentation rather than their first implementation.",
+    "The date is the GitHub publication date. Website posts may include later clarifications; source links and repository revisions identify the material consulted.",
+    "Original note metadata is unavailable. Related issue references are not proof that every requirement was completed."
+  ],
+  "entries": [
+    {
+      "id": "history:1",
+      "type": "feature",
+      "area": "workspace",
+      "body": "Introduce a content-first dashboard with basic widgets and a consistent shell across M3U, Xtream and Stalker.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Dashboard & Navigation"
+        },
+        {
+          "source": "blog",
+          "section": "Dashboard and navigation"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:2",
+      "type": "feature",
+      "area": "settings",
+      "body": "Allow disabling the dashboard and choosing the startup view or restoring the last opened section.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Dashboard & Navigation"
+        },
+        {
+          "source": "blog",
+          "section": "Dashboard and navigation"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:3",
+      "type": "feature",
+      "area": "search",
+      "body": "Scope search to the current view and provide consistent category search across modules.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Search & Discovery"
+        },
+        {
+          "source": "blog",
+          "section": "Search and discovery"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:4",
+      "type": "feature",
+      "area": "keyboard",
+      "body": "Add the command palette with Cmd/Ctrl+K.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Highlights"
+        },
+        {
+          "source": "blog",
+          "section": "Dashboard and navigation"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:5",
+      "type": "feature",
+      "area": "settings",
+      "body": "Rework Settings and follow the system theme by default.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "UI & Settings"
+        },
+        {
+          "source": "blog",
+          "section": "UI and settings"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:6",
+      "type": "feature",
+      "area": "playback",
+      "body": "Control external MPV/VLC sessions through an optional player bar inside the app.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "UI & Settings"
+        },
+        {
+          "source": "blog",
+          "section": "UI and settings"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:7",
+      "type": "feature",
+      "area": "favorites",
+      "body": "Rework Favorites and Recently Viewed across modules with channel sorting, drag and drop, and integrated EPG context.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Favorites & History"
+        },
+        {
+          "source": "blog",
+          "section": "Favorites and history"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:8",
+      "type": "feature",
+      "area": "sources",
+      "body": "Unify Add Playlist into M3U, Xtream and Stalker tabs and add an Xtream clear-form action.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Playlist Management"
+        },
+        {
+          "source": "blog",
+          "section": "Playlist management"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:9",
+      "type": "fix",
+      "area": "m3u",
+      "body": "Restore drag-and-drop import of M3U files from the file system.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Playlist Management"
+        },
+        {
+          "source": "blog",
+          "section": "Playlist management"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:10",
+      "type": "fix",
+      "area": "xtream",
+      "body": "Preserve hidden categories after a playlist refresh.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Search & Discovery"
+        },
+        {
+          "source": "blog",
+          "section": "Search and discovery"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:11",
+      "type": "feature",
+      "area": "m3u",
+      "body": "Replace group accordions with a two-column groups-and-channels layout and improve sorting and category management.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Module Improvements / M3U"
+        },
+        {
+          "source": "blog",
+          "section": "Module updates / M3U"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:12",
+      "type": "feature",
+      "area": "m3u",
+      "body": "Open channel information from the channel context menu.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Module Improvements / M3U"
+        },
+        {
+          "source": "blog",
+          "section": "Module updates / M3U"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:13",
+      "type": "feature",
+      "area": "xtream",
+      "body": "Improve the account information dialog.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Module Improvements / Xtream"
+        },
+        {
+          "source": "blog",
+          "section": "Module updates / Xtream"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:14",
+      "type": "feature",
+      "area": "stalker",
+      "body": "Describe Stalker live EPG and channel sorting improvements; live EPG was already announced in 0.19.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Module Improvements / Stalker"
+        },
+        {
+          "source": "blog",
+          "section": "Module updates / Stalker"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:15",
+      "type": "feature",
+      "area": "packaging",
+      "body": "Sign the macOS application.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "System & Platform"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:16",
+      "type": "fix",
+      "area": "packaging",
+      "body": "Fix the Linux Flatpak package.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "System & Platform"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:17",
+      "type": "fix",
+      "area": "playback",
+      "body": "Fix saving playback positions when using VLC.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Other Improvements"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    }
+  ]
+}

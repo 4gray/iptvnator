@@ -5,6 +5,7 @@ import {
     goToDashboard,
     launchElectronApp,
     openSettings,
+    openSettingsSection,
     openSources,
     saveSettings,
     test,
@@ -89,6 +90,7 @@ interface Surface {
  */
 async function chooseAppTheme(page: Page, theme: Theme): Promise<void> {
     await openSettings(page);
+    await openSettingsSection(page, 'appearance');
     await page
         .getByTestId(theme === 'dark' ? 'DARK_THEME' : 'LIGHT_THEME')
         .click();
@@ -208,30 +210,18 @@ test.describe('App theme over the OS colour scheme', () => {
                         name: 'welcome-dashboard',
                         scope: dashboard,
                         texts: [
-                            dashboard.locator('.welcome-dashboard__tagline'),
+                            // The text alone: the lamp beside it is a
+                            // decorative accent dot, not its backdrop.
+                            dashboard.locator('.standby__plate-text'),
+                            dashboard.locator('.standby__title'),
+                            dashboard.locator('.standby__description'),
+                            dashboard
+                                .locator('.welcome__link .mdc-button__label')
+                                .first(),
+                            dashboard.locator('.welcome__types-label'),
                             dashboard.locator(
-                                '.welcome-dashboard__description'
+                                '[data-state-action="action"] .mdc-button__label'
                             ),
-                            dashboard.locator('.feature-card__title').first(),
-                            dashboard.locator('.feature-card__desc').first(),
-                            dashboard.locator(
-                                '.welcome-dashboard__cta .mdc-button__label'
-                            ),
-                        ],
-                        hovered: [
-                            {
-                                card: dashboard
-                                    .locator('.feature-card')
-                                    .first(),
-                                texts: [
-                                    dashboard
-                                        .locator('.feature-card__title')
-                                        .first(),
-                                    dashboard
-                                        .locator('.feature-card__desc')
-                                        .first(),
-                                ],
-                            },
                         ],
                     })
                 );
@@ -248,7 +238,8 @@ test.describe('App theme over the OS colour scheme', () => {
                         name: 'welcome-sources',
                         scope: sources,
                         texts: [
-                            sources.locator('.welcome-sources__body'),
+                            sources.locator('.standby__title'),
+                            sources.locator('.standby__description'),
                             sources.locator('.source-card__name').first(),
                             sources.locator('.source-card__needs').first(),
                             sources.locator('.source-card__chip').first(),

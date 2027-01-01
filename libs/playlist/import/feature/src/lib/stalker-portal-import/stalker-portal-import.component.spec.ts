@@ -1,19 +1,30 @@
 import { webcrypto } from 'node:crypto';
+import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { TestBed } from '@angular/core/testing';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
     stalkerSessionFingerprint,
     StalkerPortalDiscoveryService,
     StalkerPortalError,
+    StalkerSessionService,
 } from '@iptvnator/portal/stalker/data-access';
 import { Playlist } from '@iptvnator/shared/interfaces';
 import { StalkerPortalImportComponent } from './stalker-portal-import.component';
 
+const INFO_TOAST = expect.objectContaining({
+    politeness: 'polite',
+    panelClass: expect.arrayContaining(['app-notification--info']),
+});
+const SUCCESS_TOAST = expect.objectContaining({
+    politeness: 'polite',
+    panelClass: expect.arrayContaining(['app-notification--success']),
+});
+
 describe('StalkerPortalImportComponent identity handling', () => {
     let component: StalkerPortalImportComponent;
     let portalDiscovery: { discover: jest.Mock };
+    let stalkerSession: { publishImportedSession: jest.Mock };
     let store: { dispatch: jest.Mock };
     let snackBar: { open: jest.Mock };
 
@@ -44,10 +55,11 @@ describe('StalkerPortalImportComponent identity handling', () => {
                 token: 'token-1',
             }),
         };
+        stalkerSession = { publishImportedSession: jest.fn() };
         store = {
             dispatch: jest.fn(),
         };
-        snackBar = { open: jest.fn() };
+        snackBar = { open: jest.fn().mockResolvedValue(null) };
 
         TestBed.configureTestingModule({
             providers: [
@@ -55,9 +67,13 @@ describe('StalkerPortalImportComponent identity handling', () => {
                     provide: StalkerPortalDiscoveryService,
                     useValue: portalDiscovery,
                 },
+                {
+                    provide: StalkerSessionService,
+                    useValue: stalkerSession,
+                },
                 { provide: Store, useValue: store },
                 {
-                    provide: MatSnackBar,
+                    provide: LazySnackBar,
                     useValue: snackBar,
                 },
                 {
@@ -251,7 +267,7 @@ describe('StalkerPortalImportComponent identity handling', () => {
         expect(playlist.password).toBe('secret');
     });
 
-    it('persists the cadence and the identity the token was negotiated for', async () => {
+    it('persists and publishes the cadence and negotiated session identity', async () => {
         portalDiscovery.discover.mockResolvedValue({
             status: 'resolved',
             portalUrl:
@@ -277,6 +293,12 @@ describe('StalkerPortalImportComponent identity handling', () => {
         // Without this a later start would re-present the token under an
         // edited identity.
         expect(playlist.stalkerSessionIdentity).toEqual(expect.any(String));
+        expect(stalkerSession.publishImportedSession).toHaveBeenCalledWith(
+            playlist
+        );
+        expect(
+            stalkerSession.publishImportedSession.mock.invocationCallOrder[0]
+        ).toBeLessThan(store.dispatch.mock.invocationCallOrder[0]);
     });
 
     it('records credentials in the imported session fingerprint', async () => {
@@ -466,7 +488,7 @@ describe('StalkerPortalImportComponent identity handling', () => {
         expect(snackBar.open).toHaveBeenCalledWith(
             'HOME.STALKER_PORTAL.ADDED_WITHOUT_VALIDATION',
             undefined,
-            expect.any(Object)
+            INFO_TOAST
         );
         expect(component.feedback()).toBeNull();
         expect(store.dispatch).toHaveBeenCalledTimes(1);
@@ -497,7 +519,7 @@ describe('StalkerPortalImportComponent identity handling', () => {
         expect(snackBar.open).toHaveBeenCalledWith(
             'HOME.STALKER_PORTAL.VALIDATED_EXPIRES',
             undefined,
-            expect.any(Object)
+            SUCCESS_TOAST
         );
     });
 
@@ -704,6 +726,63 @@ describe('StalkerPortalImportComponent identity handling', () => {
             deviceId2:
                 'C6BA0906206A93A6CC4B6C2E94AC92EBC1A217784B692979DB373FABE0B3D2F5',
         };
+
+        it('fills the serial with the StbEmu-compatible MD5 prefix on request', async () => {
+            component.form.patchValue({ macAddress: '00:1A:79:AA:BB:CC' });
+
+            await component.deriveSerialNumber();
+
+            expect(component.form.controls.serialNumber.value).toBe(
+                '3BE6C85E09E11'
+            );
+        });
+
+        it('discards a serial whose MAC changed or that the user overrode meanwhile', async () => {
+            component.form.patchValue({ macAddress: '00:1A:79:AA:BB:CC' });
+            const changedMac = component.deriveSerialNumber();
+            component.form.patchValue({ macAddress: '00:1A:79:AA:BB:CD' });
+            await changedMac;
+            expect(component.form.controls.serialNumber.value).toBe('');
+
+            const overridden = component.deriveSerialNumber();
+            component.form.controls.serialNumber.setValue('MANUAL');
+            await overridden;
+            expect(component.form.controls.serialNumber.value).toBe('MANUAL');
+
+            const cleared = component.deriveSerialNumber();
+            component.clearForm();
+            await cleared;
+            expect(component.form.controls.serialNumber.value).toBe('');
+        });
+
+        it('waits for a pending serial prefill before authenticating', async () => {
+            component.form.patchValue({
+                title: 'Synthetic Portal',
+                macAddress: '00:1A:79:AA:BB:CC',
+                portalUrl: 'https://portal.example.com/stalker_portal/c',
+            });
+
+            void component.deriveSerialNumber();
+            await component.addPlaylist();
+
+            expect(portalDiscovery.discover).toHaveBeenCalledWith(
+                'https://portal.example.com/stalker_portal/c',
+                '00:1A:79:AA:BB:CC',
+                expect.objectContaining({ serialNumber: '3BE6C85E09E11' }),
+                expect.anything()
+            );
+        });
+
+        it('leaves the serial alone when the MAC is invalid', async () => {
+            component.form.patchValue({
+                macAddress: 'invalid',
+                serialNumber: 'KEEP',
+            });
+
+            await component.deriveSerialNumber();
+
+            expect(component.form.controls.serialNumber.value).toBe('KEEP');
+        });
 
         it('fills both device IDs with the StbEmu-compatible pair', async () => {
             component.form.patchValue({ macAddress: '00:1A:79:AA:BB:CC' });
@@ -1197,8 +1276,15 @@ describe('StalkerPortalImportComponent form', () => {
                     provide: StalkerPortalDiscoveryService,
                     useValue: portalDiscovery,
                 },
+                {
+                    provide: StalkerSessionService,
+                    useValue: { publishImportedSession: jest.fn() },
+                },
                 { provide: Store, useValue: { dispatch: jest.fn() } },
-                { provide: MatSnackBar, useValue: { open: jest.fn() } },
+                {
+                    provide: LazySnackBar,
+                    useValue: { open: jest.fn().mockResolvedValue(null) },
+                },
             ],
         });
         const translate = TestBed.inject(TranslateService);
@@ -1217,11 +1303,58 @@ describe('StalkerPortalImportComponent form', () => {
         return { fixture, root, component: fixture.componentInstance };
     }
 
+    it('labels every native field from above, without Material form fields', () => {
+        const { root } = render();
+        const inputs = Array.from(
+            root.querySelectorAll<HTMLInputElement>('input.app-field__control')
+        );
+
+        expect(root.querySelector('mat-form-field')).toBeNull();
+        expect(inputs.map((input) => input.id)).toEqual([
+            'title',
+            'portalUrl',
+            'macAddress',
+            'serialNumber',
+            'deviceId1',
+            'deviceId2',
+            'signature1',
+            'signature2',
+            'username',
+            'password',
+        ]);
+        for (const input of inputs) {
+            const label = root.querySelector(`label[for="${input.id}"]`);
+            expect(label?.closest('app-field')).toBe(
+                input.closest('app-field')
+            );
+        }
+    });
+
+    it('swaps the MAC hint for its error once the field was touched', () => {
+        const { fixture, root, component } = render();
+        const mac = root.querySelector('#macAddress') as HTMLInputElement;
+        const message = () =>
+            mac
+                .closest('app-field')
+                ?.querySelector('.app-field__subscript p')
+                ?.textContent?.trim();
+
+        expect(message()).toBe('HOME.STALKER_PORTAL.MAC_ADDRESS_HINT');
+        component.form.controls.macAddress.setValue('00:1A:79');
+        component.form.controls.macAddress.markAsTouched();
+        fixture.detectChanges();
+        expect(message()).toBe('HOME.STALKER_PORTAL.MAC_ADDRESS_ERROR');
+        expect(mac.getAttribute('aria-invalid')).toBe('true');
+        expect(mac.getAttribute('aria-describedby')).toBe(
+            mac.closest('app-field')?.querySelector('.app-field__error')?.id
+        );
+    });
+
     it('labels the name field like the other add-source forms', () => {
         const { root } = render();
 
         expect(
-            root.querySelector('#title')?.closest('mat-form-field')?.textContent
+            root.querySelector('#title')?.closest('app-field')?.textContent
         ).toContain('HOME.XTREAM_PLAYLIST.TITLE');
     });
 
@@ -1229,7 +1362,7 @@ describe('StalkerPortalImportComponent form', () => {
         const { fixture, root } = render();
         const password = root.querySelector('#password') as HTMLInputElement;
         const toggle = password
-            .closest('mat-form-field')
+            .closest('app-field')
             ?.querySelector('button') as HTMLButtonElement;
 
         expect(password.type).toBe('password');
@@ -1246,7 +1379,7 @@ describe('StalkerPortalImportComponent form', () => {
         const { fixture, root, component } = render();
         const password = root.querySelector('#password') as HTMLInputElement;
         const toggle = password
-            .closest('mat-form-field')
+            .closest('app-field')
             ?.querySelector('button') as HTMLButtonElement;
 
         toggle.click();
@@ -1290,7 +1423,7 @@ describe('StalkerPortalImportComponent form', () => {
         expect(status.getAttribute('aria-live')).toBe('polite');
         expect(
             status.previousElementSibling?.querySelector('#portalUrl')
-        ).not.toBeNull();
+        ).toBeInstanceOf(HTMLInputElement);
         expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
     });
 });

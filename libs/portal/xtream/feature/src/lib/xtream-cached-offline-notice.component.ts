@@ -8,8 +8,9 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { DataService, resetHostConnectivityGuard } from '@iptvnator/services';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { DataService } from '@iptvnator/services';
+import { resetHostConnectivityGuard } from '@iptvnator/services/host-connectivity-reset';
 
 const NOTICE_STATES = {
     unavailable: {
@@ -83,6 +84,9 @@ export class XtreamCachedOfflineNoticeComponent {
         const status = this.xtreamStore.portalStatus();
         if (
             status === 'active' ||
+            // The saved catalog can be on screen before the account check
+            // has answered; until then there is nothing to report.
+            !this.xtreamStore.isPortalStatusKnown() ||
             !this.xtreamStore.isContentInitialized() ||
             this.xtreamStore.contentInitBlockReason()
         ) {

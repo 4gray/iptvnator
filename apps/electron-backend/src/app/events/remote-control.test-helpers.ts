@@ -19,13 +19,13 @@ export interface RemoteControlSettings {
     port: number;
 }
 
-export interface ResponseSnapshot {
+interface ResponseSnapshot {
     statusCode: number;
     headers: http.OutgoingHttpHeaders;
     body: string;
 }
 
-export interface ResponseRecorder {
+interface ResponseRecorder {
     response: http.ServerResponse;
     completed: Promise<ResponseSnapshot>;
 }
@@ -105,7 +105,7 @@ export function resetRemoteControlMocks(): void {
     ]);
 }
 
-export function createResponseRecorder(): ResponseRecorder {
+function createResponseRecorder(): ResponseRecorder {
     let statusCode = 0;
     let headers: http.OutgoingHttpHeaders = {};
     let responseEnded = false;
@@ -144,7 +144,7 @@ export function createResponseRecorder(): ResponseRecorder {
     return { response, completed };
 }
 
-export function getHttpHandler(path: string): HttpHandler {
+function getHttpHandler(path: string): HttpHandler {
     const handler = mockHttpHandlers.get(path);
     if (!handler) {
         throw new Error(`Expected HTTP handler for ${path}`);

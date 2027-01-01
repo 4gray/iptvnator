@@ -72,11 +72,8 @@ export interface RecordingStoppedEvent {
     sourceItemKey?: string | null;
 }
 
-export const RECORDING_STATUSES = [
-    'recording',
-    'completed',
-    'interrupted',
-    'failed',
-] as const;
-
-export type RecordingStatus = (typeof RECORDING_STATUSES)[number];
+export type RecordingStatus =
+    | 'recording'
+    | 'completed'
+    | 'interrupted'
+    | 'failed';

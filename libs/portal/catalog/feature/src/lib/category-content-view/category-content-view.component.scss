@@ -20,17 +20,7 @@
 }
 
 .catalog-load-error {
-    flex: 1;
-    min-height: 0;
     overflow: auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: safe center;
-    padding: 16px;
-    button {
-        flex-shrink: 0;
-    }
 }
 
 // ─── Sticky header bar — styled like a widget header ─────────────────────────
@@ -41,29 +31,22 @@
     grid-template-areas: 'meta refinements refine';
     align-items: center;
     justify-content: stretch;
-    gap: 8px 12px;
+    gap: var(--app-space-2) var(--app-space-3);
 }
 
 // ─── Category meta (title + subtitle) ────────────────────────────────────────
 .category-meta {
+    // Title and count on one baseline, like every other panel header.
     @include panel.standard-panel-meta();
     grid-area: meta;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
 }
 
 .category-title {
     @include panel.standard-panel-title();
-    max-width: 100%;
 }
 
 .category-subtitle {
     @include panel.standard-panel-subtitle();
-    padding: 0;
-    border-radius: 0;
-    line-height: 1.2;
-    background: transparent;
 }
 
 // ─── Refine controls — show current sort/filter state compactly ──────────────
@@ -75,35 +58,43 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     flex: 0 1 auto;
     min-width: 0;
     max-width: min(430px, 36cqi);
     flex-wrap: wrap;
     app-region: no-drag;
+
+    &:empty {
+        display: none;
+    }
 }
 
 .refinement-chip {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     flex-shrink: 0;
-    min-height: 32px;
+    // The sort chip is a plain div and the removable ones are Material
+    // buttons, which bring their own 40px height: one height for the row.
+    box-sizing: border-box;
+    height: 32px;
     border-radius: 999px;
     color: var(--app-body-color, var(--mat-sys-on-surface-variant));
     @include mat.button-overrides(
         (
+            text-container-height: 32px,
             text-label-text-color: currentColor,
             text-state-layer-color: currentColor,
         )
     );
 
     max-width: 220px;
-    padding: 0 10px;
+    padding: 0 var(--app-space-2-5);
     background: var(--mat-sys-surface-container);
     border: 1px solid color-mix(in srgb, var(--app-on-surface) 6%, transparent);
-    font-size: 0.78rem;
+    font-size: var(--app-text-xs);
     font-weight: 600;
 
     mat-icon {
@@ -171,14 +162,14 @@
 
 .refine-count {
     display: inline-flex;
-    margin-inline-start: 6px;
+    margin-inline-start: var(--app-space-1-5);
     align-items: center;
     justify-content: center;
     min-width: 18px;
     height: 18px;
     padding: 0 5px;
     border-radius: 999px;
-    font-size: 0.68rem;
+    font-size: var(--app-text-2xs);
     font-weight: 700;
     line-height: 1;
     color: var(--mat-sys-on-primary);
@@ -187,8 +178,8 @@
 
 // The kit's menu section label and divider, aligned with its 10px rows.
 .refine-menu-section-title {
-    padding: 8px 10px 6px;
-    font-size: 11px;
+    padding: var(--app-space-2) var(--app-space-2-5) var(--app-space-1-5);
+    font-size: var(--app-text-2xs);
     font-weight: 600;
     line-height: 1.2;
     color: var(--app-muted-color);
@@ -198,7 +189,7 @@
 
 .refine-menu-divider {
     height: 1px;
-    margin: 4px 0;
+    margin: var(--app-space-1) 0;
     background: var(--app-separator);
 }
 
@@ -208,7 +199,7 @@
     display: flex;
     flex: 1;
     align-items: center;
-    gap: 16px;
+    gap: var(--app-space-4);
 }
 
 .refine-rating-value {
@@ -217,36 +208,24 @@
     font-variant-numeric: tabular-nums;
 }
 
-// Keep the title and controls together in tablet/desktop panes. Only a
-// genuinely narrow pane needs a second toolbar row; long titles can ellipsize.
+// In narrow panes, give the chips room to wrap below the title and menu.
 @container category-content (max-width: 640px) {
     .category-content-header {
         grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas:
-            'meta meta'
-            'refinements refine';
-        padding: 8px 16px;
+        grid-template-areas: 'meta refine';
+        padding: var(--app-space-2) var(--app-space-4);
         min-height: unset;
     }
 
-    .category-meta {
-        width: 100%;
-    }
-
     .active-refinements {
-        width: 100%;
+        grid-area: 2 / 1 / auto / -1;
         justify-self: stretch;
-        flex: 1 1 auto;
         justify-content: flex-start;
         max-width: none;
     }
 
     .refinement-chip {
-        max-width: min(220px, calc(100cqi - 160px));
-    }
-
-    .refine-action {
-        justify-self: end;
+        max-width: min(220px, calc(100cqi - 32px));
     }
 }
 
@@ -255,7 +234,7 @@ app-grid-list {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 16px 20px 20px;
+    padding: var(--app-space-4) var(--app-space-5) var(--app-space-5);
     display: block;
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--app-muted-color) 55%, transparent)
@@ -266,7 +245,7 @@ app-grid-list {
     .category-meta {
         flex-direction: column;
         align-items: flex-start;
-        gap: 4px;
+        gap: var(--app-space-1);
     }
 
     .active-refinements {
@@ -274,7 +253,7 @@ app-grid-list {
     }
 
     app-grid-list {
-        padding: 12px 16px 16px;
+        padding: var(--app-space-3) var(--app-space-4) var(--app-space-4);
     }
 }
 
@@ -284,14 +263,14 @@ app-grid-list {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 48px 24px;
+    padding: var(--app-space-12) var(--app-space-6);
     text-align: center;
     color: var(--app-body-color);
 
-    h3 {
-        margin: 0 0 8px;
+    h2 {
+        margin: 0 0 var(--app-space-2);
         color: var(--app-heading-color);
-        font-size: 1.125rem;
+        font-size: var(--app-text-xl);
         font-weight: 600;
     }
 
@@ -305,8 +284,8 @@ app-grid-list {
     display: flex;
     justify-content: center;
     flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 20px;
+    gap: var(--app-space-2);
+    margin-top: var(--app-space-5);
 
     button {
         app-region: no-drag;
@@ -324,8 +303,8 @@ app-grid-list {
 .catalog-progress-notice {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 16px;
+    gap: var(--app-space-2);
+    padding: var(--app-space-2) var(--app-space-4);
     color: var(--app-muted-color);
     button {
         app-region: no-drag;

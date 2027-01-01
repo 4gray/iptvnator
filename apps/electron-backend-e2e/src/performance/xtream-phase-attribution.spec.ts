@@ -12,6 +12,7 @@ import {
     scenarioCapture,
 } from './xtream-phase-attribution.fixtures';
 import { XTREAM_SCENARIO_ID } from './xtream-benchmark-contract';
+import { XTREAM_PHASE_SEMANTIC_TYPE as SEMANTIC } from './xtream-phase-inventory';
 
 describe('Xtream phase attribution', () => {
     it('requires the exact scenario-specific worker, store, and IPC inventory', () => {
@@ -47,7 +48,7 @@ describe('Xtream phase attribution', () => {
                             boundary === 'end' &&
                             phase === PHASE.SQLITE_CONTENT_READ
                     ).length,
-                    9
+                    3
                 );
                 for (const phase of [
                     PHASE.STORE_PUBLISH_LIVE,
@@ -60,7 +61,7 @@ describe('Xtream phase attribution', () => {
                                 event.boundary === 'end' &&
                                 event.phase === phase
                         ).length,
-                        2
+                        1
                     );
                 }
             }
@@ -181,15 +182,15 @@ describe('Xtream phase attribution', () => {
         }
     });
 
-    it('requires the exact cancel prefix, cleanup, and unsuccessful live write', () => {
+    it('requires the exact cancel prefix, cleanup, and unsuccessful VOD write', () => {
         const cancel = scenarioCapture(XTREAM_SCENARIO_ID.CANCEL_IMPORT);
-        const liveWrite = cancel.events.findIndex(
+        const vodWrite = cancel.events.findIndex(
             (event) =>
                 event.phase === PHASE.SQLITE_CONTENT_WRITE_TRANSACTIONS &&
                 event.boundary === 'end'
         );
         const withSuccessfulWrite = cancel.events.map((event, index) =>
-            index === liveWrite ? { ...event, itemCount: 60_000 } : event
+            index === vodWrite ? { ...event, itemCount: 20_000 } : event
         );
         const missingCacheClear = removePair(
             cancel.events,
@@ -199,10 +200,10 @@ describe('Xtream phase attribution', () => {
         const misorderedCacheClear = cancel.events.map((event) => {
             if (event.boundary !== 'end') return event;
             if (event.correlationId === 'cache-clear-live') {
-                return { ...event, itemCount: 20 };
+                return { ...event, itemCount: 2_020 };
             }
             if (event.correlationId === 'cache-clear-movie') {
-                return { ...event, itemCount: 6_060 };
+                return { ...event, itemCount: 60 };
             }
             return event;
         });
@@ -243,6 +244,43 @@ describe('Xtream phase attribution', () => {
             deletion.uiPaintEpochMs - lastStoreEnd(deletion.events)
         );
         assert.ok(result.totalMs > result.angularRenderingMs);
+    });
+
+    it('accepts a background refresh whose dashboard was left before it asked for film details', () => {
+        const background = scenarioCapture(XTREAM_SCENARIO_ID.BACKGROUND_UI);
+        const request = background.ipcSpans.find(
+            ({ method }) => method === 'xtreamRequest'
+        );
+        assert.ok(request);
+        const withoutDetails = {
+            ...background,
+            events: background.events.filter(
+                ({ semanticType }) => semanticType !== SEMANTIC.VOD_DETAILS
+            ),
+            ipcSpans: background.ipcSpans.filter(
+                ({ correlationId }) => correlationId !== request.correlationId
+            ),
+        };
+        assert.doesNotThrow(() => attributeXtreamPhases(withoutDetails));
+
+        for (const input of [
+            // The request count must agree between IPC and the main process.
+            { ...background, ipcSpans: withoutDetails.ipcSpans },
+            { ...withoutDetails, ipcSpans: background.ipcSpans },
+            // No other request may go missing, and only this scenario may ask.
+            {
+                ...withoutDetails,
+                events: withoutDetails.events.filter(
+                    ({ semanticType }) => semanticType !== SEMANTIC.ACCOUNT
+                ),
+            },
+            { ...background, scenarioId: XTREAM_SCENARIO_ID.REFRESH_LARGE },
+        ]) {
+            assert.throws(
+                () => attributeXtreamPhases(input),
+                /invalid Xtream phase capture/
+            );
+        }
     });
 
     it('fails closed on unexpected Sources search instrumentation', () => {

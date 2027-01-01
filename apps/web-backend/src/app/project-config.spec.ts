@@ -46,25 +46,23 @@ describe('Playwright web-backend launch', () => {
 
             expect(source).not.toMatch(/\bnx\b[^'"`\n]*web-backend/);
             expect(start).toBeGreaterThan(-1);
-            // One stateless backend, plus at most one storage-enabled one.
-            const second = source.indexOf(
-                `'${launchCommand}'`,
-                start + launchCommand.length
-            );
-            if (second !== -1) {
+            // One stateless backend, plus the storage-enabled ones: the
+            // storage specs' and the profiles spec's, which flips a
+            // server-wide setting and so cannot share.
+            const storagePorts = ['storageBackendPort', 'profilesBackendPort'];
+            let from = start + launchCommand.length;
+            for (const port of storagePorts) {
+                const next = source.indexOf(`'${launchCommand}'`, from);
+                expect(next).toBeGreaterThan(-1);
                 const storageEntry = source.slice(
-                    second,
-                    source.indexOf('url:', second)
+                    next,
+                    source.indexOf('url:', next)
                 );
                 expect(storageEntry).toContain(`IPTVNATOR_STORAGE: 'server'`);
-                expect(storageEntry).toContain('PORT: storageBackendPort,');
-                expect(
-                    source.indexOf(
-                        `'${launchCommand}'`,
-                        second + launchCommand.length
-                    )
-                ).toBe(-1);
+                expect(storageEntry).toContain(`PORT: ${port},`);
+                from = next + launchCommand.length;
             }
+            expect(source.indexOf(`'${launchCommand}'`, from)).toBe(-1);
 
             // WEB_BACKEND_PORT relocates the run; its default is the target's.
             const { PORT: port, ...fixedEnv } = serveEnv;
@@ -119,5 +117,27 @@ describe('Playwright web-backend launch', () => {
         expect(project.targets.build.options.includeIgnoredAssetFiles).toBe(
             true
         );
+    });
+    it('bundles the catalogue worker entry alongside the CommonJS backend, not as a source asset', () => {
+        const { options } = JSON.parse(
+            readSource('apps/web-backend/project.json')
+        ).targets.build;
+        expect(options.main).toBe('apps/web-backend/src/main.ts');
+        expect(options.additionalEntryPoints).toContain(
+            'apps/web-backend/src/app/storage/catalogue-index.worker.ts'
+        );
+        expect(options.format).toContain('cjs');
+        expect(options.external).toContain('better-sqlite3');
+        const packager = JSON.parse(readSource('electron-builder.json'));
+        const hosted = packager.files.find(
+            (entry: { from?: string }) => entry.from === 'dist/apps/web-backend'
+        );
+        expect(hosted.filter).toContain(
+            'app/storage/catalogue-index.worker.cjs'
+        );
+        expect(packager.asarUnpack).toContain(
+            '**/app/storage/catalogue-index.worker.cjs'
+        );
+        expect(packager.asarUnpack).toContain('**/better-sqlite3/**');
     });
 });

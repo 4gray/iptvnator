@@ -7,7 +7,6 @@ import {
     AudioPlayerComponent,
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
-import { EpgListViewComponent, EpgTimelineComponent } from '@iptvnator/ui/epg';
 import { ResizableDirective } from '@iptvnator/ui/components';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
@@ -26,6 +25,7 @@ import { createUnifiedLivePlaybackSessionKey } from './unified-live-playback-ses
 import {
     StubAudioPlayerComponent,
     StubEpgTimelineComponent,
+    EPG_PANEL_STUB,
     StubGlobalFavoritesListComponent,
     StubResizableDirective,
     StubWebPlayerViewComponent,
@@ -114,8 +114,6 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
                 remove: {
                     imports: [
                         AudioPlayerComponent,
-                        EpgListViewComponent,
-                        EpgTimelineComponent,
                         GlobalFavoritesListComponent,
                         ResizableDirective,
                         WebPlayerViewComponent,
@@ -131,6 +129,7 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
                     ],
                 },
             })
+            .overrideComponent(...EPG_PANEL_STUB)
             .compileComponents();
 
         fixture = TestBed.createComponent(UnifiedLiveTabComponent);
@@ -567,7 +566,15 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
             };
             const detailFor = (item: UnifiedCollectionItem) => ({
                 epgMode: 'm3u' as const,
-                playback: { streamUrl: item.streamUrl, title: item.name },
+                playback: {
+                    streamUrl: item.streamUrl,
+                    title: item.name,
+                    catalogIdentity: {
+                        playlistId: item.playlistId,
+                        type: 'live' as const,
+                        id: item.channelId,
+                    },
+                },
                 channel: {
                     id: item.channelId,
                     name: item.name,
@@ -616,11 +623,15 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
                 By.directive(StubWebPlayerViewComponent)
             ).nativeElement;
             const archiveUrl = 'https://example.com/m3u-archive.m3u8';
+            expect(component.inlinePlayback()?.catalogIdentity?.id).toBe(
+                first.channelId
+            );
             component.activeTimeshift.set({
                 url: archiveUrl,
                 program: { title: 'Archived show' } as EpgProgram,
             });
             expect(component.inlinePlayback()?.streamUrl).toBe(archiveUrl);
+            expect(component.inlinePlayback()?.catalogIdentity).toBeUndefined();
 
             const pending = component.onChannelSelected(
                 component.channelsForList()[1]

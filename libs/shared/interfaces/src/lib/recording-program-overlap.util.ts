@@ -1,5 +1,9 @@
 import { epgProviderClockMs } from './epg-display-offset.util';
-import type { RecordingProgramSnapshot } from './recording-metadata.interface';
+import type {
+    RecordingProgramSnapshot,
+    RecordingStartMetadata,
+    RecordingStoppedEvent,
+} from './recording-metadata.interface';
 
 /**
  * Normalizes the hosts' program shapes (XMLTV `EpgProgram.desc`, Xtream
@@ -70,4 +74,34 @@ export function filterRecordingProgramsOverlap(
         )
         .sort((a, b) => a.start - b.start)
         .map(({ program }) => program);
+}
+
+/**
+ * Stop enrichment shared by the live hosts: the programs of `programs`
+ * overlapping the stopped recording, for `RecordingsService.updatePrograms`.
+ * Empty when the recording belongs to another selection: a channel switch
+ * auto-stops the recording, and by then the host already describes the new
+ * channel, so enriching would attach the wrong schedule (and could promote
+ * an unrelated program to the recording's title). The EPG key alone cannot
+ * tell two same-keyed items apart, so a recorded `sourceItemKey` must match
+ * too.
+ */
+export function recordingStopPrograms(
+    event: RecordingStoppedEvent,
+    current: RecordingStartMetadata | null | undefined,
+    programs: readonly Parameters<typeof toRecordingProgramSnapshot>[0][],
+    offsetMinutes = 0
+): RecordingProgramSnapshot[] {
+    if (event.epgChannelId && event.epgChannelId !== current?.epgChannelId) {
+        return [];
+    }
+    if (event.sourceItemKey && event.sourceItemKey !== current?.sourceItemKey) {
+        return [];
+    }
+    return filterRecordingProgramsOverlap(
+        programs.map(toRecordingProgramSnapshot),
+        event.startedAt,
+        event.endedAt,
+        offsetMinutes
+    );
 }

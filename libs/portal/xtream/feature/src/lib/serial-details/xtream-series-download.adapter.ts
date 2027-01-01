@@ -1,9 +1,11 @@
 import type { SeasonEpisodeDownloadAdapter } from '@iptvnator/portal/shared/data-access';
 import {
     createSeriesEpisodeDownloadSnapshot,
+    downloadMetadataString,
     type DownloadMovieSnapshotInput,
 } from '@iptvnator/portal/shared/util';
 import {
+    normalizeXtreamServerUrl,
     XTREAM_CLIENT_USER_AGENT,
     type XtreamSerieEpisode,
     type XtreamSerieEpisodeInfo,
@@ -49,10 +51,35 @@ function downloadSeasonNumber(
     return Number.isSafeInteger(fallback) && fallback >= 0 ? fallback : null;
 }
 
+/**
+ * The episode URL exactly as playback builds it
+ * (`XtreamUrlService.constructEpisodeUrl`): normalized server URL and
+ * percent-encoded credentials, so a password holding `#`, `?`, `/` or `%`
+ * downloads the same stream it plays. Null when the server URL is unusable.
+ */
+function episodeDownloadUrl(
+    serverUrl: string,
+    username: string,
+    password: string,
+    episodeId: string,
+    extension: string
+): string | null {
+    let server: string;
+    try {
+        server = normalizeXtreamServerUrl(serverUrl);
+    } catch {
+        return null;
+    }
+    return `${server}/series/${encodeURIComponent(username.trim())}/${encodeURIComponent(password.trim())}/${episodeId}.${extension}`;
+}
+
 function episodeInfo(
     episode: XtreamSerieEpisode
 ): XtreamSerieEpisodeInfo | undefined {
-    return Array.isArray(episode.info) ? undefined : episode.info;
+    const info = episode.info;
+    return info && typeof info === 'object' && !Array.isArray(info)
+        ? info
+        : undefined;
 }
 
 export function createXtreamSeriesDownloadAdapter(
@@ -64,6 +91,7 @@ export function createXtreamSeriesDownloadAdapter(
             const serverUrl = options.serverUrl;
             const username = options.username;
             const password = options.password;
+            const episodeId = downloadMetadataString(episode.id);
             const xtreamId = positiveSafeInteger(episode.id);
             const seriesXtreamId = positiveSafeInteger(options.seriesId);
             const seasonNumber = downloadSeasonNumber(
@@ -78,6 +106,7 @@ export function createXtreamSeriesDownloadAdapter(
                 !isPresent(username) ||
                 !isPresent(password) ||
                 !options.metadataContext ||
+                episodeId === undefined ||
                 xtreamId === null ||
                 seriesXtreamId === null ||
                 seasonNumber === null ||
@@ -99,18 +128,37 @@ export function createXtreamSeriesDownloadAdapter(
                 identity,
                 prepare: async () => {
                     const info = episodeInfo(episode);
-                    const extension = episode.container_extension || 'mp4';
-                    const normalizedServerUrl = serverUrl.replace(/\/$/, '');
+                    const extension =
+                        downloadMetadataString(episode.container_extension) ||
+                        'mp4';
+                    const url = episodeDownloadUrl(
+                        serverUrl,
+                        username,
+                        password,
+                        episodeId,
+                        extension
+                    );
+                    if (!url) {
+                        throw new Error('Invalid Xtream server URL');
+                    }
                     const episodeCode = `S${String(seasonNumber).padStart(
                         2,
                         '0'
                     )}E${String(episodeNumber).padStart(2, '0')}`;
 
+                    const seriesTitle =
+                        downloadMetadataString(options.title) || 'Series';
+                    const episodeTitle = downloadMetadataString(episode.title);
+                    const episodePlot = downloadMetadataString(info?.plot);
+                    const stillUrl = downloadMetadataString(info?.movie_image);
+                    const episodeTitleSuffix =
+                        episodeTitle === undefined ? '' : ` - ${episodeTitle}`;
+
                     return {
                         ...identity,
-                        title: `${options.title || 'Series'} - ${episodeCode} - ${episode.title}`,
-                        url: `${normalizedServerUrl}/series/${username}/${password}/${episode.id}.${extension}`,
-                        posterUrl: info?.movie_image,
+                        title: `${seriesTitle} - ${episodeCode}${episodeTitleSuffix}`,
+                        url,
+                        posterUrl: stillUrl,
                         headers: {
                             userAgent:
                                 options.userAgent?.trim() ||
@@ -123,9 +171,9 @@ export function createXtreamSeriesDownloadAdapter(
                             episode: {
                                 seasonNumber,
                                 episodeNumber,
-                                title: episode.title,
-                                plot: info?.plot,
-                                stillUrl: info?.movie_image,
+                                title: episodeTitle,
+                                plot: episodePlot,
+                                stillUrl,
                             },
                         }),
                     };

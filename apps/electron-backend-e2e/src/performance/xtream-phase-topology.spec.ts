@@ -328,7 +328,7 @@ describe('Xtream request-level phase topology', () => {
                 ? {
                       ...event,
                       providerAction:
-                          XtreamCodeActions.GetVodStreams as XtreamPhaseProviderAction,
+                          XtreamCodeActions.GetLiveStreams as XtreamPhaseProviderAction,
                   }
                 : event
         );

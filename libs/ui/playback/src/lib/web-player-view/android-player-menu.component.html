@@ -1,0 +1,74 @@
+<button
+    mat-flat-button
+    cdkMonitorElementFocus
+    type="button"
+    data-tv-player-menu
+    [attr.aria-label]="'PLAYBACK_DIAGNOSTICS.ACTION_CHOOSE_PLAYER' | translate"
+    [attr.aria-disabled]="actions.pending() || null"
+    [matMenuTriggerFor]="actions.pending() ? null : players"
+    (menuOpened)="actions.menuOpen.set(true)"
+    (menuClosed)="onMenuClosed()"
+    (cdkFocusChange)="onFocusChange($event)"
+    (pointerdown)="actions.engaged.set(false)"
+>
+    <mat-icon>open_in_new</mat-icon>
+    <span class="android-player-menu__label">{{
+        'PLAYBACK_DIAGNOSTICS.ACTION_CHOOSE_PLAYER' | translate
+    }}</span>
+</button>
+<mat-menu #players="matMenu">
+    @if (actions.builtInStatus() === 'disabled') {
+        <button
+            mat-menu-item
+            type="button"
+            data-test-id="android-enable-built-in"
+            [disabled]="actions.pending()"
+            (click)="actions.openSettings()"
+        >
+            {{
+                'PLAYBACK_DIAGNOSTICS.ACTION_ENABLE_BUILT_IN_PLAYER' | translate
+            }}
+        </button>
+    } @else {
+        <button
+            mat-menu-item
+            type="button"
+            data-tv-native-playback
+            [disabled]="
+                actions.builtInStatus() !== 'ready' || actions.pending()
+            "
+            (click)="actions.openBuiltIn()"
+        >
+            <span>{{
+                'PLAYBACK_DIAGNOSTICS.ACTION_OPEN_BUILT_IN_PLAYER' | translate
+            }}</span>
+            @if (actions.builtInStatus() === 'unsupported') {
+                <small class="android-player-menu__reason">{{
+                    'PLAYBACK_DIAGNOSTICS.ANDROID_PLAYER_UNAVAILABLE'
+                        | translate
+                }}</small>
+            }
+        </button>
+    }
+    <button
+        mat-menu-item
+        type="button"
+        data-test-id="android-choose-player"
+        [disabled]="actions.externalStatus() !== 'ready' || actions.pending()"
+        (click)="actions.openExternal()"
+    >
+        <span>{{
+            'PLAYBACK_DIAGNOSTICS.ACTION_OPEN_ANDROID_APP' | translate
+        }}</span>
+        @if (actions.externalStatus() !== 'ready') {
+            <small class="android-player-menu__reason">{{
+                (actions.externalStatus() === 'checking'
+                    ? 'LOADING'
+                    : actions.externalStatus() === 'missing'
+                      ? 'PLAYBACK_DIAGNOSTICS.ANDROID_NO_PLAYER'
+                      : 'PLAYBACK_DIAGNOSTICS.ANDROID_PLAYER_UNAVAILABLE'
+                ) | translate
+            }}</small>
+        }
+    </button>
+</mat-menu>

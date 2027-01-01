@@ -1,0 +1,22 @@
+---
+/** Editorial index: one line per page, title on the left, the question it answers on the right. */
+interface Props {
+  rows: { href: string; title: string; text: string }[];
+  heading?: 'h2' | 'h3';
+}
+
+const { rows, heading: Heading = 'h2' } = Astro.props;
+---
+
+<ul>
+  {
+    rows.map((row) => (
+      <li>
+        <a href={row.href} class="row-link grid gap-x-10 gap-y-2 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <Heading class="font-display text-2xl font-bold text-surface-50">{row.title}</Heading>
+          <p class="max-w-[62ch] text-base leading-relaxed text-surface-300">{row.text}</p>
+        </a>
+      </li>
+    ))
+  }
+</ul>

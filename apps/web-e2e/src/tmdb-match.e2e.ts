@@ -13,6 +13,15 @@ const providerPlot = 'Синтетическое описание из порт�
 const selectedPoster = '/synthetic-alpha.svg';
 const otherPoster = '/synthetic-beta.svg';
 const title = 'Синтетический сериал Альфа (8 серий)';
+const actor = {
+    id: 900502,
+    name: 'Александрина Северодольская',
+    character: 'Хранительница архива (Звездопервооткрывательница)',
+    order: 0,
+};
+
+// Route mocks must stay authoritative across reloads of the production PWA.
+test.use({ serviceWorkers: 'block' });
 
 test('@tmdb-match persists a manual series match, restores provider metadata and automatic matching', async ({
     page,
@@ -113,7 +122,7 @@ test('@tmdb-match persists a manual series match, restores provider metadata and
                 backdrop_path: '/synthetic-backdrop.svg',
                 content_ratings: { results: [] },
                 created_by: [{ id: 900501, name: 'Synthetic Creator Alpha' }],
-                credits: { cast: [], crew: [] },
+                credits: { cast: [actor], crew: [] },
             },
         });
     });
@@ -182,10 +191,7 @@ test('@tmdb-match persists a manual series match, restores provider metadata and
         mac: '00:1A:79:7C:00:01',
     });
     await page
-        .getByRole('button', {
-            name: 'Синтетический сериал Альфа',
-            exact: true,
-        })
+        .getByRole('button', { name: /^Синтетический сериал Альфа( |$)/ })
         .first()
         .click();
     await expect(page.getByText(providerPlot, { exact: true })).toBeVisible();
@@ -218,13 +224,31 @@ test('@tmdb-match persists a manual series match, restores provider metadata and
         })
     ).toBeVisible();
 
+    const cast = page.locator('[data-test-id="detail-cast-crew"]');
+    const card = cast.getByRole('button', { name: new RegExp(actor.name) });
+    await expect(card).toBeVisible();
+    const widths = await cast
+        .locator('.person')
+        .evaluateAll((cards) =>
+            cards.map((item) => item.getBoundingClientRect().width)
+        );
+    expect(widths).toHaveLength(2);
+    expect(widths[1]).toBe(widths[0]);
+    for (const label of [actor.name, actor.character]) {
+        const text = card.getByText(label, { exact: true });
+        const { wraps, fits } = await text.evaluate((element) => ({
+            wraps:
+                element.clientHeight >
+                1.5 * parseFloat(getComputedStyle(element).lineHeight),
+            fits: element.scrollWidth <= element.clientWidth,
+        }));
+        expect({ wraps, fits }, label).toEqual({ wraps: true, fits: true });
+    }
+
     // Recreating the renderer and stores must retain the user's choice.
     await page.reload();
     await page
-        .getByRole('button', {
-            name: 'Синтетический сериал Альфа',
-            exact: true,
-        })
+        .getByRole('button', { name: /^Синтетический сериал Альфа( |$)/ })
         .first()
         .click();
     await expect(page.getByText(selectedPlot, { exact: true })).toBeVisible();
@@ -246,10 +270,7 @@ test('@tmdb-match persists a manual series match, restores provider metadata and
     ).toHaveCount(0);
     await page.reload();
     await page
-        .getByRole('button', {
-            name: 'Синтетический сериал Альфа',
-            exact: true,
-        })
+        .getByRole('button', { name: /^Синтетический сериал Альфа( |$)/ })
         .first()
         .click();
     await expect(page.getByText(providerPlot, { exact: true })).toBeVisible();
@@ -279,11 +300,12 @@ test('@tmdb-match persists a manual series match, restores provider metadata and
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
 
     const browseUrl = page.url();
-    await page.goto('/workspace/settings/general');
+    await page.goto('/workspace/settings/appearance');
     await page
         .locator('[data-test-id="select-theme"]')
         .getByRole('radio', { name: 'Dark', exact: true })
         .click();
+    await page.locator('[data-test-id="settings-section-general"]').click();
     await page.locator('[data-test-id="select-language"]').click();
     const russianLocale = page.waitForResponse(
         (response) =>
@@ -300,10 +322,7 @@ test('@tmdb-match persists a manual series match, restores provider metadata and
     ).toBeVisible();
     await page.goto(browseUrl);
     await page
-        .getByRole('button', {
-            name: 'Синтетический сериал Альфа',
-            exact: true,
-        })
+        .getByRole('button', { name: /^Синтетический сериал Альфа( |$)/ })
         .first()
         .click();
     await page.getByTestId('series-more-menu').click();

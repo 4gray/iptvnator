@@ -67,7 +67,6 @@ export class StalkerSeriesMenuService {
             playbackActive: this.bindings()?.playbackActive() ?? false,
             startPending: this.bindings()?.startPending() ?? false,
             watchBatchRunning: container?.seasonWatchBatchRunning() ?? false,
-            sourcesCount: 0,
             // A completed series keeps a disabled quick start naming the
             // last episode: nothing to launch there.
             externalPlayerHint:

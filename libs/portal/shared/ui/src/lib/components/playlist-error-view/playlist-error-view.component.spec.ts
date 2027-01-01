@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
+import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
@@ -19,6 +19,11 @@ import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { ConfirmDialogData, DialogService } from '@iptvnator/ui/components';
 import { PlaylistErrorViewComponent } from './playlist-error-view.component';
 
+const SUCCESS_TOAST = expect.objectContaining({
+    politeness: 'polite',
+    panelClass: expect.arrayContaining(['app-notification--success']),
+});
+
 const XTREAM_PLAYLIST = {
     _id: 'xtream-1',
     title: 'Portal',
@@ -27,6 +32,18 @@ const XTREAM_PLAYLIST = {
     password: 'pass',
     importDate: '2026-09-30T10:00:00.000Z',
 } as PlaylistMeta;
+
+async function waitForExpect(assertion: () => void): Promise<void> {
+    for (let attempt = 0; attempt < 200; attempt++) {
+        try {
+            assertion();
+            return;
+        } catch {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+    }
+    assertion();
+}
 
 describe('PlaylistErrorViewComponent removal', () => {
     let activity: SourceActivityService;
@@ -49,7 +66,7 @@ describe('PlaylistErrorViewComponent removal', () => {
         };
         dialogService = { openConfirmDialog: jest.fn() };
         store = { dispatch: jest.fn() };
-        snackBar = { open: jest.fn() };
+        snackBar = { open: jest.fn().mockResolvedValue(null) };
 
         TestBed.configureTestingModule({
             imports: [PlaylistErrorViewComponent, TranslateModule.forRoot()],
@@ -69,7 +86,7 @@ describe('PlaylistErrorViewComponent removal', () => {
                 },
                 { provide: DialogService, useValue: dialogService },
                 { provide: MatDialog, useValue: { open: jest.fn() } },
-                { provide: MatSnackBar, useValue: snackBar },
+                { provide: LazySnackBar, useValue: snackBar },
                 { provide: Store, useValue: store },
                 provideRouter([]),
             ],
@@ -90,11 +107,16 @@ describe('PlaylistErrorViewComponent removal', () => {
         return data;
     }
 
-    it('opens the editor with a viewport height cap from the error view', () => {
+    it('opens the editor with a viewport height cap from the error view', async () => {
         const component = setup();
         component.openPlaylistDetails();
+        const open = TestBed.inject(MatDialog).open as jest.Mock;
 
-        expect(TestBed.inject(MatDialog).open).toHaveBeenCalledWith(
+        // The editor is a lazy chunk, so nothing opens in the same task.
+        expect(open).not.toHaveBeenCalled();
+        await waitForExpect(() => expect(open).toHaveBeenCalled());
+
+        expect(open).toHaveBeenCalledWith(
             PlaylistInfoComponent,
             expect.objectContaining({
                 data: XTREAM_PLAYLIST,
@@ -110,6 +132,9 @@ describe('PlaylistErrorViewComponent removal', () => {
         expect(dialogService.openConfirmDialog).toHaveBeenCalledWith(
             expect.objectContaining({
                 confirmLabel: 'HOME.PLAYLISTS.REMOVE',
+                subtitle: expect.stringMatching(
+                    /^Portal · DIALOGS\.SOURCE_KIND\./
+                ),
                 tone: 'destructive',
             })
         );
@@ -137,7 +162,7 @@ describe('PlaylistErrorViewComponent removal', () => {
         expect(snackBar.open).toHaveBeenCalledWith(
             'HOME.PLAYLISTS.REMOVE_DIALOG.SUCCESS',
             undefined,
-            { duration: 2000 }
+            SUCCESS_TOAST
         );
         expect(navigate).toHaveBeenCalledWith(['/']);
     });

@@ -22,14 +22,11 @@ import {
 
 export {
     PERFORMANCE_CONTROL_LIMITS,
-    type PerformanceAction,
     type PerformanceControlState,
     type PerformanceLedgerEntry,
     type PerformanceLifecycleStatus,
     type PerformanceManifest,
-    type PerformanceOccurrenceState,
     type PerformanceRuleInput,
-    type PerformanceRuleMatch,
     type PerformanceTransport,
 } from './performance-control.types.js';
 

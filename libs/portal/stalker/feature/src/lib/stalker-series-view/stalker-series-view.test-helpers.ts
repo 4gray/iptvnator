@@ -40,6 +40,11 @@ export class StubSeasonContainerComponent {
     readonly playbackToggleRequested = output<unknown>();
     readonly seasonPlaybackToggleRequested = output<unknown>();
     readonly selectedSeason = signal<string | undefined>(undefined);
+    readonly randomEpisode = { requestVersion: signal(0) };
+    cancelRandomEpisodeCalls = 0;
+    cancelRandomEpisode(): void {
+        this.cancelRandomEpisodeCalls++;
+    }
 }
 
 @Component({
@@ -50,8 +55,10 @@ export class StubSeasonContainerComponent {
 })
 export class StubPortalInlinePlayerComponent {
     readonly playbackSessionKey = input.required<string>();
+    readonly playbackPending = input(false);
     readonly playback = input<unknown>(null);
     readonly episodeMetadata = input<unknown>(null);
+    readonly seriesTmdbId = input<unknown>(null);
     readonly seriesTitle = input<string | null>(null);
     readonly seriesNavigation = input<unknown>(null);
     readonly upNextEpisodes = input<unknown>(null);

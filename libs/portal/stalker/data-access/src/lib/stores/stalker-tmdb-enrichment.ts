@@ -1,15 +1,19 @@
 import {
     TmdbEnrichmentService,
-    extractYear,
     loadTmdbMergers,
     type TmdbMatchIdentity,
-} from '@iptvnator/services';
-import { StalkerVodInfo, TmdbMediaType } from '@iptvnator/shared/interfaces';
-import { StalkerVodSource } from '../models';
+} from '@iptvnator/shared/tmdb-runtime';
+import { extractYear } from '@iptvnator/shared/interfaces';
 import {
-    firstNonBlankStalkerIdText,
-    isStalkerSeriesItem,
-} from '../stalker-vod.utils';
+    stalkerVodMediaType,
+    StalkerVodInfo,
+    TmdbMediaType,
+} from '@iptvnator/shared/interfaces';
+import { StalkerVodSource } from '../models';
+import { firstNonBlankStalkerIdText } from '../stalker-vod.utils';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('TMDB');
 
 /**
  * Async TMDB enrichment of the currently selected Stalker item. Runs after
@@ -29,13 +33,15 @@ interface StalkerEnrichableStore {
     selectedContentType?: () => string;
 }
 
+function providerInfo(item: StalkerVodSource): Partial<StalkerVodInfo> {
+    return item.info?.tmdb_provider_info ?? item.info ?? {};
+}
+
 export function stalkerSelectionMediaType(
     item: StalkerVodSource,
     contentType: string
 ): TmdbMediaType {
-    return contentType === 'series' || isStalkerSeriesItem(item)
-        ? 'tv'
-        : 'movie';
+    return stalkerVodMediaType(item, contentType);
 }
 
 export async function enrichStalkerSelectionWithTmdb(
@@ -45,9 +51,7 @@ export async function enrichStalkerSelectionWithTmdb(
     mediaType: TmdbMediaType,
     applyEnrichedItem: (enriched: StalkerVodSource) => void
 ): Promise<void> {
-    const info = (item.info?.tmdb_provider_info ??
-        item.info ??
-        {}) as Partial<StalkerVodInfo>;
+    const info = providerInfo(item);
     const title = info?.name?.trim() ?? '';
 
     const itemId = firstNonBlankStalkerIdText(item.id, item.stream_id);
@@ -98,7 +102,7 @@ export async function enrichStalkerSelectionWithTmdb(
                     itemId
             )
                 return;
-            const restored = { ...current, info };
+            const restored = { ...current, info: providerInfo(current) };
             applyEnrichedItem(restored);
             await enrichStalkerSelectionWithTmdb(
                 store,
@@ -110,38 +114,37 @@ export async function enrichStalkerSelectionWithTmdb(
         });
     }
 
+    const choice = matchIdentity ? matches?.read(matchIdentity) : null;
     // A saved enriched snapshot must also honor a provider-only choice on reopen.
     if (
         item.info?.tmdb_provider_info ||
         !enrichment.isEnabled() ||
-        (matchIdentity && matches?.read(matchIdentity)?.mode === 'provider')
+        choice?.mode === 'provider'
     ) {
         const current = isCurrent();
-        if (current) applyEnrichedItem({ ...current, info });
+        if (current)
+            applyEnrichedItem({ ...current, info: providerInfo(current) });
     }
     if (
         !enrichment.isEnabled() ||
         (matchIdentity && !matches) ||
-        (matchIdentity && matches?.read(matchIdentity)?.mode === 'provider')
+        choice?.mode === 'provider'
     )
         return;
 
-    if (
-        (!title || title === 'Unknown') &&
-        (!matchIdentity || matches?.read(matchIdentity)?.mode !== 'manual')
-    )
-        return;
+    if ((!title || title === 'Unknown') && choice?.mode !== 'manual') return;
 
     const query = {
         title,
         originalTitle: info?.o_name,
         year: extractYear(info?.releasedate, title),
-        ...(matchIdentity ? { matchIdentity } : {}),
     };
     const details =
-        mediaType === 'tv'
-            ? await enrichment.enrichTv(query)
-            : await enrichment.enrichMovie(query);
+        choice?.mode === 'manual'
+            ? await enrichment.getDetailsForMatch(mediaType, choice.tmdbId)
+            : mediaType === 'tv'
+              ? await enrichment.enrichTv(query)
+              : await enrichment.enrichMovie(query);
     if (!details) {
         return;
     }
@@ -155,19 +158,22 @@ export async function enrichStalkerSelectionWithTmdb(
     }
 
     try {
+        const currentInfo = providerInfo(current) as StalkerVodInfo;
         applyEnrichedItem({
             ...current,
             info: {
                 ...mergers.mergeStalkerInfoWithTmdb(
-                    info as StalkerVodInfo,
+                    currentInfo,
                     details,
                     mediaType
                 ),
-                tmdb_provider_info: info as StalkerVodInfo,
+                tmdb_provider_info: currentInfo,
+                tmdb_match_mode:
+                    choice?.mode === 'manual' ? 'manual' : 'automatic',
             },
         });
     } catch (error) {
         // Never degrade provider data over a malformed payload shape
-        console.warn('[TMDB] Stalker merge failed:', error);
+        logger.warn('Stalker merge failed:', error);
     }
 }

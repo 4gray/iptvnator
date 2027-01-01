@@ -1,0 +1,43 @@
+<div
+    #scroller
+    class="editor-board"
+    role="presentation"
+    tabindex="-1"
+    data-test-id="channel-editor-board"
+    (scroll)="onScroll()"
+    (wheel)="onWheel($event)"
+>
+    <div
+        class="editor-board__track"
+        role="presentation"
+        [style.width.px]="range().total"
+        [style.padding-inline-start.px]="range().before"
+    >
+        @for (entry of rendered(); track entry.column.category.key) {
+            @if (entry.column.hidden) {
+                <button
+                    type="button"
+                    class="editor-board__spine"
+                    data-test-id="channel-editor-spine"
+                    [style.width.px]="entry.width"
+                    [attr.title]="
+                        'CHANNEL_VISIBILITY.SHOW_CATEGORY' | translate
+                    "
+                    (click)="showCategory(entry.column.category.key)"
+                >
+                    <mat-icon>visibility_off</mat-icon>
+                    <span>{{
+                        entry.column.category.name
+                            ? view.displayName(entry.column.category.name)
+                            : ('CHANNELS.UNGROUPED' | translate)
+                    }}</span>
+                </button>
+            } @else {
+                <app-editor-column
+                    [style.width.px]="entry.width"
+                    [column]="entry.column"
+                />
+            }
+        }
+    </div>
+</div>

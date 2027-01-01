@@ -249,24 +249,106 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
         expect(liveBadge).not.toBeNull();
         // Named on an element with a role, so the name is announced.
         expect(liveBadge.attributes['role']).toBe('img');
+        // Live has nothing to seek: no ±10 buttons and no seek bar.
         expect(
             fixture.debugElement.query(
                 By.css(
                     'button[aria-label="EMBEDDED_MPV.PLAYER.BACK_10_SECONDS"]'
                 )
-            ).nativeElement.disabled
-        ).toBe(true);
+            )
+        ).toBeNull();
         expect(
             fixture.debugElement.query(
                 By.css(
                     'button[aria-label="EMBEDDED_MPV.PLAYER.FORWARD_10_SECONDS"]'
                 )
-            ).nativeElement.disabled
-        ).toBe(true);
+            )
+        ).toBeNull();
         expect(
             fixture.debugElement.query(By.css('.embedded-mpv-player__slider'))
-                .nativeElement.disabled
-        ).toBe(true);
+        ).toBeNull();
+    });
+
+    it('omits the seek bar for live playback', () => {
+        fixture.destroy();
+        fixture = TestBed.createComponent(EmbeddedMpvPlayerHostComponent);
+        fixture.componentInstance.playback = {
+            streamUrl: 'https://example.test/live/101.ts',
+            title: 'Example Live',
+            isLive: true,
+        };
+        fixture.detectChanges();
+        bindPlayer();
+        configureReadyController({
+            streamUrl: 'https://example.test/live/101.ts',
+            title: 'Example Live',
+            durationSeconds: null,
+            recording: { active: true },
+        });
+
+        const timeline = fixture.debugElement.query(
+            By.css('.embedded-mpv-player__timeline')
+        );
+        // A disabled seek bar beside the mute button reads as the volume
+        // slider. The elapsed time, LIVE and the recording status stay, as
+        // in the shared dock.
+        expect(timeline.query(By.css('input'))).toBeNull();
+        const time = timeline.query(By.css('.embedded-mpv-player__time'))
+            .nativeElement.textContent;
+        expect(time).toMatch(/\d+:\d{2}/);
+        expect(time).toContain('EMBEDDED_MPV.PLAYER.LIVE_BADGE');
+        expect(
+            timeline.query(By.css('.embedded-mpv-player__recording-status'))
+                .nativeElement.textContent
+        ).toContain('REC');
+    });
+
+    it('offers jump to live right of play in the legacy dock for live MPEG-TS', () => {
+        fixture.destroy();
+        fixture = TestBed.createComponent(EmbeddedMpvPlayerHostComponent);
+        fixture.componentInstance.playback = {
+            streamUrl: 'https://example.test/live/101.ts',
+            title: 'Example Live',
+            isLive: true,
+        };
+        fixture.detectChanges();
+        bindPlayer();
+        const seekBy = vi.spyOn(controller, 'seekBy').mockResolvedValue(true);
+        configureReadyController({
+            streamUrl: 'https://example.test/live/101.ts',
+            title: 'Example Live',
+            durationSeconds: null,
+            stats: { container: 'mpegts', bufferedAheadSeconds: 23 },
+        });
+
+        const transport = Array.from(
+            fixture.nativeElement.querySelectorAll(
+                '.embedded-mpv-player__transport button'
+            ) as NodeListOf<HTMLButtonElement>
+        );
+        expect(transport[1].dataset['testId']).toBe(
+            'embedded-mpv-jump-to-live'
+        );
+        expect(transport[1].disabled).toBe(false);
+
+        transport[1].click();
+        expect(seekBy).toHaveBeenCalledWith(20);
+        fixture.detectChanges();
+        expect(
+            fixture.debugElement.query(By.css('.embedded-mpv-player__feedback'))
+        ).toBeNull();
+
+        configureReadyController({
+            streamUrl: 'https://example.test/live/101.m3u8',
+            title: 'Example Live',
+            durationSeconds: null,
+            stats: { container: 'hls', bufferedAheadSeconds: 23 },
+        });
+        expect(
+            fixture.debugElement.query(
+                By.css('[data-test-id="embedded-mpv-jump-to-live"]')
+            )
+        ).toBeNull();
     });
 
     it('re-evaluates instant()-based labels when the language changes', () => {
@@ -299,7 +381,7 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
         };
 
         it('previews the drag position locally without firing seeks', () => {
-            const seekTo = jest
+            const seekTo = vi
                 .spyOn(controller, 'seekTo')
                 .mockResolvedValue(undefined);
 
@@ -312,7 +394,7 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
         });
 
         it('commits a single seek on release and returns to session position', () => {
-            const seekTo = jest
+            const seekTo = vi
                 .spyOn(controller, 'seekTo')
                 .mockResolvedValue(undefined);
 
@@ -325,6 +407,64 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
             // Back to the session-reported position once the scrub ends.
             expect(player.timelineValue()).toBe(30);
         });
+
+        it.each(['playing', 'paused'] as const)(
+            'starts over with a seek while %s',
+            (status) => {
+                const seekTo = vi
+                    .spyOn(controller, 'seekTo')
+                    .mockResolvedValue(undefined);
+                const retry = vi.spyOn(controller, 'retry');
+                configureReadyController({ status });
+
+                player.startOver();
+
+                expect(seekTo).toHaveBeenCalledWith(0);
+                expect(retry).not.toHaveBeenCalled();
+            }
+        );
+
+        it.each(['error', 'loading', 'ended', 'idle'] as const)(
+            'starts over with a reload from zero after %s, also on later retries',
+            (status) => {
+                const originalElectron = window.electron;
+                window.electron = {} as typeof window.electron;
+                const seekTo = vi.spyOn(controller, 'seekTo');
+                const startSession = vi
+                    .spyOn(controller, 'startSession')
+                    .mockReturnValue(() => undefined);
+                try {
+                    fixture.componentInstance.playback.startTime = 60;
+                    configureReadyController({ status });
+
+                    player.startOver();
+                    fixture.detectChanges();
+                    expect(startSession.mock.lastCall?.[1]).toMatchObject({
+                        startTime: 0,
+                    });
+
+                    player.retry();
+                    fixture.detectChanges();
+                    expect(startSession.mock.lastCall?.[1]).toMatchObject({
+                        startTime: 0,
+                    });
+                    expect(seekTo).not.toHaveBeenCalled();
+
+                    // The next video keeps its own resume point.
+                    fixture.componentInstance.playback = {
+                        ...fixture.componentInstance.playback,
+                        startTime: 30,
+                    };
+                    fixture.changeDetectorRef.markForCheck();
+                    fixture.detectChanges();
+                    expect(startSession.mock.lastCall?.[1]).toMatchObject({
+                        startTime: 30,
+                    });
+                } finally {
+                    window.electron = originalElectron;
+                }
+            }
+        );
     });
 
     describe('viewport click-to-pause', () => {
@@ -337,27 +477,27 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
         };
 
         beforeEach(() => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
         });
 
         afterEach(() => {
-            jest.useRealTimers();
+            vi.useRealTimers();
         });
 
         it('toggles pause after the double-click grace period', () => {
-            const togglePaused = jest
+            const togglePaused = vi
                 .spyOn(controller, 'togglePaused')
                 .mockResolvedValue(undefined);
 
             clickViewport();
             expect(togglePaused).not.toHaveBeenCalled();
 
-            jest.advanceTimersByTime(300);
+            vi.advanceTimersByTime(300);
             expect(togglePaused).toHaveBeenCalledTimes(1);
         });
 
         it('does not pause when the click turns into a double-click (fullscreen)', () => {
-            const togglePaused = jest
+            const togglePaused = vi
                 .spyOn(controller, 'togglePaused')
                 .mockResolvedValue(undefined);
 
@@ -368,25 +508,25 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
                     new MouseEvent('dblclick', { bubbles: true })
                 );
 
-            jest.advanceTimersByTime(300);
+            vi.advanceTimersByTime(300);
             expect(togglePaused).not.toHaveBeenCalled();
         });
 
         it('closes an open popover instead of pausing', () => {
-            const togglePaused = jest
+            const togglePaused = vi
                 .spyOn(controller, 'togglePaused')
                 .mockResolvedValue(undefined);
             player.menus.open('audio');
 
             clickViewport();
-            jest.advanceTimersByTime(300);
+            vi.advanceTimersByTime(300);
 
             expect(player.menus.anyOpen()).toBe(false);
             expect(togglePaused).not.toHaveBeenCalled();
         });
 
         it('ignores clicks while the session is loading', () => {
-            const togglePaused = jest
+            const togglePaused = vi
                 .spyOn(controller, 'togglePaused')
                 .mockResolvedValue(undefined);
             controller.session.update((session) =>
@@ -395,7 +535,7 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
             fixture.detectChanges();
 
             clickViewport();
-            jest.advanceTimersByTime(300);
+            vi.advanceTimersByTime(300);
 
             expect(togglePaused).not.toHaveBeenCalled();
         });
@@ -425,6 +565,15 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
                 )
             )?.nativeElement.textContent
         ).toBe('--:--');
+        // Only live playback drops the seek bar; the elapsed time stays.
+        expect(
+            fixture.debugElement.query(By.css('.embedded-mpv-player__slider'))
+                .nativeElement.disabled
+        ).toBe(true);
+        expect(
+            fixture.debugElement.query(By.css('.embedded-mpv-player__time'))
+                .nativeElement.textContent
+        ).toContain('0:30');
     });
 
     it('offers Retry when a live stream ends without a reconnect in progress', () => {

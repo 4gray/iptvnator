@@ -21,6 +21,7 @@ export function emptyStreamStats(
         audioBitrateBps: null,
         videoCodec: null,
         audioCodec: null,
+        hardwareDecoder: null,
         audioChannels: null,
         audioSampleRateHz: null,
         container: null,

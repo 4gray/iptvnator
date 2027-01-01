@@ -39,7 +39,7 @@ function createVideo(options: FakeVideoOptions = {}): HTMLVideoElement {
 
 describe('WebVideoStreamStatsSampler', () => {
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('reads size, buffer and frame counters off the element', () => {
@@ -70,8 +70,8 @@ describe('WebVideoStreamStatsSampler', () => {
     });
 
     it('measures the frame rate from the delta between two samples', () => {
-        jest.useFakeTimers();
-        jest.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
         let totalVideoFrames = 1000;
         const sampler = new WebVideoStreamStatsSampler(
             () =>
@@ -84,7 +84,7 @@ describe('WebVideoStreamStatsSampler', () => {
         // Nothing to compare the first sample against.
         expect(sampler.sample()?.fps).toBeNull();
 
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         totalVideoFrames = 1050;
         expect(sampler.sample()?.fps).toBeCloseTo(50, 5);
     });
@@ -103,8 +103,8 @@ describe('WebVideoStreamStatsSampler', () => {
     });
 
     it('reports no rate rather than zero while playback is paused', () => {
-        jest.useFakeTimers();
-        jest.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
         const sampler = new WebVideoStreamStatsSampler(
             () =>
                 createVideo({
@@ -115,19 +115,19 @@ describe('WebVideoStreamStatsSampler', () => {
         );
 
         sampler.sample();
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(sampler.sample()?.fps).toBeNull();
     });
 
     it('subtracts dropped frames from measured FPS but preserves total for drop percentage', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const quality = { totalVideoFrames: 1000, droppedVideoFrames: 10 };
         const sampler = new WebVideoStreamStatsSampler(
             () => createVideo({ quality }),
             () => ({ nominalFps: 30 })
         );
         sampler.sample();
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         quality.totalVideoFrames += 30;
         quality.droppedVideoFrames += 15;
         expect(sampler.sample()).toMatchObject({
@@ -139,7 +139,7 @@ describe('WebVideoStreamStatsSampler', () => {
     });
 
     it('reports zero measured FPS during a stall instead of substituting the nominal rate', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const sampler = new WebVideoStreamStatsSampler(
             () =>
                 createVideo({
@@ -148,12 +148,12 @@ describe('WebVideoStreamStatsSampler', () => {
             () => ({ nominalFps: 30 })
         );
         sampler.sample();
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(sampler.sample()).toMatchObject({ fps: 0, nominalFps: 30 });
     });
 
     it('keeps measuring a started stream when buffer starvation drops readiness to metadata', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const options: FakeVideoOptions = {
             readyState: 4,
             quality: { totalVideoFrames: 100, droppedVideoFrames: 0 },
@@ -164,27 +164,27 @@ describe('WebVideoStreamStatsSampler', () => {
         );
         sampler.sample();
         options.readyState = 1;
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(sampler.sample()).toMatchObject({ fps: 0, nominalFps: 30 });
     });
 
     it('does not measure before media data arrives or across paused samples', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         let options: FakeVideoOptions = { readyState: 0 };
         const sampler = new WebVideoStreamStatsSampler(
             () => createVideo(options),
             () => null
         );
         sampler.sample();
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(sampler.sample()?.fps).toBeNull();
         options = { quality: { totalVideoFrames: 100, droppedVideoFrames: 0 } };
         expect(sampler.sample()?.fps).toBeNull();
         options.paused = true;
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(sampler.sample()?.fps).toBeNull();
         options.paused = false;
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         options.quality!.totalVideoFrames += 30;
         expect(sampler.sample()?.fps).toBeNull();
     });
@@ -258,8 +258,8 @@ describe('WebVideoStreamStatsSampler', () => {
     });
 
     it('drops frame history on reset so a new source starts measuring fresh', () => {
-        jest.useFakeTimers();
-        jest.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
         let totalVideoFrames = 1000;
         const sampler = new WebVideoStreamStatsSampler(
             () =>
@@ -272,7 +272,7 @@ describe('WebVideoStreamStatsSampler', () => {
         sampler.sample();
         sampler.reset();
 
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         totalVideoFrames = 1050;
         // Without the reset this would have reported 50 fps across the seam.
         expect(sampler.sample()?.fps).toBeNull();

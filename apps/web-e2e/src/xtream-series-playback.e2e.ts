@@ -1,8 +1,11 @@
 import { expect, test } from './fixtures';
+import { setSwitch } from './e2e-helpers';
 import {
     interceptXtreamRequests,
     MOCK_SERVER,
+    openFirstSeries,
     playFirstSeriesEpisode,
+    rewriteSeriesEpisodes,
     rewriteSeriesEpisodesToMp4,
     routeEpisodeClip,
     selectWebPlayer,
@@ -21,6 +24,47 @@ test.beforeEach(async ({ page, request }) => {
     await request.post(`${MOCK_SERVER}/reset?username=user1&password=pass1`);
     await page.goto('/');
     await interceptXtreamRequests(page);
+});
+
+test('@xtream Space pauses and resumes inline playback after clicking an episode', async ({
+    page,
+    request,
+    browserName,
+}) => {
+    test.skip(browserName !== 'chromium', 'Uses the Chromium playback fixture');
+    await routeEpisodeClip(page);
+    await rewriteSeriesEpisodesToMp4(page);
+    await selectWebPlayer(page, 'HTML5 video player');
+    const { video } = await playFirstSeriesEpisode(page, request);
+    // Autoplay can clear paused before the player has started rendering.
+    await expect
+        .poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime))
+        .toBeGreaterThan(0);
+    await expect(
+        page.getByTestId('episode-play-target').first()
+    ).not.toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(video).toHaveJSProperty('paused', true);
+    await page.keyboard.press('Space');
+    await expect(video).toHaveJSProperty('paused', false);
+});
+
+test('@xtream lists every episode when the panel sends malformed episode fields', async ({
+    page,
+    request,
+}) => {
+    await rewriteSeriesEpisodes(page, (episode) => {
+        Object.assign(episode.info, { releasedate: 2012, duration: [] });
+    });
+    await openFirstSeries(page, request);
+    // The 8 row hosts exist even when rendering stopped at the first one, so
+    // check what the rows show.
+    await expect(page.locator('.episode-item__title')).toHaveText(
+        Array.from({ length: 8 }, () => /\S/)
+    );
+    await expect(page.locator('[data-test-id="episodes-heading"]')).toHaveText(
+        'Episodes'
+    );
 });
 
 // ---------------------------------------------------------------------------
@@ -71,11 +115,12 @@ test.describe('@xtream inline series fullscreen', () => {
                 name: 'Close player',
                 exact: true,
             });
-            await expect(close).toHaveCSS('border-top-left-radius', '10px');
-            await expect(close).toHaveCSS('border-top-style', 'none');
+            // An icon button on the picture, the same size as Copy.
+            await expect(close).toHaveCSS('width', '40px');
+            await expect(close).toHaveCSS('height', '40px');
             await expect(
                 actions.getByRole('button', {
-                    name: 'Copy Stream URL',
+                    name: 'Copy stream URL',
                     exact: true,
                 })
             ).toHaveCSS('height', '40px');
@@ -144,6 +189,53 @@ test.describe('@xtream inline series fullscreen', () => {
         expect(await fullscreenOwner()).not.toBeNull();
     });
 
+    test('stops at the end of an episode when series autoplay is turned off', async ({
+        page,
+        request,
+    }) => {
+        await routeEpisodeClip(page);
+        await rewriteSeriesEpisodesToMp4(page);
+        await selectWebPlayer(page, 'HTML5 video player');
+        const autoplay = page.getByRole('switch', {
+            name: 'Automatically play the next episode',
+        });
+        await expect(autoplay).toBeChecked();
+        await setSwitch(autoplay, false);
+        const saveButton = page.getByRole('button', { name: 'Save changes' });
+        await saveButton.click();
+        await expect(saveButton).toBeHidden();
+        await page.reload();
+        await expect(autoplay).not.toBeChecked();
+
+        const { playerView, video } = await playFirstSeriesEpisode(
+            page,
+            request
+        );
+        const episode = page.locator(
+            'app-portal-inline-player .player-shell__episode-meta'
+        );
+        const card = playerView.locator(
+            '[data-test-id="player-controls-up-next"]'
+        );
+        await expect(card).toBeVisible();
+        await expect(card.locator('.player-up-next__eyebrow')).toHaveText(
+            'Up next'
+        );
+        await video.evaluate(async (el) => {
+            const media = el as HTMLVideoElement;
+            media.currentTime = Math.max(0, media.duration - 0.2);
+            await media.play();
+        });
+        await expect(video).toHaveJSProperty('ended', true);
+        await expect(episode).toContainText('S01E01');
+
+        await playerView.hover();
+        await playerView
+            .locator('[data-test-id="player-controls-next-episode"]')
+            .click();
+        await expect(episode).toContainText('S01E02');
+    });
+
     test('shows the Up next card near the end and plays the next episode from it', async ({
         page,
         request,
@@ -204,6 +296,32 @@ test.describe('@xtream inline series fullscreen', () => {
         await expect(card).toHaveCount(0);
     });
 
+    for (const target of [
+        'player-controls-next-episode',
+        'player-controls-up-next',
+    ])
+        test(`Escape from ${target} dismisses Up next before closing playback`, async ({
+            page,
+            request,
+        }) => {
+            await routeEpisodeClip(page);
+            await rewriteSeriesEpisodesToMp4(page);
+            await selectWebPlayer(page, 'HTML5 video player');
+            const { playerView } = await playFirstSeriesEpisode(page, request);
+            const card = playerView.locator(
+                '[data-test-id="player-controls-up-next"]'
+            );
+            await expect(card).toBeVisible();
+
+            await playerView.locator(`[data-test-id="${target}"]`).focus();
+            await page.keyboard.press('Escape');
+            await expect(card).toHaveCount(0);
+            await expect(playerView).toBeVisible();
+
+            await page.keyboard.press('Escape');
+            await expect(playerView).toHaveCount(0);
+        });
+
     test('switches episodes from the fullscreen episode panel without leaving fullscreen', async ({
         page,
         request,
@@ -247,6 +365,7 @@ test.describe('@xtream inline series fullscreen', () => {
         // Keyboard focus in the panel wears the player's ring, not the
         // theme's: the panel carries `dark-theme` for its tokens, and that
         // context declares the app's ring colour again.
+        await expect(panel).toBeFocused();
         await page.keyboard.press('Tab');
         expect(
             await page.evaluate(() => {

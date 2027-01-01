@@ -9,5 +9,10 @@
         "types": ["jest", "node"],
         "moduleResolution": "bundler"
     },
-    "include": ["src/**/*.test.ts", "src/**/*.spec.ts", "src/**/*.d.ts"]
+    "include": [
+        "src/**/*.test.ts",
+        "src/**/*.spec.ts",
+        "src/**/*.d.ts",
+        "../../../apps/web/src/jest-esm.d.ts"
+    ]
 }

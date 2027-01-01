@@ -14,6 +14,7 @@ export type XtreamPhaseProviderAction =
     | XtreamCodeActions.GetSeries
     | XtreamCodeActions.GetSeriesCategories
     | XtreamCodeActions.GetVodCategories
+    | XtreamCodeActions.GetVodInfo
     | XtreamCodeActions.GetVodStreams;
 
 export interface XtreamPhaseSemanticSource {
@@ -29,6 +30,7 @@ const ACTION_SEMANTICS = new Map<string, XtreamPhaseSemanticType>([
     [XtreamCodeActions.GetSeriesCategories, SEMANTIC.SERIES_CATEGORIES],
     [XtreamCodeActions.GetLiveStreams, SEMANTIC.LIVE_CONTENT],
     [XtreamCodeActions.GetVodStreams, SEMANTIC.VOD_CONTENT],
+    [XtreamCodeActions.GetVodInfo, SEMANTIC.VOD_DETAILS],
     [XtreamCodeActions.GetSeries, SEMANTIC.SERIES_CONTENT],
 ]);
 const CATEGORY_SEMANTICS = new Map<string, XtreamPhaseSemanticType>([
@@ -84,7 +86,8 @@ export function xtreamDataSemanticSource(
         case SEMANTIC.SERIES_CONTENT:
             return source(null, null, 'series');
         case SEMANTIC.ACCOUNT:
-            throw new Error('account has no database semantic source');
+        case SEMANTIC.VOD_DETAILS:
+            throw new Error('provider data has no database semantic source');
         case null:
             return source(null, null, null);
     }

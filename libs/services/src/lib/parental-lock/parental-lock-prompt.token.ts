@@ -1,7 +1,7 @@
 import { InjectionToken } from '@angular/core';
 import type { ParentalLockPinThrottle } from '@iptvnator/shared/interfaces';
 
-export type ParentalLockPromptMode = 'unlock' | 'set';
+type ParentalLockPromptMode = 'unlock' | 'set';
 
 export interface ParentalLockPromptRequest {
     /** `unlock` asks for the current PIN, `set` asks for a new one twice. */

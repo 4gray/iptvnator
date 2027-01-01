@@ -1,4 +1,7 @@
-import type { PlaylistBackupManifestV1 } from '@iptvnator/shared/interfaces';
+import type {
+    PlaylistBackupManifestV1,
+    SourceInventory,
+} from '@iptvnator/shared/interfaces';
 import {
     fetchXtreamVodFixture,
     getXtreamTitle,
@@ -11,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startSourceSyncServer } from './source-sync-test-server';
 import {
+    catalogCardByTitle,
     launchElectronApp,
     closeElectronApp,
     openSources,
@@ -83,11 +87,11 @@ async function movie(
     if (!previousPath && !selectedTitles.has(key))
         selectedTitles.set(
             key,
-            (await cards.first().getAttribute('aria-label'))!
+            (await cards.first().locator('.title, h3').innerText()).trim()
         );
     const title = selectedTitles.get(key)!;
     const card = cards
-        .and(page.getByRole('button', { name: title, exact: true }))
+        .filter({ has: page.getByText(title, { exact: true }) })
         .first();
     if (!selectItem) return card;
     await card.click();
@@ -117,9 +121,7 @@ async function series(
             })
             .first()
             .click();
-    await page
-        .getByRole('button', { name: fixture.title, exact: true })
-        .click();
+    await catalogCardByTitle(page, fixture.title).click();
     await expect(
         page.locator('[data-testid="episode-watched-toggle"]').first()
     ).toBeVisible({ timeout: 25000 });
@@ -189,7 +191,24 @@ for (const provider of ['xtream', 'stalker'] as const)
             native.on('pageerror', (error) =>
                 console.log('Electron error:', error.message)
             );
-            const legacySourceId = new URL(page.url()).pathname.split('/')[3];
+            let legacySourceId = '';
+            await expect
+                .poll(
+                    async () => {
+                        const inventory = (await (
+                            await fetch(`${server.apiUrl}/v1/sources`)
+                        ).json()) as SourceInventory;
+                        legacySourceId =
+                            inventory.entries.find(
+                                ({ source }) =>
+                                    source.kind === provider &&
+                                    source.title === 'Shared activity'
+                            )?.source.id ?? '';
+                        return legacySourceId;
+                    },
+                    { timeout: 25000 }
+                )
+                .not.toBe('');
             const legacySaved = await native.evaluate(
                 (id) =>
                     window.electron!.dbSavePlaybackPosition!(id, {

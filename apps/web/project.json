@@ -22,16 +22,28 @@
                 },
                 "tsConfig": "apps/web/tsconfig.app.json",
                 "inlineStyleLanguage": "scss",
+                "loader": {
+                    ".css": "text"
+                },
                 "serviceWorker": "ngsw-config.json",
                 "assets": [
                     "apps/web/src/favicon.ico",
                     "apps/web/src/assets",
-                    "apps/web/src/manifest.webmanifest"
+                    "apps/web/src/manifest.webmanifest",
+                    {
+                        "glob": "hls.worker.js",
+                        "input": "node_modules/hls.js/dist",
+                        "output": "assets"
+                    },
+                    {
+                        "glob": "tv.js",
+                        "input": "tv-shell/android/app/src/main/assets/tvshell",
+                        "output": "tvshell"
+                    }
                 ],
                 "styles": [
                     "apps/web/src/styles.scss",
-                    "apps/web/src/m3-theme.scss",
-                    "./node_modules/video.js/dist/video-js.css"
+                    "apps/web/src/m3-theme.scss"
                 ],
                 "allowedCommonJsDependencies": [
                     "qrcode",
@@ -170,10 +182,20 @@
                 "command": "pnpm nx run web:build:pwa"
             }
         },
+        "build-hosted": {
+            "executor": "nx:run-commands",
+            "dependsOn": ["^build"],
+            "inputs": ["production", "^production"],
+            "outputs": ["{workspaceRoot}/dist/apps/hosted-pwa"],
+            "options": {
+                "command": "pnpm nx run web:build:pwa --outputPath=dist/apps/hosted-pwa --excludeTaskDependencies --skip-nx-cache"
+            }
+        },
         "build-e2e": {
             "executor": "nx:run-commands",
+            "dependsOn": ["^build"],
             "options": {
-                "command": "pnpm nx run web:build:electron-e2e"
+                "command": "pnpm nx run web:build:electron-e2e --excludeTaskDependencies"
             }
         },
         "build-performance": {
@@ -187,7 +209,10 @@
             "executor": "@angular/build:dev-server",
             "defaultConfiguration": "development",
             "options": {
-                "proxyConfig": "apps/web/proxy.conf.json"
+                "proxyConfig": "apps/web/proxy.conf.json",
+                "prebundle": {
+                    "exclude": ["video.js/dist/video-js.min.css"]
+                }
             },
             "configurations": {
                 "production": {

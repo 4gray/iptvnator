@@ -1,8 +1,12 @@
-import type { DownloadItem } from '@iptvnator/services';
+import type { DownloadItem } from '@iptvnator/services/downloads';
 import type {
     DownloadEpisodeMetadata,
     DownloadMetadataSnapshot,
 } from '@iptvnator/shared/interfaces';
+import {
+    offlineArtworkLookup,
+    offlineArtworkUrl,
+} from '../download-offline-artwork';
 
 type DeepReadonlyAtomic =
     bigint | boolean | null | number | string | symbol | undefined;
@@ -17,7 +21,7 @@ export type DeepReadonly<T> = T extends DeepReadonlyAtomic
           ? { readonly [Key in keyof T]: DeepReadonly<T[Key]> }
           : T;
 
-export type DownloadOfflineSeasonCoordinate =
+type DownloadOfflineSeasonCoordinate =
     | {
           readonly seasonNumber: number;
           readonly seasonNumberState: 'known';
@@ -27,7 +31,7 @@ export type DownloadOfflineSeasonCoordinate =
           readonly seasonNumberState: 'unknown';
       };
 
-export type DownloadOfflineEpisodeCoordinate =
+type DownloadOfflineEpisodeCoordinate =
     | {
           readonly episodeNumber: number;
           readonly episodeNumberState: 'known';
@@ -41,6 +45,8 @@ export type DownloadOfflineEpisode = DownloadOfflineSeasonCoordinate &
     DownloadOfflineEpisodeCoordinate & {
         readonly item: DeepReadonly<DownloadItem>;
         readonly episodeMetadata?: DeepReadonly<DownloadEpisodeMetadata>;
+        /** Display URL for the episode still: the cached copy when available. */
+        readonly stillUrl?: string;
     };
 
 export type DownloadOfflineSeason = DownloadOfflineSeasonCoordinate & {
@@ -53,7 +59,7 @@ export interface DownloadOfflineMovieDetail {
     readonly snapshot?: DeepReadonly<DownloadMetadataSnapshot>;
 }
 
-export interface DownloadOfflineSeriesDetail {
+interface DownloadOfflineSeriesDetail {
     readonly kind: 'series';
     readonly representative: DeepReadonly<DownloadItem>;
     readonly snapshot?: DeepReadonly<DownloadMetadataSnapshot>;
@@ -249,6 +255,10 @@ function toSortableOfflineEpisode(
     seasonUnknown: boolean
 ): SortableOfflineEpisode {
     const episodeMetadata = snapshotForKind(item, 'series')?.episode;
+    const stillUrl = offlineArtworkUrl(
+        episodeMetadata?.stillUrl,
+        offlineArtworkLookup([item])
+    );
     const season = normalizedCoordinate(
         seasonUnknown ? undefined : item.seasonNumber
     );
@@ -263,6 +273,7 @@ function toSortableOfflineEpisode(
             ...seasonCoordinateFields(season),
             ...episodeCoordinateFields(episode),
             ...(episodeMetadata === undefined ? {} : { episodeMetadata }),
+            ...(stillUrl === undefined ? {} : { stillUrl }),
         },
     };
 }

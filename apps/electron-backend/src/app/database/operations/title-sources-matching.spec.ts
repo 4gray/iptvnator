@@ -225,60 +225,23 @@ describe('title-sources.operations — confirmation and scoping', () => {
     });
 
     describe('playlist scoping and duplicates', () => {
-        it('never returns the playlist the user is already on', async () => {
+        it('returns every version one playlist lists', async () => {
             const { db } = createDbMock([
-                duneRow,
+                { ...duneRow, title: 'Dune HD' },
                 {
                     ...duneRow,
                     content_id: 2,
                     xtream_id: 777,
-                    playlist_id: 'playlist-2',
-                    playlist_name: 'Portal Two',
+                    title: 'Dune 4K',
                 },
             ]);
 
-            const matches = await findTitleSources(db, {
-                title: 'Dune',
-                excludePlaylistId: 'playlist-1',
-            });
+            const matches = await findTitleSources(db, { title: 'Dune HD' });
 
-            expect(matches).toHaveLength(1);
-            expect(matches[0].playlistId).toBe('playlist-2');
-        });
-
-        it('excludes the current playlist inside both queries, not after them', async () => {
-            // Filtering afterwards is not enough: the current playlist often
-            // lists the film several times, and those rows would spend the row
-            // budget the alternatives need — the chip then vanishes even
-            // though other playlists have the movie.
-            const fts = createDbMock([duneRow]);
-            await findTitleSources(fts.db, {
-                title: 'Dune',
-                excludePlaylistId: 'playlist-1',
-            });
-
-            const ftsQuery = compiledQuery(fts.all);
-            expect(ftsQuery.sql).toContain('cat.playlist_id <> ?');
-            expect(ftsQuery.params).toContain('playlist-1');
-            expect(ftsQuery.sql.indexOf('cat.playlist_id <> ?')).toBeLessThan(
-                ftsQuery.sql.indexOf('LIMIT')
-            );
-
-            // The short-title scan is a separate statement and needs it too.
-            const scan = createDbMock([duneRow]);
-            await findTitleSources(scan.db, {
-                title: 'It',
-                excludePlaylistId: 'playlist-1',
-            });
-
-            const scanQuery = compiledQuery(scan.all);
-            expect(scanQuery.sql).toContain('cat.playlist_id <> ?');
-            expect(scanQuery.params).toContain('playlist-1');
-            // The scan takes no window, so the cost it saves here is the rows
-            // read rather than the rows kept.
-            expect(scanQuery.sql.indexOf('cat.playlist_id <> ?')).toBeLessThan(
-                scanQuery.sql.indexOf('ORDER BY')
-            );
+            expect(matches.map(({ title }) => title)).toEqual([
+                'Dune HD',
+                'Dune 4K',
+            ]);
         });
 
         it('collapses one playlist’s copies before the FTS limit applies', async () => {
@@ -296,35 +259,6 @@ describe('title-sources.operations — confirmation and scoping', () => {
             expect(query.sql.indexOf('GROUP BY')).toBeLessThan(
                 query.sql.indexOf('LIMIT')
             );
-        });
-
-        it('keeps one named copy of the excluded playlist', async () => {
-            // A pin can point at another copy of the film inside the playlist
-            // being viewed. Excluding the playlist wholesale would drop that
-            // row, and the explicit preference would be silently ignored.
-            const { db, all } = createDbMock([
-                { ...duneRow, xtream_id: 777, content_id: 9 },
-            ]);
-
-            const matches = await findTitleSources(db, {
-                title: 'Dune',
-                excludePlaylistId: 'playlist-1',
-                keepContentId: 777,
-            });
-
-            const query = compiledQuery(all);
-            expect(query.sql).toContain('OR c.xtream_id = ?');
-            expect(query.params).toContain(777);
-            // And the TypeScript pass must not throw it away either.
-            expect(matches.map((match) => match.xtreamId)).toEqual([777]);
-        });
-
-        it('leaves the queries unfiltered when no playlist is excluded', async () => {
-            const { db, all } = createDbMock([duneRow]);
-
-            await findTitleSources(db, { title: 'Dune' });
-
-            expect(compiledQuery(all).sql).not.toContain('cat.playlist_id <>');
         });
 
         it('collapses the same film listed in several categories', async () => {

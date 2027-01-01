@@ -16,8 +16,7 @@ claims in the final summary. Repo docs remain canonical regardless of authorship
 
 Keep AGENTS.md limited to repository-wide constraints and task routing. Do not
 add feature histories, method lists, schema inventories or troubleshooting
-procedures to it. All coding agents, including Claude Code, read AGENTS.md;
-do not create a second copy of the common instructions.
+procedures to it, and do not create a second copy of the common instructions.
 Use [the context map](../maintenance/agent-context-map.md) for the owning document
 and relevant skill. Read multiple contracts for cross-domain work. Add a new
 canonical document only when no existing owner fits; link it from the map.
@@ -30,123 +29,51 @@ Later normal edits maintain the canonical docs, not duplicate historical prose.
 
 ## Claude Code
 
-Use Claude Code **2.1.281 or newer** with its built-in AGENTS.md plugin enabled.
-Native support arrived in 2.1.277; 2.1.281 fixed availability for sessions with
-telemetry disabled and some cloud providers. See the
-[official instruction-loading documentation](https://code.claude.com/docs/en/memory#agentsmd).
+Rules live in AGENTS.md. The `CLAUDE.md` files at the root, in `apps/tv` and in
+`tv-shell` contain one line, an import of the AGENTS.md next to them. They exist
+because Claude Code reads AGENTS.md directly only from its working directory.
+Cloud project threads start one level above the checkout and add the repository
+as an additional directory, and from there
+[only CLAUDE.md loads](https://code.claude.com/docs/en/memory#where-agents-md-differs-from-claude-md).
+Without the import those sessions run with no repository rules.
 
-The repository uses AGENTS.md directly and does not need a CLAUDE.md wrapper.
-By default, CLAUDE.md, .claude/CLAUDE.md or CLAUDE.local.md in the working
-directory or an ancestor prevents AGENTS.md loading. If you keep one locally,
-set **Project instructions** to **claude-md-and-agents-md** in `/config`.
-Personal ~/.claude/CLAUDE.md and .claude/rules/ can remain alongside AGENTS.md.
-Start a new session after upgrading and check the AGENTS.md loading notice.
+A CLAUDE.md in the working directory also turns off direct AGENTS.md loading,
+including nested files, so a new nested AGENTS.md needs its own one-line
+CLAUDE.md. To check a session, run `/context all` and look for AGENTS.md under
+**Memory files**. Keep personal instructions in an uncommitted CLAUDE.local.md.
+
+`.claude/settings.json` denies pushing all tags at once, because a pushed release
+tag starts publishing. Cloud project threads do not load settings from an
+additional directory, so the rule also stays in the release-cut skill. Add a deny
+rule only when a mistake cannot be undone; prefer a CI check for everything a
+check can catch.
 
 Repository skills are shared with Codex from `.agents/skills/`. Each skill has
 a relative directory symlink in `.claude/skills/`, so both agents load the same
 source. See [Repository skills](#repository-skills) for maintenance and checkout setup.
 
+When moving to a new model, run `/doctor prompt-audit`. Write rules as plain
+sentences with their reason, without capitals for emphasis, and leave out what
+the code already shows.
+
 ## Guidance validation
 
 Run `pnpm run agents:validate` after guidance changes. It checks line/byte budgets,
 root imports and local navigation links/anchors, including migration destinations.
-CLAUDE.md is optional; if present, it still has a 30-line / 2 KiB budget and
-must contain exactly one standalone AGENTS.md import.
-Line budgets count LF, CRLF and standalone CR endings consistently.
-Markdown navigation is parsed with the already-declared `marked` dependency;
-undefined explicit references (including shortcut images) are errors, and code examples are excluded.
-Backticked concrete paths in root guidance and the context map are checked from
-the repository root, including unknown top-level directories and filenames.
-Write generic filenames as prose; commands, templates, globs, URLs, package
-aliases and dotted code symbols are excluded. Bare dotted names with conventional
-file suffixes (such as .md, .json or .ts) are treated as filenames. Document formats
-share the suffix set used by package-import guards, including PDF and AsciiDoc. Use a `./`
-prefix or Markdown link for other ambiguous filenames that resemble code symbols.
-Explicit relative literals denote paths, including spaces, filesystem punctuation and hyphenated words.
-Put executable command examples in fenced code when their syntax also looks like a path.
-Multi-part dotfiles are path candidates too.
-Conventional extensionless filenames such as Dockerfile, Makefile and LICENSE
-are also path candidates; use an explicit `./` prefix for other extensionless files.
-Link paths and fragments are decoded separately so encoded filename delimiters
-stay in the filename. Fenced and indented examples
-do not count as root guidance imports or satisfy the required Claude import.
-The required Claude import must be an unformatted standalone line in a top-level
-paragraph; headings, quotes and list items do not satisfy it.
-The parsed HTML tree also verifies that this paragraph is outside HTML containers,
-including templates split across Markdown tokens. Generated HTML is inspected
-in memory only; it is never executed or emitted.
-Heading anchors decode HTML character references in text and use `github-slugger`
-for GitHub-compatible character filtering and duplicate suffixes.
-Only headings present outside inert HTML containers contribute slugs or duplicate counters.
-Explicit HTML anchors use `parse5`, excluding comments, scripts, styles and template contents.
-Rendered HTML anchor and image-map area hrefs and image sources use the same local-reference checks
-as Markdown links, including decoded attributes and fragment validation.
-URL attributes remove ASCII tabs/newlines throughout and discard surrounding
-ASCII control/space characters before resolution.
-Iframe/embed sources and object data attributes are document references and retain Markdown-target anchor checks.
-Inline iframe srcdoc documents are traversed too, with their own fragment anchors.
-The first active HTML base href sets reference resolution, including nested srcdoc bases.
-Resolved file URLs use native filesystem conversion, including Windows drive paths.
-Explicit srcset attributes must contain at least one parsed candidate.
-Image and media references require a nonempty path that resolves to a file, not a directory.
-Direct file URLs, Windows drive paths and HTML bases using either form are rejected; use portable repository-relative paths.
-Image references check file existence without interpreting image fragments as
-Markdown headings; document links keep anchor checks even when sharing a target.
-SVG image/use hrefs (including xlink), HTML image-input, video, audio, source and track `src` assets and video posters use the same
-existence checks as images. Entity decoding uses full HTML text/attribute rules,
-including references whose semicolon may be omitted.
-Inline guidance imports are rejected after punctuation as well as whitespace.
-At-signs inside external URIs (including www autolinks and explicit opaque autolinks such as mailto) are excluded
-per HTML text node, preserving adjacent imports. A colon directly before an import
-does not make that import a URI. Opaque schemes are excluded only in parsed links
-whose visible text equals their URI, so colon-labeled prose remains checked.
-A closing bracket or matching enclosing quote followed by punctuation and an at-sign terminates a bare URL exclusion.
-Extensionless inline candidates are also imports when they resolve to repository files,
-checking the full filename before prefixes at ASCII/Unicode prose separators,
-including opening parentheses, brackets and braces. Each at-sign candidate is
-checked independently, including imports nested next to a package mention.
-An at-sign inside a word (for example, foo@INSTRUCTIONS or an email address)
-is not an import boundary, including within parenthetical prose.
-Declared scoped dependencies, scope wildcards and matching TypeScript path aliases
-are recognized as package/alias mentions. Traversal and document-file imports are
-rejected before those exemptions, including document paths with fragments or queries.
-All recognized Markdown extensions share the document-import guard; reStructuredText
-and AsciiDoc, PDF, Word, OpenDocument, RTF, Org and TeX documents are also excluded
-from package exemptions. Recognized extensionless guidance names (including AGENTS,
-CLAUDE, INSTRUCTIONS, README, CONTRIBUTING and SECURITY, case-insensitively) are excluded in package subpaths too. URL-encoded
-paths do not receive package exemptions. TypeScript configuration is parsed as JSONC.
-Declared packages also permit safe subpaths; exact aliases stay exact.
-Federated handles in the @user@host form are prose, not imports; trailing closing
-ASCII/Unicode punctuation and possessive apostrophe-s suffixes are ignored. Opening
-delimiters separate adjacent prose; nested imports remain checked. Extra at-signs do not qualify for that exemption.
-Exact declared packages remain exempt after version normalization.
-Declared package mentions may include a version (including semver comparators and wildcard ranges) or dist-tag qualifier.
-Qualifier handling includes unscoped names; terminal sentence punctuation is
-removed before matching a declared package, as are straight/curly apostrophe possessives.
-Unicode punctuation and ASCII opening delimiters, commas, semicolons, colons, question/exclamation marks
-separate package mentions from adjacent prose.
-Markdown destinations decode HTML entities before URI parsing, matching rendered links.
-Heading-anchor lookup is limited to Markdown targets. Source-file line fragments,
-PDF page fragments and other non-Markdown fragments retain file-existence checks.
-The import scan separates HTML block/table elements and includes visible text and literal backticks; it excludes parsed code nodes and non-rendered containers.
-Navigation uses the parsed rendered tree too. Temporary in-memory markers retain
-definition, unresolved-reference and literal-path metadata, so Markdown inside
-inert templates is excluded consistently with raw HTML navigation.
-Image source sets use `parse-srcset` to check each candidate URL. Root-relative
-literals never suppress source-relative definition checks.
-The Nx test hash includes `marked`, `parse5`, `github-slugger`, `parse-srcset` and `typescript`
-so dependency changes invalidate parser coverage.
+The root CLAUDE.md is required, has a 30-line / 2 KiB budget and must contain
+exactly one standalone AGENTS.md import.
 It cannot prove semantic equivalence; review changed contracts as well.
+
+How the validator parses Markdown (which strings count as paths, imports,
+anchors or package mentions) is reference material for changing the validator
+or decoding one of its errors, not for ordinary guidance edits: see the
+[validator parsing rules](../../tools/skills/README.md#parsing-rules).
 
 ## Protected Markdown edits
 
-Never run whole-file `prettier --write` on AGENTS.md or docs/**.
-Upstream formatting is not uniformly Prettier-clean: whole-file writes can
-corrupt nested list indentation or change a literal continuation into a bullet.
-Format only intended new lines. If accidental formatting occurred, reconstruct
-from the pre-edit version and reapply only intended changes; preserve unrelated
-user edits. Use the merge-base version only if it actually represents that
-pre-edit state. Review the diff rather than blindly restoring an older branch.
+`.prettierignore` excludes AGENTS.md and `docs/`, because a whole-file format
+can corrupt nested list indentation or turn a continuation line into a bullet.
+Do not bypass it with `--ignore-path`; format only the lines you add.
 
 ## Plans and completion reports
 
@@ -159,45 +86,284 @@ Markdown/link validation, not app unit/E2E tests. Tooling changes need their own
 
 ## Local review before a pull request
 
-Every push to a pull-request branch starts the whole CI matrix and both review
-bots, and runs from several open pull requests queue behind one another. Fix
-rounds therefore happen locally: push only a commit that both reviewers have
-already accepted.
+A push to a pull-request branch can restart the CI matrix, and runs from
+several open pull requests can queue behind one another. Fix rounds happen
+locally: push only after checks pass and review findings are resolved under
+the scope rules below.
 
-Greptile reviews committed work only, so commit first and fetch the base; both
-reviewers then judge the same change. Run them from the branch's worktree and
-keep their output outside the repository:
+Greptile reviews committed work only. Commit first, then fetch the destination
+branch and resolve it to a commit SHA. For a PR into `master` on `origin`:
 
-- Codex: `codex review --base origin/master -c model_reasoning_effort=high`.
+```sh
+review_base=$(
+    git fetch --quiet --no-tags origin \
+        +refs/heads/master:refs/remotes/origin/master &&
+    git rev-parse --verify 'refs/remotes/origin/master^{commit}'
+)
+```
+
+For a fork, use the remote for the repository receiving the PR in both lines
+inside the assignment. If the fetch and resolution succeed, pass the SHA to
+both reviewers so they use the same commit even if they select different Git
+remotes. Run them from the branch's worktree and keep their output outside it.
+
+### Review scope
+
+These rules apply to reviewers and to agents fixing their findings. A request to
+review, fix findings or make a PR ready to merge is bounded by the requested
+behavior. It does not authorize a general subsystem audit or redesign.
+
+Judge each finding on its evidence, not on who reported it or its severity
+label. It needs a concrete trigger, user impact and a causal link to the diff.
+Inspect callers and unchanged code to prove that link; a regression can appear
+outside changed lines.
+
+- **Introduced regression or unmet acceptance check:** fix within the requested
+  behavior, with focused regression coverage. Include regressions introduced by
+  your own fixes.
+- **Pre-existing, unrelated defect or optional improvement:** list it as a
+  follow-up; do not fix it. A bug included in the user's task stays in scope.
+  Report serious risks promptly.
+- **Unsupported finding or nit:** decline with a short reason, or say what you
+  could not verify. Do not build speculative machinery to satisfy a reviewer.
+
+Prefer the smallest complete fix. New queues, state machines, migrations or
+shared abstractions need a direct necessity for the original request. When a fix
+creates another class of failures, simplify or revert it before adding more. If
+fixes more than double the production diff or exceed what the user asked for,
+present the minimal repair and the separate follow-up for a decision.
+
+Two repair rounds is the limit for one task, local and GitHub reviews together.
+A new chat turn, a base update or "continue" does not reset the count. After the
+second round, report what remains and propose the next step.
+
+Review is complete when no confirmed defect of this change is open and every
+other finding has an answer. Required CI stays intact; an unrelated failing gate
+is resolved through the normal process, not bypassed.
+
+### Checks during repairs and before publication
+
+During implementation and review repairs, run the smallest relevant unit,
+regression, lint/type and E2E checks from the validation map. Do not repeat a
+passing check when nothing it covers has changed.
+
+Run the full gate once the scoped review findings are resolved, from a clean
+worktree on the final candidate using the fetched destination SHA from above.
+A full gate is also appropriate earlier when needed to investigate a specific
+build, coverage or bundle failure; it is not mandatory before every review.
+
+```sh
+pnpm run pr:check "$review_base"
+```
+
+The command first compares the worktree's installed lockfile with
+`pnpm-lock.yaml` and reports the frozen install command when dependencies
+are missing or stale. It then checks the baseline direction from the merge
+base, type-checks the Jest spec programs (`pnpm run typecheck:spec`, the CI
+step that Jest itself cannot replace because it strips types), builds the
+production web app without the Nx cache, and runs the
+[initial bytes ratchet](../architecture/performance-journeys.md#rendererinitialbytes).
+For a maintainer-approved baseline increase, append `--allow-increase` to log
+the changed limits and continue locally. CI requires the
+`perf-baseline-increase` label for the exception.
+
+If the target has advanced since branching, the command prints the target,
+merge base and tested head. Build and coverage results describe the checked-out
+head. Apply the combined-tree guidance below when the destination changes
+overlap the PR.
+
+It applies the CI Tier A scope filter to the PR diff from the merge base. When
+coverage is in scope, it generates the same report as `coverage:ci` and shows
+changed lines with missing line or branch coverage before enforcing the coverage
+ratchets. Use those findings to cover changed behavior before publication; coverage
+gaps in unchanged behavior do not expand the task into a subsystem test campaign.
+The
+[coverage contract](../architecture/validation-map.md#coverage-tiers) describes
+the coverage checks and the Codecov statuses calculated after upload in CI.
+If Playwright's Chromium is missing, run `pnpm exec playwright install chromium`
+and rerun the command.
+
+### Review and push
+
+- Codex: `codex review --base "$review_base" -c model_reasoning_effort=high`.
   The verdict is the final message on stdout; stderr carries the session log.
   The flag pins the review effort whatever the caller's default is. Codex
   otherwise runs with the caller's own configuration and may install
   dependencies or run tests in the worktree, so do not start other installs or
   builds there while it reviews.
-- Greptile: `greptile review --json`. Clean means `confidence` is 5 and
-  `comments` is empty. A non-zero exit means the review did not run, not that
-  it found problems.
+- Greptile: `greptile review -b "$review_base" --json`. An automatically clean
+  result has `confidence` 5 and no comments. Otherwise apply the scope and evidence
+  rules above to every finding; do not chase a score by adding unrelated changes.
+  A non-zero exit means the review did not run, not that it found problems.
+
+In the second round review only the repair: record the last reviewed head as
+`repair_base` and pass it to both reviewers instead of the destination SHA. The
+final full gate still uses the fetched PR destination SHA.
 
 1. Finish the change and its targeted checks, then commit.
-2. Run both reviewers on the same commit; they are independent and can run in
-   parallel.
-3. Check every finding against the code. Fix the real ones and note a one-line
-   reason for each one declined. Never clear a finding by suppressing a rule or
-   weakening a test.
-4. Commit the fixes and review again. Stop when both reviewers are clean on the
-   same commit. Also stop after five rounds, or when a round repeats the
-   previous findings, and report what remains instead of pushing.
-5. Push, open the pull request, and name the reviewed commit and any declined
-   findings in the completion report.
+2. Run the available reviewers and classify every finding using
+   [review scope](#review-scope). Fix confirmed defects and run their targeted
+   checks. Never weaken a test to clear a finding.
+3. Run `pnpm run pr:check "$review_base"` on the clean final candidate. If it
+   fails, repair the failure with targeted checks, then run the gate again.
+   A passing gate needs no further review.
+4. Push and open the pull request. Name declined findings with their reasons.
 
-The GitHub bots still review the opened pull request. Treat their findings and
-CI failures the same way: collect the whole round, fix it locally, pass both
-local reviewers again and push once. Do not push one fix per finding.
+Check which commit each GitHub bot reviewed. If a bot still reports an older
+head after a push, comment `@codex review` for Codex or `@greptileai` for
+Greptile. Collect a whole round of bot findings and CI failures, fix them
+locally, then push once.
+
+When reporting whether a PR is ready, distinguish the reviewed head from the
+base actually tested by CI. Query the live destination branch in the receiving
+repository with `gh api repos/OWNER/REPO/git/ref/heads/BRANCH --jq .object.sha`.
+The PR's stored base SHA can lag the branch. For a check that used
+[GitHub's PR merge checkout](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#how-the-merge-branch-affects-your-workflow),
+the checkout log's commit identifies the tested merge. Compare its first
+parent with the intended base and its second parent with the reviewed head.
+For a head-only checkout, compare the checkout SHA with the reviewed head.
+If newer base changes overlap the PR, verify the affected behavior in the
+combined tree before relying on the earlier CI results.
 
 A reviewer whose CLI is missing, signed out, outside a Greptile organization or
 left without reviewable files (Greptile ignores Markdown-only changes) does not
 block the other one. Say which reviewer did not run; do not install a CLI, sign
 in or onboard an account on the maintainer's behalf.
+
+## Screenshots in pull requests
+
+A pull request that changes anything visible (layout, styling, copy, icons,
+dialogs, states) includes at least one screenshot of the changed screen. Show
+the before and after state when that makes the change easier to judge.
+
+- Set the app language to English (**Settings > Language**) before capturing.
+- Capture only synthetic data from the local mock servers. Never capture a real
+  provider, playlist, account, source name, channel or title, even if it is
+  your own. Check every visible field, list row, URL and toast before
+  attaching.
+- Xtream: start the [Xtream mock](../../apps/xtream-mock-server/README.md#quick-start)
+  (`pnpm run serve:marketing-demo` or `pnpm run serve:marketing-demo:web`) and
+  add host `http://localhost:3211` with the `marketing` / `marketing`
+  credentials. Other fixture accounts are listed under
+  [mock scenarios](../architecture/xtream-mock-server.md#scenarios).
+- Stalker: start the [Stalker mock](../../apps/stalker-mock-server/README.md#quick-start)
+  and add `http://localhost:3210/portal.php` with one of its scenario MACs.
+- M3U: import `http://localhost:3211/playlist.m3u` from the
+  [M3U fixture endpoint](../architecture/xtream-mock-server.md#m3u-fixture-endpoint).
+- Seeded dashboards and artwork: the [cinematic demo](cinematic-demo.md).
+  TV app screens: [synthetic TV screenshots](tv-development.md#synthetic-screenshots).
+- Attach images to the PR description; do not commit them to the repository.
+  Upload them with GitHub CLI: reference the local file in the body
+  (`![Storage section](shots/storage.png)`) and pass the same path with
+  `--attach` to `gh pr create` or `gh pr edit --body-file`; the CLI uploads
+  the file and rewrites the reference. `gh pr comment --attach` works too. See
+  [attaching files with GitHub CLI](https://docs.github.com/en/github-cli/github-cli/attaching-files-with-github-cli).
+- `--attach` needs a recent GitHub CLI (check `gh pr edit --help`). If yours
+  lacks it and you cannot update, or uploads are blocked where you run, say so
+  in the PR and hand the files to the maintainer instead of skipping the
+  screenshot.
+
+## CI failure triage and cancellation
+
+Read the failed job's final diagnostics first. Cancel obsolete runs only after
+confirming that the failure needs a new commit; a flake, download error, runner
+cancellation or unrelated baseline failure is not that. Keep jobs running when
+their results help the investigation, and save the links and artifacts you need,
+because a cancelled run may not finish its uploads.
+
+Cancel only this task's own validation run. Immediately before, re-read the live
+PR head and match the run's PR, head SHA and attempt; a branch name alone is not
+enough, and a mismatch means the run may belong to a newer repair or another task.
+
+Use the available GitHub connector, or inspect with `gh api` / `gh run view` and
+cancel the verified run with:
+
+```sh
+gh run cancel "$run_id" --repo "$repository"
+```
+
+This cancels a whole workflow run, not an individual step. Allow only the CI
+validation workflow (`ci.yml`, including its reusable E2E jobs)
+under this procedure. Never cancel master/push, tag,
+release, deployment, package/image/APK publication, manual runs, or another PR.
+In particular, `build-and-make.yaml` publishes rolling drafts even on PRs and
+is outside this rule. Do not use `--force` or cancel every run on a branch.
+Check the cancellation result; it is not immediate proof of a free runner slot.
+
+A cancelled candidate is not green and cannot be merged. For infrastructure
+failures on an unchanged SHA, retry only the failed or cancelled jobs.
+
+## Local resource budget
+
+Use one heavy local job per OS user across IPTVnator worktrees and clones.
+`pnpm run pr:check "$review_base"` acquires the slot automatically. For other
+builds, coverage, broad unit/lint runs, Playwright/Electron E2E, APK/emulator
+checks and local reviewers that may launch tests, use:
+
+```sh
+pnpm run check:local -- pnpm nx run electron-backend-e2e:e2e -- --grep 'example scenario'
+pnpm run check:local -- codex review --base "$review_base" -c model_reasoning_effort=high
+```
+
+Choose real target/filter names from discovery; the example filter is synthetic.
+Do not wrap `pr:check` in `check:local` again: nested acquisition is refused.
+On Windows invoke package-manager shims through `cmd.exe /c pnpm ...` inside
+`check:local`. Plain executables, including Node, are passed without a shell.
+The wrapper defaults local coverage to one project and two Jest workers and
+turns off the Nx daemon. Explicit pool overrides are preserved; raising them
+is a deliberate throughput/noise choice, not a way to run competing jobs.
+GitHub Actions bypasses the host slot and preserves its existing worker budget.
+
+The atomic lock lives in an `iptvnator-checks-<user-hash>` directory under the
+OS temporary directory, outside Git and writable by standard agent sandboxes.
+The hash of the home path separates users without writing to their home; keep
+the same OS temporary-directory setting across normal worktrees. On Unix the
+state directory must be owned by the current user, private (no group/other
+permissions) and a real directory; unsafe pre-existing paths are rejected
+without running the command. The owner record is created exclusively.
+A busy invocation exits 75 without starting the command and identifies the
+owner PID, worktree and start time. Continue read-only work or wait for that
+owner, then retry; do not spin, bypass the wrapper or terminate another chat.
+Commands already running outside the wrapper are not captured: before the first
+heavy run in a session, inspect existing build/test processes and wait if needed.
+Keep local servers scoped to the check and clean them up when it finishes.
+The wrapper forwards interruption and stops its own Unix process group; never
+use it for a server intended to survive the command. A forced wrapper kill can
+leave a lock: inspect the recorded owner and descendants before removing it
+manually. Never infer staleness only from age or steal an unreadable lock.
+`IPTVNATOR_LOCAL_CHECK_STATE_DIR` is for isolated wrapper tests; do not override
+it in normal work, since different directories would split the shared budget.
+
+This is cooperative admission control, not an OS CPU limit: direct commands,
+older worktrees without this script and unrelated applications remain outside
+it. Read-only inspection and remote CI polling can continue concurrently.
+Log check duration separately from review, repair, CI queue and CI execution
+time; a chat's elapsed time is not its CPU time.
+
+## Task status and handoff
+
+When work passes to another chat or person, leave a short handoff: the outcome
+asked for, branch and head SHA, checks with the SHA they ran on, open findings,
+blocking dependency, and the next action. Link evidence instead of copying logs.
+A green result belongs to its tested SHA, not to the branch name.
+
+When related tasks need combined validation, one chat owns the integration
+branch, normally the one delivering that PR. The others supply their changes and
+do not merge, rebase or repair it.
+
+## Integration checkpoints
+
+Before the final full gate and before merge, check whether other open work
+touches the same files, contract or migration, using changed paths and PR diffs.
+File overlap is a signal to inspect, not proof of conflict; a shared contract
+can create a dependency without file overlap. Confirm another chat's report
+against code or CI before relying on it.
+
+When a prerequisite must land first, do independent work meanwhile and do not
+start a full gate on a tree you know is obsolete. After it lands, integrate the
+base, reinstall dependencies and validate the affected combined behavior. Base
+advances that do not overlap do not invalidate finished checks. Do not edit,
+rebase or stop another chat's worktree without authorization.
 
 ## Repository skills
 
@@ -205,6 +371,12 @@ Repository skills live under `.agents/skills/`. Descriptions are trigger-only,
 begin with `Use when`, and each skill is at most 500 words. Frontmatter owns
 trigger descriptions; avoid copying them into navigation prose. Skills provide
 workflow and links to authoritative contracts, not a second contract copy.
+When a personal protocol skill overlaps a repository skill, follow the
+repository's provider contracts for IPTVnator. For example, a generic Stalker
+example may assume every portal requires login and every stream needs a link.
+Check [portal mode](../architecture/stalker-portal.md#portal-mode-and-endpoint-discovery)
+and [link resolution](../architecture/stalker-portal.md#playback-link-resolution)
+before applying those assumptions.
 Codex discovers this directory directly. Claude Code discovers the relative
 symlinks in `.claude/skills/`; do not keep separate skill copies or restore the
 old Codex skills directory. Edit only the canonical sources. When adding a skill,
@@ -228,6 +400,37 @@ paths as an audit record; use the context map for current locations.
 Run `pnpm run skills:validate` after changing a committed skill or a literal
 path it documents. New guidance tooling belongs to the existing
 `repository-skills` Nx project; no new project is needed for another validator.
+
+## Issue triage
+
+Use the [issue-triage skill](../../.agents/skills/issue-triage/SKILL.md) for a
+manual backlog review or a recurring check. A short invocation is
+`Use $issue-triage to review the open issues and show changed recommendations`.
+Scheduled checks use the same procedure and report in their configured chat.
+Issue closures, labels and public replies require authorization for that batch;
+a weekly review does not inherit approval from an earlier cleanup.
+
+Store local review history beneath the Codex home directory in
+`issue-triage/<owner>-<repository>/`, outside the tracked checkout. Resolve Codex
+home from CODEX_HOME, falling back to the user's home plus `.codex`. Claude cloud
+project threads use an `issue-triage/` folder in the shared project files
+instead, because their container is temporary. Keep dated
+JSON snapshots and reports, and replace `latest.json` only after a complete run.
+If access or pagination fails, retain the previous complete snapshot and mark
+the new report incomplete. A first run establishes the baseline.
+
+Snapshots contain a schema version, repository, review timestamp, stable tag,
+fetched default-branch SHA and an issue array. Each issue records its number,
+GitHub state, update time, classification, next action, sanitized rationale,
+evidence URLs and uncertainty. Record authorized mutations with their verified
+state and comment URLs. Keep only summary facts: do not copy source names,
+provider endpoints, account identifiers, credentials, payloads or screenshots.
+
+Compare decisions and supporting evidence between runs. Release publication or
+a merged PR can change an issue's status without changing its GitHub timestamp.
+Routine output should emphasize meaningful changes and required decisions;
+retain the full inventory in the report. If dependencies or tools are unavailable,
+describe the missing coverage instead of presenting a partial scan as complete.
 
 ## Angular conventions
 
@@ -273,6 +476,26 @@ shared types belong in their own contract modules. The hard production limit
 is 400 (not a variable 350–400); target under 300. See
 [Nx file-size policy](../architecture/nx-workspace-boundaries.md#typescript-file-size).
 
+## General Guidelines for working with Nx
+
+- For workspace exploration, use the `nx-workspace` skill when available;
+  otherwise inspect project-local project.json files, `pnpm nx show projects` and `pnpm nx graph`.
+- Run project tasks through local `pnpm nx`, not a global Nx installation.
+- Use the Nx MCP server when available; otherwise use CLI discovery.
+- Check `node_modules/@nx/<plugin>/PLUGIN.md` for plugin guidance when present.
+- Never guess unfamiliar flags: consult `--help` or available `nx_docs`.
+
+## Scaffolding and generators
+
+- Use the `nx-generate` skill first when available. Otherwise discover the
+  generator with local Nx help and follow repository boundary rules.
+
+## When to use nx_docs
+
+- Use available `nx_docs` for migrations, unfamiliar configuration and flags.
+- Basic task syntax does not require a docs lookup; generator discovery belongs
+  to the generator skill or local CLI help.
+
 ## Build and serve commands
 
 Use local `pnpm nx` for underlying project targets. Package scripts are the
@@ -299,9 +522,11 @@ and [the release pipeline](../architecture/release-pipeline.md) for packaging.
 Use `foldSearchText` from `libs/shared/interfaces/src/lib/search-text-fold.util.ts`
 on both sides of every in-memory search comparison. Channel lists, catalog and
 category filters, command palette, sources and downloads must share this fold;
-row filtering and count/queue sources must not diverge. It lowercases without a
-locale, normalizes to NFC, then strips remaining combining marks. Composing first
-keeps canonical spellings equivalent while preserving accents; the leftover dot
-in Turkish dotted İ is stripped so it matches plain i. Do not substitute
-`toLocaleLowerCase`. Electron content search uses the same fold and adds explicit
-Turkish-locale İ variants to LIKE/GLOB queries because SQLite LIKE folds only ASCII.
+row filtering and count/queue sources must not diverge. Lowercase without a
+locale, decompose to NFD, remove marks in U+0300–U+036F, then recompose to NFC
+so substring matching respects composed syllables. This matches `é` with `e`
+and Turkish `İ` with `i` while keeping dotless `ı` distinct. Preserve punctuation
+and spacing. Keep saved channel visibility patterns on `foldChannelRuleText`
+so existing rules retain their accent-sensitive semantics. Electron content
+search also needs explicit Turkish İ variants in LIKE/GLOB queries because
+SQLite LIKE folds only ASCII.

@@ -11,6 +11,7 @@ jest.mock('./xtream-history-recovery', () => ({
     clearRecoveredHistory: jest.fn(),
     recordRecoveredHistory: jest.fn(),
     removeRecoveredHistory: jest.fn(),
+    retainDeferredLiveHistory: jest.fn(),
 }));
 
 jest.mock('./content-metadata.operations', () => ({
@@ -20,9 +21,14 @@ jest.mock('./content-metadata.operations', () => ({
 import * as schema from '@iptvnator/shared/database/schema';
 import { persistContentMetadataIfMissing } from './content-metadata.operations';
 import {
+    recordRecoveredHistory,
+    retainDeferredLiveHistory,
+} from './xtream-history-recovery';
+import {
     addRecentItem,
     clearPlaylistRecentItems,
     clearRecentlyViewed,
+    deferLiveHistory,
     getRecentItems,
     getRecentlyViewed,
     removeRecentItem,
@@ -33,6 +39,105 @@ describe('recently-viewed.operations', () => {
     beforeEach(() => {
         resetDrizzleMocks();
         (persistContentMetadataIfMissing as jest.Mock).mockClear();
+        (retainDeferredLiveHistory as jest.Mock).mockClear();
+    });
+
+    describe('deferring a confirmed live watch', () => {
+        const item = {
+            xtreamId: 42,
+            viewedAt: '2026-01-01T09:00:00.123+01:00',
+            liveCategoryXtreamId: 7,
+        };
+
+        it.each([7, undefined, 1.5])(
+            'records the confirmed time and any valid provider category (%s) within the source transaction',
+            (liveCategoryXtreamId) => {
+                const { db, transaction } = createDbMock([
+                    [{ type: 'xtream' }],
+                ]);
+
+                expect(
+                    deferLiveHistory(db, 'synthetic-source', {
+                        ...item,
+                        liveCategoryXtreamId,
+                    })
+                ).toEqual({ success: true });
+                expect(transaction).toHaveBeenCalledTimes(1);
+                expect(retainDeferredLiveHistory).toHaveBeenCalledWith(
+                    db,
+                    'synthetic-source',
+                    {
+                        contentType: 'live',
+                        xtreamId: 42,
+                        viewedAt: '2026-01-01T08:00:00.123Z',
+                        liveCategoryXtreamId:
+                            liveCategoryXtreamId === 7 ? 7 : undefined,
+                    }
+                );
+            }
+        );
+
+        it.each([undefined, { type: 'm3u-url' }])(
+            'does not create a journal for an absent or non-Xtream source (%s)',
+            (playlist) => {
+                const { db } = createDbMock([playlist ? [playlist] : []]);
+                expect(deferLiveHistory(db, 'synthetic-source', item)).toEqual({
+                    success: false,
+                });
+                expect(retainDeferredLiveHistory).not.toHaveBeenCalled();
+            }
+        );
+
+        it.each([121, undefined])(
+            'uses a retained live category row from the same source (%s)',
+            (liveCategoryXtreamId) => {
+                const { db } = createDbMock([
+                    [{ type: 'xtream' }],
+                    liveCategoryXtreamId === undefined
+                        ? []
+                        : [{ xtreamId: liveCategoryXtreamId }],
+                ]);
+
+                expect(
+                    deferLiveHistory(db, 'synthetic-source', {
+                        ...item,
+                        liveCategoryXtreamId: undefined,
+                        categoryRowId: 21,
+                    })
+                ).toEqual({ success: true });
+                expect(mockDrizzle.eq).toHaveBeenCalledWith(
+                    schema.categories.id,
+                    21
+                );
+                expect(mockDrizzle.eq).toHaveBeenCalledWith(
+                    schema.categories.playlistId,
+                    'synthetic-source'
+                );
+                expect(mockDrizzle.eq).toHaveBeenCalledWith(
+                    schema.categories.type,
+                    'live'
+                );
+                expect(retainDeferredLiveHistory).toHaveBeenCalledWith(
+                    db,
+                    'synthetic-source',
+                    expect.objectContaining({ liveCategoryXtreamId })
+                );
+            }
+        );
+
+        it.each([{ viewedAt: 'invalid' }, { xtreamId: 0 }, { xtreamId: 1.5 }])(
+            'rejects an invalid confirmation before touching SQLite (%o)',
+            (invalid) => {
+                const { db, transaction } = createDbMock();
+                expect(
+                    deferLiveHistory(db, 'synthetic-source', {
+                        ...item,
+                        ...invalid,
+                    })
+                ).toEqual({ success: false });
+                expect(transaction).not.toHaveBeenCalled();
+            }
+        );
     });
 
     describe('reading recent items', () => {
@@ -46,7 +151,7 @@ describe('recently-viewed.operations', () => {
             await expect(getRecentlyViewed(db)).resolves.toEqual(rows);
 
             expect(mockDrizzle.desc).toHaveBeenCalledWith(
-                schema.recentlyViewed.viewedAt
+                expect.objectContaining({ kind: 'sql' })
             );
             expect(queries[0].orderBy).toHaveBeenCalledWith(
                 expect.objectContaining({ kind: 'desc' })
@@ -76,7 +181,7 @@ describe('recently-viewed.operations', () => {
                 'playlist-1'
             );
             expect(mockDrizzle.desc).toHaveBeenCalledWith(
-                schema.recentlyViewed.viewedAt
+                expect.objectContaining({ kind: 'sql' })
             );
             expect(queries[0].limit).toHaveBeenCalledWith(100);
             expect(select).toHaveBeenCalledWith(
@@ -139,9 +244,9 @@ describe('recently-viewed.operations', () => {
                 viewedAt: expect.objectContaining({ kind: 'sql' }),
             });
             expect(mockDrizzle.sql).toHaveBeenCalledWith(['CURRENT_TIMESTAMP']);
-            expect(mockDrizzle.eq).toHaveBeenCalledWith(
+            expect(mockDrizzle.inArray).toHaveBeenCalledWith(
                 schema.recentlyViewed.contentId,
-                42
+                expect.objectContaining({ kind: 'sql' })
             );
             expect(mockDrizzle.eq).toHaveBeenCalledWith(
                 schema.recentlyViewed.playlistId,
@@ -151,6 +256,26 @@ describe('recently-viewed.operations', () => {
                 db,
                 42,
                 { backdropUrl: undefined }
+            );
+        });
+
+        it('keeps the newer live category copy while removing legacy duplicates', async () => {
+            const { db, deleteRun, insert, update } = createDbMock([
+                [
+                    { id: 9, contentId: 21, newer: 1 },
+                    { id: 10, contentId: 42, newer: 0 },
+                ],
+            ]);
+            await addRecentItem(db, 42, 'playlist-1', {
+                viewedAt: '2026-01-01T00:00:00.000Z',
+            });
+            expect(deleteRun).toHaveBeenCalledTimes(1);
+            expect(insert).not.toHaveBeenCalled();
+            expect(update).not.toHaveBeenCalled();
+            expect(recordRecoveredHistory).toHaveBeenLastCalledWith(
+                db,
+                'playlist-1',
+                21
             );
         });
     });
@@ -220,9 +345,9 @@ describe('recently-viewed.operations', () => {
 
             expect(deleteFn).toHaveBeenCalledWith(schema.recentlyViewed);
             expect(deleteWhere.mock.calls[0][0].conditions).toHaveLength(2);
-            expect(mockDrizzle.eq).toHaveBeenCalledWith(
+            expect(mockDrizzle.inArray).toHaveBeenCalledWith(
                 schema.recentlyViewed.contentId,
-                42
+                expect.objectContaining({ kind: 'sql' })
             );
             expect(mockDrizzle.eq).toHaveBeenCalledWith(
                 schema.recentlyViewed.playlistId,

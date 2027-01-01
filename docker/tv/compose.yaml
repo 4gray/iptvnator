@@ -11,7 +11,7 @@ services:
       TZ: Europe/Berlin
       IPTVNATOR_STORAGE: none
       IPTVNATOR_PROXY_ALLOW_PRIVATE_NETWORKS: "0"
-      CLIENT_URL: "${TV_WEB_ORIGIN},file://com.iptvnator.tv.prototype-webos,null"
+      CLIENT_URL: "${TV_WEB_ORIGIN},file://com.iptvnator.tv.prototype-webos,file://com.iptvnator.tv.nightly-webos,null"
       TV_WEB_ORIGIN: "${TV_WEB_ORIGIN}"
       LIBRARY_UPSTREAM: "${LIBRARY_UPSTREAM}"
 

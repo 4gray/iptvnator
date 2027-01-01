@@ -6,7 +6,7 @@ import {
 
 describe('readProviderText', () => {
     it.each([undefined, null, '', '   ', 'N/A', 'n/a', ' N/a ', '-', ' - '])(
-        'reads %p as absent',
+        'reads %o as absent',
         (value) => {
             expect(readProviderText(value)).toBeUndefined();
         }
@@ -35,7 +35,7 @@ describe('firstProviderText', () => {
 
 describe('readProviderRating', () => {
     it.each(['0', '0.0', '0,0', 0, 'N/A', '-', ''])(
-        'reads %p as unrated',
+        'reads %o as unrated',
         (value) => {
             expect(readProviderRating(value)).toBeUndefined();
         }

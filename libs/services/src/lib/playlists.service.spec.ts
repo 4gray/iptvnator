@@ -1,8 +1,14 @@
-import { EMPTY, firstValueFrom, from, of } from 'rxjs';
+import { setActivePersonalScope } from './profiles/active-scope';
+import { EMPTY, firstValueFrom, of } from 'rxjs';
 import { DbStores, Playlist, PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { reservePlaylistAuthority } from './playlist-cross-context-lock';
 import { PlaylistWriteConflict } from './playlist-storage-backend';
 import { PlaylistsService, resolvePlaylistParser } from './playlists.service';
+import { mutateIndexedDbPlaylist } from './source-sync/indexeddb-playlist-mutation';
+import { stalkerSessionFingerprint } from '@iptvnator/shared/interfaces/stalker-session';
+
+jest.mock('./source-sync/indexeddb-playlist-mutation');
+const mutateBrowserPlaylist = jest.mocked(mutateIndexedDbPlaylist);
 
 const SQLITE_PLAYLIST_MIGRATION_FLAG = 'm3u-playlists-indexeddb-to-sqlite-v1';
 const STALKER_PLAYLIST_METADATA_MIGRATION_FLAG =
@@ -12,6 +18,10 @@ describe('PlaylistsService', () => {
     const testWindow = window as unknown as { electron?: unknown };
     const originalElectron = testWindow.electron;
     const originalLockManager = globalThis.navigator?.locks;
+
+    beforeEach(() => {
+        mutateBrowserPlaylist.mockReset();
+    });
 
     afterEach(() => {
         testWindow.electron = originalElectron;
@@ -39,6 +49,9 @@ describe('PlaylistsService', () => {
     const testStorageBackend = {
         kind: () => (hasSqliteBridge() ? 'electron' : 'indexeddb'),
         documentStore: () => (hasSqliteBridge() ? testWindow.electron : null),
+        // These tests cover the full read/transform/persist path.
+        compactM3uHistoryStore: () => null,
+        compactM3uDocumentStore: () => null,
     };
 
     function createService(overrides: Record<string, unknown> = {}) {
@@ -47,6 +60,11 @@ describe('PlaylistsService', () => {
         ) as PlaylistsService;
 
         Object.assign(service as object, {
+            historySync: {
+                active: () => false,
+                project: async <T>(row: T) => row,
+                mutate: async () => null,
+            },
             favoriteSync: {
                 active: () => false,
                 project: async <T>(row: T) => row,
@@ -112,6 +130,40 @@ describe('PlaylistsService', () => {
                 serverUrl: 'https://new.test',
             }),
         });
+    });
+
+    it('persists an edited M3U URL and file path (#1677)', async () => {
+        const playlist = {
+            _id: 'm3u',
+            url: 'https://old.test/list.m3u',
+            filePath: '/old/list.m3u',
+        } as Playlist;
+        const dbUpsertAppPlaylist = jest.fn().mockResolvedValue(undefined);
+        testWindow.electron = {
+            dbGetAppState: jest.fn().mockResolvedValue('1'),
+            dbSetAppState: jest.fn(),
+            dbGetAppPlaylists: jest.fn().mockResolvedValue([]),
+            dbGetAppPlaylist: jest.fn().mockResolvedValue(playlist),
+            dbUpsertAppPlaylist,
+        };
+        const service = createService();
+        await firstValueFrom(
+            service.updatePlaylistMeta({
+                ...playlist,
+                title: 'M3U',
+                count: 0,
+                importDate: '',
+                autoRefresh: false,
+                url: 'https://new.test/list.m3u',
+                filePath: '/new/list.m3u',
+            })
+        );
+        expect(dbUpsertAppPlaylist).toHaveBeenCalledWith(
+            expect.objectContaining({
+                url: 'https://new.test/list.m3u',
+                filePath: '/new/list.m3u',
+            })
+        );
     });
 
     it('announces committed deletion but does not retire health after a failed write', async () => {
@@ -433,6 +485,38 @@ describe('PlaylistsService', () => {
 
         await write;
         await expect(read).resolves.toEqual([{ id: 'channel-1' }]);
+    });
+
+    it('reads the favorites document from the desktop database only', async () => {
+        const document = { favorites: ['a'], playlist: { items: [] } };
+        const electron = {
+            dbGetAppPlaylist: jest.fn(),
+            dbGetM3uFavoritesDocument: jest.fn(async () => document),
+            dbGetAppPlaylists: jest.fn(async () => []),
+            dbGetAppState: jest.fn(async () => '1'),
+            dbSetAppState: jest.fn(),
+            dbUpsertAppPlaylist: jest.fn(),
+            dbUpsertAppPlaylists: jest.fn(),
+        };
+        testWindow.electron = electron;
+        const read = () =>
+            firstValueFrom(
+                createService().getM3uFavoritesDocument('playlist-1')
+            );
+
+        await expect(read()).resolves.toBe(document);
+        expect(electron.dbGetM3uFavoritesDocument).toHaveBeenCalledWith(
+            'playlist-1'
+        );
+        expect(electron.dbGetAppPlaylist).not.toHaveBeenCalled();
+
+        testWindow.electron = {
+            ...electron,
+            dbGetM3uFavoritesDocument: undefined,
+        };
+        await expect(read()).resolves.toBeNull();
+        testWindow.electron = undefined;
+        await expect(read()).resolves.toBeNull();
     });
 
     it('falls back from resolved M3U favorites when SQLite playlist migration is incomplete', async () => {
@@ -805,26 +889,39 @@ describe('PlaylistsService', () => {
             importDate: new Date('2026-08-02T00:00:00.000Z').toISOString(),
             lastUsage: new Date('2026-08-02T00:00:00.000Z').toISOString(),
             autoRefresh: false,
+            portalUrl: 'https://portal.example.com/server/load.php',
+            macAddress: '00:1A:79:AA:BB:CC',
+            isFullStalkerPortal: true,
             stalkerToken: 'OLD',
             stalkerWatchdogTimeout: 45,
             stalkerTimeslot: 7,
         } as Playlist;
+        const update = jest.fn((_storeName: string, playlist: Playlist) =>
+            of(playlist)
+        );
+        const cursorUpdate = jest.fn();
         const dbService = {
             getAll: jest.fn(() => of([])),
             getByID: jest.fn(() => of(existingPlaylist)),
-            update: jest.fn((_storeName: string, playlist: Playlist) =>
-                of(playlist)
+            update,
+            openCursor: jest.fn(() =>
+                of({ value: existingPlaylist, update: cursorUpdate })
             ),
         };
         testWindow.electron = undefined;
+        localStorage.setItem(STALKER_PLAYLIST_METADATA_MIGRATION_FLAG, '1');
 
         const service = createService(dbService);
 
         await firstValueFrom(
-            service.updateStalkerSession('stalker-1', { stalkerToken: 'NEW' })
+            service.updateStalkerSession('stalker-1', {
+                stalkerToken: 'NEW',
+                stalkerSessionIdentity:
+                    stalkerSessionFingerprint(existingPlaylist),
+            })
         );
 
-        const written = dbService.update.mock.calls[0][1] as Playlist;
+        const written = cursorUpdate.mock.calls[0][0] as Playlist;
         expect(written.stalkerToken).toBe('NEW');
         expect(written.stalkerWatchdogTimeout).toBeUndefined();
         expect(written.stalkerTimeslot).toBeUndefined();
@@ -838,34 +935,85 @@ describe('PlaylistsService', () => {
             importDate: new Date('2026-08-02T00:00:00.000Z').toISOString(),
             lastUsage: new Date('2026-08-02T00:00:00.000Z').toISOString(),
             autoRefresh: false,
+            portalUrl: 'https://portal.example.com/server/load.php',
+            macAddress: '00:1A:79:AA:BB:CC',
+            isFullStalkerPortal: true,
         } as Playlist;
+        const cursorUpdate = jest.fn();
         const dbService = {
             getAll: jest.fn(() => of([])),
             getByID: jest.fn(() => of(existingPlaylist)),
             update: jest.fn((_storeName: string, playlist: Playlist) =>
                 of(playlist)
             ),
+            openCursor: jest.fn(() =>
+                of({ value: existingPlaylist, update: cursorUpdate })
+            ),
         };
         testWindow.electron = undefined;
+        localStorage.setItem(STALKER_PLAYLIST_METADATA_MIGRATION_FLAG, '1');
 
         const service = createService(dbService);
 
         await firstValueFrom(
             service.updateStalkerSession('stalker-1', {
                 stalkerToken: 'TOKEN',
+                stalkerSessionIdentity:
+                    stalkerSessionFingerprint(existingPlaylist),
                 stalkerWatchdogTimeout: 90,
                 stalkerTimeslot: 12,
             })
         );
 
-        expect(dbService.update).toHaveBeenCalledWith(
-            DbStores.Playlists,
+        expect(cursorUpdate).toHaveBeenCalledWith(
             expect.objectContaining({
                 stalkerToken: 'TOKEN',
                 stalkerWatchdogTimeout: 90,
                 stalkerTimeslot: 12,
             })
         );
+    });
+
+    it('does not write a Stalker session superseded by a connection change', async () => {
+        const existingPlaylist: Playlist = {
+            _id: 'stalker-1',
+            title: 'Stalker',
+            count: 0,
+            importDate: new Date('2026-08-02T00:00:00.000Z').toISOString(),
+            lastUsage: new Date('2026-08-02T00:00:00.000Z').toISOString(),
+            autoRefresh: false,
+            portalUrl: 'https://synced.example.com/server/load.php',
+            macAddress: '00:1A:79:AA:BB:CC',
+            isFullStalkerPortal: true,
+        } as Playlist;
+        const cursorUpdate = jest.fn();
+        const dbService = {
+            getAll: jest.fn(() => of([])),
+            getByID: jest.fn(() => of(existingPlaylist)),
+            update: jest.fn((_storeName: string, playlist: Playlist) =>
+                of(playlist)
+            ),
+            openCursor: jest.fn(() =>
+                of({ value: existingPlaylist, update: cursorUpdate })
+            ),
+        };
+        testWindow.electron = undefined;
+        localStorage.setItem(STALKER_PLAYLIST_METADATA_MIGRATION_FLAG, '1');
+        const service = createService(dbService);
+
+        const result = await firstValueFrom(
+            service.updateStalkerSession('stalker-1', {
+                stalkerToken: 'STALE',
+                stalkerSessionIdentity: stalkerSessionFingerprint({
+                    ...existingPlaylist,
+                    portalUrl: 'https://old.example.com/server/load.php',
+                }),
+                stalkerWatchdogTimeout: 3600,
+            })
+        );
+
+        expect(result).toBeNull();
+        expect(cursorUpdate).not.toHaveBeenCalled();
     });
 
     it('persists hiddenGroupTitles in playlist meta updates', async () => {
@@ -960,6 +1108,7 @@ describe('PlaylistsService', () => {
     });
 
     it('aborts a guarded metadata update in one readwrite transaction when the row no longer matches', async () => {
+        localStorage.setItem(STALKER_PLAYLIST_METADATA_MIGRATION_FLAG, '1');
         const replacementPlaylist = {
             _id: 'stalker-replaced',
             title: 'Restored Portal',
@@ -1005,6 +1154,7 @@ describe('PlaylistsService', () => {
     });
 
     it('merges and commits a matching guarded browser update through its cursor', async () => {
+        localStorage.setItem(STALKER_PLAYLIST_METADATA_MIGRATION_FLAG, '1');
         const currentPlaylist = {
             _id: 'stalker-guarded-write',
             title: 'Original Portal',
@@ -1047,6 +1197,7 @@ describe('PlaylistsService', () => {
     });
 
     it('commits a browser conditional transform through the same readwrite cursor', async () => {
+        localStorage.setItem(STALKER_PLAYLIST_METADATA_MIGRATION_FLAG, '1');
         const currentPlaylist = {
             _id: 'stalker-cursor-write',
             title: 'Original Portal',
@@ -1373,6 +1524,88 @@ describe('PlaylistsService', () => {
                 ],
             })
         );
+    });
+
+    it.each([false, true])(
+        'retires a portal favorite removal during its import (return=%s)',
+        async (returnToProfile) => {
+            const playlist = {
+                _id: 'portal-remove-favorite',
+                title: 'Portal',
+                count: 0,
+                importDate: '2026-07-01T00:00:00.000Z',
+                lastUsage: '2026-07-01T00:00:00.000Z',
+                autoRefresh: false,
+                favorites: [{ series_id: 20, title: 'Series' }],
+            } as Playlist;
+            const dbService = {
+                getAll: jest.fn(() => of([])),
+                getByID: jest.fn(() => of(playlist)),
+                update: jest.fn((_storeName: string, updated: Playlist) =>
+                    of(updated)
+                ),
+            };
+            testWindow.electron = undefined;
+            const service = createService(dbService);
+            Object.assign(service, {
+                favoriteSync: {
+                    active: () => true,
+                    project: async (p: Playlist) => p,
+                    mutate: jest.fn(async () => playlist),
+                },
+            });
+            try {
+                setActivePersonalScope(
+                    'profile:11111111-1111-4111-8111-111111111111'
+                );
+                const removal = firstValueFrom(
+                    service.removeFromPortalFavorites(
+                        'portal-remove-favorite',
+                        20
+                    )
+                );
+                // The Default becomes active while the favorite actions load.
+                setActivePersonalScope('shared');
+                if (returnToProfile)
+                    setActivePersonalScope(
+                        'profile:11111111-1111-4111-8111-111111111111'
+                    );
+                await expect(removal).rejects.toThrow();
+                expect(dbService.update).not.toHaveBeenCalled();
+            } finally {
+                setActivePersonalScope('shared');
+            }
+        }
+    );
+
+    it('retires a queued favorite add after switching away and back to Default', async () => {
+        const playlist = {
+            _id: 'queued-source',
+            favorites: [],
+        } as unknown as Playlist;
+        const update = jest.fn((_store: string, row: Playlist) => of(row));
+        const service = createService({
+            getAll: () => of([]),
+            getByID: () => of(playlist),
+            update,
+        });
+        let release!: () => void;
+        Object.assign(service, {
+            playlistWriteQueues: new Map([
+                [
+                    playlist._id,
+                    new Promise<void>((resolve) => (release = resolve)),
+                ],
+            ]),
+        });
+        const pending = firstValueFrom(
+            service.addPortalFavorite(playlist._id, { id: 7 })
+        );
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        setActivePersonalScope('shared');
+        release();
+        await expect(pending).rejects.toThrow();
+        expect(update).not.toHaveBeenCalled();
     });
 
     it('updates browser playlist positions through individual reads and writes', async () => {
@@ -2165,8 +2398,10 @@ describe('PlaylistsService', () => {
                       dbUpsertAppPlaylist: upsert,
                   } as unknown as typeof testWindow.electron)
                 : undefined;
-            const update = jest.fn(() => of(undefined));
-            const service = createService({ update });
+            mutateBrowserPlaylist.mockImplementationOnce(
+                async (_profile, _id, mutate) => mutate(null)
+            );
+            const service = createService();
             await expect(
                 firstValueFrom(
                     service.updatePlaylist('deleted', {
@@ -2174,7 +2409,6 @@ describe('PlaylistsService', () => {
                     } as Playlist)
                 )
             ).rejects.toThrow('Playlist no longer exists');
-            expect(update).not.toHaveBeenCalled();
             expect(upsert).not.toHaveBeenCalled();
         }
     );
@@ -2191,18 +2425,13 @@ describe('PlaylistsService', () => {
                 items: [{ id: 'channel-1' }],
             },
         } as Playlist;
-        const dbService = {
-            getAll: jest.fn(() => of([])),
-            getByID: jest.fn(() => of(existingPlaylist)),
-            update: jest.fn((_storeName: string, playlist: Playlist) =>
-                of(playlist)
-            ),
-        };
         testWindow.electron = undefined;
+        mutateBrowserPlaylist.mockImplementationOnce(
+            async (_profile, _id, mutate) => mutate(existingPlaylist)
+        );
+        const service = createService();
 
-        const service = createService(dbService);
-
-        await firstValueFrom(
+        const saved = await firstValueFrom(
             service.updatePlaylist('playlist-2', {
                 _id: 'playlist-2',
                 playlist: {
@@ -2211,14 +2440,11 @@ describe('PlaylistsService', () => {
             } as Playlist)
         );
 
-        expect(dbService.update).toHaveBeenCalledWith(
-            DbStores.Playlists,
-            expect.objectContaining({
-                _id: 'playlist-2',
-                hiddenGroupTitles: ['Radio-de'],
-                count: 0,
-            })
-        );
+        expect(saved).toMatchObject({
+            _id: 'playlist-2',
+            hiddenGroupTitles: ['Radio-de'],
+            count: 0,
+        });
     });
 
     it('keeps autoRefresh enabled when refreshing a playlist payload with the parser default disabled', async () => {
@@ -2233,18 +2459,13 @@ describe('PlaylistsService', () => {
                 items: [{ id: 'channel-1' }],
             },
         } as Playlist;
-        const dbService = {
-            getAll: jest.fn(() => of([])),
-            getByID: jest.fn(() => of(existingPlaylist)),
-            update: jest.fn((_storeName: string, playlist: Playlist) =>
-                of(playlist)
-            ),
-        };
         testWindow.electron = undefined;
+        mutateBrowserPlaylist.mockImplementationOnce(
+            async (_profile, _id, mutate) => mutate(existingPlaylist)
+        );
+        const service = createService();
 
-        const service = createService(dbService);
-
-        await firstValueFrom(
+        const saved = await firstValueFrom(
             service.updatePlaylist('playlist-3', {
                 _id: 'playlist-3',
                 autoRefresh: false,
@@ -2254,17 +2475,143 @@ describe('PlaylistsService', () => {
             } as Playlist)
         );
 
-        expect(dbService.update).toHaveBeenCalledWith(
-            DbStores.Playlists,
-            expect.objectContaining({
-                _id: 'playlist-3',
-                autoRefresh: true,
-                count: 0,
-            })
-        );
+        expect(saved).toMatchObject({
+            _id: 'playlist-3',
+            autoRefresh: true,
+            count: 0,
+        });
     });
 
     describe('per-playlist write serialization', () => {
+        it.each([
+            ['source', 'favorites'],
+            ['source', 'history'],
+            ['global-favorites', 'favorites'],
+            ['inventory', 'history'],
+        ])(
+            'discards the %s read if the profile switches during %s projection',
+            async (view, stage) => {
+                const row = createBasePlaylist('source');
+                const service = createService({ getAll: () => of([row]) });
+                jest.spyOn(service, 'getPlaylistById').mockReturnValue(of(row));
+                let entered!: () => void;
+                let release!: () => void;
+                const started = new Promise<void>((done) => (entered = done));
+                const pending = new Promise<void>((done) => (release = done));
+                const delayed = async (playlist: Playlist) => {
+                    entered();
+                    await pending;
+                    return playlist;
+                };
+                const pass = async (playlist: Playlist) => playlist;
+                const history = jest.fn(stage === 'history' ? delayed : pass);
+                Object.assign(service, {
+                    favoriteSync: {
+                        project: stage === 'favorites' ? delayed : pass,
+                    },
+                    historySync: { project: history },
+                });
+                const result =
+                    view === 'inventory'
+                        ? firstValueFrom(service.getAllPlaylists())
+                        : firstValueFrom(service.getPlaylist(view));
+                try {
+                    await started;
+                    setActivePersonalScope(
+                        'profile:11111111-1111-4111-8111-111111111111'
+                    );
+                    // A round trip while history is pending also invalidates the read.
+                    if (stage === 'history') setActivePersonalScope('shared');
+                    release();
+                    await expect(result).rejects.toThrow(/profile.*changed/i);
+                    if (stage === 'favorites')
+                        expect(history).not.toHaveBeenCalled();
+                } finally {
+                    setActivePersonalScope('shared');
+                }
+            }
+        );
+
+        it.each(['favorites', 'history'])(
+            'discards a queued %s mutation when the profile changes',
+            async (collection) => {
+                let release!: () => void;
+                const pending = new Promise<void>((done) => (release = done));
+                const service = createService();
+                const mutate = jest.fn(async (playlist: Playlist) => playlist);
+                const bridge = { active: () => true, mutate };
+                Object.assign(service, {
+                    playlistWriteQueues: new Map([['source', pending]]),
+                    favoriteSync: bridge,
+                    historySync: bridge,
+                });
+                jest.spyOn(service, 'getPlaylistById').mockReturnValue(
+                    of(createBasePlaylist('source'))
+                );
+                const write = firstValueFrom(
+                    collection === 'favorites'
+                        ? service.transformPlaylistFavorites('source', () => [])
+                        : service.clearPlaylistRecentlyViewed('source')
+                );
+                try {
+                    setActivePersonalScope(
+                        'profile:11111111-1111-4111-8111-111111111111'
+                    );
+                    release();
+                    await expect(write).rejects.toThrow();
+                    expect(mutate).not.toHaveBeenCalled();
+                } finally {
+                    setActivePersonalScope('shared');
+                }
+            }
+        );
+        it.each(['m3u', 'stalker'] as const)(
+            'retires queued %s history after a profile round trip',
+            async (provider) => {
+                let release!: () => void;
+                const pending = new Promise<void>(
+                    (resolve) => (release = resolve)
+                );
+                const service = createService();
+                const mutate = jest.fn(async (playlist: Playlist) => playlist);
+                Object.assign(service, {
+                    playlistWriteQueues: new Map([['source', pending]]),
+                    historySync: { active: () => true, mutate },
+                });
+                jest.spyOn(service, 'getPlaylistById').mockReturnValue(
+                    of(createBasePlaylist('source'))
+                );
+                const write = firstValueFrom(
+                    provider === 'm3u'
+                        ? service.addM3uRecentlyViewed('source', {
+                              source: 'm3u',
+                              id: 'https://streams.example.test/live',
+                              url: 'https://streams.example.test/live',
+                              title: 'Synthetic live',
+                              category_id: 'live',
+                              added_at: 1,
+                          })
+                        : service.addPortalRecentlyViewed('source', {
+                              id: '42',
+                              title: 'Synthetic live',
+                              category_id: 'itv',
+                          })
+                );
+                try {
+                    setActivePersonalScope(
+                        'profile:11111111-1111-4111-8111-111111111111'
+                    );
+                    setActivePersonalScope('shared');
+                    release();
+                    await expect(write).rejects.toThrow();
+                    expect(mutate).not.toHaveBeenCalled();
+                } finally {
+                    setActivePersonalScope('shared');
+                    release();
+                }
+            }
+        );
+
         function createBasePlaylist(id: string): Playlist {
             return {
                 _id: id,
@@ -2295,9 +2642,14 @@ describe('PlaylistsService', () => {
                         : null
                 ),
                 dbSetAppState: jest.fn(),
-                dbUpsertAppPlaylist: jest.fn(async (playlist: Playlist) => {
-                    store.current = playlist;
-                }),
+                dbUpsertAppPlaylist: jest.fn(
+                    async (
+                        playlist: Playlist
+                    ): Promise<{ success: boolean } | void> => {
+                        store.current = playlist;
+                        return { success: true };
+                    }
+                ),
                 dbUpsertAppPlaylists: jest.fn(async (playlists: Playlist[]) => {
                     const target = playlists.find(
                         (playlist) => playlist._id === store.current._id
@@ -2386,40 +2738,54 @@ describe('PlaylistsService', () => {
             expect((await read).hiddenGroupTitles).toEqual(['Sports']);
         });
 
-        it('orders a browser catalog read after a queued IndexedDB refresh', async () => {
-            const original = createBasePlaylist('browser-catalog');
-            const state = { current: original };
-            testWindow.electron = undefined;
-            let release!: () => void;
-            let started!: () => void;
-            const gate = new Promise<void>((resolve) => {
-                release = resolve;
-            });
-            const writing = new Promise<void>((resolve) => {
-                started = resolve;
-            });
-            const service = createService({
-                getByID: jest.fn(() => of(state.current)),
-                update: jest.fn((_store: string, playlist: Playlist) => {
-                    started();
-                    return from(
-                        gate.then(() => {
-                            state.current = playlist;
-                            return playlist;
-                        })
-                    );
-                }),
-            });
-            const updated = { ...original, title: 'Refreshed browser catalog' };
-            const write = firstValueFrom(
-                service.updatePlaylist(original._id, updated)
-            );
-            await writing;
-            const read = firstValueFrom(service.getPlaylist(original._id));
-            release();
-            await write;
-            expect((await read).title).toBe(updated.title);
-        });
+        it.each([false, true])(
+            'orders a browser catalog read after a queued IndexedDB refresh (aborted: %s)',
+            async (aborted) => {
+                const original = createBasePlaylist('browser-catalog');
+                const state = { current: original };
+                testWindow.electron = undefined;
+                let release!: () => void;
+                let started!: () => void;
+                const gate = new Promise<void>((resolve) => {
+                    release = resolve;
+                });
+                const writing = new Promise<void>((resolve) => {
+                    started = resolve;
+                });
+                mutateBrowserPlaylist.mockImplementationOnce(
+                    async (_profile, _id, mutate) => {
+                        const next = mutate(state.current);
+                        started();
+                        await gate;
+                        if (aborted) throw new Error('Aborted');
+                        state.current = next;
+                        return next;
+                    }
+                );
+                const service = createService({
+                    getByID: jest.fn(() => of(state.current)),
+                });
+                const updated = {
+                    ...original,
+                    title: 'Refreshed browser catalog',
+                };
+                const write = firstValueFrom(
+                    service.updatePlaylist(original._id, updated)
+                );
+                const outcome = write.catch((error: Error) => error);
+                await writing;
+                const read = firstValueFrom(service.getPlaylist(original._id));
+                release();
+                expect(await outcome).toEqual(
+                    aborted
+                        ? new Error('Aborted')
+                        : expect.objectContaining({ title: updated.title })
+                );
+                expect((await read).title).toBe(
+                    aborted ? original.title : updated.title
+                );
+            }
+        );
 
         it('does not block a different catalog behind a pending write', async () => {
             const original = createBasePlaylist('catalog-busy');
@@ -2669,6 +3035,164 @@ describe('PlaylistsService', () => {
             expect(deleteOrder).toBeGreaterThan(upsertOrder);
         });
 
+        it('edits the browser cursor row without replacing other hidden genres', async () => {
+            testWindow.electron = undefined;
+            const current = {
+                ...createBasePlaylist('local-source'),
+                macAddress: '00:00:00:00:00:00',
+                hiddenStalkerCategories: { itv: ['01', '02'] },
+            };
+            const update = jest.fn();
+            const service = createService({
+                openCursor: ({ query }: { query?: string }) =>
+                    query === current._id
+                        ? of({ value: current, update })
+                        : EMPTY,
+            });
+            const saved = await firstValueFrom(
+                service.updateStalkerCategoryVisibility(current._id, {
+                    itv: { show: ['01'] },
+                })
+            );
+            expect(saved).toEqual({
+                ...current,
+                hiddenStalkerCategories: { itv: ['02'] },
+            });
+            expect(update).toHaveBeenCalledWith(saved);
+            await expect(
+                firstValueFrom(
+                    service.updateStalkerCategoryVisibility('removed-source', {
+                        itv: { hide: ['01'] },
+                    })
+                )
+            ).rejects.toThrow('Stalker playlist no longer exists');
+            expect(update).toHaveBeenCalledTimes(1);
+        });
+
+        it('aborts browser visibility edits if another source replaced the portal', async () => {
+            testWindow.electron = undefined;
+            const abort = jest.fn();
+            const update = jest.fn();
+            const service = createService({
+                openCursor: ({ query }: { query?: string }) =>
+                    query
+                        ? of({
+                              value: {
+                                  _id: query,
+                                  url: 'https://source.example/list',
+                              },
+                              update,
+                              request: { transaction: { abort } },
+                          })
+                        : EMPTY,
+            });
+            await expect(
+                firstValueFrom(
+                    service.updateStalkerCategoryVisibility('replaced-source', {
+                        vod: { hide: ['01'] },
+                    })
+                )
+            ).rejects.toThrow('Stalker playlist no longer exists');
+            expect(abort).toHaveBeenCalledTimes(1);
+            expect(update).not.toHaveBeenCalled();
+        });
+
+        it('merges Stalker visibility edits against the latest source and survives stale refreshes', async () => {
+            const original = {
+                ...createBasePlaylist('synthetic-categories'),
+                macAddress: '00:00:00:00:00:00',
+                hiddenStalkerCategories: {
+                    itv: ['shared', 'unlisted'],
+                    vod: ['shared'],
+                },
+            };
+            const { store, electron } = createStatefulElectronStore(original);
+            testWindow.electron = electron;
+            const service = createService();
+            await Promise.all([
+                firstValueFrom(
+                    service.updateStalkerCategoryVisibility(original._id, {
+                        itv: { show: ['shared'] },
+                        series: { hide: ['shared'] },
+                    })
+                ),
+                firstValueFrom(
+                    service.updateStalkerCategoryVisibility(original._id, {
+                        itv: { hide: ['new', 'new', '*', ''] },
+                    })
+                ),
+                firstValueFrom(service.updatePlaylist(original._id, original)),
+            ]);
+            expect(store.current.hiddenStalkerCategories).toEqual({
+                itv: ['unlisted', 'new'],
+                series: ['shared'],
+                vod: ['shared'],
+            });
+            expect(store.current.favorites).toEqual(original.favorites);
+        });
+
+        it('reapplies visibility deltas to a newer document after a server conflict', async () => {
+            const original = {
+                ...createBasePlaylist('synthetic-server-source'),
+                macAddress: '00:00:00:00:00:00',
+            };
+            const { store, electron } = createStatefulElectronStore(original);
+            const service = createService();
+            Object.assign(service, {
+                storageBackend: {
+                    kind: () => 'server',
+                    documentStore: () => electron,
+                },
+            });
+            electron.dbUpsertAppPlaylist.mockImplementationOnce(async () => {
+                store.current = {
+                    ...original,
+                    hiddenStalkerCategories: { vod: ['other-device'] },
+                };
+                throw new PlaylistWriteConflict(original._id);
+            });
+            const saved = await firstValueFrom(
+                service.updateStalkerCategoryVisibility(original._id, {
+                    vod: { hide: ['local'] },
+                    itv: { hide: ['local'] },
+                })
+            );
+            expect(saved.hiddenStalkerCategories).toEqual({
+                vod: ['other-device', 'local'],
+                itv: ['local'],
+            });
+        });
+
+        it('rejects a failed visibility write and leaves the next queued edit usable', async () => {
+            const original = {
+                ...createBasePlaylist('synthetic-categories'),
+                macAddress: '00:00:00:00:00:00',
+            };
+            const { store, electron } = createStatefulElectronStore(original);
+            testWindow.electron = electron;
+            const service = createService();
+            electron.dbUpsertAppPlaylist.mockResolvedValueOnce({
+                success: false,
+            });
+            await expect(
+                firstValueFrom(
+                    service.updateStalkerCategoryVisibility(original._id, {
+                        itv: { hide: ['one'] },
+                        vod: { hide: ['two'] },
+                    })
+                )
+            ).rejects.toThrow('Stalker category visibility write failed');
+            expect(store.current.hiddenStalkerCategories).toBeUndefined();
+            await firstValueFrom(
+                service.updateStalkerCategoryVisibility(original._id, {
+                    series: { hide: ['three'] },
+                })
+            );
+            expect(store.current.hiddenStalkerCategories).toEqual({
+                series: ['three'],
+            });
+        });
+
         it('transformPlaylistMeta aborts without writing when the transform returns null', async () => {
             const { electron } = createStatefulElectronStore(
                 createBasePlaylist('portal-meta-abort')
@@ -2720,6 +3244,58 @@ describe('PlaylistsService', () => {
 
             expect(store.current.title).toBe('Edited Title');
             expect(store.current.portalUrl).toBe('http://x/portal.php');
+        });
+
+        it('keeps the Xtream refresh date when an overlapping document edit saves its snapshot', async () => {
+            const original = {
+                ...createBasePlaylist('synthetic-source'),
+                updateDate: 42,
+            };
+            const { store, electron } = createStatefulElectronStore(original);
+            const partialUpdate = jest.fn(
+                async (_id: string, { updateDate }: { updateDate: number }) => {
+                    store.current = { ...store.current, updateDate };
+                    return { success: true };
+                }
+            );
+            testWindow.electron = {
+                ...electron,
+                dbUpdatePlaylist: partialUpdate,
+            };
+            const service = createService();
+            let started!: () => void;
+            let finish!: () => void;
+            const writing = new Promise<void>((resolve) => {
+                started = resolve;
+            });
+            electron.dbUpsertAppPlaylist.mockImplementationOnce(
+                async (snapshot) => {
+                    started();
+                    await new Promise<void>((resolve) => {
+                        finish = resolve;
+                    });
+                    store.current = snapshot;
+                    return { success: true };
+                }
+            );
+            const edit = firstValueFrom(
+                service.updatePlaylistMeta({
+                    ...original,
+                    title: 'Synthetic edited title',
+                })
+            );
+            await writing;
+            const persistentDate = firstValueFrom(
+                service.completeXtreamStartupRefresh(original, 73)
+            );
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            const writesBeforeEditFinished = partialUpdate.mock.calls.length;
+            finish();
+            await Promise.all([edit, persistentDate]);
+
+            expect(writesBeforeEditFinished).toBe(0);
+            expect(store.current.title).toBe('Synthetic edited title');
+            expect(store.current.updateDate).toBe(73);
         });
 
         it('applies overlapping favorites transforms atomically', async () => {

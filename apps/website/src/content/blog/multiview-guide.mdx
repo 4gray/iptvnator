@@ -1,0 +1,138 @@
+---
+title: How to Watch Up to Four Streams at Once with Multiview
+description: Turn on Embedded MPV, open a channel, press the Multiview button and pick a layout. Side by side, floating window, 2×2 grid and Focus explained in a few short steps.
+pubDate: 2026-12-12
+author: 4gray
+heroImage: /iptvnator/blog/guides/screenshots/guide-multiview-grid.webp
+tags:
+    - guide
+    - playback
+draft: false
+faq:
+    - q: I don't see the Multiview button. Why?
+      a: Multiview needs the desktop app with Embedded MPV as the video player and the frame-copy engine turned on in Settings → Playback, followed by a restart. It is not available in the browser version, with the web players, or with external MPV and VLC.
+    - q: Which computers support it?
+      a: Windows, macOS on Apple Silicon and Linux x64. On other systems the frame-copy switch does not appear.
+    - q: Can I mix live channels, movies and episodes?
+      a: Yes. The stream picker has Live TV, Movies and Series tabs, and you can pick from any source, from favorites or from recently viewed.
+    - q: Why can't I hear the new stream?
+      a: A newly added stream always starts muted so it does not talk over the one you are watching. Click its window to move the sound there.
+    - q: How do I go back to one stream?
+      a: Press Exit multiview in the bottom bar. Window 1 keeps playing on its own.
+---
+
+import Alert from '../../components/blog/Alert.astro';
+import ContentDisclaimer from '../../components/blog/ContentDisclaimer.astro';
+import StepRail from '../../components/blog/StepRail.astro';
+import LinkCards from '../../components/blog/LinkCards.astro';
+
+A football match and the news. Two games of the same round. A film for you and cartoons on the
+side. Since 0.26 the desktop app can play **up to four streams at once**, and it takes about a
+minute to set up.
+
+<ContentDisclaimer />
+
+## 1. Turn on Embedded MPV
+
+Multiview runs on the built-in MPV player, so switch to it once:
+
+<StepRail
+  title="Settings → Playback"
+  steps={[
+    'Set Video player to "Embedded MPV (experimental)".',
+    'Turn on "Embedded MPV: frame-copy engine (experimental)".',
+    'Press Save, then restart IPTVnator. The switch shows a Restart chip until you do.',
+  ]}
+/>
+
+![Playback settings with Embedded MPV and the frame-copy engine turned on](/iptvnator/blog/guides/screenshots/guide-multiview-settings.webp)
+
+<Alert type="info" title="Desktop only">
+Multiview works in the desktop app on Windows, macOS (Apple Silicon) and Linux x64. The browser
+version and external MPV or VLC windows don't have it.
+</Alert>
+
+## 2. Open a channel and press Multiview
+
+Start any live channel, movie or episode. Move the mouse over the video and press the
+**Multiview** button (the four-squares icon) in the player controls. It offers three ways in:
+
+- **Add stream** opens a second window next to the current one.
+- **Open 2×2 grid** jumps straight to four windows.
+- **Focus (3:1)** gives one big window and three small ones.
+
+![Multiview menu open in the player controls](/iptvnator/blog/guides/screenshots/guide-multiview-menu.webp)
+
+## 3. Pick the second stream
+
+**Add stream** opens a picker right away. After **Open 2×2 grid** or **Focus (3:1)**, click an
+empty window to open it. Choose a source at the top (any playlist, **Favorites** or **Recently viewed**),
+then **Live TV**, **Movies** or **Series** (for Xtream and Stalker sources), and search if the list is long. Click a channel or a
+title and it starts in the new window.
+
+![Choose a stream dialog with Live TV, Movies and Series tabs](/iptvnator/blog/guides/screenshots/guide-multiview-picker.webp)
+
+Your current video keeps playing, and the new one **starts muted**. A stream that is already open
+shows its window number and can't be added twice.
+
+## 4. Choose a layout
+
+The bar under the video lists the open streams and the layouts. Switch any time; the videos keep
+playing.
+
+### Side by side
+
+Two equal windows. Drag the divider in the middle to give one of them up to 70% of the width,
+handy when one stream matters more.
+
+![Two streams side by side with the divider in the middle](/iptvnator/blog/guides/screenshots/guide-multiview-side-by-side.webp)
+
+### Floating window
+
+The second stream shrinks to a small window over the main one, like picture-in-picture. Drag it
+to any corner, resize it from its edge, or swap the two videos.
+
+![A small floating window over the main video](/iptvnator/blog/guides/screenshots/guide-multiview-floating.webp)
+
+Side by side and floating window are for exactly two streams.
+
+### 2×2 grid
+
+Four equal windows. Empty ones show **Add stream to window N**; click it to fill the slot.
+
+![Four test channels in a 2×2 grid](/iptvnator/blog/guides/screenshots/guide-multiview-grid.webp)
+
+### Focus (3:1)
+
+One large window and three small ones beside it. Click a small window to bring it into focus.
+
+![Focus layout: one large window and three smaller ones](/iptvnator/blog/guides/screenshots/guide-multiview-focus.webp)
+
+## 5. Move sound and controls
+
+Only one window is active at a time. In side by side, grid and Focus, **click a window** (or its
+area in the bottom bar) and both the **sound** and the **player controls** move there, with a short
+flash to show which one you picked. The bar marks where the sound comes from.
+
+In a floating window, press **Swap** on the small window instead to bring that
+video into the main view. The small window has its own buttons to change or close
+its stream.
+
+![The bottom bar showing which window has the sound](/iptvnator/blog/guides/screenshots/guide-multiview-sound.webp)
+
+In the other layouts, the bottom bar lets you **replace** the stream in a window or **close** it. Grid and Focus also
+work in fullscreen.
+
+## 6. Back to one stream
+
+Press **Exit multiview** in the bottom bar. Window 1 stays and plays on as usual.
+
+## Related
+
+<LinkCards
+  links={[
+    { label: 'Switch channels without leaving fullscreen', href: '/iptvnator/blog/fullscreen-channel-episode-guide/', hint: 'The channel and episode list on the left edge of the video.', icon: 'docs' },
+    { label: 'What is new in 0.26', href: '/iptvnator/blog/v0-26-release-notes/', hint: 'Multiview, profiles, lists and the rest of the release.', icon: 'docs' },
+    { label: 'Download IPTVnator', href: '/iptvnator/download/', hint: 'The desktop app for Windows, macOS and Linux.', icon: 'download' },
+  ]}
+/>

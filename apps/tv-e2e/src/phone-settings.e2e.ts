@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { chooseTv, backend, nav, start } from './helpers';
+import { fillTvField, chooseTv, backend, nav, start } from './helpers';
 test('phone settings require TV confirmation, preserve the saved key on blank replacement and survive reload', async ({
     page,
     browser,
 }) => {
     await start(page);
-    await page.getByLabel('IPTVnator backend URL').fill(backend);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
     await page.getByRole('button', { name: 'Check and connect' }).click();
     await expect(page.locator('.connection-status')).toHaveText('Connected');
     await nav(page, 'Settings');
@@ -23,6 +23,11 @@ test('phone settings require TV confirmation, preserve the saved key on blank re
                 .getByRole('button', { name: 'Set up from phone', exact: true })
                 .click();
             const session = await (await response).json();
+            await expect(
+                page.locator('.phone-pairing').getByRole('heading', {
+                    name: 'Change TV settings',
+                })
+            ).toBeVisible();
             await phone.goto(
                 `${backend}/tv/setup#${session.id}.${session.phoneToken}`
             );
@@ -30,9 +35,18 @@ test('phone settings require TV confirmation, preserve the saved key on blank re
                 phone.getByRole('button', { name: 'Send settings to TV' })
             ).toBeVisible();
             await expect(
+                phone.getByRole('heading', { name: 'Change TV settings' })
+            ).toBeVisible();
+            await expect(
                 phone.getByLabel('TMDB API key or read access token')
             ).toHaveValue('');
             await phone.getByLabel('Home layout').selectOption('shelf');
+            const autoplay = phone.getByLabel('Autoplay next episode');
+            const upNext = phone.getByLabel('"Up next" card');
+            await expect(autoplay).toBeChecked({ checked: replace });
+            await expect(upNext).toBeChecked();
+            await autoplay.uncheck();
+            if (!replace) await upNext.uncheck();
             await phone.getByLabel('Use TMDB metadata').check();
             await phone
                 .getByLabel('Metadata language')
@@ -56,6 +70,12 @@ test('phone settings require TV confirmation, preserve the saved key on blank re
             ).toBeVisible();
             await expect(page.locator('.phone-review')).not.toContainText(
                 'phone-test-key'
+            );
+            await expect(page.locator('.phone-review')).toContainText(
+                'Autoplay off'
+            );
+            await expect(page.locator('.phone-review')).toContainText(
+                replace ? 'Up next card on' : 'Up next card off'
             );
             await expect(phone.getByRole('status')).toContainText('Confirm');
             await page
@@ -81,6 +101,11 @@ test('phone settings require TV confirmation, preserve the saved key on blank re
         await expect(
             page.getByLabel('TMDB API key or read access token')
         ).toHaveValue('phone-test-key');
+        await page.getByRole('tab', { name: 'Playback' }).click();
+        await expect(
+            page.getByLabel('Autoplay next episode')
+        ).not.toBeChecked();
+        await expect(page.getByLabel('"Up next" card')).not.toBeChecked();
     } finally {
         await phone.close();
     }
@@ -91,15 +116,19 @@ test('explicit unchanged phone settings replace local preference drafts only aft
     browser,
 }) => {
     await start(page);
-    await page.getByLabel('IPTVnator backend URL').fill(backend);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
     await page.getByRole('button', { name: 'Check and connect' }).click();
     await expect(page.locator('.connection-status')).toHaveText('Connected');
     await nav(page, 'Settings');
     await page.getByRole('tab', { name: 'Library', exact: false }).click();
-    await page.getByLabel('Library server URL').fill('http://draft.invalid');
-    await page
-        .getByLabel('Library access token (if required)')
-        .fill('library-draft-fixture');
+    await fillTvField(
+        page.getByLabel('Library server URL'),
+        'http://draft.invalid'
+    );
+    await fillTvField(
+        page.getByLabel('Library access token (if required)'),
+        'library-draft-fixture'
+    );
     await page.getByRole('tab', { name: 'Appearance', exact: false }).click();
     await chooseTv(page, 'Home composition', 'shelf');
     await page
@@ -108,9 +137,10 @@ test('explicit unchanged phone settings replace local preference drafts only aft
     await page.getByLabel('Show provider programme guide').uncheck();
     await page.getByRole('tab', { name: 'Metadata', exact: false }).click();
     await page.getByLabel('Use TMDB metadata').check();
-    await page
-        .getByLabel('TMDB API key or read access token')
-        .fill('unsaved-key-fixture');
+    await fillTvField(
+        page.getByLabel('TMDB API key or read access token'),
+        'unsaved-key-fixture'
+    );
     await chooseTv(page, 'Metadata language', 'de');
     const response = page.waitForResponse(
         (r) =>

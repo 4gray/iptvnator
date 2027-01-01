@@ -13,6 +13,9 @@
             "inputs": [
                 "production",
                 "^production",
+                { "env": "TV_NIGHTLY_VERSION" },
+                { "env": "TV_SERVER_CLIENT_VERSION" },
+                "{workspaceRoot}/package.json",
                 { "runtime": "node apps/tv/build-info.ts --cache-key" }
             ],
             "outputs": ["{workspaceRoot}/dist/apps/tv"],
@@ -25,15 +28,24 @@
             "command": "eslint \"apps/tv/**/*.{ts,tsx,mjs}\""
         },
         "test": {
-            "command": "tsx --tsconfig apps/tv/tsconfig.app.json --test libs/tv/testing/*.test.ts apps/tv/*.test.mjs"
+            "dependsOn": [{ "projects": ["tv-tests"], "target": "test" }],
+            "command": "tsx --tsconfig apps/tv/tsconfig.app.json --test apps/tv/*.test.mjs"
         },
         "package": {
             "dependsOn": ["verify-build"],
             "outputs": ["{workspaceRoot}/dist/tv-package"],
-            "command": "ares-package dist/apps/tv -o dist/tv-package"
+            "command": "ares-package dist/apps/tv dist/apps/tv-webos-service -o dist/tv-package"
+        },
+        "package-tizen": {
+            "dependsOn": ["verify-build"],
+            "outputs": ["{workspaceRoot}/dist/tv-tizen-package"],
+            "command": "node apps/tv/package-tizen.mjs"
         },
         "verify-build": {
-            "dependsOn": ["build"],
+            "dependsOn": [
+                "build",
+                { "projects": ["tv-webos-service"], "target": "build" }
+            ],
             "command": "node apps/tv/verify-build.mjs"
         }
     }

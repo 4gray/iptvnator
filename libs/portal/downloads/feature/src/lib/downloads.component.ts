@@ -14,15 +14,16 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { PlaylistsService } from '@iptvnator/services';
 import {
     type DownloadItem,
     DownloadsService,
-    PlaylistsService,
+} from '@iptvnator/services/downloads';
+import {
     type RecordingItem,
     RecordingsService,
-    injectTranslationTick,
-} from '@iptvnator/services';
-import { EmptyStateComponent } from '@iptvnator/playlist/shared/ui';
+} from '@iptvnator/services/recordings';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     PORTAL_SHELL_ACTIONS,
     PortalCollectionContextService,
@@ -54,7 +55,8 @@ import { RecordingLibraryComponent } from './recording-library.component';
 import { RecordingManagerActionsService } from './recording-manager-actions.service';
 import { buildRecordingManagerViewModel } from './recording-manager.viewmodel';
 import { RecordingQueueComponent } from './recording-queue.component';
-import { dialogSize } from '@iptvnator/ui/components/dialog-size';
+import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
+import { StandbyViewComponent, StateViewComponent } from '@iptvnator/ui/state';
 
 const FILTER_KEYS = {
     all: 'DOWNLOADS.FILTER.ALL',
@@ -78,9 +80,10 @@ const ACTIVE_RECORDING_REFRESH_MS = 15_000;
         RecordingManagerActionsService,
     ],
     imports: [
+        StandbyViewComponent,
+        StateViewComponent,
         DownloadLibraryComponent,
         DownloadQueueComponent,
-        EmptyStateComponent,
         MatButtonModule,
         MatDialogModule,
         MatIcon,
@@ -344,7 +347,10 @@ export class DownloadsComponent {
             return;
         }
         if (!this.availablePlaylistIds().has(item.playlistId)) {
-            this.actions.showMessage('DOWNLOADS.SOURCE_PLAYLIST_MISSING', 3000);
+            this.actions.showMessage(
+                'DOWNLOADS.SOURCE_PLAYLIST_MISSING',
+                'error'
+            );
             return;
         }
         if (!this.navigation.canOpen(item, this.availablePlaylistIds())) {

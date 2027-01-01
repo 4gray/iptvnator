@@ -1,5 +1,6 @@
 import {
     Component,
+    HostListener,
     OnDestroy,
     computed,
     effect,
@@ -9,7 +10,7 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { Location } from '@angular/common';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { NotificationService } from '@iptvnator/services/notifications';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import {
@@ -33,11 +34,12 @@ import {
 } from '@iptvnator/portal/stalker/data-access';
 import { VodDetailsComponent } from '@iptvnator/ui/playback';
 import {
-    DownloadsService,
     PlaybackPositionRuntimeBridgeService,
     PlaylistsService,
 } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import {
+    PlaybackPositionUpdate,
     ResolvedPortalPlayback,
     StalkerVodDetails,
     VodDetailsItem,
@@ -51,14 +53,31 @@ import { StalkerCatalogVodPosition } from './stalker-catalog-vod-position';
 import { startStalkerVodDownload } from './stalker-vod-download';
 import { createStalkerVodWatchedToggle } from '../stalker-vod-watched-toggle';
 import {
+    reopenStalkerItemFromMiniPlayer,
+    resumeStalkerVodFromMiniPlayer,
+} from '../stalker-vod-mini-player-resume';
+import {
     createStalkerVodDetailActions,
     beginTrackedExternalLaunch,
 } from '../stalker-vod-detail-actions';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
+import {
+    STALKER_DETAIL_SIMILAR_PROVIDERS,
+    StalkerDetailSimilar,
+} from '../stalker-detail-similar';
+import {
+    STALKER_VOD_SOURCES_PROVIDERS,
+    StalkerVodSources,
+} from '../stalker-vod-sources/stalker-vod-sources.service';
 
 @Component({
     selector: 'app-stalker-catalog-detail',
     imports: [StalkerSeriesViewComponent, VodDetailsComponent],
+    providers: [
+        ...STALKER_DETAIL_SIMILAR_PROVIDERS,
+        ...STALKER_VOD_SOURCES_PROVIDERS,
+    ],
     templateUrl: './stalker-catalog-detail.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     styles: [
@@ -81,7 +100,7 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
     private readonly router = inject(Router);
     private readonly location = inject(Location);
     readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK);
-    private readonly snackBar = inject(MatSnackBar);
+    private readonly notifications = inject(NotificationService);
     private readonly translateService = inject(TranslateService);
     private readonly playlistService = inject(PlaylistsService);
     private readonly downloadsService = inject(DownloadsService);
@@ -98,6 +117,9 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
     );
     readonly inlinePlayback = signal<ResolvedPortalPlayback | null>(null);
     readonly providerOnly = input(false);
+    private readonly similar = inject(StalkerDetailSimilar);
+    private readonly miniPlayer = inject(MiniPlayerService);
+    private readonly vodSources = inject(StalkerVodSources);
     readonly playbackSessionKey = computed(() => {
         const sourceId = this.catalog.playlist()?.id;
         const contentId = normalizeStalkerEntityId(this.selectedItem()?.id);
@@ -180,7 +202,7 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
             this.vodPosition.discardPendingLoad();
             this.vodPosition.position.set(position);
         },
-        snackBar: this.snackBar,
+        notifications: this.notifications,
         translateService: this.translateService,
         logger: this.logger,
         onPersisted: (playlistId) => this.catalog.refreshPositions(playlistId),
@@ -200,21 +222,62 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
     );
 
     constructor() {
-        this.vodPosition.connect();
-
-        effect(() => {
-            const ownerKey = this.playbackOwnerKey();
-            if (ownerKey === this.currentPlaybackOwnerKey) return;
-            // A start the left movie still resolves no longer applies; a
-            // return to it must not find Play held by a hung request.
-            this.pendingStart.retire(this.currentPlaybackOwnerKey);
-            this.currentPlaybackOwnerKey = ownerKey;
-            this.closeInlinePlayer();
+        this.similar.bind({
+            item: this.selectedItem,
+            catalog: () => (this.contentType() === 'series' ? 'series' : 'vod'),
+            playlistId: () => this.catalog.playlist()?.id,
+            enabled: () => !this.providerOnly(),
+            origin: (item) => {
+                const navigationId = this.router.lastSuccessfulNavigation()?.id;
+                return navigationId !== undefined &&
+                    this.catalog.saveCatalogSimilarReturn(navigationId)
+                    ? { ...item, catalogReturnId: navigationId }
+                    : item;
+            },
         });
+        this.vodPosition.connect();
+        this.vodSources.bind({
+            item: this.vodDetailsItem,
+            playlist: () => {
+                const playlist = this.catalog.playlist();
+                return playlist && { id: playlist.id, name: playlist.title };
+            },
+            inlinePlayback: this.inlinePlayback,
+            position: this.vodPosition.position,
+            beginStart: () => beginTrackedExternalLaunch(this),
+            mount: (playback) => {
+                this.positionWriter.reset();
+                this.inlinePlayback.set(playback);
+            },
+            closeInlinePlayer: () => this.closeInlinePlayer(),
+        });
+        reopenStalkerItemFromMiniPlayer(this.selectedItem);
+        resumeStalkerVodFromMiniPlayer({
+            item: this.vodDetailsItem,
+            play: (item, position) => this.onVodPlay(item, position),
+        });
+
+        effect(() => this.syncPlaybackOwner());
+    }
+
+    private syncPlaybackOwner(): void {
+        const ownerKey = this.playbackOwnerKey();
+        if (ownerKey === this.currentPlaybackOwnerKey) return;
+        this.pendingStart.retire(this.currentPlaybackOwnerKey);
+        this.currentPlaybackOwnerKey = ownerKey;
+        this.closeInlinePlayer();
+    }
+
+    @HostListener('window:iptvnator-profile-switched')
+    onProfileSwitched(): void {
+        this.pendingStart.retire(this.currentPlaybackOwnerKey);
+        this.closeInlinePlayer();
     }
 
     onVodPlay(item: VodDetailsItem, positionSeconds?: number): void {
         if (item.type === 'stalker') {
+            // Returning from the mini player can precede the owner effect.
+            this.syncPlaybackOwner();
             void this.startStalkerVodPlayback(
                 item.cmd,
                 item.data.info?.name,
@@ -278,7 +341,7 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
                     this.translateService.defaultLang ||
                     'en',
             }),
-        snackBar: this.snackBar,
+        notifications: this.notifications,
         translate: this.translateService,
         logError: (message, error) => this.logger.error(message, error),
     });
@@ -286,11 +349,13 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
     onVodBack(): void {
         const back = resolveStalkerBackNavigation(
             window.history.state,
-            this.selectedItem()
+            this.selectedItem(),
+            this.router.url
         );
         // Closing the detail is unconditional: a `none` decision (no return
         // target, or a marker left by an earlier handoff) still returns the
         // user to the category list — it only suppresses the navigation.
+        this.miniPlayer.closingInPlace();
         this.closeInlinePlayer();
         this.catalog.clearSelectedItem();
 
@@ -307,20 +372,17 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
     private readonly positionWriter = createInlinePlaybackPositionWriter({
         playback: this.inlinePlayback,
         save: (playlistId, position) =>
-            void this.playbackPositions.savePlaybackPosition(
-                playlistId,
-                position
-            ),
+            this.playbackPositions.savePlaybackPosition(playlistId, position),
         onSaved: (position) => {
+            if (!this.vodSources.track(position)) return;
             this.vodPosition.position.set(position);
             this.catalog.applyPlaybackPosition(position);
         },
+        // The owner effect closes the player once the page shows another movie.
+        ownerKey: () => this.playbackOwnerKey(),
     });
 
-    handleInlineTimeUpdate(event: {
-        currentTime: number;
-        duration: number;
-    }): void {
+    handleInlineTimeUpdate(event: PlaybackPositionUpdate): void {
         this.positionWriter.handleTimeUpdate(event);
     }
 
@@ -353,7 +415,7 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
             resetPositionWriter: () => this.positionWriter.reset(),
             logger: this.logger,
             translate: this.translateService,
-            snackBar: this.snackBar,
+            notifications: this.notifications,
         });
     }
 }

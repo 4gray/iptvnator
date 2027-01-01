@@ -3,6 +3,7 @@ import {
     Component,
     computed,
     inject,
+    input,
 } from '@angular/core';
 import {
     ImportProgressComponent,
@@ -14,9 +15,13 @@ import { WorkspaceShellXtreamImportService } from '../../services/workspace-shel
     selector: 'app-workspace-shell-import-overlay',
     imports: [ImportProgressComponent],
     templateUrl: './workspace-shell-import-overlay.component.html',
+    // The overlay positions itself; the host must not take a grid cell.
+    styles: ':host { display: contents; }',
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WorkspaceShellImportOverlayComponent {
+    /** Covers the content pane instead of the whole window. */
+    readonly contained = input(false);
     protected readonly xtreamImport = inject(WorkspaceShellXtreamImportService);
     protected readonly progressView = computed<ImportProgressView>(() => ({
         title: this.xtreamImport.xtreamImportTitleLabel(),

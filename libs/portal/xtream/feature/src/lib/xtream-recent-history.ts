@@ -1,15 +1,19 @@
-import { normalizeContentMetadataPatch } from '@iptvnator/shared/interfaces';
+import {
+    captureHistoryOwner,
+    XtreamHistoryOrder,
+} from '@iptvnator/services/history-events';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import { inject, Injector, signal } from '@angular/core';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
-    type IXtreamDataSource,
     type XtreamPlayedContent,
     type XtreamDetailMetadataSource,
     xtreamDetailContentMetadata,
+    loadXtreamRecentOperations,
     XTREAM_DATA_SOURCE,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 
 export interface XtreamRecentItemRequest {
     readonly xtreamId: number | string;
@@ -35,13 +39,15 @@ export interface XtreamRecentItemRequest {
 export function injectXtreamRecentHistory(): (
     streamUrl: string,
     request: XtreamRecentItemRequest,
-    sessionKey?: string
+    sessionKey?: string,
+    launchId?: string
 ) => void {
     const gate = inject(PlaybackHistoryGate);
     const store = inject(XtreamStore);
     const injector = inject(Injector);
+    const historyOrder = inject(XtreamHistoryOrder);
 
-    return (streamUrl, request, sessionKey) => {
+    return (streamUrl, request, sessionKey, launchId) => {
         const playlist = signal(store.currentPlaylist()).asReadonly();
         const captured = {
             ...request,
@@ -49,68 +55,52 @@ export function injectXtreamRecentHistory(): (
                 ? { playedContent: { ...request.playedContent } }
                 : {}),
         };
-        gate.defer({ sessionKey, streamUrls: [streamUrl] }, () => {
-            const playlistId = playlist()?.id;
-            if (store.currentPlaylist()?.id === playlistId) {
-                store.addRecentItem({ ...captured, playlist });
-            } else if (playlistId) {
-                void saveWithoutListRefresh(
-                    injector.get(XTREAM_DATA_SOURCE),
-                    // The data source factory picks SQLite by this contract,
-                    // not by a generic Electron bridge.
-                    !injector.get(RuntimeCapabilitiesService)
-                        .supportsXtreamSqliteDataSource,
-                    playlistId,
-                    captured
-                );
+        gate.defer(
+            {
+                sourceId: playlist()?.id,
+                sessionKey,
+                launchId,
+                streamUrls: [streamUrl],
+            },
+            () => {
+                const playlistId = playlist()?.id;
+                const viewedAt = new Date().toISOString();
+                if (store.currentPlaylist()?.id === playlistId) {
+                    store.addRecentItem({ ...captured, playlist, viewedAt });
+                } else if (playlistId) {
+                    const current = captureHistoryOwner(
+                        sourceConnection()?.instanceId,
+                        playlistId,
+                        () => sourceConnection()?.instanceId,
+                        'history'
+                    );
+                    const dataSource = injector.get(XTREAM_DATA_SOURCE);
+                    const sqlite = injector.get(
+                        RuntimeCapabilitiesService
+                    ).supportsXtreamSqliteDataSource;
+                    const write = async () => {
+                        const { saveXtreamRecent } =
+                            await loadXtreamRecentOperations();
+                        await saveXtreamRecent(
+                            dataSource,
+                            sqlite,
+                            { ...captured, playlistId, viewedAt },
+                            current
+                        );
+                    };
+                    void (sqlite
+                        ? historyOrder.run(
+                              playlistId,
+                              write,
+                              captured.contentType === 'live'
+                                  ? playlistId
+                                  : undefined
+                          )
+                        : write());
+                }
             }
-        });
-    };
-}
-
-/**
- * The save half of `withRecentItems.addRecentItem` (same content lookup;
- * the API-only data source keys cold content by its Xtream id), without
- * reloading the store's recent list. Kept here rather than shared with the store: the
- * store and its library barrel ship in the initial bundle, this path is
- * only reached from lazy detail pages.
- */
-async function saveWithoutListRefresh(
-    dataSource: IXtreamDataSource,
-    keysByXtreamId: boolean,
-    playlistId: string,
-    {
-        xtreamId,
-        contentType,
-        backdropUrl,
-        playedContent,
-    }: XtreamRecentItemRequest
-): Promise<void> {
-    const id = Number(xtreamId);
-    if (!Number.isFinite(id) || id <= 0) {
-        return;
-    }
-    const identity = playedContent
-        ? normalizeContentMetadataPatch({
-              tmdbId: playedContent.tmdbId ?? undefined,
-              releaseYear: playedContent.releaseYear ?? undefined,
-          })
-        : null;
-    const content = await dataSource.getContentByXtreamId(
-        id,
-        playlistId,
-        contentType,
-        ...(!keysByXtreamId && identity ? [identity] : [])
-    );
-    const contentId = content?.id ?? (keysByXtreamId ? id : null);
-    if (contentId != null) {
-        await dataSource.addRecentItem(
-            { id: contentId, type: contentType },
-            playlistId,
-            backdropUrl,
-            ...(playedContent ? ([playedContent] as const) : [])
         );
-    }
+    };
 }
 
 /** Capture displayed detail metadata before playback confirmation or navigation. */

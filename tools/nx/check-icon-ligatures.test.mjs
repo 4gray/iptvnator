@@ -14,6 +14,9 @@ import {
     loadLigatures,
 } from './check-icon-ligatures.mjs';
 import { isIconName } from './icon-ligature-sources.mjs';
+import { testTrackedPaths } from './tracked-paths.test-helper.mjs';
+
+testTrackedPaths(listScannedFiles);
 
 const ligatures = await loadLigatures();
 const repoRoot = path.resolve(
@@ -31,7 +34,9 @@ test('reads the font the web app loads', () => {
         'utf8'
     );
 
-    assert.match(styles, new RegExp(`@import '${FONT_PACKAGE}/`));
+    // The app declares the face itself and takes only the font file from the
+    // package (the package CSS adds a class per icon that nothing uses).
+    assert.match(styles, new RegExp(`url\\('${FONT_PACKAGE}/dist/fonts/`));
     assert.ok(ligatures.has('error_outline'));
     assert.ok(ligatures.has('open_in_new'));
     assert.ok(!ligatures.has('file_off'));

@@ -3,10 +3,12 @@ import { DataService } from '@iptvnator/services';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { StalkerSourceHealthService } from './stalker-source-health.service';
 import { StalkerSessionService } from './stalker-session.service';
+import { StalkerPortalRepairService } from './stalker-portal-repair.service';
 
 describe('Stalker source health', () => {
     let request: jest.Mock;
     let ensureToken: jest.Mock;
+    let applyOverride: jest.Mock;
     let service: StalkerSourceHealthService;
     const simple = {
         _id: 'a',
@@ -20,11 +22,16 @@ describe('Stalker source health', () => {
     beforeEach(() => {
         request = jest.fn();
         ensureToken = jest.fn().mockResolvedValue({ token: 'existing' });
+        applyOverride = jest.fn((playlist: PlaylistMeta) => playlist);
         TestBed.configureTestingModule({
             providers: [
                 StalkerSourceHealthService,
                 { provide: DataService, useValue: { sendIpcEvent: request } },
                 { provide: StalkerSessionService, useValue: { ensureToken } },
+                {
+                    provide: StalkerPortalRepairService,
+                    useValue: { applyOverride },
+                },
             ],
         });
         service = TestBed.inject(StalkerSourceHealthService);
@@ -38,6 +45,102 @@ describe('Stalker source health', () => {
                 params: expect.objectContaining({ action: 'get_main_info' }),
                 probe: expect.any(Object),
                 silent: true,
+            })
+        );
+    });
+    it('uses a successful catalog response when account info is unsupported', async () => {
+        request
+            .mockRejectedValueOnce(new Error('HTTP Error 404: Not Found'))
+            .mockResolvedValueOnce({ js: [] });
+
+        await expect(service.check(simple, context())).resolves.toMatchObject({
+            state: 'active',
+            reason: 'available',
+        });
+        expect(request).toHaveBeenNthCalledWith(
+            2,
+            'STALKER_REQUEST',
+            expect.objectContaining({
+                params: expect.objectContaining({
+                    type: 'itv',
+                    action: 'get_genres',
+                }),
+            })
+        );
+    });
+    it('uses the catalog when a simple portal returns an empty account-info body', async () => {
+        request
+            .mockResolvedValueOnce('')
+            .mockResolvedValueOnce({ js: [{ id: '1', title: 'News' }] });
+
+        await expect(service.check(simple, context())).resolves.toMatchObject({
+            state: 'active',
+            reason: 'available',
+        });
+        expect(request).toHaveBeenCalledTimes(2);
+    });
+    it.each([
+        ['a refused token', 'Authorization failed.', 'inactive', 'auth'],
+        ['an empty body', '', 'unavailable', 'auth'],
+        ['no portal data', { js: false }, 'unavailable', 'invalid'],
+    ])(
+        'stays not active when the catalog answers with %s',
+        async (_name, catalog, state, reason) => {
+            request
+                .mockResolvedValueOnce({ js: [] })
+                .mockResolvedValueOnce(catalog);
+
+            await expect(
+                service.check(simple, context())
+            ).resolves.toMatchObject({ state, reason });
+            expect(request).toHaveBeenCalledTimes(2);
+        }
+    );
+    it('does not ask the catalog about a disabled or expired account', async () => {
+        request
+            .mockResolvedValueOnce({ js: { status: 0 } })
+            .mockResolvedValueOnce({ js: { end_date: '2001-01-01' } });
+
+        expect((await service.check(simple, context())).state).toBe('inactive');
+        expect((await service.check(simple, context())).state).toBe('expired');
+        expect(request).toHaveBeenCalledTimes(2);
+    });
+    it('does not replace explicit authentication failures with catalog success', async () => {
+        request
+            .mockResolvedValueOnce({ js: 'Authorization failed.' })
+            .mockResolvedValueOnce({ js: [] });
+
+        await expect(service.check(simple, context())).resolves.toMatchObject({
+            state: 'inactive',
+            reason: 'auth',
+        });
+        expect(request).toHaveBeenCalledTimes(1);
+    });
+    it('does not replace HTTP authentication failures with catalog success', async () => {
+        request
+            .mockRejectedValueOnce(new Error('HTTP Error 401: Unauthorized'))
+            .mockResolvedValueOnce({ js: [] });
+
+        await expect(service.check(simple, context())).resolves.toMatchObject({
+            state: 'inactive',
+            reason: 'auth',
+        });
+        expect(request).toHaveBeenCalledTimes(1);
+    });
+    it('checks the token mode a catalog repair proved for a stale token-free row', async () => {
+        applyOverride.mockImplementation((playlist: PlaylistMeta) => ({
+            ...playlist,
+            isFullStalkerPortal: true,
+        }));
+        request.mockResolvedValue({ js: { id: '1' } });
+        expect((await service.check(simple, context())).state).toBe('active');
+        expect(ensureToken).toHaveBeenCalledWith(
+            expect.objectContaining({ isFullStalkerPortal: true })
+        );
+        expect(request).toHaveBeenCalledWith(
+            'STALKER_REQUEST',
+            expect.objectContaining({
+                params: expect.objectContaining({ action: 'get_profile' }),
             })
         );
     });

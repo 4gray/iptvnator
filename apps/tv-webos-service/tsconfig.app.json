@@ -1,0 +1,14 @@
+{
+    "extends": "../../tsconfig.base.json",
+    "compilerOptions": {
+        "target": "ES2018",
+        "lib": ["ES2018"],
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "types": ["node"],
+        "strict": true,
+        "emitDecoratorMetadata": false,
+        "experimentalDecorators": false
+    },
+    "include": ["src/**/*.ts"]
+}

@@ -1,0 +1,54 @@
+From: IPTVnator maintainers
+Subject: [PATCH] meson: build osdep/utils-mac.c for the Apple audio outputs
+
+Local IPTVnator patch, not upstream. ao_avfoundation and
+ao_coreaudio_utils call cfstr_get_cstr() and cfstr_from_cstr(), but
+meson only compiles osdep/utils-mac.c when cocoa is enabled. A libmpv
+built with -Dcocoa=disabled then leaves both symbols unresolved
+(b_lundef=false links them as flat-namespace lookups), and the first
+call jumps to NULL. ao_avfoundation's restart handler crashes this way
+when macOS flushes the audio renderer, for example when a screen
+recorder with audio capture starts (IPTVnator #2487).
+
+Build utils-mac.c whenever an Apple audio output or cocoa is enabled,
+and link Foundation and CoreFoundation for ao_avfoundation, which uses
+NSNotificationCenter and CFString directly.
+---
+ meson.build | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/meson.build b/meson.build
+index fb10be507894653bce18d048577575d3df93923b..be158beb0cbe019e6567cdf09124c69777773526 100644
+--- a/meson.build
++++ b/meson.build
+@@ -415,7 +415,6 @@ if features['cocoa']
+     dependencies += cocoa
+     path_source += files('osdep/path-mac.m')
+     sources += files('osdep/language-mac.c',
+-                     'osdep/utils-mac.c',
+                      'osdep/mac/app_bridge.m',
+                      'player/clipboard/clipboard-mac.m')
+     main_fn_source = files('osdep/main-fn-mac.c')
+@@ -815,7 +814,8 @@ if features['audiounit']
+     sources += files('audio/out/ao_audiounit.m')
+ endif
+ 
+-avfoundation = dependency('appleframeworks', modules: ['CoreMedia', 'AVFoundation'],
++avfoundation = dependency('appleframeworks', modules: ['CoreFoundation', 'Foundation',
++                          'CoreMedia', 'AVFoundation'],
+                           required: get_option('avfoundation'))
+ features += {'avfoundation': avfoundation.found()}
+ if features['avfoundation']
+@@ -838,6 +838,12 @@ if features['audiounit'] or features['coreaudio'] or features['avfoundation']
+                      'audio/out/ao_coreaudio_utils.c')
+ endif
+ 
++# cfstr_get_cstr()/cfstr_from_cstr() are used by the Apple audio outputs too,
++# so build them whenever one of those (or cocoa) is enabled.
++if features['cocoa'] or features['audiounit'] or features['coreaudio'] or features['avfoundation']
++    sources += files('osdep/utils-mac.c')
++endif
++
+ if features['avfoundation']
+     sources += files('audio/out/ao_coreaudio_properties.c')
+ endif

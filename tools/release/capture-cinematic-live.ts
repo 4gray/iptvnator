@@ -1,38 +1,68 @@
-/** Synthetic live favorites and EPG readiness for the alternate dashboard. */
+/** Synthetic live activity and EPG readiness for the alternate dashboard. */
 import type { Page } from '@playwright/test';
 import { requirePlaylistId } from './capture-navigation-helpers';
 import { openSettings } from './capture-navigation-setup-actions';
 
-export async function setCinematicLiveFavorites(
+export async function setCinematicLiveActivity(
     page: Page,
     enabled: boolean
 ): Promise<void> {
     // Re-entering the dashboard after a real route change refreshes its data.
     await openSettings(page);
     await page.evaluate(
-        async ({ playlistId, enabled }) => {
+        async ({ playlistId, enabled, base }) => {
             const bridge = window.electron;
             if (!bridge?.dbGetContentByXtreamId)
                 throw new Error('Live fixture bridge unavailable');
             // Lead with news, sport, family, documentary and music.
-            for (const index of [0, 2, 4, 6, 7, 5, 3, 1]) {
+            const favorites = [0, 2, 4, 6, 7, 5, 3, 1, 8, 16, 24, 32];
+            const recent = [9, 17, 25, 33, 10, 18, 26, 34, 11, 19, 27, 35];
+            const now = Date.now();
+            if (enabled) {
+                await bridge.dbRestoreXtreamFavorites(
+                    playlistId,
+                    favorites.map((index, order) => ({
+                        contentType: 'live',
+                        xtreamId: base + index,
+                        addedAt: new Date(
+                            now - (order + 1) * 60_000
+                        ).toISOString(),
+                    }))
+                );
+            }
+            for (const index of enabled ? recent : [...favorites, ...recent]) {
                 const content = await bridge.dbGetContentByXtreamId(
-                    52000 + index,
+                    base + index,
                     playlistId,
                     'live'
                 );
                 if (!content) {
                     if (enabled)
                         throw new Error(
-                            `Synthetic live channel missing: ${52000 + index}`
+                            `Synthetic live channel missing: ${base + index}`
                         );
                     continue;
                 }
-                if (enabled) await bridge.dbAddFavorite(content.id, playlistId);
-                else await bridge.dbRemoveFavorite(content.id, playlistId);
+                if (favorites.includes(index)) {
+                    await bridge.dbRemoveFavorite(content.id, playlistId);
+                } else if (enabled) {
+                    const viewedAt = new Date(
+                        now - 60_000 * (recent.indexOf(index) + 1)
+                    );
+                    await bridge.dbAddRecentItem(
+                        content.id,
+                        playlistId,
+                        undefined,
+                        viewedAt.toISOString()
+                    );
+                } else await bridge.dbRemoveRecentItem(content.id, playlistId);
             }
         },
-        { playlistId: requirePlaylistId('xtreams'), enabled }
+        {
+            playlistId: requirePlaylistId('xtreams'),
+            enabled,
+            base: 52_000,
+        }
     );
 }
 
@@ -54,19 +84,19 @@ export async function waitForCinematicLiveEpg(page: Page): Promise<void> {
                 cards.length >= 4 &&
                 cards.every((card) => {
                     const logo = card.querySelector<HTMLImageElement>(
-                        '.rail__channel-logo img'
+                        '.live-channel-card__logo img'
                     );
                     return (
                         logo?.complete &&
                         logo.naturalWidth > 0 &&
                         !!card
-                            .querySelector('.rail__channel-now')
+                            .querySelector('.live-channel-card__now')
                             ?.textContent?.trim() &&
                         !!card
-                            .querySelector('.rail__channel-time')
+                            .querySelector('.live-channel-card__time')
                             ?.textContent?.trim() &&
                         !card.querySelector(
-                            '.rail__channel-progress--idle, [data-test-id="rail-now-placeholder"]'
+                            '.live-channel-card__progress--idle, [data-test-id="rail-now-placeholder"]'
                         )
                     );
                 })
@@ -98,7 +128,7 @@ export function cinematicLiveFrameViolations(
     const failures: string[] = [];
     if (report.continueBottom <= 0 || report.liveTop < report.continueBottom)
         failures.push(
-            'Live channels must follow the visible Continue Watching rail'
+            'Live channels must follow the visible Continue watching rail'
         );
     if (report.cards.length < 4)
         failures.push('At least four different live channels must be visible');
@@ -150,24 +180,24 @@ export async function assertCinematicLiveFrame(page: Page): Promise<void> {
                 })
                 .map((card) => {
                     const logo = card.querySelector<HTMLImageElement>(
-                        '.rail__channel-logo img'
+                        '.live-channel-card__logo img'
                     );
                     return {
                         name:
                             card
-                                .querySelector('.rail__channel-name')
+                                .querySelector('.live-channel-card__name')
                                 ?.textContent?.trim() ?? '',
                         programme:
                             card
-                                .querySelector('.rail__channel-now')
+                                .querySelector('.live-channel-card__now')
                                 ?.textContent?.trim() ?? '',
                         timeRange:
                             card
-                                .querySelector('.rail__channel-time')
+                                .querySelector('.live-channel-card__time')
                                 ?.textContent?.trim() ?? '',
                         logoLoaded: !!logo?.complete && logo.naturalWidth > 0,
                         progressReady: !card.querySelector(
-                            '.rail__channel-progress--idle, [data-test-id="rail-now-placeholder"]'
+                            '.live-channel-card__progress--idle, [data-test-id="rail-now-placeholder"]'
                         ),
                         bottom: card.getBoundingClientRect().bottom,
                     };

@@ -11,7 +11,9 @@ import {
     PORTAL_EXTERNAL_PLAYBACK,
     createDiscoverFacetNavigation,
     createExternalPlaybackButtonState,
+    titleMatchNavigation,
 } from '@iptvnator/portal/shared/util';
+import { createSimilarInSources } from '@iptvnator/portal/shared/data-access';
 import {
     AgeRatingChipComponent,
     CastCrewRowComponent,
@@ -24,8 +26,14 @@ import {
     MetaChipComponent,
     PortalDetailShellComponent,
     SimilarRailComponent,
+    DETAIL_SIMILAR_SOURCE,
+    findOtherSourceItem,
+    mergeSimilarRailItems,
     TrailerDialogService,
     VodMoreMenuComponent,
+    VodSourceLineComponent,
+    VodSourceListComponent,
+    favoriteIcon,
     scrollToCastCrewRow,
     type SimilarRailItem,
 } from '@iptvnator/ui/components';
@@ -36,33 +44,23 @@ import {
     ResolvedPortalPlayback,
     TmdbEnrichedCastMember,
     VodDetailsItem,
-    getVodId,
     getVodNumericId,
-    getXtreamVodInfo,
-    isStalkerSeriesItem,
     normalizeVodDetails,
     youtubeEmbedUrl,
 } from '@iptvnator/shared/interfaces';
-import {
-    CrossPortalSimilarItem,
-    CrossPortalSimilarService,
-    DownloadsService,
-    RuntimeCapabilitiesService,
-    SettingsStore,
-    TmdbEnrichmentService,
-    injectTranslationTick,
-    type TmdbMatchContext,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { VOD_DETAILS_MENU_ACTION } from './vod-details-presentation';
+import { injectVodExplore } from './vod-details-explore';
+import { injectVodDetailsSources } from './vod-details-sources';
+import { vodDetailsTmdbMatch } from './vod-details-tmdb-match';
 import { createVodDetailsHeroState } from './vod-details-hero.state';
-import {
-    buildVodActorRoute,
-    findSimilarByRailKey,
-} from './vod-details-navigation.util';
+import { buildVodActorRoute } from './vod-details-navigation.util';
 import type { PlaybackFallbackRequest } from '@iptvnator/playback/util';
 import { PortalInlinePlayerComponent } from '../portal-inline-player/portal-inline-player.component';
 import { createVodLocalDownloadState } from './vod-download-state.util';
-import { createVodSimilarInPortals } from './vod-similar-in-portals.state';
 
 /**
  * Unified VOD details component for both Xtream and Stalker portals.
@@ -101,11 +99,16 @@ import { createVodSimilarInPortals } from './vod-similar-in-portals.state';
         PortalDetailShellComponent,
         SimilarRailComponent,
         VodMoreMenuComponent,
+        VodSourceLineComponent,
+        VodSourceListComponent,
         PortalInlinePlayerComponent,
         TranslatePipe,
     ],
 })
 export class VodDetailsComponent {
+    /** Filled heart when favourited, outline when not (UI-46). */
+    protected readonly favoriteIcon = favoriteIcon;
+
     // ============ Inputs ============
 
     /** VOD item with discriminated union type */
@@ -204,9 +207,11 @@ export class VodDetailsComponent {
     private readonly downloadsService = inject(DownloadsService);
 
     private readonly runtime = inject(RuntimeCapabilitiesService);
-    private readonly crossPortalSimilar = inject(CrossPortalSimilarService);
     private readonly externalPlaybackActions = inject(PORTAL_EXTERNAL_PLAYBACK);
     private readonly router = inject(Router);
+    private readonly localSimilar = inject(DETAIL_SIMILAR_SOURCE, {
+        optional: true,
+    });
     private readonly settingsStore = inject(SettingsStore);
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
@@ -219,42 +224,9 @@ export class VodDetailsComponent {
 
     /** Normalized metadata for display */
     readonly normalizedMeta = computed(() => normalizeVodDetails(this.item()));
-    readonly tmdbMatch = computed<TmdbMatchContext | null>(() => {
-        const item = this.item();
-        const itemId = String(getVodId(item) ?? '').trim();
-        if (
-            !item.playlistId ||
-            !itemId ||
-            (item.type !== 'stalker' && item.type !== 'xtream')
-        )
-            return null;
-        return {
-            identity: {
-                provider: item.type,
-                ...(item.type === 'stalker' ? { catalog: 'vod' as const } : {}),
-                playlistId: item.playlistId,
-                mediaType:
-                    item.type === 'stalker' &&
-                    (item.data.info.tmdb_media_type === 'tv' ||
-                        isStalkerSeriesItem(
-                            item.data as typeof item.data & {
-                                is_series?: unknown;
-                                series?: unknown;
-                            }
-                        ))
-                        ? 'tv'
-                        : 'movie',
-                itemId: String(itemId),
-            },
-            title: this.normalizedMeta().title,
-            tmdbId:
-                Number(
-                    item.type === 'stalker'
-                        ? item.data.info.tmdb_id
-                        : getXtreamVodInfo(item.data)?.tmdb_id
-                ) || null,
-        };
-    });
+    readonly tmdbMatch = computed(() =>
+        vodDetailsTmdbMatch(this.item(), this.normalizedMeta().title)
+    );
 
     readonly trailerEmbedUrl = computed(() =>
         youtubeEmbedUrl(this.normalizedMeta().youtubeTrailer)
@@ -272,27 +244,21 @@ export class VodDetailsComponent {
     );
 
     /**
-     * TMDB recommendations found in the user's OTHER portals (batched DB
-     * match, Electron only). Loaded async — the section appears when
-     * resolved; staleness-guarded against item changes in flight.
-     * Filtered on read: a relock hides matches cached while unlocked.
+     * TMDB recommendations found in the user's OTHER sources (Electron
+     * only). A host with a catalog of its own (`localSimilar`) lists the
+     * titles of the open source itself.
      */
-    readonly similarInPortals = createVodSimilarInPortals(
-        this.normalizedMeta,
-        this.crossPortalSimilar
-    );
+    readonly similarInPortals = createSimilarInSources({
+        type: 'movie',
+        recommendations: () => this.normalizedMeta().tmdbRecommendations,
+        excludePlaylistId: () =>
+            this.localSimilar ? this.item().playlistId : null,
+    });
 
-    openSimilarInPortals(item: CrossPortalSimilarItem): void {
-        void this.router.navigate(this.crossPortalSimilar.buildLink(item));
-    }
-
-    /**
-     * Whether there's a playback position to resume from. A watched movie
-     * shows Play, not "Resume 1:32:00" from its final seconds.
-     */
-    readonly hasPlaybackPosition = computed(
-        () => (this.playbackPosition() ?? 0) > 0 && !this.isWatched()
-    );
+    /** Copies in other sources, and what a pinned one changes on the page. */
+    readonly sources = injectVodDetailsSources(this);
+    /** Whether the copy that Play starts has a position to resume from. */
+    readonly hasPlaybackPosition = this.sources.hasPosition;
 
     private readonly localDownload = createVodLocalDownloadState({
         downloadsService: this.downloadsService,
@@ -307,6 +273,7 @@ export class VodDetailsComponent {
         session: this.externalPlayback,
         playlistId: computed(() => this.item().playlistId),
         contentId: computed(() => getVodNumericId(this.item())),
+        alsoOwns: this.sources.startedCopy,
     });
     readonly matchedExternalPlayback = this.externalButton.matchedSession;
     readonly externalPrimaryLabel = this.externalButton.primaryLabel;
@@ -324,10 +291,10 @@ export class VodDetailsComponent {
     readonly hero = createVodDetailsHeroState({
         meta: this.normalizedMeta,
         sourceLabel: this.sourceLabel,
-        playbackPosition: this.playbackPosition,
-        playbackDurationSeconds: this.playbackDurationSeconds,
+        playbackPosition: this.sources.positionSeconds,
+        playbackDurationSeconds: this.sources.durationSeconds,
         hasPlaybackPosition: this.hasPlaybackPosition,
-        isWatched: this.isWatched,
+        isWatched: this.sources.isWatched,
         supportsExternalPlayers: () =>
             this.runtime.supportsManagedExternalPlayers,
         playbackStartPending: this.playbackStartPending,
@@ -341,24 +308,38 @@ export class VodDetailsComponent {
         language: this.languageTick,
     });
 
+    /** Settings → Labs → Explore: menu entry and jump to the map. */
+    readonly explore = injectVodExplore(this);
+
     runMenuAction(actionId: string): void {
         switch (actionId) {
+            case VOD_DETAILS_MENU_ACTION.Explore:
+                return this.explore.open();
             case VOD_DETAILS_MENU_ACTION.ExternalPlayer:
+                return this.openExternal(this.hero.externalPlayer());
+            case VOD_DETAILS_MENU_ACTION.StartOver:
+                return this.sources.start(() => this.onPlay(), {
+                    restart: true,
+                });
+            case VOD_DETAILS_MENU_ACTION.ResetProgress:
+                return this.sources.reset(() =>
+                    this.resetProgressRequested.emit(this.item())
+                );
+        }
+    }
+
+    private openExternal(player: ExternalPlayerName): void {
+        this.sources.start(
+            () =>
                 this.externalPlayRequested.emit({
                     item: this.item(),
-                    player: this.hero.externalPlayer(),
-                    positionSeconds: this.hasPlaybackPosition()
+                    player,
+                    positionSeconds: this.sources.ownHasPosition()
                         ? this.playbackPosition()
                         : null,
-                });
-                return;
-            case VOD_DETAILS_MENU_ACTION.StartOver:
-                this.onPlay();
-                return;
-            case VOD_DETAILS_MENU_ACTION.ResetProgress:
-                this.resetProgressRequested.emit(this.item());
-                return;
-        }
+                }),
+            { player }
+        );
     }
 
     openTrailer(): void {
@@ -373,10 +354,22 @@ export class VodDetailsComponent {
 
     readonly scrollToCast = scrollToCastCrewRow;
 
+    readonly similarRailItems = computed(() =>
+        mergeSimilarRailItems(
+            this.localSimilar?.items() ?? [],
+            this.hero.similarRailItems()
+        )
+    );
+
     openSimilarRailItem(item: SimilarRailItem): void {
-        const match = findSimilarByRailKey(this.similarInPortals(), item.key);
-        if (match) {
-            this.openSimilarInPortals(match);
+        const other = findOtherSourceItem(this.similarInPortals(), item.key);
+        if (!other) {
+            this.localSimilar?.open(item);
+        } else if (this.localSimilar) {
+            this.localSimilar.openInOtherSource(other.match);
+        } else {
+            const target = titleMatchNavigation(other.match, this.router.url);
+            void this.router.navigate(target.link, { state: target.state });
         }
     }
 
@@ -406,12 +399,9 @@ export class VodDetailsComponent {
     }
 
     onProviderAction(): void {
-        if (this.hasPlaybackPosition()) {
-            this.onResume();
-            return;
-        }
-
-        this.onPlay();
+        this.sources.start(() =>
+            this.sources.ownHasPosition() ? this.onResume() : this.onPlay()
+        );
     }
 
     /** Handle resume button click */
@@ -499,6 +489,7 @@ export class VodDetailsComponent {
     }
 
     onInlineTimeUpdate(event: { currentTime: number; duration: number }): void {
+        this.sources.host?.ui.handleInlineTimeUpdate(event);
         this.inlineTimeUpdated.emit(event);
     }
 

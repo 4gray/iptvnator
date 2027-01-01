@@ -2,7 +2,7 @@ import { PlayerContentInfo } from './portal-playback.interface';
 
 export type ExternalPlayerName = 'mpv' | 'vlc';
 
-export type ExternalPlayerSessionStatus =
+type ExternalPlayerSessionStatus =
     'launching' | 'opened' | 'playing' | 'error' | 'closed';
 
 /**
@@ -35,9 +35,12 @@ export const EXTERNAL_PLAYER_ERROR_KEYS: Readonly<
     'timed-out': 'EXTERNAL_PLAYER.ERRORS.TIMED_OUT',
 };
 
-/** For output no code describes; takes `{{player}}` and the raw `{{error}}`. */
+/**
+ * For output no code describes; takes `{{player}}` only. The player's own
+ * output goes to the log, never into the toast.
+ */
 export const EXTERNAL_PLAYER_UNKNOWN_ERROR_KEY =
-    'EXTERNAL_PLAYER.ERRORS.UNKNOWN';
+    'EXTERNAL_PLAYER.ERRORS.REPORTED';
 
 /** For a rejected launch that carries no code; takes `{{player}}`. */
 export const EXTERNAL_PLAYER_LAUNCH_FAILED_KEY =
@@ -84,6 +87,10 @@ export function readExternalPlayerErrorCode(
 
 export interface ExternalPlayerSession {
     id: string;
+    /** Correlates native lifecycle events with the requesting renderer launch. */
+    launchId?: string;
+    /** Correlates this session with its renderer's parental-lock context. */
+    requestId?: string;
     player: ExternalPlayerName;
     status: ExternalPlayerSessionStatus;
     title: string;
@@ -101,6 +108,20 @@ export interface ExternalPlayerSession {
     error?: string;
     errorCode?: ExternalPlayerErrorCode;
     canClose: boolean;
+    /** The native player retained this session for an in-place media switch. */
+    reuseAvailable?: boolean;
+    /** The app explicitly closed or cancelled this session. */
+    closedByRequest?: true;
+    /** Whether the running player has stopped this stream, when observable. */
+    playbackIdle?: boolean;
+    /** The current media could not be verified; playbackIdle remains the last known state. */
+    playbackUnverified?: boolean;
+    /** Whether this launch has confirmed media loading, when supported. */
+    mediaLoaded?: boolean;
+    /** This runtime has no media observation bridge for the player. */
+    mediaObservationUnavailable?: boolean;
+    /** The readiness window expired without confirming this launch. */
+    mediaReadinessTimedOut?: boolean;
     /** Exact failed replacement displaced by this restored live session. */
     restoredFromSessionId?: string;
 }

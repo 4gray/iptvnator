@@ -83,7 +83,7 @@ for (const provider of ['xtream', 'stalker'] as const) {
             provider === 'xtream' ? /\/live(?:[/?#]|$)/ : /\/itv(?:[/?#]|$)/;
         await expect(page).toHaveURL(livePath);
         const categories = page.getByRole('heading', {
-            name: 'Live Categories',
+            name: 'Live categories',
             exact: true,
         });
         await expect(categories).toBeVisible();
@@ -101,9 +101,7 @@ for (const provider of ['xtream', 'stalker'] as const) {
         const logo = await channel.locator('.channel-logo').getAttribute('src');
         if (!logo) throw new Error('Provider logo is missing');
         await expect(
-            channel.locator(
-                '.epg-title, .epg-timeline, .epg-placeholder, .program-info-button'
-            )
+            channel.locator('.epg-title, .epg-timeline, .epg-placeholder')
         ).toHaveCount(0);
         await channel.click();
         await expect(page.locator('app-web-player-view')).toBeVisible();

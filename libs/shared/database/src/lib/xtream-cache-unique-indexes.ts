@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3';
 
-export const XTREAM_CACHE_UNIQUE_INDEXES = [
+const XTREAM_CACHE_UNIQUE_INDEXES = [
     'categories_playlist_type_xtream_unique',
     'content_category_type_xtream_unique',
 ] as const;

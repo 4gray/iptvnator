@@ -1,3 +1,5 @@
+import { isLegacyRailChevronBlur } from '@iptvnator/ui/components';
+import { LiveChannelCardComponent } from '@iptvnator/portal/shared/ui';
 import type { XtreamFavoriteCatalogStatus } from '@iptvnator/shared/interfaces';
 import {
     AfterViewInit,
@@ -18,16 +20,19 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 import type { DashboardRemainingLabel } from './dashboard-playback.utils';
 
 export interface DashboardRailAction {
     id: string;
     labelKey: string;
+    /** Interpolation params for `labelKey`, e.g. a source name. */
+    labelParams?: Record<string, string>;
     icon: string;
     destructive?: boolean;
     disabled?: boolean;
@@ -40,6 +45,8 @@ export interface DashboardRailCard {
     subtitle?: string;
     catalogStatus?: XtreamFavoriteCatalogStatus;
     imageUrl?: string;
+    /** Live channel: a frame captured while it was watched. */
+    frameUrl?: string;
     icon: string;
     contentType?: 'live' | 'movie' | 'series';
     link: string[];
@@ -122,9 +129,15 @@ export interface DashboardRailActionSelection {
     card: DashboardRailCard;
 }
 
+export interface DashboardRailImageFailure {
+    id: string;
+    imageUrl: string;
+}
+
 @Component({
     selector: 'lib-dashboard-rail',
     imports: [
+        LiveChannelCardComponent,
         MatButtonModule,
         MatDividerModule,
         MatIcon,
@@ -137,6 +150,8 @@ export interface DashboardRailActionSelection {
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardRailComponent implements AfterViewInit, OnDestroy {
+    /** Rail chevron kill switch, read once per rail. */
+    readonly legacyChevronBlur = isLegacyRailChevronBlur();
     private readonly settingsStore = inject(SettingsStore);
 
     readonly label = input.required<string>();
@@ -147,13 +162,17 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     readonly layout = input<DashboardRailLayout>('cover');
     readonly testId = input<string | null>(null);
     readonly actionSelected = output<DashboardRailActionSelection>();
+    readonly imageFailed = output<DashboardRailImageFailure>();
+    readonly manageImageFailures = input(true);
     /**
-     * The cards inside (or just beyond, see `rootMargin`) the rail's
+     * The cards inside (or just beyond) the rail's
      * viewport, in item order; emitted whenever that set changes. Lets the
      * host ask for per-card data — portal EPG — only for cards the user can
      * see. Environments without `IntersectionObserver` report every card.
      */
     readonly visibleCardsChanged = output<DashboardRailCard[]>();
+    /** Exclude cards whose rail sits outside the scrollable workspace view. */
+    readonly observeCardsInViewport = input(false);
     /**
      * True total in the underlying dataset. Shown as a count badge next to
      * the rail label. Falls back to `items().length` when not supplied.
@@ -174,9 +193,16 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     private readonly cardElements =
         viewChildren<ElementRef<HTMLElement>>('cardEl');
 
+    private readonly contextMenuTrigger =
+        viewChild.required<MatMenuTrigger>('contextMenuTrigger');
+    private readonly contextMenuAnchor =
+        viewChild.required<ElementRef<HTMLElement>>('contextMenuAnchor');
+    /** Where focus was when the right-click menu opened; it returns there. */
+    private contextMenuFocusOrigin: HTMLElement | null = null;
+
     readonly canScrollLeft = signal(false);
     readonly canScrollRight = signal(false);
-    readonly failedImages = signal<Record<string, true>>({});
+    readonly failedImages = signal<Record<string, string>>({});
     private readonly viewReady = signal(false);
 
     private resizeObserver?: ResizeObserver;
@@ -226,7 +252,11 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     ngOnDestroy(): void {
         this.resizeObserver?.disconnect();
         this.intersectionObserver?.disconnect();
+        this.intersectionObserver = undefined;
         this.cancelPendingReset();
+        if (this.observeCardsInViewport() && this.visibleCardIds.size) {
+            this.visibleCardsChanged.emit([]);
+        }
     }
 
     private observeCards(elements: readonly ElementRef<HTMLElement>[]): void {
@@ -256,13 +286,12 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
         // exists. A margin of roughly one card lets the next card's answer
         // arrive before the user scrolls to it. Observing fires an initial
         // notification for every target, which settles the visible set.
+        const margin = '0px 160px 0px 160px';
         this.intersectionObserver ??= new IntersectionObserver(
             (entries) => this.onCardsIntersect(entries),
-            {
-                root: this.track().nativeElement,
-                rootMargin: '0px 160px 0px 160px',
-                threshold: 0,
-            }
+            this.observeCardsInViewport()
+                ? { scrollMargin: margin }
+                : { root: this.track().nativeElement, rootMargin: margin }
         );
         for (const element of elements) {
             this.intersectionObserver.observe(element.nativeElement);
@@ -270,6 +299,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     }
 
     private onCardsIntersect(entries: IntersectionObserverEntry[]): void {
+        if (!this.intersectionObserver) return;
         for (const entry of entries) {
             const id = (entry.target as HTMLElement).dataset['cardId'];
             if (!id) continue;
@@ -380,18 +410,81 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
         const el = this.track().nativeElement;
         el.scrollBy({
             left: direction * el.clientWidth * 0.85,
-            behavior: 'smooth',
+            behavior: smoothScrollBehavior(),
         });
     }
 
-    markFailed(id: string): void {
-        this.failedImages.update((state) =>
-            state[id] ? state : { ...state, [id]: true }
-        );
+    markFailed({ id, imageUrl }: DashboardRailCard): void {
+        if (!imageUrl) return;
+        if (this.manageImageFailures()) {
+            this.failedImages.update((state) =>
+                state[id] === imageUrl ? state : { ...state, [id]: imageUrl }
+            );
+        }
+        this.imageFailed.emit({ id, imageUrl });
     }
 
     stopActionEvent(event: Event): void {
         event.stopPropagation();
+    }
+
+    /**
+     * Right-click on a card with actions opens the same menu as its ⋮
+     * button, at the pointer. The keyboard context-menu key reports no
+     * pointer position, so it opens under the card's top-right corner,
+     * where ⋮ sits. Cards without actions keep the browser's own menu.
+     */
+    openContextMenu(card: DashboardRailCard, event: MouseEvent): void {
+        if (!card.actions?.length) {
+            return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+
+        const trigger = this.contextMenuTrigger();
+        if (trigger.menuOpen) {
+            trigger.closeMenu();
+        }
+
+        const fromKeyboard = event.button !== 2 && !event.clientX;
+        const box = (
+            event.currentTarget as HTMLElement | null
+        )?.getBoundingClientRect?.();
+        const point =
+            fromKeyboard && box
+                ? { x: box.right, y: box.top }
+                : { x: event.clientX, y: event.clientY };
+        // Placed and fed directly, not through bindings: the overlay reads
+        // the anchor's position as it opens, before change detection runs.
+        const anchor = this.contextMenuAnchor().nativeElement;
+        anchor.style.left = `${point.x}px`;
+        anchor.style.top = `${point.y}px`;
+        const active = document.activeElement;
+        this.contextMenuFocusOrigin =
+            active instanceof HTMLElement && active !== document.body
+                ? active
+                : null;
+        trigger.menuData = { card };
+        trigger.openMenu();
+    }
+
+    /**
+     * The anchor is a hidden point, so Material cannot return focus to it:
+     * hand focus back to what held it when the menu opened (the card link,
+     * for the keyboard context-menu key), unless the user moved it since.
+     */
+    restoreContextMenuFocus(): void {
+        const origin = this.contextMenuFocusOrigin;
+        this.contextMenuFocusOrigin = null;
+        if (!origin?.isConnected) return;
+        const active = document.activeElement;
+        if (
+            !active ||
+            active === document.body ||
+            active.closest('.mat-mdc-menu-panel')
+        ) {
+            origin.focus({ preventScroll: true });
+        }
     }
 
     /** Prefix stripping applies to live-channel cards only, never VOD/series. */
@@ -403,12 +496,12 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
         );
     }
 
-    selectAction(
-        card: DashboardRailCard,
-        action: DashboardRailAction,
-        event: Event
-    ): void {
-        event.stopPropagation();
+    /**
+     * The click must reach the menu panel: that is how `mat-menu` closes
+     * after an item is chosen. The panel lives in the overlay, outside the
+     * card, so letting it bubble cannot trigger the card's link.
+     */
+    selectAction(card: DashboardRailCard, action: DashboardRailAction): void {
         this.actionSelected.emit({ card, action });
     }
 

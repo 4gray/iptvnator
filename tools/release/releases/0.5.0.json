@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.5.0",
+  "date": "2021-02-28",
+  "tag": "v0.5.0",
+  "source": {
+    "kind": "changelog",
+    "path": "CHANGELOG.md",
+    "digest": "3697137e47a04d4784cd706ac7065aa59b8e1adc0411fc6c1c995f449c9d12a0"
+  },
+  "entries": [
+    {
+      "id": "changelog:6:d3fd83c89dee8ac2",
+      "type": "fix",
+      "area": null,
+      "body": "less strict url validation of playlist URL ([4f366d9](https://github.com/4gray/iptvnator/commit/4f366d91fd5664787b2258f30a25cb0d3d58b30e)), closes [#22](https://github.com/4gray/iptvnator/issues/22)",
+      "issues": [
+        22
+      ],
+      "pullRequests": [],
+      "commits": [
+        "4f366d91fd5664787b2258f30a25cb0d3d58b30e"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 6,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:7:8800452bebe10a71",
+      "type": "fix",
+      "area": null,
+      "body": "macOS corrupt icon fix, closes [#21](https://github.com/4gray/iptvnator/issues/21) ([955bb27](https://github.com/4gray/iptvnator/commit/955bb27eec4267a954246415fa1234dd4cd2b08c))",
+      "issues": [
+        21
+      ],
+      "pullRequests": [],
+      "commits": [
+        "955bb27eec4267a954246415fa1234dd4cd2b08c"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 7,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:12:f2156b2bd5f515e9",
+      "type": "feature",
+      "area": null,
+      "body": "add dialog about playlist details ([9f951fa](https://github.com/4gray/iptvnator/commit/9f951fa0174e4548c57f7a5392d4d74587ac2023))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "9f951fa0174e4548c57f7a5392d4d74587ac2023"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 12,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:13:3ed0cf221d11f0ad",
+      "type": "feature",
+      "area": null,
+      "body": "add german language (i18n) ([7888e85](https://github.com/4gray/iptvnator/commit/7888e85ff106176fff3951ec9e9a056e787d28e5))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "7888e85ff106176fff3951ec9e9a056e787d28e5"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 13,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:14:cc05ec4530275409",
+      "type": "feature",
+      "area": null,
+      "body": "add internationalization ([0f8ca2a](https://github.com/4gray/iptvnator/commit/0f8ca2ab1a618dfc3e273ddadfdb51c251912642))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "0f8ca2ab1a618dfc3e273ddadfdb51c251912642"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 14,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:15:04cdedcba25cb332",
+      "type": "feature",
+      "area": null,
+      "body": "add russian language (i18n) ([a93af69](https://github.com/4gray/iptvnator/commit/a93af690eea075092ae9a987531af01cd3d9a415))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "a93af690eea075092ae9a987531af01cd3d9a415"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 15,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    }
+  ]
+}

@@ -7,12 +7,16 @@ import {
 } from './epg-local-source-authorizer';
 import {
     ElectronBridgeCurrentProgramsOptions,
+    ElectronBridgeEpgChannelListResult,
     ElectronBridgeEpgGuideWindow,
+    ElectronBridgeEpgLookupOptions,
     ElectronBridgeTrustOptions,
     EpgChannelMetadata,
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
-import { epgQueryService } from './epg-query.service';
+import { readCurrentProgramsBatch } from './epg-current-programs-read';
+import { epgQueryService, readGuide } from './epg-query.main';
+import { epgLogger } from '../util/epg-logger';
 import { epgGuideQueryService } from './epg-guide-query.service';
 import { epgWorkerService } from './epg-worker.service';
 import { checkEpgFreshness, handleFetchEpg } from './epg-fetch.service';
@@ -27,6 +31,13 @@ import {
     resolveChannelIds,
     resolveChannelIdsStrict,
 } from './epg-mapping.service';
+import { handleBridgeInvoke } from './bridge-invoke-handler';
+
+interface EpgFreshnessIpcArgs {
+    urls: string[];
+    maxAgeHours?: number;
+    includeOldestProgrammeStart?: boolean;
+}
 
 /**
  * EPG Events Handler
@@ -39,7 +50,7 @@ export default class EpgEvents {
      * Bootstrap EPG events
      */
     static bootstrapEpgEvents(): Electron.IpcMain {
-        ipcMain.handle('EPG_SET_ENABLED', (_event, enabled: boolean) =>
+        handleBridgeInvoke(ipcMain, 'setEpgEnabled', (_event, enabled) =>
             epgWorkerService.setEnabled(enabled !== false)
         );
         ipcMain.handle(
@@ -66,7 +77,10 @@ export default class EpgEvents {
             'GET_CHANNEL_PROGRAMS',
             async (
                 _event,
-                args: { channelId: string; options?: { sourceUrls?: string[] } }
+                args: {
+                    channelId: string;
+                    options?: ElectronBridgeEpgLookupOptions;
+                }
             ) => {
                 return this.handleGetChannelPrograms(
                     args.channelId,
@@ -91,7 +105,7 @@ export default class EpgEvents {
             }
         );
 
-        ipcMain.handle('EPG_GET_CHANNELS', async () => {
+        handleBridgeInvoke(ipcMain, 'getEpgChannels', async () => {
             return this.handleGetAllChannels();
         });
 
@@ -111,18 +125,14 @@ export default class EpgEvents {
             }
         );
 
-        ipcMain.handle(
-            'EPG_GET_PROGRAMS_FOR_CHANNELS',
-            async (_event, args: ElectronBridgeEpgGuideWindow) => {
-                return this.handleGetGuidePrograms(args);
-            }
+        handleBridgeInvoke(
+            ipcMain,
+            'getEpgProgramsForChannels',
+            (_event, args) => this.handleGetGuidePrograms(args)
         );
 
-        ipcMain.handle(
-            'EPG_GET_PROGRAM_COVERAGE',
-            async (_event, args: ElectronBridgeEpgGuideWindow) => {
-                return this.handleGetGuideCoverage(args);
-            }
+        handleBridgeInvoke(ipcMain, 'getEpgProgramCoverage', (_event, args) =>
+            this.handleGetGuideCoverage(args)
         );
 
         ipcMain.handle(
@@ -140,6 +150,24 @@ export default class EpgEvents {
             }
         );
 
+        ipcMain.handle(
+            'EPG_CANCEL_FETCH',
+            async (
+                _event,
+                args: string | { url?: string; importId?: number }
+            ) => {
+                const url = typeof args === 'string' ? args : (args?.url ?? '');
+                const importId =
+                    typeof args === 'string' ? undefined : args?.importId;
+                if (importId === undefined) {
+                    await epgWorkerService.cancelFetch(url);
+                } else {
+                    await epgWorkerService.cancelFetch(url, importId);
+                }
+                return { success: true };
+            }
+        );
+
         epgWorkerService.localSourceAuthorizer =
             new PersistedEpgLocalSourceAuthorizer(
                 {
@@ -150,7 +178,7 @@ export default class EpgEvents {
                 promptForLocalEpgSource
             );
 
-        ipcMain.handle('EPG_OPEN_FILE_DIALOG', async () => {
+        handleBridgeInvoke(ipcMain, 'openEpgFileDialog', async () => {
             const filePath = await this.pickEpgSourceFile();
             if (filePath) {
                 epgWorkerService.localSourceAuthorizer.authorize(filePath);
@@ -158,7 +186,7 @@ export default class EpgEvents {
             return filePath;
         });
 
-        ipcMain.handle('EPG_CLEAR_ALL', async () => {
+        handleBridgeInvoke(ipcMain, 'clearEpgData', async () => {
             await this.clearEpgData();
             return { success: true };
         });
@@ -173,13 +201,11 @@ export default class EpgEvents {
 
         ipcMain.handle(
             'EPG_CHECK_FRESHNESS',
-            async (
-                _event,
-                args: { urls: string[]; maxAgeHours?: number }
-            ): Promise<{ staleUrls: string[]; freshUrls: string[] }> => {
+            async (_event, args: EpgFreshnessIpcArgs) => {
                 return this.checkEpgFreshness(
                     args.urls,
-                    args.maxAgeHours ?? 12
+                    args.maxAgeHours ?? 12,
+                    args.includeOldestProgrammeStart === true
                 );
             }
         );
@@ -243,7 +269,7 @@ export default class EpgEvents {
         const { canceled, filePaths } = await dialog.showOpenDialog({
             properties: ['openFile'],
             filters: [
-                { name: 'XMLTV', extensions: ['xml', 'gz', 'xmltv'] },
+                { name: 'XMLTV', extensions: ['xml', 'gz', 'xz', 'xmltv'] },
                 { name: 'All Files', extensions: ['*'] },
             ],
         });
@@ -252,9 +278,14 @@ export default class EpgEvents {
 
     private static async checkEpgFreshness(
         urls: string[],
-        maxAgeHours: number
+        maxAgeHours: number,
+        includeOldestProgrammeStart: boolean
     ): Promise<EpgFreshnessResult> {
-        return checkEpgFreshness(urls, maxAgeHours);
+        return checkEpgFreshness(
+            urls,
+            maxAgeHours,
+            includeOldestProgrammeStart
+        );
     }
 
     private static async handleFetchEpg(
@@ -273,9 +304,12 @@ export default class EpgEvents {
 
     private static async handleGetChannelPrograms(
         channelId: string,
-        options?: { sourceUrls?: string[] }
+        options?: ElectronBridgeEpgLookupOptions
     ): Promise<EpgProgram[]> {
-        return epgQueryService.getChannelPrograms(channelId, options);
+        return readGuide(
+            () => epgQueryService.getChannelPrograms(channelId, options),
+            options?.rejectOnError
+        );
     }
 
     private static async handleGetCurrentProgramsBatch(
@@ -283,24 +317,33 @@ export default class EpgEvents {
         options?: ElectronBridgeCurrentProgramsOptions
     ): Promise<Record<string, EpgProgram | null>> {
         return queryByResolvedChannelIds(channelIds, (resolvedIds) =>
-            epgQueryService.getCurrentProgramsBatch(resolvedIds, options)
+            readGuide(() => readCurrentProgramsBatch(resolvedIds, options))
         );
     }
 
-    private static async handleGetAllChannels(): Promise<{
-        channels: Array<{ id: string; displayName: string }>;
-        programs: never[];
-    }> {
-        return epgQueryService.getAllChannels();
+    private static async handleGetAllChannels(): Promise<ElectronBridgeEpgChannelListResult> {
+        return readGuide(() => epgQueryService.getAllChannels());
     }
 
     private static async handleGetChannelMetadata(
         channelIds: string[],
         options?: { sourceUrls?: string[] }
     ): Promise<Record<string, EpgChannelMetadata | null>> {
-        return queryByResolvedChannelIds(channelIds, (resolvedIds) =>
-            epgQueryService.getChannelMetadata(resolvedIds, options)
-        );
+        // A failed read answers `{}`, never a record of nulls: the remap
+        // below would turn `{}` into "no match" for every id, and renderer
+        // caches could not tell it from a guide without those channels.
+        try {
+            return await queryByResolvedChannelIds(channelIds, (resolvedIds) =>
+                readGuide(() => epgQueryService.resolveChannelMetadata(resolvedIds, options))
+            );
+        } catch (error) {
+            epgLogger.error(
+                'EpgEvents',
+                'Error getting channel metadata:',
+                error
+            );
+            return {};
+        }
     }
 
     /**
@@ -333,10 +376,10 @@ export default class EpgEvents {
             : [];
         const mapping = await resolveChannelIds(requested);
         const resolvedIds = requested.map((id) => mapping.get(id) ?? id);
-        const programs = await epgGuideQueryService.getProgramsForChannels({
+        const programs = await readGuide(() => epgGuideQueryService.getProgramsForChannels({
             ...args,
             channelIds: resolvedIds,
-        });
+        }));
         const answer: Record<string, EpgProgram[]> = Object.create(null);
         for (const id of requested) {
             const key = this.resolvedGuideKey(mapping, id);
@@ -361,10 +404,13 @@ export default class EpgEvents {
         const mapping = await resolveChannelIdsStrict(requested);
         const resolvedIds = requested.map((id) => mapping.get(id) ?? id);
         const covered = new Set(
-            await epgGuideQueryService.getProgramCoverage({
-                ...args,
-                channelIds: resolvedIds,
-            })
+            await readGuide(
+                () => epgGuideQueryService.getProgramCoverage({
+                    ...args,
+                    channelIds: resolvedIds,
+                }),
+                true
+            )
         );
         const seen = new Set<string>();
         const answer: string[] = [];

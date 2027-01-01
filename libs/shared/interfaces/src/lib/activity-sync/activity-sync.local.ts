@@ -57,7 +57,7 @@ export interface ActivityLocalStore {
     ): Promise<ActivityLocalRecord>;
 }
 
-/** No coalescing here: reset/mark/begin ordering is preserved, including across crashes. */
+/** Plain append: reset/mark/begin ordering is preserved, including across crashes. Clients bound checkpoints when queueing. */
 export function appendActivityIntent(
     current: ActivityLocalRecord | null,
     state: ActivityState,

@@ -2,6 +2,9 @@ import { MonoTypeOperatorFunction, Observable, from, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { EpgChannelMetadata } from '@iptvnator/shared/interfaces';
 import { EpgRuntimeBridgeService } from './epg-runtime-bridge.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('EPG');
 
 /**
  * Channel icons and display names from the imported XMLTV, resolved with the
@@ -53,6 +56,12 @@ export class EpgChannelMetadataLookup {
                 ).pipe(
                     this.guard<Map<string, EpgChannelMetadata | null>>(),
                     map((globalMetadataMap) => {
+                        if (
+                            metadataMap.size === 0 &&
+                            globalMetadataMap.size === 0
+                        ) {
+                            return metadataMap;
+                        }
                         fallbackChannelIds.forEach((channelId) => {
                             metadataMap.set(
                                 channelId,
@@ -62,7 +71,7 @@ export class EpgChannelMetadataLookup {
                         return metadataMap;
                     }),
                     catchError((err) => {
-                        console.error(
+                        logger.error(
                             'EPG global fallback channel metadata error:',
                             err
                         );
@@ -85,15 +94,24 @@ export class EpgChannelMetadataLookup {
         ).pipe(
             this.guard<Record<string, EpgChannelMetadata | null> | null>(),
             map((metadataByChannelId) => {
+                // A successful read answers every id (null for no match); an
+                // empty or missing record is a failed or skipped read, kept
+                // as an empty map so callers can retry instead of caching.
+                if (
+                    !metadataByChannelId ||
+                    Object.keys(metadataByChannelId).length === 0
+                ) {
+                    return new Map<string, EpgChannelMetadata | null>();
+                }
                 return new Map<string, EpgChannelMetadata | null>(
                     channelIds.map((channelId) => [
                         channelId,
-                        metadataByChannelId?.[channelId] ?? null,
+                        metadataByChannelId[channelId] ?? null,
                     ])
                 );
             }),
             catchError((err) => {
-                console.error('EPG get channel metadata error:', err);
+                logger.error('EPG get channel metadata error:', err);
                 return of(new Map<string, EpgChannelMetadata | null>());
             })
         );

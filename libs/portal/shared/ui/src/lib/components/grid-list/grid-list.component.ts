@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    ElementRef,
     computed,
     inject,
     input,
@@ -24,11 +25,14 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { SettingsStore } from '@iptvnator/services';
 import {
+    APP_ICONS,
     ProgressCapsuleComponent,
     WatchedBadgeComponent,
 } from '@iptvnator/ui/components';
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
-import { PlaylistErrorViewComponent } from '../playlist-error-view/playlist-error-view.component';
+import { StateViewComponent } from '@iptvnator/ui/state';
+import { resolveGridYear } from './grid-card-year';
+import { createGridWindow } from './grid-window.controller';
 
 interface GridListItem {
     id?: number | string;
@@ -49,8 +53,14 @@ interface GridListItem {
     epgProgram?: EpgProgram;
     epgProgress?: number;
     watchState?: PortalWatchState;
+    versionCount?: number;
+    versionFormats?: readonly string[];
     tv_archive?: number | string | null;
     tv_archive_duration?: number | string | null;
+    /** One line under the title, e.g. a new title's category and day. */
+    caption?: string;
+    /** The whole of a shortened caption, shown on hover. */
+    captionHint?: string;
     [key: string]: unknown;
 }
 
@@ -78,8 +88,12 @@ export function resolveGridRating(
 const BLANK_ARTWORK_URL_PATTERN =
     /(^|\/)blank-icon\.(?:png|jpe?g|webp|gif|svg)(?:[?#].*)?$/i;
 
-function normalizeArtworkUrl(value: string | undefined): string | undefined {
-    const trimmed = value?.trim();
+function normalizeArtworkUrl(value: unknown): string | undefined {
+    if (typeof value !== 'string') {
+        return undefined;
+    }
+
+    const trimmed = value.trim();
 
     if (!trimmed || BLANK_ARTWORK_URL_PATTERN.test(trimmed)) {
         return undefined;
@@ -95,7 +109,7 @@ function normalizeArtworkUrl(value: string | undefined): string | undefined {
     imports: [
         DatePipe,
         TranslatePipe,
-        PlaylistErrorViewComponent,
+        StateViewComponent,
         MatButtonModule,
         MatCardModule,
         MatIcon,
@@ -106,12 +120,15 @@ function normalizeArtworkUrl(value: string | undefined): string | undefined {
     ],
     host: {
         '[class.grid-list--posters-only]': 'postersOnly()',
+        '[class.grid-list--windowed]': 'gridWindow.enabled',
         '[class.grid-list--logos]': "variant() === 'logo'",
         '[attr.aria-busy]': 'isLoading()',
     },
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GridListComponent {
+    protected readonly appIcons = APP_ICONS;
+    private readonly host: HTMLElement = inject(ElementRef).nativeElement;
     private readonly failedArtworkUrls = signal<ReadonlySet<string>>(new Set());
     private readonly settingsStore = inject(SettingsStore);
     private readonly coverTitles = inject(CoverTitlesService);
@@ -133,6 +150,11 @@ export class GridListComponent {
     readonly searchTerm = input<string>('');
     readonly itemClicked = output<GridListItem>();
     readonly retryLoadMore = output<void>();
+    /** TV shell only: renders the rows around the viewport, see grid-window.ts. */
+    protected readonly gridWindow = createGridWindow(
+        this.items,
+        this.isLoading
+    );
 
     readonly variant = input<'poster' | 'logo'>('poster');
     readonly type = input<'vod' | 'series' | 'live' | string>('');
@@ -144,6 +166,7 @@ export class GridListComponent {
         );
     }
     protected readonly resolveRating = resolveGridRating;
+    protected readonly resolveYear = resolveGridYear;
     protected readonly ratingLabelKey = (item: GridListItem): string =>
         formatGridRating(item.rating_imdb)
             ? 'XTREAM.IMDB_RATING'
@@ -198,6 +221,11 @@ export class GridListComponent {
     readonly skeletonRows = computed(() =>
         Array.from({ length: 12 }, (_, index) => index)
     );
+
+    restoreScrollPosition(top: number): void {
+        this.host.scrollTo({ top });
+        this.gridWindow.synchronize();
+    }
 
     protected hasArtworkFailed(poster: string): boolean {
         return this.failedArtworkUrls().has(poster);

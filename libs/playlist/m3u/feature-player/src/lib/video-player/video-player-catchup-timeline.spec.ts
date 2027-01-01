@@ -1,5 +1,5 @@
 import { AsyncPipe } from '@angular/common';
-import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
+import { NO_ERRORS_SCHEMA, signal, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
@@ -8,6 +8,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
 import { of } from 'rxjs';
 import { By } from '@angular/platform-browser';
+import { LiveEpgPanelComponent } from '@iptvnator/ui/epg';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
@@ -16,8 +17,8 @@ import {
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
-    TmdbEnrichmentService,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
     EpgProgram,
     Settings,
@@ -50,7 +51,8 @@ import {
     StubEpgGuideComponent,
     StubEpgGuideNowPlayingComponent,
     StubEpgTimelineComponent,
-    StubPortalEmptyStateComponent,
+    EPG_PANEL_STUB,
+    StubStandbyPanelComponent,
     StubResizableDirective,
     StubSidebarComponent,
     StubWebPlayerViewComponent,
@@ -59,7 +61,6 @@ import {
 jest.unstable_mockModule('video.js', () => ({
     default: jest.fn(),
 }));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
 jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
 jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
@@ -84,7 +85,7 @@ function programme(title: string, fromHour: number, toHour: number) {
 /**
  * Catch-up programmes on the seek bar, read from the `app-web-player-view`
  * the real template binds. Kept apart from `video-player.component.spec.ts`,
- * which sits at the spec line budget.
+ * which sits at the spec line budget, like the guide test at the end.
  */
 describe('VideoPlayerComponent — catch-up timeline segments', () => {
     let VideoPlayerComponent: typeof import('./video-player.component').VideoPlayerComponent;
@@ -176,8 +177,9 @@ describe('VideoPlayerComponent — catch-up timeline segments', () => {
                         StubChannelListLoadingStateComponent,
                         StubEpgGuideComponent,
                         StubEpgGuideNowPlayingComponent,
+                        LiveEpgPanelComponent,
                         StubEpgTimelineComponent,
-                        StubPortalEmptyStateComponent,
+                        StubStandbyPanelComponent,
                         StubResizableDirective,
                         StubSidebarComponent,
                         StubWebPlayerViewComponent,
@@ -188,6 +190,7 @@ describe('VideoPlayerComponent — catch-up timeline segments', () => {
                     ],
                 },
             })
+            .overrideComponent(...EPG_PANEL_STUB)
             .compileComponents();
 
         fixture = TestBed.createComponent(VideoPlayerComponent);
@@ -242,5 +245,27 @@ describe('VideoPlayerComponent — catch-up timeline segments', () => {
         expect(forwarded()).toEqual([
             { startSeconds: 0, endSeconds: HOUR, title: 'Picked' },
         ]);
+    });
+
+    it('opens the guide without a channel and keeps its grid when one starts', () => {
+        syncStoreState(null);
+        player.set(VideoPlayer.VideoJs);
+        fixture.detectChanges();
+        fixture.componentInstance.openGuide();
+        fixture.detectChanges();
+
+        const query = (type: Type<unknown>) =>
+            fixture.debugElement.query(By.directive(type));
+        const grid = query(StubEpgGuideComponent).componentInstance;
+        const strip = () =>
+            query(StubEpgGuideNowPlayingComponent).componentInstance;
+        expect(strip().idle()).toBe(true);
+
+        syncStoreState(sampleChannel);
+        fixture.detectChanges();
+
+        expect(query(StubEpgGuideComponent).componentInstance).toBe(grid);
+        expect(strip().idle()).toBe(false);
+        expect(strip().channelName()).toBe(sampleChannel.name);
     });
 });

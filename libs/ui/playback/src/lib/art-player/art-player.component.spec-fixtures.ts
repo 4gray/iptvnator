@@ -6,11 +6,14 @@ export class MockArtplayer {
     static AUTO_PLAYBACK_TIMEOUT = 0;
 
     readonly video = document.createElement('video');
-    readonly setting = { add: jest.fn() };
-    readonly on = jest.fn();
-    readonly off = jest.fn();
-    readonly destroy = jest.fn();
-    readonly toggle = jest.fn();
+    readonly template = { $player: document.createElement('div') };
+    readonly setting = { add: vi.fn() };
+    readonly on = vi.fn();
+    readonly off = vi.fn();
+    readonly destroy = vi.fn(() => {
+        (this.options['container'] as HTMLElement).replaceChildren();
+    });
+    readonly toggle = vi.fn();
     readonly currentTime = 0;
     readonly duration = 0;
     seek = 0;
@@ -18,6 +21,8 @@ export class MockArtplayer {
     volume: number;
 
     constructor(readonly options: Record<string, unknown>) {
+        this.template.$player.append(this.video);
+        (options['container'] as HTMLElement).append(this.template.$player);
         this.volume = Number(options['volume'] ?? 1);
         const stored = JSON.parse(
             localStorage.getItem('artplayer_settings') ?? '{}'
@@ -42,24 +47,24 @@ export class MockHls {
         MANIFEST_LOADING: 'manifestLoading',
     };
 
-    static isSupported = jest.fn(() => true);
+    static isSupported = vi.fn(() => true);
 
     readonly handlers = new Map<string, (...args: unknown[]) => void>();
-    readonly on = jest.fn(
+    readonly on = vi.fn(
         (event: string, handler: (...args: unknown[]) => void) => {
             this.handlers.set(event, handler);
         }
     );
-    readonly off = jest.fn(
+    readonly off = vi.fn(
         (event: string, handler: (...args: unknown[]) => void) => {
             if (this.handlers.get(event) === handler) {
                 this.handlers.delete(event);
             }
         }
     );
-    readonly loadSource = jest.fn();
-    readonly attachMedia = jest.fn();
-    readonly destroy = jest.fn();
+    readonly loadSource = vi.fn();
+    readonly attachMedia = vi.fn();
+    readonly destroy = vi.fn();
     readonly audioTracks: unknown[] = [];
 
     constructor() {
@@ -69,25 +74,25 @@ export class MockHls {
 
 export class MockMpegTsPlayer {
     readonly handlers = new Map<string, (...args: unknown[]) => void>();
-    readonly attachMediaElement = jest.fn();
-    readonly on = jest.fn(
+    readonly attachMediaElement = vi.fn();
+    readonly on = vi.fn(
         (event: string, handler: (...args: unknown[]) => void) => {
             this.handlers.set(event, handler);
         }
     );
-    readonly off = jest.fn(
+    readonly off = vi.fn(
         (event: string, handler: (...args: unknown[]) => void) => {
             if (this.handlers.get(event) === handler) {
                 this.handlers.delete(event);
             }
         }
     );
-    readonly load = jest.fn();
-    readonly play = jest.fn();
-    readonly pause = jest.fn();
-    readonly unload = jest.fn();
-    readonly detachMediaElement = jest.fn();
-    readonly destroy = jest.fn();
+    readonly load = vi.fn();
+    readonly play = vi.fn();
+    readonly pause = vi.fn();
+    readonly unload = vi.fn();
+    readonly detachMediaElement = vi.fn();
+    readonly destroy = vi.fn();
 
     constructor() {
         mpegTsInstances.push(this);

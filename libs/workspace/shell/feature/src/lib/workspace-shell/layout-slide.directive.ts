@@ -6,13 +6,12 @@ import {
     inject,
     input,
 } from '@angular/core';
+import { prefersReducedMotion } from '@iptvnator/ui/motion';
 
 /** Matches the context panel's own width transition. */
 export const LAYOUT_SLIDE_DURATION_MS = 180;
 
 export const LAYOUT_SLIDE_ACTIVE_CLASS = 'layout-slide-active';
-
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 /**
  * Slides shell chrome from where it was to where a layout change put it
@@ -168,11 +167,4 @@ export function translateX(transform: string): number {
     const parts = values[2].split(',').map(Number);
     const x = values[1] ? parts[12] : parts[4];
     return Number.isFinite(x) ? x : 0;
-}
-
-function prefersReducedMotion(): boolean {
-    return (
-        typeof matchMedia === 'function' &&
-        matchMedia(REDUCED_MOTION_QUERY).matches
-    );
 }

@@ -1,7 +1,7 @@
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { createMovieDownloadSnapshot } from '@iptvnator/portal/shared/util';
-import { DownloadsService } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import { DialogService } from '@iptvnator/ui/components';
 import { resolveXtreamVodPlaybackSource } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -157,6 +157,9 @@ export class VodDetailsDownloadsService {
             title: this.translateService.instant(
                 'DOWNLOADS.CANCEL_CONFIRM_TITLE'
             ),
+            subtitle:
+                this.activeDownload()?.title ||
+                this.translateService.instant('DIALOGS.CANCEL_DOWNLOAD'),
             message: this.translateService.instant(
                 'DOWNLOADS.CANCEL_CONFIRM_MESSAGE'
             ),

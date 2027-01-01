@@ -23,7 +23,7 @@ describe('replaceOwnedExternalSession', () => {
     function playback(active: ExternalPlayerSession | null) {
         return {
             activeSession: signal(active),
-            closeSession: jest.fn().mockResolvedValue(undefined),
+            closeSession: vi.fn().mockResolvedValue(undefined),
         };
     }
 
@@ -53,7 +53,7 @@ describe('replaceOwnedExternalSession', () => {
     it('cancels the replacement when the close fails', async () => {
         const external = playback(session());
         external.closeSession.mockRejectedValue(new Error('busy'));
-        const warn = jest.fn();
+        const warn = vi.fn();
         await expect(
             replaceOwnedExternalSession(external, () => true, warn)
         ).resolves.toBe(false);

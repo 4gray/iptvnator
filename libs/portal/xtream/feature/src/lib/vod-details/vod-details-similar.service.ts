@@ -1,17 +1,10 @@
+import { Injectable, Signal, computed, inject, signal } from '@angular/core';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
-    Injectable,
-    Signal,
-    computed,
-    effect,
-    inject,
-    signal,
-    untracked,
-} from '@angular/core';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import {
-    CrossPortalSimilarItem,
-    CrossPortalSimilarService,
-} from '@iptvnator/services';
+    createSimilarInSources,
+    SourceChoiceService,
+} from '@iptvnator/portal/shared/data-access';
+import type { CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
 import {
     normalizeTitleKeys,
     XtreamVodInfo,
@@ -35,7 +28,7 @@ import {
 @Injectable()
 export class VodDetailsSimilarService {
     private readonly xtreamStore = inject(XtreamStore);
-    private readonly crossPortalSimilar = inject(CrossPortalSimilarService);
+    private readonly sourceChoice = inject(SourceChoiceService);
 
     private vodInfo: Signal<XtreamVodInfo | null> = signal(null);
     private routeContentId: Signal<number> = signal(NaN);
@@ -60,10 +53,16 @@ export class VodDetailsSimilarService {
             : [];
     });
 
+    /** False once this source stops answering: another copy takes over. */
+    private readonly opensHere = computed(() => {
+        const playlistId = this.xtreamStore.currentPlaylist()?.id;
+        return !playlistId || this.sourceChoice.opensIn(playlistId);
+    });
+
     /** TMDB recommendations matched against the loaded VOD catalog. */
     readonly similarItems = computed<SimilarCatalogItem[]>(() => {
         const info = this.vodInfo();
-        if (!info?.tmdb_recommendations?.length) {
+        if (!info?.tmdb_recommendations?.length || !this.opensHere()) {
             return [];
         }
 
@@ -74,8 +73,12 @@ export class VodDetailsSimilarService {
         );
     });
 
-    /** Recommendations found in the user's OTHER portals (Electron only). */
-    private readonly crossPortalItems = signal<CrossPortalSimilarItem[]>([]);
+    /** Recommendations found in the user's OTHER sources (Electron only). */
+    private readonly inOtherSources = createSimilarInSources({
+        type: 'movie',
+        recommendations: () => this.vodInfo()?.tmdb_recommendations,
+        excludePlaylistId: () => this.xtreamStore.currentPlaylist()?.id,
+    });
 
     readonly similarInPortals = computed<CrossPortalSimilarItem[]>(() => {
         const localTitles = new Set(
@@ -84,40 +87,8 @@ export class VodDetailsSimilarService {
             )
         );
 
-        // Filtered on read: a relock hides matches cached while unlocked.
-        return this.crossPortalSimilar
-            .visible(this.crossPortalItems())
-            .filter(
-                (item) => !localTitles.has(normalizeTitleKeys(item.title).exact)
-            );
-    });
-
-    private readonly loadCrossPortalSimilar = effect(() => {
-        const recommendations = this.vodInfo()?.tmdb_recommendations;
-        const playlistId = this.xtreamStore.currentPlaylist()?.id;
-
-        untracked(() => {
-            this.crossPortalItems.set([]);
-            if (
-                !recommendations?.length ||
-                !this.crossPortalSimilar.isAvailable
-            ) {
-                return;
-            }
-
-            void this.crossPortalSimilar
-                .matchRecommendations(recommendations, 'movie', {
-                    excludePlaylistId: playlistId,
-                })
-                .then((items) => {
-                    // The user can open another film across the lookup, and
-                    // the rail must not describe the one they left.
-                    if (
-                        this.vodInfo()?.tmdb_recommendations === recommendations
-                    ) {
-                        this.crossPortalItems.set(items);
-                    }
-                });
-        });
+        return this.inOtherSources().filter(
+            (item) => !localTitles.has(normalizeTitleKeys(item.title).exact)
+        );
     });
 }

@@ -1,40 +1,108 @@
+@if (folderView(); as folders) {
+    @if (folders.folders().length || folders.selectionMode()) {
+        <app-favorite-folders-toolbar
+            [view]="folders"
+            (keydown.escape)="onSelectionEscape($event)"
+        />
+    }
+}
 <div
     appChannelScrollFocus
     [attr.aria-label]="'HOME.PLAYLISTS.CHANNELS' | translate"
     class="nav-list app-scrollbar"
+    data-collection-scroll="channels"
     cdkDropList
-    [cdkDropListDisabled]="!canDragDrop()"
+    [cdkDropListDisabled]="!canDragDrop() && !canDragToFolder()"
+    [cdkDropListSortingDisabled]="!canDragDrop()"
+    (keydown.escape)="onSelectionEscape($event)"
     (cdkDropListDropped)="onDrop($event)"
 >
     @if (enrichedChannels().length === 0) {
-        <div class="empty-state">
-            <mat-icon class="empty-icon">star_border</mat-icon>
-            @if (hasSearchTerm()) {
-                <p class="empty-title">
-                    {{ 'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS' | translate }}
-                </p>
-                <p class="empty-hint">
-                    {{
-                        'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS_HINT' | translate
-                    }}
-                </p>
-            } @else {
-                <p class="empty-title">
-                    {{ 'WORKSPACE.GLOBAL_FAVORITES.EMPTY_TITLE' | translate }}
-                </p>
-                <p class="empty-hint">
-                    {{ 'WORKSPACE.GLOBAL_FAVORITES.EMPTY_HINT' | translate }}
-                </p>
-            }
-        </div>
+        @let folderFiltered = folderView()?.hasFolderAssignments();
+        @if (folderView()?.currentFolder() && !folderFiltered) {
+            <!-- Below the folder toolbar's h2. -->
+            <app-state-view
+                size="panel"
+                [headingLevel]="3"
+                variant="empty"
+                mascot="favorite-folder"
+                [heading]="
+                    'WORKSPACE.FAVORITE_FOLDERS.EMPTY_FOLDER' | translate
+                "
+                [actionLabel]="
+                    'WORKSPACE.FAVORITE_FOLDERS.OPEN_UNFILED' | translate
+                "
+                (action)="folderView()?.selectUnfiled()"
+            />
+        } @else if (
+            hasSearchTerm() && channels().length > 0 && searchClearable()
+        ) {
+            <!-- The search hid every row here (a folder's rows included):
+                 the result is expected here, so the way out sits here too. -->
+            <app-state-view
+                size="panel"
+                [headingLevel]="folderView()?.folders()?.length ? 3 : 2"
+                variant="no-results"
+                data-test-id="live-search-no-matches"
+                [heading]="
+                    'CHANNELS.NO_MATCHES_FOR'
+                        | translate: { term: searchTermInput().trim() }
+                "
+                [description]="'CHANNELS.NO_MATCHES_HINT' | translate"
+                [actionLabel]="'CLEAR_SEARCH' | translate"
+                (action)="clearSearchRequested.emit()"
+            />
+        } @else {
+            @let noResults = hasSearchTerm() || folderFiltered;
+            <!-- The folder toolbar's h2 shows once there are folders. -->
+            <app-state-view
+                size="panel"
+                [headingLevel]="folderView()?.folders()?.length ? 3 : 2"
+                [variant]="noResults ? 'no-results' : 'empty'"
+                [icon]="noResults ? null : appIcons.favoriteOutline"
+                [heading]="
+                    (noResults
+                        ? 'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS'
+                        : 'WORKSPACE.GLOBAL_FAVORITES.EMPTY_TITLE'
+                    ) | translate
+                "
+                [description]="
+                    (folderFiltered
+                        ? 'WORKSPACE.FAVORITE_FOLDERS.FILTERED_FOLDER_HINT'
+                        : hasSearchTerm()
+                          ? 'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS_HINT'
+                          : 'WORKSPACE.GLOBAL_FAVORITES.EMPTY_HINT'
+                    ) | translate
+                "
+            />
+        }
     }
 
     @for (ch of enrichedChannels(); track trackByUid($index, ch)) {
+        @let showFolderActions =
+            !folderView()?.selectionMode() && !!folderView()?.canFile(ch);
         <app-channel-list-item
-            [isDraggable]="canDragDrop()"
+            [class.even-rows]="!!folderView()?.canFile(ch)"
+            [isDraggable]="
+                canDragDrop() ||
+                (canDragToFolder() && !!folderView()?.canFile(ch))
+            "
+            [selectionChecked]="
+                folderView()?.selectionMode() && folderView()?.canFile(ch)
+                    ? !!folderView()?.selectedUids()?.has(ch.uid)
+                    : null
+            "
+            (selectionChanged)="folderView()?.toggleSelected(ch.uid)"
+            (dragStarted)="onDragStarted(ch)"
+            (dragMoved)="folderView()?.updateDrag($event.event)"
+            (dragReleased)="onDragReleased($event)"
+            (dragEnded)="onDragEnded(ch)"
             [logo]="ch.logo"
             [name]="ch.name"
+            [framePlaylistId]="ch.playlistId"
+            [sourceLabel]="sourceLabel(ch)"
             [disabled]="isUnavailable(ch)"
+            [hidden]="hiding.isHidden(ch.playlistId, ch.m3uChannel)"
             [statusLabel]="
                 isUnavailable(ch)
                     ? ((ch.catalogStatus === 'missing'
@@ -59,10 +127,14 @@
             [progressPercentage]="ch.progressPercentage"
             [catchupAvailable]="catchupAvailable(ch)"
             [catchupDays]="catchupDays(ch)"
-            [showFavoriteButton]="true"
+            [showFavoriteButton]="!folderView()?.selectionMode()"
             [isFavorite]="isChannelFavorite(ch)"
-            [showProgramInfoButton]="true"
-            [showDetailsContextMenu]="hasChannelContextMenu(ch)"
+            [showProgramDetails]="true"
+            [showFavoriteMark]="mode() !== 'favorites'"
+            [showDetailsContextMenu]="
+                !folderView()?.selectionMode() && hasChannelContextMenu(ch)
+            "
+            [showContextMenuButton]="showFolderActions"
             (clicked)="onChannelClick(ch)"
             (activated)="onChannelActivate(ch)"
             (keyboardActivated)="onPlaybackRequested(ch)"
@@ -72,6 +144,11 @@
     }
 </div>
 
+@let contextMenuHidden =
+    hiding.isHidden(
+        contextMenuChannel()?.playlistId,
+        contextMenuChannel()?.m3uChannel
+    );
 <!-- A favorite whose catalog entry is missing keeps only the actions that
      need no catalog: open in its playlist is gated by canOpenInPlaylist. -->
 <app-channel-context-menu
@@ -79,12 +156,40 @@
     [showDetails]="
         !!contextMenuChannel()?.m3uChannel && !contextMenuUnavailable()
     "
+    [showCopyStreamUrl]="
+        !!contextMenuChannel()?.m3uChannel && !contextMenuUnavailable()
+    "
     [openInPlaylistName]="
         contextMenuCanOpenInPlaylist() ? contextMenuPlaylistName() : null
     "
+    [showHide]="
+        !!contextMenuChannel()?.m3uChannel &&
+        !contextMenuUnavailable() &&
+        !contextMenuHidden
+    "
+    [showUnhide]="contextMenuHidden"
     [showRemoveFromHistory]="mode() === 'recent'"
+    [favoriteFolderAction]="
+        contextMenuChannel() && folderView()?.canFile(contextMenuChannel()!)
+            ? 'move'
+            : null
+    "
+    (favoriteFolderRequested)="moveContextMenuChannel()"
     (mapEpg)="openEpgMapping()"
     (details)="openChannelDetails()"
+    (copyStreamUrl)="copyStreamUrl()"
+    (hide)="
+        hiding.toggle(
+            contextMenuChannel()?.playlistId,
+            contextMenuChannel()?.m3uChannel
+        )
+    "
+    (unhide)="
+        hiding.toggle(
+            contextMenuChannel()?.playlistId,
+            contextMenuChannel()?.m3uChannel
+        )
+    "
     (openInPlaylist)="openContextMenuChannelInPlaylist()"
     (removeFromHistory)="removeContextMenuChannel()"
 />

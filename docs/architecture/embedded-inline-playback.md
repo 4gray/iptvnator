@@ -115,6 +115,7 @@ Current contract:
 - Linux controls that out-of-process MPV instance through a private JSON IPC socket so duration, position, pause, volume, and seek state come from MPV instead of renderer guesses
 - Linux starts that MPV process with `WAYLAND_DISPLAY` removed, `XDG_SESSION_TYPE=x11`, and X11 video output options; otherwise MPV can pick Wayland inside a Wayland desktop session, ignore `--wid`, and open a separate window instead of embedding
 - macOS/Windows default to libmpv's OpenGL render backend with `hwdec=auto-safe`
+- Linux passes `--hwdec=auto-safe` to its out-of-process MPV (it runs with `--no-config`, so `mpv.conf` is not read); a `hwdec` line in "Extra embedded MPV options" overrides it
 - keeps the previous software renderer as a debug fallback via `IPTVNATOR_EMBEDDED_MPV_RENDERER=sw`
 - emits lightweight native diagnostics when `IPTVNATOR_TRACE_EMBEDDED_MPV=1` is set; Linux also writes MPV's own trace log to `/tmp/iptvnator-embedded-mpv.log`
 - exposes an IPTVnator-owned fullscreen button that uses the renderer fullscreen API and resyncs the native MPV view bounds after fullscreen transitions
@@ -134,6 +135,89 @@ Current limitation:
 - startup deadlocks seen during early macOS playback bring-up are mitigated, but the feature is still kept behind the explicit experiment flag until more interaction and packaging coverage is proven
 - because of that, the setting is auto-sanitized back to the default inline player unless support detection reports that the experimental runtime is available
 - this follows the rollout gate: keep the native work in-tree, but do not leave it user-facing until playback, resize, focus, and packaging are stable
+
+## Android TV Native Playback Pilot
+
+The Android shell can opt into a separate fullscreen Media3 activity. The web
+player unmounts its engine for the handoff and accepts the native activity's
+watch time and VOD position only while the originating playback owner is current.
+Returning to the web player cancels a pending Media3 launch before remounting,
+including while the local Activity Sync write is still pending.
+If Activity Sync is recording the start of a VOD session, the Media3 handoff
+waits for that local write so a reloaded WebView can recover the position.
+A handoff keeps the saved offset while the web engine is seeking to it. On
+return from Media3, early web ticks cannot update local or shared progress.
+Time spent playing still counts toward watch history while the seek is unsettled.
+Turning the pilot off also remounts the web player with this guard.
+The final native position settles the resume guard and persists immediately,
+including when the viewer seeks and leaves before the watch-history threshold
+or Media3 cannot determine the VOD duration.
+Media3 applies a saved offset after the stream is ready and starts at the
+default position if the stream is shorter than that offset. A source that
+cannot seek keeps its previous resume point on Back or Home and still reports
+watch time. Natural VOD completion reports the terminal position, using the
+final playhead as the duration when the stream supplies none. It closes the
+native activity and reaches the same series autoplay handler as the web player
+after the WebView's foreground playback guard clears. The app translates both
+handoff actions using its selected language. Exiting releases the Android media
+session before the WebView can launch the next stream.
+Rotation updates the viewport in place so the original WebView still receives
+the result.
+When native playback ends, Android writes the position to app-private
+storage before returning to the web player. It retains the position until
+the WebView acknowledges it, including after Home or a failed web write. The checkpoint
+listener loads only with the Android bridge. If its module fails to load, startup
+continues and Android keeps the pending checkpoint for a later page load.
+The listener saves through the portal resume
+store for the original WebView origin and source profile. A page in another
+profile leaves the checkpoint pending. The shell advertises
+`iptvnatorAndroidScopedCheckpoints` with playback availability. Native handoff for
+a named profile requires that capability; older APKs keep playback in the web
+engine so their checkpoint allowlist cannot silently assign it to Default. A profile switch retires the web session
+and closes a dispatched native launch with `finishNative`, retaining its launch
+scope and checkpoint. The shell finishes the matching child through its final
+snapshot path, so a seek just before a profile switch does not fall back to the
+previous timer sample. A deferred launch is cancelled before posting. Older shells
+that do not advertise scoped checkpoints receive `stopNative` instead, so outgoing
+Default playback also stops on a profile switch. Named profiles use the web engine
+on those older shells.
+While Android can replay an older
+position, a reset or backup restore records its time with the position change.
+Older checkpoints cannot undo that change. Android reports when the durable
+queue and active launch are empty. The WebView then removes the reset markers
+and skips new markers until the next native launch.
+While a reset is pending, Android retains the checkpoint so
+recovery can retry if the reset fails. An older Android checkpoint cannot
+replace a newer local position staged for retry. Bulk resets record the exact
+episode IDs from the reset request, including episodes with no saved position.
+Adjacent IDs share a compact range in storage. Checkpoints for other episodes
+stay eligible for recovery even if their season changed. Retries retain the original
+playback time when comparing positions for recovery.
+Deleting a playlist or restoring all of its positions replaces its individual
+reset markers with a single playlist-wide marker in the same storage write.
+Activity Sync uses server timestamps to order acknowledged positions across
+devices. Mirroring acknowledged positions into local storage keeps the server
+timestamp for recovery after opt-out.
+While a VOD plays, Android keeps an in-memory checkpoint so a launcher relaunch
+can recover progress even if it clears the player before the pause callback.
+Autoplay and watch-history confirmation require the original screen.
+The web engine can resume explicitly from that position. The
+[Android shell guide](../../tv-shell/README.md#trying-the-built-in-player)
+documents eligible streams, the bridge's header policy and device validation.
+The pilot is unavailable when parental controls are enabled. Android can
+handoff temporary live Stalker and Ministra links when the host supplies a
+fresh-link resolver. The player invokes it after releasing the web engine and
+discards the result if the original playback owner changed. A saved web engine
+change loads the target engine before asking for the fresh link, then mounts
+the engine with the result. A preference change during renewal takes effect
+after the current request settles. A retry queued
+during tuning runs if the original channel remains selected. If a link request
+is canceled for that channel without a newer tune, the player offers another
+web recovery attempt. Enabling parental controls cancels the Media3 handoff.
+Web recovery follows the portal's parental access checks and renews the link
+for a channel that remains available. If Android recreates Media3 during a
+temporary live session, the activity returns to the WebView with its playback
+result so a subsequent handoff can request a new link.
 
 ## Two-State Detail Layout (Browse ↔ Watch)
 
@@ -193,18 +277,34 @@ Contracts:
 `PortalInlinePlayerComponent`
 (`libs/ui/playback/src/lib/portal-inline-player/`) wraps the projected
 `WebPlayerViewComponent` in a `.player-shell__viewport` "theater stage".
-The stage spans the full content width and is capped at
-`min(70vh, 720px)`; on wide-short windows it becomes wider than 16:9. The
+The stage spans the full width of the detail pane, starts at its top edge
+(no card, padding or radius around it) and is capped at
+`min(76vh, 960px)`; on wide-short windows it becomes wider than 16:9. The
 player is sized as the largest 16:9 box that fits the stage height and is
 centered, so the leftover is always the stage's own black background — never
 a stray strip of app surface. This is the YouTube-style letterbox and is the
 default behavior for every inline engine.
 
-The surrounding panel uses the app's widget surface and text tokens in both
-themes. Its header keeps a single-line, ellipsized title and a labelled copy
-icon beside the secondary Close player action; below 600 px of panel width,
-actions move below the title. The detail shell aligns the player with the
-episode section and separates them by 24 px (16 px below 800 px of pane width).
+The title and the actions (sources, start over, copy stream URL, close) are one
+`.player-shell__header` with two placements, chosen by `overlayChrome()`:
+
+- Web players with shared controls (HTML5, Video.js, ArtPlayer): the header
+  lies on the picture's top edge inside `.player-shell__screen`, the 16:9 box
+  that wraps `WebPlayerViewComponent`. It has no wiring to the controls: CSS
+  shows it while `.player-controls__bottom-scrim--visible` is present, while
+  one of its buttons is hovered or keyboard-focused, and whenever the player
+  has no controls mounted (loading, playback error), so closing is always
+  reachable. Close sits in the corner; the controls' Stream info button is
+  moved one slot left inline (not in fullscreen, where the header is not
+  shown and the controls render their own title).
+- Embedded MPV and the native web controls: a single 48 px bar above the
+  stage on the widget surface, always visible, with a labelled Close player
+  button. Below 600 px of panel width its actions move below the title.
+
+The title is a single ellipsized line and stays the page's `h1` in both
+placements. The detail shell separates the stage from the episode section by
+24 px (16 px below 800 px of pane width); the sections below keep the page's
+side padding.
 
 The optional `playerAmbientMode` setting (Settings → Playback, default off,
 shown only for the built-in web players) renders a blurred, dimmed copy of the
@@ -279,20 +379,21 @@ drawn in the player's `--pc-progress` like the dock's Up next card.
 
 Season navigation inside `SeasonContainerComponent` uses season tabs
 (`SeasonTabsComponent`; a dropdown beyond 6 seasons) instead of the old
-seasons-grid + "Back to seasons" level. A season is auto-selected
-(inline-playing episode's season → most recently updated in-progress
-episode's season → earliest season with unwatched episodes → latest
-non-empty season; Stalker lazy-VOD series with unhydrated seasons pin
-the fallback to the first season still to load or holding episodes
-(`unloadedSeasonKeys`: a season the portal answered empty is passed over)
-because a pending season's watched state is unknown,
-and the empty→loaded positions flip caused by the session's own watched
-toggles never re-resolves the selection). Extras (season 0, by the
-episodes' season or, unloaded, the key: `isExtrasSeason`) steer none of
-the last three while the series' other seasons hold, or may still hold,
-episodes, as with its next episode, so the page does not open on Specials;
-only a playing extra opens its season. The
-auto-selection emits `seasonSelected`,
+seasons-grid + "Back to seasons" level. The picker opens the inline-playing
+episode's season first. If the latest activity is an unfinished episode, the
+picker opens its season, including after a short launch. It then tries the most
+recent in-progress episode's season, followed by the first season with an
+unwatched episode or pending list after the last watched episode. The picker
+and quick start both use natural season order,
+including named seasons such as Season 2 and Season 10. The picker falls back
+to the earliest unwatched season or the latest non-empty season when the
+series is watched. With pending regular seasons and
+no next season derived from progress, Stalker opens the first season still to
+load or holding episodes. A manual pick or local watched toggle holds the
+selection while progress arrives for the current series. Extras (season 0)
+stay outside auto-selection while regular seasons have episodes or are still
+pending. The currently playing episode can still open its Extras season.
+Auto-selection emits `seasonSelected`,
 so host lazy-load/enrichment hooks (Stalker VOD-series episode fetch,
 TMDB season fetch, Xtream `enrichSelectedSerialSeason`) fire on open
 without a click. Switching tabs never stops playback; a "back to playing
@@ -590,9 +691,11 @@ Current contract:
 - The shared navigation payload contains `canPrevious`, `canNext`, and
   `autoplayEnabled`. Player controls disable previous on the first episode and
   next on the last episode of the current season.
-- Autoplay is enabled by default for series playback. On `playbackEnded`, the
-  portal detail host starts the next episode only when `canNext` is true for the
-  current season.
+- Settings → Playback → Automatically play the next episode controls inline
+  series autoplay for Xtream and Stalker. The setting defaults to on for new
+  and existing profiles. On `playbackEnded`, the portal detail host advances
+  when autoplay is enabled and `canNext` is true for the current season.
+  The manual Previous and Next actions are available with either setting.
 - Autoplay and Next never cross season boundaries or lazy-load another season.
   Quick start remains the flow that may choose an episode from another loaded or
   newly loaded season before playback begins.
@@ -606,7 +709,8 @@ M3U, Xtream, and Stalker inline playback, including live streams opened from
 favorites and recently viewed collections.
 
 The mounted engine resolves in a fixed order: temporary recovery override →
-host `playerOverride` input → the saved player read from the live
+the silent-audio notice's per-video Embedded MPV choice → host
+`playerOverride` input → the saved player read from the live
 `SettingsStore` signal (Video.js as the last-resort default). The saved player
 is deliberately NOT a mount-time storage snapshot: persisting a different
 player — from the settings page or the command palette — re-applies to every
@@ -698,10 +802,11 @@ available only through the pre-existing playback metadata used by Retry, Copy
 URL, and explicit external-player actions; it is never copied from VHS error
 metadata.
 
-HLS.js errors cross one shared sanitizer boundary before HTML5 or ArtPlayer can
-emit a diagnostic. The boundary retains only allowlisted engine `type` and
-`details` identifiers, the final fatal/recoverable disposition, a stage derived
-from exact details (`manifest`, `level`, `segment`, `key`, `media`, or
+HLS.js errors cross the `@iptvnator/playback/util/hls-diagnostics` entry point
+before HTML5 or ArtPlayer can emit a diagnostic. The shared playback utility
+stays independent of the hls.js runtime. The sanitizer retains only allowlisted
+engine `type` and `details` identifiers, the final fatal/recoverable disposition,
+a stage derived from exact details (`manifest`, `level`, `segment`, `key`, `media`, or
 `unknown`), a structured failure kind, and a validated `response.code`.
 Recoverable events return no terminal diagnostic. Exact codec, decrypt/key
 system, network/timeout/HTTP, and media/mux evidence select the corresponding
@@ -719,7 +824,7 @@ external-player workflows; it is not copied from the HLS error payload into
 the evidence or technical details. HLS startup development logs are event-only:
 they do not include provider-supplied channel names or source URLs.
 
-Shaka Player `5.2.12` errors cross a separate structured boundary before the
+Shaka Player `5.3.8` errors cross a separate structured boundary before the
 HTML5 or ArtPlayer DASH session emits a diagnostic. Version-locked tests assert
 the installed Shaka version plus the public `Severity`, `Category`, and selected
 online-playback `Code` values used by the boundary. Evidence retains only
@@ -902,6 +1007,77 @@ Copy success/failure is announced accessibly; changing diagnostics refreshes the
 report and clears the prior result. The report contains source facts, not proof
 that a license, codec or stream is playable.
 
+### Silent audio notice
+
+Chromium has no AC-3, E-AC-3 or DTS decoder, and for native files (MKV, MP4)
+it drops such a track without an error: the picture plays and the sound is
+missing. That is not a terminal failure, so it gets no diagnostic and no
+overlay. `AudioDecodeNoticeDirective` (`appAudioDecodeNotice` on the Video.js,
+HTML5 and ArtPlayer engines in `WebPlayerViewComponent`) samples the engine's
+`<video>` once a second through `AudioDecodeWatch` and reads Chromium's
+`webkitAudioDecodedByteCount` / `webkitVideoDecodedByteCount`. The pure
+`evaluateAudioDecode()` in `@iptvnator/playback/util` reports missing audio
+after four seconds of advancing playback (paused time and seek jumps do not
+count) in which video bytes were decoded and not a single audio byte was.
+
+- One verdict per source: `currentSrc` identifies it, so a channel change on
+  the same element starts over, and a decoded audio byte settles it silently.
+- The counters keep counting on a muted element or at volume zero, so the
+  check reports decoding, not audibility; it never reads the volume.
+- A source with no audio track at all is indistinguishable from an
+  undecodable one. The message is therefore conditional ("if this video
+  should have sound").
+- Browsers without the counters (Firefox, Safari) stop the watch on the first
+  sample. Embedded MPV, external players and the Android TV native path are
+  not watched.
+
+The notice is an info toast from `NotificationService`. It is sticky and
+offers **Switch to Embedded MPV** only when three things hold:
+`RuntimeCapabilitiesService.supportsEmbeddedMpv`, a `supported` answer from
+`getEmbeddedMpvSupport()`, and `WebPlayerEmbeddedMpvMove.canMove()` for the
+view's playback. The last one fails for DASH and DRM sources, which hosts keep
+on Shaka engines, and while a host's `playerOverride` pins a player other
+than the saved one.
+The action switches this video only and leaves the saved `player` setting
+untouched: `WebPlayerEmbeddedMpvMove.selected` names Embedded MPV, which the
+view's engine choice reads ahead of the host `playerOverride`, until the
+playback session key changes (the next video, or a return to this one later)
+or the user saves a different player. In the same turn it clears a recovery
+switch's temporary player, so the mounted view swaps straight to Embedded
+MPV. A VOD continues from the engine's current time: the move hands that
+position to Embedded MPV as the `startTime` of this exact playback object,
+for the one Embedded MPV run the move starts. A later source never inherits
+it, and once the view has left Embedded MPV again a return through the
+settings starts like any other run; live playback starts at the live edge.
+Otherwise the toast suggests MPV or VLC and has no action; it shows in
+fullscreen too, since the app's `FullscreenOverlayContainer` hosts overlays.
+The toast is tied to its source through the `signal` notification option: a
+source change on the element or the engine's teardown aborts it, which
+dismisses the toast and disarms its action, so a later channel never shows a
+stale notice. The signal is checked again after the snack-bar chunk loads, so
+a notice aborted during that load never opens.
+`apps/web-e2e/src/web-player-audio-decode.e2e.ts` plays VP9 fixtures with
+E-AC-3 and with Opus audio and checks that only the first raises the notice.
+
+## HEVC In HLS Segments
+
+VHS repackages MPEG-TS segments with mux.js, which knows only H.264 video. It
+drops an HEVC track without an error, so Video.js would play the sound under a
+black picture (#2601). hls.js and mpegts.js repackage HEVC, and VHS plays it
+from fMP4 segments, so only HLS with MPEG-TS segments in Video.js is affected.
+
+`watchVjsHevcSegments` reads the program map of the segments VHS downloads
+(`readMpegTsVideoCodec`, no extra request) and stops at the first one that
+names a video codec. For HEVC without H.264, `WebPlayerRecoveryActions.switchToHlsJs`
+continues the playback in the HTML5 player as a recovery switch does: the
+saved player stays, the switch ends with the playback session key, and a
+single-use link is renewed first. Video.js counts as attempted, so a later
+hls.js failure does not offer it back, and once HTML5 has been attempted there
+is no further automatic switch. On a machine without an HEVC decoder hls.js
+fails and the diagnostic panel replaces the black picture. Segments encrypted
+as a whole (AES-128) cannot be read this way and keep the old behavior.
+`apps/web-e2e/src/videojs-hevc-hls.e2e.ts` covers the switch.
+
 ## Recovery Recommendation Policy
 
 Recommendations change playback paths only when structured evidence supports
@@ -953,6 +1129,34 @@ does not infer transferability from a message or URL. Eligible Electron portal
 fallback requests keep using the original `ResolvedPortalPlayback`, so the
 existing host path can forward its required headers and playback metadata.
 
+## Cross-Origin Retry For Redirected Movies
+
+Some providers answer every request for a movie with a redirect to a different
+delivery host. A renderer loaded from `file://` sends each new byte range to
+the provider again, and Chromium does not join ranges from two origins in a
+media element without CORS: a seek, a resume or the next range ends in
+`MediaError` code 2, or code 4 before the first frame. With
+`crossorigin="anonymous"` Chromium stays on the first delivery host.
+
+`WebPlayerCrossOriginRetry` therefore restarts a failed movie or episode once
+with that attribute, in the same engine and from the failed position, before
+any diagnostic is shown. The first attempt never uses it, because a host
+without CORS headers would stop playing. The retry runs after engine sniffing
+and applies per playback session, stream URL and engine. It covers native
+containers only and skips live streams, DRM, single-use links, decode errors
+and HTTP errors. It needs the Electron request scope, which adds a missing CORS
+header to the selected URL and its redirects (see
+[Electron security](electron-security.md#playback-cors-compatibility)); the PWA
+keeps its previous behavior. A delivery host that sends no CORS header of its
+own can still fail on later ranges, and then the diagnostic appears.
+
+**Start over** in the player header restarts a movie or episode from zero, also
+from the error screen. Web engines are remounted with a zero resume point.
+Embedded MPV seeks while it plays or is paused and reloads the file from zero
+otherwise, because a failed session cannot seek. The first played position
+after a restart is sent as a `checkpoint`, so progress writers still waiting for
+the old resume point save it.
+
 ## Recovery Session Lifecycle And Privacy
 
 Each mounted `WebPlayerViewComponent` owns one in-memory recovery session for
@@ -964,6 +1168,14 @@ component also ends the session; the same key in a later component is a new
 session. Applying a different source under the same key, including another
 catch-up programme, clears only the VOD handoff position; attempts and the
 temporary player override remain available for the recovery session.
+
+The HTML5 player can receive a native `playing` event before Chromium
+decodes any video (#1959). When a video has dimensions, time is zero and
+the browser reports zero frames, the player keeps the one-time format
+retry available until it sees a frame or progress. A decode error before
+then can still trigger the existing response check, for example when a
+`.htm` URL serves HLS. Audio-only streams and MediaSource playback keep
+their existing start signal.
 
 On a terminal failure, the current binding is accepted only when both its
 generation and inline target still match. The current target becomes attempted,
@@ -1020,8 +1232,13 @@ close rejects and keeps the exact session live so a replacement cannot overlap
 it. A process-wide teardown gate starts before any potentially slow teardown
 preparation, including VLC position flush and a reused player's MPV IPC or VLC
 RC quit command, and rejects both player launches until that exact child
-reports exit; `ChildProcess.killed` is never treated as proof. If
-bounded teardown fails while a fresh launch IPC is pending, the IPC rejects and
+reports exit; `ChildProcess.killed` is never treated as proof. Reuse connections
+check the gate again before dispatching content commands.
+If the gate vetoes the first MPV `loadfile`, the launch stops the exact idle
+child before reporting the rejection and does not retry with a positional URL.
+If an unrelated child is stopping, a rejected reuse restores its still-playing
+owner in the dock.
+If bounded teardown fails while a fresh launch IPC is pending, the IPC rejects and
 the exact session becomes a closable error instead of remaining in Opening.
 If a pre-content reuse failure has no still-live displaced session to restore,
 the replacement error keeps its attached closer so Stop can retry teardown of
@@ -1049,6 +1266,18 @@ the reply wait settles the right session and no poll can save the new stream's
 position under the old content; a child that exited while its reply was in
 flight is returned as the session its exit handler settled, never reported as
 opened and never replaced by a fresh launch under that terminal session.
+A reused MPV `loadfile` carries the stream's start offset, title and optional
+HTTP values as a native JSON options object after insertion index `-1`. MPV
+does not copy these options into entries expanded from a plain M3U. The app
+also applies each stream's HTTP options to the process for the duration of
+the tune, before first loading the input over IPC. When a reuse needs different
+HTTP values, the app stops the previous input and waits for MPV to go idle
+before changing them. The Stop write transfers session ownership like a
+`loadfile` write. The app reads the original value of each option before its
+first override and restores that value when a new stream omits the option.
+A positional fallback with HTTP flags is replaced on the next tune because
+those original values are unavailable. The header list keeps MPV stringlist
+comma escaping, and the options object preserves punctuation in titles.
 MPV launches run one at a time. A reused launch waits for mpv's replies and a
 failed one for its teardown and fallback spawn, so a launch that arrives
 meanwhile, such as a quick channel switch, starts only once the previous one
@@ -1078,6 +1307,41 @@ Stop, so a retried Stop never reaches a player started later, and a late Stop
 for an older queued launch cancels only that launch. The cancelled launch
 settles only once its own Stop has: if the exit cannot be confirmed it stays a
 closable error, so Stop can be retried. App shutdown cancels the whole queue.
+An MPV child launched separately from the app is stopped on shutdown if its
+first media command has not been sent. A pending fallback also cancels on
+shutdown, even if it was already waiting for the old child to exit. A detached
+child already playing remains open. After a session receives Stop, late MPV
+media events cannot confirm it.
+The playback dock signals explicit Stop before native teardown so Xtream can
+cancel renderer-side tunes waiting for that player. A detached player's Stop
+does not cancel an inline tune. Automatic handoff closes do not send this signal.
+Parental relock uses an exact session close. When the session is queued, this
+cancels only that launch. The allowed in-flight launch can finish, and the
+newest remaining queued tune can run. After
+the queued launch starts, an exact close waits for its own closer instead of
+invoking the queued Stop handler on another player. Cancelling the active
+queue entry republishes the surviving session so the dock can still stop it.
+An exact close before the first content command preserves the reused child's
+previous owner and republishes it when it can still be stopped.
+If fallback teardown has already started, the exact close waits for that same
+child to exit before settling, even if no content command was sent.
+Once a reused process accepts a replacement content command, its previous
+session retires; the replacement alone reports the child's eventual exit.
+Overlapping VLC replacements reserve their order at the first RC write, so an
+older replacement stops sending commands and cannot restart the child on an
+RC error, even if it still owns the child. With private control, the previous
+session still owns the child while the app waits briefly for VLC to confirm it
+stopped with no input. A refused or unverified clear falls back only after that
+child exits. If the replacement is cancelled after sending clear, the previous
+session stays closable and must verify its input again before reporting playback.
+Legacy TCP control retires the previous owner at the first write.
+If another child takes the reuse slot, the session that owns the first child
+continues reading playback state from its RC port and can stop it by session
+ID.
+If the old child exits before that write and no newer launch took ownership,
+the replacement starts a fresh child.
+VLC's fallback launch without RC applies only while the original session
+still owns that child. The fallback starts with no observed playback state.
 A queued launch that finds the teardown gate closed, because the launch before
 it could not confirm its child's exit, restores the session that still owns
 that child, preferring the last launch that started (with reuse off its
@@ -1090,7 +1354,13 @@ exit is confirmed, or as a closable error when it is not. No `seek` follows
 `loadfile`: mpv rejects a seek before the file is loaded, so the resume offset
 travels as the per-file `start` option. The `loadfile` reply only acknowledges
 the command; a stream that later fails to open is reported through the reused
-child's output and exit, not through the reply.
+child's output and exit, not through the reply. Xtream guide requests observe
+the corresponding MPV playlist entry for media load confirmation separately.
+For streams without saved position metadata, MPV's socket and VLC's RC
+connection report when playback becomes idle or stopped. The exact session
+remains closable. Polling continues for the exact session so resuming in the
+player updates the guide. VLC's greeting prompt is not a status reply; the
+monitor reads both Lua RC and legacy Windows RC states.
 If Stop is observed before a pending MPV content command or VLC enqueue command
 is dispatched, that command is skipped. A source handoff also fails closed
 while a live session has no closer (`canClose: false`); renderer Dismiss is not
@@ -1113,9 +1383,9 @@ restoring stale content metadata. Such an error still participates in every
 replacement close. Stop during an in-flight MPV or VLC reuse command, including
 the teardown wait after a failed command and VLC's subsequent fallback
 port-allocation wait, settles that exact close and cancels the fallback spawn.
-If a partially applied reuse
-command is instead recovered by a fresh spawn, the old child's exit is retired
-under its previous session so it cannot close the replacement session. A
+If a partially applied reuse command is recovered by a fresh spawn, the
+replacement owns the old child until teardown is confirmed. That child's
+exit does not close the replacement session while recovery is in progress. A
 during-start Stop also settles VLC's launch IPC when a spawn error reports
 `close` without `exit`. The dock keeps Stop as the only global teardown action
 while that exact closer remains live; safe Dismiss is available only after an
@@ -1180,6 +1450,29 @@ MPV or VLC instance reuse is active and an existing process is reused, subsequen
 streams are loaded through MPV IPC or VLC RC commands and new process arguments
 are not re-applied until a fresh process starts.
 
+A fresh MPV process also gets `--hwdec=auto-safe` (`external-mpv-hwdec.ts`),
+because mpv's own default `hwdec=no` decodes in software: 100–330 mW more CPU
+per HD stream on Apple Silicon. The user's choice wins, since the command line
+would override the config file. IPTVnator adds nothing when:
+
+- the custom arguments carry `--hwdec`, `--hwdec=…` or `--no-hwdec`;
+- the `mpv.conf` mpv will read has a `hwdec`, `hwdec=…` or `no-hwdec` line.
+  That is the one in the `--config-dir=…` directory when the arguments give
+  one. Otherwise it is any of mpv's config locations: `MPV_HOME`,
+  `XDG_CONFIG_HOME/mpv` or `~/.config/mpv`, `~/.mpv`, `/etc/mpv`; on Windows,
+  `portable_config` beside `mpv.exe` and `%APPDATA%\mpv`;
+- the config cannot be read: under Flatpak, where mpv runs with the host's
+  config, or on Windows when a bare `mpv` is not found on `PATH`.
+
+`--no-config` reads no `mpv.conf`, so the default applies. Any `hwdec` line
+counts, a profile's included; `include`d files and configs under mpv's install
+prefix are not read. Kill switch: `IPTVNATOR_DISABLE_EXTERNAL_MPV_HWDEC=1` keeps
+mpv's default; remove it by 2027-03.
+
+If a private VLC RC command would exceed the `oldrc` input buffer, IPTVnator
+skips the queue commands and waits for the old process to exit before launching
+the full input in a new process.
+
 VLC enables its TCP RC interface when content metadata requires progress
 tracking or instance reuse is enabled. On Windows, these managed RC launches
 also append `--rc-quiet` after custom arguments to suppress VLC's DOS console
@@ -1238,9 +1531,19 @@ Current contract:
 - AppImage, deb/rpm, snap, macOS, and Windows keep the existing direct process spawn flow.
 - VLC keeps the current external-session flow in Flatpak, including the RC port used for progress polling.
 - MPV is intentionally reduced in Flatpak: the app does not reuse an existing MPV instance there and does not open the Unix socket bridge used for non-Flatpak progress polling.
-- VLC instance reuse is also gated off in Flatpak. Outside Flatpak the user can opt in via the "Reuse VLC instance" setting; the app then keeps a single tracked VLC process and drives subsequent stream loads through its RC interface (`clear` + `add <url> :http-*`) instead of spawning a new window per click.
+- VLC instance reuse is also gated off in Flatpak. Outside Flatpak, "Reuse VLC
+  instance" keeps a single tracked process. When it can use the existing control
+  endpoint, the app switches media through RC. Xtream Live TV requires a private
+  Unix endpoint for RC; when unavailable, the app waits for the previous process
+  to exit before starting another. After a failed reuse attempt, a pending tune
+  checks whether another tune has already installed a reusable child. Turning
+  reuse off while a replacement is waiting for the previous child to exit
+  cancels the replacement.
+  It also stops the retained process when changing
+  control modes, even if VLC already marked its media session closed. Raw output
+  from Xtream Live TV launches is discarded because it can contain stream URLs.
 
-This keeps non-Flatpak behavior unchanged while allowing Flatpak builds to open host-installed external players.
+Flatpak can open host-installed players without app-managed instance reuse.
 
 ## Typed Playback Payload
 
@@ -1322,11 +1625,13 @@ reaches history.
   engine or format swap of the same stream keeps its progress. The radio
   `AudioPlayerComponent` confirms the same way (with the host's session key
   when given).
-- MPV/VLC cannot report whether a live stream plays, so the gate itself
-  subscribes to the Electron external-player session updates and confirms a
-  session's `streamUrl` once it is `opened` or `playing`; a launch that ends
-  in `error` is not recorded. (Subscribing in the gate, which the first
-  deferred write creates, keeps it off the initial bundle.) That
+- The gate subscribes to Electron external-player session updates and confirms
+  the launch ID, where the caller has one, or the `streamUrl` of an `opened`
+  or `playing` session once it verifies the
+  requested media. Players without readiness support confirm on opening. A
+  launch that ends before confirmation is not recorded. VLC reports an
+  unobservable fallback only after its replacement process spawns. (Subscribing
+  in the gate, which the first deferred write creates, keeps it off the initial bundle.) That
   confirmation carries no session key, so an "Open in MPV/VLC" recovery
   launch is also confirmed by the `WebPlayerViewComponent` that requested
   it, under its own session key, once the launch has opened. M3U keeps
@@ -1348,8 +1653,24 @@ player dialog.
 The new contract is:
 
 - inline detail hosts listen to `timeUpdate`
-- each host throttles saves
-- each host persists via existing playback-position infrastructure
+- every inline host (Xtream VOD and series, the Stalker catalog detail,
+  `StalkerVodPlaybackController` and series view, second-stream slots) saves
+  through the shared `createInlinePlaybackPositionWriter`
+  (`@iptvnator/portal/shared/util`), which persists via existing
+  playback-position infrastructure
+- the writer throttles timeupdate writes to one per 15 s but never drops the
+  newest position: it writes at once on a `playing: false` report (pause,
+  seek), on `reset()` (the player closes or a new playback supersedes it) and
+  on `pagehide`. A held position is written under its own media key; its
+  `onSaved` local resume state follows a successful asynchronous save and is
+  skipped after a profile change, a new playback or a different `ownerKey`.
+  Identical paused reports share the pending save until acknowledgement, without
+  advancing its publication sequence; a failed save can retry. A changed position,
+  duration, playback or profile still receives its own save.
+  A refused save is handled without publishing Resume; closing the same playback
+  can still publish its acknowledged final row. Nothing is written before the resume latch reaches
+  `startTime`. On app quit the `pagehide` write is best effort: nothing in
+  the main process waits for it
 
 This avoids coupling inline UI state to a global dialog.
 

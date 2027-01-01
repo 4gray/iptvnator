@@ -210,6 +210,13 @@ describe('stalker-vod.utils regressions', () => {
         );
     });
 
+    it.each([{ series_id: ' 42 ' }, { movie_id: 42 }])(
+        'retains the provider ID of an alternate-ID detail row %o',
+        (item) => {
+            expect(buildStalkerSelectedVodItem(item).id).toBe('42');
+        }
+    );
+
     it('normalizes nested favorite details for the shared inline detail shell', () => {
         const detailState = createStalkerInlineDetailState(
             normalizeStalkerFavoriteItem({
@@ -344,6 +351,62 @@ describe('stalker-vod.utils regressions', () => {
         expect(
             Object.keys(info).filter((key) => key.startsWith('tmdb_'))
         ).toEqual([]);
+    });
+
+    describe('inline series markers', () => {
+        it.each([true, 1, '1', 'true', 'TRUE'] as const)(
+            'normalizes series=%p as a lazy series without embedded episodes',
+            (series) => {
+                const row = {
+                    id: '44',
+                    cmd: '/media/file_44.mpg',
+                    series,
+                };
+                const favorite = normalizeStalkerFavoriteItem(
+                    row as unknown as StalkerFavoriteItem
+                );
+
+                expect(buildStalkerSelectedVodItem(row)).toEqual(
+                    expect.objectContaining({
+                        is_series: true,
+                        series: undefined,
+                    })
+                );
+                expect(normalizeStalkerVodDetailsItem(row).is_series).toBe(
+                    true
+                );
+                expect(favorite.details.is_series).toBe(true);
+                expect(favorite.details.series).toBeUndefined();
+            }
+        );
+
+        it.each([false, 0, '0', 'false', '', undefined] as const)(
+            'keeps series=%p on the movie path',
+            (series) => {
+                const row = {
+                    id: '45',
+                    cmd: '/media/file_45.mpg',
+                    series,
+                };
+
+                expect(
+                    buildStalkerSelectedVodItem(row).is_series
+                ).toBeUndefined();
+                expect(
+                    normalizeStalkerVodDetailsItem(row).is_series
+                ).toBeUndefined();
+            }
+        );
+
+        it('keeps an embedded episode list as episodes', () => {
+            const selected = buildStalkerSelectedVodItem({
+                id: '46',
+                series: [1, 2],
+            });
+
+            expect(selected.series).toEqual([1, 2]);
+            expect(selected.is_series).toBeUndefined();
+        });
     });
 
     describe('temporary-link flags survive normalization', () => {

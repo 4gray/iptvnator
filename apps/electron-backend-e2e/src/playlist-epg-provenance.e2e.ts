@@ -69,7 +69,7 @@ test('legacy SQLite EPG sources preserve provenance and removal through rename, 
             dialog.locator(
                 `[data-epg-source-state="enabled"][data-epg-source-url="${server.resourceUrl}"]`
             );
-        await expect(savedRow().locator('mat-hint')).toContainText(
+        await expect(savedRow().locator('.app-field__hint')).toContainText(
             'Saved source'
         );
         await expect(
@@ -101,7 +101,7 @@ test('legacy SQLite EPG sources preserve provenance and removal through rename, 
             app.mainWindow,
             'Synthetic renamed legacy guide'
         );
-        await expect(savedRow().locator('mat-hint')).toContainText(
+        await expect(savedRow().locator('.app-field__hint')).toContainText(
             'Saved source'
         );
         await expect(
@@ -185,7 +185,7 @@ test('playlist EPG provenance, global scope and detected counts persist in Elect
         await expect(
             dialog.getByTestId('playlist-epg-detected-count')
         ).toHaveText('From playlist: 1 of 2 enabled.');
-        await expect(row(manual).locator('mat-hint')).toContainText(
+        await expect(row(manual).locator('.app-field__hint')).toContainText(
             'Added manually'
         );
         await row(first)
@@ -194,7 +194,7 @@ test('playlist EPG provenance, global scope and detected counts persist in Elect
                 exact: true,
             })
             .click();
-        await expect(row(first).getByRole('status')).toHaveText(
+        await expect(row(first).locator('.app-field__hint')).toContainText(
             'In global EPG settings'
         );
         await expect(
@@ -205,7 +205,7 @@ test('playlist EPG provenance, global scope and detected counts persist in Elect
         ).toBeDisabled();
         for (const theme of ['light', 'dark'] as const) {
             await applyTheme(page, theme);
-            await expectTextContrast(row(first).locator('mat-hint'));
+            await expectTextContrast(row(first).locator('.app-field__hint'));
             await page.screenshot({
                 path: testInfo.outputPath(`epg-provenance-${theme}.png`),
             });
@@ -240,10 +240,10 @@ test('playlist EPG provenance, global scope and detected counts persist in Elect
         await expect(
             dialog.getByTestId('playlist-epg-detected-count')
         ).toHaveText('From playlist: 2 of 2 enabled.');
-        await expect(row(first).getByRole('status')).toHaveText(
+        await expect(row(first).locator('.app-field__hint')).toContainText(
             'In global EPG settings'
         );
-        await expect(row(second).locator('mat-hint')).toContainText(
+        await expect(row(second).locator('.app-field__hint')).toContainText(
             'From playlist'
         );
     } finally {

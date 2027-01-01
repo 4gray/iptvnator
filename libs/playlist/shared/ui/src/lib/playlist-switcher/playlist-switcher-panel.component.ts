@@ -7,6 +7,7 @@ import {
     computed,
     ElementRef,
     inject,
+    input,
     linkedSignal,
     output,
     signal,
@@ -35,15 +36,16 @@ import {
     sourceSortName,
     SourcesTypeFilter,
 } from '@iptvnator/playlist/shared/util';
+import { SettingsStore, SourceActivityService } from '@iptvnator/services';
+import { SortBy, SortService } from '@iptvnator/services/sort';
 import {
-    SortBy,
-    SortService,
-    SourceActivityService,
-} from '@iptvnator/services';
-import { PlaylistMeta, PlaylistSourceKind } from '@iptvnator/shared/interfaces';
+    PlaylistMeta,
+    PlaylistSourceKind,
+    isLabEnabled,
+} from '@iptvnator/shared/interfaces';
+import { ImeInputDirective } from '@iptvnator/ui/components';
 import { PlaylistRefreshActionService } from '../playlist-refresh-action.service';
-import { PlaylistInfoComponent } from '../recent-playlists/playlist-info/playlist-info.component';
-import { playlistInfoDialogConfig } from '../recent-playlists/playlist-info/playlist-info-dialog';
+import { openPlaylistInfoDialog } from '../recent-playlists/playlist-info/playlist-info-dialog';
 import { SourceRemovalService } from '../source-removal/source-removal.service';
 import { SourceRowComponent } from '../source-row/source-row.component';
 import { XtreamRefreshFlowService } from '../xtream-refresh-flow.service';
@@ -66,6 +68,7 @@ const KINDS: readonly PlaylistSourceKind[] = ['m3u', 'xtream', 'stalker'];
 @Component({
     selector: 'app-playlist-switcher-panel',
     imports: [
+        ImeInputDirective,
         A11yModule,
         MatButton,
         MatButtonToggleModule,
@@ -81,6 +84,7 @@ const KINDS: readonly PlaylistSourceKind[] = ['m3u', 'xtream', 'stalker'];
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlaylistSwitcherPanelComponent {
+    private readonly imeInput = viewChild(ImeInputDirective);
     private readonly activity = inject(SourceActivityService);
     private readonly context = inject(PlaylistContextFacade);
     private readonly document = inject(DOCUMENT);
@@ -100,16 +104,25 @@ export class PlaylistSwitcherPanelComponent {
         read: ElementRef,
     });
 
+    readonly libraryActive = input(false);
     readonly closeRequested = output<void>();
     private closing = false;
     readonly playlistSelected = output<string>();
     readonly addPlaylistRequested = output<void>();
     readonly accountInfoRequested = output<PlaylistMeta>();
 
+    private readonly settings = inject(SettingsStore);
+    /** The Library lab: every Xtream source as one catalog. */
+    readonly libraryOn = computed(() =>
+        isLabEnabled(this.settings.labs?.(), 'library')
+    );
+
     readonly listId = 'playlist-switcher-listbox';
     readonly kinds = KINDS;
     readonly kindLabels = { m3u: 'M3U', xtream: 'Xtream', stalker: 'Stalker' };
-    readonly currentId = this.context.resolvedPlaylistId;
+    readonly currentId = computed(() =>
+        this.libraryActive() ? null : this.context.resolvedPlaylistId()
+    );
     readonly query = signal('');
     readonly type = signal<SourcesTypeFilter>(readSwitcherType());
 
@@ -243,6 +256,9 @@ export class PlaylistSwitcherPanelComponent {
     }
 
     onSearchKeydown(event: KeyboardEvent): void {
+        // The keys belong to the input method, not to the overlay's Escape.
+        if (this.imeInput()?.isCompositionKey(event))
+            return event.stopPropagation();
         const count = this.options().length;
         switch (event.key) {
             case 'ArrowDown':
@@ -317,10 +333,7 @@ export class PlaylistSwitcherPanelComponent {
 
     openInfo(playlist: PlaylistMeta): void {
         this.close();
-        this.dialog.open(
-            PlaylistInfoComponent,
-            playlistInfoDialogConfig(playlist)
-        );
+        void openPlaylistInfoDialog(this.dialog, playlist);
     }
 
     openAccountInfo(playlist: PlaylistMeta): void {
@@ -375,6 +388,11 @@ export class PlaylistSwitcherPanelComponent {
     openAllSources(): void {
         this.close();
         void this.router.navigate(['/workspace', 'sources']);
+    }
+
+    openLibrary(): void {
+        this.close();
+        void this.router.navigate(['/workspace', 'library']);
     }
 
     /** Shift+F10 / the menu key: the highlighted row's ⋯ menu. */

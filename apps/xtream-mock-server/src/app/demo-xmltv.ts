@@ -1,20 +1,79 @@
-import { MARKETING_LIVE_CHANNELS } from '@iptvnator/shared/marketing-fixtures';
+import type { Express } from 'express';
+import { gzipSync } from 'node:zlib';
+import {
+    generateSyntheticEpg,
+    marketingProgramme,
+    marketingSlug,
+    renderMarketingM3u,
+    MARKETING_LIVE_CHANNELS,
+    type SyntheticEpgProgramme,
+} from '@iptvnator/shared/marketing-fixtures';
 
-/**
- * `/demo/guide.xml`: an XMLTV guide for the marketing live channels, so the
- * desktop app can import an EPG source that never leaves the machine. The
- * channel ids deliberately differ from any playlist's `tvg-id`, which is what
- * makes the manual "Map EPG channel" flow worth showing in guide screenshots.
- */
+/** A portable URL playlist, a playable local sample and matching XMLTV. */
+export function installDemoGuideRoutes(app: Express): void {
+    app.get(
+        ['/demo/channels.m3u8', '/demo/manual.m3u8'],
+        (request, response) => {
+            const origin = `${request.protocol}://${request.get('host')}`;
+            const mode = request.path.endsWith('/manual.m3u8')
+                ? 'manual'
+                : 'guided';
+            response
+                .type('audio/x-mpegurl')
+                .set('Cache-Control', 'no-store')
+                .send(renderMarketingM3u(origin, mode));
+        }
+    );
+    app.get(['/demo/guide.xml', '/demo/guide.xml.gz'], (request, response) => {
+        const origin = `${request.protocol}://${request.get('host')}`;
+        const xml = renderDemoXmltv(origin);
+        response.set('Cache-Control', 'no-store');
+        if (request.path.endsWith('.gz')) {
+            response.type('application/gzip').send(gzipSync(xml));
+        } else {
+            response.type('application/xml').send(xml);
+        }
+    });
+}
+
 export function renderDemoXmltv(origin: string, now = new Date()): string {
-    const slotMs = 30 * 60 * 1000;
-    const roundedNow = now.getTime() - (now.getTime() % slotMs);
+    const nowSeconds = Math.floor(now.getTime() / 1000);
     const channels = MARKETING_LIVE_CHANNELS.map((channel) => ({
-        id: `${slugify(channel.name)}.fictional`,
+        id: `${marketingSlug(channel.name)}.fictional`,
         name: channel.name,
-        icon: `${origin}/assets/marketing/logo/${slugify(channel.name)}.svg?size=256x256`,
-        titles: channel.epgTitles,
+        icon: `${origin}/assets/marketing/logo/${marketingSlug(channel.name)}.svg?size=256x256`,
+        programmes: () =>
+            generateSyntheticEpg(
+                channel.name,
+                nowSeconds - 2 * 86_400,
+                nowSeconds + 7 * 86_400,
+                channel.epgProgrammes
+            ).map((programme) => {
+                const { description, poster } = marketingProgramme(
+                    programme.title,
+                    channel.name
+                );
+                return {
+                    ...programme,
+                    description,
+                    icon: poster ? origin + poster : undefined,
+                };
+            }),
     }));
+    return renderXmltv(channels);
+}
+
+interface XmltvChannel {
+    id: string;
+    name: string;
+    icon: string;
+    programmes(): (SyntheticEpgProgramme & {
+        description?: string;
+        icon?: string;
+    })[];
+}
+
+export function renderXmltv(channels: XmltvChannel[]): string {
     const lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<!DOCTYPE tv SYSTEM "xmltv.dtd">',
@@ -24,34 +83,35 @@ export function renderDemoXmltv(origin: string, now = new Date()): string {
     for (const channel of channels) {
         lines.push(
             `  <channel id="${escapeXml(channel.id)}">`,
-            `    <display-name>${escapeXml(channel.name)}</display-name>`,
-            `    <icon src="${escapeXml(channel.icon)}" />`,
-            '  </channel>'
+            `    <display-name>${escapeXml(channel.name)}</display-name>`
         );
+        if (channel.icon)
+            lines.push(`    <icon src="${escapeXml(channel.icon)}" />`);
+        lines.push('  </channel>');
     }
 
     for (const channel of channels) {
-        for (let index = 0; index < 8; index += 1) {
-            const title = channel.titles[index % channel.titles.length];
-            const start = roundedNow + (index - 2) * slotMs;
+        for (const programme of channel.programmes()) {
+            const title = programme.title;
+            const description = programme.description;
             lines.push(
-                `  <programme start="${formatXmltvDate(start)}" stop="${formatXmltvDate(start + slotMs)}" channel="${escapeXml(channel.id)}">`,
-                `    <title>${escapeXml(title)}</title>`,
-                `    <desc>${escapeXml(`${title} on ${channel.name}, part of the fictional IPTVnator demo schedule.`)}</desc>`,
-                '  </programme>'
+                `  <programme start="${formatXmltvDate(programme.start * 1000)}" stop="${formatXmltvDate(programme.stop * 1000)}" channel="${escapeXml(channel.id)}">`,
+                `    <title>${escapeXml(title)}</title>`
             );
+            if (description)
+                lines.push(`    <desc>${escapeXml(description)}</desc>`);
+            if (programme.category)
+                lines.push(
+                    `    <category>${escapeXml(programme.category)}</category>`
+                );
+            if (programme.icon)
+                lines.push(`    <icon src="${escapeXml(programme.icon)}" />`);
+            lines.push('  </programme>');
         }
     }
 
     lines.push('</tv>', '');
     return lines.join('\n');
-}
-
-function slugify(name: string): string {
-    return name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '');
 }
 
 function formatXmltvDate(timestamp: number): string {

@@ -7,6 +7,7 @@ import {
     signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import {
@@ -34,7 +35,7 @@ import {
     type VodSourceFilterState,
 } from './vod-source-filtering.util';
 import { VodSourceRowComponent } from './vod-source-row.component';
-import { groupVodSources } from './vod-source-groups.util';
+import { groupVodSources, type VodSourceGroup } from './vod-source-groups.util';
 
 /** Below this many sources, a search box costs more than it saves. */
 const FILTER_FROM = 8;
@@ -56,6 +57,7 @@ const FILTER_FROM = 8;
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         FormsModule,
+        MatButton,
         MatIcon,
         MatMenu,
         MatMenuItem,
@@ -154,16 +156,32 @@ export class VodSourcesMenuComponent {
      * Sources collapsed per playlist. One playlist often lists the same film
      * several times; flat they are indistinguishable rows.
      */
-    readonly groups = computed(() => groupVodSources(this.visibleSources()));
+    readonly groups = computed(() => {
+        const groups = groupVodSources(this.visibleSources());
+        return [
+            ...groups.filter((group) => !group.unreachable),
+            ...groups.filter((group) => group.unreachable),
+        ];
+    });
 
-    private readonly expanded = signal<ReadonlySet<string>>(new Set());
+    /** Playlists that do not answer close the list, under their own heading. */
+    readonly firstUnreachableKey = computed(
+        () => this.groups().find((group) => group.unreachable)?.key ?? null
+    );
 
-    isExpanded(key: string): boolean {
-        return this.expanded().has(key);
+    /** Groups flipped away from their default, see `isExpanded`. */
+    private readonly toggled = signal<ReadonlySet<string>>(new Set());
+
+    /**
+     * The playlist in use starts open, because its versions are the nearest
+     * choice; the others start collapsed.
+     */
+    isExpanded(group: VodSourceGroup): boolean {
+        return this.toggled().has(group.key) !== group.hasActive;
     }
 
     toggleGroup(key: string): void {
-        this.expanded.update((keys) => {
+        this.toggled.update((keys) => {
             const next = new Set(keys);
             if (!next.delete(key)) {
                 next.add(key);

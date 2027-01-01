@@ -1,6 +1,11 @@
 import { reconcileFavoriteIdentity } from './favorite-catalog';
 import { restoreXtreamFavorites } from './favorite-restore';
 import {
+    armXtreamCatalogMerge,
+    disarmXtreamCatalogMerge,
+} from './xtream-catalog-merge-state';
+import { matchesXtreamStartupRefresh } from './xtream-catalog-state';
+import {
     readHistoryRecovery,
     replayRecoveredHistory,
 } from './xtream-history-recovery';
@@ -11,6 +16,7 @@ import {
     XTREAM_DATABASE_PERFORMANCE_PHASE,
     normalizeXtreamContentTypes,
     type XtreamContentType,
+    type XtreamStartupRefreshCondition,
     type XtreamBackupFavoriteItem,
     type XtreamBackupHiddenCategory,
     type XtreamBackupRecentlyViewedItem,
@@ -174,26 +180,70 @@ export async function deleteXtreamContent(
     playlistId: string,
     control?: OperationControl,
     capturePhase?: DatabaseOperationPerformancePhaseCapture,
-    types?: XtreamContentType[]
+    types?: XtreamContentType[],
+    startupCondition?: XtreamStartupRefreshCondition,
+    retainRows = false
 ): Promise<{
     success: boolean;
+    skipped?: true;
     favorites: XtreamBackupFavoriteItem[];
     recentlyViewed: XtreamBackupRecentlyViewedItem[];
     hiddenCategories: XtreamBackupHiddenCategory[];
 }> {
     await checkpointOperation(control);
-    reconcileFavoriteIdentity(db, eq(schema.favorites.playlistId, playlistId));
-    await db
-        .update(schema.appState)
-        .set({ value: 'idle' })
-        .where(
-            inArray(
-                schema.appState.key,
-                normalizeXtreamContentTypes(types).map(
-                    (type) => `xtream-import-status:${playlistId}:${type}`
+    // With `retainRows` the catalog is invalidated but its rows stay: the
+    // saves that follow merge the provider's new answer into them. The
+    // startup refresh has its own contract and always replaces.
+    const merging = retainRows && startupCondition === undefined;
+    const beginInvalidation = (
+        target: Pick<AppDatabase, 'update' | 'insert' | 'delete'>
+    ) => {
+        reconcileFavoriteIdentity(
+            target,
+            eq(schema.favorites.playlistId, playlistId)
+        );
+        (merging ? armXtreamCatalogMerge : disarmXtreamCatalogMerge)(
+            target,
+            playlistId,
+            normalizeXtreamContentTypes(types)
+        );
+        target
+            .update(schema.appState)
+            .set({ value: 'idle' })
+            .where(
+                inArray(
+                    schema.appState.key,
+                    normalizeXtreamContentTypes(types).map(
+                        (type) => `xtream-import-status:${playlistId}:${type}`
+                    )
                 )
             )
-        );
+            .run();
+    };
+    if (startupCondition === undefined) {
+        beginInvalidation(db);
+    } else {
+        if (
+            startupCondition?.playlistId !== playlistId ||
+            types?.length !== 1 ||
+            types[0] !== 'live'
+        )
+            throw new Error('Invalid Xtream startup invalidation.');
+        const started = db.transaction((tx) => {
+            if (!matchesXtreamStartupRefresh(tx, startupCondition))
+                return false;
+            beginInvalidation(tx);
+            return true;
+        });
+        if (!started)
+            return {
+                success: false,
+                skipped: true,
+                favorites: [],
+                recentlyViewed: [],
+                hiddenCategories: [],
+            };
+    }
     const collection = capturePhase
         ? await capturePhase.captureAsync(
               XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_XTREAM_DELETE_COLLECT_USER_DATA,
@@ -206,14 +256,16 @@ export async function deleteXtreamContent(
           )
         : await collectXtreamDeletionRows(db, playlistId, types);
 
+    const remove = async () =>
+        merging ? 0 : deleteCollectedXtreamRows(db, collection, control);
     if (capturePhase) {
         await capturePhase.captureAsync(
             XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_XTREAM_DELETE_WRITE_TRANSACTIONS,
-            () => deleteCollectedXtreamRows(db, collection, control),
+            remove,
             (itemCount) => ({ itemCount })
         );
     } else {
-        await deleteCollectedXtreamRows(db, collection, control);
+        await remove();
     }
 
     return {

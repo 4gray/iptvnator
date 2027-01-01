@@ -21,6 +21,7 @@ jest.mock('../util/epg-logger', () => ({
     epgLogger: { log: jest.fn(), error: jest.fn(), warn: jest.fn() },
 }));
 
+import { XTREAM_CLIENT_USER_AGENT } from '@iptvnator/shared/interfaces';
 import { openEpgSourceStream } from './epg-source-stream';
 
 const LOCAL = { allowLocalFile: true };
@@ -121,6 +122,46 @@ describe('openEpgSourceStream', () => {
         ).rejects.toThrow();
     });
 
+    it('rechecks shared channels after the preceding publication before accepting a 304', async () => {
+        const url = 'https://epg.example.org/guide.xml';
+        const validation = {
+            canReuse: jest.fn(() => false),
+            receive: jest.fn(),
+        };
+        requestWithValidatedRedirects
+            .mockResolvedValueOnce({
+                status: 304,
+                data: Readable.from([]),
+                finalUrl: url,
+                headers: {},
+            })
+            .mockResolvedValueOnce({
+                config: { url },
+                status: 200,
+                data: Readable.from([xmltv]),
+                finalUrl: url,
+                headers: {},
+            });
+        let release!: () => void;
+        const wait = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        const opening = openEpgSourceStream(
+            url,
+            {},
+            validation as unknown as import('@iptvnator/shared/epg-store').EpgRevalidation,
+            undefined,
+            () => wait
+        );
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(validation.canReuse).not.toHaveBeenCalled();
+        release();
+        const stream = await opening;
+        expect(validation.canReuse).toHaveBeenCalledTimes(1);
+        expect(requestWithValidatedRedirects).toHaveBeenCalledTimes(2);
+        expect(await readAll(stream!)).toBe(xmltv);
+    });
+
     it('routes remote links through the validated HTTP client', async () => {
         requestWithValidatedRedirects.mockResolvedValue({
             config: { url: 'https://epg.example.org/guide.xml' },
@@ -139,6 +180,28 @@ describe('openEpgSourceStream', () => {
             'https://epg.example.org/guide.xml',
             expect.objectContaining({ responseType: 'stream' }),
             { allowPrivateNetworks: false }
+        );
+    });
+
+    it.each([
+        'https://provider.example/xmltv.php?username=user&password=pass',
+        'https://epg.example.org/guide.xml.gz',
+    ])('identifies as an IPTV player when it downloads %s', async (url) => {
+        requestWithValidatedRedirects.mockResolvedValue({
+            config: { url },
+            data: Readable.from([Buffer.from(xmltv)]),
+            headers: {},
+            status: 200,
+        });
+
+        await readAll(await openEpgSourceStream(url));
+
+        expect(requestWithValidatedRedirects).toHaveBeenCalledWith(
+            url,
+            expect.objectContaining({
+                headers: { 'User-Agent': XTREAM_CLIENT_USER_AGENT },
+            }),
+            expect.anything()
         );
     });
 

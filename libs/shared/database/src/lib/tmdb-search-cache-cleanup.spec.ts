@@ -25,7 +25,7 @@ it('drops only retired search rows across skipped, previous, pre-person, fresh a
             `
         const { default: Database } = await import('better-sqlite3');
         const { __databaseConnectionTestHooks: hooks } = await import(${JSON.stringify(connectionUrl)});
-        console.log = () => undefined;
+        console.log = console.info = () => undefined;
         const V2_MARKER = 'migration:tmdb-search-lookup-v2-cache-cleanup:v1';
         const V3_MARKER = 'migration:tmdb-search-lookup-v3-cache-cleanup:v1';
         const V4_MARKER = 'migration:tmdb-search-lookup-v4-cache-cleanup:v1';

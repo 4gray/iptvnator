@@ -217,7 +217,7 @@ storage and EPG are enabled. Every file stays under 300 lines.
   and no mapping methods. `XtreamXmltvFallbackService`, `with-epg.feature`,
   `epg-queue.service` and `portal-channels-list` stop calling
   `window.electron` and use the bridge.
-- **Server backend (3d)**, in the `@iptvnator/services/server-storage`
+- **Server backend (3d)**, in the `@iptvnator/shared/server-storage`
   sub-entry, provided by `provideServerStorage()` when the instance reports
   `features.epg` (remembered with the instance, so an offline start knows
   it):

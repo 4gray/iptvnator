@@ -3,7 +3,11 @@ import type {
     InlinePlaybackPlayer,
     PlaybackRecommendationTarget,
 } from '@iptvnator/playback/util';
-import type { ExternalPlayerName } from '@iptvnator/shared/interfaces';
+import {
+    hasReachedPlaybackStart,
+    type ExternalPlayerName,
+    type PlaybackPositionUpdate,
+} from '@iptvnator/shared/interfaces';
 
 export interface PlaybackBinding {
     readonly generation: number;
@@ -22,6 +26,8 @@ export class PlaybackRecoverySession {
     private readonly generation = signal(0);
     private readonly resumePosition = signal<number | null>(null);
     private sourceRevision: symbol | null = null;
+    private resumeSettled = false;
+    private startOverPending = false;
 
     public readonly attemptedTargets: Signal<
         ReadonlySet<PlaybackRecommendationTarget>
@@ -43,6 +49,8 @@ export class PlaybackRecoverySession {
         this.temporaryPlayerOverrideState.set(null);
         this.switchPendingState.set(false);
         this.resumePosition.set(null);
+        this.resumeSettled = false;
+        this.startOverPending = false;
         this.sourceRevision = null;
         this.activeBindingState.set(null);
         this.generation.update((generation) => generation + 1);
@@ -56,10 +64,13 @@ export class PlaybackRecoverySession {
 
         this.sourceRevision = revision;
         this.resumePosition.set(null);
+        this.resumeSettled = false;
+        this.startOverPending = false;
         return true;
     }
 
     beginPlayback(target: InlinePlaybackPlayer): PlaybackBinding {
+        this.resumeSettled = false;
         const generation = this.generation() + 1;
         const binding: PlaybackBinding = Object.freeze({
             generation,
@@ -97,17 +108,38 @@ export class PlaybackRecoverySession {
         this.recordAttempt(target);
     }
 
+    /** Returns false for startup ticks while the engine is seeking to its resume point. */
     recordTimeUpdate(
-        event: { readonly currentTime: number; readonly duration: number },
-        isLive: boolean
-    ): void {
+        event: PlaybackPositionUpdate,
+        isLive: boolean,
+        inputStartTime = 0
+    ): boolean {
         if (
-            !isLive &&
-            Number.isFinite(event.currentTime) &&
-            event.currentTime >= 0
-        ) {
-            this.resumePosition.set(event.currentTime);
-        }
+            isLive ||
+            !Number.isFinite(event.currentTime) ||
+            event.currentTime < 0
+        )
+            return true;
+        if (
+            !this.resumeSettled &&
+            !hasReachedPlaybackStart(
+                event,
+                this.resumeStartTime(inputStartTime, false)
+            )
+        )
+            return false;
+        this.resumeSettled = true;
+        this.resumePosition.set(event.currentTime);
+        return true;
+    }
+
+    /**
+     * Drops a recovery switch's temporary player, so a player the user picks
+     * from inside playback (Embedded MPV from the silent-audio notice)
+     * takes over instead of staying behind the override.
+     */
+    clearTemporaryPlayerOverride(): void {
+        this.temporaryPlayerOverrideState.set(null);
     }
 
     beginPlayerSwitch(target: InlinePlaybackPlayer, isLive: boolean): boolean {
@@ -133,6 +165,29 @@ export class PlaybackRecoverySession {
         this.switchPendingState.set(true);
         this.invalidatePlaybackBinding();
         return true;
+    }
+
+    /** The next application starts at zero instead of the resume point. */
+    startOver(): void {
+        this.resumePosition.set(0);
+        this.resumeSettled = false;
+        this.startOverPending = true;
+    }
+
+    /**
+     * Marks the first played position after `startOver` as a checkpoint, so
+     * progress writers still waiting for the old resume point accept it.
+     */
+    withStartOver<T extends PlaybackPositionUpdate>(update: T): T {
+        if (
+            !this.startOverPending ||
+            update.playing === false ||
+            !(update.currentTime > 0)
+        ) {
+            return update;
+        }
+        this.startOverPending = false;
+        return { ...update, checkpoint: true };
     }
 
     settle(binding: PlaybackBinding): void {

@@ -17,6 +17,9 @@ renders checking, no-update, error, download and install states. Router
 navigation preserves the unsaved-settings guard; checks use the saved update
 channel. Repeating the command on About checks again; a download in progress or
 ready to install is preserved and shown instead of starting another check.
+Route navigation and native close requests share the settings confirmation
+through the save or discard, so competing exits produce one dialog and one
+decision.
 macOS places commands in the application menu; Windows/Linux place
 Settings in Edit and update checking in Help. Their frameless title bar has an
 Open menu button beside the window controls that opens the native menu as a
@@ -64,7 +67,6 @@ Core implementation:
 10. `libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts`
 11. `libs/portal/shared/util/src/lib/navigation/portal-route.utils.ts`
 12. `libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts`
-13. `libs/portal/shared/ui/src/lib/navigation/portal-rail-links.component.ts`
 
 ## Route Contract
 
@@ -78,7 +80,9 @@ Current workspace routes:
    `StartupBehavior.RestoreLastView` — `dashboard` itself is guarded by
    `dashboardAccessGuard`)
 3. `/workspace/dashboard`
-4. `/workspace/sources`
+4. `/workspace/sources`, and `/workspace/sources/:sourceId/channels` for the
+   [channel editor](channel-visibility.md), a focused page without context
+   panel or header search
 5. `/workspace/playlists/:id/:view` (plus `favorites` and `recent` siblings)
 6. `/workspace/global-favorites`
 7. `/workspace/global-recent`
@@ -113,6 +117,40 @@ Provider route integration:
 4. Workspace routes no longer rely on nested provider shell components for
    hidden local chrome.
 
+### Watched history
+
+The global Recently Viewed page opens on All sources by default. Its source
+switcher scopes both history and Watched. Watched is a fourth content tab beside
+Live TV, Movies and Series; it replaces the list inside the existing collection
+frame instead of inserting a rail above it. The header and source switcher stay
+visible. Live TV retains its full-height channel sidebar.
+
+Selecting Watched uses `view=watched` on the same route; existing links still
+open this tab. The tab mixes completed movies and series and opens their existing
+detail views. Returning from a detail preserves the selected tab, source scope,
+search and scroll position. Selecting another content tab returns to history.
+The projection reads retained history and saved playback positions only while
+Watched is selected. A series qualifies when a complete provider episode list
+confirms its run is finished; skipped episodes or an empty main season keep
+completion unknown without hiding a known next episode. Empty extras do not
+block completion. Legacy Xtream episode-keyed history resolves to its parent
+series, with matching parent progress taking precedence over colliding IDs.
+
+The history reads positions in bulk for the relevant playlists and shares the
+dashboard's [series list cache](workspace-dashboard.md#data-flow). Lazy Stalker
+parents with saved episodes additionally use the existing reset-aware series
+read, so a synced reset takes precedence over a legacy watched alias. Reset
+barriers remain available for reconciliation but do not count as played activity.
+The tab checks series in batches of twenty. Unknown progress or episode lists
+stay out of Watched. Search filters candidates before the lookup budget is
+applied. Sibling Stalker catalogs needed to resolve ambiguous progress come from
+scoped history and count toward that budget even when their titles do not match
+or their own progress is still unfinished.
+Profile switches clear the projection and reject late progress reads from the
+previous profile. List offsets are restored after loading; a new search or user
+interaction cancels a pending restoration.
+Existing provider progress IDs and backup formats remain unchanged.
+
 ## Shell Structure
 
 The shell is intentionally split into four persistent regions:
@@ -130,7 +168,12 @@ The shell is intentionally split into four persistent regions:
     3. Settings remains a persistent footer shortcut in the rail. In
        [server storage mode](pwa-self-hosted.md#server-storage-mode) a server
        status shortcut sits above it: its dot shows online, offline or
-       sign-in needed, and it opens Settings → Server.
+       sign-in needed, and it opens Settings → Server. With household
+       profiles on, a profile switcher button (the active profile's avatar;
+       a `mat-menu` with the active profile checked, the others and "Manage
+       profiles") sits between the two. The menu opens beside the rail, or
+       below the phone's top bar, with an arrow to the avatar; the app provides it through `PROFILE_SWITCHER`, and other hosts
+       render nothing.
     4. No brand mark: it only repeated the first workspace link (Dashboard,
        or Sources when the dashboard is off).
 2. Top header:
@@ -139,10 +182,32 @@ The shell is intentionally split into four persistent regions:
        Back button, Alt+← / Cmd+[ and the Electron window gestures run it.
        See [Header Back](#header-back).
     2. Playlist switcher.
-    3. Route-aware search input and command palette trigger.
-    4. Add source action.
-    5. Optional playlist refresh and route-specific shortcut actions.
-    6. Downloads shortcut in Electron.
+    3. Route-aware search input and command palette trigger. Where search
+       cannot run the field is left out, never shown disabled, and a
+       standalone palette button keeps the pointer way into the palette.
+    4. Contextual actions: the route's layout action (such as the guide),
+       the live rail toggle and the parental lock.
+    5. Global actions: Add source, the Downloads shortcut in Electron and
+       the "More actions" overflow menu. A divider separates them from the
+       contextual group and disappears when that group is empty.
+
+    Keyboard shortcuts have no header button: the `?` key, the command
+    palette entry and Settings → General → Help open the dialog of the
+    shell-provided `WorkspaceKeyboardShortcutsService`. Settings reaches it
+    with a dynamic import of the already-loaded shell chunk: a root service
+    shared by the two lazy chunks would land in the startup bundle
+    (`renderer.initialBytes`).
+
+    When the header runs short of room, actions move into "More actions"
+    (priority+). `workspace-shell-header-overflow.ts` holds the rules. The
+    hide order is layout, rail toggle, parental lock, then Add source. Back,
+    the switcher, search and downloads never move. The menu never holds a
+    single action: one action and the menu trigger take the same room, so
+    below two the action stays inline. A `ResizeObserver` on the header and
+    its regions measures the room, so this works in any container, not only
+    at a viewport breakpoint. The search field counts at a usable width:
+    220px, or 120px in a header of 640px or less. Rows keep their icon,
+    label, disabled state and checked state.
 3. Main body:
     1. Optional left context panel.
     2. Main router outlet content. In server storage mode an offline banner
@@ -150,6 +215,12 @@ The shell is intentionally split into four persistent regions:
        the scroller, so full-height pages keep their height.
 4. Optional footer:
     1. External playback session bar when a docked session is visible.
+
+The app-wide source connection warning has its own row outside the shell.
+Electron places it below the workspace to clear the window controls, and the
+workspace fills the remaining height so both navigation footers stay visible.
+The browser places the warning above its route. In Settings, section groups
+scroll independently above the pinned About link.
 
 ### Content surface corner
 
@@ -194,7 +265,8 @@ navigation (Back, drawer toggle) changes.
 1. **Previous positions.** `offsetLeft` values, which ignore transforms, are
    recorded after every render in which the slide key or the record key
    changed (the header's record key covers the other inputs that move its
-   controls: settings route, no playlists, parental lock, shortcuts) and
+   controls: settings route, no playlists, parental lock, shortcuts,
+   overflowed actions, search visibility) and
    when the host or a target resizes (window resize, a context panel folding
    or being dragged wider). A slide therefore starts where the target was
    last laid out, and a target that has no recorded position or did not move
@@ -307,6 +379,7 @@ label (else the translated "Back"), whether Escape on the page runs it, and
 | Page | Registered by | Back runs | ≤640 px |
 | --- | --- | --- | --- |
 | Portal, collection, offline and recording details | `PortalDetailShellComponent` while `backAvailable()` | the host's `backClicked` | replaces the drawer toggle |
+| Watched history | `GlobalCollectionRouteComponent` while the Watched grid is open | history Back, with Recently Viewed as the parent | replaces the drawer toggle |
 | Xtream and Stalker Discover and actor pages | `DiscoverViewComponent`, `ActorViewComponent` | the route's history Back; parent: the catalog section Discover lists (`vod` for movies, `series` for TV), the portal's default section for actor | (no drawer) |
 | In-portal search, Xtream and Stalker | `SearchLayoutComponent` while `backAvailable()` and no inline detail replaces the results | history Back; parent: the portal's default section | (no drawer) |
 | Settings | `WorkspaceSettingsContextPanelComponent`, which exists exactly while the settings route shows | history Back; parent: the first workspace view (`WorkspaceStartupPreferencesService.resolveDashboardPath()`: the dashboard, or sources when it is hidden) | beside the drawer toggle |
@@ -445,12 +518,18 @@ switcher. The platform gestures above and browser Back still work there.
    "Back to Downloads" button beside Retry or Remove. It is the error state's
    recovery action, not page chrome; the header shows the same Back.
 2. Back controls internal to a surface, which leave a panel rather than the
-   page: the Embedded MPV dock panel and the alternative-sources panel inside
-   the VOD "…" menu.
+   page: the Embedded MPV dock panel.
 3. The M3U player sidebar's Home button, which renders only outside the
    workspace shell.
 
 ## Context Panel Rules
+
+The root drawer service keeps shared open and closed state. The lazy workspace
+shell owns the navigation and viewport listeners and detaches them when it
+is destroyed. On compact Android, entering Settings opens the section index.
+The initial redirect to General belongs to that same navigation. Choosing
+General from the index shows the section even when the URL is unchanged.
+Explicit section links and settings searches open the requested detail.
 
 The shell decides which secondary panel to show from the current route:
 
@@ -464,6 +543,56 @@ The shell decides which secondary panel to show from the current route:
     1. `WorkspaceSettingsContextPanelComponent`
 5. Downloads sections
     1. `WorkspaceCollectionContextPanelComponent`
+6. `/workspace/global-favorites` on Live TV, once a folder exists, and on
+   Movies or Series, once a list exists
+    1. `WorkspaceFavoriteFoldersPanelComponent`
+
+Favorite channel folders use the same context drawer on phones. The first folder
+action lives above the flat channel list and moves to the folder panel when it
+opens. All channels and Without folder use the same source and search filters
+as the list. The folder filter changes the rows available for browsing without
+changing the mounted player or its selection. Returning to Live TV restores its
+folder within the page.
+
+Movies and Series use the same panel for lists of favorite titles
+(`kind: 'lists'`). A title can be in several lists, so the panel filters the
+grid and never moves a title: All movies or All series, Not in a list, then the
+user's lists, with counts for the tab on screen. The grid's bookmark button
+opens a menu of checkboxes that save on click, plus New list. The view belongs
+to the grid tab and clears only its own kind of panel state, so the Live TV
+folders and the lists never remove each other's panel. Both kinds share the
+panel's fold state.
+
+Right-clicking a user-created folder opens its rename and delete actions. The
+menu targets that folder without selecting it. If a deleted folder was active,
+the list switches to Without folder, or returns to the flat list if it was the
+last folder. The deleted folder's channels stay in Favorites.
+
+The global Favorites header sits above the content and keeps its title,
+actions, and content tabs in place when switching tabs or folding the
+channel list. The desktop filters align to the right and use the viewport
+width for their row layout, irrespective of the folders panel's width.
+The header carries the list's restore button. Channel rows
+stack the favorite and overflow actions. The list's overflow menu enters
+bulk selection, and finishing selection restores focus to that menu.
+On entry, Favorites defaults to "All sources" if the current source is
+empty and another has saved items. Explicit scope links, history and manual
+choices take precedence. Returning to "This source" or removing the last
+item leaves it selected. The heart mascot and saving hint fill the content
+pane below the header. The channel list, its toggle and its keyboard
+shortcut stay inactive until the list returns. The header keeps the source
+switch and folder controls. When another source has favorites, the hint
+offers "All sources" instead. A failed check leaves the saving hint in place.
+Recently viewed always offers "All sources" in an empty source. Short panes
+scroll to keep actions reachable.
+On desktop, the folders header has the same hide chevron as a portal's
+category panel. The show-folders chevron is at the start of the collection
+header, even while the channel list is folded. The two states are saved
+independently, and the phone drawer can open regardless of the desktop state.
+A newly created first folder opens the folder rail.
+The desktop folder rail uses the shared edge resize handle and remembers its
+own width. Its responsive cap leaves room for the channels and player while
+preserving the preferred width for larger windows.
 
 The context panel is part of the shell contract. New workspace-level routes
 should explicitly decide whether they need one rather than adding local
@@ -511,6 +640,11 @@ Search is shell-owned and route-aware:
 
 1. On settings routes, searches the settings themselves (see
    [Settings search](#settings-search)).
+1. On the dashboard, an active Xtream source keeps its advanced search
+   (Enter opens that source's search page). Otherwise the desktop app makes
+   the field a launcher for global search ("Search all playlists...", Enter
+   opens `/workspace/search?q=`). Without global search (the PWA, or no
+   searchable source) the field is left out.
 2. Enabled on sources routes.
 3. Enabled for `/workspace/search`, which is the Electron-only routed
    global-search view. `Ctrl/Cmd+F` in Electron opens this route and
@@ -521,7 +655,15 @@ Search is shell-owned and route-aware:
 6. Input changes are debounced before route/store updates are applied.
 7. Global search uses the header input as its primary input and writes the
    search phrase to the `q` query parameter, so history/back-forward behavior
-   matches the rest of the workspace.
+   matches the rest of the workspace. Applying the query after the debounce
+   or with Enter searches the local Xtream and M3U catalogs. A query of at
+   least two characters also searches configured Stalker portals for the
+   selected Movies and Series filters. Local results appear without waiting
+   for Stalker, and all results use the same cards and **Group results by
+   playlist** setting. An inline status shows pending searches, and a failed
+   portal offers Retry. Stalker contributes the first page from each catalog
+   and links to the full portal search when more results may be available.
+   Opening a result keeps the global query in its Back target.
 8. The URL is authoritative for the search box only when it carries search
    intent. `WorkspaceShellSearchSyncService` re-reads `q` on every
    `NavigationEnd`, but an **app-initiated** navigation that stays on the same
@@ -710,7 +852,18 @@ The Electron window hides the native title bar on all desktop platforms
    `frame` is intentionally left untouched so native resize borders and
    window snapping keep working.
 
-The controls are mounted once in `app-root` (not inside the workspace
+On Windows and Linux, **Settings → General → Hide window controls** hides
+the whole strip, including Open menu. It defaults to off. Saving the setting
+mounts or removes the controls and toggles the `frameless-platform` spacing
+without a restart. The rail's Settings link stays available to restore them.
+The setting and its search entry both require `usesCustomWindowControls`.
+At startup the strip mounts with the first render. CSS hides it until
+the first settings read completes. A synchronous settings watcher applies
+the body class without scheduling another Angular render for the default.
+A failed read leaves the buttons visible. Neither source loading nor EPG
+reconciliation delays them.
+
+The controls are mounted in `app-root` (not inside the workspace
 header) as a `position: fixed` top-right overlay so they stay clickable
 above full-window content such as Material dialog backdrops — the same behavior as the macOS traffic lights. Because
 CDK overlays render as popovers in the browser top layer (above any
@@ -822,9 +975,11 @@ Startup window mode (`Settings.startupWindowMode`, issue #1455):
    the request with `setFullScreen(true)` right after `show()` wherever
    `isFullScreen()` is still false — never unconditionally, or the
    platforms that honoured the option would animate a second toggle. The
-   saved bounds stay spread into the options — they are the normal bounds
-   the window returns to, and the close handler keeps persisting
-   `getNormalBounds()`. `maximized` calls `maximize()` right before the
+   saved normal bounds are restored when the top edge is inside a connected
+   display's work area and the bounds overlap that area by at least 100 px in
+   each dimension. Otherwise the window starts centered on the primary display.
+   The close handler persists `getNormalBounds()`. `maximized` calls
+   `maximize()` right before the
    first `show()`, never earlier: `maximize()` on a hidden window shows it,
    and a blank window would flash. That first show happens at
    `ready-to-show` or the main frame's `did-finish-load`, whichever comes
@@ -1033,12 +1188,19 @@ Reloading the renderer on an in-app route:
 
 Layout integration:
 
-1. `document.body` gets a `frameless-platform` class (set in
+1. When the controls are enabled, `document.body` gets a `frameless-platform` class (set in
    `AppComponent`, same mechanism as `dark-theme`) — body-level so rules
    also reach cdk-overlay content rendered outside `app-root`.
 2. `apps/web/src/styles.scss` reserves `padding-right: 196px` in
    the top-aligned drag region (`.workspace-header`) for the 4 × 46px
-   menu and window-control button strip.
+   menu and window-control button strip. At ≤640px the rail is the top band
+   (a zoomed-in window reaches it: 900px at 144% is 625 CSS px), so the
+   rail's host reserves the 196px instead (`workspace-shell-rail.component.scss`,
+   outside the rail's sideways scroller, so no link scrolls under the
+   controls) and the header drops it. Component styles, not `styles.scss`,
+   keep this out of the initial bytes. `window-controls.e2e.ts` ("controls
+   never cover rail or header buttons in the phone layout") sizes the
+   viewport, not the window, so a window manager cannot skip it.
 3. Button colors follow the theme via CSS variables (`--app-on-surface`,
    `--app-hover-overlay`); the close button uses the Windows-style red
    hover (`#e81123`). No theme IPC is involved.

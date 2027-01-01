@@ -1,9 +1,20 @@
+import { channels, playlistMeta } from './test-stubs/unified-recent-playlist';
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { of } from 'rxjs';
-import { DatabaseService, PlaylistsService } from '@iptvnator/services';
 import {
-    Channel,
+    DatabaseService,
+    PlaylistsService,
+    RuntimeCapabilitiesService,
+    SourceActivityService,
+} from '@iptvnator/services';
+import { HISTORY_PLAYLIST_BRIDGE } from '@iptvnator/services/history-events';
+import {
+    CONNECTION_KEY,
+    prepareSourceConnection,
+} from '@iptvnator/services/source-sync/connection';
+import {
     M3uRecentlyViewedItem,
     Playlist,
     PlaylistMeta,
@@ -40,62 +51,8 @@ describe('UnifiedRecentDataService', () => {
         getContentByXtreamId: jest.Mock;
         getRecentItems: jest.Mock;
         removeRecentItem: jest.Mock;
+        supportsPortableHistory: jest.Mock;
     };
-
-    const playlistMeta = {
-        _id: 'm3u-1',
-        title: 'M3U List',
-        count: 0,
-        importDate: '2026-01-01T00:00:00.000Z',
-        autoRefresh: false,
-        recentlyViewed: [
-            {
-                source: 'm3u',
-                id: 'https://example.com/2.m3u8',
-                url: 'https://example.com/2.m3u8',
-                title: 'Recent Channel',
-                channel_id: 'channel-2',
-                tvg_id: 'recent-two',
-                category_id: 'live',
-                added_at: '2026-03-26T11:00:00.000Z',
-            },
-        ],
-    } satisfies PlaylistMeta;
-
-    const channels: Channel[] = [
-        {
-            id: 'channel-1',
-            name: 'Channel One',
-            url: 'https://example.com/1.m3u8',
-            group: { title: 'News' },
-            tvg: {
-                id: 'one',
-                name: 'Channel One',
-                url: '',
-                logo: 'one.png',
-                rec: '',
-            },
-            http: { referrer: '', 'user-agent': '', origin: '' },
-            radio: 'false',
-            epgParams: '',
-        },
-        {
-            id: 'channel-2',
-            name: 'Channel Two',
-            url: 'https://example.com/2.m3u8',
-            group: { title: 'Sports' },
-            tvg: {
-                id: '',
-                name: 'Channel Two',
-                url: '',
-                logo: 'two.png',
-                rec: '',
-            },
-            http: { referrer: '', 'user-agent': '', origin: '' },
-            radio: 'true',
-            epgParams: '',
-        },
-    ];
 
     const createPortalActivityElectronApi = (): Window['electron'] =>
         ({
@@ -177,6 +134,7 @@ describe('UnifiedRecentDataService', () => {
             getContentByXtreamId: jest.fn().mockResolvedValue(null),
             getRecentItems: jest.fn().mockResolvedValue([]),
             removeRecentItem: jest.fn().mockResolvedValue(undefined),
+            supportsPortableHistory: jest.fn().mockResolvedValue(false),
         };
 
         TestBed.configureTestingModule({
@@ -195,6 +153,75 @@ describe('UnifiedRecentDataService', () => {
         service = TestBed.inject(UnifiedRecentDataService);
     });
 
+    it.each([
+        ['all', true],
+        ['playlist', true],
+        ['all', false],
+        ['playlist', false],
+    ] as const)(
+        'retains desktop catalog status through the history bridge, scope=%s native=%s',
+        async (scope, native) => {
+            const active = jest
+                .spyOn(TestBed.inject(HISTORY_PLAYLIST_BRIDGE), 'active')
+                .mockReturnValue(true);
+            const sqlite = jest
+                .spyOn(
+                    TestBed.inject(RuntimeCapabilitiesService),
+                    'supportsXtreamSqliteDataSource',
+                    'get'
+                )
+                .mockReturnValue(native);
+            try {
+                store.select.mockReturnValue(
+                    of([
+                        {
+                            _id: 'synthetic-xtream',
+                            title: 'Synthetic source',
+                            serverUrl: 'https://portal.example',
+                            xtreamContentTypes: ['live'],
+                        } satisfies Partial<PlaylistMeta>,
+                    ])
+                );
+                xtreamDataSource.getRecentItems.mockResolvedValue(
+                    ['movie', 'live'].map((type, index) => ({
+                        id: index + 1,
+                        xtream_id: index + 42,
+                        type,
+                        title: `Synthetic ${type}`,
+                        category_id: 7,
+                        poster_url: '',
+                        catalog_status: 'present',
+                        viewed_at: '2026-11-06T12:00:00Z',
+                    }))
+                );
+                const items = await service.getRecentItems(
+                    scope,
+                    scope === 'playlist' ? 'synthetic-xtream' : undefined,
+                    'xtream'
+                );
+                expect(items).toHaveLength(2);
+                expect(
+                    Boolean(
+                        items.find((item) => item.contentType === 'movie')
+                            ?.catalogDisabled
+                    )
+                ).toBe(native);
+                expect(
+                    Boolean(
+                        items.find((item) => item.contentType === 'live')
+                            ?.catalogDisabled
+                    )
+                ).toBe(false);
+                expect(
+                    items.every((item) => item.catalogStatus === 'present')
+                ).toBe(true);
+            } finally {
+                active.mockRestore();
+                sqlite.mockRestore();
+            }
+        }
+    );
+
     it('rehydrates M3U recent items with stream and channel metadata', async () => {
         const items = await service.getRecentItems('playlist', 'm3u-1', 'm3u');
 
@@ -209,6 +236,7 @@ describe('UnifiedRecentDataService', () => {
             logo: 'two.png',
             radio: 'true',
             m3uChannel: channels[1],
+            m3uUpdateDate: null,
         });
     });
 
@@ -243,6 +271,37 @@ describe('UnifiedRecentDataService', () => {
             })
         );
         expect(recorded.viewedAt).toBeTruthy();
+    });
+
+    it('records a duplicated companion channel using its SQLite category', async () => {
+        jest.spyOn(
+            TestBed.inject(RuntimeCapabilitiesService),
+            'supportsXtreamSqliteDataSource',
+            'get'
+        ).mockReturnValue(true);
+        dbService.getContentByXtreamId.mockImplementation(
+            async (_id, _playlistId, _type, _identity, categoryId) =>
+                categoryId === 50 ? { id: 123 } : null
+        );
+
+        await service.recordPlayback({
+            uid: 'xtream::synthetic-source::live:7',
+            name: 'Synthetic channel',
+            contentType: 'live',
+            sourceType: 'xtream',
+            playlistId: 'synthetic-source',
+            playlistName: 'Synthetic source',
+            xtreamId: 7,
+            categoryId: 900,
+            xtreamCategoryRowId: 50,
+        });
+
+        expect(dbService.addRecentItem).toHaveBeenCalledWith(
+            123,
+            'synthetic-source',
+            undefined,
+            expect.any(String)
+        );
     });
 
     it('records Xtream playback with a type-aware fallback lookup', async () => {
@@ -302,7 +361,7 @@ describe('UnifiedRecentDataService', () => {
         } satisfies UnifiedCollectionItem;
         await service.recordLivePlayback(item);
         expect(xtreamDataSource.addRecentItem).toHaveBeenCalledWith(
-            { id: 290, type: 'live' },
+            { id: 290, type: 'live', providerId: 290 },
             'xtream-1',
             undefined,
             {
@@ -340,7 +399,7 @@ describe('UnifiedRecentDataService', () => {
             'movie'
         );
         expect(xtreamDataSource.addRecentItem).toHaveBeenCalledWith(
-            { id: 290, type: 'movie' },
+            { id: 290, type: 'movie', providerId: 290 },
             'xtream-1',
             undefined,
             { title: 'PWA Movie', posterUrl: undefined, categoryId: undefined }
@@ -372,7 +431,7 @@ describe('UnifiedRecentDataService', () => {
         } satisfies UnifiedCollectionItem);
 
         expect(xtreamDataSource.removeRecentItem).toHaveBeenCalledWith(
-            { id: 444, type: 'movie' },
+            { id: 444, type: 'movie', providerId: 290 },
             'xtream-1'
         );
         expect(dbService.removeRecentItem).not.toHaveBeenCalled();
@@ -521,6 +580,212 @@ describe('UnifiedRecentDataService', () => {
         );
     });
 
+    it.each(['playlist', 'all'] as const)(
+        'orders a %s clear between live playback writes during catalog replacement',
+        async (scope) => {
+            jest.spyOn(
+                TestBed.inject(RuntimeCapabilitiesService),
+                'supportsXtreamSqliteDataSource',
+                'get'
+            ).mockReturnValue(true);
+            const activity = TestBed.inject(SourceActivityService);
+            const playlistId = 'synthetic-source';
+            const release = activity.begin([playlistId]);
+            const calls: string[] = [];
+            const item: UnifiedCollectionItem = {
+                uid: 'xtream::synthetic-source::live:42',
+                name: 'Synthetic live item',
+                contentType: 'live',
+                sourceType: 'xtream',
+                playlistId,
+                playlistName: 'Synthetic source',
+                xtreamId: 42,
+            };
+            dbService.getContentByXtreamId.mockImplementation(async (id) => ({
+                id,
+            }));
+            dbService.addRecentItem.mockImplementation(async (id) => {
+                calls.push(`play ${id}`);
+                return true;
+            });
+            const clear = async () => {
+                calls.push('clear');
+                return true;
+            };
+            dbService.clearPlaylistRecentItems.mockImplementation(clear);
+            dbService.clearGlobalRecentlyViewed.mockImplementation(clear);
+
+            const before = service.recordPlayback(item);
+            const cleared = service.clearRecentItems(scope, playlistId);
+            const after = service.recordPlayback({
+                ...item,
+                playlistId: scope === 'all' ? 'synthetic-other' : playlistId,
+                xtreamId: 43,
+            });
+            await Promise.resolve();
+            const callsWhileReplacing = [...calls];
+            release();
+            await Promise.all([before, cleared, after]);
+
+            expect(callsWhileReplacing).toEqual([]);
+            expect(calls).toEqual(['play 42', 'clear', 'play 43']);
+            if (scope === 'playlist')
+                expect(dbService.clearPlaylistRecentItems).toHaveBeenCalledWith(
+                    playlistId
+                );
+            else expect(dbService.clearGlobalRecentlyViewed).toHaveBeenCalled();
+        }
+    );
+
+    it.each(['playlist', 'all'] as const)(
+        'makes a standalone %s clear wait for the catalog recovery journal',
+        async (scope) => {
+            jest.spyOn(
+                TestBed.inject(RuntimeCapabilitiesService),
+                'supportsXtreamSqliteDataSource',
+                'get'
+            ).mockReturnValue(true);
+            const playlistId = 'synthetic-replacing';
+            const activity = TestBed.inject(SourceActivityService);
+            store.select.mockReturnValue(
+                of([
+                    {
+                        _id: playlistId,
+                        title: 'Synthetic source',
+                        serverUrl: 'https://provider.example.test',
+                    },
+                ])
+            );
+            const release = activity.begin([playlistId]);
+            const clear =
+                scope === 'all'
+                    ? dbService.clearGlobalRecentlyViewed
+                    : dbService.clearPlaylistRecentItems;
+            const pending = service.clearRecentItems(scope, playlistId);
+            try {
+                await new Promise((resolve) => setTimeout(resolve, 0));
+                expect(clear).not.toHaveBeenCalled();
+            } finally {
+                release();
+                await pending;
+            }
+            expect(clear).toHaveBeenCalledTimes(1);
+        }
+    );
+
+    it('cancels queued native watches and clears when history consent changes', async () => {
+        jest.spyOn(
+            TestBed.inject(RuntimeCapabilitiesService),
+            'supportsXtreamSqliteDataSource',
+            'get'
+        ).mockReturnValue(true);
+        const saved = localStorage.getItem(CONNECTION_KEY);
+        const consentKey =
+            'iptvnator-server:synthetic-instance:history-consent-v1';
+        const previousConsent = localStorage.getItem(consentKey);
+        const epochKey =
+            'iptvnator-server:synthetic-instance:history-source-epoch:synthetic-source';
+        const previousEpoch = localStorage.getItem(epochKey);
+        localStorage.setItem(
+            CONNECTION_KEY,
+            JSON.stringify({
+                apiUrl: 'https://synthetic.invalid/api',
+                instanceId: 'synthetic-instance',
+            })
+        );
+        await prepareSourceConnection();
+        const release = TestBed.inject(SourceActivityService).begin([
+            'synthetic-source',
+        ]);
+        try {
+            localStorage.setItem(consentKey, '{"enabled":false}');
+            const item: UnifiedCollectionItem = {
+                uid: 'xtream::synthetic-source::live:42',
+                name: 'Synthetic channel',
+                contentType: 'live',
+                sourceType: 'xtream',
+                playlistId: 'synthetic-source',
+                playlistName: 'Synthetic source',
+                xtreamId: 42,
+            };
+            const watch = service.recordPlayback(item);
+            const clear = service.clearRecentItems('all');
+            const remove = service.removeRecentItem(item);
+            const batch = service.removeRecentItemsBatch([item]);
+            localStorage.setItem(consentKey, '{"enabled":true}');
+            release();
+            const [, , removed, removedBatch] = await Promise.all([
+                watch,
+                clear,
+                remove,
+                batch,
+            ]);
+
+            expect(removed).toBe(false);
+            expect(removedBatch).toBe(false);
+            expect(dbService.removeRecentItem).not.toHaveBeenCalled();
+            expect(dbService.removeRecentItemsBatch).not.toHaveBeenCalled();
+            expect(dbService.getContentByXtreamId).not.toHaveBeenCalled();
+            expect(dbService.clearGlobalRecentlyViewed).not.toHaveBeenCalled();
+            expect(xtreamDataSource.clearRecentItems).not.toHaveBeenCalled();
+
+            const finishSecondReplacement = TestBed.inject(
+                SourceActivityService
+            ).begin([item.playlistId]);
+            try {
+                dbService.getContentByXtreamId.mockResolvedValue({ id: 502 });
+                dbService.removeRecentItemsBatch.mockResolvedValue(true);
+                const partial = service.removeRecentItemsBatch([
+                    item,
+                    {
+                        ...item,
+                        uid: 'xtream::synthetic-other::live:43',
+                        playlistId: 'synthetic-other',
+                        xtreamId: 43,
+                    },
+                ]);
+                localStorage.setItem(epochKey, 'replaced');
+                finishSecondReplacement();
+                await expect(partial).resolves.toBe(false);
+                expect(dbService.removeRecentItemsBatch).toHaveBeenCalledWith([
+                    { contentId: 502, playlistId: 'synthetic-other' },
+                ]);
+            } finally {
+                finishSecondReplacement();
+            }
+        } finally {
+            release();
+            if (saved == null) localStorage.removeItem(CONNECTION_KEY);
+            else localStorage.setItem(CONNECTION_KEY, saved);
+            if (previousConsent == null) localStorage.removeItem(consentKey);
+            else localStorage.setItem(consentKey, previousConsent);
+            if (previousEpoch == null) localStorage.removeItem(epochKey);
+            else localStorage.setItem(epochKey, previousEpoch);
+            await prepareSourceConnection();
+        }
+    });
+
+    it('stops a PWA history clear when the profile changes during the first write', async () => {
+        Object.defineProperty(window, 'electron', {
+            value: undefined,
+            configurable: true,
+        });
+        xtreamDataSource.clearRecentItems.mockImplementation(async () => {
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+        });
+        try {
+            await service.clearRecentItems('playlist', 'synthetic-source');
+            expect(xtreamDataSource.clearRecentItems).toHaveBeenCalled();
+            expect(
+                playlistsService.clearPlaylistRecentlyViewed
+            ).not.toHaveBeenCalled();
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
     it('clears Xtream recent localStorage during global PWA clear', async () => {
         Object.defineProperty(window, 'electron', {
             value: undefined,
@@ -606,7 +871,7 @@ describe('UnifiedRecentDataService', () => {
 
         expect(items).toEqual([
             expect.objectContaining({
-                uid: 'stalker::stalker-1::40001',
+                uid: 'stalker::stalker-1::{"provider":"stalker","kind":"radio","id":"40001"}',
                 name: 'Jazz Radio',
                 contentType: 'live',
                 logo: 'jazz.png',
@@ -616,6 +881,53 @@ describe('UnifiedRecentDataService', () => {
                 categoryId: 'radio-genre-1',
             }),
         ]);
+    });
+
+    it('gives a live channel and a movie that share a Stalker id distinct uids', async () => {
+        // Playing one promotes it by uid; with one shared uid the other row
+        // left the Recent list.
+        const rows = [
+            {
+                id: '42',
+                name: 'Synthetic Channel',
+                favoriteContentType: 'itv',
+                added_at: '2026-03-26T12:00:00.000Z',
+            },
+            {
+                id: '42',
+                name: 'Synthetic Film',
+                favoriteContentType: 'vod',
+                added_at: '2026-03-26T11:00:00.000Z',
+            },
+        ];
+        store.select.mockReturnValue(
+            of([
+                {
+                    _id: 'stalker-1',
+                    title: 'Stalker Portal',
+                    portalUrl: 'https://stalker.example.com/portal.php',
+                    macAddress: '00:11:22:33:44:55',
+                    recentlyViewed: rows,
+                } as unknown as PlaylistMeta,
+            ])
+        );
+        playlistsService.getPlaylistById.mockReturnValue(
+            of({
+                _id: 'stalker-1',
+                title: 'Stalker Portal',
+                portalUrl: 'https://stalker.example.com/portal.php',
+                macAddress: '00:11:22:33:44:55',
+            } satisfies Partial<Playlist>)
+        );
+
+        const items = await service.getRecentItems(
+            'playlist',
+            'stalker-1',
+            'stalker'
+        );
+
+        expect(items).toHaveLength(2);
+        expect(new Set(items.map((item) => item.uid)).size).toBe(2);
     });
 
     it('coalesces multiple M3U items from one playlist into a single batched removal', async () => {
@@ -688,6 +1000,139 @@ describe('UnifiedRecentDataService', () => {
             playlistsService.removeFromPlaylistRecentlyViewedBatch
         ).toHaveBeenCalledWith('stalker-1', ['42', '43']);
     });
+
+    it.each([
+        { kind: 'single', refreshed: false, rowId: 501 },
+        { kind: 'batch', refreshed: false, rowId: 501 },
+        { kind: 'single', refreshed: true, rowId: 502 },
+        { kind: 'batch', refreshed: true, rowId: 502 },
+        { kind: 'single', refreshed: true, rowId: null },
+        { kind: 'batch', refreshed: true, rowId: null },
+    ])(
+        'removes live history by provider identity ($kind, row $rowId)',
+        async ({ kind, refreshed, rowId }) => {
+            const runtime = TestBed.inject(RuntimeCapabilitiesService);
+            jest.spyOn(
+                runtime,
+                'supportsXtreamSqliteDataSource',
+                'get'
+            ).mockReturnValue(true);
+            jest.spyOn(
+                runtime,
+                'supportsXtreamStartupRefresh',
+                'get'
+            ).mockReturnValue(true);
+            const activity = TestBed.inject(SourceActivityService);
+            const playlistId = 'synthetic-source';
+            const selectedCategory = 19;
+            const finishReplacement = refreshed && activity.begin([playlistId]);
+            const item: UnifiedCollectionItem = {
+                uid: 'xtream::synthetic-source::live:42',
+                name: 'Synthetic live item',
+                contentType: 'live',
+                sourceType: 'xtream',
+                playlistId,
+                playlistName: 'Synthetic source',
+                contentId: 501,
+                categoryId: selectedCategory,
+                xtreamId: 42,
+            };
+            dbService.getContentByXtreamId.mockResolvedValue(
+                rowId == null ? null : { id: rowId }
+            );
+            dbService.removeRecentItem.mockResolvedValueOnce(refreshed);
+            dbService.removeRecentItemsBatch.mockResolvedValueOnce(refreshed);
+            const change = jest.fn();
+            window.addEventListener('iptvnator-history-changed', change, {
+                once: true,
+            });
+
+            const result =
+                kind === 'single'
+                    ? service.removeRecentItem(item)
+                    : service.removeRecentItemsBatch([item]);
+            try {
+                if (refreshed) {
+                    await Promise.resolve();
+                    expect(
+                        dbService.getContentByXtreamId
+                    ).not.toHaveBeenCalled();
+                    expect(dbService.removeRecentItem).not.toHaveBeenCalled();
+                    expect(
+                        dbService.removeRecentItemsBatch
+                    ).not.toHaveBeenCalled();
+                }
+            } finally {
+                if (finishReplacement) finishReplacement();
+            }
+
+            await expect(result).resolves.toBe(refreshed);
+            expect(dbService.getContentByXtreamId).toHaveBeenCalledWith(
+                42,
+                playlistId,
+                'live',
+                undefined,
+                selectedCategory,
+                undefined,
+                true
+            );
+            expect(dbService.removeRecentItem).not.toHaveBeenCalled();
+            expect(dbService.removeRecentItemsBatch).toHaveBeenCalledWith([
+                { liveXtreamId: 42, playlistId },
+            ]);
+            window.removeEventListener('iptvnator-history-changed', change);
+            expect(change).toHaveBeenCalledTimes(Number(refreshed));
+            expect(activity.isBusy(playlistId)).toBe(false);
+        }
+    );
+
+    it.each([true, false])(
+        'only removes missing catalog rows by provider ID when history is portable (%s)',
+        async (portable) => {
+            const synced = jest
+                .spyOn(TestBed.inject(HISTORY_PLAYLIST_BRIDGE), 'active')
+                .mockReturnValue(true);
+            const sqlite = jest
+                .spyOn(
+                    TestBed.inject(RuntimeCapabilitiesService),
+                    'supportsXtreamSqliteDataSource',
+                    'get'
+                )
+                .mockReturnValue(true);
+            const item: UnifiedCollectionItem = {
+                uid: 'xtream::synthetic-source::live:42',
+                name: 'Synthetic live item',
+                contentType: 'live',
+                sourceType: 'xtream',
+                playlistId: 'synthetic-source',
+                playlistName: 'Synthetic source',
+                categoryId: 8,
+                contentId: 501,
+                xtreamId: 42,
+            };
+            xtreamDataSource.supportsPortableHistory.mockResolvedValue(
+                portable
+            );
+            try {
+                await service.removeRecentItemsBatch([
+                    item,
+                    { ...item, xtreamId: 43 },
+                ]);
+                expect(dbService.removeRecentItemsBatch).not.toHaveBeenCalled();
+                expect(xtreamDataSource.removeRecentItem.mock.calls).toEqual(
+                    portable
+                        ? [42, 43].map((id) => [
+                              { id, type: 'live', providerId: id },
+                              item.playlistId,
+                          ])
+                        : []
+                );
+            } finally {
+                synced.mockRestore();
+                sqlite.mockRestore();
+            }
+        }
+    );
 
     it('routes Xtream items through dbService and m3u items through the batch helper', async () => {
         const items: UnifiedCollectionItem[] = [

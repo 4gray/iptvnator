@@ -17,7 +17,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { normalizeDateLocale } from '@iptvnator/pipes';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -26,10 +26,12 @@ import {
     parseEpgDateKey,
     shiftEpgDateKey,
 } from '../epg-date';
+import { epgTodayKey, followEpgTodayRollover } from '../epg-today';
 import { EpgItemDialogAction } from '../epg-item-description/epg-item-description.component';
 import type { EpgProgramActivationEvent } from '../epg-program-activation-event';
 import { EpgProgrammeDialogService } from '../epg-programme-dialog.service';
 import { epgDialogActionFor } from '../epg-timeline/epg-archive.util';
+import { EPG_SCHEDULE_ONLY_NOTICE_KEY } from '../epg-timeline/epg-schedule-notice.component';
 import {
     EpgTimelineSummary,
     summaryHasTimeRange,
@@ -78,11 +80,12 @@ export class EpgListViewComponent {
     readonly programs = input<EpgProgram[]>([]);
     readonly channelName = input('');
     readonly channelLogo = input('');
-    /** Same input as the timeline's, but a list-appropriate default: hosts
-     * that don't pass a label (M3U, unified tab) would otherwise show the
-     * timeline's literal "Timeline" while in list mode. */
-    readonly sourceLabel = input('Programme guide');
+    /** Same input as the timeline's. Empty shows the translated
+     * "Programme guide", for hosts that pass no label (M3U, unified tab). */
+    readonly sourceLabel = input('');
     readonly archivePlaybackAvailable = input(false);
+    /** Text of the notice shown when archive playback is unavailable. */
+    readonly archiveNoticeKey = input(EPG_SCHEDULE_ONLY_NOTICE_KEY);
     /** Source/channel identity captured by programme details, independent of playback. */
     readonly archiveDownloadAvailable = input(false);
     readonly archiveContextKey = input<string | null>(null);
@@ -150,8 +153,9 @@ export class EpgListViewComponent {
     });
 
     readonly viewDate = computed(() => parseEpgDateKey(this.viewDayKey()));
+    private readonly todayKey = epgTodayKey(this.nowMs);
     readonly isViewToday = computed(
-        () => this.viewDayKey() === getTodayEpgDateKey()
+        () => this.viewDayKey() === this.todayKey()
     );
 
     readonly renderState = computed<RenderState>(() => {
@@ -224,6 +228,15 @@ export class EpgListViewComponent {
     });
 
     constructor() {
+        followEpgTodayRollover(
+            this.todayKey,
+            () => this.viewDayKey(),
+            (dayKey) => {
+                this.commitDay(dayKey);
+                this.scroll.resetListScroll();
+                this.scroll.focusNowAfterRender();
+            }
+        );
         registerEpgListViewEffects({
             nowMs: this.nowMs,
             list: () => this.list()?.nativeElement,

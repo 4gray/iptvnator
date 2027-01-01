@@ -146,6 +146,21 @@ describe('xtream-server-timezone.util', () => {
             );
         });
 
+        it('formats in the IANA zone without formatToParts (Chromium 53)', () => {
+            const formatToParts = Intl.DateTimeFormat.prototype.formatToParts;
+            Reflect.deleteProperty(
+                Intl.DateTimeFormat.prototype,
+                'formatToParts'
+            );
+            try {
+                expect(formatXtreamCatchupStart(EPOCH, 'Europe/London')).toBe(
+                    '2026-09-06:20-30'
+                );
+            } finally {
+                Intl.DateTimeFormat.prototype.formatToParts = formatToParts;
+            }
+        });
+
         it('renders midnight as 00, never 24', () => {
             const midnightUtc = Date.UTC(2026, 8, 7, 0, 0, 0) / 1000;
             expect(formatXtreamCatchupStart(midnightUtc, 'UTC')).toBe(

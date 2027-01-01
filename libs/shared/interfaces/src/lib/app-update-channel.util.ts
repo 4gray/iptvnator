@@ -190,7 +190,7 @@ export function compareAppVersions(left: string, right: string): number {
  * custom property off a rejection and wraps the message, so the renderer can
  * only recognise the case by this text.
  */
-export const APP_UPDATE_RELEASE_NOTES_NOT_FOUND_MARKER =
+const APP_UPDATE_RELEASE_NOTES_NOT_FOUND_MARKER =
     'Release notes were not found for';
 
 export function buildAppUpdateReleaseNotesNotFoundMessage(

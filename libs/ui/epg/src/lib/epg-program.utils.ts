@@ -101,7 +101,8 @@ function selectMoreInformativeProgram(
         : existingProgram;
 }
 
-function getProgramMetadataScore(program: EpgProgram): number {
+/** How much a programme tells the viewer; picks between duplicates. */
+export function getProgramMetadataScore(program: EpgProgram): number {
     return (
         getTextScore(program.desc) * 8 +
         getTextScore(program.category) * 4 +

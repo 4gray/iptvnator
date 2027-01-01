@@ -1,6 +1,7 @@
 import type {
     SourceDefinition,
     SourceInventory,
+    SourceInventoryEntry,
     SourceServerResponse,
 } from '@iptvnator/shared/interfaces';
 import type {
@@ -8,12 +9,24 @@ import type {
     SourceRequest,
 } from './synced-playlist-store';
 
+/** What a sync poll needs to know of a source; never its connection details. */
+export interface SyncedSource {
+    readonly id: string;
+    readonly title: string;
+    /** Xtream or Stalker, i.e. a source with a provider login. */
+    readonly portal: boolean;
+}
+
 /** Capture before the authoritative inventory read, only after a changed poll. */
 export async function prepareSourceInventory(
     store: SyncedPlaylistStore,
     response: SourceServerResponse,
     request: SourceRequest
-) {
+): Promise<{
+    observed: Map<string, string | undefined>;
+    entries: SourceInventoryEntry[];
+    revision: string | undefined;
+}> {
     const local = store.local;
     const observed = new Map(
         (
@@ -63,5 +76,10 @@ export async function reconcileSourceInventory(
         store.pendingSources.delete(id);
         changed = true;
     }
-    return { ids, changed };
+    const sources = entries.map(({ source }): SyncedSource => ({
+        id: source.id,
+        title: source.title,
+        portal: !!(source.serverUrl || source.portalUrl || source.macAddress),
+    }));
+    return { ids, changed, sources };
 }

@@ -173,7 +173,7 @@ export function createPlaylistBackupService(
     return service;
 }
 
-export interface FakeXtreamCategoryRow {
+interface FakeXtreamCategoryRow {
     id: number;
     playlist_id: string;
     name: string;
@@ -182,7 +182,7 @@ export interface FakeXtreamCategoryRow {
     hidden: boolean;
 }
 
-export interface FakeXtreamContentRow {
+interface FakeXtreamContentRow {
     xtream_id: number;
     type: string;
     added_at?: string;

@@ -1,0 +1,9 @@
+@use '../../../../../../ui/styles/app-controls' as controls;
+
+:host {
+    flex: 0 0 auto;
+}
+
+.editor-category-menu {
+    @include controls.ghost-icon-button(32px, 18px);
+}

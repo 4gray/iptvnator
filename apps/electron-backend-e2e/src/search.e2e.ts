@@ -139,12 +139,15 @@ test.describe('Electron Workspace Search', () => {
             await waitForM3uCatalog(app.mainWindow);
             await openWorkspaceSection(app.mainWindow, 'Groups');
 
-            await fillWorkspaceSearch(app.mainWindow, sample.groupTitle);
-
+            // The header survives navigation. Wait for its new search scope
+            // before filling it so the previous route cannot consume the query.
             await expectPathname(
                 app.mainWindow,
                 /\/workspace\/playlists\/[^/]+\/groups$/
             );
+            await expectWorkspaceSearchScope(app.mainWindow, 'Groups');
+            await fillWorkspaceSearch(app.mainWindow, sample.groupTitle);
+
             await expectQueryParam(app.mainWindow, 'q', sample.groupTitle);
             await expectWorkspaceSearchScope(app.mainWindow, 'Groups');
             await expect(
@@ -337,7 +340,7 @@ test.describe('Electron Workspace Search', () => {
             );
             await expectWorkspaceSearchScope(
                 app.mainWindow,
-                'Movies / All items'
+                'Movies / All categories'
             );
             await expectQueryParam(
                 app.mainWindow,
@@ -563,7 +566,7 @@ test.describe('Electron Workspace Search', () => {
             await fillWorkspaceSearch(app.mainWindow, sample.targetTitle);
             await expectWorkspaceSearchScope(
                 app.mainWindow,
-                'Movies / All items'
+                'Movies / All categories'
             );
             await expect(contentLayout).not.toContainText(
                 flexibleTextPattern(sample.targetTitle)
@@ -603,7 +606,7 @@ test.describe('Electron Workspace Search', () => {
             await expectQueryParam(app.mainWindow, 'q', sample.targetTitle);
             await expectWorkspaceSearchScope(
                 app.mainWindow,
-                'Live TV / All items'
+                'Live TV / All channels'
             );
             await expect(
                 liveChannelSidebar(app.mainWindow)
@@ -648,7 +651,7 @@ test.describe('Electron Workspace Search', () => {
                 .click();
             await expectWorkspaceSearchScope(
                 app.mainWindow,
-                'Live TV / All items'
+                'Live TV / All channels'
             );
             await expect(liveChannelSidebar(app.mainWindow)).toBeVisible();
             await expect(
@@ -698,7 +701,7 @@ test.describe('Electron Workspace Search', () => {
             );
             await expectWorkspaceSearchScope(
                 app.mainWindow,
-                'Live TV / All items'
+                'Live TV / All channels'
             );
             await expectQueryParam(app.mainWindow, 'q', sample.targetTitle);
             await expect(
@@ -1675,7 +1678,7 @@ async function clickGridListCardByTitle(
 
 function contentCardByTitle(page: Page, title: string) {
     return page.locator('app-content-card').filter({
-        has: page.locator('h3', {
+        has: page.locator('.card-title', {
             hasText: flexibleTextPattern(title),
         }),
     });
@@ -1738,7 +1741,7 @@ async function expectXtreamRootCatalogSearch(
     await expectQueryParam(page, 'q', options.sample.targetTitle);
     await expectWorkspaceSearchScope(
         page,
-        `${options.sectionLabel} / All items`
+        `${options.sectionLabel} / All categories`
     );
     const contentLayout = page.locator('.category-content-layout');
     await expect(contentLayout).toContainText(
@@ -1872,7 +1875,7 @@ async function toggleFavoriteForChannel(
 
     await expect(favoriteButton).toBeVisible();
     await favoriteButton.click();
-    await expect(favoriteButton.locator('mat-icon')).toHaveText(/star/);
+    await expect(favoriteButton.locator('mat-icon')).toHaveText('favorite');
 }
 
 function getXtreamTitle(item: XtreamVodStream): string {

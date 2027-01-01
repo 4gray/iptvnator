@@ -265,11 +265,10 @@ test('@electron @m3u @playback diagnostic cards keep every locale label and stat
         await expect(banner.getByTestId('playback-fallback-vlc')).toBeVisible();
 
         const locales = localeTexts();
-        const textCount = locales.length * CARD_LABEL_KEYS.length;
         expect(locales.length).toBeGreaterThan(1);
 
-        // 1280x720 is the default window (a 760x404 player beside the channel
-        // list); 1440 leaves the player just past the 760px breakpoint, where
+        // 1280x720 is the default window (a 760x461 player beside the channel
+        // list, above the compact EPG panel); 1440 leaves the player just past the 760px breakpoint, where
         // window-sized padding used to squeeze the content until it overflowed.
         for (const viewport of [
             { width: 1280, height: 720 },
@@ -278,13 +277,13 @@ test('@electron @m3u @playback diagnostic cards keep every locale label and stat
             await page.setViewportSize(viewport);
             await waitForStableBox(banner);
             const box = await banner.boundingBox();
-            expect(box?.height ?? 0).toBeLessThan(420);
+            expect(box?.height ?? 0).toBeLessThan(480);
             if (viewport.width === 1440) {
                 expect(box?.width ?? 0).toBeGreaterThan(760);
             }
 
             const layout = await measureLocales(banner, locales);
-            // Badge, headline, description, both hints and three utilities.
+            // Headline, description, fact label, both hints and three utilities.
             expect(layout.translatedNodes).toBeGreaterThanOrEqual(8);
             expect(layout.truncated, `${viewport.width}px`).toEqual([]);
             expect(layout.clipped, `${viewport.width}px`).toEqual([]);
@@ -292,15 +291,16 @@ test('@electron @m3u @playback diagnostic cards keep every locale label and stat
             expect(layout.scrolled, `${viewport.width}px`).toBe(0);
         }
 
-        // A player shorter than its content scrolls from the top: nothing is
-        // pushed above the scroll origin or left below the scroll range.
+        // A player under 300px tall gets the compact layout (two-line
+        // message, hints left to Details), so nothing is cut and nothing
+        // has to scroll.
         await page.setViewportSize({ width: 1440, height: 460 });
         await waitForStableBox(banner);
         expect((await banner.boundingBox())?.width ?? 0).toBeGreaterThan(760);
         const shortLayout = await measureLocales(banner, locales);
         expect(shortLayout.truncated).toEqual([]);
         expect(shortLayout.clipped).toEqual([]);
-        expect(shortLayout.scrolled).toBe(textCount);
+        expect(shortLayout.scrolled).toBe(0);
     } finally {
         await closeElectronApp(app);
         await server.close();
@@ -362,9 +362,14 @@ for (const engine of ['html5', 'videojs', 'artplayer']) {
             ];
             for (const theme of ['light', 'dark'] as const) {
                 await applyTheme(page, theme);
-                await expect(page.getByRole('button', {
-                    name: 'Open EPG settings', exact: true,
-                })).toHaveCSS('border-top-left-radius', '10px');
+                // The guide's setup action in the short inline panel is the
+                // kit's small accent button (8px radius).
+                await expect(
+                    page.getByRole('button', {
+                        name: 'Open EPG settings',
+                        exact: true,
+                    })
+                ).toHaveCSS('border-top-left-radius', '8px');
                 for (const utility of utilities) {
                     await utility.scrollIntoViewIfNeeded();
                     // Conservative upper bound for the 96% black diagnostic

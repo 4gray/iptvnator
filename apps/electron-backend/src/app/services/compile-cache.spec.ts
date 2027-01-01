@@ -2,9 +2,7 @@ import { join } from 'node:path';
 
 import {
     COMPILE_CACHE_DIR_ENV,
-    COMPILE_CACHE_DISABLE_ENV,
     enableStartupCompileCache,
-    isCompileCacheDisabled,
     publishCompileCacheOutcome,
     readCompileCacheOutcome,
     resolveCompileCacheDirectory,
@@ -75,47 +73,6 @@ describe('startup compile cache guard', () => {
             expect(directory).toBe(
                 join('/tmp/e2e-run', 'user-data', 'v8-compile-cache')
             );
-        });
-    });
-
-    describe('kill switch', () => {
-        it.each(['1', 'true', 'yes', 'ON', ' on '])(
-            'honours IPTVNATOR_DISABLE_COMPILE_CACHE=%j without touching node:module',
-            (value) => {
-                const module = createModule();
-                const userDataPath = jest.fn(() => userData);
-
-                const outcome = enableStartupCompileCache({
-                    env: { [COMPILE_CACHE_DISABLE_ENV]: value },
-                    module,
-                    userDataPath,
-                });
-
-                expect(outcome).toEqual({
-                    status: 'disabled',
-                    reason: COMPILE_CACHE_DISABLE_ENV,
-                });
-                expect(module.enableCompileCache).not.toHaveBeenCalled();
-                expect(userDataPath).not.toHaveBeenCalled();
-            }
-        );
-
-        it.each(['', '0', 'false', 'off'])(
-            'keeps the cache on for IPTVNATOR_DISABLE_COMPILE_CACHE=%j',
-            (value) => {
-                expect(
-                    isCompileCacheDisabled({
-                        [COMPILE_CACHE_DISABLE_ENV]: value,
-                    })
-                ).toBe(false);
-                expect(
-                    enable({ [COMPILE_CACHE_DISABLE_ENV]: value }).status
-                ).toBe('enabled');
-            }
-        );
-
-        it('defaults to enabled when the variable is absent', () => {
-            expect(isCompileCacheDisabled({})).toBe(false);
         });
     });
 

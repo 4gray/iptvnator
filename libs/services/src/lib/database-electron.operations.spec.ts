@@ -297,6 +297,61 @@ describe('DatabaseService operation lifecycle', () => {
         expect(unsubscribe[0]).toHaveBeenCalledTimes(1);
     });
 
+    it('asks the worker to keep the rows of a refresh that merges', async () => {
+        bridge.dbDeleteXtreamContent.mockResolvedValue({ success: true });
+        await service.deleteXtreamPlaylistContent('one', {
+            operationId: 'refresh-one',
+            contentTypes: ['movie'],
+            retainRows: true,
+        });
+        expect(bridge.dbDeleteXtreamContent).toHaveBeenCalledWith(
+            'one',
+            'refresh-one',
+            ['movie'],
+            undefined,
+            true
+        );
+    });
+
+    it('reads the first page of a saved list, and nothing on a bridge without the read', async () => {
+        await expect(
+            service.getXtreamContentHead('one', 'movie', 50)
+        ).resolves.toEqual([]);
+
+        const dbGetContentHead = jest.fn().mockResolvedValue([{ id: 7 }]);
+        Object.assign(bridge, { dbGetContentHead });
+        await expect(
+            service.getXtreamContentHead('one', 'series', 50)
+        ).resolves.toEqual([{ id: 7 }]);
+        expect(dbGetContentHead).toHaveBeenCalledWith('one', 'series', 50);
+    });
+
+    it('reads a whole list as text where the bridge offers it', async () => {
+        const rows = [{ id: 7, title: 'Synthetic "Film"', rating: null }];
+        const dbGetContent = jest.fn().mockResolvedValue({
+            rowsText: JSON.stringify(rows),
+            count: rows.length,
+        });
+        Object.assign(bridge, {
+            dbGetContent,
+            xtreamContentTextReadEnabled: true,
+        });
+        await expect(service.getXtreamContent('one', 'movie')).resolves.toEqual(
+            rows
+        );
+        expect(dbGetContent.mock.calls).toEqual([
+            ['one', 'movie', { text: true }],
+        ]);
+
+        // The temporary kill switch: the rows cross as objects, as before.
+        Object.assign(bridge, { xtreamContentTextReadEnabled: false });
+        dbGetContent.mockResolvedValue(rows);
+        await expect(service.getXtreamContent('one', 'series')).resolves.toBe(
+            rows
+        );
+        expect(dbGetContent).toHaveBeenLastCalledWith('one', 'series');
+    });
+
     it('preserves the restore payload and propagates failure without leaking its subscription', async () => {
         const favorites = [{ xtreamId: 7, contentType: 'movie' as const }];
         const recentlyViewed = [

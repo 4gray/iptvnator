@@ -1,10 +1,11 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
     VideoPlayer,
@@ -15,13 +16,13 @@ import {
     VOD_MENU_ACTION,
     VodDetailsMenuService,
 } from './vod-details-menu.service';
-import { VodDetailsMultiSourceUiService } from './vod-details-multi-source-ui.service';
+import { VodMultiSourceUiService } from '@iptvnator/portal/shared/data-access';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
-import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 
 describe('VodDetailsMenuService', () => {
     const playbackStartPending = signal(false);
     const isExternalLaunchPending = signal(false);
+    const externalPrimaryButtonState = signal('idle');
     const hasPlaybackPosition = signal(true);
     const primaryPosition = signal<PlaybackPositionData | null>(null);
     const primaryTarget = signal<{
@@ -45,6 +46,7 @@ describe('VodDetailsMenuService', () => {
     beforeEach(() => {
         playbackStartPending.set(false);
         isExternalLaunchPending.set(false);
+        externalPrimaryButtonState.set('idle');
         primaryPosition.set(null);
         primaryTarget.set({ playlistId: 'playlist-1', contentId: 7 });
         primaryIsPinnedCopy.set(false);
@@ -75,25 +77,19 @@ describe('VodDetailsMenuService', () => {
                             () => isExternalLaunchPending() || resetPending()
                         ),
                         isExternalStopAction: signal(false),
+                        externalPrimaryButtonState,
                         inlinePlayback: signal(null),
                         discardPendingPositionLoads,
                     },
                 },
                 {
-                    provide: VodDetailsMultiSourceUiService,
+                    provide: VodMultiSourceUiService,
                     useValue: {
                         hasPlaybackPosition,
                         primaryPosition,
                         primaryTarget,
                         primaryIsPinnedCopy,
                         forgetPinnedPosition,
-                    },
-                },
-                {
-                    provide: VodMultiSourceHostService,
-                    useValue: {
-                        hasAlternatives: signal(false),
-                        alternativeCount: signal(0),
                     },
                 },
                 {
@@ -136,6 +132,10 @@ describe('VodDetailsMenuService', () => {
     it('offers the external player and Start over rows while nothing starts', () => {
         expect(row(VOD_MENU_ACTION.ExternalPlayer)?.disabled).toBeFalsy();
         expect(row(VOD_MENU_ACTION.StartOver)?.disabled).toBeFalsy();
+        expect(service.startOver()).toEqual(row(VOD_MENU_ACTION.StartOver));
+
+        externalPrimaryButtonState.set('launching');
+        expect(service.startOver()).toBeNull();
     });
 
     it('hands the external launch to the host with the configured player', async () => {
@@ -189,6 +189,88 @@ describe('VodDetailsMenuService', () => {
         );
         expect(pendingResets()).toEqual([]);
         warn.mockRestore();
+    });
+
+    it.each([false, true])(
+        'keeps incoming same-movie progress after an old reset (return=%s)',
+        async (returnToDefault) => {
+            let finish!: () => void;
+            clearPlaybackPositionOrThrow.mockImplementationOnce(
+                () => new Promise<void>((resolve) => (finish = resolve))
+            );
+            const reset = service.run(VOD_MENU_ACTION.ResetProgress);
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            if (returnToDefault) setActivePersonalScope('shared');
+            const incoming = {
+                playlistId: 'playlist-1',
+                contentXtreamId: 7,
+                contentType: 'vod' as const,
+                positionSeconds: 93,
+            };
+            routePlaybackPosition.set(incoming);
+            vodPlaybackPosition.set(incoming);
+            try {
+                finish();
+                await reset;
+                expect(routePlaybackPosition()).toBe(incoming);
+                expect(vodPlaybackPosition()).toBe(incoming);
+                expect(discardPendingPositionLoads).not.toHaveBeenCalled();
+                expect(forgetPinnedPosition).not.toHaveBeenCalled();
+            } finally {
+                setActivePersonalScope('shared');
+            }
+        }
+    );
+
+    it('keeps an incoming same-copy reset pending when the outgoing reset settles', async () => {
+        const finish: Array<() => void> = [];
+        clearPlaybackPositionOrThrow.mockImplementation(
+            () => new Promise<void>((resolve) => finish.push(resolve))
+        );
+        const oldReset = service.run(VOD_MENU_ACTION.ResetProgress);
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        // The mounted playback service retires the outgoing UI gate on the switch event.
+        pendingResets.set([]);
+        const incoming = service.run(VOD_MENU_ACTION.ResetProgress);
+        try {
+            finish[0]();
+            await oldReset;
+            expect(pendingResets()).toHaveLength(1);
+            expect(row(VOD_MENU_ACTION.StartOver)?.disabled).toBe(true);
+            finish[1]();
+            await incoming;
+            expect(pendingResets()).toEqual([]);
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
+    it('silently retires a failed outgoing reset while the incoming movie stays visible', async () => {
+        let reject!: (error: Error) => void;
+        clearPlaybackPositionOrThrow.mockImplementationOnce(
+            () => new Promise<void>((_resolve, fail) => (reject = fail))
+        );
+        const reset = service.run(VOD_MENU_ACTION.ResetProgress);
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        const incoming = {
+            playlistId: 'playlist-1',
+            contentXtreamId: 7,
+            contentType: 'vod' as const,
+            positionSeconds: 93,
+        };
+        routePlaybackPosition.set(incoming);
+        vodPlaybackPosition.set(incoming);
+        try {
+            reject(new Error('Synthetic retired reset'));
+            await expect(reset).resolves.toBeUndefined();
+            expect(routePlaybackPosition()).toBe(incoming);
+            expect(vodPlaybackPosition()).toBe(incoming);
+            expect(discardPendingPositionLoads).not.toHaveBeenCalled();
+        } finally {
+            setActivePersonalScope('shared');
+        }
     });
 
     it('holds every start while the reset is still writing', async () => {

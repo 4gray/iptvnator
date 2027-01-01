@@ -1,10 +1,13 @@
 import { inject, Injectable } from '@angular/core';
-import { dialogSize } from '../dialog-shell/dialog-size';
+import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { LazyMatDialog } from '../lazy-dialog/lazy-mat-dialog';
 import type {
     ConfirmDialogComponent,
     ConfirmDialogData,
 } from './confirm-dialog.component';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Dialogs');
 
 @Injectable({
     providedIn: 'root',
@@ -35,7 +38,7 @@ export class DialogService {
                 this.loadConfirmDialog(),
             ]);
         } catch (error) {
-            console.error('Could not open the confirmation dialog:', error);
+            logger.error('Could not open the confirmation dialog:', error);
             return;
         }
         const dialogRef = dialog.open<

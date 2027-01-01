@@ -1,3 +1,4 @@
+import { removeCollectionCard } from './collection-page.helpers';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from './fixtures';
 import {
@@ -298,12 +299,7 @@ for (const identity of ['missing', 'conflicting'] as const) {
             const card = page
                 .locator('app-content-card')
                 .filter({ hasText: favorite.snapshot.title });
-            await card
-                .getByRole('button', {
-                    name: 'Remove from favorites',
-                    exact: true,
-                })
-                .click();
+            await removeCollectionCard(page, card);
             await expect(card).toHaveCount(0);
             expect(
                 await page.evaluate(

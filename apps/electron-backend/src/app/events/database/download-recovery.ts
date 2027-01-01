@@ -13,11 +13,15 @@ import {
 import { inArray, sql } from 'drizzle-orm';
 import { statSync } from 'node:fs';
 import { getDatabase } from '../../database/connection';
+import { hasRuntimeDownload } from './download-runtime';
 import * as schema from '../../database/schema';
 import {
     getPartialDownloadSize,
     removePartialDownloadFile,
 } from './download-file-path';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 interface StaleDownload {
     contentType?: string;
@@ -56,10 +60,7 @@ function getRecoverablePartialSize(download: StaleDownload): number {
     try {
         return getPartialDownloadSize(download.filePath);
     } catch (error) {
-        console.error(
-            '[Downloads] Failed to inspect interrupted partial file:',
-            error
-        );
+        logger.error('Failed to inspect interrupted partial file:', error);
         return 0;
     }
 }
@@ -112,8 +113,8 @@ async function removeFailedPartial(
         removePartialDownloadFile(download.filePath);
         return true;
     } catch (error) {
-        console.error(
-            '[Downloads] Failed to delete interrupted partial file:',
+        logger.error(
+            'Failed to delete interrupted partial file:',
             download.filePath,
             error
         );
@@ -136,8 +137,8 @@ async function removeCompletedPartial(
     try {
         removePartialDownloadFile(download.filePath);
     } catch (error) {
-        console.error(
-            '[Downloads] Failed to delete completed partial file:',
+        logger.error(
+            'Failed to delete completed partial file:',
             download.filePath,
             error
         );
@@ -147,7 +148,7 @@ async function removeCompletedPartial(
 export async function resetStaleDownloads(): Promise<void> {
     try {
         const db = await getDatabase();
-        const rows = await db
+        const selected = await db
             .select({
                 filePath: schema.downloads.filePath,
                 contentType: schema.downloads.contentType,
@@ -163,6 +164,10 @@ export async function resetStaleDownloads(): Promise<void> {
                     'completed',
                 ])
             );
+        // Rows this process already queued or runs are live, not leftovers
+        // of a crashed session: startup can open the database after a
+        // retry, once IPC has started downloads (see database-startup.ts).
+        const rows = selected.filter((row) => !hasRuntimeDownload(row.id));
         const proofs = await readArchiveFinalizations(
             db,
             rows
@@ -310,8 +315,8 @@ export async function resetStaleDownloads(): Promise<void> {
                 );
         }
 
-        console.log('[Downloads] Reset stale downloads');
+        logger.info('Reset stale downloads');
     } catch (error) {
-        console.error('[Downloads] Error resetting stale downloads:', error);
+        logger.error('Error resetting stale downloads:', error);
     }
 }

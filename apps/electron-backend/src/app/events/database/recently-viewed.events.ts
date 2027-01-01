@@ -3,15 +3,22 @@
  * Operations for managing user's recently viewed content
  */
 
-import { handleWorkerRequest } from './worker-events.utils';
+import type {
+    ElectronBridgeRecentItemsBatchItem,
+    ElectronBridgeXtreamDeferredLiveHistory,
+} from '@iptvnator/shared/interfaces';
+import {
+    handleBridgeWorkerRequest,
+    handleWorkerRequest,
+} from './worker-events.utils';
 
-// Renderer clears dormant source/profile history before these native writes.
-// Persist that DOM state before acknowledging a clear without a journal.
+// Persist the renderer's deferred history edits before the native write can
+// acknowledge removals from a source without a recovery journal.
 const flushDeferredHistory = (event: Electron.IpcMainInvokeEvent): void =>
     event.sender.session.flushStorageData();
 
-handleWorkerRequest('DB_GET_RECENTLY_VIEWED', () => ({}));
-handleWorkerRequest(
+handleBridgeWorkerRequest('DB_GET_RECENTLY_VIEWED', () => ({}));
+handleBridgeWorkerRequest(
     'DB_CLEAR_RECENTLY_VIEWED',
     () => ({}),
     flushDeferredHistory
@@ -27,14 +34,20 @@ handleWorkerRequest(
 
 handleWorkerRequest(
     'DB_ADD_RECENT_ITEM',
-    (contentId: number, playlistId: string, backdropUrl?: string) => ({
+    (
+        contentId: number | ElectronBridgeXtreamDeferredLiveHistory,
+        playlistId: string,
+        backdropUrl?: string,
+        viewedAt?: string
+    ) => ({
         contentId,
         playlistId,
         backdropUrl,
+        ...(viewedAt === undefined ? {} : { viewedAt }),
     })
 );
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
     (playlistId: string) => ({
         playlistId,
@@ -42,7 +55,7 @@ handleWorkerRequest(
     flushDeferredHistory
 );
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_REMOVE_RECENT_ITEM',
     (contentId: number, playlistId: string) => ({
         contentId,
@@ -50,9 +63,8 @@ handleWorkerRequest(
     })
 );
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_REMOVE_RECENT_ITEMS_BATCH',
-    (items: { contentId: number; playlistId: string }[]) => ({
-        items,
-    })
+    (items: ElectronBridgeRecentItemsBatchItem[]) => ({ items }),
+    flushDeferredHistory
 );

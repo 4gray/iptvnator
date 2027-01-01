@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateModule } from '@ngx-translate/core';
+import { Router } from '@angular/router';
 import {
     PORTAL_PLAYER,
     UnifiedCollectionItem,
@@ -10,10 +11,7 @@ import {
     StreamResolverService,
     UnifiedRecentDataService,
 } from '@iptvnator/portal/shared/data-access';
-import {
-    RuntimeCapabilitiesService,
-    SettingsStore,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { UnifiedLiveTabComponent } from './unified-live-tab.component';
 
@@ -32,9 +30,7 @@ describe('UnifiedLiveTabComponent channelsForList', () => {
                     provide: StreamResolverService,
                     useValue: {
                         resolveLiveDetail: jest.fn(),
-                        loadEpgForItems: jest
-                            .fn()
-                            .mockResolvedValue(new Map()),
+                        loadEpgForItems: jest.fn().mockResolvedValue(new Map()),
                     },
                 },
                 {
@@ -119,6 +115,44 @@ describe('UnifiedLiveTabComponent channelsForList', () => {
         const row = fixture.componentInstance.channelsForList()[0];
         expect(row.tvArchive).toBeNull();
         expect(row.tvArchiveDuration).toBeNull();
+    });
+
+    it('knows when a search matched none of the channels, and clears it through the URL', () => {
+        const item = {
+            uid: 'm3u::pl-2::chan',
+            name: 'Plain Channel',
+            contentType: 'live',
+            sourceType: 'm3u',
+            playlistId: 'pl-2',
+            playlistName: 'Playlist Two',
+            logo: null,
+            posterUrl: null,
+            addedAt: '2026-04-30T12:00:00.000Z',
+            position: 0,
+        } as UnifiedCollectionItem;
+        const component = fixture.componentInstance;
+        fixture.componentRef.setInput('items', [item]);
+        fixture.detectChanges();
+        expect(component.searchMatchedNothing()).toBe(false);
+
+        fixture.componentRef.setInput('searchTerm', 'plain');
+        expect(component.searchMatchedNothing()).toBe(false);
+
+        fixture.componentRef.setInput('searchTerm', 'xyzzy');
+        expect(component.searchMatchedNothing()).toBe(true);
+
+        // An empty collection has its own empty state, not a failed search.
+        fixture.componentRef.setInput('items', []);
+        expect(component.searchMatchedNothing()).toBe(false);
+
+        const navigate = jest
+            .spyOn(TestBed.inject(Router), 'navigate')
+            .mockResolvedValue(true);
+        component.clearSearch();
+        expect(navigate).toHaveBeenCalledWith([], {
+            queryParams: { q: null },
+            queryParamsHandling: 'merge',
+        });
     });
 
     it('withholds radio rows from the fullscreen panel but keeps them on the page', () => {

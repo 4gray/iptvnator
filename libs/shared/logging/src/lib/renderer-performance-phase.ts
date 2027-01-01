@@ -17,8 +17,8 @@ export const RENDERER_PERFORMANCE_PHASE = {
 export type RendererPerformancePhase =
     (typeof RENDERER_PERFORMANCE_PHASE)[keyof typeof RENDERER_PERFORMANCE_PHASE];
 
-export type RendererPerformancePhaseBoundary = 'end' | 'start';
-export type RendererPerformancePhaseOutcome = 'error' | 'success';
+type RendererPerformancePhaseBoundary = 'end' | 'start';
+type RendererPerformancePhaseOutcome = 'error' | 'success';
 
 export interface RendererPerformancePhaseMetadata {
     readonly items: number;

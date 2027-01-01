@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import type { PlaybackHistoryTarget } from '@iptvnator/playback/data-access';
 import { PlaybackHistoryConfirmation } from './playback-history-confirmation';
 
@@ -12,7 +13,7 @@ describe('PlaybackHistoryConfirmation', () => {
     };
     let target: PlaybackHistoryTarget;
     let revision: symbol;
-    let confirm: jest.Mock;
+    let confirm: Mock;
     let confirmation: PlaybackHistoryConfirmation;
 
     const play = (...positions: number[]) =>
@@ -21,7 +22,7 @@ describe('PlaybackHistoryConfirmation', () => {
     beforeEach(() => {
         target = streamA;
         revision = Symbol('first');
-        confirm = jest.fn();
+        confirm = vi.fn();
         confirmation = new PlaybackHistoryConfirmation({
             gate: { confirm },
             target: () => target,
@@ -63,6 +64,15 @@ describe('PlaybackHistoryConfirmation', () => {
         play(30, 30.5);
 
         expect(confirm).toHaveBeenCalledTimes(1);
+    });
+
+    it('adds measured native time without counting the jump back to the web clock', () => {
+        play(0, 1.5);
+        confirmation.recordPlayedTime(0.3);
+        play(3);
+        expect(confirm).not.toHaveBeenCalled();
+        play(3.3);
+        expect(confirm).toHaveBeenCalledWith(streamA);
     });
 
     it('ignores position changes reported while not playing', () => {

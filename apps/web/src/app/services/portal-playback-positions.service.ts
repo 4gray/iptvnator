@@ -1,4 +1,10 @@
-import { activityEnabled } from './activity-consent';
+import type { PlaybackPositionResetScope } from '@iptvnator/shared/interfaces';
+import { activityEnabled } from '@iptvnator/workspace/runtime/data-access';
+import {
+    activePersonalScope,
+    requirePlaybackPersonalScope,
+} from '@iptvnator/services/profiles/active-scope';
+import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import { Injectable, inject } from '@angular/core';
 import {
     PORTAL_PLAYBACK_POSITIONS,
@@ -11,7 +17,7 @@ import {
 import {
     PlaybackPositionData,
     XTREAM_DATA_SOURCE,
-} from '@iptvnator/portal/xtream/data-access';
+} from '@iptvnator/portal/xtream/data-access/data-sources';
 
 @Injectable({
     providedIn: 'root',
@@ -35,7 +41,14 @@ export class AppPortalPlaybackPositionsService implements PortalPlaybackPosition
         playlistId: string,
         data: PlaybackPositionData
     ): Promise<void> {
-        if (this.useRuntimePersistence && !activityEnabled()) {
+        requirePlaybackPersonalScope(data);
+        // The bridge writes the household's raw store. Another profile goes
+        // through the data source, which refuses it without activity sync.
+        if (
+            this.useRuntimePersistence &&
+            !activityEnabled() &&
+            activePersonalScope() === DEFAULT_PERSONAL_SCOPE
+        ) {
             await this.runtimeBridge.savePlaybackPositionOrThrow(
                 playlistId,
                 data
@@ -91,7 +104,13 @@ export class AppPortalPlaybackPositionsService implements PortalPlaybackPosition
         contentXtreamId: number,
         contentType: 'vod' | 'episode'
     ): Promise<void> {
-        if (this.useRuntimePersistence && !activityEnabled()) {
+        // The bridge writes the household's raw store. Another profile goes
+        // through the data source, which refuses it without activity sync.
+        if (
+            this.useRuntimePersistence &&
+            !activityEnabled() &&
+            activePersonalScope() === DEFAULT_PERSONAL_SCOPE
+        ) {
             await this.runtimeBridge.clearPlaybackPositionOrThrow(
                 playlistId,
                 contentXtreamId,
@@ -116,9 +135,14 @@ export class AppPortalPlaybackPositionsService implements PortalPlaybackPosition
 
     async clearPlaybackPositionsBatch(
         playlistId: string,
-        items: { contentXtreamId: number; contentType: 'vod' | 'episode' }[]
+        items: { contentXtreamId: number; contentType: 'vod' | 'episode' }[],
+        scope?: PlaybackPositionResetScope
     ): Promise<void> {
-        await this.dataSource.clearPlaybackPositionsBatch(playlistId, items);
+        await this.dataSource.clearPlaybackPositionsBatch(
+            playlistId,
+            items,
+            scope
+        );
     }
 }
 

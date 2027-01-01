@@ -40,23 +40,27 @@
 
     @if (mode() === 'manual') {
         <p class="match-help">{{ 'TMDB_MATCH.SEARCH_HELP' | translate }}</p>
-        <mat-form-field appearance="outline" class="match-search">
-            <mat-label>{{
+        <app-field
+            class="match-search"
+            [label]="
                 (data.identity.mediaType === 'tv'
                     ? 'TMDB_MATCH.SEARCH_TV'
                     : 'TMDB_MATCH.SEARCH_MOVIE'
                 ) | translate
-            }}</mat-label>
-            <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+            "
+        >
+            <mat-icon appFieldPrefix aria-hidden="true">search</mat-icon>
             <input
-                matInput
+                appImeInput
+                appFieldControl
+                type="text"
                 [ngModel]="query()"
                 (ngModelChange)="setQuery($event)"
                 [disabled]="saving()"
-                (keydown.enter)="search()"
+                (keydown.enter)="onSearchEnter($event)"
                 autocomplete="off"
             />
-        </mat-form-field>
+        </app-field>
 
         <div class="match-results" [attr.aria-busy]="loading()">
             @if (loading()) {
@@ -119,16 +123,20 @@
                         }}</mat-icon>
                     </button>
                 } @empty {
-                    <div class="match-empty" role="status">
-                        <mat-icon aria-hidden="true">search_off</mat-icon>
-                        <strong>{{
+                    <app-state-view
+                        class="match-empty"
+                        size="panel"
+                        [headingLevel]="3"
+                        [variant]="searched() ? 'no-results' : 'empty'"
+                        icon="search_off"
+                        [heading]="
                             (searched()
                                 ? 'TMDB_MATCH.EMPTY'
                                 : 'TMDB_MATCH.SEARCH_HINT'
                             ) | translate
-                        }}</strong>
-                        <p>{{ 'TMDB_MATCH.EMPTY_HELP' | translate }}</p>
-                    </div>
+                        "
+                        [description]="'TMDB_MATCH.EMPTY_HELP' | translate"
+                    />
                 }
             }
         </div>

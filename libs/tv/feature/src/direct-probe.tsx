@@ -1,9 +1,10 @@
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { probeDirect } from '@iptvnator/tv/data-access';
 import { TvModel } from './use-tv';
 export function DirectAccessProbe({ tv }: { tv: TvModel }) {
     const [result, setResult] = useState<{ catalog: string; media: string }>();
     const [busy, setBusy] = useState(false);
+    const running = useRef(false);
     const source = tv.data.sources.find((s) => s.id === tv.data.activeId);
     return (
         <section class="probe">
@@ -12,13 +13,17 @@ export function DirectAccessProbe({ tv }: { tv: TvModel }) {
                 This optional check sends one catalog request directly to your
                 selected provider from this device, including Xtream login
                 details. It checks media HTTP headers separately using the last
-                stream address. The backend remains selected.
+                stream address. It does not change how this TV connects.
             </p>
+            {/* Busy stays focusable: disabling the focused button drops focus to the page. */}
             <button
                 data-focus="settings:direct-probe"
-                disabled={!source || busy}
+                disabled={!source}
+                aria-disabled={busy || undefined}
+                aria-busy={busy || undefined}
                 onClick={async () => {
-                    if (!source) return;
+                    if (!source || running.current) return;
+                    running.current = true;
                     setBusy(true);
                     try {
                         setResult(
@@ -31,6 +36,7 @@ export function DirectAccessProbe({ tv }: { tv: TvModel }) {
                             )
                         );
                     } finally {
+                        running.current = false;
                         setBusy(false);
                     }
                 }}

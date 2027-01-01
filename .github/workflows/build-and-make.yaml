@@ -1,14 +1,15 @@
 name: Build and Make Electron App
 
-# Docs-only changes never affect the packaged app, so they skip the build
-# matrix. apps/website/** is intentionally NOT ignored: the Linux build job
-# builds the website to verify AppStream screenshot assets. Tag pushes are
-# unaffected — GitHub does not evaluate paths filters for tags, so v* release
-# builds always run.
+# The workflow keeps running on website PRs to verify the AppStream screenshots
+# in the built site. PRs skip packaging unless a maintainer adds the
+# `package-build` label (tools/packaging/pr-build-scope.mjs); the scope job
+# prints a notice when Electron, native, packaging, dependency or unknown
+# build inputs changed. Master pushes build the nightly either way.
+# Tag pushes always run the full build; path filters do not apply to tags.
 #
-# Known accepted edge case: if a PR built a test-pr-<n> draft and later
-# reverts its code changes so the remaining diff is docs-only, new pushes
-# skip this workflow and the draft keeps assets from the older commit. The
+# Known accepted edge case: if a PR built a test-pr-<n> draft and the label
+# is removed afterwards, new pushes
+# skip packaging and any existing draft keeps assets from the older commit. The
 # draft's title/body name the exact commit they were built from, and
 # cleanup-pr-draft.yml deletes the draft when the PR closes, so the stale
 # window is visible and bounded; refreshing drafts on skipped runs is not
@@ -51,6 +52,16 @@ on:
 permissions:
     contents: read
 
+# Master pushes share one group without cancellation: GitHub keeps one
+# running and at most one pending run per group, so a burst of merges lets the
+# nightly in progress publish and then builds only the newest commit, instead
+# of queuing six packaging runners for each merge. A running nightly is never
+# interrupted. Every other run (PR, tag, dispatch) gets a unique group, so
+# this never cancels a rolling draft update or a release build.
+concurrency:
+    group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && 'nightly' || github.run_id }}
+    cancel-in-progress: false
+
 jobs:
     # One version for the whole run. Computed here rather than in each build
     # job because the rule depends on whether the base tag exists on origin:
@@ -58,6 +69,7 @@ jobs:
     # different versions. Empty output means "not a nightly build".
     nightly-version:
         name: Resolve nightly version
+        if: github.event_name != 'pull_request'
         runs-on: ubuntu-latest
         timeout-minutes: 5
         outputs:
@@ -85,16 +97,112 @@ jobs:
                   echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
                   echo "Nightly version: ${VERSION}"
 
+    appstream-website:
+        name: Check PR packaging scope and AppStream assets
+        if: github.event_name == 'pull_request'
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        # pull-requests: read lets the scope step read the PR's labels.
+        permissions:
+            contents: read
+            pull-requests: read
+        concurrency:
+            group: ${{ github.workflow }}-appstream-scope-${{ github.event.pull_request.number }}
+            cancel-in-progress: true
+        outputs:
+            check-website: ${{ steps.scope.outputs.check-website }}
+            packaging: ${{ steps.scope.outputs.packaging }}
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v7
+              with:
+                  # The first parent of the PR merge checkout is its base.
+                  fetch-depth: 2
+                  persist-credentials: false
+
+            # Labels are fetched live rather than read from the event payload,
+            # so adding `package-build` and re-running works without a push.
+            - name: Read PR labels
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  PR_NUMBER: ${{ github.event.pull_request.number }}
+              run: |
+                  set -euo pipefail
+                  gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels?per_page=100" \
+                      --paginate --jq '[.[].name]' |
+                      jq -s 'add // []' > "${RUNNER_TEMP}/pr-labels.json"
+
+            - name: Select PR packaging inputs
+              id: scope
+              run: node tools/packaging/pr-build-scope.mjs --labels-file "${RUNNER_TEMP}/pr-labels.json"
+
+            - name: Install pnpm
+              if: steps.scope.outputs.check-website == 'true' || steps.scope.outputs.packaging == 'true'
+              uses: pnpm/action-setup@v6.1.1
+
+            - name: Setup Node.js
+              if: steps.scope.outputs.check-website == 'true' || steps.scope.outputs.packaging == 'true'
+              uses: actions/setup-node@v7.2.0
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install preflight dependencies
+              if: steps.scope.outputs.check-website == 'true' || steps.scope.outputs.packaging == 'true'
+              run: pnpm install --frozen-lockfile
+
+            # Keep this workflow independent: cancelling CI must never interrupt
+            # the rolling draft update. Only selected PRs pay for this preflight.
+            - name: Lint packaging PR changes
+              if: steps.scope.outputs.packaging == 'true'
+              run: pnpm nx affected --target=lint --base=HEAD^1 --head=HEAD --parallel=3 --output-style=static
+              env:
+                  CI: true
+                  NX_TASKS_RUNNER_DYNAMIC_OUTPUT: false
+
+            - name: Typecheck packaging PR entry points
+              if: steps.scope.outputs.packaging == 'true'
+              run: pnpm run typecheck:ci
+
+            - name: Build website
+              if: steps.scope.outputs.check-website == 'true'
+              env: &offline-website
+                  WEBSITE_SKIP_RELEASE_FETCH: '1'
+              run: &build-appstream-website pnpm nx build website --skip-nx-cache
+
+            - name: Verify built screenshots
+              if: steps.scope.outputs.check-website == 'true'
+              shell: bash
+              run: &verify-appstream-website |
+                  set -euo pipefail
+
+                  for screenshot in player playlists epg settings; do
+                      asset="dist/apps/website/appstream/${screenshot}.png"
+                      if [[ ! -f "${asset}" || ! -s "${asset}" ]]; then
+                          echo "::error::Missing or empty AppStream website asset: ${asset}"
+                          exit 1
+                      fi
+                  done
+
     linux-embedded-mpv-runtime:
         name: Build pinned Linux Embedded MPV runtime
+        needs: appstream-website
+        # Non-PR builds can start immediately after the PR-only job is skipped.
+        if: >-
+            ${{ !cancelled() &&
+                (github.event_name != 'pull_request' ||
+                (needs.appstream-website.result == 'success' &&
+                 needs.appstream-website.outputs.packaging == 'true')) }}
         runs-on: ubuntu-22.04
         timeout-minutes: 120
         # Concurrency lives on the build jobs, not the workflow: cancelling a
         # whole run could interrupt action-gh-release mid-update and leave the
-        # rolling draft with missing assets. Build slots cancel superseded PR
-        # work; the release job only serializes and is never cancelled.
+        # rolling draft with missing assets. PR build slots cancel superseded
+        # work; non-PR builds use run_id so back-to-back master pushes do not
+        # replace queued nightly builds, while create-release stays serialized
+        # per ref.
         concurrency:
-            group: ${{ github.workflow }}-build-linux-runtime-${{ github.event.pull_request.number || github.ref }}
+            group: ${{ github.workflow }}-build-linux-runtime-${{ github.event.pull_request.number || github.run_id }}
             cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
         steps:
@@ -102,7 +210,7 @@ jobs:
               uses: actions/checkout@v7
 
             - name: Setup Node.js
-              uses: actions/setup-node@v7
+              uses: actions/setup-node@v7.2.0
               with:
                   node-version-file: '.nvmrc'
 
@@ -383,11 +491,17 @@ jobs:
 
     build-cross-platform:
         name: Build on ${{ matrix.os }} ${{ matrix.arch }}
-        needs: nightly-version
+        needs: [nightly-version, appstream-website]
+        if: >-
+            ${{ !cancelled() &&
+                ((github.event_name == 'pull_request' &&
+                  needs.appstream-website.result == 'success' &&
+                  needs.appstream-website.outputs.packaging == 'true') ||
+                 (github.event_name != 'pull_request' && needs.nightly-version.result == 'success')) }}
         runs-on: ${{ matrix.runner }}
         timeout-minutes: 120
         concurrency:
-            group: ${{ github.workflow }}-build-${{ matrix.os }}-${{ matrix.arch }}-${{ github.event.pull_request.number || github.ref }}
+            group: ${{ github.workflow }}-build-${{ matrix.os }}-${{ matrix.arch }}-${{ github.event.pull_request.number || github.run_id }}
             cancel-in-progress: ${{ github.event_name == 'pull_request' }}
         strategy:
             fail-fast: false
@@ -418,10 +532,10 @@ jobs:
               uses: actions/checkout@v7
 
             - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
+              uses: pnpm/action-setup@v6.1.1
 
             - name: Setup Node.js
-              uses: actions/setup-node@v7
+              uses: actions/setup-node@v7.2.0
               with:
                   node-version-file: '.nvmrc'
                   cache: 'pnpm'
@@ -437,6 +551,10 @@ jobs:
                   done
 
                   apt_options=(-o Acquire::Retries=1 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30)
+                  extra_packages=()
+                  if [[ "${STABLE_APPIMAGE_UPDATES}" == true ]]; then
+                      extra_packages+=(zsync)
+                  fi
                   # Per-request limits alone do not bound a stalled APT acquire process.
                   sudo timeout --kill-after=10s 5m apt-get "${apt_options[@]}" --error-on=any update
                   sudo timeout --kill-after=10s 10m apt-get "${apt_options[@]}" install --no-install-recommends -y \
@@ -457,7 +575,8 @@ jobs:
                       snapd \
                       squashfs-tools \
                       xauth \
-                      xvfb
+                      xvfb \
+                      "${extra_packages[@]}"
 
             - name: Configure Flatpak build runtime
               if: matrix.os == 'linux' && matrix.linux_profile == 'flatpak'
@@ -465,7 +584,7 @@ jobs:
                   set -euo pipefail
 
                   flatpak remote-add --if-not-exists --user flathub https://flathub.org/repo/flathub.flatpakrepo
-                  flatpak install --user -y flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08
+                  flatpak install --user -y flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08
 
             - name: Select Linux packaging targets for CI profile
               if: matrix.os == 'linux'
@@ -507,7 +626,7 @@ jobs:
               # builds the same version. The script also sets the electron-
               # builder publish channel to "nightly", which names the updater
               # metadata nightly-mac.yml / nightly.yml / nightly-linux.yml.
-              if: needs.nightly-version.outputs.version != ''
+              if: needs.nightly-version.result == 'success' && needs.nightly-version.outputs.version != ''
               # Windows runners default to PowerShell, where "${NIGHTLY_VERSION}"
               # expands to nothing and the script rejects the empty version.
               shell: bash
@@ -561,8 +680,11 @@ jobs:
                       'tools/embedded-mpv/build-macos-runtime.mjs',
                       'tools/embedded-mpv/download-pinned-source.mjs',
                       'tools/embedded-mpv/macos-source-patches.mjs',
+                      'tools/embedded-mpv/macos-runtime-symbols.mjs',
                       'tools/embedded-mpv/patches/mpv/0001-ao_coreaudio-cleanup-ao-on-init-failure.patch',
                       'tools/embedded-mpv/patches/mpv/0002-ao_coreaudio-register-hotplug-after-successful-audiounit-init.patch',
+                      'tools/embedded-mpv/patches/mpv/0003-meson-build-utils-mac-for-apple-audio-outputs.patch',
+                      'tools/embedded-mpv/patches/mpv/0004-meson-videotoolbox-gl-interop-with-plain-gl.patch',
                       'tools/embedded-mpv/stage-macos-runtime.mjs'
                     );
                     try {
@@ -633,14 +755,24 @@ jobs:
               # after the macOS Embedded MPV artifacts are built and manually tested.
               if: matrix.embedded_mpv_build_runtime && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'pull_request' || github.ref == 'refs/heads/master') && steps.embedded-mpv-runtime-cache.outputs.cache-hit != 'true'
               shell: bash
+              env:
+                  GH_TOKEN: ${{ github.token }}
               run: |
                   set -euo pipefail
 
-                  brew install meson ninja pkg-config nasm autoconf automake libtool xz
+                  # On macos-15-intel the Python that meson depends on collides with
+                  # the preinstalled Python.framework symlinks in /usr/local/bin, and
+                  # its failed `brew link` fails the step. `--overwrite` only applies
+                  # to formulae named on the command line, so install it first.
+                  meson_python="$(env -u GH_TOKEN brew deps meson | grep -E '^python@' || true)"
+                  if [ -n "${meson_python}" ]; then
+                      env -u GH_TOKEN brew install --overwrite ${meson_python}
+                  fi
+                  env -u GH_TOKEN brew install meson ninja pkg-config nasm autoconf automake libtool xz
 
                   RUNTIME_PREFIX="${RUNNER_TEMP}/embedded-mpv-runtime/${{ matrix.embedded_mpv_arch }}/prefix"
                   pnpm embedded-mpv:build-runtime -- "${{ matrix.embedded_mpv_arch }}" "${RUNTIME_PREFIX}"
-                  pnpm embedded-mpv:stage-runtime -- "${{ matrix.embedded_mpv_platform }}" "${{ matrix.embedded_mpv_arch }}" "${RUNTIME_PREFIX}"
+                  env -u GH_TOKEN pnpm embedded-mpv:stage-runtime -- "${{ matrix.embedded_mpv_platform }}" "${{ matrix.embedded_mpv_arch }}" "${RUNTIME_PREFIX}"
 
             - name: Stage Windows embedded MPV runtime archive
               if: matrix.os == 'windows' && steps.embedded-mpv-runtime-cache.outputs.cache-hit != 'true'
@@ -727,26 +859,15 @@ jobs:
                       ;;
                   esac
 
-            - name: Validate AppStream metadata
+            - name: Build website for AppStream
               if: matrix.os == 'linux'
-              run: appstreamcli validate --pedantic --no-net apps/electron-backend/linux/com.fourgray.iptvnator.metainfo.xml
-
-            - name: Build website
-              if: matrix.os == 'linux'
-              run: pnpm nx build website --skip-nx-cache
+              env: *offline-website
+              run: *build-appstream-website
 
             - name: Verify AppStream website assets
               if: matrix.os == 'linux'
               shell: bash
-              run: |
-                  set -euo pipefail
-
-                  for screenshot in player playlists epg settings; do
-                      if ! find dist/apps/website -path "*/appstream/${screenshot}.png" -print -quit | grep -q .; then
-                          echo "::error::Missing AppStream website asset for ${screenshot}.png"
-                          exit 1
-                      fi
-                  done
+              run: *verify-appstream-website
 
             - name: Override macOS arch in electron-builder.json
               if: matrix.os == 'macos'
@@ -859,9 +980,36 @@ jobs:
                       echo "APPLE_TEAM_ID=${APPLE_TEAM_ID}" >> "${GITHUB_ENV}"
                   fi
 
+            - name: Cache verified Electron distributions
+              shell: bash
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  TARGET_ARCH: ${{ matrix.arch }}
+                  LINUX_PROFILE: ${{ matrix.linux_profile }}
+              run: |
+                  set -euo pipefail
+                  case "${RUNNER_OS}:${LINUX_PROFILE}" in
+                      macOS:*) node tools/testing/electron/cache-electron-release.mjs darwin "${TARGET_ARCH}" ;;
+                      Windows:*) node tools/testing/electron/cache-electron-release.mjs win32 "${TARGET_ARCH}" ;;
+                      Linux:flatpak) node tools/testing/electron/cache-electron-release.mjs linux x64 ;;
+                      Linux:*) node tools/testing/electron/cache-electron-release.mjs linux x64 arm64 armv7l ;;
+                  esac
+
+                  node --input-type=commonjs <<'NODE'
+                  const fs = require('node:fs');
+                  const path = 'electron-builder.json';
+                  const config = JSON.parse(fs.readFileSync(path, 'utf8'));
+                  config.electronDownload = {
+                      force: false,
+                      checksums: require('electron/checksums.json'),
+                  };
+                  fs.writeFileSync(path, JSON.stringify(config, null, 4) + '\n');
+                  NODE
+
             - name: Make Electron app (macOS)
               if: matrix.os == 'macos' && github.event_name != 'pull_request'
               env:
+                  GH_TOKEN: ${{ github.token }}
                   CSC_NAME: ${{ vars.CSC_NAME }}
                   CSC_LINK: ${{ secrets.CSC_LINK }}
                   CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
@@ -920,11 +1068,44 @@ jobs:
 
                   codesign --verify --deep --strict --verbose=4 "${APP_PATH}"
                   spctl -a -vvv --type execute "${APP_PATH}"
-                  xcrun stapler validate "${APP_PATH}"
+
+                  validate_stapled_ticket() {
+                      local output status
+                      if output="$(xcrun stapler validate "${APP_PATH}" 2>&1)"; then
+                          printf '%s\n' "$output"
+                          return 0
+                      else
+                          status=$?
+                      fi
+                      printf '%s\n' "$output" >&2
+
+                      # Apple can drop the connection while looking up an otherwise valid ticket.
+                      if grep -Eq 'NSURLErrorDomain Code=-1005([^0-9]|$)' <<< "$output"; then
+                          echo "::warning::Stapler lost its connection; retrying ticket validation in 5 seconds."
+                          sleep 5
+                          xcrun stapler validate "${APP_PATH}" || return $?
+                      else
+                          return "$status"
+                      fi
+                  }
+
+                  validate_stapled_ticket
+
+            - name: Prepare stable AppImage updates
+              if: env.STABLE_APPIMAGE_UPDATES == 'true'
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  tools="${RUNNER_TEMP}/appimage-tools"
+                  node tools/packaging/appimage-updates.mjs prepare "${tools}"
+                  echo "APPIMAGE_TOOLS_PATH=${tools}" >> "${GITHUB_ENV}"
+                  # Snap's core22 builder otherwise looks for legacy AppImage tools in that directory.
+                  echo "MKSQUASHFS_PATH=/usr/bin/mksquashfs" >> "${GITHUB_ENV}"
 
             - name: Make Electron app
               if: matrix.os != 'macos' || github.event_name == 'pull_request'
               env:
+                  GH_TOKEN: ${{ github.token }}
                   IPTVNATOR_EMBEDDED_MPV_PLATFORM: ${{ matrix.embedded_mpv_platform || '' }}
                   IPTVNATOR_EMBEDDED_MPV_ARCH: ${{ matrix.embedded_mpv_arch || matrix.arch || '' }}
                   IPTVNATOR_LINUX_FRAME_COPY_PROFILE: ${{ matrix.linux_profile || '' }}
@@ -932,6 +1113,10 @@ jobs:
                   # testing the macOS PR artifact with Embedded MPV included.
                   IPTVNATOR_REQUIRE_EMBEDDED_MPV: ${{ (matrix.os == 'linux' || matrix.os == 'windows' || (matrix.os == 'macos' && github.event_name == 'pull_request')) && '1' || '0' }}
               run: pnpm run make:app -- --publishPolicy=never
+
+            - name: Validate AppStream metadata
+              if: matrix.os == 'linux'
+              run: appstreamcli validate --pedantic --no-net dist/packaging/com.fourgray.iptvnator.metainfo.xml
 
             - name: Verify packaged worker layout
               shell: bash
@@ -944,10 +1129,36 @@ jobs:
                   IPTVNATOR_REQUIRE_EMBEDDED_MPV: ${{ (matrix.os == 'linux' || matrix.os == 'windows' || (matrix.os == 'macos' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'pull_request' || github.ref == 'refs/heads/master'))) && '1' || '0' }}
               run: pnpm run verify:package-layout -- "$PACKAGE_OS" "$PACKAGE_ARCH"
 
+            - name: Run packaged macOS native-view smoke
+              if: matrix.os == 'macos'
+              timeout-minutes: 20
+              env:
+                  APP_BUNDLE: ${{ github.workspace }}/dist/executables/${{ matrix.arch == 'x64' && 'mac' || 'mac-arm64' }}/IPTVnator.app
+              run: |
+                  # PR packages are unsigned, and Apple silicon refuses to start
+                  # them. The uploaded dmg and zip were built before this.
+                  if [ "${GITHUB_EVENT_NAME}" = pull_request ]; then
+                      codesign --force --deep --sign - "${APP_BUNDLE}"
+                  fi
+                  IPTVNATOR_E2E_PACKAGED_EXECUTABLE="${APP_BUNDLE}/Contents/MacOS/IPTVnator" \
+                      pnpm nx run electron-backend-e2e:packaged-native-view-smoke \
+                      --skip-nx-cache --output-style=static
+
+            - name: Upload packaged macOS native-view smoke diagnostics
+              if: always() && matrix.os == 'macos'
+              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+              with:
+                  name: packaged-native-view-smoke-${{ matrix.arch }}
+                  path: |
+                      dist/playwright-report/electron-backend-e2e/packaged-native-view-smoke/
+                      dist/test-results/electron-backend-e2e/packaged-native-view-smoke/
+                  retention-days: 7
+
             - name: Make marker-only foreign-architecture DEB packages
               if: matrix.os == 'linux' && matrix.linux_profile == 'system'
               shell: bash
               env:
+                  GH_TOKEN: ${{ github.token }}
                   IPTVNATOR_EMBEDDED_MPV_PLATFORM: linux
                   IPTVNATOR_EMBEDDED_MPV_ARCH: x64
                   IPTVNATOR_LINUX_FRAME_COPY_PROFILE: ''
@@ -1082,11 +1293,36 @@ jobs:
                   done
                   test "${found}" = true
 
+            - name: Generate AppImage zsync files
+              if: env.STABLE_APPIMAGE_UPDATES == 'true'
+              run: node tools/packaging/appimage-updates.mjs generate dist/executables
+
             - name: Verify Snap payloads and strict-confinement runtime
               if: matrix.os == 'linux' && matrix.linux_profile == 'portable'
               shell: bash
               run: |
                   set -euo pipefail
+
+                  ensure_snap() (
+                      local name="$1" delay directory
+                      if snap list "${name}" >/dev/null 2>&1; then
+                          return 0
+                      fi
+                      directory="$(mktemp -d)" || return 1
+                      trap 'rm -rf -- "${directory}"' EXIT
+                      for delay in 0 15 30; do
+                          sleep "${delay}"
+                          # Download directly so snapd does not need a Store device session.
+                          if snap list "${name}" >/dev/null 2>&1 || {
+                              snap download "${name}" --target-directory="${directory}" --basename="${name}" &&
+                              sudo snap ack "${directory}/${name}.assert" &&
+                              sudo snap install "${directory}/${name}.snap"
+                          }; then
+                              return 0
+                          fi
+                      done
+                      return 1
+                  )
 
                   found=false
                   installed_x64=false
@@ -1100,8 +1336,13 @@ jobs:
                                   2>&1 | tee /dev/stderr
                       )"
                       if printf '%s\n' "${verification}" | grep -Fq 'Verified snap x64 Linux'; then
-                          snap list mesa-core22 >/dev/null 2>&1 || sudo snap install mesa-core22
-                          snap list gnome-3-28-1804 >/dev/null 2>&1 || sudo snap install gnome-3-28-1804
+                          ensure_snap snapd
+                          ensure_snap core22
+                          ensure_snap core18
+                          ensure_snap bare
+                          ensure_snap mesa-core22
+                          ensure_snap gnome-3-28-1804
+                          ensure_snap gtk-common-themes
                           sudo snap install --dangerous "${artifact}"
                           installed_x64=true
                       fi
@@ -1352,6 +1593,7 @@ jobs:
                   name: linux-portable-artifacts
                   path: |
                       dist/executables/*.AppImage
+                      dist/executables/*.AppImage.zsync
                       dist/executables/*.snap
                       dist/executables/**/latest-linux*.yml
                       dist/executables/**/nightly-linux*.yml
@@ -1383,13 +1625,19 @@ jobs:
 
     build-linux:
         name: Build on ${{ matrix.os }} ${{ matrix.arch }} (${{ matrix.linux_profile }})
+        env:
+            STABLE_APPIMAGE_UPDATES: ${{ matrix.linux_profile == 'portable' && github.repository == '4gray/iptvnator' && startsWith(github.ref, 'refs/tags/v') }}
         needs:
             - linux-embedded-mpv-runtime
             - nightly-version
+        # Explicit status checks keep a skipped planning job from propagating.
+        if: >-
+            ${{ !cancelled() && needs.linux-embedded-mpv-runtime.result == 'success' &&
+                (github.event_name == 'pull_request' || needs.nightly-version.result == 'success') }}
         runs-on: ${{ matrix.runner }}
         timeout-minutes: 120
         concurrency:
-            group: ${{ github.workflow }}-build-${{ matrix.os }}-${{ matrix.linux_profile }}-${{ github.event.pull_request.number || github.ref }}
+            group: ${{ github.workflow }}-build-${{ matrix.os }}-${{ matrix.linux_profile }}-${{ github.event.pull_request.number || github.run_id }}
             cancel-in-progress: ${{ github.event_name == 'pull_request' }}
         strategy:
             fail-fast: false
@@ -1419,13 +1667,102 @@ jobs:
 
         steps: *electron-build-steps
 
+    # The experimental LG webOS TV app (apps/tv + its webOS service) as one
+    # unsigned IPK. webOS Developer Mode installs it with ares-install; no
+    # store signing is involved, so every release and nightly can carry it.
+    # Samsung Tizen packages are not built here: a WGT must be signed with a
+    # certificate made for the viewer's own TV (apps/tv/tizen/README.md).
+    build-tv-webos:
+        name: Build LG webOS TV package
+        needs: [nightly-version, appstream-website]
+        if: >-
+            ${{ !cancelled() &&
+                ((github.event_name == 'pull_request' &&
+                  needs.appstream-website.result == 'success' &&
+                  needs.appstream-website.outputs.packaging == 'true') ||
+                 (github.event_name != 'pull_request' && needs.nightly-version.result == 'success')) }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        concurrency:
+            group: ${{ github.workflow }}-build-tv-webos-${{ github.event.pull_request.number || github.run_id }}
+            cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+        permissions:
+            contents: read
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.1
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7.2.0
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Build and package the TV app
+              env:
+                  TV_NIGHTLY_VERSION: ${{ needs.nightly-version.outputs.version }}
+                  CI: true
+                  NX_TASKS_RUNNER_DYNAMIC_OUTPUT: false
+              run: pnpm nx run tv:package --skip-nx-cache --output-style=static
+
+            # Nightly keeps its native webOS filename so older master builds
+            # with the Stable app ID cannot enter the separate catalog.
+            - name: Stage the webOS release asset
+              shell: bash
+              env:
+                  NIGHTLY_VERSION: ${{ needs.nightly-version.outputs.version }}
+              run: |
+                  set -euo pipefail
+                  shopt -s nullglob
+
+                  packages=(dist/tv-package/*.ipk)
+                  if [ "${#packages[@]}" -ne 1 ]; then
+                      echo "::error::Expected exactly one IPK in dist/tv-package, found ${#packages[@]}."
+                      exit 1
+                  fi
+
+                  mkdir -p dist/tv-webos-release
+                  if [ -n "${NIGHTLY_VERSION}" ]; then
+                      [[ "${packages[0]}" == dist/tv-package/com.iptvnator.tv.nightly_*_all.ipk ]]
+                      cp "${packages[0]}" dist/tv-webos-release/
+                  else
+                      VERSION="$(node -p "require('./package.json').version")"
+                      cp "${packages[0]}" "dist/tv-webos-release/iptvnator-tv-webos-${VERSION}.ipk"
+                  fi
+                  ls -l dist/tv-webos-release
+
+            - name: Upload webOS package
+              uses: actions/upload-artifact@v7
+              with:
+                  name: tv-webos-artifacts
+                  path: dist/tv-webos-release/*.ipk
+                  if-no-files-found: error
+                  retention-days: 7
+
     create-release:
         name: Create Draft Release
+        outputs:
+            nightly: ${{ steps.publish-nightly.outputs.published }}
         needs:
             - nightly-version
             - build-cross-platform
             - build-linux
-        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+            - build-tv-webos
+        if: >-
+            ${{ !cancelled() && needs.build-cross-platform.result == 'success' &&
+                needs.build-linux.result == 'success' &&
+                needs.build-tv-webos.result == 'success' &&
+                ((github.event_name == 'pull_request' &&
+                  github.event.pull_request.head.repo.full_name == github.repository) ||
+                 (github.event_name != 'pull_request' && needs.nightly-version.result == 'success')) }}
         runs-on: ubuntu-latest
         concurrency:
             group: ${{ github.workflow }}-release-${{ github.event.pull_request.number || github.ref }}
@@ -1643,18 +1980,24 @@ jobs:
                       echo "body=" >> "${GITHUB_OUTPUT}"
                   fi
 
-            # A PR can be closed while this workflow is still running; the
-            # cleanup workflow deletes the PR draft on close. Re-check the live
-            # PR state right before touching the draft so a late-finishing run
-            # cannot recreate a draft for a closed PR.
+            # Check the live head immediately before updating the draft. A
+            # late build can outlive a PR close or a push that skips packaging.
             - name: Check PR is still open
               if: github.event_name == 'pull_request'
               id: pr-state
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  PR_NUMBER: ${{ github.event.pull_request.number }}
+                  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
               run: |
                   set -euo pipefail
-                  echo "state=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${{ github.event.pull_request.number }}" --jq '.state')" >> "${GITHUB_OUTPUT}"
+                  live="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '[.state, .head.sha] | join(" ")')"
+                  if [[ "${live}" == "open ${HEAD_SHA}" ]]; then
+                      echo "current=true" >> "${GITHUB_OUTPUT}"
+                  else
+                      echo "PR closed or advanced after this build; keeping the existing draft."
+                      echo "current=false" >> "${GITHUB_OUTPUT}"
+                  fi
 
             # The rolling draft keeps assets across runs and the release action
             # only replaces same-name files. If the app version changes between
@@ -1663,7 +2006,7 @@ jobs:
             # full current set right after. Only drafts are pruned; published
             # releases are never touched.
             - name: Prune stale draft assets
-              if: env.NIGHTLY != 'true' && (github.event_name != 'pull_request' || steps.pr-state.outputs.state == 'open')
+              if: env.NIGHTLY != 'true' && (github.event_name != 'pull_request' || steps.pr-state.outputs.current == 'true')
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   RELEASE_TAG: ${{ steps.release-meta.outputs.tag }}
@@ -1686,7 +2029,7 @@ jobs:
 
             - name: Create Draft Release
               id: draft-release
-              if: env.NIGHTLY != 'true' && (github.event_name != 'pull_request' || steps.pr-state.outputs.state == 'open')
+              if: env.NIGHTLY != 'true' && (github.event_name != 'pull_request' || steps.pr-state.outputs.current == 'true')
               uses: softprops/action-gh-release@v3
               with:
                   draft: true
@@ -1709,6 +2052,7 @@ jobs:
                       artifacts/linux-system-artifacts/*.pacman
                       artifacts/linux-system-artifacts/*.pkg.tar.*
                       artifacts/linux-portable-artifacts/*.AppImage
+                      artifacts/linux-portable-artifacts/*.AppImage.zsync
                       artifacts/linux-portable-artifacts/*.snap
                       artifacts/linux-portable-artifacts/latest-linux*.yml
                       artifacts/linux-portable-artifacts/*.blockmap
@@ -1719,6 +2063,7 @@ jobs:
                       artifacts/windows-artifacts/*.zip
                       artifacts/windows-artifacts/latest.yml
                       artifacts/windows-artifacts/*.blockmap
+                      artifacts/tv-webos-artifacts/*.ipk
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -1875,6 +2220,7 @@ jobs:
             # order, so a nightly that is older than the newest published one
             # is dropped instead of becoming the feed's newest entry.
             - name: Publish nightly release
+              id: publish-nightly
               if: steps.nightly-meta.outputs.publish == 'true'
               shell: bash
               env:
@@ -1896,6 +2242,11 @@ jobs:
                       exit 0
                   fi
 
+                  ipks=(artifacts/tv-webos-artifacts/com.iptvnator.tv.nightly_*_all.ipk)
+                  if [ "${#ipks[@]}" -ne 1 ]; then
+                      echo "::error::Expected exactly one Nightly webOS package."
+                      exit 1
+                  fi
                   for required in \
                       artifacts/nightly-mac.yml \
                       artifacts/windows-artifacts/nightly.yml \
@@ -1929,6 +2280,7 @@ jobs:
                       artifacts/windows-artifacts/*.zip
                       artifacts/windows-artifacts/nightly.yml
                       artifacts/windows-artifacts/*.blockmap
+                      artifacts/tv-webos-artifacts/*.ipk
                   )
 
                   EXISTING="$(gh api "repos/${NIGHTLY_REPOSITORY}/releases?per_page=100" --paginate |
@@ -1936,6 +2288,7 @@ jobs:
                   if [ -n "${EXISTING}" ]; then
                       if [ "$(jq -r '.draft' <<< "${EXISTING}")" != "true" ]; then
                           echo "::notice::${TAG} is already published in ${NIGHTLY_REPOSITORY}; nothing to do for this re-run."
+                          echo "published=true" >> "${GITHUB_OUTPUT}"
                           exit 0
                       fi
                       DRAFT_ID="$(jq -r '.id' <<< "${EXISTING}")"
@@ -1951,6 +2304,7 @@ jobs:
                       --notes-file "${NOTES_FILE}"
                   gh release edit "${TAG}" --repo "${NIGHTLY_REPOSITORY}" --draft=false --prerelease
 
+                  echo "published=true" >> "${GITHUB_OUTPUT}"
                   echo "Published ${TAG} to ${NIGHTLY_REPOSITORY} with ${#assets[@]} assets."
 
             - name: Prune old nightly releases
@@ -1969,3 +2323,20 @@ jobs:
                           echo "Deleting nightly ${tag} (keeping the newest ${NIGHTLY_KEEP_RELEASES})."
                           gh release delete "${tag}" --repo "${NIGHTLY_REPOSITORY}" --cleanup-tag --yes
                       done
+
+    refresh-nightly-pages:
+        name: Refresh the Nightly Homebrew repository
+        needs: create-release
+        # An old release can fail to prune after the new IPK is public.
+        if: >-
+            ${{ !cancelled() && needs.create-release.outputs.nightly == 'true' &&
+                github.event_name == 'push' && github.ref == 'refs/heads/master' &&
+                github.repository == '4gray/iptvnator' }}
+        runs-on: ubuntu-latest
+        permissions:
+            actions: write
+        steps:
+            - name: Refresh both catalogs from published releases
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: gh workflow run deploy-website.yml --repo "$GITHUB_REPOSITORY" --ref master

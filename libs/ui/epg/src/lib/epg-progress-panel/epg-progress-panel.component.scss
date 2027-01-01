@@ -1,4 +1,5 @@
 @use '../../../../styles/app-controls' as controls;
+@use '../../../../styles/breakpoints' as bp;
 
 // The notice shown when the panel's chunk failed to load: the same floating
 // frame and anchor as the panel it stands in for.
@@ -7,15 +8,17 @@
     position: fixed;
     bottom: 20px;
     left: 76px;
-    z-index: 900;
+    z-index: var(--app-z-floating);
     width: 300px;
     max-width: calc(100vw - 96px);
+    // Literal on purpose: this panel ships in the startup bundle, where
+    // the token names cost bytes (same as --app-space-2-5 / -3).
     padding: 10px 12px;
-    font-size: 12.5px;
+    font-size: var(--app-text-sm);
     line-height: 1.4;
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .epg-progress-panel-unavailable {
         left: 12px;
     }

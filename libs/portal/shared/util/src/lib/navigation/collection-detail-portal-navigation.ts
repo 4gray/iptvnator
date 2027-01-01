@@ -9,21 +9,22 @@ import {
     WorkspaceNavigationTarget,
 } from './workspace-portal-navigation';
 import {
-    isStalkerSeriesFlag,
+    isLibraryOriginUrl,
     StalkerPortalItem,
+    stalkerVodCatalog,
 } from '@iptvnator/shared/interfaces';
 
 /**
  * Marks a Stalker handoff whose origin is exactly one history entry back, so
  * the portal detail's back affordance can step through history instead of
- * re-navigating to `stalkerReturnTo`.
+ * re-navigating to `stalkerReturnTo`. Collection and Similar handoffs
+ * both use this marker.
  *
  * The collection page keeps its active tab, scope and open inline detail only
  * in `window.history.state` (`collectionViewState` / `openCollectionDetailItem`).
  * `navigateByUrl()` starts a fresh entry without them, so the collection would
  * come back on its default `live` tab and leave the portal page one browser
- * Back away. Only this builder sets the marker, and only when it also supplies
- * `returnTo`, so every other `stalkerReturnTo` caller keeps re-navigating.
+ * Back away. A handoff with only `stalkerReturnTo` still re-navigates.
  *
  * The value is the handed-off item's identity rather than a bare `true`:
  * `openStalkerItem` is consumed on arrival, but the return keys stay on the
@@ -65,12 +66,8 @@ export function normalizeStalkerHandoffIdentity(value: unknown): string {
 }
 
 /**
- * Identity of a Stalker item for marker comparison, restricted to the fields
- * that survive `buildStalkerSelectedVodItem()` — it derives `id` from
- * `id ?? stream_id` and drops `series_id`/`movie_id`. Comparing against the
- * wider `extractStalkerItemId()` set would read an identity the opened detail
- * can no longer produce, so the marker would never match and the back
- * affordance would silently do nothing.
+ * The history marker binds to the ID placed on the detail state. Raw rows
+ * with alternate IDs get that ID pinned when their navigation is built.
  */
 export function stalkerHandoffIdentityOf(item: unknown): string {
     const raw = (item ?? {}) as Record<string, unknown>;
@@ -118,8 +115,13 @@ export type StalkerBackNavigation =
 
 export function resolveStalkerBackNavigation(
     state: unknown,
-    selectedItem: unknown
+    selectedItem: unknown,
+    url = ''
 ): StalkerBackNavigation {
+    // Opened from the Library: its page has no categories to close onto.
+    const close: StalkerBackNavigation = isLibraryOriginUrl(url)
+        ? { kind: 'navigate', url: '/workspace/library' }
+        : { kind: 'none' };
     // A collection handoff is exactly one entry back, and the collection's
     // tab/scope/inline-detail live only on that entry — re-navigating would
     // drop them and leave the portal page one browser Back away. The keys
@@ -128,11 +130,11 @@ export function resolveStalkerBackNavigation(
     if (getStalkerReturnByHistoryState(state)) {
         return isStalkerReturnByHistoryFor(state, selectedItem)
             ? { kind: 'history-back' }
-            : { kind: 'none' };
+            : close;
     }
 
     const returnTo = getStalkerReturnToState(state);
-    return returnTo ? { kind: 'navigate', url: returnTo } : { kind: 'none' };
+    return returnTo ? { kind: 'navigate', url: returnTo } : close;
 }
 
 /**
@@ -187,13 +189,8 @@ export function getUnifiedCollectionDetailNavigation(
             poster_url: item.posterUrl ?? item.logo ?? undefined,
         });
 
-        // `buildStalkerStateItem()` keeps the raw row as-is, and
-        // `buildStalkerSelectedVodItem()` later derives `id` from
-        // `id ?? stream_id` only. A row carrying just `movie_id`/`series_id`
-        // would therefore open with an empty identity — nothing the marker
-        // could bind to. Pin the resolved id so those rows get the same
-        // history return as every other one instead of degrading to a
-        // re-navigation that resets the collection's tab.
+        // Pin the resolved ID on alternate-ID rows so the history marker
+        // can bind to the same identity as the detail view.
         if (!stalkerHandoffIdentityOf(stateItem)) {
             const resolvedId = normalizeStalkerHandoffIdentity(stalkerId);
             if (resolvedId) {
@@ -239,17 +236,11 @@ function resolveStalkerDetailType(
     item: UnifiedCollectionItem,
     stalkerItem: StalkerPortalItem | undefined
 ): 'movie' | 'series' {
-    const embeddedSeries = (stalkerItem as { series?: unknown[] } | undefined)
-        ?.series;
-    const hasEmbeddedSeries =
-        Array.isArray(embeddedSeries) && embeddedSeries.length > 0;
-    const isVodSeries = isStalkerSeriesFlag(
-        (stalkerItem as { is_series?: unknown } | undefined)?.is_series
+    const catalog = stalkerVodCatalog(
+        stalkerItem ?? {},
+        item.contentType === 'series' ? 'series' : 'vod'
     );
-
-    return item.contentType === 'series' && !hasEmbeddedSeries && !isVodSeries
-        ? 'series'
-        : 'movie';
+    return catalog === 'series' ? 'series' : 'movie';
 }
 
 /**

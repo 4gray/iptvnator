@@ -6,9 +6,6 @@
 export {
   getDatabase,
   initDatabase,
-  getDatabasePath,
-  closeDatabase,
-  type DatabaseInstance,
-  type DatabaseOptions,
+  hasPendingContentTitleFtsBuild,
+  reconcilePlaylistPayloadTable,
 } from '@iptvnator/shared/database';
-

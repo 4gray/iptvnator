@@ -1,6 +1,9 @@
+import { displayM3uGroupName } from '@iptvnator/shared/interfaces/category-selection';
 import { isLikelyM3uVod } from '@iptvnator/shared/m3u-utils';
 import {
     Catalog,
+    type CategoryProjection,
+    tvCatalogPageSize,
     CatalogSort,
     sortCatalog,
     catalogTitleMatcher,
@@ -13,7 +16,13 @@ import {
     artwork,
     identity,
 } from '@iptvnator/tv/util';
-import { ProviderTransport } from './transport';
+import type { ProviderGateway } from './gateway';
+import { validList, type CatalogCache } from './catalog-cache';
+import { CatalogLists } from './catalog-lists';
+import { defaultCatalogCache } from './catalog-store';
+
+const PLAYLIST = 'playlist';
+
 export class M3uProvider implements ProviderClient {
     readonly capabilities = {
         live: true,
@@ -22,20 +31,62 @@ export class M3uProvider implements ProviderClient {
         epg: false,
     };
     private items: Media[] = [];
+    private built?: Record<string, unknown>[];
+    private lists: CatalogLists;
+    private readonly pageSize = tvCatalogPageSize();
     constructor(
         private source: Source,
-        private transport: ProviderTransport
-    ) {}
+        transport: ProviderGateway,
+        cache: CatalogCache | undefined = defaultCatalogCache()
+    ) {
+        this.lists = new CatalogLists(
+            source,
+            async (_part, signal) =>
+                validList(
+                    (
+                        (await transport.request(
+                            source,
+                            'parse',
+                            {},
+                            signal
+                        )) as {
+                            playlist?: { items?: unknown };
+                        } | null
+                    )?.playlist?.items
+                ),
+            // A server library playlist is already saved with the source.
+            source.m3uItems ? undefined : cache
+        );
+    }
     async connect(signal: AbortSignal) {
-        const result = this.source.m3uItems
-            ? { playlist: { items: this.source.m3uItems } }
-            : ((await this.transport.request(
-                  this.source,
-                  'parse',
-                  {},
-                  signal
-              )) as { playlist?: { items?: unknown } });
-        this.items = rows(result.playlist?.items).map((raw) => {
+        this.build(
+            this.source.m3uItems
+                ? rows(this.source.m3uItems)
+                : await this.lists.get(PLAYLIST, true, signal)
+        );
+        return this.source;
+    }
+    revision() {
+        return this.source.m3uItems ? 0 : this.lists.revision(PLAYLIST);
+    }
+    /** Live channels and movies share one playlist; a server library keeps it. */
+    sync(kind: Kind) {
+        return this.source.m3uItems || (kind !== 'live' && kind !== 'movie')
+            ? undefined
+            : this.lists.sync(PLAYLIST);
+    }
+    update(kind: Kind) {
+        return this.sync(kind)
+            ? this.lists.update(PLAYLIST)
+            : Promise.resolve(false);
+    }
+    watch(listener: () => void) {
+        return this.lists.watch(listener);
+    }
+    private build(data: Record<string, unknown>[]) {
+        if (data === this.built) return;
+        this.built = data;
+        this.items = data.map((raw) => {
             const url = text(raw.url);
             const kind = isLikelyM3uVod({ url, radio: raw.radio as string })
                 ? 'movie'
@@ -53,17 +104,42 @@ export class M3uProvider implements ProviderClient {
                 raw,
             };
         });
-        return this.source;
+    }
+    async catalogCategories(_kind: Kind, signal: AbortSignal) {
+        // A URL playlist may have staged newer groups since the last grid visit.
+        if (!this.built || !this.source.m3uItems) await this.connect(signal);
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        // M3U selections use exact group identity across live and movie sections.
+        return Array.from(new Set(this.items.map((i) => i.category ?? ''))).map(
+            (id) => ({
+                id,
+                name: displayM3uGroupName(id, 'Ungrouped'),
+            })
+        );
     }
     async catalog(
         kind: Kind,
         category: string,
         page: number,
         query: string,
-        _signal?: AbortSignal,
-        sort: CatalogSort = 'recent'
+        signal?: AbortSignal,
+        sort: CatalogSort = 'recent',
+        selection?: CategoryProjection
     ): Promise<Catalog> {
-        const all = this.items.filter((i) => i.kind === kind);
+        // A first page may adopt a playlist refreshed in the background.
+        if (!page && this.built && !this.source.m3uItems)
+            this.build(
+                await this.lists.get(
+                    PLAYLIST,
+                    true,
+                    signal ?? new AbortController().signal
+                )
+            );
+        const all = this.items.filter(
+            (i) =>
+                i.kind === kind &&
+                (!selection || selection.allows(i.category ?? ''))
+        );
         const categories = Array.from(
             new Set(all.map((i) => i.category ?? '').filter(Boolean))
         ).map((id) => ({ id, name: id }));
@@ -76,8 +152,9 @@ export class M3uProvider implements ProviderClient {
             items: sortCatalog(
                 items,
                 kind === 'live' ? 'provider' : sort
-            ).slice(page * 60, (page + 1) * 60),
+            ).slice(page * this.pageSize, (page + 1) * this.pageSize),
             total: items.length,
+            pageSize: this.pageSize,
             categories,
             page,
         };
@@ -98,5 +175,7 @@ export class M3uProvider implements ProviderClient {
     }
     dispose() {
         this.items = [];
+        this.built = undefined;
+        this.lists.dispose();
     }
 }

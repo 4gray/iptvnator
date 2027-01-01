@@ -42,6 +42,7 @@ import {
     liveChannels,
     liveFormatMock,
 } from './xtream-live-format.fixture';
+import { openAddSourceForm } from './add-source-form';
 
 const localSourceFileName = 'alpha-local-source.m3u';
 const localSourceDisplayName = 'alpha-local-source';
@@ -71,9 +72,7 @@ test.describe('Electron Sources View', () => {
             await configureLiveFormat(page, 'html5', 'ts');
             await openAddPlaylistDialog(page);
             let dialog = page.getByRole('dialog');
-            await dialog
-                .getByRole('radio', { name: /Xtream credentials/i })
-                .click();
+            await openAddSourceForm(dialog, 'xtream');
             await dialog.locator('#title').fill(title);
             await dialog.locator('#serverUrl').fill(httpsUrl);
             await dialog.locator('#username').fill('live-fallback');
@@ -94,7 +93,7 @@ test.describe('Electron Sources View', () => {
                 path: test.info().outputPath('http-connection-add.png'),
             });
             await dialog
-                .getByRole('button', { name: 'Add playlist', exact: true })
+                .getByRole('button', { name: 'Add source', exact: true })
                 .click();
             await waitForXtreamCatalog(page);
             await openSources(page);
@@ -110,7 +109,7 @@ test.describe('Electron Sources View', () => {
             await expect(
                 dialog.getByRole('button', { name: 'Save', exact: true })
             ).toBeDisabled();
-            await expect(dialog.locator('mat-error')).toHaveText(
+            await expect(dialog.locator('.app-field__error')).toHaveText(
                 'Enter a password.'
             );
             await dialog
@@ -179,7 +178,7 @@ test.describe('Electron Sources View', () => {
             );
             expect(saved?.serverUrl).toBe(liveFormatMock);
             await refreshSource(page, title, { confirm: true });
-            // Xtream refresh leaves Sources to re-import the catalog.
+            // Xtream refresh opens the source once its catalog is replaced.
             await waitForXtreamCatalog(page);
             const refreshed = await waitForPortalDebugEvent(page, {
                 provider: 'xtream',
@@ -279,7 +278,7 @@ https://streams.example.test/url-omega.m3u8
 
             await selectSourceTypeFilter(app.mainWindow, 'All');
 
-            await selectSourceSort(app.mainWindow, 'Date added (Oldest first)');
+            await selectSourceSort(app.mainWindow, 'Date added (oldest first)');
             await expect
                 .poll(() => getVisibleSourceTitles(app.mainWindow))
                 .toEqual([
@@ -309,7 +308,7 @@ https://streams.example.test/url-omega.m3u8
                     localSourceDisplayName,
                 ]);
 
-            await selectSourceSort(app.mainWindow, 'Date added (Newest first)');
+            await selectSourceSort(app.mainWindow, 'Date added (newest first)');
             await expect
                 .poll(() => getVisibleSourceTitles(app.mainWindow))
                 .toEqual([
@@ -515,6 +514,61 @@ https://streams.example.test/url-omega.m3u8
         }
     });
 
+    test('reports a slow working M3U source as responding without Retry', async ({
+        dataDir,
+    }) => {
+        let requests = 0;
+        const server = createServer((_request, response) => {
+            requests++;
+            response.writeHead(200, { 'Content-Type': 'text/plain' });
+            response.flushHeaders();
+            const timer = setTimeout(() => {
+                response.end(
+                    '#EXTM3U\n#EXTINF:-1,Synthetic stream\nhttps://example.test/live\n'
+                );
+            }, 6500);
+            response.on('close', () => clearTimeout(timer));
+        });
+        await new Promise<void>((resolve) =>
+            server.listen(0, '127.0.0.1', resolve)
+        );
+        const address = server.address();
+        if (!address || typeof address === 'string')
+            throw new Error('Missing server address');
+        const url = `http://127.0.0.1:${address.port}/slow.m3u`;
+        const title = 'Synthetic slow source';
+        let app = await launchElectronApp(dataDir);
+        try {
+            await app.mainWindow.evaluate(
+                async ({ title, url }) => {
+                    await window.electron.dbUpsertAppPlaylist({
+                        _id: 'slow-m3u',
+                        title,
+                        url,
+                        count: 0,
+                        importDate: '2026-01-01',
+                        lastUsage: '2026-01-01',
+                        autoRefresh: false,
+                    });
+                },
+                { title, url }
+            );
+            app = await restartElectronApp(app, dataDir);
+            await openSources(app.mainWindow);
+            const dot = sourceRowByTitle(app.mainWindow, title).locator(
+                '.source-tile__dot'
+            );
+            await expect.poll(() => requests).toBe(2);
+            await expect(dot).toHaveAttribute('data-state', 'unknown');
+            await expect(dot).toHaveAttribute('data-state', 'ok');
+            expect(requests).toBe(2);
+        } finally {
+            await closeElectronApp(app);
+            server.closeAllConnections();
+            await new Promise<void>((resolve) => server.close(() => resolve()));
+        }
+    });
+
     test('skips a source whose startup auto-refresh is still fetching', async ({
         dataDir,
     }) => {
@@ -648,14 +702,14 @@ https://streams.example.test/url-omega.m3u8
                 })
             ).toHaveCount(0);
             await app.mainWindow.screenshot({
-                path: '/tmp/iptvnator-source-cleanup-light.png',
+                path: test.info().outputPath('iptvnator-source-cleanup-light.png'),
                 animations: 'disabled',
             });
             await app.mainWindow.evaluate(() =>
                 document.body.classList.add('dark-theme')
             );
             await app.mainWindow.screenshot({
-                path: '/tmp/iptvnator-source-cleanup-dark.png',
+                path: test.info().outputPath('iptvnator-source-cleanup-dark.png'),
                 animations: 'disabled',
             });
             await dialog
@@ -802,7 +856,7 @@ https://streams.example.test/original-url.m3u8
             await currentRow.locator('.source-row__more').click();
             await expect(
                 app.mainWindow.getByRole('menuitem', {
-                    name: 'Refresh playlist',
+                    name: 'Refresh source',
                 })
             ).toBeVisible();
             await app.mainWindow.keyboard.press('Escape');
@@ -830,7 +884,7 @@ https://streams.example.test/original-url.m3u8
                 .click();
             await expect(
                 app.mainWindow.getByRole('menuitem', {
-                    name: 'Refresh playlist',
+                    name: 'Refresh source',
                     exact: true,
                 })
             ).toBeVisible();

@@ -1,7 +1,7 @@
 import type { Server } from 'node:http';
 
 /** How long open requests may finish before their connections are cut. */
-export const SHUTDOWN_GRACE_MS = 5_000;
+const SHUTDOWN_GRACE_MS = 5_000;
 
 /**
  * Stops accepting connections, closes idle keep-alive sockets at once and

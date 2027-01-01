@@ -1,13 +1,9 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import {
-    ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES,
-    ElectronBridgeApi,
     ElectronBridgeCurrentProgramsOptions,
     ElectronBridgeEpgFetchResult,
     ElectronBridgeEpgMapping,
     ElectronBridgeEpgProgress,
-    ElectronBridgeEpgProgressStats,
-    ElectronBridgeEpgProgressStatus,
     ElectronBridgeEpgSearchProgram,
     ElectronBridgeEpgSearchResult,
     ElectronBridgeEpgGuideWindow,
@@ -19,13 +15,11 @@ import {
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
 import {
+    EPG_RUNTIME_BACKEND,
     EpgPreferencesService,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
 
-export const EPG_IMPORT_STATUS = ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES;
-export type EpgImportStatus = ElectronBridgeEpgProgressStatus;
-export type EpgImportStats = ElectronBridgeEpgProgressStats;
 export type EpgImportProgress = ElectronBridgeEpgProgress;
 export type EpgFetchResult = ElectronBridgeEpgFetchResult;
 export type EpgFreshnessResult = ElectronBridgeEpgFreshnessResult;
@@ -44,32 +38,15 @@ export interface EpgLookupOptions extends ElectronBridgeEpgLookupOptions {
 }
 export type EpgCurrentProgramsOptions = ElectronBridgeCurrentProgramsOptions;
 
-type EpgElectronBridge = Pick<
-    Partial<ElectronBridgeApi>,
-    | 'checkEpgFreshness'
-    | 'clearEpgData'
-    | 'clearEpgDataForSource'
-    | 'fetchEpg'
-    | 'forceFetchEpg'
-    | 'openEpgFileDialog'
-    | 'getChannelPrograms'
-    | 'getCurrentProgramsBatch'
-    | 'getEpgChannelMetadata'
-    | 'getEpgProgramsForChannels'
-    | 'getEpgProgramCoverage'
-    | 'onEpgProgress'
-    | 'searchEpgPrograms'
-    | 'getEpgMapping'
-    | 'getEpgMappingsBatch'
-    | 'setEpgMapping'
-    | 'deleteEpgMapping'
-    | 'searchEpgChannels'
->;
-
 @Injectable({ providedIn: 'root' })
 export class EpgRuntimeBridgeService {
+    private readonly backend = inject(EPG_RUNTIME_BACKEND);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly preferences = inject(EpgPreferencesService);
+    private readonly clearRevisionState = signal(0);
+
+    /** Changes when renderer-initiated EPG data deletion succeeds. */
+    readonly clearRevision = this.clearRevisionState.asReadonly();
 
     get supportsImport(): boolean {
         return this.runtime.supportsEpgImport;
@@ -77,6 +54,10 @@ export class EpgRuntimeBridgeService {
 
     get supportsProgress(): boolean {
         return this.runtime.supportsEpgProgress;
+    }
+
+    get supportsCancel(): boolean {
+        return this.runtime.supportsEpgCancel;
     }
 
     get supportsFilePicker(): boolean {
@@ -125,7 +106,7 @@ export class EpgRuntimeBridgeService {
 
         return this.preferences.run(
             () =>
-                this.bridge?.fetchEpg?.(urls, options) ?? Promise.resolve(null),
+                this.backend()?.fetchEpg?.(urls, options) ?? Promise.resolve(null),
             null
         );
     }
@@ -140,10 +121,25 @@ export class EpgRuntimeBridgeService {
 
         return this.preferences.run(
             () =>
-                this.bridge?.forceFetchEpg?.(url, options) ??
+                this.backend()?.forceFetchEpg?.(url, options) ??
                 Promise.resolve(null),
             null
         );
+    }
+
+    cancelFetch(
+        url: string,
+        importId?: number
+    ): Promise<EpgClearResult | null> {
+        if (!this.supportsCancel) return Promise.resolve(null);
+        const normalizedUrl = url.trim();
+        if (!normalizedUrl) return Promise.resolve(null);
+        const backend = this.backend();
+        const cancel = backend?.cancelEpgFetch;
+        if (!cancel) return Promise.resolve(null);
+        return importId === undefined
+            ? cancel.call(backend, normalizedUrl)
+            : cancel.call(backend, normalizedUrl, importId);
     }
 
     /** Native picker for a local XMLTV file; null when unsupported or cancelled. */
@@ -152,7 +148,16 @@ export class EpgRuntimeBridgeService {
             return Promise.resolve(null);
         }
 
-        return this.bridge?.openEpgFileDialog?.() ?? Promise.resolve(null);
+        return this.backend()?.openEpgFileDialog?.() ?? Promise.resolve(null);
+    }
+
+    private recordSuccessfulClear(
+        result: EpgClearResult | null
+    ): EpgClearResult | null {
+        if (result?.success) {
+            this.clearRevisionState.update((revision) => revision + 1);
+        }
+        return result;
     }
 
     clearEpgData(): Promise<EpgClearResult | null> {
@@ -160,7 +165,9 @@ export class EpgRuntimeBridgeService {
             return Promise.resolve(null);
         }
 
-        return this.bridge?.clearEpgData?.() ?? Promise.resolve(null);
+        return (this.backend()?.clearEpgData?.() ?? Promise.resolve(null)).then(
+            (result) => this.recordSuccessfulClear(result)
+        );
     }
 
     clearEpgDataForSource(sourceUrl: string): Promise<EpgClearResult | null> {
@@ -174,9 +181,9 @@ export class EpgRuntimeBridgeService {
         }
 
         return (
-            this.bridge?.clearEpgDataForSource?.(normalizedSourceUrl) ??
+            this.backend()?.clearEpgDataForSource?.(normalizedSourceUrl) ??
             Promise.resolve(null)
-        );
+        ).then((result) => this.recordSuccessfulClear(result));
     }
 
     getChannelPrograms(
@@ -187,19 +194,14 @@ export class EpgRuntimeBridgeService {
             return Promise.resolve(null);
         }
 
-        const bridge = this.bridge;
-        const lookup = bridge?.getChannelPrograms;
-        if (!lookup) {
-            return Promise.resolve(null);
-        }
-
-        return this.preferences.run(
-            () =>
-                options
-                    ? lookup.call(bridge, channelId, options)
-                    : lookup.call(bridge, channelId),
-            null
-        );
+        return this.preferences.run(() => {
+            const bridge = this.backend();
+            const lookup = bridge?.getChannelPrograms;
+            if (typeof lookup !== 'function') return Promise.resolve(null);
+            return options
+                ? lookup.call(bridge, channelId, options)
+                : lookup.call(bridge, channelId);
+        }, null);
     }
 
     getCurrentProgramsBatch(
@@ -210,19 +212,14 @@ export class EpgRuntimeBridgeService {
             return Promise.resolve(null);
         }
 
-        const bridge = this.bridge;
-        const lookup = bridge?.getCurrentProgramsBatch;
-        if (!lookup) {
-            return Promise.resolve(null);
-        }
-
-        return this.preferences.run(
-            () =>
-                options
-                    ? lookup.call(bridge, channelIds, options)
-                    : lookup.call(bridge, channelIds),
-            null
-        );
+        return this.preferences.run(() => {
+            const bridge = this.backend();
+            const lookup = bridge?.getCurrentProgramsBatch;
+            if (typeof lookup !== 'function') return Promise.resolve(null);
+            return options
+                ? lookup.call(bridge, channelIds, options)
+                : lookup.call(bridge, channelIds);
+        }, null);
     }
 
     getChannelMetadata(
@@ -233,24 +230,20 @@ export class EpgRuntimeBridgeService {
             return Promise.resolve(null);
         }
 
-        const bridge = this.bridge;
-        const lookup = bridge?.getEpgChannelMetadata;
-        if (!lookup) {
-            return Promise.resolve(null);
-        }
-
-        return this.preferences.run(
-            () =>
-                options
-                    ? lookup.call(bridge, channelIds, options)
-                    : lookup.call(bridge, channelIds),
-            null
-        );
+        return this.preferences.run(() => {
+            const bridge = this.backend();
+            const lookup = bridge?.getEpgChannelMetadata;
+            if (typeof lookup !== 'function') return Promise.resolve(null);
+            return options
+                ? lookup.call(bridge, channelIds, options)
+                : lookup.call(bridge, channelIds);
+        }, null);
     }
 
     checkFreshness(
         urls: string[],
-        maxAgeHours?: number
+        maxAgeHours?: number,
+        includeOldestProgrammeStart = false
     ): Promise<EpgFreshnessResult | null> {
         if (!this.supportsSourceFreshness) {
             return Promise.resolve(null);
@@ -258,8 +251,11 @@ export class EpgRuntimeBridgeService {
 
         return this.preferences.run(
             () =>
-                this.bridge?.checkEpgFreshness?.(urls, maxAgeHours) ??
-                Promise.resolve(null),
+                this.backend()?.checkEpgFreshness?.(
+                    urls,
+                    maxAgeHours,
+                    includeOldestProgrammeStart
+                ) ?? Promise.resolve(null),
             null
         );
     }
@@ -272,7 +268,7 @@ export class EpgRuntimeBridgeService {
         }
         return this.preferences.run(
             () =>
-                this.bridge?.getEpgProgramsForChannels?.(guideWindow) ??
+                this.backend()?.getEpgProgramsForChannels?.(guideWindow) ??
                 Promise.resolve(null),
             null
         );
@@ -286,7 +282,7 @@ export class EpgRuntimeBridgeService {
         }
         return this.preferences.run(
             () =>
-                this.bridge?.getEpgProgramCoverage?.(guideWindow) ??
+                this.backend()?.getEpgProgramCoverage?.(guideWindow) ??
                 Promise.resolve(null),
             null
         );
@@ -302,7 +298,7 @@ export class EpgRuntimeBridgeService {
 
         return this.preferences.run(
             () =>
-                this.bridge?.searchEpgPrograms?.(searchTerm, limit) ??
+                this.backend()?.searchEpgPrograms?.(searchTerm, limit) ??
                 Promise.resolve(null),
             null
         );
@@ -317,7 +313,7 @@ export class EpgRuntimeBridgeService {
 
         return this.preferences.run(
             () =>
-                this.bridge?.getEpgMapping?.(channelKey) ??
+                this.backend()?.getEpgMapping?.(channelKey) ??
                 Promise.resolve(null),
             null
         );
@@ -332,7 +328,7 @@ export class EpgRuntimeBridgeService {
 
         return this.preferences.run(
             () =>
-                this.bridge?.getEpgMappingsBatch?.(channelKeys) ??
+                this.backend()?.getEpgMappingsBatch?.(channelKeys) ??
                 Promise.resolve(null),
             null
         );
@@ -348,7 +344,7 @@ export class EpgRuntimeBridgeService {
         }
 
         return (
-            this.bridge?.setEpgMapping?.(
+            this.backend()?.setEpgMapping?.(
                 channelKey,
                 epgChannelId,
                 playlistId
@@ -362,7 +358,7 @@ export class EpgRuntimeBridgeService {
         }
 
         return (
-            this.bridge?.deleteEpgMapping?.(channelKey) ?? Promise.resolve(null)
+            this.backend()?.deleteEpgMapping?.(channelKey) ?? Promise.resolve(null)
         );
     }
 
@@ -376,7 +372,7 @@ export class EpgRuntimeBridgeService {
 
         return this.preferences.run(
             () =>
-                this.bridge?.searchEpgChannels?.(searchTerm, limit) ??
+                this.backend()?.searchEpgChannels?.(searchTerm, limit) ??
                 Promise.resolve(null),
             null
         );
@@ -387,14 +383,6 @@ export class EpgRuntimeBridgeService {
             return;
         }
 
-        this.bridge?.onEpgProgress?.(callback);
-    }
-
-    private get bridge(): EpgElectronBridge | undefined {
-        if (typeof window === 'undefined') {
-            return undefined;
-        }
-
-        return window.electron;
+        this.backend()?.onEpgProgress?.(callback);
     }
 }

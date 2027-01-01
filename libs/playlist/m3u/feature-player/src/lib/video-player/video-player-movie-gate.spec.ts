@@ -1,13 +1,21 @@
 import { AsyncPipe } from '@angular/common';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router } from '@angular/router';
+import {
+    ActivatedRoute,
+    NavigationEnd,
+    NavigationStart,
+    Router,
+    type Event as RouterEvent,
+} from '@angular/router';
 import { Store } from '@ngrx/store';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, EMPTY, Subject, of } from 'rxjs';
 import {
+    ChannelActions,
+    EpgActions,
     selectActive,
     selectActiveEpgProgram,
     selectActivePlaybackUrl,
@@ -23,16 +31,21 @@ import {
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
-    TmdbEnrichmentService,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
     Channel,
     EpgProgram,
     Settings,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
+import { FiniteStreamsService } from '@iptvnator/playback/data-access';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 import type { VideoPlayerComponent as VideoPlayerComponentInstance } from './video-player.component';
-import { translateServiceProvider } from './video-player.spec-harness';
+import {
+    buildAiringProgram,
+    translateServiceProvider,
+} from './video-player.spec-harness';
 
 // The component's chain reaches video.js (ui/playback → VjsPlayer); the CJS
 // bundle breaks under the ESM jest environment, so it is mocked before the
@@ -40,7 +53,6 @@ import { translateServiceProvider } from './video-player.spec-harness';
 jest.unstable_mockModule('video.js', () => ({
     default: jest.fn(),
 }));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
 jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
 jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
@@ -55,6 +67,7 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
     let fixture: ComponentFixture<VideoPlayerComponentInstance>;
     let component: VideoPlayerComponentInstance;
 
+    const routerEvents = new Subject<RouterEvent>();
     const playlistId = signal('playlist-1');
     const activeChannel = signal<Channel | null>(null);
     const activePlaybackUrl = signal<string | null>(null);
@@ -141,6 +154,8 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
 
     beforeEach(async () => {
         syncStoreState(null);
+        activePlaybackUrl.set(null);
+        activeEpgProgram.set(null);
         m3uVodDetails.set(true);
         tmdbEnabled.set(true);
 
@@ -161,6 +176,7 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
                     provide: Router,
                     useValue: {
                         url: '/workspace/playlists/playlist-1/all',
+                        events: routerEvents.asObservable(),
                         navigate: jest.fn(),
                         currentNavigation: jest.fn().mockReturnValue(null),
                     },
@@ -193,6 +209,7 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
                 {
                     provide: EpgService,
                     useValue: {
+                        epgDataRefreshed$: EMPTY,
                         currentEpgPrograms$: epgPrograms$.asObservable(),
                         getChannelMetadataForChannels: () => of(new Map()),
                     },
@@ -205,6 +222,7 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
                     provide: SettingsStore,
                     useValue: {
                         player,
+                        miniPlayerEnabled: signal(true),
                         showCaptions,
                         stripCountryPrefix,
                         m3uVodDetails,
@@ -307,6 +325,227 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
         fixture.detectChanges();
 
         expect(component.showMovieDetail()).toBe(true);
+    });
+
+    describe('a film whose URL looks like a channel', () => {
+        const film: Channel = {
+            ...liveChannel,
+            name: 'Dune (2021)',
+            url: 'http://localhost/dune.ism/.m3u8',
+        };
+        const found = (seconds: number, channel = film) => {
+            TestBed.inject(FiniteStreamsService).report(channel.url, seconds);
+            fixture.detectChanges();
+        };
+
+        it('starts live and becomes a movie once its length is known', () => {
+            syncStoreState(film);
+            fixture.detectChanges();
+            expect(component.showMovieDetail()).toBe(false);
+            expect(component.embeddedPlayback()).toMatchObject({
+                isLive: true,
+                isLiveAssumed: true,
+            });
+
+            found(734);
+
+            expect(component.showMovieDetail()).toBe(true);
+            expect(component.embeddedPlayback()?.isLive).toBe(false);
+        });
+
+        it('keeps the channel layout for a short clip and an episode', () => {
+            syncStoreState(film);
+            found(300);
+            expect(component.showMovieDetail()).toBe(false);
+            expect(component.embeddedPlayback()?.isLive).toBe(false);
+
+            const episode = {
+                ...film,
+                name: 'Show S01E02',
+                url: 'http://localhost/episode.ism/.m3u8',
+            };
+            syncStoreState(episode);
+            found(1500, episode);
+            expect(component.showMovieDetail()).toBe(false);
+            expect(component.embeddedPlayback()?.isLive).toBe(false);
+        });
+
+        it('keeps the player for a film found in fullscreen until another channel opens', () => {
+            syncStoreState(film);
+            fixture.detectChanges();
+            Object.defineProperty(document, 'fullscreenElement', {
+                configurable: true,
+                value: document.body,
+            });
+            try {
+                found(734);
+                expect(component.showMovieDetail()).toBe(false);
+                expect(component.embeddedPlayback()?.isLive).toBe(false);
+            } finally {
+                Reflect.deleteProperty(document, 'fullscreenElement');
+            }
+
+            // Later changes must not restart the film on the movie page.
+            syncStoreState({ ...film });
+            found(735);
+            expect(component.showMovieDetail()).toBe(false);
+
+            syncStoreState(liveChannel);
+            fixture.detectChanges();
+            syncStoreState(film);
+            fixture.detectChanges();
+            expect(component.showMovieDetail()).toBe(true);
+        });
+    });
+
+    it.each([
+        [false, false, false],
+        [true, false, false],
+        [false, true, false],
+        [true, true, false],
+        [false, false, true],
+        [true, false, true],
+    ])(
+        'reopens the right mini player row (archive: %s, refreshed: %s, same id: %s)',
+        async (archive, refreshed, sameId) => {
+            const mini = TestBed.inject(MiniPlayerService);
+            const selected = {
+                ...liveChannel,
+                id: sameId ? liveChannel.id : 'second-row',
+                name: 'Second channel',
+            };
+            const program = buildAiringProgram('Replay');
+            const playbackUrl = 'https://media.example.test/replay.ts';
+            syncStoreState(selected);
+            if (archive) {
+                activePlaybackUrl.set(playbackUrl);
+                activeEpgProgram.set(program);
+            }
+            fixture.detectChanges();
+
+            const playback = component.embeddedPlayback();
+            if (!playback) throw new Error('Expected a selected M3U channel');
+            mini.pageStreamOpened(playback.streamUrl, VideoPlayer.VideoJs);
+            const dashboard = '/workspace/dashboard';
+            routerEvents.next(new NavigationStart(1, dashboard));
+            mini.pageStreamClosed({
+                playback,
+                player: VideoPlayer.VideoJs,
+                isLive: !archive,
+                position: 35,
+            });
+            routerEvents.next(new NavigationEnd(1, dashboard, dashboard));
+            // The navigation settles after the player capability check.
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(mini.returnTarget()?.state).toEqual({
+                openM3uChannelId: selected.id,
+            });
+
+            // The user has already reopened the same playlist. The router
+            // would skip navigation. Rows may arrive after the expand request.
+            syncStoreState(null);
+            activePlaybackUrl.set(null);
+            activeEpgProgram.set(null);
+            fixture.detectChanges();
+            storeMock.dispatch.mockClear();
+            await mini.expand(48);
+            fixture.detectChanges();
+            expect(mini.reopenInPlace()).not.toBeNull();
+            const expected = refreshed
+                ? { ...selected, id: 'new-id' }
+                : selected;
+            if (refreshed) {
+                channelsLoading.set(true);
+                channels.set([liveChannel]);
+                fixture.detectChanges();
+                expect(mini.reopenInPlace()).not.toBeNull();
+                channelsLoading.set(false);
+                channels.set([liveChannel, expected]);
+                fixture.detectChanges();
+                expect(mini.reopenInPlace()).not.toBeNull();
+                expect(storeMock.dispatch).not.toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        type: ChannelActions.setActiveChannel.type,
+                    })
+                );
+            }
+            if (sameId && !archive) activeChannel.set(liveChannel);
+            channels.set(refreshed ? [expected] : [liveChannel, selected]);
+            fixture.detectChanges();
+            expect(mini.reopenInPlace()).toBeNull();
+            expect(storeMock.dispatch).toHaveBeenCalledWith(
+                ChannelActions.setActiveChannel({
+                    channel: expected,
+                    ...(archive ? { skipExternalPlayback: true } : {}),
+                })
+            );
+            if (archive) {
+                expect(storeMock.dispatch).toHaveBeenCalledWith(
+                    EpgActions.setActivePlaybackUrl({ playbackUrl, program })
+                );
+                expect(mini.returnPosition(playbackUrl)).toBe(48);
+            }
+        }
+    );
+
+    it.each([
+        ['favorites', 'playlist-1'],
+        ['recent', 'playlist-1'],
+        ['favorites', 'other-playlist'],
+    ])(
+        'matches a unique URL only in the same playlist (%s, %s)',
+        async (view, owner) => {
+            const mini = TestBed.inject(MiniPlayerService);
+            mini.show(mini.reserve(), {
+                returnUrl: `/workspace/playlists/playlist-1/${view}`,
+                returnState: null,
+                isLive: true,
+                position: 0,
+                playback: {
+                    title: 'Test channel',
+                    streamUrl: liveChannel.url,
+                    catalogIdentity: {
+                        playlistId: owner,
+                        type: 'live',
+                        id: 'old-row',
+                    },
+                },
+            });
+            await mini.expand();
+            channels.set([liveChannel, { ...liveChannel, id: 'other-row' }]);
+            fixture.detectChanges();
+            expect(mini.reopenInPlace()).not.toBeNull();
+            storeMock.dispatch.mockClear();
+            channels.set([liveChannel]);
+            fixture.detectChanges();
+            if (owner !== playlistId()) {
+                expect(mini.reopenInPlace()).not.toBeNull();
+                return;
+            }
+            expect(mini.reopenInPlace()).toBeNull();
+            expect(storeMock.dispatch).toHaveBeenCalledWith(
+                ChannelActions.setActiveChannel({ channel: liveChannel })
+            );
+        }
+    );
+
+    it('starts a movie where the mini player left it', () => {
+        jest.spyOn(
+            TestBed.inject(MiniPlayerService),
+            'returnPosition'
+        ).mockImplementation((url) =>
+            url === movieChannel.url ? 410 : undefined
+        );
+        syncStoreState(movieChannel);
+        fixture.detectChanges();
+
+        // An M3U movie has no saved position of its own.
+        expect(component.embeddedPlayback()?.startTime).toBe(410);
+
+        syncStoreState(liveChannel);
+        fixture.detectChanges();
+        expect(component.embeddedPlayback()?.startTime).toBeUndefined();
     });
 
     describe('playback mode is independent of movie metadata', () => {
@@ -446,8 +685,7 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
         });
 
         it('re-reads even when the next entry shares the previous id', () => {
-            // `createChannel` falls back to the URL for the id, so one stream
-            // listed under two groups yields two entries with the same id.
+            // One stream listed under two groups can share the same id.
             // Pins the user-visible guarantee independently of what the
             // linkedSignal source happens to derive.
             localStorage.setItem('volume', '0.8');

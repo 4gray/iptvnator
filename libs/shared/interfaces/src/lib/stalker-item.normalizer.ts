@@ -6,24 +6,26 @@ import {
 const SQLITE_UTC_TIMESTAMP_PATTERN =
     /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?$/;
 
-/**
- * Extract a stable ID from an untyped Stalker portal item.
- *
- * Stalker portals use different id fields depending on the content type
- * (`id`, `stream_id`, `series_id`, `movie_id`). This function returns
- * the first non-empty one, or a generated fallback based on the playlist
- * id and index.
- */
+/** A missing provider ID must never match a generated display key. */
+export function stalkerProviderId(
+    item: StalkerPortalItem | Record<string, unknown>
+): string {
+    for (const key of ['id', 'stream_id', 'series_id', 'movie_id'] as const) {
+        const value = item[key];
+        if (typeof value === 'number' && !Number.isFinite(value)) continue;
+        const id = String(value ?? '').trim();
+        if (id) return id;
+    }
+    return '';
+}
+
+/** Display rows still need a key when the portal has no usable ID. */
 export function extractStalkerItemId(
     item: StalkerPortalItem | Record<string, unknown>,
     fallbackPrefix = '',
     fallbackIndex = 0
 ): string {
-    const raw = item as Record<string, unknown>;
-    const id =
-        raw['id'] ?? raw['stream_id'] ?? raw['series_id'] ?? raw['movie_id'];
-    const idStr = String(id ?? '').trim();
-    return idStr || `${fallbackPrefix}-${fallbackIndex}`;
+    return stalkerProviderId(item) || `${fallbackPrefix}-${fallbackIndex}`;
 }
 
 /**
@@ -46,9 +48,21 @@ export function extractStalkerItemPoster(
     return String(raw['cover'] ?? raw['logo'] ?? raw['poster_url'] ?? '');
 }
 
-/** Portals spell the series marker as `true`, `1`, or `'1'`. */
+/** Portals spell the `is_series` marker as `true`, `1`, or `'1'`. */
 export function isStalkerSeriesFlag(value: unknown): boolean {
     return value === true || value === 1 || value === '1';
+}
+
+/**
+ * Some panels reuse the VOD `series` field itself as the series marker.
+ * Embedded episode lists are arrays, so scalar `true`, `1`, `'1'` and
+ * case-insensitive `'true'` can be recognized without changing that shape.
+ */
+export function isStalkerInlineSeriesFlag(value: unknown): boolean {
+    if (value === true || value === 1) return true;
+    if (typeof value !== 'string') return false;
+    const normalized = value.trim().toLowerCase();
+    return normalized === '1' || normalized === 'true';
 }
 
 /**
@@ -62,6 +76,7 @@ export function isStalkerSeriesItem(item: {
 }): boolean {
     return (
         isStalkerSeriesFlag(item?.is_series) ||
+        isStalkerInlineSeriesFlag(item?.series) ||
         (Array.isArray(item?.series) && item.series.length > 0)
     );
 }
@@ -70,7 +85,8 @@ export function isStalkerSeriesItem(item: {
  * Determine the normalised activity type of a Stalker item.
  *
  * - `itv` / `live` / radio → `'live'`
- * - `series` or `is_series` equal to `true`, `1`, or `'1'` → `'series'`
+ * - `series` category, `is_series` equal to `true`, `1`, or `'1'`, or a
+ *   truthy scalar `series` attribute → `'series'`
  * - everything else → `'movie'`
  *
  * Deliberately blind to the `series` episode array: embedded-VOD items live
@@ -93,7 +109,11 @@ export function extractStalkerItemType(
         return 'live';
     }
 
-    if (categoryId === 'series' || isStalkerSeriesFlag(raw['is_series'])) {
+    if (
+        categoryId === 'series' ||
+        isStalkerSeriesFlag(raw['is_series']) ||
+        isStalkerInlineSeriesFlag(raw['series'])
+    ) {
         return 'series';
     }
 
@@ -164,22 +184,6 @@ export function normalizeStalkerDate(value: unknown): string {
     }
 
     return '';
-}
-
-/**
- * Check whether a raw item from `Playlist.favorites` matches the given itemId.
- *
- * Used to filter stalker favorites/recently-viewed arrays when removing items.
- */
-export function stalkerItemMatchesId(
-    raw: unknown,
-    targetId: string,
-    fallbackPrefix = '',
-    fallbackIndex = 0
-): boolean {
-    const item = (raw ?? {}) as Record<string, unknown>;
-    const rawId = extractStalkerItemId(item, fallbackPrefix, fallbackIndex);
-    return rawId === targetId;
 }
 
 function normalizeSqliteUtcTimestamp(value: string): string | null {

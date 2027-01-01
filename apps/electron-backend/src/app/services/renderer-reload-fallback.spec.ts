@@ -343,8 +343,9 @@ describe('attachRendererReloadFallback', () => {
         await Promise.resolve();
 
         expect(errorSpy).toHaveBeenCalledWith(
+            '[App]',
             'Failed to restore the renderer after a reload:',
-            expect.any(Error)
+            expect.objectContaining({ message: 'gone' })
         );
         errorSpy.mockRestore();
     });

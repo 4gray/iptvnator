@@ -1,5 +1,7 @@
 import { useState } from 'preact/hooks';
 import { LibrarySettings } from './library-settings';
+import { CategorySelectionPanel } from './category-selection-settings';
+import { PageHeader } from './page-header';
 import { PhoneSetup } from './phone-setup';
 import { BackendConnection } from './backend-connection';
 import { DirectAccessProbe } from './direct-probe';
@@ -12,15 +14,18 @@ import {
 } from './settings-navigation';
 import type { TvModel } from './use-tv';
 import { About, type TvBuildInfo } from './about';
+import { Diagnostics } from './diagnostics';
 
 export function Settings({
     tv,
     memory,
     buildInfo,
+    cancelOpening,
 }: {
     tv: TvModel;
     memory: SettingsMemory;
     buildInfo: TvBuildInfo;
+    cancelOpening: () => void;
 }) {
     const navigation = useSettingsNavigation(memory);
     const [phoneRevision, setPhoneRevision] = useState(0);
@@ -31,8 +36,7 @@ export function Settings({
             onFocusCapture={navigation.onFocus}
             onKeyDown={navigation.onKeyDown}
         >
-            <div class="settings-toolbar">
-                <p class="muted">Choose a category to adjust settings.</p>
+            <PageHeader tv={tv} cancelOpening={cancelOpening}>
                 <PhoneSetup
                     tv={tv}
                     purpose="settings"
@@ -41,7 +45,7 @@ export function Settings({
                         setPhoneRevision((value) => value + 1)
                     }
                 />
-            </div>
+            </PageHeader>
             <div class="settings-workspace">
                 <div
                     class="settings-categories"
@@ -89,17 +93,34 @@ export function Settings({
                             </>
                         ) : id === 'library' ? (
                             <LibrarySettings tv={tv} />
+                        ) : id === 'categories' ? (
+                            <CategorySelectionPanel
+                                active={navigation.category === id}
+                                selection={tv.categorySelection}
+                                client={tv.guideClient}
+                                m3u={
+                                    tv.data.sources.find(
+                                        (s) => s.id === tv.data.activeId
+                                    )?.provider === 'm3u'
+                                }
+                            />
                         ) : id === 'appearance' ? (
                             <SettingsPreferences
                                 key={`layout:${phoneRevision}`}
                                 tv={tv}
-                                field="layout"
+                                category="layout"
                             />
                         ) : id === 'epg' ? (
                             <SettingsPreferences
                                 key={`epg:${phoneRevision}`}
                                 tv={tv}
-                                field="epg"
+                                category="epg"
+                            />
+                        ) : id === 'playback' ? (
+                            <SettingsPreferences
+                                key={`playback:${phoneRevision}`}
+                                tv={tv}
+                                category="playback"
                             />
                         ) : id === 'metadata' ? (
                             <TmdbSettings
@@ -108,6 +129,10 @@ export function Settings({
                             />
                         ) : id === 'about' ? (
                             <About build={buildInfo} />
+                        ) : id === 'diagnostics' ? (
+                            navigation.category === id ? (
+                                <Diagnostics tv={tv} />
+                            ) : null
                         ) : (
                             <>
                                 <h2>Your remote</h2>
@@ -127,9 +152,10 @@ export function Settings({
                                     Rewind and Fast Forward are supported.
                                 </p>
                                 <p class="muted">
-                                    Favorites and viewing progress stay on this
-                                    TV. Native media compatibility must be
-                                    checked on your device.
+                                    Favorites can stay on this TV or sync with
+                                    the server library. Viewing progress stays
+                                    on this TV. Native media compatibility must
+                                    be checked on your device.
                                 </p>
                             </>
                         )}

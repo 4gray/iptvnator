@@ -12,7 +12,7 @@ import {
  * blocked or throttled TMDB host must not hold back episodes the provider
  * has already delivered.
  */
-export const EPISODE_METADATA_WAIT_MS = 4000;
+const EPISODE_METADATA_WAIT_MS = 4000;
 
 /**
  * `waiting`, capped: true while the host reports pending metadata, until

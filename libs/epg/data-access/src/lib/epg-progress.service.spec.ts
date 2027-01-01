@@ -4,6 +4,7 @@ import {
     EpgRuntimeBridgeService,
 } from './epg-runtime-bridge.service';
 import { SettingsStore, EpgSourceSettingsService } from '@iptvnator/services';
+import { NotificationService } from '@iptvnator/services/notifications';
 import { ELECTRON_BRIDGE_SECURITY_ERROR_CODES } from '@iptvnator/shared/interfaces';
 import { EpgProgressService } from './epg-progress.service';
 
@@ -13,6 +14,7 @@ type WritablePartial<T> = { -readonly [K in keyof T]?: T[K] };
 describe('EpgProgressService', () => {
     let epgBridge: WritablePartial<EpgRuntimeBridgeService>;
     let sources: { waitForReconciliation: jest.Mock };
+    let notifications: { error: jest.Mock };
     let settingsStore: {
         getSettings: jest.Mock;
         getTrustOptions: jest.Mock;
@@ -23,9 +25,14 @@ describe('EpgProgressService', () => {
         sources = {
             waitForReconciliation: jest.fn().mockResolvedValue(undefined),
         };
+        notifications = {
+            error: jest.fn(),
+        };
         epgBridge = {
+            cancelFetch: jest.fn().mockResolvedValue({ success: true }),
             forceFetchEpg: jest.fn().mockResolvedValue({ success: true }),
             onProgress: jest.fn(),
+            supportsCancel: true,
             supportsDataManagement: false,
             supportsProgress: true,
         };
@@ -60,6 +67,10 @@ describe('EpgProgressService', () => {
                 {
                     provide: SettingsStore,
                     useValue: settingsStore,
+                },
+                {
+                    provide: NotificationService,
+                    useValue: notifications,
                 },
             ],
         });
@@ -244,5 +255,116 @@ describe('EpgProgressService', () => {
                 status: 'loading',
             },
         ]);
+    });
+
+    it('cancels an active or queued import and tracks in-flight cancelling state', async () => {
+        let resolveCancel!: () => void;
+        epgBridge.cancelFetch = jest.fn(
+            () =>
+                new Promise<{ success: boolean }>((resolve) => {
+                    resolveCancel = () => resolve({ success: true });
+                })
+        );
+        const service = configureService();
+        emit({ url, status: 'loading', phase: 'saving', committedPrograms: 10000 });
+
+        const cancelPromise = service.cancel(url);
+        expect(service.isCancelling(url)).toBe(true);
+        // Duplicate click while cancel is already in flight is ignored.
+        await service.cancel(url);
+        expect(epgBridge.cancelFetch).toHaveBeenCalledTimes(1);
+        expect(epgBridge.cancelFetch).toHaveBeenCalledWith(url);
+
+        resolveCancel();
+        await cancelPromise;
+        expect(service.isCancelling(url)).toBe(false);
+    });
+
+    it('does not invoke cancelFetch when cancel is unsupported or row is terminal', async () => {
+        epgBridge.supportsCancel = false;
+        const service = configureService();
+        emit({ url, status: 'loading' });
+        await service.cancel(url);
+        expect(epgBridge.cancelFetch).not.toHaveBeenCalled();
+
+        epgBridge.supportsCancel = true;
+        emit({ url, status: 'complete' });
+        await service.cancel(url);
+        expect(epgBridge.cancelFetch).not.toHaveBeenCalled();
+    });
+
+    it('keeps the live row and Cancel action while notifying separately when cancelFetch rejects', async () => {
+        const consoleErrorSpy = jest
+            .spyOn(console, 'error')
+            .mockImplementation();
+        epgBridge.cancelFetch = jest
+            .fn()
+            .mockRejectedValue(new Error('worker stop failed'));
+        const service = configureService();
+        emit({
+            url,
+            status: 'loading',
+            phase: 'saving',
+            committedPrograms: 5000,
+            stats: { totalChannels: 10, totalPrograms: 20000 },
+        });
+
+        await expect(service.cancel(url)).resolves.toBeUndefined();
+        expect(service.isCancelling(url)).toBe(false);
+        expect(notifications.error).toHaveBeenCalledWith('EPG.ERROR');
+        expect(service.imports()).toEqual([
+            {
+                url,
+                status: 'loading',
+                phase: 'saving',
+                committedPrograms: 5000,
+                stats: { totalChannels: 10, totalPrograms: 20000 },
+            },
+        ]);
+        consoleErrorSpy.mockRestore();
+    });
+
+    it('scopes cancelling state by generation so a newer queued refresh can be cancelled independently', async () => {
+        const resolvers: Array<() => void> = [];
+        epgBridge.cancelFetch = jest.fn(
+            () =>
+                new Promise<{ success: boolean }>((resolve) => {
+                    resolvers.push(() => resolve({ success: true }));
+                })
+        );
+        const service = configureService();
+        emit({ url, status: 'loading', generation: 1 });
+
+        const firstCancel = service.cancel(url);
+        expect(service.isCancelling(url)).toBe(true);
+
+        // Newer queued refresh arrives before the first worker finishes shutting down.
+        emit({ url, status: 'queued', queuePosition: 1, generation: 2, importId: 2 });
+        expect(service.isCancelling(url)).toBe(false);
+
+        const secondCancel = service.cancel(url);
+        expect(service.isCancelling(url)).toBe(true);
+        expect(epgBridge.cancelFetch).toHaveBeenCalledTimes(2);
+        expect(epgBridge.cancelFetch).toHaveBeenLastCalledWith(url, 2);
+
+        // First cancel finishing must not clear the newer generation's cancelling flag.
+        resolvers[0]();
+        await firstCancel;
+        expect(service.isCancelling(url)).toBe(true);
+
+        resolvers[1]();
+        await secondCancel;
+        expect(service.isCancelling(url)).toBe(false);
+    });
+
+    it('ignores a stale row cancel click when the row has already been replaced', async () => {
+        const service = configureService();
+        emit({ url, status: 'loading', generation: 1, importId: 2 });
+
+        await service.cancel(url, { generation: 1, importId: 1 });
+        expect(epgBridge.cancelFetch).not.toHaveBeenCalled();
+
+        await service.cancel(url, { generation: 1, importId: 2 });
+        expect(epgBridge.cancelFetch).toHaveBeenCalledWith(url, 2);
     });
 });

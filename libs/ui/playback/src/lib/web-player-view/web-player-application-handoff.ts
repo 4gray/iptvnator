@@ -1,4 +1,8 @@
-import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import { untracked } from '@angular/core';
+import type {
+    ResolvedPortalPlayback,
+    VideoPlayer,
+} from '@iptvnator/shared/interfaces';
 import type { VideoPlayerOptions } from '../vjs-player/vjs-player.types';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import {
@@ -10,6 +14,7 @@ import {
     createVideoJsOptions,
     createWebPlayerChannel,
 } from './web-player-playback-state';
+import { toInlinePlaybackPlayer } from './web-player-recovery-policy';
 
 export interface WebPlayerApplicationHandoff {
     readonly channel: ReturnType<typeof createWebPlayerChannel>;
@@ -22,6 +27,7 @@ interface WebPlayerApplicationOwnership {
 }
 
 export class WebPlayerApplicationHandoffCoordinator {
+    private readonly headerOwner = Symbol();
     private headerScopeStreamUrl: string | null = null;
     private activeOwnership: WebPlayerApplicationOwnership | null = null;
 
@@ -34,19 +40,30 @@ export class WebPlayerApplicationHandoffCoordinator {
         playback: ResolvedPortalPlayback,
         isLive: boolean,
         reloadToken: number,
-        binding: PlaybackBinding,
+        selectedPlayer: VideoPlayer,
         token: WebPlayerApplicationToken,
         currentToken: () => WebPlayerApplicationToken,
         accept: (handoff: WebPlayerApplicationHandoff) => void
     ): void {
+        const target = toInlinePlaybackPlayer(selectedPlayer);
+        if (target === null) {
+            this.release();
+            this.recoverySession.clearPlaybackBinding();
+            return;
+        }
+        const binding = untracked(() =>
+            this.recoverySession.beginPlayback(target)
+        );
         this.activeOwnership = Object.freeze({ binding, token });
-        const headerSync = this.streamHeaders.apply(playback);
+        const headerSync = this.streamHeaders.apply(playback, this.headerOwner);
         this.headerScopeStreamUrl = playback.streamUrl;
         const acceptSource = (): void => {
             const options = createVideoJsOptions({
                 streamUrl: playback.streamUrl,
                 isLive,
                 reloadToken,
+                sourceKind: playback.sourceKind,
+                archiveSeek: playback.archiveSeek,
             });
             accept({
                 channel: createWebPlayerChannel(playback),
@@ -105,7 +122,7 @@ export class WebPlayerApplicationHandoffCoordinator {
 
     release(): void {
         this.invalidate();
-        this.streamHeaders.clear(this.headerScopeStreamUrl);
+        this.streamHeaders.clear(this.headerScopeStreamUrl, this.headerOwner);
         this.headerScopeStreamUrl = null;
     }
 

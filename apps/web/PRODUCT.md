@@ -68,6 +68,7 @@ side borders or accent strips, including shadow and pseudo-element imitations.
 - [Repository overview and existing screenshots](../../README.md).
 - [PWA runtime contract](../../docs/architecture/pwa-self-hosted.md).
 - [Workspace journeys and navigation](../../docs/architecture/workspace-shell.md).
+- [Visual design system](DESIGN.md) and its [sidecar](.impeccable/design.json).
 - [Existing UI guidance](../../docs/architecture/iptvnator-ui-guidelines.md).
 - [Runtime capability implementation](../../libs/services/README.md).
 

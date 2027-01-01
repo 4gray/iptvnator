@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findParentSeries } from '@iptvnator/tv/data-access';
+import {
+    createBrowsingProvider,
+    findParentSeries,
+} from '@iptvnator/tv/data-access';
+import { fixture, library, source as linked } from './server-catalog-fixture';
 import {
     identity,
     Media,
@@ -118,4 +122,125 @@ test('unavailable or incomplete parent lookups never synthesize an episode-only 
         findParentSeries(repeating, source, episode, signal()),
         /incomplete/
     );
+});
+
+for (const [pageSize, row, expectedPages] of [
+    [40, 801, 21],
+    [40, 1200, 30],
+    [60, 1200, 20],
+    [50, 1000, 20],
+    [15, 300, 20],
+] as const) {
+    test(`parent lookup reaches row ${row} with ${pageSize}-item pages`, async () => {
+        const items = Array.from({ length: row }, (_, i) =>
+            i === row - 1 ? parent : { ...parent, id: 'other-' + i }
+        );
+        let requests = 0;
+        const provider = client(async (_kind, _category, page) => {
+            requests++;
+            return {
+                items: items.slice(page * pageSize, (page + 1) * pageSize),
+                total: items.length,
+                page,
+                pageSize,
+                categories: [],
+            };
+        });
+        assert.equal(
+            await findParentSeries(provider, source, episode, signal()),
+            parent
+        );
+        assert.equal(requests, expectedPages);
+    });
+}
+
+for (const [pageSize, limit] of [
+    [40, 30],
+    [60, 20],
+    [50, 20],
+    [15, 20],
+] as const) {
+    test(`parent lookup with ${pageSize}-item pages stops at ${limit} requests`, async () => {
+        const items = Array.from({ length: pageSize * limit + 1 }, (_, i) =>
+            i === pageSize * limit ? parent : { ...parent, id: 'other-' + i }
+        );
+        let requests = 0;
+        const provider = client(async (_kind, _category, page) => {
+            requests++;
+            return {
+                items: items.slice(page * pageSize, (page + 1) * pageSize),
+                total: items.length,
+                page,
+                pageSize,
+                categories: [],
+            };
+        });
+        await assert.rejects(
+            findParentSeries(provider, source, episode, signal()),
+            /incomplete/
+        );
+        assert.equal(requests, limit);
+    });
+}
+
+test('saved Xtream episodes recover a parent outside the Default catalogue by exact ID', async (t) => {
+    const f = fixture(t);
+    f.setSelectionResponse('"default-hidden"');
+    const provider = createBrowsingProvider(
+        linked,
+        {
+            clear: () => undefined,
+            async request() {
+                throw new Error('No local catalogue');
+            },
+        },
+        { library },
+        async () => undefined
+    );
+    t.after(() => provider.dispose());
+    const saved: Media = {
+        sourceId: linked.id,
+        kind: 'episode',
+        id: identity(linked, 'episode', '900:1:10'),
+        parentId: identity(linked, 'series', '900'),
+        providerId: '10',
+        title: 'Synthetic episode',
+        seriesTitle: 'Synthetic previous title '.repeat(12),
+        raw: {},
+    };
+    const recover = () => findParentSeries(provider, linked, saved, signal());
+    const found = await recover();
+    assert.equal(found?.id, saved.parentId);
+    assert.equal(found?.title, 'Different provider title');
+    assert.equal(found?.poster, undefined);
+    const calls = f.requests.filter(({ url }) =>
+        url.pathname.endsWith('/catalog')
+    );
+    assert.equal(calls.length, 1);
+    const query = calls[0].url.searchParams;
+    assert.equal(query.get('kind'), 'series');
+    assert.equal(query.get('ids'), '["900"]');
+    assert.equal(query.get('q'), '');
+    assert.equal(query.has('scope'), false);
+    assert.deepEqual(found?.raw, { series_id: '900', name: found?.title });
+    f.setSelectionResponse(undefined);
+    const legacy = await findParentSeries(
+        provider,
+        linked,
+        {
+            ...saved,
+            parentId: identity(linked, 'series', '1'),
+            seriesTitle: 'Synthetic title 0',
+        },
+        signal()
+    );
+    assert.equal(legacy?.providerId, '1');
+    const oldPage = f.requests
+        .filter(({ url }) => url.pathname.endsWith('/catalog'))
+        .at(-1)!;
+    assert.equal(oldPage.url.searchParams.has('ids'), false);
+    assert.equal(oldPage.url.searchParams.get('q'), 'Synthetic title 0');
+    f.setSelectionResponse('"default-hidden"');
+    f.setAccount('synthetic-replacement');
+    await assert.rejects(recover(), /incomplete/);
 });

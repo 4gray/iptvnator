@@ -4,121 +4,124 @@ import {
     computed,
     effect,
     inject,
+    Injector,
     OnInit,
     signal,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
     MAT_DIALOG_DATA,
-    MatDialogModule,
     MatDialogRef,
+    MatDialogState,
 } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+import { NotificationService } from '@iptvnator/services/notifications';
+import {
+    captureCategoryOwnerGuard,
+    XTREAM_DATA_SOURCE,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     DatabaseService,
     ParentalLockService,
+    PlaylistsService,
     RuntimeCapabilitiesService,
+    SourceActivityService,
+    USER_DATA_STORAGE,
     XCategoryFromDb,
 } from '@iptvnator/services';
-import { createLogger } from '@iptvnator/portal/shared/util';
-import { foldSearchText } from '@iptvnator/shared/interfaces';
 import {
-    DialogFooterDirective,
-    DialogShellComponent,
+    categorySelectionClientFor,
+    categorySelectionUsesServer,
+} from '@iptvnator/services/category-selection';
+import {
+    compileCategorySelection,
+    type CategorySelectionSnapshot,
+} from '@iptvnator/shared/interfaces/category-selection';
+import { planExistingCategoryDefaults } from './import-existing-category-defaults';
+import { createLogger } from '@iptvnator/portal/shared/util';
+import {
+    CategoryEditorComponent,
+    type CategoryImportReview,
 } from '@iptvnator/ui/components';
+import {
+    buildCategoryDraft,
+    saveCategoryVisibility,
+    type CategoryWithSelection,
+} from './category-editor-draft';
 
 export interface CategoryManagementDialogData {
     playlistId: string;
     contentType: 'live' | 'vod' | 'series';
     itemCounts: Map<number, number>;
-}
-
-interface CategoryWithSelection extends XCategoryFromDb {
-    selected: boolean;
-    /** Parental lock draft; only rendered while the lock is enabled. */
-    lockedDraft: boolean;
+    /** A queued Save can outlive the source and section in the workspace. */
+    readonly isCurrent?: () => boolean;
 }
 
 @Component({
     selector: 'app-category-management-dialog',
-    imports: [
-        DialogFooterDirective,
-        DialogShellComponent,
-        MatDialogModule,
-        MatButtonModule,
-        MatCheckboxModule,
-        MatIconModule,
-        MatProgressSpinnerModule,
-        MatTooltipModule,
-        TranslatePipe,
-    ],
-    templateUrl: './category-management-dialog.component.html',
-    styleUrl: './category-management-dialog.component.scss',
+    imports: [CategoryEditorComponent],
+    template: `
+        <app-category-editor
+            [(categories)]="categories"
+            [subtitle]="subtitle()"
+            [showLocks]="showLocks()"
+            [isLoading]="isLoading()"
+            [isSaving]="isSaving()"
+            [editChannelsOf]="
+                data.contentType === 'live' ? data.playlistId : null
+            "
+            [importExistingDefaults]="canImportDefaults()"
+            [importReview]="importReview()"
+            (importRequested)="importExistingDefaults()"
+            (saveRequested)="save()"
+            (cancelled)="cancel()"
+        />
+    `,
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CategoryManagementDialogComponent implements OnInit {
     private readonly dbService = inject(DatabaseService);
+    private readonly injector = inject(Injector);
+    private readonly requireEditorOwner = captureCategoryOwnerGuard();
+    private readonly selection = signal<CategorySelectionSnapshot | undefined>(
+        undefined
+    );
+    readonly subtitle = signal('DIALOGS.XTREAM_CATEGORIES');
+    readonly canImportDefaults = computed(
+        () =>
+            this.runtime.supportsXtreamSqliteDataSource &&
+            this.selection()?.address.scope === 'shared' &&
+            this.categories().every(
+                (row) =>
+                    row.selected ===
+                        this.initialSelection.get(row.providerId) &&
+                    row.lockedDraft === this.initialLocks.has(row.providerId)
+            )
+    );
+    readonly importReview = signal<CategoryImportReview | null>(null);
+    private importReviewFingerprint: string | null = null;
+    private selectionLoadFailed = false;
     private readonly dataSource = inject(XTREAM_DATA_SOURCE);
     private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly sourceActivity = inject(SourceActivityService);
     private readonly parentalLock = inject(ParentalLockService);
-    /**
-     * Hide/show is SQLite-backed and Electron-only; the PWA data source lists
-     * its raw categories so the lock toggles still have candidates there.
-     */
-    readonly supportsVisibility = this.runtime.supportsXtreamSqliteDataSource;
-    private readonly snackBar = inject(MatSnackBar);
-    private readonly translate = inject(TranslateService);
+    private readonly userDataStorage = inject(USER_DATA_STORAGE);
+    private initialSelection = new Map<number, boolean>();
+    private initialLocks = new Set<number>();
+    private readonly notifications = inject(NotificationService);
     private readonly dialogRef = inject(
         MatDialogRef<CategoryManagementDialogComponent>
     );
     readonly data = inject<CategoryManagementDialogData>(MAT_DIALOG_DATA);
     private readonly logger = createLogger('CategoryManagementDialog');
 
-    /** Lock toggles exist only while the parental lock feature is on. */
     /**
      * Lock toggles, only once the lock store has been read: a draft built
      * from the empty fail-closed snapshot would, if storage recovered by
      * Save, replace the real locks with nothing.
      */
     readonly showLocks = signal(false);
-    readonly lockedCount = computed(
-        () => this.categories().filter((c) => c.lockedDraft).length
-    );
-
     readonly isLoading = signal(true);
     readonly isSaving = signal(false);
     readonly categories = signal<CategoryWithSelection[]>([]);
-    readonly searchTerm = signal('');
-
-    readonly filteredCategories = computed(() => {
-        const term = foldSearchText(this.searchTerm());
-        if (!term) return this.categories();
-        return this.categories().filter((c) =>
-            foldSearchText(c.name).includes(term)
-        );
-    });
-
-    readonly selectedCount = computed(
-        () => this.categories().filter((c) => c.selected).length
-    );
-
-    readonly totalCount = computed(() => this.categories().length);
-
-    readonly filteredSelectedCount = computed(
-        () => this.filteredCategories().filter((c) => c.selected).length
-    );
-
-    readonly allFilteredSelected = computed(
-        () =>
-            this.filteredCategories().length > 0 &&
-            this.filteredSelectedCount() === this.filteredCategories().length
-    );
 
     constructor() {
         // The PIN gate only covers opening: a relock (idle timer, Lock now)
@@ -143,19 +146,66 @@ export class CategoryManagementDialogComponent implements OnInit {
                     (await this.parentalLock.ensureLocksReadable())
             );
             const allCategories = await this.waitForCategories(type);
+            const snapshot = await categorySelectionClientFor(
+                this.injector
+            )?.read(
+                {
+                    sourceId: this.data.playlistId,
+                    provider: 'xtream',
+                    section: type === 'movies' ? 'movie' : type,
+                },
+                true
+            );
+            this.requireEditorOwner();
+            this.selection.set(snapshot);
+            // Numeric parental-lock IDs cannot distinguish aliases such as 007 and 7.
+            // Electron must also witness each exact key before syncing a cached row.
+            if (
+                snapshot &&
+                ((this.runtime.supportsXtreamSqliteDataSource &&
+                    allCategories.some(
+                        (category) => !category.rawCategoryId
+                    )) ||
+                    new Set(allCategories.map((category) => category.xtream_id))
+                        .size !== allCategories.length)
+            ) {
+                this.selectionLoadFailed = true;
+                this.showLocks.set(false);
+                this.notifications.error(
+                    'XTREAM.CATEGORY_MANAGEMENT.RAW_ID_UNAVAILABLE'
+                );
+                this.dialogRef.close(false);
+                return;
+            }
+            if (snapshot)
+                this.subtitle.set(
+                    snapshot.address.scope === 'shared'
+                        ? 'XTREAM.CATEGORY_MANAGEMENT.SHARED_SELECTION'
+                        : 'XTREAM.CATEGORY_MANAGEMENT.PROFILE_SELECTION'
+                );
+            const enabled =
+                snapshot && categorySelectionUsesServer(snapshot)
+                    ? compileCategorySelection(snapshot)
+                    : undefined;
             // The renderer's lock store is authoritative; the row's `locked`
             // column is only its SQLite mirror.
             const lockedIds = new Set(
                 this.parentalLock.lockedXtreamIds(this.data.playlistId, type)
             );
-            this.categories.set(
-                allCategories.map((c) => ({
-                    ...c,
-                    selected: !c.hidden,
-                    lockedDraft: lockedIds.has(c.xtream_id),
-                }))
+            this.initialLocks = lockedIds;
+            const draft = buildCategoryDraft(
+                allCategories,
+                enabled,
+                lockedIds,
+                this.data.itemCounts
             );
+            this.initialSelection = draft.initialSelection;
+            this.categories.set(draft.categories);
         } catch (error) {
+            this.selectionLoadFailed = true;
+            this.showLocks.set(false);
+            this.notifications.error('PORTALS.CATALOG_LOAD_ERROR.TITLE');
+            this.dialogRef.close(false);
             this.logger.error('Error loading categories', error);
         } finally {
             this.isLoading.set(false);
@@ -186,15 +236,6 @@ export class CategoryManagementDialogComponent implements OnInit {
         }
     }
 
-    clearSearch(): void {
-        this.searchTerm.set('');
-    }
-
-    getItemCount(category: CategoryWithSelection): number {
-        const categoryId = Number(category.id);
-        return this.data.itemCounts.get(categoryId) ?? 0;
-    }
-
     private getDbType(): 'live' | 'movies' | 'series' {
         switch (this.data.contentType) {
             case 'live':
@@ -206,93 +247,148 @@ export class CategoryManagementDialogComponent implements OnInit {
         }
     }
 
-    toggleCategory(category: CategoryWithSelection): void {
-        this.categories.update((cats) =>
-            cats.map((c) =>
-                c.id === category.id ? { ...c, selected: !c.selected } : c
-            )
-        );
-    }
-
-    toggleLock(category: CategoryWithSelection, event?: Event): void {
-        event?.stopPropagation();
-        this.categories.update((cats) =>
-            cats.map((c) =>
-                c.id === category.id ? { ...c, lockedDraft: !c.lockedDraft } : c
-            )
-        );
-    }
-
-    selectAll(): void {
-        this.setFilteredSelection(true);
-    }
-
-    deselectAll(): void {
-        this.setFilteredSelection(false);
-    }
-
-    private setFilteredSelection(selected: boolean): void {
-        const ids = new Set(this.filteredCategories().map((c) => c.id));
-        this.categories.update((cats) =>
-            cats.map((c) => (ids.has(c.id) ? { ...c, selected } : c))
-        );
+    async importExistingDefaults(): Promise<void> {
+        if (
+            this.selectionLoadFailed ||
+            !this.canImportDefaults() ||
+            this.isSaving() ||
+            this.isLoading() ||
+            this.parentalLock.active() ||
+            this.data.isCurrent?.() === false
+        )
+            return;
+        this.isSaving.set(true);
+        let imported = 0;
+        try {
+            const client = categorySelectionClientFor(this.injector);
+            const editor = this.selection();
+            if (!client || !editor)
+                throw new Error('Category selection connection unavailable');
+            const requireCurrent = () => {
+                this.requireEditorOwner();
+                if (
+                    this.dialogRef.getState() !== MatDialogState.OPEN ||
+                    this.parentalLock.active() ||
+                    this.data.isCurrent?.() === false
+                )
+                    throw new Error('Category selection editor closed');
+            };
+            requireCurrent();
+            const result = await planExistingCategoryDefaults(
+                client,
+                editor,
+                this.injector.get(PlaylistsService),
+                this.sourceActivity,
+                this.dataSource,
+                requireCurrent
+            );
+            requireCurrent();
+            const { plans, skipped, review } = result;
+            const fingerprint = JSON.stringify(result);
+            if (review && fingerprint !== this.importReviewFingerprint) {
+                // First click is only a read-only preview. Changed evidence needs another review.
+                this.importReview.set(review);
+                this.importReviewFingerprint = fingerprint;
+                return;
+            }
+            if (this.importReviewFingerprint && !review)
+                throw new Error('Category import review changed');
+            for (const { snapshot, patch } of plans) {
+                requireCurrent();
+                await client.save(snapshot, patch);
+                imported++;
+                requireCurrent();
+            }
+            this.notifications.success(
+                'XTREAM.CATEGORY_MANAGEMENT.IMPORT_RESULT',
+                { imported, skipped }
+            );
+        } catch {
+            this.notifications.error(
+                'XTREAM.CATEGORY_MANAGEMENT.IMPORT_FAILED',
+                { imported }
+            );
+        } finally {
+            this.isSaving.set(false);
+        }
+        // Also refresh filtered content when only some sections were committed.
+        this.dialogRef.close(imported ? { remoteSelectionSaved: true } : false);
     }
 
     async save(): Promise<void> {
+        if (
+            this.selectionLoadFailed ||
+            !this.categories().length ||
+            this.isLoading() ||
+            this.isSaving() ||
+            this.parentalLock.active() ||
+            this.importReview()
+        )
+            return;
         this.isSaving.set(true);
         try {
             const categories = this.categories();
-            try {
-                await this.saveVisibility(categories);
-            } catch (error) {
-                this.logger.error('Error saving category visibility', error);
-                this.showSaveFailure(
-                    this.translate.instant(
-                        'XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED'
-                    )
+            if (this.runtime.supportsXtreamSqliteDataSource) {
+                await this.sourceActivity.runWhenIdle(
+                    this.data.playlistId,
+                    async () => {
+                        if (
+                            this.dialogRef.getState() === MatDialogState.OPEN &&
+                            !this.parentalLock.active()
+                        ) {
+                            await this.saveDraft(categories);
+                        }
+                    }
                 );
-                return;
+            } else {
+                await this.saveDraft(categories);
             }
-            if (!(await this.saveLocks(categories))) {
-                this.showSaveFailure(
-                    this.translate.instant('PARENTAL_LOCK.SAVE_FAILED')
-                );
-                return;
-            }
-            this.dialogRef.close(true);
         } finally {
             this.isSaving.set(false);
         }
     }
 
+    private async saveDraft(
+        categories: CategoryWithSelection[]
+    ): Promise<void> {
+        if (this.data.isCurrent?.() === false)
+            return this.dialogRef.close(false);
+        try {
+            await this.saveVisibility(categories);
+        } catch (error) {
+            this.logger.error('Error saving category visibility', error);
+            this.notifications.error('XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED');
+            return;
+        }
+        if (this.data.isCurrent?.() === false)
+            return this.dialogRef.close(false);
+        if (!(await this.saveLocks(categories))) {
+            this.notifications.error('PARENTAL_LOCK.SAVE_FAILED');
+            return;
+        }
+        this.dialogRef.close(
+            this.selection() ? { remoteSelectionSaved: true } : true
+        );
+    }
+
     private async saveVisibility(
         categories: CategoryWithSelection[]
     ): Promise<void> {
-        if (!this.supportsVisibility) {
-            return;
-        }
-        const toHide = categories.filter((c) => !c.selected).map((c) => c.id);
-        const toShow = categories.filter((c) => c.selected).map((c) => c.id);
-        if (toHide.length > 0) {
-            if (
-                !(await this.dbService.updateCategoryVisibility(
-                    toHide,
-                    true,
-                    true
-                ))
-            )
-                throw new Error('Saving explicit category visibility failed.');
-        }
-        if (toShow.length > 0) {
-            if (
-                !(await this.dbService.updateCategoryVisibility(
-                    toShow,
-                    false,
-                    true
-                ))
-            )
-                throw new Error('Saving explicit category visibility failed.');
-        }
+        this.requireEditorOwner();
+        await saveCategoryVisibility(categories, {
+            injector: this.injector,
+            selection: this.selection,
+            setSelection: (value) => {
+                this.requireEditorOwner();
+                this.selection.set(value);
+            },
+            sqlite: this.runtime.supportsXtreamSqliteDataSource,
+            initialSelection: this.initialSelection,
+            userDataStorage: this.userDataStorage,
+            playlistId: this.data.playlistId,
+            type: this.getDbType(),
+            db: this.dbService,
+        });
     }
 
     /** False only when a lock write was attempted and did not persist. */
@@ -309,7 +405,7 @@ export class CategoryManagementDialogComponent implements OnInit {
             const saved = await this.parentalLock.setXtreamLocks(
                 this.data.playlistId,
                 this.getDbType(),
-                categories.filter((c) => c.lockedDraft).map((c) => c.xtream_id)
+                categories.filter((c) => c.lockedDraft).map((c) => c.providerId)
             );
             if (!saved) {
                 this.logger.error('Category locks were not saved');
@@ -319,12 +415,6 @@ export class CategoryManagementDialogComponent implements OnInit {
             this.logger.error('Error saving category locks', error);
             return false;
         }
-    }
-
-    private showSaveFailure(message: string): void {
-        this.snackBar.open(message, this.translate.instant('CLOSE'), {
-            duration: 3000,
-        });
     }
 
     cancel(): void {

@@ -1,4 +1,4 @@
-import { TMDB_DETAILS_CACHE_TTL_MS } from '@iptvnator/services';
+import { TMDB_DETAILS_CACHE_TTL_MS } from '@iptvnator/shared/tmdb-runtime';
 import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
 
 export const TMDB_REFRESH_STATE = {
@@ -7,7 +7,7 @@ export const TMDB_REFRESH_STATE = {
     SUCCEEDED: 'succeeded',
 } as const;
 
-export type TmdbRefreshState =
+type TmdbRefreshState =
     (typeof TMDB_REFRESH_STATE)[keyof typeof TMDB_REFRESH_STATE];
 
 export interface TmdbRefreshResult {
@@ -200,7 +200,7 @@ export class CompletedMetadataRefreshThrottle {
     }
 }
 
-export class LatestMetadataWriteGuard {
+class LatestMetadataWriteGuard {
     private generation = 0;
     private readonly latestByKey = new Map<string, number>();
 

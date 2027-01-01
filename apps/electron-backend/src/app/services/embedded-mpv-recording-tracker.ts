@@ -7,6 +7,9 @@ import {
 import { getDatabase } from '../database/connection';
 import * as schema from '../database/schema';
 import { broadcastRecordingsUpdate } from '../events/database/recording-broadcast';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Recordings');
 
 interface RecordingStartedEvent {
     sessionId: string;
@@ -400,7 +403,7 @@ export class EmbeddedMpvRecordingTracker {
 
     private enqueue<T>(work: () => Promise<T>): Promise<T | null> {
         const result = this.chain.then(work).catch((error) => {
-            console.error('[Recordings] tracker persistence failed:', error);
+            logger.error('tracker persistence failed:', error);
             return null;
         });
         this.chain = result.then(() => undefined);

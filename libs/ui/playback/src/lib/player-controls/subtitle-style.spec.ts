@@ -29,6 +29,22 @@ describe('subtitle-style', () => {
     });
 
     describe('normalizeSubtitleStyle', () => {
+        it('keeps a raised position only while it differs from the default', () => {
+            const base = { sizePercent: 100, color: null };
+            expect(
+                normalizeSubtitleStyle({ ...base, raisePercent: 20 })
+            ).toEqual({ ...base, raisePercent: 20 });
+            expect(
+                normalizeSubtitleStyle({ ...base, raisePercent: 500 })
+            ).toEqual({ ...base, raisePercent: 90 });
+            expect(
+                normalizeSubtitleStyle({ ...base, raisePercent: -5 })
+            ).toEqual(base);
+            expect(isDefaultSubtitleStyle({ ...base, raisePercent: 20 })).toBe(
+                false
+            );
+        });
+
         it('returns the default for junk input', () => {
             expect(normalizeSubtitleStyle(null)).toEqual(
                 DEFAULT_SUBTITLE_STYLE
@@ -63,9 +79,7 @@ describe('subtitle-style', () => {
         it('removes the stored value when the style returns to default', () => {
             persistSubtitleStyle({ sizePercent: 150, color: null });
             persistSubtitleStyle({ ...DEFAULT_SUBTITLE_STYLE });
-            expect(
-                localStorage.getItem(SUBTITLE_STYLE_STORAGE_KEY)
-            ).toBeNull();
+            expect(localStorage.getItem(SUBTITLE_STYLE_STORAGE_KEY)).toBeNull();
             expect(readStoredSubtitleStyle()).toEqual(DEFAULT_SUBTITLE_STYLE);
         });
 

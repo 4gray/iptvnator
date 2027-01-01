@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { openAddSourceForm } from './add-source-form';
 
 const FIXTURE_DIR = join(__dirname, 'fixtures/playback');
 const FIXTURE_HOST = 'https://playback-fixture.local';
@@ -90,17 +91,17 @@ async function selectAndSaveHtml5(page: Page): Promise<void> {
 }
 
 async function importFatalHlsPlaylist(page: Page): Promise<void> {
-    await page.getByRole('button', { name: 'Add playlist' }).click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
+    await openAddSourceForm(dialog, 'text');
     await dialog
         .getByLabel('Insert m3u(8) playlist as text')
         .fill(FATAL_HLS_PLAYLIST);
     await Promise.all([
         page.waitForURL(/\/workspace\/playlists\/.+\/all$/),
         dialog
-            .getByRole('button', { name: 'Add playlist', exact: true })
+            .getByRole('button', { name: 'Add source', exact: true })
             .click(),
     ]);
     await expect(page.getByText('1 channel')).toBeVisible();

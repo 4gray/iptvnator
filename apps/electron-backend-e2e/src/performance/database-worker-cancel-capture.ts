@@ -62,6 +62,10 @@ export function createDatabaseWorkerCancelCapture(): DatabaseWorkerCancelCapture
         'requestId',
     ]);
     const identifierPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+    // The renderer stamps the cancel click and main stamps its dispatch. The two
+    // process clocks differ slightly (0.021 ms observed), so a dispatch may
+    // appear to precede its click by less than this.
+    const dispatchClockSkewToleranceMs = 1;
     let active = false;
     let generation = 0;
     let invalidReasons: string[] = [];
@@ -127,8 +131,9 @@ export function createDatabaseWorkerCancelCapture(): DatabaseWorkerCancelCapture
                     !helpers.isIdentifier(input['requestId']) ||
                     !helpers.isEpoch(input['postedEpochMs']) ||
                     !helpers.isEpoch(input['sourceEpochMs']) ||
-                    Number(input['sourceEpochMs']) >
-                        Number(input['postedEpochMs'])
+                    Number(input['sourceEpochMs']) -
+                        Number(input['postedEpochMs']) >=
+                        dispatchClockSkewToleranceMs
                 ) {
                     return helpers.invalidate('cancel-dispatch-invalid');
                 }
@@ -140,7 +145,10 @@ export function createDatabaseWorkerCancelCapture(): DatabaseWorkerCancelCapture
                     captureGeneration: generation,
                     ipcCallId: Number(input['ipcCallId']),
                     operationId: input['operationId'],
-                    postedEpochMs: Number(input['postedEpochMs']),
+                    postedEpochMs: Math.max(
+                        Number(input['postedEpochMs']),
+                        Number(input['sourceEpochMs'])
+                    ),
                     receiptEpochMs: null,
                     requestId,
                     sourceEpochMs: Number(input['sourceEpochMs']),

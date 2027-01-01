@@ -51,7 +51,7 @@ const DEFAULT_RUNTIME: M3uImportPerformanceCaptureRuntime = {
 let performanceChannel: Channel | null = null;
 let fallbackRequestSequence = 0;
 
-export function publishM3uImportPerformancePhaseEvent(
+function publishM3uImportPerformancePhaseEvent(
     event: PerformancePhaseEvent<M3uImportPerformancePhase>
 ): void {
     try {

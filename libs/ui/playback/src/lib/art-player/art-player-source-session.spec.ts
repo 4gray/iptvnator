@@ -24,8 +24,8 @@ describe('ArtPlayerSourceSession', () => {
         const { session, player, video, adapter } = createSession({
             sharedControls: true,
         });
-        const attach = jest.spyOn(adapter, 'attach');
-        const detach = jest.spyOn(adapter, 'detach');
+        const attach = vi.spyOn(adapter, 'attach');
+        const detach = vi.spyOn(adapter, 'detach');
         session.attach(player);
         detach.mockClear();
 
@@ -71,11 +71,34 @@ describe('ArtPlayerSourceSession', () => {
         expect(hls.destroy).toHaveBeenCalledTimes(1);
     });
 
+    it('knows a fixed end once the HLS manifest proves it', () => {
+        const { session, player, video } = createSession({
+            sharedControls: true,
+        });
+        expect(session.isFiniteSource()).toBe(false);
+
+        session.attach(player);
+        session.customType['m3u8']?.call(
+            player,
+            video,
+            'https://example.test/film.m3u8',
+            player
+        );
+        expect(session.isFiniteSource()).toBe(false);
+
+        Object.assign(hlsInstances[0], { latestLevelDetails: { live: true } });
+        expect(session.isFiniteSource()).toBe(false);
+        Object.assign(hlsInstances[0], { latestLevelDetails: { live: false } });
+        expect(session.isFiniteSource()).toBe(true);
+
+        session.destroy();
+    });
+
     it('keeps the legacy HLS audio menu and does not attach shared controls', () => {
         const { session, player, video, adapter, settingAdd } = createSession({
             sharedControls: false,
         });
-        const attach = jest.spyOn(adapter, 'attach');
+        const attach = vi.spyOn(adapter, 'attach');
         session.attach(player);
 
         session.customType['m3u8']?.call(
@@ -99,7 +122,7 @@ describe('ArtPlayerSourceSession', () => {
         );
         Object.defineProperty(globalThis, 'MediaSource', {
             configurable: true,
-            value: { isTypeSupported: jest.fn(() => false) },
+            value: { isTypeSupported: vi.fn(() => false) },
         });
         const emitted: PlaybackDiagnostic[] = [];
         const { session, player, video } = createSession({
@@ -384,7 +407,7 @@ describe('ArtPlayerSourceSession', () => {
         const { session, player, adapter } = createSession({
             sharedControls: true,
         });
-        const refresh = jest.spyOn(adapter, 'refresh');
+        const refresh = vi.spyOn(adapter, 'refresh');
         session.attach(player);
         refresh.mockClear();
 

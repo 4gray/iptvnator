@@ -1,12 +1,5 @@
 /** Catalog membership is separate from whether a stream can currently play. */
-export const XTREAM_FAVORITE_CATALOG_STATUS = {
-    PRESENT: 'present',
-    MISSING: 'missing',
-    UNKNOWN: 'unknown',
-} as const;
-
-export type XtreamFavoriteCatalogStatus =
-    (typeof XTREAM_FAVORITE_CATALOG_STATUS)[keyof typeof XTREAM_FAVORITE_CATALOG_STATUS];
+export type XtreamFavoriteCatalogStatus = 'present' | 'missing' | 'unknown';
 
 export interface XtreamFavoriteSnapshot {
     title: string;

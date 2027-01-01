@@ -1,0 +1,64 @@
+@let prefix = 'lab-req-' + lab().id + '-';
+<section
+    class="lab-reqs"
+    [attr.data-test-id]="'lab-requirements-' + lab().id"
+    [attr.aria-labelledby]="prefix + 'title'"
+>
+    <header class="lab-reqs__header">
+        <h2 [id]="prefix + 'title'">
+            {{ 'SETTINGS.LABS.REQUIREMENTS.TITLE' | translate }}
+        </h2>
+        <span class="lab-reqs__summary" data-test-id="lab-requirements-summary">
+            {{
+                'SETTINGS.LABS.REQUIREMENTS.SUMMARY'
+                    | translate: { ready: ready(), total: items().length }
+            }}
+        </span>
+    </header>
+    <ul class="lab-reqs__list">
+        @for (item of items(); track item.definition.check) {
+            @let label = item.definition.labelKey | translate;
+            <li
+                class="lab-req"
+                [class]="'lab-req--' + item.status"
+                [attr.data-test-id]="prefix + item.definition.check"
+                [attr.data-status]="item.status"
+            >
+                <mat-icon class="lab-req__icon" aria-hidden="true">{{
+                    icon(item.status)
+                }}</mat-icon>
+                <div class="lab-req__text">
+                    <span class="lab-req__label">
+                        {{ label }}
+                        @if (item.definition.level === 'required') {
+                            <span class="settings-chip">{{
+                                'SETTINGS.LABS.REQUIREMENTS.REQUIRED'
+                                    | translate
+                            }}</span>
+                        }
+                    </span>
+                    <span class="lab-req__hint">{{
+                        item.definition.hintKey | translate
+                    }}</span>
+                </div>
+                <span class="lab-req__status">{{
+                    statusKey(item.status) | translate
+                }}</span>
+                @if (item.definition.link && canSetUp(item.status)) {
+                    <a
+                        mat-button
+                        class="lab-req__action"
+                        [routerLink]="item.definition.link"
+                        [attr.aria-label]="
+                            ('SETTINGS.LABS.REQUIREMENTS.OPEN' | translate) +
+                            ': ' +
+                            label
+                        "
+                    >
+                        {{ 'SETTINGS.LABS.REQUIREMENTS.OPEN' | translate }}
+                    </a>
+                }
+            </li>
+        }
+    </ul>
+</section>

@@ -49,6 +49,8 @@ export interface WebBackendHttpResponse<T> {
     readonly statusText?: string;
     readonly request?: ClientRequest;
     readonly headers: { readonly location?: string };
+    /** Address of the hop that ended the redirect chain. */
+    readonly finalUrl?: string;
 }
 
 /** Injected transports must honor the same options and status contract as axios. */
@@ -110,6 +112,9 @@ export class ValidatedHttpClient implements WebBackendHttpClient {
                 const lookup = pinnedLookup(target.addresses);
                 // Fresh agents prevent socket-pool reuse across validations.
                 // Empty proxyEnv also disables Node's native env proxy support.
+                // Routing the hosted web-backend and the Docker/PWA server
+                // through a configured proxy is a FOLLOW-UP PR (issue #153,
+                // point 7); this layer stays direct for now.
                 const agentOptions = { lookup, proxyEnv: {} };
                 const httpAgent = new HttpAgent(agentOptions);
                 const httpsAgent = new HttpsAgent(agentOptions);
@@ -133,6 +138,7 @@ export class ValidatedHttpClient implements WebBackendHttpClient {
                         try {
                             return {
                                 ...response,
+                                finalUrl: target.url.href,
                                 data: await readProviderBody(
                                     response.data,
                                     options.responseType === 'arraybuffer',

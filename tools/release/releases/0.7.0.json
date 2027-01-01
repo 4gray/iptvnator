@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.7.0",
+  "date": "2021-05-24",
+  "tag": "v0.7.0",
+  "source": {
+    "kind": "changelog",
+    "path": "CHANGELOG.md",
+    "digest": "d9082b17cd289eb2ca6cd639654bcec63ab8cc8151995f46362e49bd84f16409"
+  },
+  "entries": [
+    {
+      "id": "changelog:6:38d3d32da2738db8",
+      "type": "fix",
+      "area": null,
+      "body": "promise issue after channel switch [#29](https://github.com/4gray/iptvnator/issues/29) ([d1f194a](https://github.com/4gray/iptvnator/commit/d1f194a25e231fd39f73aae8da7fccf60e7d4826))",
+      "issues": [
+        29
+      ],
+      "pullRequests": [],
+      "commits": [
+        "d1f194a25e231fd39f73aae8da7fccf60e7d4826"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 6,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:11:4ae89e9e5b59efda",
+      "type": "feature",
+      "area": null,
+      "body": "auto-refresh playlists on app startup ([e8ab576](https://github.com/4gray/iptvnator/commit/e8ab576d8b797a39eb1206e80f19e04abe88bdb4))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "e8ab576d8b797a39eb1206e80f19e04abe88bdb4"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 11,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:12:6c54be7b66da185f",
+      "type": "feature",
+      "area": null,
+      "body": "refresh playlist from file system or imported url ([57cf247](https://github.com/4gray/iptvnator/commit/57cf2477d9f3d423eb4ebbd983488b4ade275411))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "57cf2477d9f3d423eb4ebbd983488b4ade275411"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 12,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:13:e761afa6abf4fb12",
+      "type": "feature",
+      "area": null,
+      "body": "support of timeshift and catchup attributes in playlists ([ced16a8](https://github.com/4gray/iptvnator/commit/ced16a88b25c9cb139d3a70ed1194a977cfb07f1))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "ced16a88b25c9cb139d3a70ed1194a977cfb07f1"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 13,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    }
+  ]
+}

@@ -414,17 +414,60 @@ describe('EmbeddedMpvNativeService reconnect', () => {
             poll('playing');
 
             const rejectedWarnings = warn.mock.calls.filter((call) =>
-                String(call[0]).includes('rejected extra option')
+                String(call[1]).includes('rejected extra option')
             );
             expect(rejectedWarnings).toHaveLength(1);
-            expect(rejectedWarnings[0][0]).toContain(
+            expect(rejectedWarnings[0][1]).toContain(
                 'http-header-fields, no-such-option'
             );
-            expect(rejectedWarnings[0][0]).toContain('session-1');
+            expect(rejectedWarnings[0][1]).toContain('session-1');
         } finally {
             warn.mockRestore();
         }
     });
+
+    it.each([-1, 2])(
+        'restores Linux native subtitle choice %i only on automatic reloads',
+        (trackId) => {
+            Object.defineProperty(process, 'platform', { value: 'linux' });
+            Object.defineProperty(process, 'arch', { value: 'x64' });
+            const handle = jest
+                .spyOn(mainWindowMock, 'getNativeWindowHandle')
+                .mockReturnValue(Buffer.from([2, 0, 0, 0]));
+            try {
+                startPlayingLive();
+            } finally {
+                handle.mockRestore();
+            }
+            const reconnect = () => {
+                poll('error');
+                status = 'loading';
+                jest.advanceTimersByTime(2_000);
+                poll('playing');
+            };
+            service.setSubtitleTrack('session-1', trackId);
+            reconnect();
+            expect(addon.loadPlayback).toHaveBeenLastCalledWith(
+                'session-1',
+                LIVE,
+                trackId
+            );
+
+            service.loadPlayback('session-1', LIVE);
+            expect(addon.loadPlayback).toHaveBeenLastCalledWith(
+                'session-1',
+                LIVE
+            );
+            poll('loading');
+            poll('playing');
+            reconnect();
+            expect(addon.loadPlayback).toHaveBeenCalledTimes(4);
+            expect(addon.loadPlayback).toHaveBeenLastCalledWith(
+                'session-1',
+                LIVE
+            );
+        }
+    );
 
     describe('external subtitles', () => {
         let subtitleFile: string;
@@ -727,6 +770,24 @@ describe('EmbeddedMpvNativeService reconnect', () => {
         expect(addon.loadPlayback).toHaveBeenCalledTimes(1);
     });
 
+    it('ignores a reconnect callback delivered after disposal', () => {
+        startPlayingLive();
+        poll('error');
+        // Let the pending callback run despite the normal timer cancellation.
+        const cancel = jest
+            .spyOn(global, 'clearTimeout')
+            .mockImplementationOnce(() => undefined);
+        try {
+            service.disposeSession('session-1');
+        } finally {
+            cancel.mockRestore();
+        }
+        jest.advanceTimersByTime(2_000);
+
+        expect(addon.loadPlayback).toHaveBeenCalledTimes(1);
+        expect(addon.setPaused).not.toHaveBeenCalled();
+    });
+
     it('still counts the attempt when only the unpause fails', () => {
         startPlayingLive();
         poll('error');
@@ -766,5 +827,68 @@ describe('EmbeddedMpvNativeService reconnect', () => {
         } finally {
             warn.mockRestore();
         }
+    });
+
+    it('forwards frame visibility to the active frame-copy engine', () => {
+        // Production path: frame-copy is selected by the engine opt-in and
+        // never stored in the native-addon cache.
+        const setFrameVisible = jest.fn();
+        const setRenderVisible = jest.fn();
+        Object.assign(addon, { setRenderVisible });
+        const holder = service as unknown as { frameCopyAdapter?: unknown };
+        holder.frameCopyAdapter = { ...addon, setFrameVisible };
+        process.env['IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY'] = '1';
+        mockIsFrameCopyRuntimeUsable.mockReturnValue(true);
+        try {
+            service.createSession(BOUNDS);
+            service.setFrameVisible('session-1', false);
+            expect(setFrameVisible).toHaveBeenCalledWith('session-1', false);
+            expect(setRenderVisible).not.toHaveBeenCalled();
+        } finally {
+            delete process.env['IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY'];
+            holder.frameCopyAdapter = undefined;
+        }
+    });
+
+    it('pauses native-view rendering while the window is hidden', () => {
+        const setRenderVisible = jest.fn();
+        Object.assign(addon, { setRenderVisible });
+        service.createSession(BOUNDS);
+
+        service.setFrameVisible('session-1', false);
+        service.setFrameVisible('session-1', true);
+
+        expect(setRenderVisible.mock.calls).toEqual([
+            ['session-1', false],
+            ['session-1', true],
+        ]);
+    });
+
+    it('sends a native session to the native view even when a frame-copy adapter exists', () => {
+        const setRenderVisible = jest.fn();
+        const setFrameVisible = jest.fn();
+        Object.assign(addon, { setRenderVisible });
+        const holder = service as unknown as { frameCopyAdapter?: unknown };
+        holder.frameCopyAdapter = { setFrameVisible };
+        try {
+            service.createSession(BOUNDS);
+            service.setFrameVisible('session-1', false);
+            expect(setRenderVisible).toHaveBeenCalledWith('session-1', false);
+            expect(setFrameVisible).not.toHaveBeenCalled();
+        } finally {
+            holder.frameCopyAdapter = undefined;
+        }
+    });
+
+    it('ignores visibility reports for unknown sessions and older addons', () => {
+        const setRenderVisible = jest.fn();
+        Object.assign(addon, { setRenderVisible });
+
+        service.setFrameVisible('gone', false);
+        expect(setRenderVisible).not.toHaveBeenCalled();
+
+        delete (addon as { setRenderVisible?: unknown }).setRenderVisible;
+        service.createSession(BOUNDS);
+        expect(() => service.setFrameVisible('session-1', false)).not.toThrow();
     });
 });

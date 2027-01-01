@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access/workspace-back';
 import { ActorViewComponent } from './actor-view.component';
 
 describe('ActorViewComponent', () => {
@@ -9,7 +9,7 @@ describe('ActorViewComponent', () => {
             imports: [ActorViewComponent, TranslateModule.forRoot()],
         });
         const fixture = TestBed.createComponent(ActorViewComponent);
-        const backClicked = jest.fn();
+        const backClicked = vi.fn();
         fixture.componentInstance.backClicked.subscribe(backClicked);
         fixture.detectChanges();
         const backNavigation = TestBed.inject(WorkspaceBackNavigationService);

@@ -1,9 +1,14 @@
-import { DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
+import {
+    DestroyRef,
+    effect,
+    inject,
+    Injectable,
+    signal,
+    untracked,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { parseWorkspaceShellRoute } from '@iptvnator/workspace/shell/util';
 import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
 import {
@@ -16,12 +21,15 @@ import {
     syncSearchQueryParam,
 } from './helpers/workspace-shell-route-utils';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
+import { WorkspacePortalStoresService } from './portal-stores/workspace-portal-stores.service';
 
 @Injectable()
 export class WorkspaceShellSearchSyncService {
     private readonly router = inject(Router);
-    private readonly xtreamStore = inject(XtreamStore);
-    private readonly stalkerStore = inject(StalkerStore);
+    // The stores load with their routes. The effects below read them, so a
+    // store that arrives after the route re-runs its effect and still gets
+    // the applied term.
+    private readonly portalStores = inject(WorkspacePortalStoresService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly routeState = inject(WorkspaceShellRouteStateService);
 
@@ -57,17 +65,27 @@ export class WorkspaceShellSearchSyncService {
 
         this.syncSearchFromRoute();
 
+        // Load the store of the open portal route, so the effects below and
+        // the other shell services see the instance the route uses. Not on
+        // the dashboard: its first screen needs neither store.
+        effect(() => {
+            const provider = this.routeState.currentContext()?.provider;
+            untracked(() => this.portalStores.loadFor(provider));
+        });
+
         effect(() => {
             const context = this.routeState.currentContext();
             const section = this.routeState.currentSection();
             const term = this.appliedSearchQuery();
 
-            if (!context || context.provider !== 'xtreams') {
+            const xtreamStore = this.portalStores.xtream();
+
+            if (!context || context.provider !== 'xtreams' || !xtreamStore) {
                 return;
             }
 
             if (section === 'search') {
-                this.xtreamStore.setSearchTerm(term);
+                xtreamStore.setSearchTerm(term);
                 return;
             }
 
@@ -76,7 +94,7 @@ export class WorkspaceShellSearchSyncService {
                 section === 'series' ||
                 section === 'live'
             ) {
-                this.xtreamStore.setCategorySearchTerm(term);
+                xtreamStore.setCategorySearchTerm(term);
             }
         });
 
@@ -84,8 +102,10 @@ export class WorkspaceShellSearchSyncService {
             const context = this.routeState.currentContext();
             const section = this.routeState.currentSection();
             const term = this.appliedSearchQuery();
+            const stalkerStore = this.portalStores.stalker();
 
             if (
+                !stalkerStore ||
                 context?.provider !== 'stalker' ||
                 !section ||
                 (section !== 'vod' &&
@@ -96,7 +116,7 @@ export class WorkspaceShellSearchSyncService {
                 return;
             }
 
-            this.stalkerStore.setSearchPhrase(term);
+            stalkerStore.setSearchPhrase(term);
         });
 
         effect(() => {

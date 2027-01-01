@@ -11,7 +11,6 @@ import {
     viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -20,6 +19,7 @@ import { type SeasonEpisodeDownloadAdapter } from '@iptvnator/portal/shared/data
 import {
     createLogger,
     isPortalPlaybackInProgress,
+    compareSeriesSeasonKeys,
     isPortalPlaybackWatched,
 } from '@iptvnator/portal/shared/util';
 import {
@@ -60,22 +60,19 @@ import {
     buildWatchedEpisodePosition,
     resolveEpisodeInfo,
 } from './season-watch-toggle.util';
-import { dialogSize } from '../dialog-shell/dialog-size';
-
-const EPISODE_VIEW_MODE_KEY = 'iptvnator_episode_view_mode';
-
-export type EpisodeViewMode = 'grid' | 'list';
-
-/** The viewer's saved list/grid choice for episodes; list by default. */
-export function readSavedEpisodeViewMode(): EpisodeViewMode {
-    try {
-        return localStorage.getItem(EPISODE_VIEW_MODE_KEY) === 'grid'
-            ? 'grid'
-            : 'list';
-    } catch {
-        return 'list';
-    }
-}
+import {
+    type SeasonRandomEpisodeState,
+    createSeasonRandomEpisodeState,
+} from './season-random-episode.state';
+import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
+import { StateViewComponent } from '@iptvnator/ui/state';
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
+import {
+    readSavedEpisodeViewMode,
+    saveEpisodeViewMode,
+    type EpisodeViewMode,
+} from './episode-view-mode';
+import { EpisodeViewToggleComponent } from './episode-view-toggle.component';
 
 @Component({
     selector: 'app-season-container',
@@ -84,14 +81,15 @@ export function readSavedEpisodeViewMode(): EpisodeViewMode {
     changeDetection: ChangeDetectionStrategy.OnPush,
     providers: [SeasonDownloadPresenter, SeasonWatchPresenter],
     imports: [
+        StateViewComponent,
         DetailSectionHeaderComponent,
         EpisodeItemComponent,
         EpisodeSkeletonComponent,
         ExpandableTextComponent,
         MatButtonModule,
-        MatButtonToggleModule,
         MatIcon,
         MatTooltipModule,
+        EpisodeViewToggleComponent,
         SeasonTabsComponent,
         TranslateModule,
     ],
@@ -104,6 +102,7 @@ export class SeasonContainerComponent implements OnInit {
     private readonly logger = createLogger('SeasonContainer');
     /** Auto-select + `seasonSelected` emission; wired in the constructor. */
     private readonly autoSelect: SeasonAutoSelectState;
+    readonly randomEpisode: SeasonRandomEpisodeState;
     readonly downloadPresenter = inject(SeasonDownloadPresenter);
     readonly watchPresenter = inject(SeasonWatchPresenter);
 
@@ -172,7 +171,7 @@ export class SeasonContainerComponent implements OnInit {
     readonly viewMode = signal<EpisodeViewMode>('list');
 
     readonly sortedSeasonKeys = computed(() =>
-        Object.keys(this.seasons()).sort((a, b) => Number(a) - Number(b))
+        Object.keys(this.seasons()).sort(compareSeriesSeasonKeys)
     );
 
     readonly episodeCounts = computed(() => {
@@ -201,18 +200,7 @@ export class SeasonContainerComponent implements OnInit {
             : findSeasonOfEpisode(this.seasons(), episodeId);
     });
 
-    /**
-     * Selected season. Auto-resolves when the season key set changes or when
-     * playback positions first arrive (priority: inline-playing episode's
-     * season → most recently updated in-progress episode's season → earliest
-     * season with unwatched episodes → latest season, with unhydrated
-     * lazy-VOD seasons pinning the fallback to the first season); user tab
-     * clicks write to it and stick until the auto-select
-     * key changes. Ongoing position saves do not reset the selection — only
-     * the empty→loaded transition of the positions map does, and even that
-     * is ignored once this session toggled watched state itself (the flip is
-     * then an echo of the local action, not an initial load).
-     */
+    /** Season chosen by the viewer or resolved from playback progress. */
     readonly selectedSeason = signal<string | undefined>(undefined);
 
     readonly seasonUnknown = computed(() =>
@@ -348,11 +336,12 @@ export class SeasonContainerComponent implements OnInit {
         // season-auto-select.state.ts / season-auto-select.util.ts.
         this.autoSelect = createSeasonAutoSelectState({
             selectedSeason: this.selectedSeason,
+            seriesId: this.seriesId,
+            playlistId: this.playlistId,
             seasons: this.seasons,
             sortedSeasonKeys: this.sortedSeasonKeys,
             playingSeasonKey: this.playingSeasonKey,
             playbackPositions: this.playbackPositions,
-            positionOf: (episode) => this.getEpisodePosition(episode),
             hasUnloadedSeasons: this.hasUnloadedSeasons,
             unloadedSeasonKeys: this.unloadedSeasonKeys,
             episodeCounts: this.episodeCounts,
@@ -360,6 +349,8 @@ export class SeasonContainerComponent implements OnInit {
             emitSeasonSelected: (seasonKey) =>
                 this.seasonSelected.emit(seasonKey),
         });
+
+        this.randomEpisode = createSeasonRandomEpisodeState(this);
     }
 
     ngOnInit() {
@@ -368,7 +359,7 @@ export class SeasonContainerComponent implements OnInit {
 
     setViewMode(mode: EpisodeViewMode) {
         this.viewMode.set(mode);
-        localStorage.setItem(EPISODE_VIEW_MODE_KEY, mode);
+        saveEpisodeViewMode(mode);
     }
 
     hasSeasons(): boolean {
@@ -388,6 +379,7 @@ export class SeasonContainerComponent implements OnInit {
     }
 
     selectSeason(seasonKey: string) {
+        this.autoSelect.markManualSelection();
         this.selectedSeason.set(seasonKey);
     }
 
@@ -402,15 +394,25 @@ export class SeasonContainerComponent implements OnInit {
             const target = this.host.nativeElement.querySelector(
                 `[data-episode-id="${this.playingEpisodeId()}"]`
             );
-            target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            target?.scrollIntoView({
+                block: 'center',
+                behavior: smoothScrollBehavior(),
+            });
         });
     }
 
     selectEpisode(episode: XtreamSerieEpisode) {
+        this.randomEpisode.cancel();
         this.episodeClicked.emit(episode);
     }
 
+    /** The host accepts newer playback: a shuffle still waiting yields. */
+    cancelRandomEpisode() {
+        this.randomEpisode.cancel();
+    }
+
     restartEpisode(episode: XtreamSerieEpisode) {
+        this.randomEpisode.cancel();
         this.episodeRestartRequested.emit(episode);
     }
 

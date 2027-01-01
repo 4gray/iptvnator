@@ -9,6 +9,7 @@ import {
     openSourceEditor,
     sourceRowByTitle,
 } from './sources-pwa.helpers';
+import { openAddSourceForm } from './add-source-form';
 
 async function storedPreference(page: Page, instanceId: string) {
     return page.evaluate(
@@ -78,13 +79,9 @@ export async function verifyCanonicalM3uEpgOptOut(
                 await route.continue();
             }
         );
-        await page
-            .getByRole('button', { name: 'Add playlist', exact: true })
-            .click();
+        await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.getByRole('dialog');
-        await dialog
-            .getByRole('radio', { name: 'Raw m3u text', exact: true })
-            .click();
+        await openAddSourceForm(dialog, 'text');
         await dialog
             .locator('[data-test-id="m3u-import-epg"]')
             .getByRole('checkbox')
@@ -95,7 +92,7 @@ export async function verifyCanonicalM3uEpgOptOut(
                 `#EXTM3U x-tvg-url="${guide}"\n#EXTINF:-1,Synthetic channel\nhttps://media.example.test/live`
             );
         await dialog
-            .getByRole('button', { name: 'Add playlist', exact: true })
+            .getByRole('button', { name: 'Add source', exact: true })
             .click();
         await expect(dialog).toBeHidden();
         // Closing the import dialog only dispatches parsing. Navigation waits

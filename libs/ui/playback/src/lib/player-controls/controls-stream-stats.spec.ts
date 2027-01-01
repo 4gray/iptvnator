@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import {
     ControlsStreamStats,
     STREAM_STATS_SAMPLE_INTERVAL_MS,
@@ -8,16 +9,16 @@ import { emptyStreamStats } from './stream-stats.spec-helpers';
 
 describe('ControlsStreamStats', () => {
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     const createSource = (
-        sample: jest.Mock = jest.fn(() => emptyStreamStats({ fps: 25 }))
-    ): { source: PlayerStreamStatsSource; sample: jest.Mock } => ({
+        sample: Mock = vi.fn(() => emptyStreamStats({ fps: 25 }))
+    ): { source: PlayerStreamStatsSource; sample: Mock } => ({
         source: { sample: sample as PlayerStreamStatsSource['sample'] },
         sample,
     });
@@ -26,7 +27,7 @@ describe('ControlsStreamStats', () => {
         const { source, sample } = createSource();
         const stats = new ControlsStreamStats(() => source);
 
-        jest.advanceTimersByTime(5 * STREAM_STATS_SAMPLE_INTERVAL_MS);
+        vi.advanceTimersByTime(5 * STREAM_STATS_SAMPLE_INTERVAL_MS);
 
         expect(sample).not.toHaveBeenCalled();
         expect(stats.rows()).toEqual([]);
@@ -40,7 +41,7 @@ describe('ControlsStreamStats', () => {
         expect(sample).toHaveBeenCalledTimes(1);
         expect(stats.hasRows()).toBe(true);
 
-        jest.advanceTimersByTime(STREAM_STATS_SAMPLE_INTERVAL_MS * 3);
+        vi.advanceTimersByTime(STREAM_STATS_SAMPLE_INTERVAL_MS * 3);
         expect(sample).toHaveBeenCalledTimes(4);
     });
 
@@ -50,7 +51,7 @@ describe('ControlsStreamStats', () => {
 
         stats.start();
         stats.stop();
-        jest.advanceTimersByTime(STREAM_STATS_SAMPLE_INTERVAL_MS * 3);
+        vi.advanceTimersByTime(STREAM_STATS_SAMPLE_INTERVAL_MS * 3);
 
         expect(sample).toHaveBeenCalledTimes(1);
         // A reopen must show fresh numbers, never the previous stream's.
@@ -74,13 +75,13 @@ describe('ControlsStreamStats', () => {
         const stats = new ControlsStreamStats(() => sampler);
         stats.start();
         quality.totalVideoFrames += 30;
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(stats.rows()).toContainEqual({
             labelKey: 'EMBEDDED_MPV.PLAYER.STATS_FRAME_RATE',
             value: '30 fps',
         });
         stats.stop();
-        jest.advanceTimersByTime(60000);
+        vi.advanceTimersByTime(60000);
         quality.totalVideoFrames += 30;
         stats.start();
         expect(
@@ -89,7 +90,7 @@ describe('ControlsStreamStats', () => {
                 .some((row) => row.labelKey.endsWith('STATS_FRAME_RATE'))
         ).toBe(false);
         quality.totalVideoFrames += 30;
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(stats.rows()).toContainEqual({
             labelKey: 'EMBEDDED_MPV.PLAYER.STATS_FRAME_RATE',
             value: '30 fps',
@@ -105,13 +106,13 @@ describe('ControlsStreamStats', () => {
         stats.start();
         sample.mockClear();
 
-        jest.advanceTimersByTime(STREAM_STATS_SAMPLE_INTERVAL_MS);
+        vi.advanceTimersByTime(STREAM_STATS_SAMPLE_INTERVAL_MS);
         expect(sample).toHaveBeenCalledTimes(1);
     });
 
     it('renders rows from the sampled snapshot', () => {
         const { source } = createSource(
-            jest.fn(() => emptyStreamStats({ width: 1920, height: 1080 }))
+            vi.fn(() => emptyStreamStats({ width: 1920, height: 1080 }))
         );
         const stats = new ControlsStreamStats(() => source);
 
@@ -127,7 +128,7 @@ describe('ControlsStreamStats', () => {
 
     it('survives an engine that throws while tearing down', () => {
         const { source } = createSource(
-            jest.fn(() => {
+            vi.fn(() => {
                 throw new Error('engine gone');
             })
         );
@@ -151,7 +152,7 @@ describe('ControlsStreamStats', () => {
 
         stats.start();
         stats.dispose();
-        jest.advanceTimersByTime(STREAM_STATS_SAMPLE_INTERVAL_MS * 2);
+        vi.advanceTimersByTime(STREAM_STATS_SAMPLE_INTERVAL_MS * 2);
 
         expect(sample).toHaveBeenCalledTimes(1);
     });

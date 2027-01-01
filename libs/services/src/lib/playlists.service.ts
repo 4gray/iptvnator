@@ -1,4 +1,18 @@
 import {
+    activePersonalScope,
+    capturePersonalScopeGuard,
+} from './profiles/active-scope';
+import {
+    applyM3uFavoriteMutation,
+    type M3uFavoriteMutation,
+    type M3uFavoriteState,
+    type M3uHistoryState,
+} from '@iptvnator/shared/interfaces';
+import {
+    HISTORY_PLAYLIST_BRIDGE,
+    type HistoryPlaylistAction,
+} from '../history-events';
+import {
     FAVORITES_PLAYLIST_BRIDGE,
     mutateFavoritePlaylist,
 } from '../favorites-events';
@@ -8,8 +22,7 @@ import {
 } from './database-electron.service';
 import { SourceHealthEvidenceService } from './source-health-evidence.service';
 import { inject, Injectable } from '@angular/core';
-import { LazySnackBar } from './lazy-snack-bar/lazy-snack-bar';
-import { TranslateService } from '@ngx-translate/core';
+import { NotificationService } from './notifications/notification.service';
 import {
     createPlaylistObject,
     resolvePlaylistEpgSourceState,
@@ -28,18 +41,25 @@ import {
 } from 'rxjs';
 import {
     DbStores,
-    extractStalkerItemId,
     isM3uRecentlyViewedItem,
     M3uFavoriteChannel,
+    M3uFavoritesDocument,
     M3uRecentlyViewedItem,
     Playlist,
+    type PlaylistMeta,
     PlaylistMetaUpdate,
     PlaylistRecentlyViewedItem,
+    PlaylistRecentIdentity,
     PlaylistUpdateState,
+    applyStalkerCategoryVisibility,
+    emptyChannelVisibility,
+    type ChannelVisibilityState,
+    isFullStalkerPortalPlaylist,
+    type StalkerCategoryVisibilityChanges,
     StalkerPortalItem,
-    normalizeStalkerDate,
     withExplicitStalkerPortalFlag,
 } from '@iptvnator/shared/interfaces';
+import { stalkerSessionFingerprint } from '@iptvnator/shared/interfaces/stalker-session';
 import { PLAYLIST_DELETE_CLEANUP } from './playlist-delete-cleanup.token';
 import {
     runWithPlaylistAuthorityMutation,
@@ -57,6 +77,9 @@ const STALKER_PLAYLIST_METADATA_MIGRATION_FLAG =
     'm3u-playlists-stalker-metadata-v1';
 
 import type { PortalFavoriteItem } from './playlist-favorites';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Playlists');
 
 type PlaylistRawItem = {
     raw?: string;
@@ -82,14 +105,14 @@ export function resolvePlaylistParser(parserModule: PlaylistParserModule) {
     providedIn: 'root',
 })
 export class PlaylistsService {
+    private readonly historySync = inject(HISTORY_PLAYLIST_BRIDGE);
     private readonly favoriteSync = inject(FAVORITES_PLAYLIST_BRIDGE);
     private readonly healthEvidence = inject(SourceHealthEvidenceService, {
         optional: true,
     });
     private readonly dbService = inject(NgxIndexedDBService);
     private readonly databaseService = inject(DatabaseService);
-    private readonly snackBar = inject(LazySnackBar);
-    private readonly translateService = inject(TranslateService);
+    private readonly notifications = inject(NotificationService);
     private readonly storageBackend = inject(PlaylistStorageBackend);
     private readonly playlistDeleteCleanups =
         inject(PLAYLIST_DELETE_CLEANUP, { optional: true }) ?? [];
@@ -251,23 +274,17 @@ export class PlaylistsService {
         } as Playlist;
     }
 
-    private withExplicitLegacyStalkerPortalFlag(playlist: Playlist): Playlist {
-        return withExplicitStalkerPortalFlag(playlist);
-    }
-
     private collectStalkerMetadataMigrationUpdates(
         playlists: Playlist[]
     ): Playlist[] {
-        return playlists.reduce<Playlist[]>((updates, playlist) => {
-            const migratedPlaylist =
-                this.withExplicitLegacyStalkerPortalFlag(playlist);
-
-            if (migratedPlaylist !== playlist) {
-                updates.push(migratedPlaylist);
+        const updates: Playlist[] = [];
+        for (const playlist of playlists) {
+            const migrated = withExplicitStalkerPortalFlag(playlist);
+            if (migrated !== playlist) {
+                updates.push(migrated);
             }
-
-            return updates;
-        }, []);
+        }
+        return updates;
     }
 
     private readIndexedDbMigrationFlag(key: string): string | null {
@@ -301,23 +318,34 @@ export class PlaylistsService {
                 return;
             }
 
-            const storedPlaylists =
-                (await store.dbGetAppPlaylists()) as Playlist[];
-            const updates =
-                this.collectStalkerMetadataMigrationUpdates(storedPlaylists);
+            // Read lightweight metadata first so large M3U payloads are never
+            // deserialized during startup migration when no Stalker sources
+            // need updating; fall back to full rows if metas API is absent.
+            const isServer = this.storageBackend.kind() === 'server';
+            const rows = (
+                store.dbGetAppPlaylistMetas
+                    ? await store.dbGetAppPlaylistMetas()
+                    : await store.dbGetAppPlaylists()
+            ) as Playlist[];
+            const updates = this.collectStalkerMetadataMigrationUpdates(rows);
 
-            if (this.storageBackend.kind() === 'server') {
-                // Shared with other devices: each row is read again and
-                // written on that version, never over a newer copy. A
-                // conflict leaves the flag unset, so the next start retries.
+            if (isServer || store.dbGetAppPlaylistMetas) {
+                const toSave: Playlist[] = [];
                 for (const { _id } of updates) {
                     const fresh = await store.dbGetAppPlaylist(_id);
-                    const [update] = fresh
-                        ? this.collectStalkerMetadataMigrationUpdates([fresh])
-                        : [];
-                    if (update) {
-                        await store.dbUpsertAppPlaylist(update);
+                    const migrated =
+                        fresh && withExplicitStalkerPortalFlag(fresh);
+                    if (!migrated || migrated === fresh) {
+                        continue;
                     }
+                    if (isServer) {
+                        await store.dbUpsertAppPlaylist(migrated);
+                    } else {
+                        toSave.push(migrated);
+                    }
+                }
+                if (toSave.length > 0) {
+                    await store.dbUpsertAppPlaylists(toSave);
                 }
             } else if (updates.length > 0) {
                 await store.dbUpsertAppPlaylists(updates);
@@ -328,7 +356,7 @@ export class PlaylistsService {
                 '1'
             );
         } catch (error) {
-            console.error(
+            logger.error(
                 'Failed to migrate Stalker playlist metadata in SQLite:',
                 error
             );
@@ -355,9 +383,7 @@ export class PlaylistsService {
                         next: (cursor) => {
                             try {
                                 const migratedPlaylist =
-                                    this.withExplicitLegacyStalkerPortalFlag(
-                                        cursor.value
-                                    );
+                                    withExplicitStalkerPortalFlag(cursor.value);
                                 if (migratedPlaylist !== cursor.value) {
                                     cursor.update(migratedPlaylist);
                                 }
@@ -376,7 +402,7 @@ export class PlaylistsService {
                 STALKER_PLAYLIST_METADATA_MIGRATION_FLAG
             );
         } catch (error) {
-            console.error(
+            logger.error(
                 'Failed to migrate Stalker playlist metadata in IndexedDB:',
                 error
             );
@@ -463,10 +489,75 @@ export class PlaylistsService {
         });
     }
 
+    /**
+     * The playlist for a settings, favorites or history change, and how to
+     * save it. On the desktop an M3U playlist comes without its channels
+     * (`playlist.items`) and only its other fields are written back, so a
+     * large playlist never crosses IPC for such a change. `save` must be
+     * the only way a playlist read here is persisted.
+     */
+    private async openForMetaWrite(
+        id: string,
+        eligible = true
+    ): Promise<{
+        playlist: Playlist;
+        save: (row: Playlist) => Promise<Playlist>;
+    }> {
+        const store =
+            eligible && this.usesElectronStorage
+                ? this.storageBackend.compactM3uDocumentStore()
+                : null;
+        const read = store?.dbGetM3uDocumentMeta;
+        const write = store?.dbSaveM3uDocumentMeta;
+        if (read && write) {
+            await this.ensureElectronPlaylistMigrations();
+            const fields = await read(id);
+            if (fields) {
+                const playlist = await this.prepareHistory(
+                    this.createSqliteFallbackPlaylist(fields)
+                );
+                return {
+                    playlist,
+                    save: (row) => this.saveDocumentMeta(row, write),
+                };
+            }
+        }
+        return {
+            playlist: await firstValueFrom(this.getPlaylistById(id)),
+            save: (row) => this.persistPlaylistMutation(row),
+        };
+    }
+
+    private async saveDocumentMeta(
+        row: Playlist,
+        write: NonNullable<PlaylistDocumentStore['dbSaveM3uDocumentMeta']>
+    ): Promise<Playlist> {
+        this.startupMetas = null;
+        if (!(await write(row))) {
+            // No longer covered (its document moved back into the row):
+            // the whole-document write needs the channels.
+            const stored = await firstValueFrom(this.getPlaylistById(row._id));
+            if (!stored) throw new Error('Playlist not found');
+            return this.persistPlaylistMutation({
+                ...row,
+                playlist: stored.playlist,
+            });
+        }
+        this.healthEvidence?.connections.next({ id: row._id, playlist: row });
+        return row;
+    }
+
     private persistPlaylistMutation(
         nextPlaylist: Playlist,
         operationId?: string
     ) {
+        const document = nextPlaylist?.playlist as
+            { items?: unknown } | undefined;
+        if (document && !Array.isArray(document.items)) {
+            // A playlist from `openForMetaWrite` reached a whole-document
+            // write: storing it would delete the playlist's channels.
+            throw new Error('Playlist document has no channel list');
+        }
         if (this.usesDocumentStore) {
             return firstValueFrom(
                 this.upsertSqlitePlaylist(nextPlaylist, operationId)
@@ -508,20 +599,44 @@ export class PlaylistsService {
         });
     }
 
-    private projectFavoriteMetas(rows: Playlist[]) {
-        return Promise.all(rows.map((row) => this.favoriteSync.project(row)));
+    private async projectPlaylist(row: Playlist, requireScope: () => void) {
+        requireScope();
+        const favorites = await this.favoriteSync.project(row);
+        requireScope();
+        return this.historySync.project(favorites);
+    }
+
+    private projectFavoriteMetas(rows: Playlist[], requireScope: () => void) {
+        return Promise.all(
+            rows.map(async (row) => {
+                const projected = await this.projectPlaylist(row, requireScope);
+                return projected.recentlyViewed?.length
+                    ? this.prepareHistory(projected)
+                    : projected;
+            })
+        );
+    }
+
+    private async prepareHistory(playlist: Playlist): Promise<Playlist> {
+        if (playlist && (!playlist.serverUrl || playlist.macAddress))
+            await import('./playlist-history');
+        return playlist;
     }
 
     getAllPlaylists() {
+        const requireScope = capturePersonalScopeGuard();
+        return this.getPlaylistMetas().pipe(
+            switchMap((rows) => this.projectFavoriteMetas(rows, requireScope)),
+            tap(requireScope)
+        );
+    }
+
+    private getPlaylistMetas() {
         if (this.usesDocumentStore) {
             const shared = this.startupMetas;
             // A joining caller gets its own copy of the shared result.
             if (shared)
-                return from(
-                    shared.then((p) =>
-                        this.projectFavoriteMetas(structuredClone(p))
-                    )
-                );
+                return from(shared.then((rows) => structuredClone(rows)));
             const read = firstValueFrom(
                 this.runOnSqlite(async () => {
                     const store = this.documentStore;
@@ -539,17 +654,13 @@ export class PlaylistsService {
                 const end = () => (this.startupMetas = null);
                 read.then(end, end);
             }
-            return from(read.then((rows) => this.projectFavoriteMetas(rows)));
+            return from(read);
         }
 
         return this.runOnIndexedDb(() =>
             firstValueFrom(this.dbService.getAll<Playlist>(DbStores.Playlists))
         ).pipe(
-            switchMap((data) =>
-                this.projectFavoriteMetas(
-                    data.map((playlist) => this.toPlaylistMeta(playlist))
-                )
-            )
+            map((data) => data.map((playlist) => this.toPlaylistMeta(playlist)))
         );
     }
 
@@ -583,15 +694,19 @@ export class PlaylistsService {
         if (id === 'global-favorites') {
             return this.getPlaylistWithGlobalFavorites();
         }
+        return this.getProjectedPlaylist(id);
+    }
+
+    getProjectedPlaylist(id: string): Observable<Playlist> {
         // Refresh publishes its store action before its asynchronous write
         // finishes. A route opened in that interval must not replace the new
         // channels with the previous persisted snapshot. Join the same queue;
         // mutation-internal reads keep using getPlaylistById to avoid re-entry.
-        return this.serializePlaylistWrite(id, () =>
-            firstValueFrom(this.getPlaylistById(id)).then((playlist) =>
-                this.favoriteSync.project(playlist)
-            )
-        );
+        const requireScope = capturePersonalScopeGuard();
+        return this.serializePlaylistWrite(id, async () => {
+            const playlist = await firstValueFrom(this.getPlaylistById(id));
+            return this.projectPlaylist(playlist, requireScope);
+        }).pipe(tap(requireScope));
     }
 
     deletePlaylist(
@@ -667,7 +782,7 @@ export class PlaylistsService {
         ).filter((error) => error !== null);
 
         for (const failure of failures) {
-            console.warn(
+            logger.warn(
                 'Playlist cleanup failed after playlist deletion:',
                 failure
             );
@@ -695,6 +810,16 @@ export class PlaylistsService {
         operationId?: string
     ) {
         return this.serializePlaylistWrite(playlistId, async () => {
+            if (!this.usesDocumentStore) {
+                await this.ensureIndexedDbPlaylistMigrations();
+                const { persistIndexedDbPlaylistRefresh } =
+                    await import('./playlist-refresh-merge');
+                return persistIndexedDbPlaylistRefresh(
+                    playlistId,
+                    updatedPlaylist
+                );
+            }
+
             const currentPlaylist = await firstValueFrom(
                 this.getPlaylistById(playlistId, operationId)
             );
@@ -705,13 +830,10 @@ export class PlaylistsService {
                 playlistId
             );
 
-            const saved = await this.persistPlaylistMutation(
+            return (await this.persistPlaylistMutation(
                 mergedPlaylist,
                 operationId
-            );
-            return (
-                this.usesDocumentStore ? saved : mergedPlaylist
-            ) as Playlist;
+            )) as Playlist;
         });
     }
 
@@ -726,9 +848,13 @@ export class PlaylistsService {
                             ? await store.dbGetAppPlaylist(id)
                             : await store.dbGetAppPlaylist(id, operationId);
                 }
-                return playlist
-                    ? this.createSqliteFallbackPlaylist(playlist as Playlist)
-                    : (undefined as unknown as Playlist);
+                return this.prepareHistory(
+                    playlist
+                        ? this.createSqliteFallbackPlaylist(
+                              playlist as Playlist
+                          )
+                        : (undefined as unknown as Playlist)
+                );
             });
         }
 
@@ -736,16 +862,32 @@ export class PlaylistsService {
             firstValueFrom(
                 this.dbService.getByID<Playlist>(DbStores.Playlists, id)
             )
-        );
+        ).pipe(switchMap((playlist) => this.prepareHistory(playlist)));
     }
 
     updatePlaylistMeta(updatedPlaylist: PlaylistMetaUpdate) {
         return this.updatePlaylistMetaInQueue(updatedPlaylist);
     }
 
+    completeXtreamStartupRefresh(
+        playlist: PlaylistMeta,
+        updateDate = Date.now()
+    ) {
+        return this.serializePlaylistWrite(playlist._id, async () => {
+            const { completeXtreamStartupRefresh } =
+                await import('./xtream-catalog-commit.service');
+            const completed = await completeXtreamStartupRefresh(
+                playlist,
+                updateDate
+            );
+            return completed ? updateDate : false;
+        });
+    }
+
     /** Applies a meta update only while the storage-current row still matches. */
     updatePlaylistMetaIfCurrent(
-        updatedPlaylist: PlaylistMetaUpdate,
+        updatedPlaylist: Pick<PlaylistMetaUpdate, '_id'> &
+            Partial<PlaylistMetaUpdate>,
         isCurrent: (playlist: Playlist) => boolean
     ) {
         return this.updatePlaylistMetaInQueue(updatedPlaylist, isCurrent);
@@ -755,11 +897,13 @@ export class PlaylistsService {
         updatedPlaylist: PlaylistMetaUpdate
     ): Observable<Playlist>;
     private updatePlaylistMetaInQueue(
-        updatedPlaylist: PlaylistMetaUpdate,
+        updatedPlaylist: Pick<PlaylistMetaUpdate, '_id'> &
+            Partial<PlaylistMetaUpdate>,
         isCurrent: (playlist: Playlist) => boolean
     ): Observable<Playlist | null>;
     private updatePlaylistMetaInQueue(
-        updatedPlaylist: PlaylistMetaUpdate,
+        updatedPlaylist: Pick<PlaylistMetaUpdate, '_id'> &
+            Partial<PlaylistMetaUpdate>,
         isCurrent?: (playlist: Playlist) => boolean
     ): Observable<Playlist | null> {
         return this.serializePlaylistWrite(updatedPlaylist._id, async () => {
@@ -774,21 +918,19 @@ export class PlaylistsService {
                 );
             }
 
-            const playlist = await firstValueFrom(
-                this.getPlaylistById(updatedPlaylist._id)
+            const { playlist, save } = await this.openForMetaWrite(
+                updatedPlaylist._id
             );
             if (isCurrent && !isCurrent(playlist)) {
                 return null;
             }
-            return this.persistPlaylistMutation(
-                this.mergePlaylistMeta(playlist, updatedPlaylist)
-            );
+            return save(this.mergePlaylistMeta(playlist, updatedPlaylist));
         });
     }
 
     private mergePlaylistMeta(
         playlist: Playlist,
-        updatedPlaylist: PlaylistMetaUpdate
+        updatedPlaylist: Partial<PlaylistMetaUpdate>
     ): Playlist {
         const epgSourceState = resolvePlaylistEpgSourceState({
             autoImportEpg: playlist.autoImportEpg,
@@ -813,6 +955,12 @@ export class PlaylistsService {
                 : {}),
             ...(updatedPlaylist.autoRefresh != null
                 ? { autoRefresh: updatedPlaylist.autoRefresh }
+                : {}),
+            ...(updatedPlaylist.url != null
+                ? { url: updatedPlaylist.url }
+                : {}),
+            ...(updatedPlaylist.filePath != null
+                ? { filePath: updatedPlaylist.filePath }
                 : {}),
             ...(updatedPlaylist.userAgent != null
                 ? { userAgent: updatedPlaylist.userAgent }
@@ -931,8 +1079,10 @@ export class PlaylistsService {
      * next app start can re-present the token (the portal handshake is
      * idempotent) and keep the portal's own watchdog cadence — reusing a
      * token skips the `get_profile` that carries the cadence, so it has to
-     * survive with the token. No-ops when the playlist row does not exist
-     * yet: the import flow saves both with the playlist itself.
+     * survive with the token. The write is conditional on the row still
+     * carrying the connection that negotiated the session. No-ops when the
+     * playlist row does not exist yet: the import flow saves both with the
+     * playlist itself.
      */
     updateStalkerSession(
         playlistId: string,
@@ -943,11 +1093,16 @@ export class PlaylistsService {
             stalkerTimeslot?: number;
         }
     ) {
-        return this.serializePlaylistWrite(playlistId, async () => {
-            const playlist = await firstValueFrom(
-                this.getPlaylistById(playlistId)
-            );
-            if (!playlist) {
+        return this.transformPlaylistMeta(playlistId, (playlist) => {
+            // The session belongs to one exact full-portal configuration.
+            // If sync, Edit or repair moved the row while authentication was
+            // on the wire, this older result must not replace the newer one.
+            if (
+                !session.stalkerSessionIdentity ||
+                !isFullStalkerPortalPlaylist(playlist) ||
+                stalkerSessionFingerprint(playlist) !==
+                    session.stalkerSessionIdentity
+            ) {
                 return null;
             }
 
@@ -955,13 +1110,13 @@ export class PlaylistsService {
             // `undefined`: a portal that stops advertising one must not leave
             // a stale value behind for the next restart to re-apply, since
             // reusing the token skips the profile that would correct it.
-            return this.persistPlaylistMutation({
+            return {
                 ...playlist,
                 stalkerToken: session.stalkerToken,
                 stalkerSessionIdentity: session.stalkerSessionIdentity,
                 stalkerWatchdogTimeout: session.stalkerWatchdogTimeout,
                 stalkerTimeslot: session.stalkerTimeslot,
-            });
+            };
         });
     }
 
@@ -969,15 +1124,70 @@ export class PlaylistsService {
         id: string,
         transform: (
             current: NonNullable<Playlist['favorites']>
-        ) => NonNullable<Playlist['favorites']>
+        ) => NonNullable<Playlist['favorites']>,
+        requireScope = capturePersonalScopeGuard()
     ): Observable<Playlist> {
         return this.serializePlaylistWrite(id, async () => {
-            return mutateFavoritePlaylist(
-                await firstValueFrom(this.getPlaylistById(id)),
+            // A synced projection resolves favorites against the channels.
+            const { playlist, save } = await this.openForMetaWrite(
+                id,
+                !this.favoriteSync.active()
+            );
+            requireScope();
+            const result = await mutateFavoritePlaylist(
+                playlist,
                 transform,
                 this.favoriteSync,
-                (row) => this.persistPlaylistMutation(row)
+                (row) => {
+                    requireScope();
+                    return save(row);
+                }
             );
+            requireScope();
+            return result;
+        });
+    }
+
+    /** Compact standalone/native intent; all other authorities keep their projection/outbox path. */
+    mutateM3uFavorites(
+        id: string,
+        mutation: M3uFavoriteMutation
+    ): Observable<M3uFavoriteState> {
+        if (!id) throw new Error('Playlist ID is required');
+        const requireScope = capturePersonalScopeGuard();
+        return this.serializePlaylistWrite(id, async () => {
+            requireScope();
+            const eligible = () =>
+                activePersonalScope() === 'shared' &&
+                !this.favoriteSync.active();
+            if (eligible() && this.storageBackend.compactM3uFavoritesStore()) {
+                await this.ensureElectronPlaylistMigrations();
+                requireScope();
+                const store = eligible()
+                    ? this.storageBackend.compactM3uFavoritesStore()
+                    : null;
+                if (store?.dbMutateM3uFavorites) {
+                    const result = await store.dbMutateM3uFavorites(
+                        id,
+                        mutation
+                    );
+                    requireScope();
+                    return result;
+                }
+            }
+            const playlist = await firstValueFrom(this.getPlaylistById(id));
+            requireScope();
+            const result = await mutateFavoritePlaylist(
+                playlist,
+                (current) => applyM3uFavoriteMutation(current, mutation),
+                this.favoriteSync,
+                (row) => {
+                    requireScope();
+                    return this.persistPlaylistMutation(row);
+                }
+            );
+            requireScope();
+            return { _id: result._id, favorites: result.favorites };
         });
     }
 
@@ -1030,6 +1240,75 @@ export class PlaylistsService {
 
             await this.persistPlaylistMutation(nextPlaylist);
             return nextPlaylist;
+        });
+    }
+
+    /** Edits the state the source has at write time, not the caller's copy. */
+    updateChannelVisibility(
+        playlistId: string,
+        edit: (current: ChannelVisibilityState) => ChannelVisibilityState
+    ): Observable<ChannelVisibilityState> {
+        const apply = (playlist: Playlist) => ({
+            ...playlist,
+            channelVisibility: edit(
+                playlist.channelVisibility ?? emptyChannelVisibility()
+            ),
+        });
+        return this.serializePlaylistWrite(playlistId, async () => {
+            if (this.usesDocumentStore) {
+                const { playlist, save } =
+                    await this.openForMetaWrite(playlistId);
+                if (!playlist) throw new Error('Playlist no longer exists');
+                const next = apply(playlist);
+                await save(next);
+                return next.channelVisibility;
+            }
+            await this.ensureIndexedDbPlaylistMigrations();
+            const saved = await this.transformIndexedDbPlaylistMeta(
+                playlistId,
+                apply
+            );
+            if (!saved?.channelVisibility)
+                throw new Error('Playlist no longer exists');
+            return saved.channelVisibility;
+        });
+    }
+
+    updateStalkerCategoryVisibility(
+        playlistId: string,
+        changes: StalkerCategoryVisibilityChanges
+    ): Observable<Playlist> {
+        const edit = (current: Playlist): Playlist => {
+            if (!current?.macAddress)
+                throw new Error('Stalker playlist no longer exists');
+            return {
+                ...current,
+                hiddenStalkerCategories: applyStalkerCategoryVisibility(
+                    current.hiddenStalkerCategories,
+                    changes
+                ),
+            };
+        };
+        return this.serializePlaylistWrite(playlistId, async () => {
+            if (!this.usesDocumentStore) {
+                await this.ensureIndexedDbPlaylistMigrations();
+                const saved = await this.transformIndexedDbPlaylistMeta(
+                    playlistId,
+                    edit
+                );
+                if (!saved)
+                    throw new Error('Stalker playlist no longer exists');
+                return saved;
+            }
+            const playlist = edit(
+                await firstValueFrom(this.getPlaylistById(playlistId))
+            );
+            this.startupMetas = null;
+            const saved =
+                await this.documentStore?.dbUpsertAppPlaylist(playlist);
+            if (!saved?.success)
+                throw new Error('Stalker category visibility write failed');
+            return saved.playlist ?? playlist;
         });
     }
 
@@ -1101,6 +1380,16 @@ export class PlaylistsService {
         );
     }
 
+    /** Never save the result: it lacks the other channels. `null`: read the playlist. */
+    getM3uFavoritesDocument(
+        playlistId: string
+    ): Observable<M3uFavoritesDocument | null> {
+        const read = this.usesElectronStorage
+            ? this.documentStore?.dbGetM3uFavoritesDocument
+            : undefined;
+        return read ? this.runOnSqlite(() => read(playlistId)) : of(null);
+    }
+
     preparePortalFavoriteActions() {
         return import('./playlist-favorites');
     }
@@ -1130,10 +1419,15 @@ export class PlaylistsService {
         favoriteId: number | string,
         context?: StalkerPortalItem
     ) {
+        // Read before the import: a switch while it loads must not move the removal.
+        const requireScope = capturePersonalScopeGuard();
         return from(this.preparePortalFavoriteActions()).pipe(
             switchMap(({ removePortalFavorite }) =>
-                this.favoriteMutation(portalId, (current) =>
-                    removePortalFavorite(current, favoriteId, context)
+                this.favoriteMutation(
+                    portalId,
+                    (current) =>
+                        removePortalFavorite(current, favoriteId, context),
+                    requireScope
                 )
             )
         );
@@ -1152,23 +1446,12 @@ export class PlaylistsService {
         return combineLatest(
             positionUpdates.map((item) =>
                 this.serializePlaylistWrite(item.id, async () => {
-                    const playlist = await firstValueFrom(
-                        this.getPlaylistById(item.id)
+                    const { playlist, save } = await this.openForMetaWrite(
+                        item.id
                     );
-                    if (!playlist) {
-                        return null;
-                    }
-
-                    const nextPlaylist: Playlist = {
-                        ...playlist,
-                        position: item.changes.position,
-                    };
-
-                    const saved =
-                        await this.persistPlaylistMutation(nextPlaylist);
-                    return (
-                        this.usesDocumentStore ? saved : nextPlaylist
-                    ) as Playlist;
+                    return playlist
+                        ? save({ ...playlist, position: item.changes.position })
+                        : null;
                 })
             )
         );
@@ -1193,24 +1476,24 @@ export class PlaylistsService {
                 uploadType
             );
         } catch (error) {
-            void this.snackBar.open(
-                this.translateService.instant('HOME.PARSING_ERROR'),
-                undefined,
-                { duration: 2000 }
-            );
-            throw new Error(`Parsing failed, not a valid playlist: ${error}`);
+            this.notifications.error('HOME.PARSING_ERROR');
+            throw new Error(`Parsing failed, not a valid playlist: ${error}`, {
+                cause: error,
+            });
         }
     }
 
     getPlaylistWithGlobalFavorites() {
+        const requireScope = capturePersonalScopeGuard();
         return this.getAllData().pipe(
             switchMap(async (rows) => {
                 const { globalFavoritePlaylist } =
                     await import('./playlist-favorites');
                 return globalFavoritePlaylist(
-                    await this.projectFavoriteMetas(rows)
+                    await this.projectFavoriteMetas(rows, requireScope)
                 );
-            })
+            }),
+            tap(requireScope)
         );
     }
 
@@ -1239,7 +1522,7 @@ export class PlaylistsService {
     }
 
     getPlaylistsForAutoUpdate() {
-        return this.getAllData().pipe(
+        return this.getAllPlaylists().pipe(
             map((playlists: Playlist[]) => {
                 return playlists
                     .filter((item) => item.autoRefresh)
@@ -1316,53 +1599,28 @@ export class PlaylistsService {
         await firstValueFrom(this.dbService.clear(DbStores.Playlists));
     }
 
-    private normalizePortalRecentIdentity(value: unknown): string {
-        const raw = String(value ?? '').trim();
-        if (!raw) {
-            return '';
-        }
-        return raw.includes(':') ? raw.split(':')[0] : raw;
-    }
-
-    private getPlaylistRecentIdentity(
-        item: PlaylistRecentlyViewedItem
-    ): string {
-        if (isM3uRecentlyViewedItem(item)) {
-            return String(item.url ?? item.id ?? '').trim();
-        }
-
-        return this.normalizePortalRecentIdentity(
-            extractStalkerItemId(item ?? {})
-        );
-    }
-
-    private matchesPlaylistRecentIdentity(
-        item: PlaylistRecentlyViewedItem,
-        expectedIdentity: string | number
-    ): boolean {
-        const expectedRaw = String(expectedIdentity ?? '').trim();
-        if (!expectedRaw) {
-            return false;
-        }
-
-        if (isM3uRecentlyViewedItem(item)) {
-            return this.getPlaylistRecentIdentity(item) === expectedRaw;
-        }
-
-        return (
-            this.getPlaylistRecentIdentity(item) ===
-            this.normalizePortalRecentIdentity(expectedRaw)
-        );
-    }
-
-    private sortPlaylistRecentItems(
-        items: PlaylistRecentlyViewedItem[]
-    ): PlaylistRecentlyViewedItem[] {
-        return [...items].sort(
-            (a, b) =>
-                new Date(normalizeStalkerDate(b.added_at ?? '')).getTime() -
-                new Date(normalizeStalkerDate(a.added_at ?? '')).getTime()
-        );
+    private historyMutation(playlistId: string, action: HistoryPlaylistAction) {
+        const requireScope = capturePersonalScopeGuard();
+        return this.serializePlaylistWrite(playlistId, async () => {
+            const { mutatePlaylistHistory } =
+                await import('./playlist-history');
+            const { playlist, save } = await this.openForMetaWrite(
+                playlistId,
+                !this.historySync.active()
+            );
+            requireScope();
+            const result = await mutatePlaylistHistory(
+                playlist,
+                action,
+                this.historySync,
+                (row) => {
+                    requireScope();
+                    return save(row);
+                }
+            );
+            requireScope();
+            return result;
+        });
     }
 
     getPlaylistRecentlyViewed(playlistId: string) {
@@ -1371,13 +1629,12 @@ export class PlaylistsService {
         }
 
         return this.getPlaylistById(playlistId).pipe(
-            map((item) => {
-                if (!item || !Array.isArray(item.recentlyViewed)) {
-                    return [];
-                }
-                return item.recentlyViewed as PlaylistRecentlyViewedItem[];
-            }),
-            map((items) => this.sortPlaylistRecentItems(items))
+            switchMap((playlist) => this.historySync.project(playlist)),
+            switchMap(async (playlist) => {
+                const { sortedPlaylistHistory } =
+                    await import('./playlist-history');
+                return sortedPlaylistHistory(playlist);
+            })
         );
     }
 
@@ -1389,66 +1646,21 @@ export class PlaylistsService {
             throw new Error('Playlist ID is required');
         }
 
-        return this.serializePlaylistWrite(playlistId, async () => {
-            const playlist = await firstValueFrom(
-                this.getPlaylistById(playlistId)
-            );
-            const nowIso = new Date().toISOString();
-            const recentItems = Array.isArray(playlist.recentlyViewed)
-                ? (playlist.recentlyViewed as PlaylistRecentlyViewedItem[])
-                : [];
-            const existingIndex = recentItems.findIndex((recentItem) =>
-                this.matchesPlaylistRecentIdentity(
-                    recentItem,
-                    this.getPlaylistRecentIdentity(item)
-                )
-            );
-            const existingItem =
-                existingIndex >= 0 ? recentItems[existingIndex] : null;
-            const nextItem: PlaylistRecentlyViewedItem = {
-                ...(existingItem ?? {}),
-                ...item,
-                added_at: nowIso,
-            };
-            const remainingItems = recentItems.filter(
-                (_, index) => index !== existingIndex
-            );
-
-            return this.persistPlaylistMutation({
-                ...playlist,
-                recentlyViewed: [nextItem, ...remainingItems],
-            });
-        });
+        return this.historyMutation(playlistId, { kind: 'touch', item });
     }
 
     removeFromPlaylistRecentlyViewed(
         playlistId: string,
-        identity: string | number
+        identity: PlaylistRecentIdentity
     ) {
-        if (!playlistId) {
-            throw new Error('Playlist ID is required');
-        }
-
-        return this.serializePlaylistWrite(playlistId, async () => {
-            const playlist = await firstValueFrom(
-                this.getPlaylistById(playlistId)
-            );
-
-            return this.persistPlaylistMutation({
-                ...playlist,
-                recentlyViewed: (
-                    playlist.recentlyViewed as PlaylistRecentlyViewedItem[]
-                )?.filter(
-                    (item) =>
-                        !this.matchesPlaylistRecentIdentity(item, identity)
-                ),
-            });
-        });
+        return this.removeFromPlaylistRecentlyViewedBatch(playlistId, [
+            identity,
+        ]);
     }
 
     removeFromPlaylistRecentlyViewedBatch(
         playlistId: string,
-        identities: ReadonlyArray<string | number>
+        identities: ReadonlyArray<PlaylistRecentIdentity>
     ) {
         if (!playlistId) {
             throw new Error('Playlist ID is required');
@@ -1458,22 +1670,9 @@ export class PlaylistsService {
             return this.getPlaylistById(playlistId);
         }
 
-        return this.serializePlaylistWrite(playlistId, async () => {
-            const playlist = await firstValueFrom(
-                this.getPlaylistById(playlistId)
-            );
-
-            return this.persistPlaylistMutation({
-                ...playlist,
-                recentlyViewed: (
-                    playlist.recentlyViewed as PlaylistRecentlyViewedItem[]
-                )?.filter(
-                    (item) =>
-                        !identities.some((identity) =>
-                            this.matchesPlaylistRecentIdentity(item, identity)
-                        )
-                ),
-            });
+        return this.historyMutation(playlistId, {
+            kind: 'remove',
+            identities: [...identities],
         });
     }
 
@@ -1482,16 +1681,7 @@ export class PlaylistsService {
             throw new Error('Playlist ID is required');
         }
 
-        return this.serializePlaylistWrite(playlistId, async () => {
-            const playlist = await firstValueFrom(
-                this.getPlaylistById(playlistId)
-            );
-
-            return this.persistPlaylistMutation({
-                ...playlist,
-                recentlyViewed: [],
-            });
-        });
+        return this.historyMutation(playlistId, { kind: 'clear' });
     }
 
     getPortalRecentlyViewed(portalId: string) {
@@ -1512,11 +1702,60 @@ export class PlaylistsService {
         return this.addPlaylistRecentlyViewed(portalId, item);
     }
 
-    addM3uRecentlyViewed(playlistId: string, item: M3uRecentlyViewedItem) {
-        return this.addPlaylistRecentlyViewed(playlistId, item);
+    /**
+     * Records a watched channel. Standalone Electron in the Default scope
+     * writes the history column alone and answers with `_id` and
+     * `recentlyViewed`; every other authority keeps the full
+     * read/transform/persist or sync path. See "Compact native M3U history".
+     */
+    addM3uRecentlyViewed(
+        playlistId: string,
+        item: M3uRecentlyViewedItem
+    ): Observable<M3uHistoryState> {
+        if (!playlistId) throw new Error('Playlist ID is required');
+        const requireScope = capturePersonalScopeGuard();
+        const eligible = () =>
+            activePersonalScope() === 'shared' && !this.historySync.active();
+        if (!eligible() || !this.storageBackend.compactM3uHistoryStore()) {
+            return this.addPlaylistRecentlyViewed(playlistId, item);
+        }
+        return this.serializePlaylistWrite(playlistId, async () => {
+            requireScope();
+            await this.ensureElectronPlaylistMigrations();
+            requireScope();
+            const store = eligible()
+                ? this.storageBackend.compactM3uHistoryStore()
+                : null;
+            if (store?.dbTouchM3uHistory) {
+                const result = await store.dbTouchM3uHistory(playlistId, item);
+                requireScope();
+                return result;
+            }
+            // The authority changed while this write waited in the queue.
+            const { mutatePlaylistHistory } =
+                await import('./playlist-history');
+            const playlist = await firstValueFrom(
+                this.getPlaylistById(playlistId)
+            );
+            requireScope();
+            const result = await mutatePlaylistHistory(
+                playlist,
+                { kind: 'touch', item },
+                this.historySync,
+                (row) => {
+                    requireScope();
+                    return this.persistPlaylistMutation(row);
+                }
+            );
+            requireScope();
+            return result;
+        });
     }
 
-    removeFromPortalRecentlyViewed(portalId: string, id: string | number) {
+    removeFromPortalRecentlyViewed(
+        portalId: string,
+        id: PlaylistRecentIdentity
+    ) {
         return this.removeFromPlaylistRecentlyViewed(portalId, id);
     }
 

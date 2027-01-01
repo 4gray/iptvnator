@@ -2,15 +2,10 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
-import {
-    XTREAM_DATA_SOURCE,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
-import {
-    CrossPortalSimilarService,
-    RuntimeCapabilitiesService,
-    TmdbEnrichmentService,
-} from '@iptvnator/services';
+import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
     injectXtreamDetailNavigation,
     type XtreamDetailNavigation,
@@ -24,7 +19,6 @@ describe('injectXtreamDetailNavigation', () => {
     const back = jest.fn();
     const getContentByXtreamId = jest.fn();
     const runtime = { supportsXtreamSqliteDataSource: false };
-    const buildLink = jest.fn();
     const currentPlaylist = signal<{ id: string } | null>(null);
     const enrichmentEnabled = signal(true);
 
@@ -39,7 +33,6 @@ describe('injectXtreamDetailNavigation', () => {
         back.mockReset();
         getContentByXtreamId.mockReset().mockResolvedValue(null);
         runtime.supportsXtreamSqliteDataSource = false;
-        buildLink.mockReset();
         route.snapshot.params = {};
         route.snapshot.queryParams = {};
         currentPlaylist.set({ id: 'xtream-1' });
@@ -55,7 +48,6 @@ describe('injectXtreamDetailNavigation', () => {
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
                 { provide: ActivatedRoute, useValue: route },
                 { provide: XtreamStore, useValue: { currentPlaylist } },
-                { provide: CrossPortalSimilarService, useValue: { buildLink } },
                 {
                     provide: TmdbEnrichmentService,
                     useValue: { isEnabled: () => enrichmentEnabled() },
@@ -84,6 +76,21 @@ describe('injectXtreamDetailNavigation', () => {
             );
         }
     );
+
+    it('keeps a title opened from the Library in the Library', async () => {
+        route.snapshot.params = { id: 'route-source', categoryId: '201' };
+        route.snapshot.queryParams = { from: 'library' };
+        const navigation = create('movie');
+
+        navigation.back();
+        expect(await back.mock.calls[0][0]()).toBe('/workspace/library');
+
+        navigation.openSimilar({ categoryId: 12, id: 345 } as never);
+        expect(navigate).toHaveBeenLastCalledWith(['../..', 12, 345], {
+            relativeTo: route,
+            queryParams: { from: 'library' },
+        });
+    });
 
     it('uses the catalog root when no category is present', async () => {
         route.snapshot.params = { id: 'route-source' };
@@ -213,15 +220,49 @@ describe('injectXtreamDetailNavigation', () => {
         });
     });
 
-    it('opens a similar title of another portal through its link', () => {
-        const item = { match: { playlistId: 'xtream-2' } } as never;
-        const link = ['/workspace/xtreams', 'xtream-2', 'series', '3', '9'];
-        buildLink.mockReturnValue(link);
+    it('opens a similar title of another source, handing a Stalker row over', () => {
+        const navigation = create('tv');
+        const match = {
+            playlistId: 'xtream-2',
+            type: 'series',
+            categoryId: 3,
+            xtreamId: 9,
+        };
 
-        create('tv').openSimilarInPortals(item);
+        navigation.openSimilarInPortals({ match } as never);
+        expect(navigate).toHaveBeenLastCalledWith(
+            ['/workspace/xtreams', 'xtream-2', 'series', '3', '9'],
+            { state: undefined }
+        );
 
-        expect(buildLink).toHaveBeenCalledWith(item);
-        expect(navigate).toHaveBeenCalledWith(link);
+        const row = { id: '42', name: 'Fictional Station' };
+        navigation.openSimilarInPortals({
+            match: {
+                ...match,
+                playlistId: 'stalker-1',
+                stalker: { section: 'series', categoryId: '7', item: row },
+            },
+        } as never);
+        expect(navigate).toHaveBeenLastCalledWith(
+            ['/workspace', 'stalker', 'stalker-1', 'series', '7'],
+            { state: { openStalkerItem: row, stalkerReturnTo: '/' } }
+        );
+
+        // From a Library title the shell needs `item` to stay in the Library.
+        route.snapshot.queryParams = { from: 'library' };
+        navigation.openSimilarInPortals({
+            match: {
+                ...match,
+                playlistId: 'stalker-1',
+                stalker: { section: 'series', categoryId: '7', item: row },
+            },
+        } as never);
+        expect(navigate).toHaveBeenLastCalledWith(
+            ['/workspace', 'stalker', 'stalker-1', 'series', '7'],
+            expect.objectContaining({
+                queryParams: { from: 'library', item: '42' },
+            })
+        );
     });
 
     it.each(['movie', 'tv'] as const)(

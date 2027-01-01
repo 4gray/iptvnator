@@ -37,14 +37,14 @@ export class FakeHls {
     private displaySubtitles = false;
     private manualQualityLevel = -1;
 
-    readonly on = jest.fn((event: string, listener: FakeHlsListener): void => {
+    readonly on = vi.fn((event: string, listener: FakeHlsListener): void => {
         const eventListeners =
             this.listeners.get(event) ?? new Set<FakeHlsListener>();
         eventListeners.add(listener);
         this.listeners.set(event, eventListeners);
     });
 
-    readonly off = jest.fn((event: string, listener: FakeHlsListener): void => {
+    readonly off = vi.fn((event: string, listener: FakeHlsListener): void => {
         this.listeners.get(event)?.delete(listener);
     });
 
@@ -140,7 +140,7 @@ export class FakeTextTrackList {
     private tracks: TextTrack[];
     private indexedLength = 0;
 
-    readonly addEventListener = jest.fn(
+    readonly addEventListener = vi.fn(
         (event: string, listener: EventListenerOrEventListenerObject): void => {
             const eventListeners =
                 this.listeners.get(event) ??
@@ -150,7 +150,7 @@ export class FakeTextTrackList {
         }
     );
 
-    readonly removeEventListener = jest.fn(
+    readonly removeEventListener = vi.fn(
         (event: string, listener: EventListenerOrEventListenerObject): void => {
             this.listeners.get(event)?.delete(listener);
         }

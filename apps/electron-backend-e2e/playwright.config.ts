@@ -1,6 +1,10 @@
 import { defineConfig } from '@playwright/test';
 import { workspaceRoot } from '@nx/devkit';
 
+if (process.platform === 'darwin' && !process.env['CI']) {
+    process.env['IPTVNATOR_E2E_HIDE_WINDOW'] = '1';
+}
+
 /**
  * Playwright configuration for Electron e2e tests.
  * See https://playwright.dev/docs/test-configuration.
@@ -42,7 +46,7 @@ export default defineConfig({
         /* Collect trace when retrying the failed test */
         trace: 'on-first-retry',
         /* Screenshots on failure */
-        screenshot: 'on',
+        screenshot: 'only-on-failure',
         /* Video on failure */
         video: 'on-first-retry',
     },

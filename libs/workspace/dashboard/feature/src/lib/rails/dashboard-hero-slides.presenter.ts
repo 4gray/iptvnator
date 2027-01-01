@@ -1,4 +1,3 @@
-import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
 import {
     computed,
     DestroyRef,
@@ -10,15 +9,18 @@ import {
     untracked,
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { splitSeasonSuffix } from '@iptvnator/portal/shared/util';
 import {
+    isCatalogUnavailable,
     playlistDisplayLabel,
     resolvePortalActivityWatchKind,
     type PlaybackPositionData,
-    type PortalActivityItem,
 } from '@iptvnator/shared/interfaces';
-import { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
+import {
+    createDashboardAddedArtwork,
+    DashboardDataService,
+} from '@iptvnator/workspace/dashboard/data-access';
 import {
     DashboardHeroTmdbService,
     type DashboardHeroTmdbExtras,
@@ -26,16 +28,21 @@ import {
 import {
     dashboardHeroHue,
     resolveDashboardHeroArtwork,
+    savedHeroBackdrop,
     type DashboardHeroAction,
     type DashboardHeroSlide,
 } from './dashboard-hero.utils';
 import {
     dashboardHeroItemKey,
+    dashboardHeroReasonLabelKey,
     pickDashboardHeroSources,
+    withChannelFrame,
     type DashboardHeroSource,
 } from './dashboard-hero-slides.utils';
 import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
+import { injectDashboardChannelFrames } from './dashboard-channel-frames';
 import type { DashboardLiveEpgDetails } from './dashboard-live-epg.utils';
+import { selectDashboardSavedArtwork } from './dashboard-saved-artwork';
 import {
     buildDashboardEpisodeBadge,
     formatRemainingLabel,
@@ -77,8 +84,10 @@ export class DashboardHeroSlidesPresenter {
     private readonly data = inject(DashboardDataService);
     private readonly liveEpg = inject(DashboardLiveEpgPresenter);
     private readonly heroTmdb = inject(DashboardHeroTmdbService);
+    private readonly addedArtwork = createDashboardAddedArtwork();
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
+    private readonly channelFrame = injectDashboardChannelFrames();
 
     private readonly failedImages = signal<Record<string, true>>({});
     private readonly tmdbExtras = signal<
@@ -165,21 +174,38 @@ export class DashboardHeroSlidesPresenter {
         inject(DestroyRef).onDestroy(() => clearTimeout(liveAnswerWait));
 
         effect(() => {
-            if (!this.heroTmdb.isEnabled()) {
-                return;
-            }
+            if (!this.heroTmdb.isEnabled()) return;
             // Keys read here, tracked: they carry the TMDB language, so a
             // language change loads the localized overview and genres.
-            const requests = this.sources()
-                .map((source) => source.item)
-                .filter((item) => item.type !== 'live')
-                .map((item) => ({ item, key: this.heroTmdb.keyFor(item) }));
-            untracked(() =>
-                requests.forEach(({ item, key }) =>
-                    this.loadTmdbExtras(item, key)
-                )
-            );
+            for (const { item } of this.sources()) {
+                if (item.type === 'live') continue;
+                const position =
+                    'viewed_at' in item
+                        ? this.data.getPlaybackPositionForItem(item)
+                        : null;
+                const key = this.heroTmdb.keyFor(item, position);
+                if (this.requestedTmdbKeys.has(key)) continue;
+                this.requestedTmdbKeys.add(key);
+                const result = untracked(() =>
+                    this.heroTmdb.getExtras(item, position, key)
+                );
+                void result.then((extras) => {
+                    this.tmdbExtras.update((state) =>
+                        new Map(state).set(key, extras)
+                    );
+                });
+            }
         });
+    }
+
+    requestMissingArtwork(index: number): void {
+        const source = this.sources()[index];
+        if (source?.kind !== 'added') return;
+        if (this.heroTmdb.isEnabled()) {
+            const key = this.heroTmdb.keyFor(source.item);
+            if (!this.tmdbExtras().has(key)) return;
+        }
+        void this.addedArtwork.request(source.item);
     }
 
     markImageFailed(url: string): void {
@@ -188,42 +214,69 @@ export class DashboardHeroSlidesPresenter {
         );
     }
 
-    private loadTmdbExtras(item: PortalActivityItem, key: string): void {
-        if (this.requestedTmdbKeys.has(key)) {
-            return;
-        }
-        this.requestedTmdbKeys.add(key);
-        void this.heroTmdb.getExtras(item).then((extras) => {
-            this.tmdbExtras.update((state) => new Map(state).set(key, extras));
-        });
-    }
-
     private toSlide(
         source: DashboardHeroSource,
         liveDetails: DashboardLiveEpgDetails | null
     ): DashboardHeroSlide {
         const item = source.item;
         const isLive = item.type === 'live';
+        const position = isLive
+            ? null
+            : this.data.getPlaybackPositionForItem(item);
+        const matchPosition = 'viewed_at' in item ? position : null;
         // Single reactive read, gated on the TMDB opt-in
-        const extras =
+        const tmdbKey =
             !isLive && this.heroTmdb.isEnabled()
-                ? (this.tmdbExtras().get(this.heroTmdb.keyFor(item)) ?? null)
+                ? this.heroTmdb.keyFor(item, matchPosition)
                 : null;
+        const failedImages = this.failedImages();
+        const favoriteUrl = item.stalker_item?.favoriteArtwork?.url;
+        const favoriteRecovery = tmdbKey
+            ? this.heroTmdb.favoriteRecoveryFor(
+                  item,
+                  matchPosition,
+                  favoriteUrl
+              )
+            : undefined;
+        const recovered =
+            favoriteRecovery ??
+            (tmdbKey ? this.heroTmdb.recoveredExtrasFor(tmdbKey) : undefined);
+        const extras =
+            recovered ?? (tmdbKey ? this.tmdbExtras().get(tmdbKey) : null);
         const details =
             source.kind === 'live'
                 ? liveDetails
                 : isLive
                   ? this.liveEpg.heroDetailsFor(item)
                   : null;
-        const position = isLive
-            ? null
-            : this.data.getPlaybackPositionForItem(item);
+        const savedArtwork = selectDashboardSavedArtwork(item, {
+            stalkerBase: () => {
+                const playlist = this.data
+                    .playlists()
+                    .find(({ _id }) => _id === item.playlist_id);
+                return playlist?.portalUrl ?? playlist?.url ?? '';
+            },
+            tmdbChoice: () =>
+                tmdbKey ? this.heroTmdb.choiceFor(item) : undefined,
+            imageFailed: (url) =>
+                !!failedImages[url] ||
+                (!!favoriteRecovery && url === favoriteUrl),
+        });
         const artwork = resolveDashboardHeroArtwork(
             {
-                backdropUrl: item.backdrop_url || extras?.backdropUrl || null,
-                posterUrl: item.poster_url,
+                backdropUrl: savedHeroBackdrop(source, this.heroTmdb),
+                tmdbBackdropUrl: extras?.backdropUrl,
+                provider:
+                    source.kind === 'added'
+                        ? this.addedArtwork.get(source.item)
+                        : undefined,
+                recoveredBackdropUrl:
+                    item.source === 'stalker'
+                        ? recovered?.backdropUrl
+                        : undefined,
+                posterUrl: savedArtwork?.url ?? extras?.posterUrl,
             },
-            this.failedImages()
+            failedImages
         );
 
         // Watch kind: a Stalker embedded-VOD show routes as a movie
@@ -236,7 +289,7 @@ export class DashboardHeroSlidesPresenter {
             (key, params) => this.translate.instant(key, params)
         );
         return {
-            ...artwork,
+            ...withChannelFrame(artwork, this.channelFrame(item)),
             id: `${source.kind}:${dashboardHeroItemKey(item)}`,
             kind: source.kind,
             contentType: item.type,
@@ -249,7 +302,7 @@ export class DashboardHeroSlidesPresenter {
                     ? splitSeasonSuffix(item.title).title
                     : item.title,
             typeLabelKey: TYPE_LABEL_KEYS[watchKind],
-            reasonLabelKey: this.reasonLabelKey(source),
+            reasonLabelKey: dashboardHeroReasonLabelKey(source),
             episodeBadge,
             rating: extras?.rating ?? null,
             genres: extras?.genres ?? [],
@@ -274,23 +327,6 @@ export class DashboardHeroSlidesPresenter {
             accentHue: dashboardHeroHue(item.title),
             ...this.actionsFor(source, position),
         };
-    }
-
-    private reasonLabelKey(source: DashboardHeroSource): string {
-        switch (source.kind) {
-            case 'continue':
-                return 'WORKSPACE.DASHBOARD.CONTINUE_WATCHING';
-            case 'live':
-                return source.origin === 'favorite'
-                    ? 'WORKSPACE.DASHBOARD.HERO_FAVORITE_CHANNEL'
-                    : 'WORKSPACE.DASHBOARD.RECENTLY_WATCHED';
-            case 'favorite':
-                return 'WORKSPACE.DASHBOARD.HERO_FAVORITE';
-            case 'added':
-                return 'WORKSPACE.DASHBOARD.HERO_RECENTLY_ADDED';
-            case 'recent':
-                return 'WORKSPACE.DASHBOARD.RECENTLY_WATCHED';
-        }
     }
 
     /**

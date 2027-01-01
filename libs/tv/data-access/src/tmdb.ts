@@ -58,6 +58,27 @@ export function checkTmdbKey(key: string, signal: AbortSignal) {
     );
 }
 
+export function tmdbTitleQuery(item: Media) {
+    const payload = item.raw.details as
+        { info?: Record<string, unknown> } | undefined;
+    const info = payload?.info ?? item.raw;
+    const original = info.original_name ?? item.raw.original_name;
+    return {
+        title: item.seriesTitle || item.title,
+        originalTitle: typeof original === 'string' ? original : undefined,
+        year: extractYear(
+            item.seriesYear || item.year,
+            item.seriesTitle || item.title
+        ),
+        // Series provider IDs are not show-level TMDB IDs.
+        tmdbId:
+            item.kind === 'movie'
+                ? ((info.tmdb_id ?? item.raw.tmdb_id) as
+                      string | number | undefined)
+                : undefined,
+    };
+}
+
 /** One settings snapshot owns its cache: replacing/disabling the key retires it. */
 export class TvMetadata {
     private readonly cache = new TmdbMemoryCache();
@@ -108,25 +129,7 @@ export class TvMetadata {
                     failed = true;
                 }
             );
-            const payload = item.raw.details as
-                { info?: Record<string, unknown> } | undefined;
-            const info = payload?.info ?? item.raw;
-            const query = {
-                title: item.seriesTitle || item.title,
-                originalTitle:
-                    typeof info.original_name === 'string'
-                        ? info.original_name
-                        : undefined,
-                year: extractYear(
-                    item.seriesYear || item.year,
-                    item.seriesTitle || item.title
-                ),
-                // Series provider IDs are not show-level TMDB IDs.
-                tmdbId:
-                    item.kind === 'movie'
-                        ? (info.tmdb_id as string | number | undefined)
-                        : undefined,
-            };
+            const query = tmdbTitleQuery(item);
             const details =
                 item.kind === 'movie'
                     ? await client.enrichMovie(query)

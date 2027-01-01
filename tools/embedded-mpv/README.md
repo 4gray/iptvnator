@@ -122,9 +122,10 @@ ship complete corresponding source, exact build scripts and patches, notices,
 and a validated transitive license record beside the binary.
 
 The macOS builder verifies every downloaded archive against its pinned
-SHA-256 digest before extraction. FreeType uses its official SourceForge
-distribution as the primary source and the official Savannah distribution as
-a fallback; a failed or mismatched download is discarded before the next
+SHA-256 digest before extraction. CI uses GitHub's asset API for release
+archives hosted there. FreeType has an official Savannah fallback,
+and FriBidi has a MacPorts fallback for GitHub release download failures. A
+failed or mismatched download is discarded before the next
 mirror is attempted. The runtime manifest records the selected URL for a new
 download and the complete ordered candidate list for every archive, so
 fallback use remains visible in the source provenance. Changes to the
@@ -200,8 +201,9 @@ packages as direct dependencies; any transitive graphics-driver stack remains
 under the distro's dependency policy.
 
 The Snap is `base: core22` with strict confinement. It retains Electron
-Builder's default plugs and adds an auto-connected private `shared-memory`
-plug plus `graphics-core22`, targeting a real empty mode-0755 `$SNAP/graphics`
+Builder's default plugs and adds `screen-inhibit-control` for display sleep,
+an auto-connected private `shared-memory` plug and `graphics-core22`.
+The graphics plug targets a real empty mode-0755 `$SNAP/graphics`
 with external `mesa-core22` as default provider. The graphics provider supplies
 EGL/GL/GLX/GBM/DRM/VA, while Electron Builder's exact GNOME content runtime
 supplies ALSA/PulseAudio. Neither provider is bundled into IPTVnator's Snap,
@@ -225,7 +227,7 @@ packages then use the default loader; bundled packages put their validated
 `app.asar.unpacked` only; cwd/dist candidates are development-only.
 AppImage and Flatpak use normal host/sandbox lookup for the declared external
 interfaces. Inside the exact packaged Flatpak `/app` context, the helper
-reconstructs only Freedesktop Platform 24.08's immutable
+reconstructs only Freedesktop Platform 26.08's immutable
 `__EGL_EXTERNAL_PLATFORM_CONFIG_DIRS` value; the GL extension's
 `add-ld-path` remains available through the sandbox loader cache. Flatpak CI
 therefore invokes `flatpak run com.fourgray.iptvnator
@@ -288,7 +290,9 @@ shipped Electron libraries for a direct libmpv dependency. Before target
 packaging, that scan is recursive over the pristine Electron tree. After Snap
 has merged its template runtime into the payload root, the post-target scan
 excludes exactly its package-manager `lib/**` and `usr/lib/**` trees while
-remaining recursive everywhere else.
+remaining recursive everywhere else. In an extracted AppImage, SONAME links in
+`usr/lib` are accepted only when they point to a regular shared library in that
+same directory; the libraries themselves are still scanned.
 
 At startup, Linux x64 frame-copy is advertised only after the main process
 validates that manifest/files and successfully executes:
@@ -354,6 +358,9 @@ spent. Both constants live in `runtime-probe-contract.cjs`.
 For a locally installed `--dangerous` Snap, CI explicitly installs and
 connects `mesa-core22` and `gnome-3-28-1804`, verifies both connections, and
 then runs the application-level diagnostic under Xvfb.
+Missing providers are installed from the Snap Store with up to three attempts
+and pauses of 15 and 30 seconds after failures. If installation still fails,
+the runtime check fails.
 The Linux packaging matrix alone depends on the runtime-builder job. macOS and
 Windows use an independent matrix, while both matrices share the same anchored
 step list; draft release assembly remains atomic and requires both matrices.

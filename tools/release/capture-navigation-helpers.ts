@@ -44,7 +44,7 @@ export function requirePlaylistId(provider: PlaylistProvider): string {
 /* ------------------------------------------------------------------ */
 
 export async function openAddPlaylistDialog(page: Page): Promise<void> {
-    await page.getByRole('button', { name: /add playlist/i }).first().click();
+    await page.getByRole('button', { name: /add source/i }).first().click();
     await page
         .locator('mat-dialog-container')
         .last()
@@ -56,7 +56,8 @@ export async function clickDialogOption(
     label: RegExp
 ): Promise<void> {
     // The add-playlist dialog has changed shape across releases: source
-    // methods were tabs, then plain buttons, now a radio group.
+    // methods were tabs, then plain buttons, then a radio group, and are
+    // now the "Fill in by hand" links under the paste field.
     for (const role of ['radio', 'tab', 'button'] as const) {
         const option = dialog.getByRole(role, { name: label }).first();
 

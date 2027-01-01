@@ -1,172 +1,145 @@
+@use '@angular/material' as mat;
+@use '../../../../../../../ui/styles/app-controls' as controls;
+
+// The first-run welcome (UI-70) on the Standby Screen: the paste field
+// with its accent action (`app-welcome-paste`), then the source types: one
+// quiet line on the dashboard, one card each on Sources. Surfaces are fills,
+// not outlines, and the screen brings the only motion.
 :host {
     display: block;
     width: 100%;
     height: 100%;
-
-    // Every colour here follows the app theme class through --app-* tokens,
-    // never the OS colour scheme. The strong accent is the selection colour
-    // pulled toward the theme's heading ink: deeper in light, lighter in
-    // dark, so small accent text keeps 4.5:1 on the tinted cards in both
-    // themes, and so does --app-selection-on-color across the whole fill.
-    // Declared on the host, inside .dark-theme, so they resolve with that
-    // theme's values.
-    --empty-state-accent-strong: color-mix(
-        in srgb,
-        var(--app-selection-color) 60%,
-        var(--app-heading-color)
-    );
-    --empty-state-accent-fill: linear-gradient(
-        135deg,
-        color-mix(
-            in srgb,
-            var(--app-selection-color) 80%,
-            var(--app-heading-color)
-        ),
-        var(--empty-state-accent-strong)
-    );
 }
 
-.empty-state {
+ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+// The welcome is one task, adding a source, so its mascot stands a size
+// smaller than on the pages that only have a picture to show.
+.welcome-dashboard {
+    --standby-mascot-max: 420px;
+    --standby-mascot-share: 32cqw;
+    --standby-mascot-rise: 54vh;
+}
+
+// The quiet way in for someone who knows the type: one line under the
+// field, small buttons, no second block of copy.
+.welcome__types {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
-    text-align: center;
-    animation: fadeIn 0.6s ease-out;
+    gap: var(--app-space-2) var(--app-space-3);
+    margin-top: var(--app-space-5);
+}
 
-    .content {
-        max-width: 480px;
-        animation: slideUp 0.8s ease-out;
+.welcome__types-label {
+    color: var(--app-body-color);
+    font-size: var(--app-text-sm);
+    line-height: 1.45;
+}
+
+.welcome__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-2);
+}
+
+.welcome__link {
+    @include controls.secondary-button(sm);
+}
+
+.welcome__source-icon {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--app-list-selected-bg);
+    color: var(--app-list-selected-fg);
+    font-size: 24px;
+}
+
+.welcome__sources {
+    display: grid;
+    gap: var(--app-space-3);
+    margin-top: var(--app-space-6);
+}
+
+.welcome__source {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--app-space-4);
+    align-items: center;
+    padding: var(--app-space-4) var(--app-space-5);
+    border-radius: 14px;
+    background: var(--app-widget-bg);
+}
+
+.welcome__source-copy {
+    display: grid;
+    gap: var(--app-space-1);
+    min-width: 0;
+}
+
+.welcome__source-name {
+    margin: 0;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-lg);
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.welcome__source-needs {
+    margin: 0;
+    color: var(--app-body-color);
+    font-size: var(--app-text-sm);
+    line-height: 1.45;
+}
+
+.welcome__source-content {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-1);
+}
+
+.welcome__source-chip {
+    padding: 1px var(--app-space-2);
+    border-radius: 999px;
+    background: var(--app-neutral-tag-surface);
+    // The body colour is 4.05:1 on the tag surface in the dark theme
+    // (os-color-scheme.e2e.ts); the heading ink keeps 4.5:1 in every theme.
+    color: var(--app-heading-color);
+    font-size: var(--app-text-xs);
+    font-weight: 500;
+    line-height: 1.6;
+}
+
+.welcome__source-add {
+    @include controls.secondary-button(sm);
+}
+
+@media (max-width: 560px) {
+    .welcome__source {
+        grid-template-columns: auto minmax(0, 1fr);
     }
 
-    .title {
-        font-family: inherit;
-        font-weight: 500;
-        margin: 0 0 12px 0;
-        background: linear-gradient(
-            135deg,
-            var(--app-selection-color) 0%,
-            var(--empty-state-accent-strong) 100%
-        );
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
-
-        &.small {
-            font-size: 1.5rem;
-        }
-    }
-
-    .description {
-        font-family: inherit;
-        font-size: 0.95rem;
-        line-height: 1.6;
-        margin: 0 0 32px 0;
-        color: var(--app-body-color);
+    .welcome__source-add {
+        grid-column: 2;
+        justify-self: start;
     }
 }
 
-.no-data-state {
-    padding: 56px 24px;
-
-    .empty-icon-container {
-        margin-bottom: 20px;
-        animation: gentleFloat 0.6s ease-out;
-    }
-
-    .empty-icon {
-        font-size: 72px;
-        width: 72px;
-        height: 72px;
-        color: var(--app-selection-color);
-        opacity: 0.85;
-    }
-
-    .content {
-        max-width: 460px;
-    }
-
-    .title {
-        font-size: 1.5rem;
-        margin-bottom: 8px;
-    }
-
-    .description {
-        margin-bottom: 24px;
-    }
-
-    .actions {
-        display: flex;
-        gap: 12px;
-        justify-content: center;
-        flex-wrap: wrap;
-
-        .primary-button {
-            background: var(--app-selection-color);
-            color: var(--app-selection-on-color, white);
-            font-weight: 500;
-            padding: 10px 24px;
-            border-radius: 10px;
-            text-transform: none;
-            letter-spacing: 0.01em;
-            box-shadow: 0 4px 14px var(--app-selection-glow);
-            transition: all 0.25s ease;
-
-            mat-icon {
-                margin-right: 6px;
-            }
-
-            &:hover {
-                transform: translateY(-1px);
-                box-shadow: 0 6px 18px var(--app-selection-border);
-            }
-        }
-
-        .secondary-button {
-            color: var(--app-selection-color);
-            font-weight: 500;
-            padding: 10px 18px;
-            text-transform: none;
-        }
-    }
+.welcome-handheld {
+    --standby-padding: var(--app-space-4);
 }
 
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
-}
-
-@keyframes slideUp {
-    from {
-        opacity: 0;
-        transform: translateY(20px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-@keyframes gentleFloat {
-    from {
-        opacity: 0;
-        transform: scale(0.9);
-    }
-    to {
-        opacity: 0.85;
-        transform: scale(1);
-    }
-}
-
-@keyframes gridMove {
-    0% {
-        transform: translate(0, 0) rotate(0deg);
-    }
-    100% {
-        transform: translate(40px, 40px) rotate(0.5deg);
-    }
+.welcome__local-hint {
+    margin: var(--app-space-4) 0 0;
+    color: var(--app-body-color);
+    font-size: var(--app-text-sm);
+    line-height: 1.5;
 }

@@ -2,7 +2,7 @@ import { isHostConnectivityFastFailMessage } from './host-connectivity.util';
 import { isStalkerAuthFailureMessage } from './stalker-auth-failure.util';
 import type { PlaylistMeta } from './playlist-meta.type';
 
-export type SourceHealthState =
+type SourceHealthState =
     'unknown' | 'checking' | 'active' | 'inactive' | 'expired' | 'unavailable';
 export type SourceHealthReason =
     | 'available'
@@ -63,15 +63,26 @@ export function sourceHealthKey(p: Partial<PlaylistMeta>): string {
         p.stalkerSignature2,
     ]);
 }
+/**
+ * `acceptedLoginOutlivesExpiry` is for Xtream: its panels leave a stale
+ * `exp_date` on accounts they still serve, so a past date beside an accepted
+ * login is not an expiry there. Stalker dates stay authoritative.
+ */
 export function accountHealth(
     status: unknown,
     expiration?: number,
-    authenticated = false
+    authenticated = false,
+    acceptedLoginOutlivesExpiry = false
 ): SourceHealthResult {
     const value = String(status ?? '')
         .trim()
         .toLowerCase();
-    if (value === 'expired' || (expiration && expiration * 1000 < Date.now())) {
+    const accepted = value === 'active' || (value === '' && authenticated);
+    const pastExpiration =
+        !!expiration &&
+        expiration * 1000 < Date.now() &&
+        !(acceptedLoginOutlivesExpiry && accepted);
+    if (value === 'expired' || pastExpiration) {
         return {
             state: 'expired',
             reason: 'expired',

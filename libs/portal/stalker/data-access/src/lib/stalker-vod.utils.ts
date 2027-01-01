@@ -13,14 +13,17 @@ import { PlaylistsService } from '@iptvnator/services';
 import {
     createStalkerVodItem,
     firstProviderText,
+    isStalkerInlineSeriesFlag,
     isStalkerSeriesFlag,
     isStalkerSeriesItem,
     readProviderRating,
+    readStalkerVodId,
     StalkerPortalItem,
     StalkerVodDetails,
     StalkerVodInfo,
     VodDetailsItem,
 } from '@iptvnator/shared/interfaces';
+import { pickTmdbEnrichment } from './stalker-tmdb-fields';
 import {
     StalkerFavoriteItem,
     StalkerSelectedVodItem,
@@ -61,7 +64,7 @@ export interface StalkerFavoriteToggleOptions {
 // Single definition, shared with the activity-item normalizer and the TMDB
 // hints reader: the dashboard has to reproduce the media type this predicate
 // picks here, and a second copy would drift away from it.
-export { isStalkerSeriesFlag, isStalkerSeriesItem };
+export { isStalkerInlineSeriesFlag, isStalkerSeriesFlag, isStalkerSeriesItem };
 
 export function normalizeStalkerSeriesFlag(
     value: unknown
@@ -141,6 +144,10 @@ function toStringOrFallback(value: unknown, fallback = ''): string {
     return String(value);
 }
 
+function embeddedStalkerSeries(value: unknown): unknown[] | undefined {
+    return Array.isArray(value) ? value : undefined;
+}
+
 /**
  * Maps a raw portal row (or an already-built selection, on re-normalization)
  * to the `info` both Stalker detail templates render.
@@ -158,16 +165,26 @@ export function createStalkerInfo(item: StalkerVodSource): StalkerVodInfo {
     const rating = (primary: unknown, fallback: unknown) =>
         readProviderRating(primary) ?? readProviderRating(fallback) ?? '';
 
+    const name =
+        firstProviderText(
+            info.name,
+            info.o_name,
+            item.o_name,
+            item.name,
+            item.title
+        ) ?? 'Unknown';
+    const listedName = firstProviderText(
+        info.listed_name,
+        item.name,
+        item.title
+    );
+
     return {
-        name:
-            firstProviderText(
-                info.name,
-                info.o_name,
-                item.o_name,
-                item.name,
-                item.title
-            ) ?? 'Unknown',
+        name,
         o_name: firstProviderText(info.o_name, item.o_name),
+        ...(listedName && listedName !== name
+            ? { listed_name: listedName }
+            : {}),
         movie_image: text(
             info.movie_image,
             item.cover,
@@ -185,44 +202,6 @@ export function createStalkerInfo(item: StalkerVodSource): StalkerVodInfo {
     };
 }
 
-type TmdbEnrichmentKey = Extract<keyof StalkerVodInfo, `tmdb_${string}`>;
-
-/**
- * Every TMDB enrichment field of {@link StalkerVodInfo}. A `Record` over the
- * `tmdb_*` keys, so adding one to the interface fails to compile until it is
- * listed here: detail views re-normalize the selected item on every render,
- * and a field this list missed would vanish right after enrichment.
- */
-const TMDB_ENRICHMENT_KEYS: Record<TmdbEnrichmentKey, true> = {
-    tmdb_provider_info: true,
-    tmdb_id: true,
-    tmdb_certifications: true,
-    tmdb_cast: true,
-    tmdb_directors: true,
-    tmdb_status: true,
-    tmdb_backdrop: true,
-    tmdb_trailer: true,
-    tmdb_recommendations: true,
-    tmdb_genres: true,
-    tmdb_countries: true,
-    tmdb_media_type: true,
-    tmdb_supplied_release_date: true,
-};
-
-function pickTmdbEnrichment(
-    info: Partial<StalkerVodInfo>
-): Partial<Pick<StalkerVodInfo, TmdbEnrichmentKey>> {
-    const picked: Record<string, unknown> = {};
-    for (const key of Object.keys(
-        TMDB_ENRICHMENT_KEYS
-    ) as TmdbEnrichmentKey[]) {
-        if (info[key]) {
-            picked[key] = info[key];
-        }
-    }
-    return picked;
-}
-
 /**
  * Narrows a raw portal row to the fields the detail/playback flows need.
  *
@@ -238,19 +217,20 @@ export function buildStalkerSelectedVodItem(
     forceSeries = false
 ): StalkerSelectedVodItem {
     return {
-        id: firstNonBlankStalkerIdText(item.id, item.stream_id),
+        id: readStalkerVodId(item) ?? '',
         cmd: toStringOrFallback(item.cmd),
-        series: item.series,
+        series: embeddedStalkerSeries(item.series),
         has_files: item.has_files,
         use_http_tmp_link: item.use_http_tmp_link,
         use_load_balancing: item.use_load_balancing,
         is_series:
-            forceSeries || isStalkerSeriesFlag(item?.is_series)
+            forceSeries ||
+            isStalkerSeriesFlag(item?.is_series) ||
+            isStalkerInlineSeriesFlag(item?.series)
                 ? true
                 : undefined,
         video_id: item.video_id,
-        category_id:
-            typeof item.category_id === 'string' ? item.category_id : undefined,
+        category_id: firstNonBlankStalkerIdText(item.category_id) || undefined,
         info: createStalkerInfo(item),
     };
 }
@@ -271,9 +251,11 @@ export function normalizeStalkerFavoriteItem(
         ...item,
         ...source,
     });
-    const normalizedIsSeries = normalizeStalkerSeriesFlag(
-        (item as StalkerVodSource).is_series ?? source.is_series
-    );
+    const sourceSeries = (item as StalkerVodSource).series ?? source.series;
+    const normalizedIsSeries =
+        normalizeStalkerSeriesFlag(
+            (item as StalkerVodSource).is_series ?? source.is_series
+        ) || (isStalkerInlineSeriesFlag(sourceSeries) ? true : undefined);
 
     return {
         ...item,
@@ -284,15 +266,14 @@ export function normalizeStalkerFavoriteItem(
                 (item as StalkerVodSource).cmd ?? source.cmd
             ),
             id: firstNonBlankStalkerIdText(item.stream_id, item.id, source.id),
-            series: (item as StalkerVodSource).series ?? source.series,
+            series: embeddedStalkerSeries(sourceSeries),
             is_series: normalizedIsSeries ? true : undefined,
             video_id: (item as StalkerVodSource).video_id ?? source.video_id,
             category_id:
-                typeof (item as StalkerVodSource).category_id === 'string'
-                    ? (item as StalkerVodSource).category_id
-                    : typeof source.category_id === 'string'
-                      ? source.category_id
-                      : undefined,
+                firstNonBlankStalkerIdText(
+                    item.category_id,
+                    source.category_id
+                ) || undefined,
         },
     };
 }
@@ -303,9 +284,11 @@ export function normalizeStalkerVodDetailsItem(
     return {
         ...buildStalkerSelectedVodItem(item),
         info: createStalkerInfo(item),
-        is_series: normalizeStalkerSeriesFlag(item?.is_series)
-            ? true
-            : undefined,
+        is_series:
+            normalizeStalkerSeriesFlag(item?.is_series) ||
+            isStalkerInlineSeriesFlag(item?.series)
+                ? true
+                : undefined,
     };
 }
 
@@ -393,9 +376,11 @@ export function createPortalFavoritesResource(
     const changed = signal(0);
     const refresh = () => changed.update((value) => value + 1);
     window.addEventListener('iptvnator-favorites-changed', refresh);
-    inject(DestroyRef).onDestroy(() =>
-        window.removeEventListener('iptvnator-favorites-changed', refresh)
-    );
+    window.addEventListener('iptvnator-profile-switched', refresh);
+    inject(DestroyRef).onDestroy(() => {
+        window.removeEventListener('iptvnator-favorites-changed', refresh);
+        window.removeEventListener('iptvnator-profile-switched', refresh);
+    });
     return createPortalCollectionResource(
         playlistService,
         getPortalId,
@@ -404,7 +389,7 @@ export function createPortalFavoritesResource(
     );
 }
 
-export function createPortalCollectionResource<T>(
+function createPortalCollectionResource<T>(
     playlistService: PlaylistsService,
     getPortalId: () => string | undefined,
     getRefreshVersion: () => number,

@@ -10,12 +10,12 @@
         <h1>{{ 'SERVER_STORAGE.SIGN_IN_TITLE' | translate }}</h1>
         <p>{{ 'SERVER_STORAGE.SIGN_IN_DESCRIPTION' | translate }}</p>
 
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-label>{{
-                'SERVER_STORAGE.SIGN_IN_TOKEN_LABEL' | translate
-            }}</mat-label>
+        <app-field
+            [label]="'SERVER_STORAGE.SIGN_IN_TOKEN_LABEL' | translate"
+            [hint]="'SERVER_STORAGE.SIGN_IN_HINT' | translate"
+        >
             <input
-                matInput
+                appFieldControl
                 id="server-access-token"
                 autocomplete="current-password"
                 [type]="tokenToggle.inputType()"
@@ -25,15 +25,14 @@
             />
             <button
                 mat-icon-button
-                matSuffix
+                appFieldSuffix
                 appPasswordVisibilityToggle
                 #tokenToggle="appPasswordVisibilityToggle"
                 [attr.aria-label]="'HOME.SHOW_PASSWORD' | translate"
             >
                 <mat-icon>{{ tokenToggle.icon() }}</mat-icon>
             </button>
-            <mat-hint>{{ 'SERVER_STORAGE.SIGN_IN_HINT' | translate }}</mat-hint>
-        </mat-form-field>
+        </app-field>
 
         <p
             class="server-sign-in__feedback"

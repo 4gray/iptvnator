@@ -1,0 +1,253 @@
+<div
+    class="setting-item library-row"
+    [attr.aria-current]="!sync.connection"
+    data-test-id="library-local"
+>
+    <div class="setting-item__meta">
+        <div class="setting-item__title">
+            {{ 'SOURCE_SYNC.STATE_local' | translate }}
+            @if (!sync.connection) {
+                <span class="settings-chip">{{
+                    'SOURCE_SYNC.ACTIVE' | translate
+                }}</span>
+            }
+        </div>
+        <p>
+            {{ 'SETTINGS.CARD_SOURCES' | translate }} ·
+            {{ localCount() ?? '—' }}
+        </p>
+    </div>
+    @if (sync.connection) {
+        <div class="setting-item__control">
+            <button
+                type="button"
+                mat-flat-button
+                [disabled]="busy()"
+                (click)="localSelected.emit()"
+                data-test-id="source-server-disconnect"
+            >
+                {{ 'SOURCE_SYNC.USE_LOCAL' | translate }}
+            </button>
+        </div>
+    }
+</div>
+@for (server of servers(); track server.apiUrl) {
+    @let selected = active(server);
+    @let result = results().get(server.apiUrl);
+    @let pending = switching() === server.apiUrl;
+    <div
+        class="setting-item library-row"
+        [attr.aria-current]="selected"
+        data-test-id="library-server"
+    >
+        <div class="setting-item__meta">
+            <div class="setting-item__title">
+                <bdi class="library-name">{{
+                    server.name || server.apiUrl
+                }}</bdi>
+                @if (selected) {
+                    <span class="settings-chip">{{
+                        'SOURCE_SYNC.ACTIVE' | translate
+                    }}</span>
+                }
+            </div>
+            @if (server.name) {
+                <p>
+                    <bdi>{{ server.apiUrl }}</bdi>
+                </p>
+            }
+            <p>
+                {{ 'SETTINGS.CARD_SOURCES' | translate }} ·
+                {{ count(server) ?? '—' }}
+            </p>
+            @if (!selected && (pending || !result || result.error)) {
+                <p
+                    role="status"
+                    [class.server-message--error]="!pending && result?.error"
+                >
+                    {{
+                        (pending || !result
+                            ? 'SOURCE_SYNC.STATE_connecting'
+                            : result.error!
+                        ) | translate
+                    }}
+                </p>
+            }
+        </div>
+        <div class="setting-item__control inline-actions">
+            <button
+                type="button"
+                mat-button
+                [disabled]="busy()"
+                (click)="edit(server)"
+                data-test-id="library-edit"
+            >
+                {{ 'SOURCE_SYNC.EDIT' | translate }}
+            </button>
+            <button
+                type="button"
+                mat-button
+                class="app-destructive-button"
+                [disabled]="busy()"
+                (click)="remove(server)"
+                data-test-id="library-remove"
+            >
+                {{ 'REMOVE' | translate }}
+            </button>
+            @if (!selected) {
+                <button
+                    type="button"
+                    mat-flat-button
+                    [disabled]="busy()"
+                    (click)="select(server)"
+                    data-test-id="library-select"
+                >
+                    {{
+                        (result?.error
+                            ? 'SOURCE_SYNC.RETRY_CONNECTION'
+                            : 'SOURCE_SYNC.CONNECT'
+                        ) | translate
+                    }}
+                </button>
+            }
+        </div>
+    </div>
+}
+<div class="setting-item">
+    <div class="setting-item__meta">
+        <p>{{ 'SOURCE_SYNC.SIZE_HINT' | translate }}</p>
+        <p>{{ 'SOURCE_SYNC.RESTART_HINT' | translate }}</p>
+    </div>
+    @if (editor() !== 'add') {
+        <div class="setting-item__control">
+            <button
+                mat-flat-button
+                type="button"
+                [disabled]="busy()"
+                (click)="edit('add')"
+                data-test-id="library-add"
+            >
+                <mat-icon aria-hidden="true">add</mat-icon
+                >{{ 'SOURCE_SYNC.ADD' | translate }}
+            </button>
+        </div>
+    }
+</div>
+@if (editor(); as target) {
+    <div class="setting-item setting-item--full-control">
+        <div
+            class="setting-item__control setting-item__control--stack server-connect-form"
+        >
+            <app-field
+                [label]="'SOURCE_SYNC.URL' | translate"
+                [hint]="
+                    'SOURCE_SYNC.URL_HINT'
+                        | translate: { example: 'http://library.example:4333' }
+                "
+                [error]="'SOURCE_SYNC.URL_INVALID' | translate"
+            >
+                <input
+                    #address
+                    appFieldControl
+                    type="url"
+                    [formControl]="url"
+                    [readOnly]="busy()"
+                    placeholder="http://library.example:4333"
+                    autocomplete="url"
+                    data-test-id="source-server-url"
+                />
+            </app-field>
+            <app-field
+                [label]="'SOURCE_SYNC.TOKEN' | translate"
+                [hint]="
+                    (savedToken()
+                        ? 'SOURCE_SYNC.SAVED_TOKEN'
+                        : 'SOURCE_SYNC.TOKEN_HINT'
+                    ) | translate
+                "
+            >
+                <input
+                    appFieldControl
+                    type="password"
+                    [(ngModel)]="token"
+                    [ngModelOptions]="{ standalone: true }"
+                    [readOnly]="busy()"
+                    autocomplete="off"
+                    data-test-id="source-server-token"
+                />
+            </app-field>
+            <app-field
+                class="library-editor"
+                [label]="'SOURCE_SYNC.NAME' | translate"
+            >
+                <input
+                    appFieldControl
+                    [(ngModel)]="name"
+                    [ngModelOptions]="{ standalone: true }"
+                    [readOnly]="busy()"
+                    maxlength="120"
+                    autocomplete="off"
+                    data-test-id="library-name"
+                />
+            </app-field>
+            <div class="inline-actions">
+                @if (servers().length) {
+                    <button
+                        type="button"
+                        mat-button
+                        [disabled]="busy()"
+                        (click)="edit(null)"
+                    >
+                        {{ 'CANCEL' | translate }}
+                    </button>
+                }
+                @if (target === 'add') {
+                    <button
+                        type="button"
+                        mat-flat-button
+                        [disabled]="busy() || !url.value.trim()"
+                        (click)="save(false)"
+                        data-test-id="library-save"
+                    >
+                        {{ 'SOURCE_SYNC.ADD' | translate }}
+                    </button>
+                }
+                <button
+                    type="button"
+                    mat-flat-button
+                    class="settings-primary-button"
+                    [disabled]="busy() || !url.value.trim()"
+                    [attr.aria-busy]="!!switching()"
+                    (click)="save(target === 'add')"
+                    data-test-id="source-server-connect"
+                >
+                    {{
+                        (switching()
+                            ? 'SOURCE_SYNC.STATE_connecting'
+                            : target === 'add'
+                              ? 'SOURCE_SYNC.CONNECT'
+                              : 'SETTINGS.PROFILES.SAVE'
+                        ) | translate
+                    }}
+                </button>
+            </div>
+        </div>
+    </div>
+}
+<div
+    class="setting-item__sub setting-item__meta"
+    [class.visually-hidden]="!message() && !switching()"
+>
+    <p
+        role="status"
+        aria-live="polite"
+        [class.server-message--error]="message()"
+        data-test-id="source-server-message"
+    >
+        @if (switching()) {
+            {{ 'SOURCE_SYNC.STATE_connecting' | translate }}
+        } @else if (message()) {
+            {{ message() | translate }}
+        }
+    </p>
+</div>

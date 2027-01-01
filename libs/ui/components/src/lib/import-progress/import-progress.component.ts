@@ -32,5 +32,7 @@ export interface ImportProgressView {
 export class ImportProgressComponent {
     readonly view = input.required<ImportProgressView>();
     readonly inline = input(false);
+    /** Covers the positioned ancestor instead of the whole window. */
+    readonly contained = input(false);
     readonly cancelRequested = output<void>();
 }

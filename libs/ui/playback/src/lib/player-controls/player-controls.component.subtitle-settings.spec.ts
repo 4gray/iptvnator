@@ -1,3 +1,4 @@
+import type { Mocked } from 'vitest';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -20,21 +21,24 @@ function createFakeController() {
     const state: WritableSignal<PlayerControlsState> = signal(
         createEmptyControlsState()
     );
-    const commands: jest.Mocked<PlayerControlsCommands> = {
-        togglePlay: jest.fn(),
-        seekTo: jest.fn(),
-        seekBy: jest.fn(),
-        setVolume: jest.fn(),
-        setAudioTrack: jest.fn(),
-        setSubtitleTrack: jest.fn(),
-        addExternalSubtitleFile: jest.fn(),
-        setSubtitleDelay: jest.fn(),
-        setSubtitleStyle: jest.fn(),
-        setQualityLevel: jest.fn(),
-        setPlaybackSpeed: jest.fn(),
-        setAspectRatio: jest.fn(),
-        toggleRecording: jest.fn(),
-        togglePictureInPicture: jest.fn(),
+    const commands: Mocked<PlayerControlsCommands> = {
+        togglePlay: vi.fn(),
+        seekTo: vi.fn(),
+        seekBy: vi.fn(),
+        setVolume: vi.fn(),
+        setAudioTrack: vi.fn(),
+        setSubtitleTrack: vi.fn(),
+        addExternalSubtitleFile: vi.fn(),
+        setSubtitleDelay: vi.fn(),
+        setSubtitleStyle: vi.fn(),
+        setQualityLevel: vi.fn(),
+        setPlaybackSpeed: vi.fn(),
+        setVideoFit: vi.fn(),
+        setAspectRatio: vi.fn(),
+        toggleRecording: vi.fn(),
+        togglePictureInPicture: vi.fn(),
+        jumpToLiveEdge: vi.fn(),
+        setPictureAdjustments: vi.fn(),
     };
     const controller: PlayerController = { capabilities, state, commands };
     return { controller, capabilities, state, commands };
@@ -61,7 +65,7 @@ describe('PlayerControlsComponent subtitle settings', () => {
         fixture.nativeElement.querySelector(selector) as HTMLElement | null;
 
     const openSubtitleMenu = () => {
-        fixture.componentInstance.settings.open('subtitles');
+        query('[data-test-id="player-controls-settings-button"]')?.click();
         fixture.detectChanges();
     };
 
@@ -98,15 +102,15 @@ describe('PlayerControlsComponent subtitle settings', () => {
         fixture.detectChanges();
     });
 
-    it('renders the subtitle chip with zero tracks when external loading exists', () => {
-        const chip = () =>
-            query('[data-test-id="player-controls-subtitle-chip"]');
-        expect(chip()).toBeNull();
+    it('opens settings with zero tracks when external loading exists', () => {
+        const settings = () =>
+            query('[data-test-id="player-controls-settings-button"]');
+        expect(settings()).toBeNull();
 
         setCapabilities({ externalSubtitles: true });
         fixture.detectChanges();
 
-        expect(chip()).not.toBeNull();
+        expect(settings()).not.toBeNull();
         openSubtitleMenu();
         // No track list entries: no Off row without a selectable track…
         expect(query('.player-settings__option--selected')).toBeNull();
@@ -221,11 +225,58 @@ describe('PlayerControlsComponent subtitle settings', () => {
         });
     });
 
+    it('raises, lowers and resets the subtitle position where supported', () => {
+        setCapabilities({ subtitles: true, subtitleStyle: true });
+        const style = (raisePercent?: number) => ({
+            sizePercent: 125,
+            color: null,
+            ...(raisePercent === undefined ? {} : { raisePercent }),
+        });
+        const track = { id: 0, label: 'English', selected: true };
+        setState({ subtitleTracks: [track], subtitleStyle: style() });
+        fixture.detectChanges();
+        openSubtitleMenu();
+        const row = () =>
+            query('[data-test-id="player-controls-subtitle-position"]');
+        const buttons = () =>
+            Array.from(row()?.querySelectorAll('button') ?? []);
+        expect(row()).toBeNull();
+
+        setCapabilities({
+            subtitles: true,
+            subtitleStyle: true,
+            subtitlePosition: true,
+        });
+        fixture.detectChanges();
+        expect(buttons().map((button) => button.disabled)).toEqual([
+            true,
+            false,
+            true,
+        ]);
+        buttons()[1].click();
+        expect(fake.commands.setSubtitleStyle).toHaveBeenLastCalledWith(
+            style(5)
+        );
+
+        setState({ subtitleTracks: [track], subtitleStyle: style(90) });
+        fixture.detectChanges();
+        expect(row()?.textContent).toContain('+90%');
+        expect(buttons()[1].disabled).toBe(true);
+        buttons()[0].click();
+        expect(fake.commands.setSubtitleStyle).toHaveBeenLastCalledWith(
+            style(85)
+        );
+        buttons()[2].click();
+        expect(fake.commands.setSubtitleStyle).toHaveBeenLastCalledWith(
+            style(0)
+        );
+    });
+
     it('guards the new commands behind their capabilities', () => {
         const component = fixture.componentInstance;
         // Without a subtitle group the panel cannot open, and without the
         // capability the load action is not rendered inside it.
-        component.settings.open('subtitles');
+        query('[data-test-id="player-controls-settings-button"]')?.click();
         fixture.detectChanges();
         expect(
             query('[data-test-id="player-controls-load-subtitle"]')
@@ -234,6 +285,8 @@ describe('PlayerControlsComponent subtitle settings', () => {
         component.subtitleSettings.resetDelay();
         component.subtitleSettings.setSize(150);
         component.subtitleSettings.setColor('#ffffff');
+        component.subtitleSettings.adjustRaise(1);
+        component.subtitleSettings.resetRaise();
 
         expect(fake.commands.addExternalSubtitleFile).not.toHaveBeenCalled();
         expect(fake.commands.setSubtitleDelay).not.toHaveBeenCalled();

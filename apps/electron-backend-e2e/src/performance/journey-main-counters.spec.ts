@@ -147,13 +147,15 @@ test('only the launch and search journeys opt into SQL statement counting', () =
         join('performance', 'journey-launch-environment.ts'),
     ]);
     // ...and only J1's launch, its large-library variant (which samples
-    // the count at its two sentinels) and J4, which records the count as
-    // renderer.sqlStatementsPerSearch, ask for them. Another journey that
+    // the count at its two sentinels) and J4 with its large-library
+    // variant, which record the count as renderer.sqlStatementsPerSearch,
+    // ask for them. Another journey that
     // passed `mainCounters: true` to runLaunchJourney would be measured
     // under the statement hook without recording its count.
     assert.deepEqual(containing(/mainCounters:\s*true/).sort(), [
         join('journeys', 'launch-journey-app.ts'),
         join('journeys', 'launch-large-journey-app.ts'),
+        join('journeys', 'search-large.journey.ts'),
         join('journeys', 'search.journey.ts'),
     ]);
     assert.match(

@@ -1,10 +1,18 @@
 import {
     extractSeasonFromTitle,
+    SEASON_WORD_ALTERNATIVES,
     pickSeasonMarkedTitle,
     resolveEnrichmentSeasonNumber,
 } from './season-marker.util';
 
 describe('extractSeasonFromTitle', () => {
+    it.each(SEASON_WORD_ALTERNATIVES.split('|'))(
+        'keeps the static marker aligned with %s',
+        (word) => {
+            expect(extractSeasonFromTitle('Synthetic ' + word + ' 2')).toBe(2);
+            expect(extractSeasonFromTitle('Synthetic 2 ' + word)).toBe(2);
+        }
+    );
     it('retains historical numeric grouping for persisted episode coordinates', () => {
         expect(
             extractSeasonFromTitle('Synthetic Series Alpha (1-9 season)')

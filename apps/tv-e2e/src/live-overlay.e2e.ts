@@ -1,7 +1,7 @@
 import { checkHorizontalRail } from './horizontal-rail';
 import { playLive } from './live-media';
 import { expect, test } from '@playwright/test';
-import { addSource, backend, start } from './helpers';
+import { backFromPlayback, addSource, backend, start } from './helpers';
 
 for (const provider of ['xtream', 'stalker', 'm3u'] as const) {
     test(`${provider} fullscreen channels keep native playback, switch only on OK and restore focus`, async ({
@@ -31,9 +31,15 @@ for (const provider of ['xtream', 'stalker', 'm3u'] as const) {
             .locator('.channel.is-playing')
             .getAttribute('data-focus');
         const switchedLoads = await video.getAttribute('data-loads');
-        await drawer
-            .getByRole('button', { name: 'Back to categories' })
-            .click();
+        const categories = drawer.getByRole('button', {
+            name: 'Back to categories',
+        });
+        await categories.focus();
+        await expect(categories).toHaveCSS(
+            'background-color',
+            'rgb(242, 245, 250)'
+        );
+        await categories.click();
         await expect(drawer.locator('.live-category').first()).toBeVisible();
         await expect(video).toHaveAttribute('data-loads', switchedLoads!);
         await page.keyboard.press('Escape');
@@ -53,7 +59,7 @@ for (const provider of ['xtream', 'stalker', 'm3u'] as const) {
             20
         );
         await page.keyboard.press('Escape');
-        await page.keyboard.press('Escape');
+        await backFromPlayback(page);
         await expect(page.locator('.native-player.preview')).toBeVisible();
     });
 }
@@ -61,6 +67,10 @@ for (const provider of ['xtream', 'stalker', 'm3u'] as const) {
 test('expanded guide shows supplied days and descriptions, windows rows and keeps playback', async ({
     page,
 }) => {
+    const midnight = new Date();
+    midnight.setHours(0, 0, 0, 0);
+    // Keep the initial programme window stable while checking Tab order.
+    await page.clock.setFixedTime(new Date(midnight.getTime() + 60000));
     await start(page);
     await page.route(`${backend}/xtream?**`, async (route) => {
         if (
@@ -68,8 +78,6 @@ test('expanded guide shows supplied days and descriptions, windows rows and keep
             'get_short_epg'
         )
             return route.continue();
-        const midnight = new Date();
-        midnight.setHours(0, 0, 0, 0);
         await route.fulfill({
             json: {
                 payload: {
@@ -99,7 +107,18 @@ test('expanded guide shows supplied days and descriptions, windows rows and keep
     await expect(guide.locator('[data-focus="guide-close"]')).toBeFocused();
     await expect(guide.locator('[data-focus^="guide-day-"]')).toHaveCount(7);
     await page.setViewportSize({ width: 1280, height: 720 });
-    await checkHorizontalRail(page, guide.locator('.programme-guide-days'));
+    await checkHorizontalRail(
+        page,
+        guide.locator('.programme-guide-days'),
+        'stay'
+    );
+    // Check Tab order at list origin; the current-time window is exercised below.
+    await guide
+        .getByRole('region', { name: 'Programmes', exact: true })
+        .evaluate((list) => {
+            list.scrollTop = 0;
+        });
+    await expect(guide.locator('[data-programme-index="0"]')).toBeVisible();
     const lastDate = guide.locator('.programme-guide-days button').last();
     const firstProgramme = guide.locator('.programme-guide-row').first();
     await lastDate.focus();
@@ -135,7 +154,7 @@ test('expanded guide shows supplied days and descriptions, windows rows and keep
                     getComputedStyle(element, '::-webkit-scrollbar-thumb')
                         .backgroundColor
             )
-    ).toBe('rgb(82, 107, 92)');
+    ).toBe('rgb(242, 245, 250)');
     await page.keyboard.press('ArrowDown');
     expect(
         await guide
@@ -153,7 +172,7 @@ test('expanded guide shows supplied days and descriptions, windows rows and keep
     expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-focus="player-guide"]')).toBeFocused();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await page.getByRole('button', { name: 'Expand guide' }).click();
     await expect(guide).toBeVisible();
     await page.keyboard.press('Escape');
@@ -272,7 +291,7 @@ test('channel drawer restores a playing row beyond its first window and preserve
     );
     await addSource(page, 'm3u');
     const video = await playLive(page);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('[data-focus="live-fullscreen"]')).toBeFocused();
     await page.locator('.channel').first().focus();
     for (let i = 0; i < 75; i++) await page.keyboard.press('ArrowDown');

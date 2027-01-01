@@ -47,6 +47,7 @@ function supported(
             externalSubtitles: true,
             subtitleDelay: true,
             subtitleStyle: true,
+            subtitlePosition: true,
         },
         ...overrides,
     };
@@ -92,32 +93,37 @@ function createController() {
         support: signal<EmbeddedMpvSupport | null>(supported()),
         session: signal<EmbeddedMpvSession | null>(session()),
         stalled: signal(false),
-        togglePaused: jest.fn<Promise<void>, []>().mockResolvedValue(undefined),
-        seekTo: jest.fn<Promise<void>, [number]>().mockResolvedValue(undefined),
-        seekBy: jest.fn<Promise<boolean>, [number]>().mockResolvedValue(true),
-        applyVolume: jest
-            .fn<Promise<void>, [number]>()
+        togglePaused: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+        seekTo: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setAudioTrack: jest
-            .fn<Promise<void>, [number]>()
+        seekBy: vi
+            .fn<(...args: [number]) => Promise<boolean>>()
+            .mockResolvedValue(true),
+        applyVolume: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setSubtitleTrack: jest
-            .fn<Promise<void>, [number]>()
+        setAudioTrack: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setSpeed: jest
-            .fn<Promise<void>, [number]>()
+        setSubtitleTrack: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setAspect: jest
-            .fn<Promise<void>, [string]>()
+        setSpeed: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        startRecording: jest
+        setAspect: vi
+            .fn<(...args: [string]) => Promise<void>>()
+            .mockResolvedValue(undefined),
+        startRecording: vi
             .fn<
-                Promise<EmbeddedMpvSession['recording'] | null>,
-                [string | undefined, string]
+                (
+                    ...args: [string | undefined, string]
+                ) => Promise<EmbeddedMpvSession['recording'] | null>
             >()
             .mockResolvedValue(null),
-        stopRecording: jest
-            .fn<Promise<EmbeddedMpvSession['recording'] | null>, []>()
+        stopRecording: vi
+            .fn<() => Promise<EmbeddedMpvSession['recording'] | null>>()
             .mockResolvedValue(null),
     };
 }
@@ -187,9 +193,53 @@ describe('EmbeddedMpvControlsAdapter', () => {
         });
     }
 
+    it('projects fit capability and forwards choices to the active player owner', () => {
+        const mode = signal<'original' | 'crop' | 'stretch'>('original');
+        const available = signal(true);
+        const select = vi.fn();
+        adapter.configure({
+            playback,
+            seriesNavigation,
+            recordingFolder: signal('/recordings'),
+            videoFit: { mode, available, select },
+        });
+        expect(adapter.capabilities().videoFit).toBe(true);
+        adapter.commands.setVideoFit('stretch');
+        expect(select).toHaveBeenCalledWith('stretch');
+        mode.set('stretch');
+        expect(adapter.state().videoFit).toBe('stretch');
+        available.set(false);
+        expect(adapter.capabilities().videoFit).toBe(false);
+    });
+
     it('returns safe empty defaults before it is configured', () => {
         expect(adapter.capabilities()).toEqual(DEFAULT_PLAYER_CAPABILITIES);
         expect(adapter.state()).toEqual(createEmptyControlsState());
+    });
+
+    it('sends volume to the audio owner while transport stays on the selected view', () => {
+        const audioOwner = createController();
+        audioOwner.session.set(session({ volume: 0.4 }));
+        const volumeCommandsEnabled = signal(false);
+        adapter.configure({
+            playback,
+            seriesNavigation,
+            recordingFolder: signal('/recordings'),
+            volumeController: () => audioOwner,
+            volumeCommandsEnabled,
+        });
+
+        expect(adapter.state().volume).toBe(0.4);
+        adapter.commands.setVolume(0.8);
+        expect(audioOwner.applyVolume).not.toHaveBeenCalled();
+
+        volumeCommandsEnabled.set(true);
+        adapter.commands.setVolume(0.6);
+        adapter.commands.togglePlay();
+        expect(audioOwner.applyVolume).toHaveBeenCalledWith(0.6);
+        expect(controller.applyVolume).not.toHaveBeenCalled();
+        expect(controller.togglePaused).toHaveBeenCalledTimes(1);
+        expect(audioOwner.togglePaused).not.toHaveBeenCalled();
     });
 
     it('derives baseline, optional, and VOD series capabilities', () => {
@@ -203,14 +253,18 @@ describe('EmbeddedMpvControlsAdapter', () => {
             externalSubtitles: true,
             subtitleDelay: true,
             subtitleStyle: true,
+            subtitlePosition: true,
             qualityLevels: false,
             playbackSpeed: true,
             aspectRatio: true,
+            videoFit: false,
             recording: true,
             pictureInPicture: false,
             fullscreen: true,
             seriesNavigation: true,
             streamStats: false,
+            liveEdge: false,
+            pictureAdjust: false,
         });
 
         controller.support.set(
@@ -233,14 +287,18 @@ describe('EmbeddedMpvControlsAdapter', () => {
             externalSubtitles: false,
             subtitleDelay: false,
             subtitleStyle: false,
+            subtitlePosition: false,
             qualityLevels: false,
             playbackSpeed: false,
             aspectRatio: false,
+            videoFit: false,
             recording: false,
             pictureInPicture: false,
             fullscreen: true,
             seriesNavigation: true,
             streamStats: false,
+            liveEdge: false,
+            pictureAdjust: false,
         });
     });
 
@@ -275,6 +333,69 @@ describe('EmbeddedMpvControlsAdapter', () => {
         expect(adapter.state().canSeek).toBe(false);
         expect(adapter.state().canPreviousEpisode).toBe(false);
         expect(adapter.state().canNextEpisode).toBe(false);
+    });
+
+    describe('jump to live edge', () => {
+        const liveTs = (bufferedAheadSeconds: number) =>
+            session({
+                durationSeconds: null,
+                stats: { container: 'mpegts', bufferedAheadSeconds },
+            });
+
+        beforeEach(() => {
+            playback.set(LIVE_PLAYBACK);
+            configure();
+        });
+
+        it('offers the jump only for live MPEG-TS', () => {
+            controller.session.set(liveTs(23));
+            expect(adapter.capabilities().liveEdge).toBe(true);
+
+            controller.session.set(
+                session({
+                    stats: { container: 'hls', bufferedAheadSeconds: 23 },
+                })
+            );
+            expect(adapter.capabilities().liveEdge).toBe(false);
+
+            controller.session.set(liveTs(23));
+            playback.set(VOD_PLAYBACK);
+            expect(adapter.capabilities().liveEdge).toBe(false);
+        });
+
+        it('does nothing at or below the 3 s target, and jumps just above it', () => {
+            controller.session.set(liveTs(3));
+            expect(adapter.capabilities().liveEdge).toBe(true);
+            expect(adapter.jumpToLiveEdge()).toBe(false);
+            expect(controller.seekBy).not.toHaveBeenCalled();
+
+            controller.session.set(liveTs(3.4));
+            expect(adapter.jumpToLiveEdge()).toBe(true);
+            expect(controller.seekBy).toHaveBeenCalledTimes(1);
+            expect(controller.seekBy.mock.calls[0][0]).toBeCloseTo(0.4);
+        });
+
+        it('seeks forward through mpv by the buffer minus 3 s', () => {
+            controller.session.set(liveTs(23));
+
+            adapter.commands.jumpToLiveEdge();
+
+            expect(controller.seekBy).toHaveBeenCalledWith(20);
+        });
+
+        it('ignores the command for HLS and VOD', () => {
+            controller.session.set(
+                session({
+                    stats: { container: 'hls', bufferedAheadSeconds: 23 },
+                })
+            );
+            expect(adapter.jumpToLiveEdge()).toBe(false);
+
+            controller.session.set(liveTs(23));
+            playback.set(VOD_PLAYBACK);
+            expect(adapter.jumpToLiveEdge()).toBe(false);
+            expect(controller.seekBy).not.toHaveBeenCalled();
+        });
     });
 
     it('maps session state, presets, seekability, stalled state, and reactive series navigation', () => {
@@ -333,11 +454,12 @@ describe('EmbeddedMpvControlsAdapter', () => {
                 id: 1,
                 label: 'English · Default',
                 selected: true,
+                title: 'English',
             },
             { id: 2, label: 'Audio 2', selected: false },
         ]);
         expect(adapter.state().subtitleTracks).toEqual([
-            { id: 3, label: 'de', selected: true },
+            { id: 3, label: 'de', selected: true, language: 'de' },
             { id: 4, label: 'Subtitle 2', selected: false },
         ]);
     });

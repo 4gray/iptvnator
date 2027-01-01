@@ -1,3 +1,4 @@
+import type { Mocked } from 'vitest';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -23,21 +24,24 @@ function createFakeController() {
     const state: WritableSignal<PlayerControlsState> = signal(
         createEmptyControlsState()
     );
-    const commands: jest.Mocked<PlayerControlsCommands> = {
-        togglePlay: jest.fn(),
-        seekTo: jest.fn(),
-        seekBy: jest.fn(),
-        setVolume: jest.fn(),
-        setAudioTrack: jest.fn(),
-        setSubtitleTrack: jest.fn(),
-        addExternalSubtitleFile: jest.fn(),
-        setSubtitleDelay: jest.fn(),
-        setSubtitleStyle: jest.fn(),
-        setQualityLevel: jest.fn(),
-        setPlaybackSpeed: jest.fn(),
-        setAspectRatio: jest.fn(),
-        toggleRecording: jest.fn(),
-        togglePictureInPicture: jest.fn(),
+    const commands: Mocked<PlayerControlsCommands> = {
+        togglePlay: vi.fn(),
+        seekTo: vi.fn(),
+        seekBy: vi.fn(),
+        setVolume: vi.fn(),
+        setAudioTrack: vi.fn(),
+        setSubtitleTrack: vi.fn(),
+        addExternalSubtitleFile: vi.fn(),
+        setSubtitleDelay: vi.fn(),
+        setSubtitleStyle: vi.fn(),
+        setQualityLevel: vi.fn(),
+        setPlaybackSpeed: vi.fn(),
+        setVideoFit: vi.fn(),
+        setAspectRatio: vi.fn(),
+        toggleRecording: vi.fn(),
+        togglePictureInPicture: vi.fn(),
+        jumpToLiveEdge: vi.fn(),
+        setPictureAdjustments: vi.fn(),
     };
     const controller: PlayerController = { capabilities, state, commands };
     return { controller, capabilities, state, commands };
@@ -112,6 +116,7 @@ describe('PlayerControlsComponent dock', () => {
                     NEXT_EPISODE: 'Next episode',
                     BACK_10_SECONDS: 'Back 10 seconds',
                     FORWARD_10_SECONDS: 'Forward 10 seconds',
+                    JUMP_TO_LIVE: 'Jump to live',
                     MUTE: 'Mute',
                     UNMUTE: 'Unmute',
                     LIVE_STREAM: 'Live stream',
@@ -181,6 +186,56 @@ describe('PlayerControlsComponent dock', () => {
             'Forward 10 seconds',
             'Next episode',
         ]);
+    });
+
+    describe('jump to live', () => {
+        const jumpButton = () =>
+            query(
+                '[data-test-id="player-controls-jump-to-live"]'
+            ) as HTMLButtonElement | null;
+
+        it('is absent unless the engine offers it', () => {
+            setState({ isLive: true, status: 'playing' });
+            fixture.detectChanges();
+
+            expect(jumpButton()).toBeNull();
+        });
+
+        it('sits directly right of play and seeks to the live edge', () => {
+            setCapabilities({ liveEdge: true });
+            setState({ isLive: true, status: 'playing' });
+            fixture.detectChanges();
+
+            const labels = Array.from(
+                fixture.nativeElement.querySelectorAll(
+                    '.player-controls__transport button'
+                ) as NodeListOf<HTMLElement>
+            ).map((button) => button.getAttribute('aria-label'));
+            expect(labels).toEqual(['Pause', 'Jump to live']);
+            // Play owns the centre column; the jump button joins the side
+            // column after it, so its appearance never moves play.
+            const transport = query('.player-controls__transport');
+            const columns = Array.from(transport?.children ?? []);
+            expect(columns.map((column) => column.className)).toEqual([
+                expect.stringContaining(
+                    'player-controls__transport-side--start'
+                ),
+                expect.stringContaining('player-controls__play'),
+                'player-controls__transport-side',
+            ]);
+            expect(columns[2].contains(jumpButton())).toBe(true);
+            expect(jumpButton()?.querySelector('mat-icon')?.textContent).toBe(
+                'fast_forward'
+            );
+
+            // Always enabled: whether there is backlog to skip is the
+            // engine's call at click time.
+            expect(jumpButton()?.disabled).toBe(false);
+            jumpButton()?.click();
+            expect(fake.commands.jumpToLiveEdge).toHaveBeenCalledTimes(1);
+            fixture.detectChanges();
+            expect(query('.player-controls__feedback')).toBeNull();
+        });
     });
 
     describe('timeline row', () => {
@@ -346,8 +401,8 @@ describe('PlayerControlsComponent dock', () => {
                 ) as NodeListOf<HTMLElement>
             ).map((separator) => separator.style.left);
             expect(separators).toHaveLength(2);
-            expect(separators[0]).toContain('calc(25% - 2px)');
-            expect(separators[1]).toContain('calc(75% - 2px)');
+            expect(separators[0]).toContain('25% - 2px');
+            expect(separators[1]).toContain('75% - 2px');
             expect(
                 segments.map(
                     (s) =>
@@ -578,7 +633,7 @@ describe('PlayerControlsComponent dock', () => {
             expect(card).not.toBeNull();
             expect(card?.textContent).toContain('The Third One');
 
-            const next = jest.fn();
+            const next = vi.fn();
             component.nextEpisodeRequested.subscribe(next);
             card?.click();
             expect(next).toHaveBeenCalledTimes(1);
@@ -603,7 +658,7 @@ describe('PlayerControlsComponent dock', () => {
                     ) as HTMLButtonElement
                 ).disabled
             ).toBe(true);
-            const next = jest.fn();
+            const next = vi.fn();
             component.nextEpisodeRequested.subscribe(next);
             card?.click();
             expect(next).toHaveBeenCalledTimes(1);
@@ -616,7 +671,7 @@ describe('PlayerControlsComponent dock', () => {
                 query('[data-test-id="player-controls-up-next"]')
             ).not.toBeNull();
 
-            component.settings.open('speed');
+            query('[data-test-id="player-controls-settings-button"]')?.click();
             fixture.detectChanges();
             expect(
                 query('[data-test-id="player-controls-up-next"]')
@@ -632,6 +687,34 @@ describe('PlayerControlsComponent dock', () => {
             expect(
                 query('[data-test-id="player-controls-up-next"]')
             ).toBeNull();
+        });
+
+        it('dismisses on Escape wherever focus is', () => {
+            nearTheEnd();
+            fixture.detectChanges();
+            expect(
+                query('[data-test-id="player-controls-up-next"]')
+            ).not.toBeNull();
+
+            const escape = new KeyboardEvent('keydown', {
+                key: 'Escape',
+                bubbles: true,
+                cancelable: true,
+            });
+            document.body.dispatchEvent(escape);
+            fixture.detectChanges();
+            expect(escape.defaultPrevented).toBe(true);
+            expect(
+                query('[data-test-id="player-controls-up-next"]')
+            ).toBeNull();
+
+            const again = new KeyboardEvent('keydown', {
+                key: 'Escape',
+                bubbles: true,
+                cancelable: true,
+            });
+            document.body.dispatchEvent(again);
+            expect(again.defaultPrevented).toBe(false);
         });
 
         it('stays closed for this episode once dismissed', () => {
@@ -662,7 +745,7 @@ describe('PlayerControlsComponent dock', () => {
                 query('[data-test-id="player-controls-up-next"]')?.closest(
                     '.player-controls__up-next--compact'
                 )
-            ).not.toBeNull();
+            ).toBeInstanceOf(HTMLElement);
         });
     });
 

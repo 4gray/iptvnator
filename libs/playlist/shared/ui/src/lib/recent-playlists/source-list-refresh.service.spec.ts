@@ -12,20 +12,19 @@ import {
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
 import { of } from 'rxjs';
+import { XtreamSelectedCatalogRefreshService } from '@iptvnator/services/xtream-catalog-refresh';
 import { DialogService } from '@iptvnator/ui/components';
 import {
     DatabaseService,
     DataService,
     DbOperationEvent,
     PlaybackPositionService,
-    PlaylistDeleteActionService,
-    PlaylistRefreshService,
     RuntimeCapabilitiesService,
-    SortBy,
-    SortOrder,
-    SortService,
     SourceActivityService,
 } from '@iptvnator/services';
+import { PlaylistDeleteActionService } from '@iptvnator/services/playlist-delete-action';
+import { PlaylistRefreshService } from '@iptvnator/services/playlist-refresh';
+import { SortBy, SortOrder, SortService } from '@iptvnator/services/sort';
 import {
     CONNECTIVITY_GUARD_RESET,
     PLAYLIST_UPDATE,
@@ -84,6 +83,10 @@ function createPlaylistMeta(
 }
 
 describe('SourceListRefreshService', () => {
+    const inPlaceRefresh = {
+        progress: signal<unknown>(null),
+        refresh: jest.fn(),
+    };
     let component: SourceListRefreshService;
     let databaseService: {
         readAppState: jest.Mock;
@@ -126,6 +129,11 @@ describe('SourceListRefreshService', () => {
     let store: MockStore;
 
     beforeEach(async () => {
+        // The Xtream cases below cover the refresh that clears first; the
+        // in-place case removes the switch again.
+        localStorage.setItem('iptvnator.xtreamRefreshInPlace', 'off');
+        inPlaceRefresh.progress.set(null);
+        inPlaceRefresh.refresh.mockReset();
         databaseService = {
             readAppState: jest.fn().mockResolvedValue({ value: null }),
             setAppState: jest.fn().mockResolvedValue(true),
@@ -176,6 +184,10 @@ describe('SourceListRefreshService', () => {
         await TestBed.configureTestingModule({
             providers: [
                 SourceListRefreshService,
+                {
+                    provide: XtreamSelectedCatalogRefreshService,
+                    useValue: inPlaceRefresh,
+                },
                 provideMockStore({
                     selectors: [
                         { selector: selectPlaylistsLoadingFlag, value: true },
@@ -339,6 +351,48 @@ describe('SourceListRefreshService', () => {
         expect(component.isRefreshing(item._id)).toBe(false);
         expect(component.progress(item._id)).toBeNull();
         expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    it('shows download and save phases of an in-place Xtream refresh', async () => {
+        localStorage.removeItem('iptvnator.xtreamRefreshInPlace');
+        const item = createPlaylistMeta({ _id: 'playlist-in-place' });
+        const download = createDeferred<void>();
+        const started = createDeferred<void>();
+        inPlaceRefresh.refresh.mockImplementation(() => {
+            started.resolve();
+            return download.promise;
+        });
+        let confirmPromise: Promise<void> | undefined;
+        dialogService.openConfirmDialog.mockImplementation(
+            ({ onConfirm }: { onConfirm?: () => Promise<void> }) => {
+                confirmPromise = onConfirm?.();
+            }
+        );
+
+        component.refresh(item);
+        await started.promise;
+        inPlaceRefresh.progress.set({
+            playlistId: item._id,
+            type: 'live',
+            phase: 'saving-content',
+            current: 1,
+            total: 4,
+        });
+        TestBed.tick();
+
+        expect(component.message(item)).toBe(
+            'WORKSPACE.SHELL.XTREAM_IMPORT_SAVING'
+        );
+        expect(component.progress(item._id)).toBe(25);
+        // Nothing to abort: the saved catalog is untouched until the download ends.
+        expect(component.canCancel(item)).toBe(false);
+        expect(
+            databaseService.deleteXtreamPlaylistContent
+        ).not.toHaveBeenCalled();
+
+        download.resolve();
+        await confirmPromise;
+        expect(component.isRefreshing(item._id)).toBe(false);
     });
 
     it('dispatches playlist meta with updateDate after Xtream refresh setup succeeds', async () => {

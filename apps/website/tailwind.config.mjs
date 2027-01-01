@@ -1,6 +1,13 @@
 import typography from '@tailwindcss/typography';
 
-/** @type {import('tailwindcss').Config} */
+/**
+ * "On air" tokens. Surfaces are the app's own slate, the accent is the app's
+ * own blue, so a screenshot and the page around it read as one screen.
+ * Text uses 50–400 only (400 is the dimmest step that keeps 4.5:1 on every
+ * surface up to 800); 500 and darker are fills.
+ *
+ * @type {import('tailwindcss').Config}
+ */
 export default {
   content: ['./src/**/*.{astro,html,js,jsx,md,mdx,ts,tsx}'],
   darkMode: 'class',
@@ -8,67 +15,52 @@ export default {
     extend: {
       colors: {
         surface: {
-          950: '#0a0a08',
-          900: '#121210',
-          850: '#1a1a17',
-          800: '#22221e',
-          700: '#2e2e28',
-          600: '#3a3a33',
-          500: '#52524a',
-          400: '#6b6b62',
-          300: '#8a8a80',
-          200: '#b0b0a6',
-          100: '#d4d4cc',
-          50: '#f0f0eb',
+          950: '#0b1018',
+          900: '#111621',
+          850: '#161b26',
+          800: '#1e2330',
+          700: '#272e40',
+          600: '#38415a',
+          500: '#566079',
+          400: '#8f98ae',
+          300: '#a1aabd',
+          200: '#c3cad9',
+          100: '#d9dfeb',
+          50: '#e6eaf2',
         },
         accent: {
-          950: '#021c1c',
-          900: '#053838',
-          800: '#0a5454',
-          700: '#107070',
-          600: '#178c8c',
-          500: '#20a8a8',
-          400: '#38c4c4',
-          300: '#5ee0e0',
-          200: '#8aecec',
-          100: '#b8f4f4',
-          50: '#e0fafa',
+          950: '#071225',
+          900: '#12264a',
+          800: '#1d3c72',
+          700: '#2f5da6',
+          600: '#5489dc',
+          500: '#78adff',
+          400: '#92bdff',
+          300: '#abccff',
+          200: '#c8deff',
+          100: '#e0ecff',
+          50: '#f0f6ff',
         },
-        warm: {
-          500: '#d4a853',
-          400: '#e0bc6a',
-          300: '#ecd08a',
-        },
+        /** Ident colour of the channel an element belongs to; set with `--ch`. */
+        ch: 'var(--ch)',
+        live: '#ff6b6b',
+        gold: '#ffcf5c',
+        violet: '#a99bff',
+        warm: '#ff8a5c',
       },
       fontFamily: {
-        display: [
-          '"Bricolage Grotesque Variable"',
-          '"Bricolage Grotesque"',
-          '"DM Sans"',
-          'system-ui',
-          'sans-serif',
-        ],
-        body: ['"DM Sans"', 'system-ui', 'sans-serif'],
+        display: ['"Archivo Variable"', 'Archivo', 'system-ui', 'sans-serif'],
+        body: ['"Atkinson Hyperlegible Next Variable"', 'system-ui', 'sans-serif'],
         mono: ['"IBM Plex Mono"', 'monospace'],
       },
       fontSize: {
-        '7xl': ['4.5rem', { lineHeight: '1.02', letterSpacing: '-0.03em' }],
-        '8xl': ['6rem', { lineHeight: '0.98', letterSpacing: '-0.035em' }],
-        '9xl': ['8rem', { lineHeight: '0.95', letterSpacing: '-0.04em' }],
+        '5xl': ['3rem', { lineHeight: '1' }],
+        '6xl': ['3.75rem', { lineHeight: '0.98' }],
+        '7xl': ['4.5rem', { lineHeight: '0.96' }],
+        '8xl': ['5.5rem', { lineHeight: '0.94' }],
       },
-      animation: {
-        'fade-up': 'fadeUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards',
-        'fade-in': 'fadeIn 0.6s ease forwards',
-      },
-      keyframes: {
-        fadeUp: {
-          '0%': { opacity: '0', transform: 'translateY(30px)' },
-          '100%': { opacity: '1', transform: 'translateY(0)' },
-        },
-        fadeIn: {
-          '0%': { opacity: '0' },
-          '100%': { opacity: '1' },
-        },
+      typography: {
+        DEFAULT: { css: { maxWidth: '68ch' } },
       },
     },
   },

@@ -1,6 +1,7 @@
 import { normalizeParentalLockRelockMinutes } from '@iptvnator/shared/interfaces';
 import { SettingsStore } from '../settings-store.service';
 import { mirrorParentalLockEnabledSetting } from './parental-lock-bridge';
+import { parentalLockLogger as logger } from './parental-lock-logger';
 
 type SettingsWriter = Pick<
     InstanceType<typeof SettingsStore>,
@@ -54,7 +55,7 @@ export async function persistParentalLockEnabled(
     try {
         await settings.updateSettings({ parentalLockEnabled: enabled });
     } catch (error) {
-        console.error('Failed to persist the parental lock switch.', error);
+        logger.error('Failed to persist the parental lock switch.', error);
         await undo();
         return false;
     }
@@ -87,7 +88,7 @@ export async function persistParentalLockRelockMinutes(
         });
         return true;
     } catch (error) {
-        console.error('Failed to persist the relock timeout.', error);
+        logger.error('Failed to persist the relock timeout.', error);
         await settings
             .updateSettings({
                 parentalLockRelockMinutes:

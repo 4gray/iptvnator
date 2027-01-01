@@ -4,7 +4,7 @@ import type { BrowserWindow } from 'electron';
 // DOWNLOADS_UPDATE_EVENT: recording state changes ride the embedded-MPV
 // session snapshot cadence, and a shared ping would make every transition
 // refetch the (availability-probed) downloads list too.
-export const RECORDINGS_UPDATE_EVENT = 'RECORDINGS_UPDATE_EVENT';
+const RECORDINGS_UPDATE_EVENT = 'RECORDINGS_UPDATE_EVENT';
 
 let mainWindow: BrowserWindow | null = null;
 

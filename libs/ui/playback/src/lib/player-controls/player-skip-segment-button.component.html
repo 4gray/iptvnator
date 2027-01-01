@@ -1,0 +1,84 @@
+<!-- No chrome hover/focus bindings: a button leaves the DOM the moment it
+     seeks, and a pointerleave or focusout that never fires would pin the dock
+     open. A click on a <button> never reaches the surface's click-to-pause.
+     "Undo" and "Skip" can show together: a recap that runs straight into the
+     intro offers the next skip while the last one can still be taken back. -->
+@if (canUndo()) {
+    <button
+        type="button"
+        class="player-skip__button player-skip__button--undo"
+        data-test-id="player-controls-skip-undo"
+        (click)="undo()"
+    >
+        <mat-icon aria-hidden="true">undo</mat-icon>
+        <span>{{ 'EMBEDDED_MPV.PLAYER.SKIP_UNDO' | translate }}</span>
+    </button>
+}
+@if (segment()) {
+    <button
+        type="button"
+        class="player-skip__button"
+        data-test-id="player-controls-skip-segment"
+        (click)="skip()"
+    >
+        <span>{{ labelKey() | translate }}</span>
+        <mat-icon aria-hidden="true">skip_next</mat-icon>
+    </button>
+}
+@if (consentPrompt()) {
+    <!-- Asked once: the answer is saved either way, and Settings > Playback
+         changes it later. Not a dialog, so playback and focus stay put. -->
+    <section
+        class="player-skip__consent"
+        role="group"
+        [attr.aria-label]="'EMBEDDED_MPV.PLAYER.SKIP_ONLINE_TITLE' | translate"
+        data-test-id="player-controls-skip-consent"
+        (focusin)="consentFocused.set(true)"
+        (focusout)="consentFocused.set(false)"
+    >
+        <p class="player-skip__consent-title">
+            {{ 'EMBEDDED_MPV.PLAYER.SKIP_ONLINE_TITLE' | translate }}
+        </p>
+        <p class="player-skip__consent-text">
+            {{ 'EMBEDDED_MPV.PLAYER.SKIP_ONLINE_TEXT' | translate }}
+        </p>
+        <div class="player-skip__consent-actions">
+            <button
+                type="button"
+                class="player-skip__consent-action"
+                data-test-id="player-controls-skip-consent-decline"
+                (click)="answerConsent(false)"
+            >
+                {{ 'EMBEDDED_MPV.PLAYER.SKIP_ONLINE_DECLINE' | translate }}
+            </button>
+            <button
+                type="button"
+                class="player-skip__consent-action player-skip__consent-action--primary"
+                data-test-id="player-controls-skip-consent-allow"
+                (click)="answerConsent(true)"
+            >
+                {{ 'EMBEDDED_MPV.PLAYER.SKIP_ONLINE_ALLOW' | translate }}
+            </button>
+        </div>
+    </section>
+}
+<!-- Read out by screen readers: the offer when it appears, and that a skip
+     (pressed or automatic) happened and can be taken back. When segments
+     touch, both buttons are named, since S then skips again and only the
+     "Undo" button goes back. Always in the DOM, because a live region only
+     announces changes made after it exists. -->
+<span
+    class="cdk-visually-hidden"
+    role="status"
+    aria-live="polite"
+    data-test-id="player-controls-skip-status"
+>
+    @if (segment() && canUndo()) {
+        {{ 'EMBEDDED_MPV.PLAYER.SKIP_UNDO' | translate }}.
+        {{ labelKey() | translate }}
+    } @else if (segment()) {
+        {{ labelKey() | translate }}
+    } @else if (canUndo()) {
+        {{ 'EMBEDDED_MPV.PLAYER.SKIP_DONE' | translate }}
+    }
+</span>

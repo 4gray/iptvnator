@@ -14,7 +14,7 @@ describe('normalizeXtreamPendingRestoreState', () => {
         [true, ['1995'], {}],
         [{ value: 949 }, Infinity, {}],
     ])(
-        'normalizes saved identity %p / %p at the backup boundary',
+        'normalizes saved identity %o / %o at the backup boundary',
         (tmdbId, releaseYear, expected) => {
             const input = {
                 favorites: [
@@ -49,7 +49,7 @@ describe('normalizeXtreamPendingRestoreState', () => {
     );
 
     it.each(['absent', 'identity_conflict', undefined])(
-        'preserves availability %p from old browser cache through normalized pending retries',
+        'preserves availability %o from old browser cache through normalized pending retries',
         (reason) => {
             const input = {
                 favorites: [
@@ -98,7 +98,7 @@ describe('normalizeXtreamPendingRestoreState', () => {
         ['unknown', 'absent', { catalogStatus: 'unknown' }],
         ['invalid', 'absent', {}],
     ])(
-        'allowlists snapshot availability %p / %p',
+        'allowlists snapshot availability %o / %o',
         (catalogStatus, catalogMissingReason, expected) => {
             const state = normalizeXtreamPendingRestoreState({
                 favorites: [
@@ -192,8 +192,8 @@ describe('normalizeXtreamPendingRestoreState', () => {
         playbackPositions: [],
     };
 
-    it.each([null, undefined, 'text', 42, []])(
-        'returns an empty state for non-object input %p',
+    it.each([[null], [undefined], ['text'], [42], [[]]])(
+        'returns an empty state for non-object input %o',
         (value) => {
             expect(normalizeXtreamPendingRestoreState(value)).toEqual(
                 emptyState

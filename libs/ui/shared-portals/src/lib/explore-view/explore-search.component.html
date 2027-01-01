@@ -1,0 +1,79 @@
+<div class="search" [class.search--open]="showList()">
+    <mat-icon class="search__icon" aria-hidden="true">search</mat-icon>
+    <input
+        #field
+        class="search__field"
+        type="search"
+        role="combobox"
+        autocomplete="off"
+        spellcheck="false"
+        aria-autocomplete="list"
+        data-test-id="explore-search"
+        [attr.aria-label]="'EXPLORE.SEARCH.LABEL' | translate"
+        [attr.aria-expanded]="showList()"
+        [attr.aria-controls]="listId"
+        [attr.aria-activedescendant]="activeId()"
+        [placeholder]="'EXPLORE.SEARCH.PLACEHOLDER' | translate"
+        (input)="onInput(field.value)"
+        (focus)="open.set(true)"
+        (keydown)="onKeydown($event)"
+    />
+    @if (searching()) {
+        <mat-spinner class="search__busy" diameter="16" />
+    }
+    <ul
+        class="search__list"
+        role="listbox"
+        [id]="listId"
+        [hidden]="!showList()"
+        [attr.aria-label]="'EXPLORE.SEARCH.LABEL' | translate"
+    >
+        @for (node of results(); track node.key; let index = $index) {
+            <!-- Combobox options: focus stays in the input, which handles the keys. -->
+            <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+            <li
+                class="search__option"
+                role="option"
+                [id]="listId + '-' + index"
+                [class.search__option--active]="index === active()"
+                [attr.aria-selected]="index === active()"
+                [attr.data-test-id]="'explore-search-' + node.key"
+                (pointerenter)="active.set(index)"
+                (pointerdown)="$event.preventDefault()"
+                (click)="pick(node)"
+            >
+                @if (node.imageUrl) {
+                    <img
+                        class="search__thumb"
+                        [class.search__thumb--person]="node.kind === 'person'"
+                        [src]="node.imageUrl"
+                        alt=""
+                        loading="lazy"
+                    />
+                } @else {
+                    <span
+                        class="search__thumb search__thumb--empty"
+                        [class.search__thumb--person]="node.kind === 'person'"
+                        aria-hidden="true"
+                        >{{ node.title.charAt(0) }}</span
+                    >
+                }
+                <span class="search__text">
+                    <span class="search__title">{{ node.title }}</span>
+                    <span class="search__meta">
+                        {{ kindKey(node) | translate }}
+                        @if (node.year) {
+                            · {{ node.year }}
+                        }
+                    </span>
+                </span>
+            </li>
+        } @empty {
+            @if (!searching()) {
+                <li class="search__none" role="presentation">
+                    {{ 'WORKSPACE.SWITCHER.NO_MATCHES' | translate }}
+                </li>
+            }
+        }
+    </ul>
+</div>

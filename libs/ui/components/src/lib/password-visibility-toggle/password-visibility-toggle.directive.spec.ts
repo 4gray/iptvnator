@@ -76,7 +76,7 @@ describe('PasswordVisibilityToggleDirective', () => {
 
     it('does not submit the surrounding form', () => {
         const form = document.createElement('form');
-        const submit = jest.fn((event: Event) => event.preventDefault());
+        const submit = vi.fn((event: Event) => event.preventDefault());
         form.addEventListener('submit', submit);
         const { button } = render();
         form.appendChild(button);

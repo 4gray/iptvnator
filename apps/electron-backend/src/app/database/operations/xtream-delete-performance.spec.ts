@@ -4,7 +4,16 @@ import * as schema from '@iptvnator/shared/database/schema';
 import { XTREAM_DATABASE_PERFORMANCE_PHASE } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import { createRecordingOperationPhaseCapture } from './performance-phase-capture.test-helpers';
+import {
+    armXtreamCatalogMerge,
+    disarmXtreamCatalogMerge,
+} from './xtream-catalog-merge-state';
 import { deleteXtreamContent } from './xtream.operations';
+
+jest.mock('./xtream-catalog-merge-state', () => ({
+    armXtreamCatalogMerge: jest.fn(),
+    disarmXtreamCatalogMerge: jest.fn(),
+}));
 
 /** Renders a drizzle filter the way the driver would, for asserting its scope. */
 function renderFilter(filter: SQL): { sql: string; params: unknown[] } {
@@ -237,6 +246,67 @@ describe('Xtream delete performance phases', () => {
                 phase: XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_XTREAM_DELETE_WRITE_TRANSACTIONS,
             },
         ]);
+    });
+
+    it('keeps the rows and arms a merge for a refresh that retains them', async () => {
+        const harness = createDeleteHarness();
+        const recording = createRecordingOperationPhaseCapture();
+        jest.mocked(armXtreamCatalogMerge).mockClear();
+        jest.mocked(disarmXtreamCatalogMerge).mockClear();
+
+        await expect(
+            deleteXtreamContent(
+                harness.db,
+                'playlist-1',
+                undefined,
+                recording.capture,
+                undefined,
+                undefined,
+                true
+            )
+        ).resolves.toEqual(
+            expect.objectContaining({
+                success: true,
+                hiddenCategories: [{ categoryType: 'live', xtreamId: 101 }],
+            })
+        );
+
+        // The user state is collected as for a replacement, but no content
+        // or category row leaves: the saves that follow merge into them.
+        expect(harness.deleteFilters).toEqual([]);
+        expect(armXtreamCatalogMerge).toHaveBeenCalledWith(
+            expect.anything(),
+            'playlist-1',
+            expect.arrayContaining(['live', 'movie', 'series'])
+        );
+        expect(disarmXtreamCatalogMerge).not.toHaveBeenCalled();
+        // The phase pair is still emitted, so the phase order of a refresh
+        // does not depend on the kill switch.
+        expect(recording.events.at(-1)).toEqual({
+            boundary: 'end',
+            metadata: { itemCount: 0 },
+            phase: XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_XTREAM_DELETE_WRITE_TRANSACTIONS,
+        });
+    });
+
+    it('rejects a startup invalidation for another source before anything is armed', async () => {
+        const harness = createDeleteHarness();
+        jest.mocked(armXtreamCatalogMerge).mockClear();
+
+        await expect(
+            deleteXtreamContent(
+                harness.db,
+                'playlist-1',
+                undefined,
+                undefined,
+                ['live'],
+                { playlistId: 'playlist-2' } as never,
+                true
+            )
+        ).rejects.toThrow('Invalid Xtream startup invalidation.');
+
+        expect(armXtreamCatalogMerge).not.toHaveBeenCalled();
+        expect(harness.deleteFilters).toEqual([]);
     });
 
     it('closes the write phase on cancellation and preserves error identity', async () => {

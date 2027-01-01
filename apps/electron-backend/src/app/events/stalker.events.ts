@@ -5,12 +5,12 @@ import type { SourceProbeContext } from '@iptvnator/shared/interfaces';
  * between the frontend and the electron backend.
  */
 
-import axios from 'axios';
 import { ipcMain } from 'electron';
 import {
     classifyStalkerAuthFailureBody,
     createPortalRequestFailureEnvelope,
     createStalkerAuthFailureMarker,
+    normalizeStalkerPortalPageResponse,
     PortalDebugEvent,
     STALKER_REQUEST,
     buildStalkerIdentityRequestContext,
@@ -27,6 +27,7 @@ import {
     requestWithValidatedRedirects,
     ValidatedAxiosRequestConfig,
 } from '../util/validated-axios';
+import { loadAxios } from '../util/lazy-axios';
 import {
     HostConnectivityGuardError,
     HostRequestToken,
@@ -173,9 +174,15 @@ ipcMain.handle(
             const authFailureBody = classifyStalkerAuthFailureBody(
                 response.data
             );
+            // An HTML page reached through redirects names where the portal
+            // really lives; endpoint discovery derives its next candidates
+            // from that address.
             const responseData = authFailureBody
                 ? createStalkerAuthFailureMarker(authFailureBody)
-                : response.data;
+                : normalizeStalkerPortalPageResponse(
+                      response.data,
+                      response.finalUrl
+                  );
 
             // Return the response data
             if (
@@ -264,7 +271,7 @@ ipcMain.handle(
             }
 
             // Format error response
-            if (axios.isAxiosError(error) && error.response) {
+            if (loadAxios().isAxiosError(error) && error.response) {
                 // A real HTTP response (5xx lands here via validateStatus).
                 // Same parseable message shape as the 4xx branch: only the
                 // message crosses ipcRenderer.invoke, and the renderer's
@@ -275,15 +282,15 @@ ipcMain.handle(
                 ) as Error & { status: number };
                 httpError.status = error.response.status;
                 throw httpError;
-            } else if (axios.isAxiosError(error)) {
+            } else if (loadAxios().isAxiosError(error)) {
                 // A real Error, not a plain object: Electron serializes
                 // handler rejections via toString(), so a plain object
                 // reaches the renderer as "[object Object]" and its
                 // timeout-vs-connection classification is lost — discovery
                 // would stop probing as if the whole host were unreachable.
-                throw new Error(
-                    error.message || 'Failed to fetch data from Stalker portal'
-                );
+                const message =
+                    error.message || 'Failed to fetch data from Stalker portal';
+                throw new Error(message, { cause: error });
             } else if (
                 error &&
                 typeof error === 'object' &&

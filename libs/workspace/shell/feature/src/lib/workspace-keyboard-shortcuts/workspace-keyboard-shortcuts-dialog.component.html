@@ -5,66 +5,38 @@
     [subtitle]="'WORKSPACE.SHORTCUTS.SUBTITLE' | translate"
 >
     <span class="shortcuts-dialog__platform" appDialogHeaderEnd>
-        <mat-icon aria-hidden="true">{{ data.platformIcon }}</mat-icon>
         {{ data.platformLabelKey | translate }}
     </span>
     <div class="shortcuts-dialog__groups">
         @for (group of groups; track group.id) {
             <section class="shortcuts-dialog__group">
-                <header class="shortcuts-dialog__group-header">
-                    <span
-                        class="shortcuts-dialog__group-icon"
-                        aria-hidden="true"
-                    >
-                        <mat-icon>{{ group.icon }}</mat-icon>
-                    </span>
-                    <h3>{{ group.labelKey | translate }}</h3>
-                </header>
-
-                <div class="shortcuts-dialog__rows">
-                    @for (item of group.items; track item.id) {
-                        <article class="shortcuts-dialog__row">
-                            <span
-                                class="shortcuts-dialog__action-icon"
-                                aria-hidden="true"
-                            >
-                                <mat-icon>{{ item.icon }}</mat-icon>
-                            </span>
-                            <span class="shortcuts-dialog__label">
-                                {{ item.labelKey | translate }}
-                            </span>
-                            <span class="shortcuts-dialog__chords">
-                                @for (chord of item.chords; track chord.id) {
-                                    <span
-                                        class="shortcuts-dialog__chord"
-                                        [attr.aria-label]="chord.ariaLabel"
-                                    >
-                                        @for (key of chord.keys; track key.id) {
-                                            <kbd
-                                                [attr.aria-label]="
-                                                    key.ariaLabel
-                                                "
-                                                [class.shortcuts-dialog__keycap--modifier]="
-                                                    key.isModifier
-                                                "
+                <h3>{{ group.labelKey | translate }}</h3>
+                @for (item of group.items; track item.id) {
+                    <div class="shortcuts-dialog__row">
+                        <span>{{ item.labelKey | translate }}</span>
+                        <span class="shortcuts-dialog__chords">
+                            @for (chord of item.chords; track chord.id) {
+                                <span
+                                    class="shortcuts-dialog__chord"
+                                    [attr.aria-label]="chord.ariaLabel"
+                                >
+                                    @for (key of chord.keys; track key.id) {
+                                        @if (!$first) {
+                                            <span
+                                                class="shortcuts-dialog__joiner"
+                                                aria-hidden="true"
+                                                >+</span
                                             >
-                                                {{ key.label }}
-                                            </kbd>
-                                            @if (!$last) {
-                                                <span
-                                                    class="shortcuts-dialog__joiner"
-                                                    aria-hidden="true"
-                                                >
-                                                    +
-                                                </span>
-                                            }
                                         }
-                                    </span>
-                                }
-                            </span>
-                        </article>
-                    }
-                </div>
+                                        <kbd [attr.aria-label]="key.ariaLabel">
+                                            {{ key.label }}
+                                        </kbd>
+                                    }
+                                </span>
+                            }
+                        </span>
+                    </div>
+                }
             </section>
         }
     </div>

@@ -1,9 +1,12 @@
 import { Injectable, signal } from '@angular/core';
 import {
-    PortalCategorySortMode,
-    persistPortalCategorySortMode,
-    restorePortalCategorySortMode,
-} from './category-sort';
+    NameSortMode,
+    persistNameSortMode,
+    restoreNameSortMode,
+} from '@iptvnator/shared/interfaces';
+
+export const WORKSPACE_CATEGORY_SORT_STORAGE_KEY =
+    'workspace-category-sort-mode';
 
 /**
  * The portal categories sort preference, shared by every rendered category
@@ -14,13 +17,13 @@ import {
  */
 @Injectable({ providedIn: 'root' })
 export class PortalCategorySortStateService {
-    private readonly _mode = signal<PortalCategorySortMode>(
-        restorePortalCategorySortMode()
+    private readonly _mode = signal<NameSortMode>(
+        restoreNameSortMode(WORKSPACE_CATEGORY_SORT_STORAGE_KEY)
     );
     readonly mode = this._mode.asReadonly();
 
-    setMode(mode: PortalCategorySortMode): void {
+    setMode(mode: NameSortMode): void {
         this._mode.set(mode);
-        persistPortalCategorySortMode(mode);
+        persistNameSortMode(WORKSPACE_CATEGORY_SORT_STORAGE_KEY, mode);
     }
 }

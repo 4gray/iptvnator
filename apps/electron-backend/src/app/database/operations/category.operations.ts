@@ -1,3 +1,8 @@
+import {
+    selectedXtreamCategoryCondition,
+    singleCategoryPolicy,
+} from './search-category-selection';
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import { XTREAM_DATABASE_PERFORMANCE_PHASE } from '@iptvnator/shared/interfaces';
@@ -9,6 +14,13 @@ import {
 } from './category-visibility';
 import type { DatabaseOperationPerformancePhaseCapture } from './performance-phase-capture';
 import { chunkValues } from './operation-control';
+import { isXtreamCatalogMergeArmed } from './xtream-catalog-merge-state';
+import { mergeXtreamCategories } from './xtream-category-merge';
+
+import {
+    exactRawCategoryIds,
+    rawCategoryEvidence,
+} from './xtream-raw-category-evidence';
 
 type XtreamCategoryInput = {
     category_name: string;
@@ -28,6 +40,7 @@ const categoryWireShape = {
     name: schema.categories.name,
     type: schema.categories.type,
     xtream_id: schema.categories.xtreamId,
+    rawCategoryId: schema.categories.rawCategoryId,
     hidden: schema.categories.hidden,
     locked: schema.categories.locked,
 };
@@ -45,24 +58,34 @@ function normalizeXtreamCategories(
     categories: XtreamCategoryInput[],
     type: 'live' | 'movies' | 'series',
     hiddenCategoryXtreamIds?: number[],
-    lockedCategoryXtreamIds?: number[]
+    lockedCategoryXtreamIds?: number[],
+    retainedCategoryIds?: [number, number][]
 ): XtreamCategoryValue[] {
+    const rawIds = exactRawCategoryIds(categories);
     const hiddenSet = new Set(hiddenCategoryXtreamIds || []);
     const lockedSet = new Set(lockedCategoryXtreamIds || []);
+    const retained = retainedCategoryIds && new Map(retainedCategoryIds);
 
-    return categories.flatMap((category) => {
+    return categories.flatMap((category, providerOrder) => {
         const xtreamId = normalizeXtreamCategoryId(category.category_id);
 
         if (xtreamId === null) {
             return [];
         }
 
+        const id = retained?.get(xtreamId);
+        // Reuse the row ID only once if the provider sends a duplicate category.
+        retained?.delete(xtreamId);
         return [
             {
+                id,
+                providerOrder: retained ? providerOrder : undefined,
                 playlistId,
                 name: category.category_name,
                 type,
                 xtreamId,
+                // Empty marks a known collision. NULL is reserved for old caches.
+                rawCategoryId: rawIds.get(xtreamId)?.raw ?? '',
                 hidden: hiddenSet.has(xtreamId),
                 locked: lockedSet.has(xtreamId),
             },
@@ -118,24 +141,44 @@ export async function getCategories(
     db: AppDatabase,
     playlistId: string,
     type: 'live' | 'movies' | 'series',
-    capturePhase?: DatabaseOperationPerformancePhaseCapture
+    capturePhase?: DatabaseOperationPerformancePhaseCapture,
+    snapshot?: CategorySelectionSnapshot
 ) {
-    // Xtream categories are inserted once in provider order and existing
-    // xtream IDs are preserved, so row id order represents server order.
-    // If partial category re-inserts are added later, persist a provider
-    // sort index instead of relying on the insertion id.
+    // Startup refresh retains category IDs and stores the new provider order.
+    // Older rows and first imports are already numbered in provider order.
+    const selected =
+        snapshot === undefined
+            ? undefined
+            : (
+                  await selectedXtreamCategoryCondition(
+                      db,
+                      singleCategoryPolicy(snapshot)
+                  )
+              )?.(false, false);
+    // A linked result is visible by its profile's choice. Keep the saved
+    // device-local hidden bit untouched for standalone and management reads.
     const query = db
-        .select(categoryWireShape)
+        .select(
+            selected
+                ? {
+                      ...categoryWireShape,
+                      hidden: sql<boolean>`0`.mapWith(schema.categories.hidden),
+                  }
+                : categoryWireShape
+        )
         .from(schema.categories)
         .where(
             and(
                 eq(schema.categories.playlistId, playlistId),
                 eq(schema.categories.type, type),
-                eq(schema.categories.hidden, false),
+                selected ?? eq(schema.categories.hidden, false),
                 unlockedCategoryCondition()
             )
         )
-        .orderBy(schema.categories.id);
+        .orderBy(
+            sql`coalesce(${schema.categories.providerOrder}, ${schema.categories.id})`,
+            schema.categories.id
+        );
 
     return capturePhase
         ? capturePhase.captureAsync(
@@ -153,7 +196,8 @@ export async function saveCategories(
     type: 'live' | 'movies' | 'series',
     hiddenCategoryXtreamIds?: number[],
     lockedCategoryXtreamIds?: number[],
-    capturePhase?: DatabaseOperationPerformancePhaseCapture
+    capturePhase?: DatabaseOperationPerformancePhaseCapture,
+    retainedCategoryIds?: [number, number][]
 ): Promise<{ success: boolean }> {
     if (!categories || categories.length === 0) {
         return { success: true };
@@ -169,9 +213,26 @@ export async function saveCategories(
             )
         );
 
-    if ((existingCategories[0]?.count ?? 0) > 0) {
+    // Saved categories stay as they are unless a refresh kept the rows to
+    // merge the new answer into them (see xtream-catalog-merge-state.ts).
+    const saved = (existingCategories[0]?.count ?? 0) > 0;
+    const merging =
+        saved &&
+        isXtreamCatalogMergeArmed(
+            db,
+            playlistId,
+            type === 'movies' ? 'movie' : type
+        );
+    if (saved && !merging) {
         return { success: true };
     }
+    // An empty list records the provider's order without naming row IDs:
+    // the merge finds each kept category by its provider ID.
+    if (merging) retainedCategoryIds = [];
+    const write = (rows: XtreamCategoryValue[]) =>
+        merging
+            ? mergeXtreamCategories(db, playlistId, type, rows)
+            : insertXtreamCategories(db, rows);
 
     const values = capturePhase
         ? capturePhase.captureSync(
@@ -182,7 +243,8 @@ export async function saveCategories(
                       categories,
                       type,
                       hiddenCategoryXtreamIds,
-                      lockedCategoryXtreamIds
+                      lockedCategoryXtreamIds,
+                      retainedCategoryIds
                   ),
               (result) => ({ itemCount: result.length })
           )
@@ -191,7 +253,8 @@ export async function saveCategories(
               categories,
               type,
               hiddenCategoryXtreamIds,
-              lockedCategoryXtreamIds
+              lockedCategoryXtreamIds,
+              retainedCategoryIds
           );
 
     if (values.length === 0) {
@@ -201,11 +264,11 @@ export async function saveCategories(
     if (capturePhase) {
         await capturePhase.captureAsync(
             XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_CATEGORIES_WRITE_TRANSACTIONS,
-            () => insertXtreamCategories(db, values),
+            () => write(values),
             () => ({ itemCount: values.length })
         );
     } else {
-        await insertXtreamCategories(db, values);
+        await write(values);
     }
 
     return { success: true };
@@ -216,7 +279,7 @@ export async function getAllCategories(
     playlistId: string,
     type: 'live' | 'movies' | 'series'
 ) {
-    return db
+    const categories = await db
         .select(categoryWireShape)
         .from(schema.categories)
         .where(
@@ -226,6 +289,17 @@ export async function getAllCategories(
             )
         )
         .orderBy(sql`name COLLATE NOCASE`);
+    // Old caches and collapsed decimal aliases have no authoritative ID.
+    // The editor must never synthesize one from the numeric lock index.
+    return categories.map(({ rawCategoryId, ...row }) => {
+        // A conflict needs a full refresh. Preserve its empty marker so
+        // only missing legacy evidence triggers automatic recovery.
+        if (rawCategoryId === '') return { ...row, rawCategoryId };
+        const raw = rawCategoryEvidence(rawCategoryId);
+        return raw !== null && Number(raw) === row.xtream_id
+            ? { ...row, rawCategoryId: raw }
+            : row;
+    });
 }
 
 export async function updateCategoryVisibility(

@@ -21,7 +21,7 @@ That means:
 - With server storage enabled, source definitions are shared by connected PWA
   and Electron clients. Each browser retains a local IndexedDB projection and
   its own Xtream user data. Progress and watched marks synchronize only after
-  enabling **Settings → Server → Viewing activity synchronization** on each
+  enabling **Settings → Connectivity → Viewing activity synchronization** on each
   client. Favorites have a separate **Sync favorites with this server** opt-in,
   initially off. Everyone with server access shares the consented collections.
 - Docker cannot launch local desktop players or Embedded MPV. If a stream does
@@ -85,6 +85,11 @@ Use `latest` for the simplest self-hosted setup. Pin `sha-<sha>` or
 when you want the Docker image to track a tagged IPTVnator release rather than
 every merge to `master`.
 
+After pulling an updated image, recreate the container with that image. In
+the installed PWA or browser, open **Settings → About → Check for updates**
+to check the app's server. Select **Refresh** when the new build is ready.
+An HTTPS deployment supports this on another device, such as an iPhone.
+
 ## Runtime Configuration
 
 The container writes `/usr/share/nginx/html/assets/app-config.js` on startup.
@@ -105,7 +110,14 @@ safe local defaults shown below.
 | `IPTVNATOR_DATA_DIR`                     | `/data` in the image    | Data root; the database is `<root>/databases/iptvnator.db`. Mount a volume here.                                                             |
 | `IPTVNATOR_ACCESS_TOKEN`                 | unset                   | Optional shared access token. Enter it in the client connection UI; all non-public API and provider proxy routes require it. |
 | `IPTVNATOR_MAX_DOCUMENT_MB`              | `64`                    | Largest playlist document the backend accepts. Keep the nginx `client_max_body_size` in step.                                                |
+| `IPTVNATOR_MAX_PROVIDER_RESPONSE_MB`     | `64`                    | Maximum decoded size in MiB of each response the backend reads from a provider. |
 | `IPTVNATOR_BACKEND_START_TIMEOUT`        | `300`                   | Seconds the entrypoint waits for the backend's `/health` before giving up. Database migrations run before the backend listens.              |
+
+If an Xtream catalog exceeds the server's response limit, increase
+`IPTVNATOR_MAX_PROVIDER_RESPONSE_MB` in the container environment. With the
+bundled Compose file, set it under the service's `environment` and run
+`docker compose -f docker/docker-compose.yml up -d` from the repository root.
+Then retry the sync.
 
 The web backend proxy accepts only `http` and `https` provider URLs. The PWA
 first registers provider URLs through `/provider-targets`, then uses the
@@ -129,26 +141,121 @@ services:
 
 The entrypoint renders the nginx config from `docker/nginx.conf`, starts the
 backend, waits for `/health`, and only then starts nginx. The nginx config
-serves the PWA with SPA fallback, avoids caching `assets/app-config.js`, and
-proxies `/api/*` to the internal backend. The Dockerfile and compose file both
-define a health check against `/api/health`. If nginx or the backend exits
-after startup, the entrypoint exits the container so Docker Compose can apply
-the `restart: unless-stopped` policy.
+serves the PWA gzipped with SPA fallback, avoids caching
+`assets/app-config.js`, and proxies `/api/*` to the internal backend. The
+Dockerfile and compose file both define a health check against `/api/health`.
+If nginx or the backend exits after startup, the entrypoint exits the container
+so Docker Compose can apply the `restart: unless-stopped` policy.
+
+The bundled nginx requires Alpine package `1.30.7-r0` or later for
+CVE-2026-123007 and CVE-2026-123633. The default configuration serves HTTP/1.1.
+If a separate nginx reverse proxy terminates HTTP/2, update that proxy too.
+
+### Request logs
+
+The bundled nginx keeps no access log, because provider user names and passwords
+are part of the `/api/` query string and nothing rotates log files inside the
+container. Only critical nginx errors go to the container log (`docker logs`).
+nginx adds the request URL to an error tied to a request, so a rare one, such as
+a full disk, can still show it. Check a log before sharing it.
+
+To get an access log back, copy `docker/nginx.conf`, add this line above
+`server {`:
+
+```nginx
+log_format no_query '$remote_addr [$time_local] $request_method $uri $status $body_bytes_sent';
+```
+
+Then replace `access_log off;` with `access_log /dev/stdout no_query;` and mount
+the copy at `/etc/nginx/http.d/default.conf.template`. This format leaves out the
+query string; nginx's default format would log the credentials. The log then goes
+to `docker logs`, whose size limit is a setting of your Docker logging driver.
+
+## Run the server from the desktop app
+
+Open **Settings → Connectivity**. Under **Server on this computer**, choose
+**Home network**, **Custom HTTPS**, or **Cloudflare Tunnel**, enter the
+settings, and click **Start server**. The app remembers the successful mode
+for autostart. Choose **Stop server** to stop hosting or **Disable automatic
+start** if the saved configuration fails at launch. The computer and app
+must stay running to serve other devices.
+
+For **Home network**, select your private network interface. Use **Pair a
+device** to open a short-lived QR, scan it in IPTVnator on Android, and
+approve the matching code on the PC. To enroll a browser, open the invitation
+in that browser, choose **Pair this browser**, and approve its code on the PC.
+Each browser or Android device has its own revocable credential.
+
+Under **Connection on this device**, choose **Use this server** to connect
+the desktop to its hosted library and preview or import its local sources.
+
+## Optional HTTPS and Cloudflare Tunnel
+
+- For direct TLS, select **Custom HTTPS**. Enter the HTTPS origin and the
+  absolute paths to its PEM certificate chain and private key. Select the
+  network interface clients can reach, and ensure they trust the certificate.
+- For Cloudflare, select **Cloudflare Tunnel**. Publish the HTTP upstream
+  `http://127.0.0.1:4335`, preserve the public Host header, and add an Access
+  policy for the hostname. Cloudflare terminates public HTTPS.
+  Existing tunnel profiles with an origin certificate continue to use TLS
+  upstream and require the matching certificate name and trusted CA.
+  Android also needs Managed OAuth with dynamic client registration and the
+  exact redirect URI `org.tvshell.iptvnator://oauth/callback`.
+  On first setup, IPTVnator guides you to the official dashboard to configure Access
+  before publishing the hostname and enter the selected tunnel's token and Access
+  settings. It accepts the bare connector token or the exact documented install/run
+  command as text, extracts only the token, and never executes the pasted command.
+  Dashboard sign-in alone does not authorize IPTVnator to configure your account;
+  complete the Cloudflare steps yourself. Advanced/manual setup and existing saved
+  tunnel profiles are still available.
+
+For Custom HTTPS, choose **Pair a device** and approve the Android device on
+the desktop. For Cloudflare Tunnel, choose **Connect device** after the public
+route is verified. Scan the QR in IPTVnator on Android to start native sign-in.
+To register a browser, open a separate invitation in that browser, sign in
+through Cloudflare Access, then choose **Connect this browser**. Once
+registered, the browser opens the library as long as its Access session is
+valid and its device registration is active.
+
+See the [desktop hosting details](../docs/architecture/pwa-self-hosted.md#desktop-hosted-server)
+for certificate setup, Tunnel settings, TV approval and migration.
+
+### Upgrade an existing server connection
+
+The desktop host keeps the same shared library across hosting modes. Open
+**Settings → Connectivity** on the host to manage the upgrade.
+
+| Previous setup | After upgrading |
+| --- | --- |
+| Desktop Home network with an access code | Use **Pair a device** to pair each browser or Android device and approve the matching code on the host. If the saved network address is unavailable, choose **Share on home network**, select the current address, then choose **Restart and share**. |
+| Desktop External HTTPS proxy from an older Nightly | The old mode stops on upgrade. Choose **Home network**, **Custom HTTPS**, or **Cloudflare Tunnel** and start the server manually. Any settings saved for those modes are available. |
+| Desktop Cloudflare Tunnel set up before device registration | Use **Connect device** to create a fresh invitation for each client. Open it on that client and register through Cloudflare Access. |
+| Standalone Docker on a NAS or another host | Keep the `/data` volume. Reconnect using the Docker installation's existing app address and any configured access token. |
+
+If you used the host's LAN access code in the desktop app on another computer,
+open the host's invitation in that computer's browser and use the web player
+to access the shared library.
 
 ## Server Storage
 
 The image opens a server storage database on the `/data` volume
 (`IPTVNATOR_STORAGE=server`, `IPTVNATOR_DATA_DIR=/data`) and serves its API
 under `/api/v1`. Source definitions are shared between devices connected to
-that instance. Open the NAS web address on phones/tablets, or use Settings →
-Data → Server in Electron to enter the same app address. Names, connections
-and uploaded M3U text synchronize. Favorites and progress have separate opt-ins;
-history and EPG remain local. Visible source inventories refresh within a
-15-second polling interval.
+that instance. Open the NAS web address on phones/tablets, or use
+**Settings → Connectivity** in Electron to enter the same app address. Names,
+connections and uploaded M3U text synchronize. Favorites and progress have
+separate opt-ins. Recently Viewed has a separate opt-in with explicit
+local-history import. EPG remains local. Visible source inventories refresh
+within a 15-second polling interval.
 
-Settings → Server can preview and import the device's original local sources.
+Settings → Connectivity can preview and import the device's original local sources.
 Matching connections are deduplicated; the original library is retained.
-Disconnecting returns to that library without removing sources from NAS.
+On desktop and in the browser, **Use local library** returns to the original
+library. **Connect** checks a saved server before switching. **Edit** updates its
+address, optional name or token. **Remove** forgets the connection on this
+device and keeps all server data. The desktop app keeps the
+token across restarts when protected storage is available. In the browser,
+the token is kept in the current tab.
 Connection changes restart/reload the client. A previously synchronized client
 keeps its cached sources while offline; shared source edits require the server.
 
@@ -170,9 +277,10 @@ Back up the volume like any database: stop the container, or copy
 
 ## Connect your clients
 
-The **Server** page connects to your own IPTVnator installation. It does not
-create a server or connect directly to your IPTV provider. Run the Docker
-container once on your NAS or home server, then connect your clients to it.
+Under **Connection on this device**, connect to the IPTVnator server that
+will hold your shared library. This can be the [server built into the desktop
+app](#run-the-server-from-the-desktop-app) or a separate Docker installation
+on a NAS or home server. The steps below use Docker.
 
 1. Start the container with the [Compose instructions above](#run-with-docker-compose).
    Keep `IPTVNATOR_STORAGE=server` and a persistent volume mounted at `/data`.
@@ -185,14 +293,20 @@ container once on your NAS or home server, then connect your clients to it.
    else runs the server, ask them for its address and token. This is not your
    IPTV provider's password. Changing the environment requires recreating the
    container with `docker compose -f docker/docker-compose.yml up -d`.
-4. In Electron, open **Settings → Server**, enter the app address and token,
-   then choose **Connect**. Use the address from step 2, not the container's
+4. In Electron, open **Settings → Connectivity**. Choose **Add server** if
+   the form is hidden. Enter the app address, an optional name and any required
+   token. **Add server** saves it for later. **Connect** saves it and selects
+   the library. Use the address from step 2, not the container's
    internal backend port, `/api/v1`, a provider login URL or an address with
    query parameters. The client adds `/api` automatically; an existing `/api`
    suffix is also accepted. Connection changes restart/reload the application.
-5. On a phone or another browser, open the same server address. The bundled
+5. In the Android app on a phone or tablet, open **Settings → Connectivity**,
+   enter the server address, and choose **Connect**. Enter the token from
+   step 3 if prompted. The Android app works with the default Docker `CLIENT_URL`
+   setting. Include the reverse-proxy path if the NAS is served under one.
+   In a browser, open the same server address. The bundled
    PWA discovers its server automatically. If it asks for a token, open
-   **Settings → Server** and enter the same token there. A standalone PWA can
+   **Settings → Connectivity** and enter the same token there. A standalone PWA can
    also connect manually through that page.
 6. After connecting, the page shows **Connected** and the last synchronization
    time. To copy the device's original sources, choose **Import local sources**,

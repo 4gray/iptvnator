@@ -1,8 +1,11 @@
+import type { Mock } from 'vitest';
+import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { Channel } from '@iptvnator/shared/interfaces';
+import { ChannelStreamUrlCopier } from '../channel-stream-url-copier';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { AllChannelsViewComponent } from './all-channels-view.component';
 
@@ -40,7 +43,7 @@ function createChannel(id: string, name: string, url: string): Channel {
 describe('AllChannelsViewComponent', () => {
     let fixture: ComponentFixture<AllChannelsViewComponent>;
     let component: AllChannelsViewComponent;
-    let dialog: { open: jest.Mock };
+    let dialog: { open: Mock };
 
     const primaryChannel = createChannel(
         'channel-1',
@@ -52,7 +55,7 @@ describe('AllChannelsViewComponent', () => {
         localStorage.removeItem(ALL_CHANNELS_SORT_STORAGE_KEY);
 
         dialog = {
-            open: jest.fn(),
+            open: vi.fn(),
         };
 
         await TestBed.configureTestingModule({
@@ -89,6 +92,55 @@ describe('AllChannelsViewComponent', () => {
     afterEach(() => {
         fixture.destroy();
         localStorage.removeItem(ALL_CHANNELS_SORT_STORAGE_KEY);
+    });
+
+    it('titles the page, or yields to the content that does', () => {
+        const title = () =>
+            fixture.nativeElement.querySelector(
+                '.all-channels-title'
+            ) as HTMLElement;
+        expect(title().tagName).toBe('H1');
+
+        fixture.componentRef.setInput('pageHeading', false);
+        fixture.detectChanges();
+        expect(title().tagName).toBe('H2');
+    });
+
+    it('keeps an empty search below the list title', () => {
+        const emptyTitle = () =>
+            (
+                fixture.nativeElement.querySelector(
+                    '.app-state-view__title'
+                ) as HTMLElement
+            ).tagName;
+        fixture.componentRef.setInput('searchTerm', 'no such channel');
+        fixture.detectChanges();
+        expect(emptyTitle()).toBe('H2');
+
+        fixture.componentRef.setInput('pageHeading', false);
+        fixture.detectChanges();
+        expect(emptyTitle()).toBe('H3');
+    });
+
+    it('keeps channels playable while incoming favorite membership is unknown', () => {
+        fixture.componentRef.setInput('canFavorite', false);
+        fixture.detectChanges();
+        const favorite = fixture.nativeElement.querySelector(
+            'button.favorite-button'
+        ) as HTMLButtonElement;
+        expect(favorite.disabled).toBe(true);
+        expect(
+            fixture.nativeElement.querySelector('button.channel-content')
+                .disabled
+        ).toBe(false);
+        const toggled = vi.fn();
+        component.favoriteToggled.subscribe(toggled);
+        favorite.click();
+        expect(toggled).not.toHaveBeenCalled();
+        fixture.componentRef.setInput('canFavorite', true);
+        fixture.detectChanges();
+        favorite.click();
+        expect(toggled).toHaveBeenCalledTimes(1);
     });
 
     it('filters the Turkish dotted capital İ case-insensitively (issue #609)', () => {
@@ -256,7 +308,7 @@ describe('AllChannelsViewComponent', () => {
     });
 
     it('emits sidebar toggle requests from the inline header action', () => {
-        const sidebarToggleRequested = jest.fn();
+        const sidebarToggleRequested = vi.fn();
         component.sidebarToggleRequested.subscribe(sidebarToggleRequested);
 
         const toggleButton = fixture.nativeElement.querySelector(
@@ -269,9 +321,9 @@ describe('AllChannelsViewComponent', () => {
     });
 
     it('stores viewport coordinates for the context menu and opens the dialog for that channel', async () => {
-        const openMenuSpy = jest
+        const openMenuSpy = vi
             .spyOn(component.channelContextMenu(), 'open')
-            .mockImplementation();
+            .mockImplementation(() => undefined);
 
         component.onChannelContextMenu(primaryChannel, {
             clientX: 144,
@@ -284,6 +336,15 @@ describe('AllChannelsViewComponent', () => {
             expect.objectContaining({ clientX: 144, clientY: 188 })
         );
 
+        const copyStreamUrl = vi
+            .spyOn(TestBed.inject(ChannelStreamUrlCopier), 'copy')
+            .mockResolvedValue(undefined);
+        component.copyStreamUrl();
+        expect(component.contextMenuChannel()?.url).toBeTruthy();
+        expect(copyStreamUrl).toHaveBeenCalledWith(
+            component.contextMenuChannel()?.url
+        );
+
         component.openChannelDetails();
 
         expect(dialog.open).toHaveBeenCalledWith(
@@ -291,7 +352,7 @@ describe('AllChannelsViewComponent', () => {
             expect.objectContaining({
                 data: primaryChannel,
                 maxWidth: 'calc(100vw - 32px)',
-                width: '760px',
+                width: '560px',
             })
         );
     });
@@ -339,5 +400,119 @@ describe('AllChannelsViewComponent', () => {
         expect(
             component.getLogoForChannel(component.filteredChannels()[0])
         ).toBe('https://example.com/guide-news.png');
+    });
+
+    describe('reveal playing channel', () => {
+        it('hides the button unless activeChannelUrl matches a channel in the list', () => {
+            expect(
+                fixture.nativeElement.querySelector(
+                    '.all-channels-reveal-button'
+                )
+            ).toBeNull();
+
+            fixture.componentRef.setInput(
+                'activeChannelUrl',
+                'https://example.com/missing.m3u8'
+            );
+            fixture.detectChanges();
+            expect(
+                fixture.nativeElement.querySelector(
+                    '.all-channels-reveal-button'
+                )
+            ).toBeNull();
+
+            fixture.componentRef.setInput(
+                'activeChannelUrl',
+                primaryChannel.url
+            );
+            fixture.detectChanges();
+            expect(
+                fixture.nativeElement.querySelector(
+                    '.all-channels-reveal-button'
+                )
+            ).not.toBeNull();
+        });
+
+        it('preserves a matching search and ignores reveal without an eligible playing channel', () => {
+            const clearSearch = vi.fn();
+            component.clearSearchRequested.subscribe(clearSearch);
+            component.revealPlayingChannel();
+            expect(clearSearch).not.toHaveBeenCalled();
+
+            fixture.componentRef.setInput(
+                'activeChannelUrl',
+                primaryChannel.url
+            );
+            fixture.componentRef.setInput('searchTerm', 'News');
+            fixture.detectChanges();
+            component.revealPlayingChannel();
+            expect(clearSearch).not.toHaveBeenCalled();
+        });
+
+        it('clears search if needed and scrolls the viewport to the playing channel', async () => {
+            const secondChannel = createChannel(
+                'channel-2',
+                'Sports One',
+                'https://example.com/sports-one.m3u8'
+            );
+            const thirdChannel = createChannel(
+                'channel-3',
+                'Movie One',
+                'https://example.com/movie-one.m3u8'
+            );
+            fixture.componentRef.setInput('channels', [
+                primaryChannel,
+                secondChannel,
+                thirdChannel,
+            ]);
+            fixture.componentRef.setInput('activeChannelUrl', thirdChannel.url);
+            fixture.componentRef.setInput('searchTerm', 'Sports');
+            fixture.detectChanges();
+
+            const clearSearch = vi.fn();
+            component.clearSearchRequested.subscribe(clearSearch);
+
+            const scrollToIndexSpy = vi
+                .spyOn(CdkVirtualScrollViewport.prototype, 'scrollToIndex')
+                .mockImplementation(() => undefined);
+            const scrollToOffsetSpy = vi
+                .spyOn(CdkVirtualScrollViewport.prototype, 'scrollToOffset')
+                .mockImplementation(() => undefined);
+
+            try {
+                const button = fixture.nativeElement.querySelector(
+                    '.all-channels-reveal-button'
+                ) as HTMLButtonElement;
+                button.click();
+                expect(clearSearch).toHaveBeenCalledTimes(1);
+
+                // Clearing the search re-renders the viewport with thirdChannel at index 2
+                fixture.componentRef.setInput('searchTerm', '');
+                fixture.detectChanges();
+                await fixture.whenStable();
+                await new Promise((resolve) => setTimeout(resolve, 30));
+
+                expect(
+                    scrollToOffsetSpy.mock.calls.length +
+                        scrollToIndexSpy.mock.calls.length
+                ).toBeGreaterThan(0);
+            } finally {
+                scrollToOffsetSpy.mockRestore();
+                scrollToIndexSpy.mockRestore();
+            }
+        });
+    });
+
+    it('renders the no-visible-groups state when channels are empty without a search term', () => {
+        fixture.componentRef.setInput('channels', []);
+        fixture.componentRef.setInput('searchTerm', '');
+        fixture.detectChanges();
+
+        const stateView = fixture.nativeElement.querySelector(
+            '#all-channels app-state-view'
+        ) as HTMLElement | null;
+
+        expect(stateView).not.toBeNull();
+        expect(stateView?.textContent).toContain('CHANNELS.NO_VISIBLE_GROUPS');
     });
 });

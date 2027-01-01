@@ -45,6 +45,9 @@ export interface UnifiedCollectionItem {
     /** Stable live-source EPG lookup key */
     tvgId?: string;
 
+    /** Xtream's XMLTV channel id, distinct from its numerical stream id. */
+    epgChannelId?: string | null;
+
     /** M3U playlist channel id used to rehydrate the full channel object */
     channelId?: string;
 
@@ -53,6 +56,13 @@ export interface UnifiedCollectionItem {
 
     /** Full M3U channel metadata used by shared live collection row actions */
     m3uChannel?: Channel;
+
+    /**
+     * `updateDate` of the stored playlist `m3uChannel` was read from, `null`
+     * when it was never refreshed. Absent: the row does not know, and the
+     * channel must be read again before playback.
+     */
+    m3uUpdateDate?: number | null;
 
     /** Xtream numeric stream ID */
     xtreamId?: number;
@@ -81,6 +91,9 @@ export interface UnifiedCollectionItem {
 
     /** Category ID for VOD/Series navigation */
     categoryId?: string | number;
+
+    /** SQLite category identity when the picker exposes a provider category ID. */
+    xtreamCategoryRowId?: number;
 
     /** Content rating (VOD) */
     rating?: string;

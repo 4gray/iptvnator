@@ -21,6 +21,7 @@ import {
 } from './xtream-summary-contract';
 import {
     summarizeXtreamUiActionSamples,
+    XTREAM_SAVING_ACTIONS,
     XTREAM_UI_ACTION_ORDER,
     type XtreamUiActionProbeResult,
     type XtreamUiActionSample,
@@ -104,7 +105,6 @@ function backgroundMetrics(
         operation.operation !== background.operation ||
         operation.operationId !== background.operationId ||
         operation.playlistId !== background.playlistId ||
-        operation.startedEpochMs > background.startedEpochMs ||
         operation.terminalEpochMs > input.terminal.terminalEpochMs ||
         background.completedEpochMs > input.terminal.terminalEpochMs ||
         input.renderer.probe.uiPaintedEpochMs === null ||
@@ -123,8 +123,6 @@ function backgroundMetrics(
         request.playlistId !== background.playlistId ||
         request.workStartedEpochMs === null ||
         request.workEndedEpochMs === null ||
-        background.startedEpochMs < request.workStartedEpochMs ||
-        background.startedEpochMs > request.workEndedEpochMs ||
         request.workEndedEpochMs > input.terminal.terminalEpochMs
     ) {
         invalid();
@@ -135,17 +133,34 @@ function backgroundMetrics(
     const dashboardSample = result.samples.find(
         ({ kind }) => kind === 'dashboard'
     );
-    const storeTerminalEpochMs = input.renderer.probe.storeTerminalEpochMs;
+    // The heavy phase: from the click through the last saved section. The
+    // first action starts while sections download, the sort and the search
+    // while they are saved.
+    const saves = input.main.requests.filter(
+        ({ operation: candidate }) => candidate === 'DB_SAVE_CONTENT'
+    );
+    const savingEpochMs = Math.min(
+        ...saves.map(
+            ({ workStartedEpochMs }) => workStartedEpochMs ?? Number.NaN
+        )
+    );
+    const savedEpochMs = Math.max(
+        ...saves.map(({ workEndedEpochMs }) => workEndedEpochMs ?? Number.NaN)
+    );
     if (
         !firstSample ||
         !lastSample ||
         !dashboardSample ||
-        storeTerminalEpochMs === null ||
+        saves.length !== 3 ||
         firstSample.startEpochMs < background.startedEpochMs ||
+        firstSample.startEpochMs >= request.workStartedEpochMs ||
         lastSample.endEpochMs > background.completedEpochMs ||
-        lastSample.endEpochMs > storeTerminalEpochMs ||
-        operation.terminalEpochMs > storeTerminalEpochMs ||
-        request.workEndedEpochMs > storeTerminalEpochMs
+        !(lastSample.endEpochMs <= savedEpochMs) ||
+        result.samples.some(
+            ({ kind, startEpochMs }) =>
+                XTREAM_SAVING_ACTIONS.has(kind) &&
+                !(startEpochMs >= savingEpochMs)
+        )
     ) {
         invalid();
     }

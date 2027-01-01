@@ -1,5 +1,8 @@
+import { Injector } from '@angular/core';
+import { CategorySelectionService } from '../category-selection/category-selection.service';
 import {
     sourceAuthorization,
+    rejectSourceInstance,
     assertSourceRequestAllowed,
     sourceVerificationRefusal,
 } from './source-authorization';
@@ -16,7 +19,11 @@ import {
 import { applySourceDefinition } from '@iptvnator/shared/interfaces/source-definition';
 import { DataService } from '../data.service';
 import { PLAYLIST_DELETE_CLEANUP } from '../playlist-delete-cleanup.token';
-import { PlaylistStorageBackend } from '../playlist-storage-backend';
+import { withPlaylistTextTransfer } from '../playlist-text-transfer-store';
+import {
+    PlaylistStorageBackend,
+    type PlaylistDocumentStore,
+} from '../playlist-storage-backend';
 import { RuntimeCapabilitiesService } from '../runtime-capabilities.service';
 import { requestSourceServer } from './source-api';
 import { sourceConnection, prepareSourceConnection } from './source-connection';
@@ -28,6 +35,11 @@ import type {
     FavoriteLocalStore,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import { sourceProfileStorageKey } from './source-profile-storage';
+
+const ERROR_TOAST = expect.objectContaining({
+    politeness: 'assertive',
+    panelClass: expect.arrayContaining(['app-notification--error']),
+});
 
 jest.mock('./source-api', () => ({ requestSourceServer: jest.fn() }));
 jest.mock('./source-connection', () => ({
@@ -73,7 +85,7 @@ describe('source synchronization lifecycle', () => {
         revision = '"inventory-1"';
         cleanup = jest.fn();
         finish = jest.fn();
-        notify = jest.fn();
+        notify = jest.fn().mockResolvedValue(null);
         fetchPlaylistDefinition = jest.fn();
         persistReceipt = jest.fn(async (_key: string, value: string) => {
             receipt = value;
@@ -379,6 +391,39 @@ describe('source synchronization lifecycle', () => {
         expect(cleanup).toHaveBeenCalledWith('removed');
     });
 
+    it('starts on the desktop store that reads a playlist in two parts', async () => {
+        const backend = TestBed.inject(PlaylistStorageBackend);
+        const local = backend.localDocumentStore() as PlaylistDocumentStore;
+        // Frozen like the object the preload exposes to the page.
+        const bridge = Object.freeze({
+            ...local,
+            splitPlaylistReadEnabled: true,
+            dbGetAppPlaylist: async (
+                id: string,
+                operationId?: string,
+                options?: { split?: boolean }
+            ) => {
+                const playlist = await local.dbGetAppPlaylist(id, operationId);
+                return options?.split && playlist
+                    ? { playlist, document: null, channels: null }
+                    : playlist;
+            },
+        }) as unknown as PlaylistDocumentStore;
+        Object.assign(backend, {
+            localDocumentStore: () => withPlaylistTextTransfer(bridge),
+        });
+        rows.set(
+            'removed',
+            applySourceDefinition({ ...source, id: 'removed' })
+        );
+
+        await service.initialize();
+        await service.refresh();
+
+        expect(rows.has('removed')).toBe(false);
+        expect(cleanup).toHaveBeenCalledWith('removed');
+    });
+
     it('prunes native payload-free metadata even though it omits the source revision', async () => {
         rows.set('removed', {
             ...applySourceDefinition({ ...source, id: 'removed' }),
@@ -541,6 +586,29 @@ describe('source synchronization lifecycle', () => {
         await expect(store.dbGetAppPlaylists()).resolves.toEqual([]);
         expect(changed).toHaveBeenCalledTimes(1);
     });
+    it.each(['network error', 'HTTP 503'])(
+        'reports an outage instead of a previous access denial after %s',
+        async (failure) => {
+            await service.initialize();
+            await service.refresh();
+            request
+                .mockResolvedValueOnce({ status: 200, body: instance })
+                .mockResolvedValueOnce({ status: 401 });
+            await service.refresh();
+            expect(service.state()).toBe('locked');
+
+            if (failure === 'network error')
+                request.mockRejectedValueOnce(new Error('SOURCE_SYNC.OFFLINE'));
+            else request.mockResolvedValueOnce({ status: 503 });
+            await service.refresh();
+            expect(service.state()).toBe('offline');
+            expect(service.errorKey()).toBe('SOURCE_SYNC.OFFLINE');
+
+            await service.refresh();
+            expect(service.state()).toBe('connected');
+        }
+    );
+
     it.each([false, true])(
         'retries an unavailable URL without a NAS revision change (persisted failure: %s)',
         async (persisted) => {
@@ -629,13 +697,117 @@ describe('source synchronization lifecycle', () => {
         }
     );
 
+    describe('category support after a cold offline start', () => {
+        const target = {
+            sourceId: 'a',
+            provider: 'xtream',
+            section: 'movie',
+        } as const;
+
+        let restart: ReturnType<typeof Injector.create> | undefined;
+        afterEach(() => restart?.destroy());
+
+        async function restartOffline() {
+            restart = Injector.create({
+                parent: TestBed.inject(Injector),
+                providers: [SourceSyncService, CategorySelectionService],
+            });
+            const next = restart.get(SourceSyncService);
+            const client = restart.get(CategorySelectionService);
+            request.mockResolvedValueOnce({ status: 503 });
+            await next.initialize();
+            await next.refresh();
+            expect(next.lastSync()).toBeNull();
+            expect(next.state()).toBe('offline');
+            expect(next.hasCachedLibrary).toBe(true);
+            return client;
+        }
+
+        beforeEach(async () => {
+            inventory = [source];
+            await service.initialize();
+            await service.refresh();
+        });
+
+        it('allows only local category reads after a successful legacy inventory', async () => {
+            const client = await restartOffline();
+            expect(client.mayRequireSelection(target.sourceId)).toBe(false);
+            expect(client.supports(target.sourceId)).toBe(false);
+            await expect(client.read(target)).resolves.toBeUndefined();
+        });
+
+        it('withdraws the local fallback as soon as the server adds selection, even if its list fails', async () => {
+            request
+                .mockResolvedValueOnce({
+                    status: 200,
+                    body: {
+                        ...instance,
+                        capabilities: ['sources-v1', 'category-selection-v1'],
+                    },
+                })
+                .mockResolvedValueOnce({ status: 503 });
+            await service.refresh();
+            await expect(
+                (await restartOffline()).read(target)
+            ).rejects.toThrow();
+        });
+
+        it('keeps linked visibility blocked after a successful upgrade and a cold restart', async () => {
+            request.mockResolvedValueOnce({
+                status: 200,
+                body: {
+                    ...instance,
+                    capabilities: ['sources-v1', 'category-selection-v1'],
+                },
+            });
+            await service.refresh();
+            expect(service.state()).toBe('connected');
+            const client = await restartOffline();
+            expect(client.mayRequireSelection(target.sourceId)).toBe(true);
+            await expect(client.read(target)).rejects.toThrow(
+                'support unknown'
+            );
+        });
+
+        it.each([401, 403, 409])(
+            'forgets the legacy capability after refusal %i',
+            async (status) => {
+                rejectSourceInstance(status);
+                (sourceConnection as jest.Mock).mockReturnValue({
+                    ...service.connection,
+                });
+                await expect(
+                    (await restartOffline()).read(target)
+                ).rejects.toThrow();
+            }
+        );
+
+        it.each([
+            { instanceId: 'other' },
+            { apiUrl: 'https://replacement.test/api' },
+        ])(
+            'never gives a different connection the original fallback %j',
+            async (change) => {
+                (sourceConnection as jest.Mock).mockReturnValue({
+                    ...service.connection,
+                    ...change,
+                });
+                await expect(
+                    (await restartOffline()).read(target)
+                ).rejects.toThrow();
+            }
+        );
+    });
+
     it('preserves a completed cache offline and rejects source writes until reconnecting', async () => {
         receipt = '1';
         rows.set('a', applySourceDefinition(source));
-        request.mockRejectedValueOnce(new Error('unreachable'));
+        request.mockResolvedValueOnce({ status: 503 });
         await service.initialize();
         await service.refresh();
         expect(service.state()).toBe('offline');
+        expect(service.errorKey()).toBe('SOURCE_SYNC.OFFLINE');
+        expect(service.hasCachedLibrary).toBe(true);
         await expect(store.dbGetAppPlaylists()).resolves.toHaveLength(1);
         const calls = request.mock.calls.length;
         await expect(
@@ -649,6 +821,20 @@ describe('source synchronization lifecycle', () => {
         inventory = [source];
         await service.refresh();
         expect(service.state()).toBe('connected');
+        expect(service.errorKey()).toBeNull();
+    });
+
+    it('reports an outage immediately when a source write detects it first', async () => {
+        await service.initialize();
+        await service.refresh();
+        request.mockRejectedValueOnce(new Error('SOURCE_SYNC.OFFLINE'));
+
+        await expect(
+            store.dbUpsertAppPlaylist(applySourceDefinition(source))
+        ).rejects.toThrow('SOURCE_SYNC.OFFLINE');
+        expect(service.state()).toBe('offline');
+        expect(service.errorKey()).toBe('SOURCE_SYNC.OFFLINE');
+        expect(service.hasCachedLibrary).toBe(true);
     });
 
     it('revokes browser credentials immediately after a mutation detects a replacement instance', async () => {
@@ -701,9 +887,11 @@ describe('source synchronization lifecycle', () => {
             })
         ).rejects.toThrow('SOURCE_SYNC.CONFLICT');
         expect(service.state()).toBe('conflict');
-        expect(notify).toHaveBeenCalledWith('SOURCE_SYNC.CONFLICT', 'CLOSE', {
-            duration: 7000,
-        });
+        expect(notify).toHaveBeenCalledWith(
+            'SOURCE_SYNC.CONFLICT',
+            'CLOSE',
+            ERROR_TOAST
+        );
         expect(rows.get('a')?.title).toBe('NAS source');
     });
     it('publishes accepted metadata even when its saved revision makes the next inventory projection unnecessary', async () => {
@@ -728,6 +916,96 @@ describe('source synchronization lifecycle', () => {
         await service.refresh();
         expect(rows.get('a')?.sourceSyncBase?.title).toBe('Updated here');
         expect(changed).toHaveBeenCalledTimes(2);
+    });
+
+    it('lists the accepted sources without connection details, unchanged by a 304 and renamed by a new inventory', async () => {
+        inventory = [
+            source,
+            {
+                id: 'stalker',
+                title: 'Synthetic portal',
+                kind: 'stalker',
+                portalUrl: 'https://portal.test/c',
+                macAddress: '00:1A:79:00:00:01',
+            },
+            {
+                id: 'list',
+                title: 'Synthetic list',
+                kind: 'm3u-text',
+                rawM3u: '#EXTM3U',
+            },
+        ];
+        expect(service.inventory).toBeNull();
+        await service.initialize();
+        await service.refresh();
+        const accepted = [
+            { id: 'a', title: 'NAS source', portal: true },
+            { id: 'stalker', title: 'Synthetic portal', portal: true },
+            { id: 'list', title: 'Synthetic list', portal: false },
+        ];
+        expect(service.inventory).toEqual(accepted);
+        await service.refresh();
+        expect(service.inventory).toEqual(accepted);
+        inventory = [{ ...source, title: 'Renamed elsewhere' }];
+        revision = '"inventory-2"';
+        await service.refresh();
+        expect(service.inventory).toEqual([
+            { id: 'a', title: 'Renamed elsewhere', portal: true },
+        ]);
+    });
+
+    it('has no source list on an offline start, although the cached library is readable', async () => {
+        receipt = '1';
+        rows.set('a', applySourceDefinition(source));
+        request.mockResolvedValueOnce({ status: 503 });
+        await service.initialize();
+        await service.refresh();
+        expect(service.hasCachedLibrary).toBe(true);
+        expect(service.inventory).toBeNull();
+        inventory = [source];
+        await service.refresh();
+        expect(service.inventory).toHaveLength(1);
+    });
+
+    it('withholds the source list from an accepted create or delete until the next inventory', async () => {
+        inventory = [source];
+        await service.initialize();
+        await service.refresh();
+        const implementation = request.getMockImplementation()!;
+        let hold: Promise<void> | undefined;
+        request.mockImplementation(async (command: SourceServerRequest) => {
+            if (command.operation === 'instance') await hold;
+            if (command.operation === 'create') {
+                inventory = [...inventory, command.source!];
+                revision = '"created"';
+                return { status: 200, body: command.source, etag: revision };
+            }
+            if (command.operation === 'delete') {
+                inventory = inventory.filter(({ id }) => id !== command.id);
+                revision = '"deleted"';
+                return { status: 204 };
+            }
+            return implementation(command);
+        });
+        const mutate = async (change: () => Promise<unknown>) => {
+            let release!: () => void;
+            hold = new Promise((resolve) => (release = resolve));
+            await change();
+            expect(service.inventory).toBeNull();
+            release();
+            await service.refresh();
+        };
+        await mutate(() =>
+            store.dbUpsertAppPlaylist(
+                applySourceDefinition({ ...source, id: 'created' })
+            )
+        );
+        expect(service.inventory?.map(({ id }) => id)).toEqual([
+            'a',
+            'created',
+        ]);
+        await mutate(() => store.dbDeletePlaylist('a'));
+        expect(service.inventory?.map(({ id }) => id)).toEqual(['created']);
     });
 
     it('notifies a sibling tab when another tab already changed or deleted the shared projection', async () => {

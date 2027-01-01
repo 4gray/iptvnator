@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import type { WebVideoControlsOptions } from '../player-controls/web-video-controls.adapter';
 import type {
     VideoJsAudioTrack,
@@ -44,11 +45,11 @@ describe('VjsPlayerControlsBridge', () => {
         expect(adapter.options?.isLive?.()).toBe(false);
         expect(adapter.options?.getDuration?.()).toBe(91);
         expect(adapter.options?.getAudioTracks?.()).toEqual([
-            { id: 0, label: 'English', selected: true },
-            { id: 1, label: 'Deutsch', selected: false },
+            { id: 0, label: 'English', selected: true, title: 'English' },
+            { id: 1, label: 'Deutsch', selected: false, title: 'Deutsch' },
         ]);
         expect(adapter.options?.getSubtitleTracks?.()).toEqual([
-            { id: 0, label: 'English CC', selected: true },
+            { id: 0, label: 'English CC', selected: true, title: 'English CC' },
         ]);
 
         adapter.options?.setAudioTrack?.(1);
@@ -111,6 +112,42 @@ describe('VjsPlayerControlsBridge', () => {
         expect(adapter.refresh).toHaveBeenCalled();
     });
 
+    it('keeps the subtitle selection made in native fullscreen for the active source', () => {
+        const textTracks = createTrackList<VideoJsTextTrack>([
+            { label: 'Test captions', kind: 'captions', mode: 'disabled' },
+        ]);
+        const adapter = createAdapter();
+        const bridge = new VjsPlayerControlsBridge({
+            player: createPlayer(undefined, textTracks),
+            adapter: adapter.value,
+            isLive: () => false,
+            showCaptions: () => false,
+        });
+        const video = document.createElement('video');
+        let nativeFullscreen = false;
+        Object.defineProperty(video, 'webkitDisplayingFullscreen', {
+            get: () => nativeFullscreen,
+        });
+        bridge.attach(video);
+        bridge.setSource();
+        const change = textTracks.addEventListener.mock.calls.find(
+            ([event]) => event === 'change'
+        )?.[1] as EventListener | undefined;
+
+        nativeFullscreen = true;
+        textTracks[0].mode = 'showing';
+        change?.(new Event('change'));
+        expect(textTracks[0].mode).toBe('showing');
+
+        nativeFullscreen = false;
+        bridge.refreshInputs();
+        expect(adapter.options?.getSubtitleTracks?.()[0].selected).toBe(true);
+
+        bridge.setSource();
+        expect(textTracks[0].mode).toBe('disabled');
+        bridge.destroy();
+    });
+
     it('clears source-owned tracks and tears down idempotently', () => {
         const audioTracks = createTrackList<VideoJsAudioTrack>([
             { label: 'English', enabled: true },
@@ -143,15 +180,15 @@ describe('VjsPlayerControlsBridge', () => {
 function createAdapter() {
     const adapter: {
         options?: WebVideoControlsOptions;
-        attach: jest.Mock;
-        detach: jest.Mock;
-        refresh: jest.Mock;
+        attach: Mock;
+        detach: Mock;
+        refresh: Mock;
     } = {
-        attach: jest.fn((_video, options: WebVideoControlsOptions) => {
+        attach: vi.fn((_video, options: WebVideoControlsOptions) => {
             adapter.options = options;
         }),
-        detach: jest.fn(),
-        refresh: jest.fn(),
+        detach: vi.fn(),
+        refresh: vi.fn(),
     };
     return {
         get options() {
@@ -170,25 +207,25 @@ function createPlayer(
     duration = 0
 ): VideoJsPlayer {
     return {
-        audioTracks: jest.fn(() => audioTracks),
-        textTracks: jest.fn(() => textTracks),
-        duration: jest.fn(() => duration),
-        getChild: jest.fn(() => null),
-        tech: jest.fn(() => null),
+        audioTracks: vi.fn(() => audioTracks),
+        textTracks: vi.fn(() => textTracks),
+        duration: vi.fn(() => duration),
+        getChild: vi.fn(() => null),
+        tech: vi.fn(() => null),
     } as unknown as VideoJsPlayer;
 }
 
 function createTrackList<TTrack extends object>(
     tracks: TTrack[]
 ): (TTrack[] & {
-    addEventListener: jest.Mock;
-    removeEventListener: jest.Mock;
+    addEventListener: Mock;
+    removeEventListener: Mock;
 }) &
     (TTrack extends VideoJsAudioTrack
         ? VideoJsAudioTrackList
         : VideoJsTextTrackList) {
     return Object.assign(tracks, {
-        addEventListener: jest.fn(),
-        removeEventListener: jest.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
     }) as never;
 }

@@ -1,3 +1,4 @@
+import { installDemoMediaRoutes } from './app/routes/demo-media.js';
 import { installTvMinistraMedia } from './app/handlers/tv-ministra-fixture.js';
 import http from 'http';
 import { join } from 'node:path';
@@ -11,7 +12,6 @@ import {
     invalidateSession,
     resetAuthState,
 } from './app/auth-store.js';
-import { resetWatchdogPings } from './app/handlers/get-events.handler.js';
 import { resetAll, resetMac } from './app/data-store.js';
 import { renderMarketingLogoSvg } from '@iptvnator/shared/marketing-fixtures';
 import { SCENARIOS } from './app/scenarios.js';
@@ -46,9 +46,9 @@ const PORT = resolvePort(process.env['PORT'] ?? process.env['MOCK_PORT']);
 // explicitly opts in with HOST=0.0.0.0 (e.g. to point a phone or STB at it).
 const HOST = process.env['HOST'] ?? '127.0.0.1';
 const app = express();
-const MARKETING_POSTER_DIRECTORY = join(
+const MARKETING_ARTWORK_DIRECTORY = join(
     process.cwd(),
-    'apps/xtream-mock-server/public/marketing/poster'
+    'apps/xtream-mock-server/public/marketing'
 );
 
 // ---------------------------------------------------------------------------
@@ -66,7 +66,9 @@ app.use((req, _res, next) => {
             .split(';')
             .find((c) => c.trim().startsWith('mac='))
             ?.split('=')[1]
-            ?.trim() ?? (req.query['macAddress'] as string) ?? 'no-mac';
+            ?.trim() ??
+        (req.query['macAddress'] as string) ??
+        'no-mac';
     console.log(
         `[${new Date().toISOString()}] ${req.method} ${req.path} action=${action} mac=${mac}`
     );
@@ -101,15 +103,16 @@ app.use((req, res, next) => {
 // Routes
 // ---------------------------------------------------------------------------
 
-// Serve the shared screenshot-safe poster catalog directly from this process.
-app.use(
-    '/assets/marketing/poster',
-    express.static(MARKETING_POSTER_DIRECTORY, {
-        fallthrough: false,
-        immutable: true,
-        maxAge: '1y',
-    })
-);
+// The same files are available even if the Xtream mock is stopped.
+for (const kind of ['poster', 'backdrop', 'episode']) {
+    app.use(
+        `/assets/marketing/${kind}`,
+        express.static(join(MARKETING_ARTWORK_DIRECTORY, kind), {
+            fallthrough: false,
+            maxAge: '1h',
+        })
+    );
+}
 
 // Channel logos of the marketing-demo scenario, rendered on the fly with the
 // same generator the Xtream mock uses, so a live-TV frame never fetches a
@@ -222,7 +225,7 @@ app.get('/stalker', (req: Request, res: Response) => {
     // `query` and a Cookie header containing the MAC for the handler helpers.
     const syntheticReq = {
         query: identity.requestParams,
-        headers,
+        headers: { ...headers, host: req.get('host') },
         params: {},
     } as unknown as Request;
 
@@ -319,7 +322,23 @@ app.get('/stream/gated/:file', (req: Request, res: Response) => {
     });
 });
 
+// `reseller-panel` scenario: the streamer refuses the browser-style MAG UA
+// with 401 (CORS headers included, like the real panel) and serves any other.
+app.get('/stream/mag-ua/video.mp4', (req: Request, res: Response) => {
+    if (/QtEmbedded/i.test(req.get('user-agent') ?? '')) {
+        console.log('[mag-ua-stream] 401 for QtEmbedded User-Agent');
+        res.status(401).type('text/html').send('');
+        return;
+    }
+    res.sendFile(GATED_STREAM_FIXTURES['video.mp4'], {
+        dotfiles: 'allow',
+        headers: { 'Content-Type': 'video/mp4' },
+    });
+});
+
 installTvMinistraMedia(app);
+
+installDemoMediaRoutes(app);
 
 // Health check
 app.get('/health', (_req: Request, res: Response) => {
@@ -347,12 +366,10 @@ app.post('/reset', (req: Request, res: Response) => {
         for (const mac of macs) {
             resetMac(mac);
             resetAuthState(mac);
-            resetWatchdogPings(mac);
         }
     } else {
         resetAll();
         resetAuthState();
-        resetWatchdogPings();
     }
 
     res.json({
@@ -411,7 +428,9 @@ process.on('unhandledRejection', (reason) => {
 // When Nx (or any process manager) closes stdin, prevent auto-exit.
 // The HTTP server handle is what keeps the process alive.
 process.stdin.resume();
-process.stdin.on('end', () => { /* ignore stdin close */ });
+process.stdin.on('end', () => {
+    /* ignore stdin close */
+});
 
 server.listen(PORT, HOST, () => {
     const divider = '─'.repeat(62);
@@ -431,9 +450,13 @@ server.listen(PORT, HOST, () => {
         );
     }
     console.log('');
-    console.log('  Any other MAC generates deterministic unique data from MAC bytes.');
+    console.log(
+        '  Any other MAC generates deterministic unique data from MAC bytes.'
+    );
     console.log(`  Utilities:`);
     console.log(`    GET  http://localhost:${PORT}/health`);
-    console.log(`    POST http://localhost:${PORT}/reset    (clears favorites + cache)`);
+    console.log(
+        `    POST http://localhost:${PORT}/reset    (clears favorites + cache)`
+    );
     console.log(`${divider}\n`);
 });

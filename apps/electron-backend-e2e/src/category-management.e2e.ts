@@ -14,6 +14,7 @@ import {
     sourceRowByTitle,
     test,
     waitForSourceRowIdle,
+    waitForXtreamCatalog,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import {
@@ -43,11 +44,11 @@ test.describe('Electron Xtream Category Management', () => {
             await expect(rows).toHaveCount(800);
             const dialog = await openManageCategoriesDialog(app.mainWindow);
             await dialog
-                .getByRole('button', { name: 'Deselect All', exact: true })
+                .getByRole('button', { name: 'Deselect all', exact: true })
                 .click();
             await dialog.locator('input[type="search"]').fill('Visible');
             await dialog
-                .getByRole('button', { name: 'Select Filtered', exact: true })
+                .getByRole('button', { name: 'Select filtered', exact: true })
                 .click();
             await expect(dialog.locator('.selection-info')).toHaveText(
                 'Total selected: 200 / 800'
@@ -131,9 +132,15 @@ test.describe('Electron Xtream Category Management', () => {
                     await applyTheme(app.mainWindow, theme);
                     const bulk = dialog.locator('.bulk-actions button');
                     await expect(bulk.first()).toHaveCSS('height', '32px');
-                    await expect(bulk.first()).toHaveCSS('font-size', '12.5px');
-                    await expect(bulk.last()).toHaveCSS('border-top-left-radius', '8px');
-                    await expect(bulk.last()).toHaveCSS('border-top-style', 'none');
+                    await expect(bulk.first()).toHaveCSS('font-size', '13px');
+                    await expect(bulk.last()).toHaveCSS(
+                        'border-top-left-radius',
+                        '8px'
+                    );
+                    await expect(bulk.last()).toHaveCSS(
+                        'border-top-style',
+                        'none'
+                    );
                 }
                 const rows = dialog.locator('.category-item');
                 const names = (
@@ -156,12 +163,12 @@ test.describe('Electron Xtream Category Management', () => {
                 await search().fill('a');
                 const select = () =>
                     dialog.getByRole('button', {
-                        name: 'Select Filtered',
+                        name: 'Select filtered',
                         exact: true,
                     });
                 const deselect = () =>
                     dialog.getByRole('button', {
-                        name: 'Deselect Filtered',
+                        name: 'Deselect filtered',
                         exact: true,
                     });
                 await expect(rows).toHaveCount(matched.length);
@@ -180,9 +187,9 @@ test.describe('Electron Xtream Category Management', () => {
                 await search().fill('no matching mock category');
                 await expect(select()).toBeDisabled();
                 await expect(deselect()).toBeDisabled();
-                await expect(dialog.locator('.empty-message')).toHaveText(
-                    'No matching categories found'
-                );
+                await expect(
+                    dialog.locator('.empty-message .app-state-view__title')
+                ).toHaveText('No matching categories found');
                 await search().fill('');
                 await expect(checkbox(outside[0])).not.toBeChecked();
                 await expect(checkbox(outside[1])).toBeChecked();
@@ -253,7 +260,7 @@ test.describe('Electron Xtream Category Management', () => {
 
             await dialog
                 .getByRole('button', {
-                    name: 'Deselect All',
+                    name: 'Deselect all',
                     exact: true,
                 })
                 .click();
@@ -263,7 +270,7 @@ test.describe('Electron Xtream Category Management', () => {
 
             await dialog
                 .getByRole('button', {
-                    name: 'Select All',
+                    name: 'Select all',
                     exact: true,
                 })
                 .click();
@@ -290,6 +297,7 @@ test.describe('Electron Xtream Category Management', () => {
 
             await openSources(app.mainWindow);
             await refreshSource(app.mainWindow, portalName, { confirm: true });
+            await waitForXtreamCatalog(app.mainWindow);
             await openSources(app.mainWindow);
             await waitForSourceRowIdle(app.mainWindow, portalName);
 
@@ -363,7 +371,7 @@ test.describe('Electron Xtream Category Management', () => {
 
             await dialog
                 .getByRole('button', {
-                    name: 'Deselect All',
+                    name: 'Deselect all',
                     exact: true,
                 })
                 .click();
@@ -445,7 +453,7 @@ test.describe('Electron Xtream Category Management', () => {
             let dialog = await openManageCategoriesDialog(app.mainWindow);
             await dialog
                 .getByRole('button', {
-                    name: 'Deselect All',
+                    name: 'Deselect all',
                     exact: true,
                 })
                 .click();
@@ -479,7 +487,7 @@ test.describe('Electron Xtream Category Management', () => {
 
             dialog = await openManageCategoriesDialog(app.mainWindow);
             await dialog
-                .getByRole('button', { name: 'Select All', exact: true })
+                .getByRole('button', { name: 'Select all', exact: true })
                 .click();
             await expect(
                 dialog.locator('.category-item mat-checkbox input:checked')
@@ -507,7 +515,7 @@ async function openManageCategoriesDialog(page: Page) {
 
     await expect(dialog).toBeVisible();
     await expect(
-        dialog.getByRole('button', { name: 'Select All', exact: true })
+        dialog.getByRole('button', { name: 'Select all', exact: true })
     ).toBeVisible();
     // Wait for the category list to render — Angular needs a CD cycle after
     // isLoading() flips to false before the @for items are painted.
@@ -556,26 +564,29 @@ async function refreshFromWorkspaceHeader(page: Page): Promise<void> {
         )
         .click();
     await page
-        .getByRole('menuitem', { name: 'Refresh playlist', exact: true })
+        .getByRole('menuitem', { name: 'Refresh source', exact: true })
         .click();
 
     const dialog = page.locator('mat-dialog-container');
     await expect(dialog).toBeVisible();
     await dialog
-        .getByRole('button', { name: 'Refresh playlist', exact: true })
+        .getByRole('button', { name: 'Refresh source', exact: true })
         .click();
 
-    const refreshOverlay = page.locator('app-workspace-shell-import-overlay .workspace-loading-overlay');
+    const refreshOverlay = page.locator(
+        'app-workspace-shell-import-overlay .workspace-loading-overlay'
+    );
     await expect(refreshOverlay).toBeVisible({ timeout: 5000 });
     await expect(
         refreshOverlay.getByRole('heading', {
-            name: 'Refreshing playlist',
+            name: 'Refreshing account',
             exact: true,
         })
     ).toBeVisible();
-    await expect(refreshOverlay).toContainText(/Local library/);
+    // The refresh downloads the catalog before it replaces the saved one.
+    await expect(refreshOverlay).toContainText(/Local library|Remote source/);
     await expect(refreshOverlay).toContainText(
-        /Preserving your library data|Removing cached streams|Removing cached categories/
+        /Preserving your library data|Fetching account data|Saving account data|Restoring recently viewed/
     );
 
     await page.waitForSelector('mat-dialog-container', { state: 'detached' });

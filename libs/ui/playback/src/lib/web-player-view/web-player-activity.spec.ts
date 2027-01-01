@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { WebPlayerActivity } from './web-player-activity';
 import type { PlaybackActivityEvents } from '@iptvnator/services/activity-events';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
@@ -15,14 +16,14 @@ const playback = (session: string): ResolvedPortalPlayback => ({
 function harness(enabled = true) {
     const events: PlaybackActivityEvents = {
         active: () => enabled,
-        begin: jest.fn(async () => undefined),
-        checkpoint: jest.fn(async () => undefined),
-        register: jest.fn(async () => undefined),
+        begin: vi.fn(async () => undefined),
+        checkpoint: vi.fn(async () => undefined),
+        register: vi.fn(async () => undefined),
     };
     return { events, activity: new WebPlayerActivity(events) };
 }
 describe('owned web-player activity', () => {
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => vi.restoreAllMocks());
     it('keeps the shared resume point while the initial seek settles, then saves deliberate rewinds', () => {
         const { events, activity } = harness();
         const media = { ...playback('resumed'), startTime: 60 };
@@ -58,7 +59,7 @@ describe('owned web-player activity', () => {
         );
     });
     it('flushes the last short-video position even between periodic checkpoints', () => {
-        jest.spyOn(Date, 'now').mockReturnValue(10000);
+        vi.spyOn(Date, 'now').mockReturnValue(10000);
         const { events, activity } = harness();
         const media = playback('a');
         activity.begin(media);
@@ -81,7 +82,7 @@ describe('owned web-player activity', () => {
         expect(events.checkpoint).toHaveBeenCalledTimes(2);
     });
     it('keeps an old pending snapshot attached to its original session when switching content', () => {
-        jest.spyOn(Date, 'now').mockReturnValue(10000);
+        vi.spyOn(Date, 'now').mockReturnValue(10000);
         const { events, activity } = harness();
         const first = playback('a');
         const next = playback('b');
@@ -149,7 +150,7 @@ describe('owned web-player activity', () => {
             title: 'Live',
             isLive: true,
         });
-        const calls = (events.checkpoint as jest.Mock).mock.calls.length;
+        const calls = (events.checkpoint as Mock).mock.calls.length;
         activity.finish();
         expect(events.checkpoint).toHaveBeenCalledTimes(calls);
     });

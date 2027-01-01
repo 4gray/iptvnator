@@ -7,7 +7,7 @@ import {
 import { MatDialog } from '@angular/material/dialog';
 import { SwUpdate } from '@angular/service-worker';
 import { PwaUpdateNotificationComponent } from './pwa-update-notification.component';
-import { PwaUpdateService } from './services/pwa-update.service';
+import { PwaUpdateService } from '@iptvnator/workspace/runtime/data-access';
 import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
 import {
@@ -15,8 +15,15 @@ import {
     ElectronBridgeAppUpdateStatus,
 } from '@iptvnator/shared/interfaces';
 import { AppUpdateNotificationCardComponent } from './app-update-notification-card.component';
-import { AppUpdateNotificationPanelComponent } from './app-update-notification-panel.component';
-import { AppUpdateReleaseNotesDialogComponent } from './settings/app-update-release-notes-dialog.component';
+import {
+    AppUpdateNotificationPanelComponent,
+    DISMISSED_APP_UPDATE_VERSION_KEY,
+} from './app-update-notification-panel.component';
+
+// The card imports the dialog on demand, so the spec does too.
+const { AppUpdateReleaseNotesDialogComponent } = await import(
+    '@iptvnator/workspace/release-notes/ui'
+);
 
 const availableStatus: ElectronBridgeAppUpdateStatus = {
     currentVersion: '0.22.0',
@@ -71,6 +78,7 @@ describe('AppUpdateNotificationPanelComponent', () => {
 
     afterEach(() => {
         window.electron = originalElectron;
+        localStorage.removeItem(DISMISSED_APP_UPDATE_VERSION_KEY);
     });
 
     /**
@@ -125,6 +133,50 @@ describe('AppUpdateNotificationPanelComponent', () => {
                 '[data-test-id="app-update-notification"]'
             )
         ).toBeNull();
+    });
+
+    it('keeps a closed release hidden after a restart until a newer one is out', async () => {
+        await showUpdate(availableStatus);
+        (
+            fixture.nativeElement.querySelector(
+                '.app-update-notification__header button'
+            ) as HTMLButtonElement
+        ).click();
+        fixture.destroy();
+
+        fixture = TestBed.createComponent(AppUpdateNotificationPanelComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        await showUpdate(availableStatus);
+
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-test-id="app-update-notification"]'
+            )
+        ).toBeNull();
+
+        await showUpdate({ ...availableStatus, latestVersion: '0.24.0' });
+
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-test-id="app-update-notification"]'
+            )
+        ).not.toBeNull();
+    });
+
+    it('still closes the card for this session when storage is unavailable', async () => {
+        const setItem = jest
+            .spyOn(Storage.prototype, 'setItem')
+            .mockImplementation(() => {
+                throw new Error('quota');
+            });
+        await showUpdate(availableStatus);
+
+        fixture.componentInstance.dismiss();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.isVisible()).toBe(false);
+        setItem.mockRestore();
     });
 
     it('opens release notes without dismissing the notification', async () => {
@@ -323,7 +375,7 @@ describe('PwaUpdateNotificationComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
         const button = fixture.nativeElement.querySelector(
-            '[data-test-id="pwa-update-notification"] button'
+            '.app-update-notification__actions button'
         ) as HTMLButtonElement;
         expect(button.textContent).toContain('REFRESH');
         button.click();
@@ -331,6 +383,37 @@ describe('PwaUpdateNotificationComponent', () => {
         button.click();
         expect(updates.reloadWindow).toHaveBeenCalledTimes(2);
         expect(button.isConnected).toBe(true);
+    });
+
+    it('hides the dismissed status until it changes and keeps recovery visible', () => {
+        const updates = TestBed.inject(PwaUpdateService);
+        const root = fixture.nativeElement as HTMLElement;
+        const closeButton = () =>
+            root.querySelector<HTMLButtonElement>(
+                '.app-update-notification__close'
+            );
+
+        updates.notice.set('failed');
+        fixture.detectChanges();
+        expect(closeButton()).not.toBeNull();
+        closeButton()?.click();
+        updates.notice.set('failed');
+        fixture.detectChanges();
+        expect(root.querySelector('section')).toBeNull();
+        expect(updates.notice()).toBe('failed');
+
+        updates.notice.set('ready');
+        fixture.detectChanges();
+        expect(root.textContent).toContain('PWA_UPDATE_READY');
+        closeButton()?.click();
+        fixture.detectChanges();
+        expect(root.querySelector('section')).toBeNull();
+        expect(updates.canReload()).toBe(true);
+
+        updates.notice.set('unrecoverable');
+        fixture.detectChanges();
+        expect(root.textContent).toContain('PWA_RELOAD_REQUIRED');
+        expect(closeButton()).toBeNull();
     });
 
     it.each([
@@ -347,7 +430,11 @@ describe('PwaUpdateNotificationComponent', () => {
         );
         expect(panel.textContent).toContain(message);
         expect(
-            (panel.querySelector('button') as HTMLButtonElement).disabled
+            (
+                panel.querySelector(
+                    '.app-update-notification__actions button'
+                ) as HTMLButtonElement
+            ).disabled
         ).toBe(state === 'failed');
     });
 });

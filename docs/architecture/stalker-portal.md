@@ -21,11 +21,19 @@ Stalker support covers:
 - Radio (`radio`)
 - VOD (`vod`)
 - Series (`series`)
-- VOD-as-series flows (`is_series=1` and embedded `series[]`)
+- VOD-as-series flows (`is_series=1`, scalar `series` markers, and embedded `series[]`)
 - Favorites and recently viewed collections
 - Search
 - External player playback (shared Xtream player infrastructure)
 - Remote control for live ITV navigation
+
+The `portal-stalker-client` Nx project exposes framework-free authentication,
+discovery, catalog paging, artwork and playback helpers through
+`@iptvnator/portal/stalker/client`. Both TV and the Angular data-access
+library consume that API. The Angular entry point re-exports discovery,
+error and series helpers through `@iptvnator/portal/stalker/client/catalog`.
+The Angular session service and store remain in
+`libs/portal/stalker/data-access`.
 
 ## Routing Structure
 
@@ -52,9 +60,9 @@ below is reached as `/workspace/stalker/:id/…`.
 
 ## Framework-free artwork
 
-`libs/portal/stalker/data-access/src/lib/stalker-artwork.utils.ts` owns the
+`libs/portal/stalker/client/src/lib/stalker-artwork.utils.ts` owns the
 existing portal-root `makeAbsoluteUrl` helper, re-exported by the Angular content
-mapper for compatibility. The client sub-entrypoint exports
+mapper for compatibility. The client exports
 `resolveStalkerArtwork` for TV: it resolves relative screenshot/logo paths,
 tries nonblank candidates in order and rejects unsafe URL schemes or embedded
 credentials. Artwork normalization does not change MAG identity or media URLs.
@@ -71,25 +79,27 @@ credentials. Artwork normalization does not change MAG identity or media URLs.
    `DataService.sendIpcEvent(STALKER_REQUEST, ...)` directly. It also hooks
    the lazy portal repair (see "Portal Mode and Endpoint Discovery").
 
-    Four callers deliberately sit outside it and issue `STALKER_REQUEST`
-    themselves, because each one runs _below_ or _before_ what it routes on:
+    These paths deliberately operate outside the router. Some delegate
+    to the session or auth API instead of issuing their own IPC request.
 
     - `StalkerAuthApi` — `handshake` / `get_profile` / `do_auth` are what the
       full-portal branch is implemented in terms of, so routing them back
       through it would recurse.
     - `StalkerPortalDiscoveryService` — probes run before a mode exists; the
       mode is what they are determining.
-    - `StalkerAccountInfoService.fetchViaProfile()` — the full-mode refresh is
-      a profile request, so it takes the same exemption as the auth layer.
+    - `StalkerAccountInfoService.fetchViaProfile()` uses
+      `StalkerSessionService.refreshAccountProfile()` to serialize profile
+      refresh with authentication. Full-mode source health reads the profile
+      through `StalkerAuthApi` after ensuring a session (see Desktop source
+      health checks).
     - `StreamResolverService`, for a collection item carrying its own portal
       coordinates with **no playlist row** — there is no meta to route or
       repair with. The playlist-backed branch beside it does use
       `executeStalkerRequest()`, and wins when a row exists, so a repaired
       endpoint beats a stale favorite's snapshot.
 
-    The exemption is from the routing, not from the repair it hooks — but only
-    **one** of the four wires `StalkerPortalRepairService` itself, and the
-    asymmetry is worth knowing before adding a fifth:
+    Only the account dialog's profile refresh explicitly initiates repair
+    among these exceptions.
 
     - `StalkerAccountInfoService.fetchViaProfile()` wires it explicitly,
       because opening the account dialog on a playlist with a stale endpoint
@@ -111,26 +121,26 @@ credentials. Artwork normalization does not change MAG identity or media URLs.
    `apps/electron-backend/src/app/events/stalker.events.ts`.
 5. Axios calls the portal's persisted API endpoint (`portal.php` on
    reseller panels, `server/load.php` on canonical Stalker/Ministra) with
-   required headers/cookies and returns the raw `response.data` to the
-   renderer; normalization happens in the store feature slices.
+   required headers/cookies. The handler classifies auth failures, portal
+   landing pages and cancellation before returning ordinary payloads to the
+   renderer for normalization.
 
 ## Portal Mode and Endpoint Discovery
 
 Two portal modes exist, persisted per playlist as
 `Playlist.isFullStalkerPortal`:
 
-- **Full portal** (canonical Stalker/Ministra middleware): every request
-  except `handshake`, `get_profile`, `get_localization`, and `do_auth`
-  requires `Authorization: Bearer <token>`; auth failures are HTTP 200 with a
-  plain-text body (`Authorization failed.`, `Access denied.`,
-  `Unauthorized request.`), never a 401/403. Detection of those bodies — and
+- **Full portal** uses `Authorization: Bearer <token>` for authenticated
+  requests. Reference middleware can report an auth failure in an HTTP 200
+  body (`Authorization failed.`, `Access denied.`, `Unauthorized request.`).
+  Other endpoints return HTTP 401/403. Detection of the text bodies — and
   of the JSON envelope (`{js: {error|msg}}`) some panels answer instead —
   lives in `libs/shared/interfaces/src/lib/stalker-auth-failure.util.ts`, so
   the Electron main process (where the bodies actually arrive) and the
-  renderer classify identically; `stalker-portal-discovery.utils.ts`
-  re-exports it. The body match is anchored to the whole reply: these are
-  bare phrases, and a substring rule also accepted a short proxy or WAF page
-  containing one, which then triggered portal reclassification against a
+  renderer classify identically. `stalker-portal-discovery.utils.ts`
+  re-exports the response and message matchers. Body matching is anchored to
+  the whole reply. A substring rule also accepted a short proxy or WAF page
+  containing one of the phrases, triggering reclassification against a
   portal that never answered. The structured `js.error`/`js.msg` fields keep
   the wider phrase set (`Invalid token`, `Auth failed`, bare `unauthorized`),
   since a panel fills those in deliberately. While a full portal is the
@@ -187,9 +197,10 @@ candidates in order — the pasted URL itself when it already names a `.php`
 endpoint, then `<base>/portal.php` → `<base>/server/load.php` →
 `<base>/stalker_portal/server/load.php` — and classifies each endpoint by
 observed behavior: a token-less
-`itv/get_genres` that returns data proves a token-free panel; the plain-text
-auth failure proves the endpoint enforces the token, which is confirmed by
-running the real handshake + `get_profile`. The import dialog persists the
+`itv/get_genres` list (`js` array or `js.data` array without an error) proves
+simple mode. A recognized auth failure, HTTP 401/403 or an empty or whitespace-only
+HTTP 200 body triggers full authentication to confirm the mode. A blank body
+alone proves neither mode. An empty list is valid data. The import dialog persists the
 proven endpoint and mode, and that resolved API endpoint is what Edit shows.
 When no candidate answers at all, panel-style URLs fall back to the
 pre-discovery behavior (a bare host becomes `<base>/portal.php`; legacy
@@ -202,8 +213,23 @@ is absent, a 5xx can be one broken handler beside a healthy sibling — and
 401/403 specifically classify as auth-required (the handshake is attempted,
 for middlewares that answer HTTP auth codes instead of the stock 200 +
 plain-text body). Status-less TIMEOUTS also continue (a single handler can
-hang); only connection-level failures (refused, unresolvable host) abort
-discovery, since every candidate shares the host.
+hang). A connection-level failure (refused, unresolvable host) aborts discovery
+if it has yet to learn any new candidates from a redirect.
+
+Some hosts redirect every API path to the site root, and the root redirects to
+the HTML portal page (`…/stalker_portal/c/`), sometimes on another host. Both
+transports (Electron main and the PWA `/stalker` proxy) answer an HTML body
+whose final address after redirects is such a page (`…/c`, `…/c/`,
+`…/c/index.html`) with a `StalkerPortalPageMarker` carrying that address
+(`libs/shared/interfaces/src/lib/stalker-portal-page.util.ts`; no query or
+credentials). Discovery still classifies it as not-a-portal, but the first such
+page appends `buildStalkerPortalPageCandidates()` to the queue: the page's
+sibling `server/load.php` first, then the usual candidates for that `…/c`
+address. The entered address keeps priority. After discovery adds candidates,
+it tries them even if an earlier probe fails to connect, and a second landing
+page cannot extend discovery. An HTTPS source only learns HTTPS candidates.
+When a source has a login or password, discovery only learns candidates on
+the entered hostname.
 
 For a new source, the Add dialog owns the discovery result. Cancel, dismissal,
 navigation or destroying its import form aborts further discovery/authentication
@@ -278,8 +304,12 @@ Electron relies on its single-instance local owner. Lazy repair tries the same
 barrier and row reservation before its persisted-source preflight; contention
 or unavailable PWA locking declines repair without discovery, while an acquired
 reservation stays held through its conditional row transform. The reservation
-blocks every new authentication (including a URL edit with the same normalized
-fingerprint) and repair, and drains any work already in flight. Delete All
+blocks every new authentication for the edited row and for duplicate rows on
+the same normalized endpoint and MAC (including a URL edit with the same
+normalized fingerprint) and repair, and drains any work already in flight.
+That portal-wide authentication hold stays installed through token adoption,
+so a sibling refresh cannot invalidate the discovery token before Edit caches
+it. Delete All
 drains the playlist writes queued before it, then takes the exclusive reset;
 later writes wait for the delete before they join their playlist's queue, so
 no queue holds work blocked on the reset, except a write under a reservation
@@ -338,8 +368,9 @@ share of users are on working reseller panels, and only probing can tell the
 two apart, so there is deliberately **no eager one-shot migration**. Instead
 `StalkerPortalRepairService` re-probes a portal only after a request
 actually failed with a shape that a wrong endpoint/mode produces (the
-plain-text auth bodies AND their JSON envelopes (`js.error`/`js.msg`),
-HTTP 404 (endpoint absent), HTTP 401/403 (endpoint behind an HTTP auth
+plain-text auth bodies AND their JSON envelopes (`js.error`/`js.msg`), the
+empty 200 body some reseller panels give a token-less request (simple-mode rows
+only), HTTP 404 (endpoint absent), HTTP 401/403 (endpoint behind an HTTP auth
 gate), and terminal handshake/profile errors — never timeouts or other
 network failures), at most once per SOURCE CONFIGURATION (endpoint + mode + MAC +
 identity fingerprint + credentials) per playlist per session — an edited configuration
@@ -402,11 +433,34 @@ host connectivity guard before reloading the same page. Successful empty
 responses keep the ordinary no-matches state; failed appends retain loaded rows
 and their existing tail retry. New query/source identities clear obsolete errors.
 
+Electron's global search automatically searches configured Stalker portals
+when the applied query has at least two characters and Movies or Series is
+selected. It reuses the portal search request for page one and runs up to two
+catalog requests at a time. Local results can appear while Stalker is still
+searching. Series search covers both the `series` catalog and series originating
+in `vod`. Results share the workspace cards and grouping setting, and each card
+keeps its catalog origin for parental locks and detail navigation. Failed
+catalogs can be retried per portal. When a catalog may have more matches, its
+link opens the full search with the query and catalog preselected. Changing
+the query, filters or lock state replaces the previous Stalker results.
+
 Stalker store is now feature-composed:
 
 - Facade: `libs/portal/stalker/data-access/src/lib/stalker.store.ts`
 - Feature slices: `libs/portal/stalker/data-access/src/lib/stores/features/*`
 - Shared helpers: `libs/portal/stalker/data-access/src/lib/*`
+
+`with-stalker-content.feature.ts` composes the category and page resources.
+Both loaders share one runtime per store for paging, visibility and catalog
+return state. Keep request construction in the adjacent categories/page
+modules and page publication in `with-stalker-content.publish.ts`.
+
+For catalog pages, send the selected group as `category`. VOD also sends
+`genre=0` to avoid filtering the group twice. ITV sends the selected ID
+as both `category` and `genre`. For VOD and series, `sortby=added` requests
+newest first, `sortby=name` requests ascending names and omitting `sortby`
+preserves portal order. Changing order resets the page. Check the separate
+TV adapter in `libs/tv/data-access/src/stalker.ts` for cross-client changes.
 
 Important store responsibilities:
 
@@ -425,8 +479,9 @@ Important store responsibilities:
 - ITV channel list + pagination (full-list session cache when the portal
   supports it, legacy 14-per-page lazy loading otherwise)
 - Radio category/station list + pagination
-- Regular series seasons resource
-- VOD-series (`is_series=1`) seasons + episodes resources
+- Regular series seasons load all portal pages before populating the picker.
+  If any page fails, the detail view renders the existing empty state.
+- Lazy VOD-series seasons and episodes for `is_series` or scalar `series` markers
 - Playback link creation (`create_link` flow)
 - Favorites and recently viewed persistence helpers
 
@@ -445,6 +500,13 @@ Internal structure to preserve:
   which now always return arrays, and pair them with
   `isCategoryResourceFailed()` / `isPaginatedContentFailed()` for explicit
   error handling.
+
+The [category visibility contract](./category-management.md#stalker-category-visibility)
+explains how persisted genre IDs apply to navigation, All and search.
+
+Desktop and browser category requests accept the list directly in `js` or
+inside `js.data`. The nested form accepts empty error values. Reported errors
+and authorization refusals retain each section's existing failure behavior.
 
 Category arrays belong to `categoryPlaylistKey`, not just the content type.
 Every category reader checks that owner; a portal switch clears all four
@@ -501,13 +563,23 @@ portal or route session is replaced. Existing progress classification (90%
 completion, including manual marks) hides only movies; started movies and all
 three supported series shapes remain visible. Initial progress read failures
 leave activation disabled with Retry. Refresh failures retain the last snapshot
-and show a retry notice; newer player updates beat in-flight snapshot reads.
+and show a retry notice. The notice stays visible with Retry disabled while
+the read is pending. Newer player updates beat in-flight snapshot reads.
+The progress loading notice appears while fetching the first snapshot.
+Subsequent reads update the watch marks when they finish.
 Accepted throttled inline-player writes feed the same catalog snapshot as
 external-player events, so returning from inline completion immediately hides
 that movie without re-reading the whole progress history.
 Catalog entry also refreshes local progress so watched toggles and inline
 playback in Favorites/Recent are reflected when returning to Movies; retained
 provider pages are not refetched for that refresh.
+Every inline Stalker player saves through the shared
+`createInlinePlaybackPositionWriter` (`@iptvnator/portal/shared/util`): the
+catalog detail, `StalkerVodPlaybackController` (search, Favorites, Recent and
+dashboard collections) and the series view. Its one-shot resume latch skips
+the ~0 s updates an engine reports before reaching `startTime`, which would
+otherwise overwrite the position being resumed from. Closing the player or
+starting another title persists the position the writer's throttle still held.
 
 `StalkerCatalogFacadeService` derives the visible list from retained raw pages;
 provider totals, deduplication and exhaustion remain store-owned. Counts say how
@@ -529,11 +601,12 @@ changing its budget; Xtream's existing status filter is unchanged.
 Full Stalker/Ministra portal authentication defaults to MAC-only identity. The
 import UI can capture optional serial number, device IDs, and signatures, but a
 field the user leaves blank stays blank — nothing is invented for it, and
-nothing empty is forwarded to `get_profile`. The one way a value appears
-without being typed is the explicit import-time opt-in described under
-"Deriving device IDs from the MAC" below, which writes into the visible fields
-first. (The fixed MAG250 description `get_profile` reports is separate: it
-describes the emulated box, not the account — see "Reported device profile".)
+nothing empty is forwarded to `get_profile`. Import offers two independent,
+explicit ways to fill visible fields from the MAC. Device ID derivation is
+described below. `StalkerSerialPrefill` fills the serial only while the form,
+normalized MAC and original serial still match. Add awaits any pending prefill
+before taking its snapshot. Keep this opt-in because a portal may pin the
+first serial it receives. The fixed MAG250 profile describes the emulated box.
 
 Import and Edit keep serial, device IDs, signatures and optional credentials
 in an “Additional provider settings” disclosure. Its controls stay mounted:
@@ -761,7 +834,7 @@ Full portals authenticate through `StalkerSessionService`
 is a thin facade over focused modules (it was split when the single file
 outgrew the `max-lines` budget; never re-add it to the baseline):
 
-- `stalker-auth.api.ts` — the raw `handshake` / `get_profile` / `do_auth`
+- `libs/portal/stalker/client/src/lib/stalker-auth.api.ts` — the raw `handshake` / `get_profile` / `do_auth`
   requests and the `authenticate()` orchestration.
 - `stalker-watchdog.controller.ts` — the periodic `get_events` keep-alive.
 - `stalker-token-cache.ts` — the in-run token and pending-auth state, tagged
@@ -810,6 +883,30 @@ with no recorded fingerprint (written before this existed) counts as
 unverified and is never re-presented — such a row owes a full profile anyway,
 and the write-back then records the fingerprint.
 
+In memory, playlists share a token and its watchdog cadence only if their
+normalized portal endpoint, exact wire MAC and session fingerprint match.
+Different MAC spellings, device identities or logins have separate cache
+entries. Runtime authentication is serialized by normalized endpoint and MAC
+even when the exact wire MAC differs, since a portal may treat those spellings
+as one device. Lazy repair reserves every portal endpoint discovery probes —
+including redirect-derived candidates — before touching it and holds that
+endpoint through token adoption, so a sibling cannot renew that session in
+between. That reservation is authentication coordination rather than a global
+portal lock: a row already classified as token-free waits only for its own
+repair and can otherwise continue its direct requests. If an Edit or repair
+makes the playlist that started authentication stale, a waiting sibling checks
+its own configuration again and can authenticate independently. Runtime
+authentication results are also ordered per playlist row: once a newer
+authentication starts for a changed endpoint, mode, MAC, identity or account,
+the older completion is stale before it can apply its cadence or cache entry.
+The persisted session write is conditional on the same ownership inside the
+atomic row transform, so even a replacement landing without a newer runtime
+authentication cannot be overwritten by the older handshake.
+On a portal that invalidates older tokens for a MAC, a rejected request retires
+the failed cache entry and follows the existing renewal policy. The watchdog
+still runs per active playlist and applies the shared cadence to that playlist
+when it reuses the session.
+
 The Edit coordinator deliberately keeps a separate, in-run configuration
 authority key containing that session fingerprint plus the observed portal
 mode. The mode is not added to `stalkerSessionIdentity`, so existing persisted
@@ -822,7 +919,10 @@ cadence is persisted **with** the token (`Playlist.stalkerWatchdogTimeout` /
 `stalkerTimeslot`, payload fields like `stalkerToken` itself — no schema
 change) and re-applied on the reuse path. The import dialog persists what its
 own `get_profile` advertised, which for a portal whose token never goes stale
-is the only profile the app ever sees.
+is the only profile the app ever sees. Before dispatching the new row it also
+publishes that exact fingerprinted session and cadence into the runtime cache,
+so a duplicate row cannot reuse an older shared token that the import's
+profile may have invalidated.
 
 The skip is therefore conditional on the cadence being **known**: a playlist
 imported before the cadence was persisted has a reusable token and no
@@ -862,8 +962,8 @@ after the portal drops the session.
 
 ### Plain-text failure bodies
 
-Auth failures are **HTTP 200 + a text/html body**, never a 401/403. The three
-exact bodies (`Authorization failed.` — stale/missing token, optionally with a
+For HTTP 200 responses with a text/html body, the three
+recognized denials (`Authorization failed.` — stale/missing token, optionally with a
 numeric debug suffix; `Access denied.` — blocked account;
 `Unauthorized request.` — missing mac cookie) are classified at the transport
 boundary: the Electron main process
@@ -875,6 +975,8 @@ rejections. The PWA proxy path still delivers the raw string; the renderer
 classifier accepts both shapes plus the legacy `{ js: '<body>' }` envelope.
 `makeAuthenticatedRequest` retries once with fresh authentication and
 otherwise throws `StalkerPortalError('auth-failed')` carrying the body.
+The authenticated client also retries HTTP 401/403 once and preserves the
+transport error on exhaustion so lazy repair can inspect its status.
 
 ### Cancelled requests and HTTP 401/403 over IPC
 
@@ -1115,7 +1217,7 @@ and gained a failure point that the reference client does not have.
 
 One helper owns the decision:
 `resolveStalkerStaticPlaybackUrl(row, cmd)` in
-`libs/portal/stalker/data-access/src/lib/stores/utils/stalker-link-semantics.utils.ts`.
+`libs/portal/stalker/client/src/lib/stalker-link-semantics.utils.ts`.
 It returns the playable URL when the static path applies and `null` when the
 portal has to resolve the command. `null` is deliberately wider than the flag
 check alone; the extra guards can only push a row back onto the `create_link`
@@ -1244,12 +1346,25 @@ withholds the row (forcing `create_link`) for anything portal-owned. A
 same-host movie keeps using the minted URL, which carries its own access token;
 a CDN-hosted one keeps the permanent URL that survives retry.
 
-### Resolved links are never stored
+### Resolved links and the download exception
 
 A temporary link lives about 5 seconds (`tv_tmp_link_ttl` /
-`vclub_tmp_link_ttl`, both default 5). It is time-limited but not single-use,
-so the rule is to resolve immediately before playback and never persist,
-cache or replay the result. What each persisting path actually stores:
+`vclub_tmp_link_ttl`, both default 5). Resolve immediately before playback.
+Do not assume the link can be reused during its lifetime. Never cache or
+replay it. Downloads have a persistence exception below.
+
+For a [mini player handover](mini-player.md#how-it-works-stream-hand-over)
+that opens a new web connection, use the selected command and episode to
+renew the temporary link and headers together. Skip catalog reloads and
+history writes. Moving the running frame-copy session needs no new link.
+
+The Android handoff uses the resolver's explicit
+fresh-link flag, including when `create_link` returns the same text as the
+catalog command. On Android TV Shell, a live handoff stops the web engine,
+mints a fresh ITV link through the active portal session and passes that
+result with its scoped headers to Media3. Returning to the web engine also
+resolves a new link. A late result belongs to the source, channel, profile
+and playback attempt that requested it. What each persisting path actually stores:
 
 | Path                                                                  | Stores                                                                             | Verdict                                                                                                                         |
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -1364,7 +1479,8 @@ Two stream profiles exist, selected by one shared predicate:
   session token exists, `User-Agent` (playlist override or the MAG UA — the
   API path always sent both, the playback set historically sent only
   `X-User-Agent`), `X-User-Agent`, `SN` when a real serial exists, and
-  `Origin`/`Referer` set to the portal origin.
+  `Origin`/`Referer` set to the portal origin. For companion movies and
+  episodes, saved playlist overrides take precedence for these two headers.
 - **Foreign / direct** (different host, or an https→http downgrade): the
   credential-free `KSPlayer` direct-stream profile (`User-Agent: KSPlayer`,
   `Accept`, `Icy-MetaData`, `Connection`). Portal credentials must
@@ -1420,6 +1536,36 @@ The mock server's `gated-stream` scenario (MAC `00:1A:79:00:00:09`) makes
 without the mac cookie and current Bearer token;
 `apps/electron-backend-e2e/src/stalker-playback-headers.e2e.ts` uses it to
 prove a built-in player's media requests really carry the credentials.
+
+### Stream servers that refuse the MAG browser User-Agent
+
+Some reseller stream servers answer HTTP 401 to the browser-style MAG UA
+(`… QtEmbedded … MAG250`) yet serve the same URL to the short STB form
+(`MAG200 stbapp ver: 2 rev: 250`), while other portals filter streams on the
+MAG UA, so neither can be the default. `mag-user-agent-retry.ts` (Electron
+main) remembers refusing stream origins across players for the process lifetime.
+
+- **Chromium players:** the request-header override turns a GET 401 answering the
+  QtEmbedded UA into a 307 to the same URL; the repeat goes out with the short
+  UA. One retry per origin — a second 401 is the stream's real answer.
+- **MPV/VLC:** a launched player cannot be redirected, so `OPEN_MPV_PLAYER` /
+  `OPEN_VLC_PLAYER` call `adaptExternalStreamUserAgent()` before the player
+  session begins (no Stop can interleave). A known refusing origin gets the
+  short UA at once; otherwise one ranged probe (`Range: bytes=0-0`, 3 s
+  timeout, otherwise the player's own headers) checks for the 401 and a
+  second confirms the short UA. Only QtEmbedded UAs — portal-owned streams,
+  whose credentials may go to that host anyway — are probed; `play_token` must
+  tolerate the extra request, which holds for the panels seen so far.
+- **Embedded MPV:** `embedded-mpv.events.ts` applies the same
+  `adaptExternalStreamUserAgent()` to non-DRM streams before resolving HLS
+  redirects and loading the player. Reconnects retain the adapted headers.
+  See `embedded-mpv-stalker-mag-ua.e2e.ts`.
+
+The memory is not persisted: it costs one retry or probe pair per origin and
+process, and a stale persisted choice could break a portal whose servers
+change. The mock `reseller-panel` scenario (MAC `00:1A:79:00:00:0C`) combines
+this with the empty-body auth failure; `stalker-playback-headers.e2e.ts` plays
+past its QtEmbedded 401.
 
 ## Live TV and Radio
 
@@ -1492,6 +1638,10 @@ list:
   transient failure (network, or a page that failed both attempts) is retried
   later but throttled by a per-portal cooldown (`ERROR_COOLDOWN_MS`, 30s) so a
   deterministically-failing page can't trigger an unbounded re-crawl loop.
+- Keyed by the playlist id, `stalkerSessionFingerprint` (portal endpoint,
+  MAC and device identity, credentials), and the observed full or simple
+  portal mode. A change to the connection or its mode uses a separate
+  channel list and `unsupported` verdict.
 - Per-portal reactivity: the "cache ready / refreshed" trigger is a
   **per-portal** version signal (`versionFor(playlist)`), not one global
   counter, and the content resource reads it **only for ITV**. This is
@@ -1501,7 +1651,7 @@ list:
   (colliding `track item.id` → NG0955). The `isCurrentRequest` guard is scoped
   the same way.
 - Integration: the `getContentResource` loader in
-  `with-stalker-content.feature.ts` serves ITV categories from the cache when
+  `with-stalker-content.page.ts` serves ITV categories from the cache when
   ready (local `tv_genre_id` filtering via `filterItvChannelsByGenre`,
   `hasMoreChannels=false`), and otherwise runs the legacy paged fetch while
   `ensureLoaded()` fills the cache in the background; the resource re-fires
@@ -1549,6 +1699,10 @@ list:
   lazily so their per-category totals are unknown — and show a loading shimmer
   while the full list is still loading (`workspace-context-panel` →
   `stalkerShowCounts` / `stalkerCountDisplayMode`).
+- The second-stream picker reads the ITV cache without changing the active
+  Stalker store. Selecting a genre absent from that cache fetches its ordered
+  pages through `loadStalkerItvGenre`, preserving link flags and checking
+  cancellation between pages. Parentally locked genres remain excluded.
 - Censored (adult) genres: portals typically EXCLUDE these channels from
   `get_all_channels` (sometimes without even flagging the genre `censored` in
   `get_genres`), so the cache legitimately has zero channels for them. The
@@ -1579,6 +1733,228 @@ list:
   `legacy-pagination` scenario MAC (`00:1A:79:00:00:06`) to exercise the
   crawl fallback.
 
+## Local Catalog Copy (experimental)
+
+Opt-in and Electron only, behind the `stalkerCatalog` lab (Settings → Labs,
+"Local copy of Stalker catalogs", off by default; read through
+`SettingsStore.stalkerCatalogLab`). It was the `stalkerLocalCatalog` setting
+on the General page until it moved to Labs; a stored `true` is carried over
+on load. Finished copies can supply search, category pages and title matches.
+Playback still resolves against the portal. Provider order, Live TV and
+radio use the portal for browsing.
+
+- **Storage.** `stalker_catalog_items` (one row per movie or series with the
+  portal's own row as JSON) and `stalker_catalog_state` (crawl position per
+  content type), created in `libs/shared/database/src/lib/stalker-catalog-table.ts`.
+  Both follow the playlist through `ON DELETE CASCADE`. A source with no
+  state rows has no local copy; that is the per-source opt-in. Worker
+  operations: `DB_GET_STALKER_CATALOG_STATE`, `DB_SAVE_STALKER_CATALOG_PAGE`,
+  `DB_CLEAR_STALKER_CATALOG`. A page and the position after it are written in
+  one transaction.
+- **Crawl.** `crawlStalkerCatalog` (`stalker-catalog-crawl.ts`) reads ONE page
+  at a time with a pause and jitter between requests, retries a page once, and
+  stops at once on an authorization failure or HTTP 429. Parallel paging is a
+  known way to get a MAC rate-limited or banned, so do not raise the
+  concurrency. The pause follows the portal: it lasts as long as the last
+  page took to arrive, between 200 ms and 300 ms. A portal that answers in a
+  second has paused itself already, and one request at a time is what keeps
+  the load low; measured on such a portal, a 900 ms limit made a page take
+  2.1 s. After a page that needed its retry the next ten pages are read at
+  the 900 ms pause. `StalkerCatalogSyncService` runs it for one source at a time
+  (movies, then series) through `executeStalkerRequest`, and resumes a crawl
+  the app's exit interrupted when the source is opened again. A refused,
+  failed or stopped crawl parks every content type and waits for the user to
+  continue it. The crawl honours a completed portal repair but never starts
+  one (a repair probes the portal); the session's single re-handshake for an
+  expired token stays. Switching the setting off stops every crawl and keeps
+  the stored copies.
+- **Passes.** `run` numbers a full pass. Refreshing a finished copy starts the
+  next pass from page 1; titles that pass does not meet are deleted only when
+  it completes, so an interrupted refresh never shrinks the copy.
+  A refresh may end early (`stalker-catalog-quick-refresh.ts`): the catalog is
+  read newest first, `DB_SAVE_STALKER_CATALOG_PAGE` answers how many titles of
+  a page an earlier pass had stored, and after two pages in a row of known
+  titles the pass ends when the copy plus the new titles is exactly as large
+  as the portal's `total_items`. It is then saved with `keepUnseen`, which
+  moves the unseen titles into the pass instead of deleting them and leaves
+  `completed_at` at the last FULL pass (the state's `checkedAt`, its
+  `updated_at`, is what the sync panel shows for a finished copy). Any other
+  count (a removed title, a portal that does not order by date or reports no
+  total), a refresh continued after an interruption and a refresh more than
+  seven days after the last full pass run to the end as a full pass; the
+  weekly one also picks up titles the portal renamed or moved without
+  changing their date. Kill switch: `localStorage`
+  `iptvnator.stalkerCatalogFastSync` = `off` restores the fixed 0.9 s pause
+  and the full pass on every refresh (registered, remove by 0.29). Known limit: a portal that ignores `sortby=added` and has
+  removed exactly as many titles as it added outside the first pages keeps
+  the removed ones until a later full pass.
+- **Checks.** Every pass over a copy that was read in full once is a check
+  (`StalkerCatalogChecksService`, `stalker-catalog-checks.service.ts`): the
+  sync service tells it how many titles of each stored page the copy did not
+  hold, and when the last content type ends, or the first one fails, the
+  service keeps the outcome (`complete` or the failing status, new titles by
+  type, started by the schedule or by the user, seen or not). The interval
+  (manually, 1, 3 or 7 days; manually by default) and that last outcome live
+  in `localStorage` under `iptvnator.stalkerCatalogChecks`, keyed by playlist
+  id, and go away with the copy; no table changed. A check stopped by hand
+  reports nothing. What a running check has found is stored with the
+  record (`pending`), so a check the app's exit interrupted reports all of
+  it when a later look or a visit to the source continues it. The schedule only runs while the app is open:
+  `WorkspaceShellStalkerCatalogSyncService` looks one minute after the shell
+  starts and every half hour after that, with the lab on, and
+  `runDueStalkerCatalogChecks` starts the copies whose last look
+  (`checkedAt`, or the time a check failed) is older than their interval.
+  They go through the same one-at-a-time queue, a source without a schedule
+  is not read at all, and a failed check is tried again one interval later,
+  not at every look. The panel (`withStalkerCatalogCheck`) shows the interval
+  select, "Check now", and one result line: new titles with a per-row
+  "+N" and a "Show new" link to the section (newest first; the list is
+  read again through `StalkerStore.reloadContent()`, because the section may
+  already be on screen with the pages it read before the check), "Nothing new",
+  or the failure together with the word that the saved copy is still in use
+  (rows keep the stored totals).
+  The button shows a check mark for unseen new titles and a dot for an
+  unseen failed scheduled check; a background check that found nothing
+  leaves no mark.
+- **Categories while the portal is away.** The copy stores titles with a
+  category id but no category names, so `loadStalkerCategories` remembers
+  the movie and series lists the portal returns (`localStorage`,
+  `iptvnator.stalkerCategoryLists`, by playlist id, lab on only;
+  `with-stalker-content.category-memory.ts`). When the category request
+  fails and that section has a finished copy, the rail is drawn from the
+  remembered list instead of the error state, and the category pages come
+  from the copy as usual. The remembered list goes into the store's
+  category slice (the rail and the pages read it) and the section is
+  marked in `runtime.rememberedCategorySections`, so the next load asks
+  the portal again instead of taking it for the session's list. Without a
+  finished copy, and for live TV and radio, the failure shows as before.
+- **UI.** The header sync button (`app-catalog-sync-indicator`) shows the
+  state through `WorkspaceShellStalkerCatalogSyncService`, which loads the
+  crawl code lazily and only for a routed Stalker source with the setting on.
+  Once loaded, the button also stays on every other page while a copy of a
+  source that is not on screen runs or waits (`backgroundJobs`, merged by
+  `withBackgroundSync`): the ring shows the overall progress, a badge counts
+  two or more syncs, and the panel lists one line per source with its own
+  Stop, the source a waiting copy starts after, and "Stop all" (which also
+  cancels the import of the Xtream source on screen). A copy that completes
+  or is refused while its source is away keeps a line, and the button a check
+  mark, until the panel is closed once or the source is opened; a copy the
+  user stopped or removed leaves none. The panel's backdrop carries
+  `catalog-sync-backdrop` (`app-region: no-drag`), so a click on the header's
+  drag region closes it. An Xtream import is not listed yet: it belongs to the
+  one shared Xtream store.
+  Once a type has a finished full pass (`completed_at`), its state also
+  carries `categoryCounts` (stored titles per portal category id), and the
+  movie and series category rails show them as count badges
+  (`stalkerCategoryBadges`). The "All" row sums only the categories on
+  screen, so hidden or locked ones are not revealed, and it has no badge
+  when a stored title has no category or one the portal does not list (the
+  sum would be short); a category the copy does not know has no badge. An
+  unfinished copy shows none.
+- **New titles.** `stalker_catalog_items.first_seen` (ISO time, nullable,
+  added by an additive migration; existing rows stay NULL) is set when a
+  page inserts a title while its type already has a finished copy: the first
+  full pass marks nothing, an update never changes it. The state carries
+  `newCounts` (titles first met in the last `STALKER_CATALOG_NEW_DAYS` = 7
+  days, per category), and the movie and series rails put a "New" row with
+  that count on top (`withNewTitlesRow`), minus hidden and locked
+  categories, while no category search narrows the rail. Its category id
+  `STALKER_CATALOG_NEW_CATEGORY_ID` (`@new`) is answered by the copy alone
+  (`requestNewTitlesPage`): latest first met first in every sort, the
+  withheld categories passed as `excludeCategoryIds`; without a finished
+  copy the page fails instead of asking the portal. Each card shows
+  "<category> · <day>" (`stalkerNewTitleCaptions`), and the sort menu is
+  hidden there. "Show new" in the sync panel opens the row of the section
+  with more new titles, or the newest-first section page when there are
+  none.
+- **Search.** `searchStalkerCatalogPage` (`stalker-local-search.ts`) is the
+  one entry point of the source search page, of the Stalker part of the
+  global search, of the "similar titles" matching (`StalkerSimilarService`)
+  and of the title search in the second-stream picker
+  (`StalkerSecondStreamService`). A blank term is the portal's own listing
+  and always goes to the portal. With the setting on it asks `DB_SEARCH_STALKER_CATALOG`
+  first: every word of the term has to occur in the title or, as in the
+  portal's own search, the original title `o_name` (punctuation
+  separates words like a space), in any letter case, newest first, 100
+  titles per page with the full match count. The copy
+  answers for a content type only once one full pass has ended
+  (`completed_at`), and keeps answering during a later refresh. `null` (no
+  finished copy), an unreadable copy, a build without the bridge or the
+  setting switched off all fall back to the portal's own `search=` request.
+  Rows come back as the portal's own rows, so parental lock and hidden
+  categories filter them exactly as they filter portal pages. Page 1 decides
+  which side answers a search and later pages stay with it (remembered per
+  caller and per playlist, type and term), because the two
+  sides order and size their pages differently; a later page of a search the
+  copy started fails (and is retried) when the copy has gone away.
+- **Connection edits.** Saving another portal URL, MAC or device identity
+  for a source removes its copy
+  (`AppStalkerPlaylistConnectionEditorService`): the copy belongs to the
+  connection that read it. An edit that arrives from another device through
+  source sync does not remove it yet.
+- **Category pages.** Movie and series lists go through
+  `requestStalkerContentPage` (`with-stalker-content.local.ts`), called by
+  the content loader in place of the portal request. With the lab on and a
+  finished copy it sends the same `DB_SEARCH_STALKER_CATALOG` with a
+  `listing` (`categoryId`, `*` for all; `sortBy` `added` or `name`), the
+  list's search phrase as the term, 100 titles per page. The answer is put
+  into the portal's response shape, so mapping, parental lock, hidden
+  categories and paging are the code the portal path uses. Rules:
+    - The provider order (`sortBy` null), live TV and radio always ask the
+      portal: the copy does not store the portal's own order.
+    - The copy filters by the row's `category_id`. A category it has no rows
+      for answers `null` (with or without a search phrase) and the portal is
+      asked, so a portal whose rows
+      carry another id than its category list loses nothing.
+    - A copy in which no row has an `added` date does not answer the
+      date order: such a portal lists in an order of its own.
+    - Page 1 decides for the list (`runtime.catalogPageSources`, per list
+      key of source, type, category, search and sort). When the copy stops
+      answering on a later page, the list restarts from page 1 at the
+      portal; the portal's page of the same number holds other titles.
+    - A copy is as fresh as its last pass: a title the portal added since
+      shows up after the next refresh from the sync panel.
+- **Genre bar.** A movie or series list whose first page came from the copy
+  shows the genre bar of the Xtream catalogs (`catalog-genres.ts` in
+  `@iptvnator/portal/shared/util` maps the names). After that page the store
+  asks `DB_GET_STALKER_CATALOG_GENRES` for the distinct `genres_str` texts of
+  the list with their title counts (category, search phrase, order;
+  hidden and locked categories left out) and counts genres from those few
+  hundred texts (`with-stalker-content.genres.ts`). A chosen genre goes back
+  as `listing.genreTexts`, the portal's own texts that name it, so the
+  worker needs no genre table and the schema has no genre column. Rules:
+    - The portal cannot narrow by genre: a list it answers (provider order,
+      no finished copy, lab off) has no bar. When the copy stops answering
+      while a genre is chosen, the choice is dropped and the list restarts.
+    - The choice belongs to one source, section and category and ends when
+      another category loads. Search and order keep it.
+- **Detail address.** With the lab on, an open movie or series detail on a
+  category route writes its portal id into the address (`?item=<id>`) and is
+  reopened from it after a reload, a pasted address, browser Back or
+  Forward. The row comes from `DB_GET_STALKER_CATALOG_ITEM`
+  (`stalker-catalog-item.operations.ts`), a primary-key read that also
+  answers from a copy that is still being filled. See
+  [Portal Detail Navigation](./portal-detail-navigation.md) for the rules.
+  A title the copy does not hold opens no detail and the list stays.
+- **Title matching.** `DB_MATCH_TITLES` takes an optional
+  `{ stalker: true }` and then also answers from finished copies
+  (`stalker-title-match.operations.ts`): one pass per request reads the two
+  names of the rows that contain the longest words of a requested title,
+  they are confirmed by the Xtream matcher's rules against the row's title
+  and original title (`o_name`), and only the confirmed rows are read in
+  full. A Stalker row comes back with `match.stalker` (section,
+  provider id, category id, the list row) and is opened by handing the row
+  over, as a collection does. Hidden categories are left out in the worker,
+  the parental lock is applied by `CatalogTitleMatchService`. A caller opts
+  in with `matchTitles(titles, { includeStalker: true })`, which the
+  service honours only while the lab is on. Actor and Discover in the
+  "All portals" scope, the dashboard's recommendation and trending rails and the
+  "Similar" rails do (their cards open through `titleMatchNavigation`);
+  Explore still matches Xtream alone.
+- The second-stream picker's untyped listing still asks the portal.
+  Playback does not pause the crawl. Scheduled checks use the same queue
+  as manual checks.
+
 ## VOD/Series Modes
 
 Stalker has multiple real-world data shapes. The current implementation supports all three:
@@ -1589,7 +1965,11 @@ Within Stalker portal data access and feature code,
 positive marker `true` or `undefined`. The activity normalizer in
 `libs/shared/interfaces` keeps its dependency-neutral equivalent for dashboard
 records. Both accept the same closed set: boolean `true`, numeric `1`, or string
-`'1'`. Unsupported values do not by themselves classify a VOD item as a series.
+`'1'`. Unsupported `is_series` values do not by themselves classify a VOD item
+as a series. Separately, `isStalkerInlineSeriesFlag()` recognizes scalar `series`
+markers from panels that reuse that field as a boolean: boolean `true`, numeric
+`1`, string `'1'`, or case-insensitive string `'true'`. Arrays remain the
+embedded episode-list shape and falsy, empty, or missing scalars remain movies.
 
 1. Regular Series (`/series`):
 
@@ -1620,9 +2000,10 @@ records. Both accept the same closed set: boolean `true`, numeric `1`, or string
   season-marker helpers are used by title normalization at startup; placing the
   range parser there also pulls it into the initial bundle.
 
-3. VOD with `is_series=1` (Ministra plugin behavior):
+3. VOD with a lazy series marker (`is_series=1` or scalar `series`):
 
-- Treated as series flow from VOD context.
+- Treated as series flow from VOD context. Both markers normalize to the same
+  lazy mode; a scalar `series` marker is not an embedded episode list.
 - Seasons are fetched lazily.
 - Episodes are fetched on season select.
 - Lazy VOD season and episode lists collect all `get_ordered_list` pages
@@ -1631,8 +2012,9 @@ records. Both accept the same closed set: boolean `true`, numeric `1`, or string
   determine completion. Legacy array replies without paging metadata stay
   single-response lists. Empty early pages, malformed replies, repeated pages
   and the 1000-page safety bound fail the load rather than publish a partial
-  list. Navigation retires the collection before another page or state write;
-  an HTTP request already in flight may still finish. Other seasons stay lazy.
+  list. Changing the selected series or closing its view retires episode
+  loading before another page or state write. An HTTP request already in flight
+  may still finish.
 - The season resource depends on the VOD item id and series mode, so a TMDB
   metadata patch does not reload seasons or discard loaded episodes. Pending
   episode requests belong to the exact loading season VM; replies from an old
@@ -1644,14 +2026,17 @@ records. Both accept the same closed set: boolean `true`, numeric `1`, or string
   Multi-season items keep provider numbering. Lazy VOD retains the original
   season key/number separately for stable tracking IDs and compatible legacy
   progress; provider request ids remain unchanged.
-- The series quick-start CTA can load the first unloaded VOD-series season
-  before playback. Unloaded seasons are considered unplayed in full season
-  order, so an earlier unloaded season is not skipped just because a later
-  season was loaded manually. If all currently loaded episodes are watched and
-  more season metadata exists, quick start loads the next unloaded season
-  instead of showing the completed state. After a lazy load, quick start is
-  recomputed from the mapped episodes before playback so provider episode
-  ordering cannot start the wrong episode.
+- When a lazy VOD series opens with saved positions, pending regular seasons
+  load one at a time to fill episode and watched counts and reconcile progress.
+  Failed requests are skipped for the current season list and can be retried by
+  selecting the season. A reused view continues with the current series after
+  an older request settles. Without saved positions, seasons load on demand.
+- Quick start preserves the shared resume and recent-launch actions. Otherwise
+  it follows the first unwatched episode after the most recently watched one,
+  loading a pending season in that range before falling back to skipped
+  episodes. After loading, it recomputes the action against the actual episode
+  order. The season picker follows watched progress as episode lists arrive and
+  preserves a manual choice or watched toggle within the current series.
 - Extras (season 0) follow the shared next-episode rule (`getSeriesNextUp`):
   while the series has other seasons they never become the quick-start target,
   and the lazy load before playback picks the first regular season the portal
@@ -1716,7 +2101,7 @@ Series inline playback behavior is shared across all three modes:
   state.
 - The inline player header shows the current episode metadata below the title, for example `S01E03 - Episode title`.
 - Embedded players receive previous/next episode state for the current season only.
-- Inline series autoplay is enabled by default. On player EOF (`ended`), Stalker starts the next episode only when it already exists in the current season's mapped episode list.
+- On player EOF (`ended`), Stalker advances to the next mapped episode in the current season when [inline series autoplay](embedded-inline-playback.md#series-inline-episode-continuation) is enabled.
 - Autoplay and Next stop at the last episode of the current season. They do not jump to the next season and do not lazy-load an unloaded `is_series=1` season. Quick start remains the only flow that may load another VOD-series season before playback.
 - Previous is disabled on the first episode of the current season and otherwise switches directly to the previous episode.
 - Before either inline or external playback starts, the resolved content info
@@ -1770,8 +2155,15 @@ The VOD-series contract is cross-surface:
 - `extractStalkerItemType()` normalizes those activity records to dashboard
   type `series`.
 - The dashboard resolves episode progress by the parent `seriesXtreamId` and
-  renders the saved season/episode metadata. It does not infer episode numbers
-  from provider payloads.
+  renders saved season/episode metadata for an in-progress episode. Continue
+  Watching and [Watched history](workspace-shell.md#watched-history) use the
+  same mapped episode lists and compatible saved positions for regular,
+  embedded VOD and lazy Ministra series. After a known episode finishes,
+  Continue Watching can show the next mapped episode, or omit a series whose
+  run has no next episode. If regular and VOD series share a parent ID, an
+  unscoped recent position missing from the current list can be skipped only
+  when another loaded catalog for that parent matches it. A remaining unlisted
+  latest position keeps the series eligible for a list refresh.
 - Episode downloads from regular series, embedded VOD `series[]`, and lazy
   Ministra VOD `is_series=1` capture the rendered parent/episode metadata and
   provider category in a versioned offline snapshot. The focused Download
@@ -1820,11 +2212,19 @@ Series (`StalkerSeriesViewComponent`, `stalker-series-launch-queue.ts`):
   (`StalkerSeriesLaunchQueue.hold`); the latest choice per series wins. On
   release it is dropped when the series is no longer shown. Otherwise
   `replacePlayer` closes what the launch opened before the choice starts, and
-  an unconfirmed close drops the choice.
+  an unconfirmed close drops the choice. A profile switch retires this launch queue
+  immediately; its eventual launch/close completion cannot drop or release the
+  incoming profile's choice or clear its pending launch count.
+- Lazy-series Quick Start captures the profile generation and series owner before
+  season hydration, and rechecks both before starting or recursing.
 - An episode chosen while a watched or reset batch runs is held in one slot
   tagged with its series; the last choice wins. When the batch settles it
   goes through the usual gates only if that series is still shown: episode
-  identities overlap across series.
+  identities overlap across series. A profile switch retires the outgoing batch's
+  UI gate and held choice immediately. Its late completion cannot release or clear
+  a newer profile's batch or swallow an episode chosen after the switch. The
+  held choice keeps its own series key: a batch for series A may release a choice
+  for series B now shown, provided the batch generation was not retired.
 
 Movies (`createStalkerVodDetailActions`, used by the catalog detail, the
 collection detail and search):
@@ -1849,6 +2249,9 @@ collection detail and search):
 - The pending start is owner-scoped (`createPendingPlaybackStart`). Each host
   retires it when the selection leaves the owner; that clears the pending
   flag, not the repeat guard of a launch still in flight.
+
+Copies of the movie in other sources join the same starts; see
+[the Stalker movie page](./vod-multi-source.md#the-stalker-movie-page).
 
 Regression coverage: `stalker-series-launch-queue.spec.ts`,
 `stalker-series-view.component.spec.ts`,
@@ -1875,6 +2278,21 @@ Where this is used:
 - `libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.ts`
 - `libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.ts`
 - `libs/portal/stalker/feature/src/lib/stalker-favorites-button/stalker-favorites-button.component.ts`
+
+A local Recently Viewed touch (`mutatePlaylistHistory`,
+`libs/services/src/lib/playlist-history.ts`) moves a row to the top by its
+normalized id and compatible type from `stalkerFavoriteReference`. Use the
+first nonblank value of `id`, `stream_id`, `series_id`, then `movie_id` for both
+the stored row and its lookup key. Numeric zero is a valid id. A blank
+`series_id` alone does not identify a series. Removing a full row compares
+the first nonblank id on each side, with no fallback to a secondary id or a
+generated display key. An untyped removal cannot delete a typed row. Live, radio,
+movies, and the regular, embedded and lazy series modes each have distinct
+identities. Episodes of the same series share its history row. Rows of an
+unknown kind, such as older untyped snapshots, still match by id.
+The unified Recent collection uses typed row ids. The favorite heart uses an
+exact typed match first. It falls back to an untyped favorite in the same source
+when the available references for that id identify at most one type and mode.
 
 Navigation rule to preserve:
 
@@ -1904,7 +2322,9 @@ snapshot-first + background re-fetch contract:
   `refreshEmbeddedSeriesSelection()` then re-fetches the item via a portal
   title search (`get_ordered_list&type=vod&search=<title>`, item matched by
   id, paginated up to 5 pages, wildcard-category retry) in the background.
-- When the episode list or `cmd` changed, the selection is patched in place.
+- Missing display fields are filled from the fresh provider row, even when the
+  episode list and `cmd` are unchanged. Existing enriched fields, playback and
+  series state are retained; both metadata and playback updates patch the selection in place.
   The guard requires both the item id **and** the active playlist id to be
   unchanged, because Stalker ids are only unique per portal.
 - Only the in-memory selection is patched — the stored snapshot row is
@@ -1960,8 +2380,9 @@ Import rule:
 ## Account Info Dialog
 
 `StalkerAccountInfoComponent`
-(`libs/portal/stalker/feature/src/lib/stalker-account-info/`) mirrors the
-Xtream account-info dialog's visual language and shows subscription facts
+(`libs/portal/stalker/feature/src/lib/stalker-account-info/`) supplies
+provider-specific data to `AccountInfoDialogComponent` from
+`@iptvnator/portal/shared/ui`. It shows subscription facts
 for a portal: status, login, tariff plan, expiry date with a days-left
 counter, MAC/phone, and portal details.
 
@@ -2016,24 +2437,28 @@ See full backend and web-remote flow in [Remote Control Architecture](./remote-c
 Stalker ITV now splits EPG usage:
 
 - active channel panel: bulk `get_epg_info` cached once per playlist and rendered
-  through the shared EPG panel (`app-epg-timeline`, or `app-epg-list-view` in list mode)
-- channel row preview: once ITV channels render, a post-reset effect eagerly
-  starts the de-duplicated bulk `get_epg_info` load; rows issue no per-row
-  request and derive previews from that cache
-- active panel fallback: `get_short_epg` when bulk EPG is missing or unsupported
+  through the shared EPG panel (`app-live-epg-panel`: the timeline, or the list view in list mode)
+- A post-reset effect starts one shared bulk load when overview or category
+  rows appear. Once it settles, visible rows missing the current programme
+  use throttled `get_short_epg` previews.
+- The active panel merges a short fallback with any future bulk entries
+  when “now” is missing. A manual XMLTV override excludes portal fallback
+  on both live paths, even when the mapped guide is empty.
 
 Full details are documented in [Stalker Portal EPG Architecture](./stalker-epg.md).
 
 ## Shared/Reusable Infrastructure
 
-Stalker reuses some Xtream UI infrastructure deliberately:
-
-- Category content rendering route uses Xtream category content component
-- Season container for episodes uses shared Xtream season UI component
-- Playback position handling for series episodes reuses Xtream store position mechanisms
-- Downloads route reuses shared downloads feature
-
-This reduces duplicate UI logic across portal types and keeps compatibility behavior aligned.
+- Category routes load `CategoryContentViewComponent` from
+  `@iptvnator/portal/catalog/feature`. Downloads use the shared downloads feature.
+- Actor and Discover use `createActorRouteState` and `createDiscoverRouteState`
+  from `@iptvnator/ui/shared-portals`. Local results open a prefilled portal
+  search. Cross-portal availability on Electron includes imported Xtream
+  catalogs and eligible Stalker copies (see Local Catalog Copy).
+- Episodes use `SeasonContainerComponent` from `@iptvnator/ui/components`.
+  The component-scoped `StalkerSeriesPositionsService` owns progress through
+  `PORTAL_PLAYBACK_POSITIONS`. Keep `StalkerStore` behind the lazy
+  `@iptvnator/portal/stalker/data-access/store` entrypoint.
 
 ## Regression Coverage
 
@@ -2052,8 +2477,8 @@ profile and device-conflict classification) is covered by:
 
 - `libs/shared/interfaces/src/lib/stalker-mac-address.util.spec.ts`
 - `libs/shared/interfaces/src/lib/stalker-identity.utils.spec.ts`
-- `libs/portal/stalker/data-access/src/lib/stalker-portal-error.spec.ts`
-- `libs/portal/stalker/data-access/src/lib/stalker-auth.api.spec.ts`
+- `libs/portal/stalker/client/src/lib/stalker-portal-error.spec.ts`
+- `libs/portal/stalker/client/src/lib/stalker-auth.api.spec.ts`
 - `libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-portal-import.component.spec.ts`
 - `libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts`
 - `apps/web-e2e/src/stalker.e2e.ts` — "explains a device conflict instead of
@@ -2079,15 +2504,38 @@ Covered scenarios include:
 `StalkerSourceHealthService` checks simple portals with `get_main_info` through
 `executeStalkerRequest`, without the optional repair dependency. Full portals
 reuse `StalkerSessionService.ensureToken` and the existing profile API. Health
-checks never launch endpoint discovery or force renewal of a warm session.
+checks never launch endpoint discovery or force renewal of a warm session, but
+they check the mode a completed repair proved (`applyOverride`): a stale
+inventory row must not keep a repaired source "Not responding".
+Some simple panels do not implement `get_main_info`. When that action returns
+an HTTP error or no usable account facts, the health check makes one read-only
+`itv/get_genres` request through the same session-aware router; a valid genre
+response proves reachability, including an empty category list. Explicit
+authentication failures and known disabled/expired account states still take
+precedence, while malformed or auth-required fallback responses remain
+inconclusive.
 Cold authentication retains the shared session slot and its ordinary transport
 lifetime. The health consumer bounds only its own wait; its deadline and closing
 a status surface never cancel or shorten authentication shared with playback.
 Profile/account reads have request-owned cancellation. Outer profile challenge
 statuses are not subscription statuses. Missing account dates stay unknown.
-
+The source inventory reads the lightweight playlist metadata, so
+`getAppPlaylistMetas` must carry the payload-only connection fields
+(`isFullStalkerPortal`, serial, device IDs, signatures): without the flag a
+`portal.php` portal that needs a token falls back to the URL rule and is probed
+token-free after every restart.
 
 ## Optional shared favorites
+
+An open Live TV or Radio catalog reads membership when its route source becomes
+available or changes. It clears its membership map at profile commit,
+invalidates outgoing reads and keeps heart buttons disabled until the incoming
+membership read succeeds. A refused read remains unavailable until a later refresh;
+an outgoing toggle acknowledgement cannot repaint the incoming profile.
+The series/movie detail heart follows the same rule: a switch clears membership
+and disables both the button and edit methods until the incoming read succeeds.
+A failed read stays unavailable until a later refresh; late outgoing reads cannot
+restore readiness.
 
 The [self-hosted favorites opt-in](pwa-self-hosted.md#favorites-synchronization)
 uses independent typed membership for live, radio, movie and series. Series
@@ -2120,6 +2568,27 @@ Resolved commands remain local and never enter a shared snapshot. The global
 collection detail host reuses an open detail for the same item during polling,
 so background membership updates cannot cancel an in-flight playback request.
 
+Sparse received movie/series cards use `StalkerCollectionMetadataService` on the
+receiving device. It reuses the exact typed-ID, series-origin and parental checks
+of the playback resolver, while allowing metadata-only rows without a command.
+Dashboard and collection reads immediately retain their snapshots; a deduplicated
+background queue fills missing artwork and descriptions. Failed lookups back off
+for 30 seconds. Cache keys include the server, projected connection, source-lifecycle
+epoch, typed reference and lock version. Native inventory omits payload-only device
+identity and revision fields; lookups read the full source and recheck its complete
+identity/revision before publication.
+Relative artwork resolves against the portal URL; only normalized display info is
+cached and merged in memory. History prefers artwork from the portal and keeps
+artwork from a matching favorite as a fallback. The projection records whether
+that artwork supplied the history cover. When it borrows TMDB artwork,
+the projection keeps the match identity and original cover for rendering. Late portal
+metadata fills the saved provider copy as well as the displayed item. TMDB
+applies its results over the latest provider copy, including when the portal
+responds while the TMDB lookup is in flight.
+Commands, membership, history timestamps,
+loaded seasons and playback ownership are unchanged, and no enriched provider
+payload is persisted or sent through synchronization.
+
 Removing a typed target also removes its historical untyped ID copy, consistent
 with legacy heart matching. Known typed rows with another kind or series origin
 remain intact even when the provider reuses the same numeric ID.
@@ -2130,10 +2599,34 @@ explicit removal; historical untyped card identities remain unchanged.
 
 Collection polling also preserves the hydrated Stalker selection and season
 resources for the same source identity and series mode. A real connection edit
-still resets the context. Shared references honor legacy embedded/lazy markers
-before the old `series` category, and accept the existing string radio marker
-without widening the strict `is_series` predicate.
+still resets the context. Shared references honor embedded/lazy markers before
+the `series` category. A snapshot can carry the explicitly recorded Series
+catalog separately so receivers retain the existing sync address. Shared
+references accept the existing string radio marker without widening the strict
+`is_series` predicate.
 
 Portable references use the same `id`-before-`stream_id` precedence as existing
 Stalker display/navigation identity. Synthetic display fallbacks are never
 published as provider IDs.
+
+## Optional shared viewing history
+
+Playback confirmation handles a refused non-Default history write locally, without
+falling back to the household archive or raising an unhandled RxJS error. Both the
+player confirmation path and the explicit recent-item recorder keep later writes usable.
+
+The [Recently Viewed opt-in](pwa-self-hosted.md#recently-viewed-synchronization)
+records only existing confirmed playback flows. Its portable references reuse
+favorites' typed movie/live/radio and regular/embedded/lazy series modes. Legacy
+command-bearing snapshots stay in the local playlist archive; the server receives
+only references and safe display hints. Received command-less rows reuse the
+existing provider resolver and parental checks when reopened. Remove and clear
+retain durable intent, independently of resume and watched synchronization.
+Collection favorite membership uses typed references independently of either
+sync consent, so received history matches local favorites without merging kinds.
+Dashboard history cards with missing artwork can use the saved favorite poster
+from the same source, recorded catalog and typed reference. VOD series also
+match by their embedded or lazy mode.
+The favorite's category lock applies, and only the rendered poster is filled.
+The projected cover stays provider artwork. TMDB artwork remains in the
+history metadata or favorite artwork candidate for renderers to check.

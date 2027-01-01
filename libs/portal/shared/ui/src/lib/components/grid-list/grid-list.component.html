@@ -1,12 +1,12 @@
-<div class="grid-list__grid">
+<div
+    class="grid-list__grid"
+    [style.padding-top.px]="gridWindow.topPx()"
+    [style.padding-bottom.px]="gridWindow.bottomPx()"
+>
     @if (isLoading()) {
         @for (row of skeletonRows(); track row) {
             <div class="grid-skeleton-card" aria-hidden="true">
-                <div class="grid-skeleton-thumb">
-                    @if (variant() !== 'logo') {
-                        <span class="grid-skeleton-badge"></span>
-                    }
-                </div>
+                <div class="grid-skeleton-thumb"></div>
                 <div class="grid-skeleton-title">
                     <span
                         class="grid-skeleton-line grid-skeleton-line--primary"
@@ -28,9 +28,17 @@
             </div>
         }
     } @else {
-        @for (item of items(); track $index) {
+        @for (
+            item of gridWindow.rendered();
+            track gridWindow.trackKey($index, item)
+        ) {
             @let i = $any(item);
             @let title = channelTitle(i) || ('PORTALS.UNTITLED' | translate);
+            <!-- No aria-label: the card is named by what it shows (title,
+                 year, rating, programme), so the name always contains the visible
+                 text. The cover repeats the title only on the posters-only
+                 wall, where the title itself is not rendered. -->
+            @let coverAlt = postersOnly() ? title : '';
             <mat-card
                 [attr.data-catalog-focus-key]="
                     i.id ??
@@ -42,9 +50,6 @@
                 [class.grid-card--logo]="variant() === 'logo'"
                 role="button"
                 tabindex="0"
-                [attr.aria-label]="
-                    variant() === 'logo' && showEpg() ? null : title
-                "
                 [attr.title]="variant() === 'logo' ? title : null"
                 (click)="onItemClick(item, $event)"
                 (dblclick)="onItemDoubleClick(item)"
@@ -52,6 +57,19 @@
                 (keydown.space)="onSpaceKey($event, item)"
             >
                 @let poster = resolvePoster(i);
+                <!-- A channel has no rating worth a place on its card. -->
+                @let rating =
+                    variant() === 'logo' ? undefined : resolveRating(i);
+                @let year =
+                    variant() === 'logo' ? undefined : resolveYear(i, title);
+                @let formats = i.versionFormats?.join(' · ');
+                <!-- A format for every version already says how many. -->
+                @let versions =
+                    i.versionCount > 1 &&
+                    i.versionFormats?.length !== i.versionCount
+                        ? ('PORTALS.MULTI_SOURCE.VERSIONS'
+                          | translate: { count: i.versionCount })
+                        : '';
                 @let artworkMissing = !poster || hasArtworkFailed(poster);
                 <div class="card-thumbnail-container">
                     @if (!artworkMissing) {
@@ -60,7 +78,7 @@
                             [src]="poster"
                             (error)="onImageError($event, poster)"
                             loading="lazy"
-                            [alt]="variant() === 'logo' ? '' : title"
+                            [alt]="coverAlt"
                         />
                     } @else if (shouldRenderArtworkPlaceholder(poster)) {
                         <div class="stream-icon-placeholder" aria-hidden="true">
@@ -71,7 +89,7 @@
                             class="stream-icon"
                             src="./assets/images/default-poster.png"
                             loading="lazy"
-                            [alt]="title"
+                            [alt]="coverAlt"
                         />
                     }
                     @if (postersOnly()) {
@@ -86,6 +104,26 @@
                             <span class="cover-title-overlay__text">{{
                                 title
                             }}</span>
+                            @if (rating || formats || versions) {
+                                <span class="cover-title-overlay__meta">
+                                    @if (rating) {
+                                        <span class="rating"
+                                            ><mat-icon>{{
+                                                appIcons.rating
+                                            }}</mat-icon
+                                            >{{ rating }}</span
+                                        >
+                                    }
+                                    @if (formats) {
+                                        <span class="version-formats">{{
+                                            formats
+                                        }}</span>
+                                    }
+                                    @if (versions) {
+                                        <span>{{ versions }}</span>
+                                    }
+                                </span>
+                            }
                         </div>
                     }
                     @if (i.progress && i.progress > 0) {
@@ -109,6 +147,15 @@
                             }}</span>
                         </div>
                     }
+                    <!-- Without a caption the cover itself says what a
+                         grouped card stands for. -->
+                    @if (versions || (postersOnly() && formats)) {
+                        <span
+                            class="versions-badge"
+                            data-test-id="grid-versions-badge"
+                            >{{ versions || formats }}</span
+                        >
+                    }
                     @if (i.watchState === 'watched') {
                         <app-watched-badge
                             [isWatched]="true"
@@ -124,18 +171,54 @@
                         />
                     }
                 </div>
-                @let rating = resolveRating(i);
-                @if (rating) {
-                    <div
-                        class="rating"
-                        [matTooltip]="ratingLabelKey(i) | translate"
-                    >
-                        <mat-icon>star</mat-icon>{{ rating }}
-                    </div>
-                }
-                @if (!postersOnly()) {
+                @if (postersOnly()) {
+                    @if (rating) {
+                        <span class="visually-hidden">{{ rating }}</span>
+                    }
+                } @else {
                     <mat-card-actions>
                         <div class="title">{{ title }}</div>
+                        @if (i.caption !== undefined) {
+                            <div
+                                class="caption"
+                                [matTooltip]="i.captionHint ?? ''"
+                            >
+                                {{ i.caption }}
+                            </div>
+                        }
+                        <!-- Windowed rows need one height, so there the line
+                             stays even when it has nothing to say. -->
+                        @if (
+                            year ||
+                            rating ||
+                            formats ||
+                            (gridWindow.enabled && variant() !== 'logo')
+                        ) {
+                            <div class="card-meta" data-test-id="grid-meta">
+                                @if (year) {
+                                    <span>{{ year }}</span>
+                                }
+                                @if (rating) {
+                                    <div
+                                        class="rating"
+                                        [matTooltip]="
+                                            ratingLabelKey(i) | translate
+                                        "
+                                    >
+                                        <mat-icon>{{
+                                            appIcons.rating
+                                        }}</mat-icon>{{ rating }}
+                                    </div>
+                                }
+                                @if (formats) {
+                                    <span
+                                        class="version-formats"
+                                        data-test-id="grid-version-formats"
+                                        >{{ formats }}</span
+                                    >
+                                }
+                            </div>
+                        }
                         @if (variant() === 'logo' && showEpg()) {
                             <div class="grid-epg">
                                 @if (i.epgProgram; as program) {
@@ -186,27 +269,27 @@
                 }
             </mat-card>
         } @empty {
-            <div class="grid-empty-state">
+            <div class="grid-list__state">
                 @if (refinementActive()) {
-                    <p role="status">
-                        {{
+                    <app-state-view
+                        class="grid-filter-clear"
+                        variant="no-results"
+                        icon="visibility_off"
+                        [heading]="
                             (sourceHasMore()
                                 ? 'WORKSPACE.REFINE_HIDE_WATCHED_PARTIAL'
                                 : 'WORKSPACE.REFINE_HIDE_WATCHED_EMPTY'
                             ) | translate
-                        }}
-                    </p>
-                    <button
-                        type="button"
-                        mat-button
-                        class="grid-filter-clear"
-                        (click)="clearRefinement.emit()"
-                    >
-                        {{ 'WORKSPACE.REFINE_WATCH_RESET' | translate }}
-                    </button>
+                        "
+                        [actionLabel]="
+                            'WORKSPACE.REFINE_WATCH_RESET' | translate
+                        "
+                        (action)="clearRefinement.emit()"
+                    />
                 } @else if (hasActiveSearch()) {
-                    <app-playlist-error-view
-                        [title]="
+                    <app-state-view
+                        variant="no-results"
+                        [heading]="
                             'PORTALS.SEARCH_VIEW.NO_RESULTS_FOR'
                                 | translate: { term: searchTerm() }
                         "
@@ -214,12 +297,11 @@
                             'PORTALS.EMPTY_LIST_VIEW.NO_SEARCH_RESULTS'
                                 | translate
                         "
-                        [showActionButtons]="false"
-                        [viewType]="'NO_SEARCH_RESULTS'"
                     />
                 } @else {
-                    <app-playlist-error-view
-                        [title]="
+                    <app-state-view
+                        icon="video_library"
+                        [heading]="
                             'PORTALS.ERROR_VIEW.EMPTY_CATEGORY.TITLE'
                                 | translate
                         "
@@ -227,8 +309,6 @@
                             'PORTALS.ERROR_VIEW.EMPTY_CATEGORY.DESCRIPTION'
                                 | translate
                         "
-                        [showActionButtons]="false"
-                        [viewType]="'EMPTY_CATEGORY'"
                     />
                 }
             </div>
@@ -237,18 +317,14 @@
 </div>
 @if (loadMorePaused() && !isAppending() && !appendError()) {
     <div class="grid-list__tail">
-        <button
-            type="button"
-            mat-stroked-button
-            (click)="continueLoading.emit()"
-        >
+        <button type="button" mat-flat-button (click)="continueLoading.emit()">
             {{ 'WORKSPACE.REFINE_HIDE_WATCHED_MORE' | translate }}
         </button>
     </div>
 }
 @if (isAppending()) {
     <div class="grid-list__tail" aria-live="polite">
-        <mat-spinner diameter="28" />
+        <mat-spinner diameter="24" />
         <span>{{ 'PORTALS.GRID.LOADING_MORE' | translate }}</span>
     </div>
 } @else if (appendError()) {

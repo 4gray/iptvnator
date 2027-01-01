@@ -1,22 +1,35 @@
 @use '../../../../styles/focus-ring';
+@use '../../../../styles/hit-area';
 
 :host {
     display: inline-flex;
     align-items: center;
     gap: 4px;
     box-sizing: border-box;
+    min-width: 0;
     max-width: 100%;
     padding: 3px 9px;
     border: 0;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--app-on-surface, #e6e1e5) 10%, transparent);
+    // The tint sits on an opaque page-colour base: a translucent chip let a
+    // bright backdrop through and the text fell to 1.5:1.
+    --meta-chip-tint: color-mix(
+        in srgb,
+        var(--app-on-surface, #e6e1e5) 10%,
+        transparent
+    );
+    background:
+        linear-gradient(var(--meta-chip-tint), var(--meta-chip-tint)),
+        var(--app-content-bg, #161a22);
     color: var(--app-heading-color, #d8dce8);
     font-family: inherit;
-    font-size: 12px;
+    font-size: var(--app-text-xs);
     font-weight: 500;
     line-height: 1.4;
     white-space: nowrap;
-    overflow: hidden;
+    // Only the inline axis clips: a facet's pointer target is taller than
+    // the pill.
+    overflow: clip visible;
     text-overflow: ellipsis;
 }
 
@@ -28,8 +41,8 @@
 // Production status is a state, not a fact about the title: the soft
 // selection tint sets it apart from the plain facts beside it.
 :host(.meta-chip--status) {
-    background: var(--app-selection-surface, rgba(152, 184, 255, 0.16));
-    color: var(--app-selection-color, #98b8ff);
+    --meta-chip-tint: var(--app-selection-surface, rgba(152, 184, 255, 0.16));
+    color: var(--app-selection-text-color, #98b8ff);
 }
 
 // Facets inside one chip ("Thriller · Drama"): each genre stays a button.
@@ -41,6 +54,7 @@
     color: inherit;
     font: inherit;
     cursor: pointer;
+    @include hit-area.min-target;
 
     &:hover {
         text-decoration: underline;

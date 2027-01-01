@@ -47,27 +47,35 @@ interface SettingsNavGroupView {
         '(document:keydown.escape)': 'onEscape($event)',
     },
     template: `
-        <h2 class="panel-title">{{ 'SETTINGS.TITLE' | translate }}</h2>
+        @if (handsetSettingsMenu()) {
+            <h1 class="panel-title">{{ 'SETTINGS.TITLE' | translate }}</h1>
+        } @else {
+            <h2 class="panel-title">{{ 'SETTINGS.TITLE' | translate }}</h2>
+        }
         <nav
             class="settings-nav"
             [attr.aria-label]="'SETTINGS.TITLE' | translate"
         >
-            @for (group of groups(); track group.id) {
-                <div class="settings-nav__group" [attr.data-group]="group.id">
-                    <div class="settings-nav__group-label">
-                        {{ group.labelKey | translate }}
+            <div class="settings-nav__groups">
+                @for (group of groups(); track group.id) {
+                    <div
+                        class="settings-nav__group"
+                        [attr.data-group]="group.id"
+                    >
+                        <div class="settings-nav__group-label">
+                            {{ group.labelKey | translate }}
+                        </div>
+                        @for (section of group.sections; track section.id) {
+                            <ng-container
+                                *ngTemplateOutlet="
+                                    sectionLink;
+                                    context: { $implicit: section }
+                                "
+                            />
+                        }
                     </div>
-                    @for (section of group.sections; track section.id) {
-                        <ng-container
-                            *ngTemplateOutlet="
-                                sectionLink;
-                                context: { $implicit: section }
-                            "
-                        />
-                    }
-                </div>
-            }
-            <div class="settings-nav__spacer"></div>
+                }
+            </div>
             @if (footer().length > 0) {
                 <div class="settings-nav__footer">
                     @for (section of footer(); track section.id) {
@@ -120,7 +128,9 @@ interface SettingsNavGroupView {
                         [attr.data-test-id]="
                             'settings-section-dirty-' + section.id
                         "
-                        [attr.aria-label]="'SETTINGS.UNSAVED_CHANGES' | translate"
+                        [attr.aria-label]="
+                            'SETTINGS.UNSAVED_CHANGES' | translate
+                        "
                         role="img"
                     ></span>
                 } @else if (footer && ctx.updateAvailable()) {
@@ -159,14 +169,28 @@ export class WorkspaceSettingsContextPanelComponent {
         }
     );
 
+    protected readonly handsetSettingsMenu = computed(
+        () => this.contextDrawer?.settingsIndexOpen() ?? false
+    );
+
     /** Grouped sections in group order; empty groups are left out. */
     readonly groups = computed<readonly SettingsNavGroupView[]>(() => {
         const sections = this.ctx.sections();
-        return SETTINGS_NAV_GROUPS.map((group) => ({
-            id: group.id,
-            labelKey: group.labelKey,
-            sections: sections.filter((section) => section.group === group.id),
-        })).filter((group) => group.sections.length > 0);
+        const groups = this.handsetSettingsMenu()
+            ? [
+                  ...SETTINGS_NAV_GROUPS.filter((group) => group.id === 'data'),
+                  ...SETTINGS_NAV_GROUPS.filter((group) => group.id !== 'data'),
+              ]
+            : SETTINGS_NAV_GROUPS;
+        return groups
+            .map((group) => ({
+                id: group.id,
+                labelKey: group.labelKey,
+                sections: sections.filter(
+                    (section) => section.group === group.id
+                ),
+            }))
+            .filter((group) => group.sections.length > 0);
     });
 
     /** Sections without a group sit at the bottom (About). */
@@ -188,7 +212,7 @@ export class WorkspaceSettingsContextPanelComponent {
     }
 
     onSectionClicked() {
-        this.contextDrawer?.close();
+        this.contextDrawer?.selectSettingsSection();
     }
 
     /**
@@ -226,6 +250,7 @@ export class WorkspaceSettingsContextPanelComponent {
     }
 
     private leaveSettings(): void {
+        if (this.contextDrawer?.openSettingsIndex()) return;
         this.backNavigation.back(() =>
             this.startupPreferences.resolveDashboardPath()
         );

@@ -1,3 +1,5 @@
+import { ScrollingModule } from '@angular/cdk/scrolling';
+import { NgTemplateOutlet } from '@angular/common';
 import { ChannelScrollFocusDirective } from '../../channel-scroll-focus/channel-scroll-focus.directive';
 import {
     ChangeDetectionStrategy,
@@ -22,14 +24,19 @@ import {
     epgProviderClockMs,
 } from '@iptvnator/shared/interfaces';
 import { ChannelContextMenuComponent } from '../channel-context-menu/channel-context-menu.component';
+import { M3U_FAVORITE_FOLDER_MENU } from '../channel-context-menu/m3u-favorite-folder-menu';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
+import { injectM3uChannelHiding } from '../m3u-channel-hiding';
+import { ChannelStreamUrlCopier } from '../channel-stream-url-copier';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
 import {
     calculateEpgProgress,
+    isM3uChannelListFastPathEnabled,
     resolveChannelEpgProgram,
 } from '../epg-enrichment.util';
 import { ChannelListItemComponent } from '../channel-list-item/channel-list-item.component';
+import { StateViewComponent } from '@iptvnator/ui/state';
 
 export interface RecentViewItem {
     channel: Channel;
@@ -42,16 +49,20 @@ export interface RecentViewItem {
     styleUrls: ['./recent-view.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        StateViewComponent,
         ChannelContextMenuComponent,
         ChannelScrollFocusDirective,
         ChannelListItemComponent,
         MatIconModule,
+        NgTemplateOutlet,
+        ScrollingModule,
         TranslatePipe,
     ],
 })
 export class RecentViewComponent {
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly dialog = inject(MatDialog);
+    private readonly streamUrlCopier = inject(ChannelStreamUrlCopier);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly settingsStore = inject(SettingsStore);
     get supportsEpgMapping(): boolean {
@@ -63,6 +74,7 @@ export class RecentViewComponent {
     readonly channelContextMenu = viewChild.required(
         ChannelContextMenuComponent
     );
+    readonly folderMenu = inject(M3U_FAVORITE_FOLDER_MENU, { optional: true });
 
     readonly recentItems = input.required<RecentViewItem[]>();
     readonly searchTerm = input('');
@@ -70,12 +82,20 @@ export class RecentViewComponent {
     readonly channelIconMap = input.required<Map<string, string>>();
     readonly progressTick = input.required<number>();
     readonly shouldShowEpg = input.required<boolean>();
+    /** Row height for the virtual viewport; rows are uniform per list. */
+    readonly itemSize = input(68);
+    /** The fast-path kill switch also restores the non-virtual list. */
+    readonly virtualScroll = isM3uChannelListFastPathEnabled();
     readonly openOnDoubleClick = input(false);
     readonly activeChannelUrl = input<string | undefined>();
 
     readonly channelSelected = output<Channel>();
     readonly channelPlaybackRequested = output<Channel>();
     readonly removeRecent = output<string>();
+
+    /** The saved source these channels belong to; null for an opened file. */
+    readonly playlistId = input<string | null>(null);
+    readonly hiding = injectM3uChannelHiding();
 
     readonly contextMenuChannel = signal<Channel | null>(null);
 
@@ -98,6 +118,8 @@ export class RecentViewComponent {
         const recentItems = this.filteredRecentItems();
         const epgMap = this.channelEpgMap();
         const iconMap = this.channelIconMap();
+        const preferEpgLogos =
+            this.settingsStore.preferEpgChannelLogos?.() ?? false;
         this.progressTick();
         // Progress is measured in the provider's EPG clock: the rows keep the
         // raw programme and the item shifts its times for display.
@@ -112,8 +134,9 @@ export class RecentViewComponent {
             return {
                 channel,
                 viewedAt,
+                epgKey: resolveChannelEpgLookupKey(channel) ?? '',
                 epgProgram,
-                logo: resolveChannelLogo(channel, iconMap),
+                logo: resolveChannelLogo(channel, iconMap, preferEpgLogos),
                 progressPercentage: calculateEpgProgress(
                     epgProgram,
                     epgClockMs
@@ -162,6 +185,10 @@ export class RecentViewComponent {
             channelKey,
             channelName: channel.name ?? channelKey,
         });
+    }
+
+    copyStreamUrl(): void {
+        void this.streamUrlCopier.copy(this.contextMenuChannel()?.url);
     }
 
     openChannelDetails(): void {

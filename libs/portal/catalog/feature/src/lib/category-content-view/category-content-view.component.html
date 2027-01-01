@@ -10,12 +10,15 @@
         <div class="category-content-layout">
             <div class="category-content-header">
                 <div class="category-meta">
-                    <h2 class="category-title">
+                    <h1 class="category-title">
+                        @let categoryTitle = selectedCategoryTitle();
                         {{
-                            selectedCategoryTitle() ??
-                                ('PORTALS.ALL_ITEMS' | translate)
+                            categoryTitle == null
+                                ? ('PORTALS.ALL_CATEGORIES' | translate)
+                                : categoryTitle.trim() ||
+                                  ('PORTALS.UNNAMED_CATEGORY' | translate)
                         }}
-                    </h2>
+                    </h1>
                     <div
                         class="category-subtitle"
                         role="status"
@@ -59,7 +62,7 @@
                                         | translate: { value: rating }
                                 "
                             >
-                                <mat-icon>star</mat-icon>
+                                <mat-icon>{{ appIcons.rating }}</mat-icon>
                                 <span class="refinement-chip-label">
                                     {{ rating }}.0+
                                 </span>
@@ -198,7 +201,9 @@
                                     class="refine-rating-trigger"
                                     [matMenuTriggerFor]="ratingMenu"
                                 >
-                                    <mat-icon>star_outline</mat-icon>
+                                    <mat-icon>{{
+                                        appIcons.ratingOutline
+                                    }}</mat-icon>
                                     <span>{{
                                         'WORKSPACE.REFINE_RATING_SECTION'
                                             | translate
@@ -326,14 +331,26 @@
                     </mat-menu>
                 }
             </div>
+            @if (showGenreBar()) {
+                <app-catalog-genre-bar
+                    [facets]="genreFacets()"
+                    [selected]="selectedGenre()"
+                    (selectedChange)="setGenre($event)"
+                />
+            }
             @if (hideWatched.error()) {
-                <div class="catalog-progress-notice" role="alert">
+                <div
+                    class="catalog-progress-notice"
+                    role="alert"
+                    [attr.aria-busy]="hideWatched.retrying()"
+                >
                     <span>{{
                         'WORKSPACE.REFINE_HIDE_WATCHED_ERROR' | translate
                     }}</span>
                     <button
                         type="button"
                         mat-button
+                        [disabled]="hideWatched.retrying()"
                         (click)="hideWatched.retry()"
                     >
                         {{ 'RETRY' | translate }}
@@ -345,23 +362,16 @@
                 </div>
             }
             @if (contentError()) {
-                <section class="catalog-load-error" role="alert">
-                    <app-playlist-error-view
-                        [title]="'PORTALS.CATALOG_LOAD_ERROR.TITLE' | translate"
-                        [description]="
-                            'PORTALS.CATALOG_LOAD_ERROR.DESCRIPTION' | translate
-                        "
-                        [showActionButtons]="false"
-                    />
-                    <button
-                        mat-flat-button
-                        type="button"
-                        (click)="retryContent()"
-                    >
-                        <mat-icon>refresh</mat-icon>
-                        {{ 'RETRY' | translate }}
-                    </button>
-                </section>
+                <app-state-view
+                    class="catalog-load-error"
+                    variant="error"
+                    [heading]="'PORTALS.CATALOG_LOAD_ERROR.TITLE' | translate"
+                    [description]="
+                        'PORTALS.CATALOG_LOAD_ERROR.DESCRIPTION' | translate
+                    "
+                    [retryable]="true"
+                    (retry)="retryContent()"
+                />
             } @else if (watchFilter.pending()) {
                 <div
                     class="watch-filter-state"
@@ -377,14 +387,14 @@
                     role="status"
                     aria-live="polite"
                 >
-                    <h3>
+                    <h2>
                         {{
                             (watchFilter.error()
                                 ? 'WORKSPACE.REFINE_WATCH_ERROR_TITLE'
                                 : 'WORKSPACE.REFINE_WATCH_EMPTY_TITLE'
                             ) | translate
                         }}
-                    </h3>
+                    </h2>
                     <p>
                         {{
                             (watchFilter.error()
@@ -416,6 +426,7 @@
             } @else {
                 <app-grid-list
                     appInfiniteScroll
+                    [infiniteThresholdPx]="640"
                     [infiniteHasMore]="infiniteHasMore()"
                     [infiniteAppending]="infiniteAppending()"
                     [infiniteItemCount]="contentWithProgress().length"
@@ -442,12 +453,14 @@
         </div>
     }
 } @else {
-    <app-playlist-error-view
-        [title]="'PORTALS.ERROR_VIEW.NO_CATEGORY_SELECTED.TITLE' | translate"
+    <app-standby-view
+        role="status"
+        mascot="categories"
+        [plate]="'PORTALS.SIDEBAR.LIBRARY' | translate"
+        [headingLevel]="1"
+        [heading]="'PORTALS.ERROR_VIEW.NO_CATEGORY_SELECTED.TITLE' | translate"
         [description]="
             'PORTALS.ERROR_VIEW.NO_CATEGORY_SELECTED.DESCRIPTION' | translate
         "
-        [showActionButtons]="false"
-        [viewType]="'EMPTY_CATEGORY'"
     />
 }

@@ -21,7 +21,7 @@ export const PERFORMANCE_COUNTER = {
     SQL_STATEMENTS_BEFORE_READY_TO_SHOW: 'main.sqlStatementsBeforeReadyToShow',
 } as const;
 
-export interface PerformanceCountersSnapshot {
+interface PerformanceCountersSnapshot {
     readonly counters: Readonly<Record<string, number>>;
     /** Epoch milliseconds at which each frozen counter was taken. */
     readonly frozenAtEpochMs: Readonly<Record<string, number>>;

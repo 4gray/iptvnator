@@ -1,5 +1,17 @@
 import { Injectable } from '@angular/core';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('ElectronStreamHeaders');
+
+/**
+ * Whether the main process scopes requests to the selected stream. The same
+ * scope adds the CORS header a provider leaves out. Feature-detects the bridge
+ * method: partial bridges (tests, older preloads) must behave like the PWA.
+ */
+export function supportsScopedStreamRequests(): boolean {
+    return typeof window.electron?.setUserAgent === 'function';
+}
 
 function getHeaderValue(
     headers: ResolvedPortalPlayback['headers'] | undefined,
@@ -38,6 +50,8 @@ export class ElectronStreamHeadersService {
     private syncSequence = 0;
     /** Stream URL the currently configured override belongs to. */
     private currentScopeUrl: string | null = null;
+    // The page and the outgoing mini player can briefly share a stream URL.
+    private currentOwner?: symbol;
 
     /**
      * Configures the scoped override for this playback. Resolves `true` when
@@ -47,7 +61,10 @@ export class ElectronStreamHeadersService {
      * null when there is no Electron bridge (PWA), where sources apply
      * synchronously and no override exists.
      */
-    apply(playback: ResolvedPortalPlayback): Promise<boolean> | null {
+    apply(
+        playback: ResolvedPortalPlayback,
+        owner?: symbol
+    ): Promise<boolean> | null {
         // Feature-detect the bridge method rather than the bridge object:
         // partial bridges (tests, older preloads) must behave like the PWA
         // instead of throwing inside a playback flow.
@@ -67,6 +84,7 @@ export class ElectronStreamHeadersService {
         const authorization = getHeaderValue(playback.headers, 'Authorization');
 
         this.currentScopeUrl = playback.streamUrl;
+        this.currentOwner = owner;
         return window.electron
             .setUserAgent(
                 userAgent,
@@ -76,10 +94,7 @@ export class ElectronStreamHeadersService {
                 origin
             )
             .catch((error: unknown) => {
-                console.warn(
-                    '[ElectronStreamHeaders] Failed to configure request headers:',
-                    error
-                );
+                logger.warn('Failed to configure request headers:', error);
                 return true;
             })
             .then(() => sequence === this.syncSequence);
@@ -90,19 +105,28 @@ export class ElectronStreamHeadersService {
      * playback session that needed them. No-ops when another stream has taken
      * ownership of the slot since, and always in the PWA.
      */
-    clear(streamUrl: string | null): void {
+    clear(streamUrl: string | null, owner?: symbol): void {
         if (
             typeof window.electron?.setUserAgent !== 'function' ||
             streamUrl === null ||
-            this.currentScopeUrl !== streamUrl
+            this.currentScopeUrl !== streamUrl ||
+            this.currentOwner !== owner
         ) {
             return;
         }
 
         this.syncSequence += 1;
         this.currentScopeUrl = null;
+        this.currentOwner = undefined;
         void window.electron
-            .setUserAgent(undefined, undefined, streamUrl)
+            .setUserAgent(
+                undefined,
+                undefined,
+                streamUrl,
+                undefined,
+                undefined,
+                true
+            )
             .catch(() => undefined);
     }
 }

@@ -133,7 +133,7 @@ test('reports prefers-color-scheme in app styles, outside the settings resolver'
     );
     assert.deepEqual(
         findColorSchemeQueries(
-            'apps/web/src/app/services/settings.service.ts',
+            'libs/workspace/runtime/data-access/src/lib/settings.service.ts',
             "window.matchMedia('(prefers-color-scheme: dark)')"
         ),
         []
@@ -153,7 +153,7 @@ test('skips every test-only naming convention but keeps runtime look-alikes', ()
         'apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts',
         'apps/web/src/test-setup.ts',
         'apps/web/src/polyfills-test.ts',
-        'libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.fixtures.ts',
+        'libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source-host.fixtures.ts',
         'libs/portal/xtream/feature/src/lib/serial-details/serial-details.harness.ts',
         'libs/portal/stalker/feature/src/lib/view/view.test-harness.ts',
         'libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts',

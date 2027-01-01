@@ -1,5 +1,7 @@
 export interface ScenarioConfig {
     tvLazySeriesFixture?: true;
+    /** First VOD row carries scalar series=1 instead of is_series. */
+    inlineSeriesFixture?: true;
     name: string;
     description: string;
     seed: number;
@@ -22,8 +24,10 @@ export interface ScenarioConfig {
      * `get_ordered_list` crawling (legacy portals).
      */
     supportsGetAllChannels?: boolean;
-    /** Replace generated VOD with the shared screenshot-safe poster catalog. */
+    /** Share the curated, screenshot-safe catalog across all content types. */
     marketingFixture?: true;
+    /** Opt-in diagnostic catalog with incomplete metadata and local media faults. */
+    edgeFixture?: true;
     /** Answer `get_profile` with `status: 2` until `auth_second_step=1`. */
     requiresLogin?: true;
     /**
@@ -39,6 +43,18 @@ export interface ScenarioConfig {
      * honouring the flags must play those without calling `create_link`.
      */
     staticChannelCmd?: true;
+    /**
+     * Reseller panel seen in the wild: `/portal.php` enforces the Bearer
+     * token but answers a token-less request with HTTP 200 and an EMPTY body
+     * instead of "Authorization failed.".
+     */
+    emptyAuthFailure?: true;
+    /**
+     * `create_link` returns this server's own `/stream/mag-ua/video.mp4`,
+     * which answers 401 to the browser-style MAG User-Agent (`QtEmbedded`)
+     * and serves any other — proves the player's short-UA retry.
+     */
+    rejectsQtEmbeddedStreamUa?: true;
 }
 
 /**
@@ -151,14 +167,26 @@ export const SCENARIOS: Record<string, ScenarioConfig> = {
         embeddedSeriesFraction: 0,
         requiresLogin: true,
     },
+    '00:1a:79:00:00:17': {
+        name: 'edge',
+        description: 'Local logo, guide, media and metadata diagnostics',
+        seed: 53_000,
+        categoryCount: { itv: 4, radio: 0, vod: 1, series: 0 },
+        itemsPerCategory: 4,
+        seasonsPerSeries: 0,
+        episodesPerSeason: 0,
+        isSeriesFraction: 0,
+        embeddedSeriesFraction: 0,
+        edgeFixture: true,
+    },
     '00:1a:79:00:00:07': {
         name: 'marketing-demo',
-        description: 'Screenshot-safe portal with 35 original poster movies',
+        description: 'Shared local movies, series, live channels, guide and radio',
         seed: 7007,
-        categoryCount: { itv: 4, radio: 4, vod: 4, series: 4 },
-        itemsPerCategory: 6,
-        seasonsPerSeries: 2,
-        episodesPerSeason: 5,
+        categoryCount: { itv: 8, radio: 4, vod: 4, series: 2 },
+        itemsPerCategory: 8,
+        seasonsPerSeries: 3,
+        episodesPerSeason: 6,
         isSeriesFraction: 0,
         embeddedSeriesFraction: 0,
         marketingFixture: true,
@@ -191,6 +219,33 @@ export const SCENARIOS: Record<string, ScenarioConfig> = {
         embeddedSeriesFraction: 0,
         staticChannelCmd: true,
     },
+    '00:1a:79:00:00:0d': {
+        name: 'inline-series-flag',
+        description: 'VOD row marked by scalar series=1 rather than is_series',
+        seed: 1313,
+        categoryCount: { itv: 1, radio: 0, vod: 1, series: 0 },
+        itemsPerCategory: 2,
+        seasonsPerSeries: 3,
+        episodesPerSeason: 3,
+        isSeriesFraction: 0,
+        embeddedSeriesFraction: 0,
+        inlineSeriesFixture: true,
+    },
+    '00:1a:79:00:00:0c': {
+        name: 'reseller-panel',
+        description:
+            'Empty body for token-less requests; streams 401 the ' +
+            'QtEmbedded MAG User-Agent',
+        seed: 1212,
+        categoryCount: { itv: 2, radio: 0, vod: 1, series: 1 },
+        itemsPerCategory: 5,
+        seasonsPerSeries: 1,
+        episodesPerSeason: 3,
+        isSeriesFraction: 0,
+        embeddedSeriesFraction: 0,
+        emptyAuthFailure: true,
+        rejectsQtEmbeddedStreamUa: true,
+    },
 };
 
 /** Worker-scoped aliases used by parallel auth E2E runs. */
@@ -200,7 +255,7 @@ const WORKER_LOGIN_REQUIRED_MAC = /^00:1a:79:ae:[0-9a-f]{2}:02$/;
  * Convert a MAC address string to a numeric seed for unknown MACs.
  * e.g. "AA:BB:CC:DD:EE:FF" -> sum of byte values
  */
-export function macToSeed(mac: string): number {
+function macToSeed(mac: string): number {
     return mac
         .toLowerCase()
         .split(':')

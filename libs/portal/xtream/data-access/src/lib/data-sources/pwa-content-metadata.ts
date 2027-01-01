@@ -2,6 +2,7 @@ import {
     normalizeContentMetadataPatch,
     type ContentMetadataPatch,
 } from '@iptvnator/shared/interfaces';
+import { xtreamCatalogTimestamp } from '@iptvnator/shared/interfaces/xtream-catalog-timestamp';
 import {
     collectionSnapshotMatchesContent,
     collectionKey,
@@ -25,7 +26,8 @@ export function findPwaCachedContent(
     playlistId: string,
     xtreamId: number,
     types: readonly ('live' | 'movie' | 'series')[],
-    identity?: ContentMetadataPatch
+    identity?: ContentMetadataPatch,
+    accept?: (item: XtreamContentItem) => boolean
 ): XtreamContentItem | null {
     const expected = {
         tmdb_id: identity?.tmdbId,
@@ -36,6 +38,7 @@ export function findPwaCachedContent(
         for (const item of cache.get(`${playlistId}-${type}-content`) ?? []) {
             if (cachedContentIdentity(item, type) !== xtreamId) continue;
             const candidate = item as XtreamContentItem;
+            if (accept && !accept(candidate)) continue;
             if (collectionSnapshotMatchesContent(expected, candidate))
                 return candidate;
             if (
@@ -70,6 +73,10 @@ export function normalizePwaCatalogContent(
             ...item,
             ...normalizeCollectionIdentity(item as XtreamContentItem),
             added: item.added ?? item.last_modified ?? '',
+            catalog_added:
+                type === 'live'
+                    ? undefined
+                    : xtreamCatalogTimestamp(item, type === 'series'),
             category_id: item.category_id ?? '',
             id: xtreamId,
             name: item.name ?? title,
@@ -179,7 +186,7 @@ export function enrichPwaContentMetadata(
 }
 
 /** Duplicate provider IDs can have distinct category rows; fill metadata in each row. */
-export function enrichPwaCatalogMetadata(
+function enrichPwaCatalogMetadata(
     current: XtreamContentItem,
     patch: ContentMetadataPatch
 ): XtreamContentItem {

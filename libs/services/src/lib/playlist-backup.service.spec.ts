@@ -134,7 +134,7 @@ describe('PlaylistBackupService', () => {
             importDate: '2026-04-20T00:00:00.000Z',
             lastUsage: '2026-04-20T00:00:00.000Z',
             autoRefresh: false,
-            url: 'https://example.com/playlist.m3u',
+            url: 'https://EXAMPLE.com:443/playlist.m3u/',
             favorites: ['https://example.com/original'],
             recentlyViewed: [],
             hiddenGroupTitles: ['News'],
@@ -162,7 +162,10 @@ describe('PlaylistBackupService', () => {
         };
         const settingsStore = {
             getSettings: jest.fn(() => ({
-                epgUrl: ['https://existing.example.com/epg.xml'],
+                epgUrl: [
+                    'https://existing.example.com/epg.xml',
+                    '/example/Guide.xml',
+                ],
             })),
             updateSettings: jest.fn().mockResolvedValue(undefined),
         };
@@ -180,6 +183,8 @@ describe('PlaylistBackupService', () => {
                 epgUrls: [
                     'https://backup.example.com/epg.xml',
                     'https://existing.example.com/epg.xml',
+                    'https://existing.example.com/epg.xml/',
+                    '/example/guide.xml',
                 ],
             },
             playlists: [
@@ -217,6 +222,9 @@ describe('PlaylistBackupService', () => {
             epgUrl: [
                 'https://backup.example.com/epg.xml',
                 'https://existing.example.com/epg.xml',
+                'https://existing.example.com/epg.xml/',
+                '/example/guide.xml',
+                '/example/Guide.xml',
             ],
         });
         expect(playlistsService.restorePlaylist).toHaveBeenCalledWith(
@@ -230,6 +238,8 @@ describe('PlaylistBackupService', () => {
                 filePath: undefined,
                 favorites: ['https://example.com/stream-1'],
                 hiddenGroupTitles: ['Sports'],
+                // The replaced channels count as a refresh.
+                updateDate: expect.any(Number),
             })
         );
     });

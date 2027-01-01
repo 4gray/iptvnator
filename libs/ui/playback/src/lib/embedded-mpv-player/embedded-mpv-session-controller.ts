@@ -12,19 +12,24 @@ import {
     EmbeddedMpvSession,
     EmbeddedMpvSubtitleStyle,
     EmbeddedMpvSupport,
+    PlayerPictureAdjustments,
     RecordingStartMetadata,
     ResolvedPortalPlayback,
     watchEmbeddedMpvSupport,
 } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
+import { PlayerPictureStore } from '@iptvnator/services/player-picture';
 import { EmbeddedMpvCommandRunner } from './embedded-mpv-command-runner';
+import { watchDevicePixelRatio } from './embedded-mpv-dpr-watch';
 import { measureBounds } from './embedded-mpv-format.utils';
 import {
     createErrorSession,
     createLoadingSession,
     waitForStartupPaint,
 } from './embedded-mpv-session-factory';
+import { EmbeddedMpvSessionHandover } from './embedded-mpv-session-handover';
 import { EmbeddedMpvStalledTracker } from './embedded-mpv-stalled-tracker';
+import { MINI_PLAYER_HOST } from '../mini-player/mini-player-source';
 
 export type EmbeddedMpvBoundsProvider = (
     host: HTMLElement
@@ -51,8 +56,13 @@ function boundsDiffer(a: EmbeddedMpvBounds, b: EmbeddedMpvBounds): boolean {
         Math.abs(a.x - b.x) > POSITION_POLL_EPSILON_PX ||
         Math.abs(a.y - b.y) > POSITION_POLL_EPSILON_PX ||
         Math.abs(a.width - b.width) > POSITION_POLL_EPSILON_PX ||
-        Math.abs(a.height - b.height) > POSITION_POLL_EPSILON_PX
+        Math.abs(a.height - b.height) > POSITION_POLL_EPSILON_PX ||
+        a.controlsInset !== b.controlsInset
     );
+}
+
+function frameCanvas(host: HTMLElement): Element | null {
+    return host.querySelector('canvas[data-embedded-mpv-frame]');
 }
 
 @Injectable()
@@ -80,6 +90,10 @@ export class EmbeddedMpvSessionController {
 
     private readonly destroyRef = inject(DestroyRef);
     private readonly translate = inject(TranslateService);
+    private readonly picture = inject(PlayerPictureStore);
+    private readonly handover = inject(EmbeddedMpvSessionHandover);
+    private readonly inMiniPlayer =
+        inject(MINI_PLAYER_HOST, { optional: true }) === true;
     private readonly unsubscribeSessionUpdate?: () => void;
 
     private boundsProvider: EmbeddedMpvBoundsProvider = (host) =>
@@ -147,7 +161,8 @@ export class EmbeddedMpvSessionController {
     startSession(
         host: HTMLElement,
         playback: ResolvedPortalPlayback,
-        initialVolume: number
+        initialVolume: number,
+        subtitlesOff = false
     ): () => void {
         let disposed = false;
         let activeSessionId: string | null = null;
@@ -179,7 +194,6 @@ export class EmbeddedMpvSessionController {
         const resizeObserver = new ResizeObserver(() => scheduleBoundsSync());
         resizeObserver.observe(host);
         window.addEventListener('resize', scheduleBoundsSync);
-        window.addEventListener('scroll', scheduleBoundsSync, true);
 
         // ResizeObserver reports size changes only: an ancestor re-layout
         // that translates the host without resizing it (sidebar content
@@ -194,45 +208,57 @@ export class EmbeddedMpvSessionController {
         // detection it schedules no render: the drift path is rAF →
         // setEmbeddedMpvBounds IPC. Frame-copy paints into a DOM canvas
         // that moves with the layout, so only native-view can go stale on a
-        // position-only shift; the poll skips the measurement there.
-        const positionPoll = window.setInterval(() => {
-            if (!activeSessionId || !lastSyncedBounds) {
-                return;
-            }
-            if (untracked(() => this.isFrameCopyEngine())) {
-                return;
-            }
-            if (boundsDiffer(this.boundsProvider(host), lastSyncedBounds)) {
-                scheduleBoundsSync();
-            }
-        }, POSITION_POLL_INTERVAL_MS);
+        // position-only shift. Skip both polling and scroll IPC for the canvas.
+        let positionPoll: number | undefined;
+        if (!untracked(this.isFrameCopyEngine)) {
+            window.addEventListener('scroll', scheduleBoundsSync, true);
+            positionPoll = window.setInterval(() => {
+                if (!activeSessionId || !lastSyncedBounds) return;
+                if (boundsDiffer(this.boundsProvider(host), lastSyncedBounds)) {
+                    scheduleBoundsSync();
+                }
+            }, POSITION_POLL_INTERVAL_MS);
+        }
 
-        // Page zoom and monitor DPI rescale the CSS→native-pixel mapping the
-        // backend applies to these bounds. Moving the window to a display
-        // with a different scale can keep the CSS layout identical (no
-        // resize, no ResizeObserver), so watch devicePixelRatio through a
-        // re-armed matchMedia query and re-sync when it changes.
-        let detachDprWatch: (() => void) | null = null;
-        const watchDevicePixelRatio = () => {
-            detachDprWatch?.();
-            detachDprWatch = null;
-            const query = window.matchMedia?.(
-                `(resolution: ${window.devicePixelRatio}dppx)`
-            );
-            if (!query) {
-                return;
-            }
-            const onChange = () => {
-                watchDevicePixelRatio();
-                scheduleBoundsSync();
-            };
-            query.addEventListener('change', onChange);
-            detachDprWatch = () =>
-                query.removeEventListener('change', onChange);
+        const stopDprWatch = watchDevicePixelRatio(scheduleBoundsSync);
+
+        /** Mini player only: unregisters, and says whether to park. */
+        let release: (() => { keep: boolean }) | null = null;
+        const own = (id: string) => {
+            activeSessionId = id;
+            this.sessionId.set(id);
+            // A page may take the session while the window still shows it.
+            release = this.holdInMiniPlayer(host, id, playback, () => {
+                activeSessionId = null;
+            });
         };
-        watchDevicePixelRatio();
+        const attachFrames = (id: string) =>
+            this.attachFrames(
+                host,
+                id,
+                () => !disposed && activeSessionId === id
+            );
 
         const create = async () => {
+            // The stream may already be running: left by the page for the
+            // mini player, or by the mini player for the page it returns to.
+            const running = untracked(() => this.isFrameCopyEngine())
+                ? this.handover.claim(playback.streamUrl)
+                : null;
+            if (running) {
+                own(running.id);
+                // Multiview may have left it silent: sound follows the player.
+                this.session.set({ ...running, volume: initialVolume });
+                void window.electron
+                    ?.setEmbeddedMpvVolume(running.id, initialVolume)
+                    ?.catch(() => undefined);
+                // The effect runs before the view shows the frame canvas.
+                await waitForStartupPaint();
+                if (disposed) return;
+                await attachFrames(running.id);
+                if (!disposed) scheduleBoundsSync();
+                return;
+            }
             this.session.set(createLoadingSession(playback, initialVolume));
             await waitForStartupPaint();
             if (disposed) {
@@ -255,7 +281,9 @@ export class EmbeddedMpvSessionController {
             const created = await electron.createEmbeddedMpvSession(
                 measureBounds(host),
                 playback.title,
-                initialVolume
+                initialVolume,
+                subtitlesOff,
+                untracked(() => this.picture.values())
             );
 
             if (disposed) {
@@ -263,34 +291,16 @@ export class EmbeddedMpvSessionController {
                 return;
             }
 
-            activeSessionId = created.id;
-            this.sessionId.set(created.id);
+            own(created.id);
             this.session.set(created);
             await electron.loadEmbeddedMpvPlayback(created.id, playback);
             if (disposed) {
                 return;
             }
             if (untracked(() => this.isFrameCopyEngine())) {
-                // Frame-copy engine: start the preload frame pump that
-                // paints helper frames onto the component's canvas. A failed
-                // attach (no canvas, no WebGL2, reader missing) must surface
-                // as a session error — otherwise the helper keeps playing
-                // audio behind a black canvas with no recovery UI.
-                const attached = await electron
-                    .attachEmbeddedMpvFrameView?.(created.id)
-                    .catch(() => false);
+                await attachFrames(created.id);
                 if (disposed) {
                     return;
-                }
-                if (attached === false && !disposed) {
-                    await electron
-                        .disposeEmbeddedMpvSession(created.id)
-                        .catch(() => undefined);
-                    throw new Error(
-                        this.translate.instant(
-                            'EMBEDDED_MPV.PLAYER.FRAME_VIEW_FAILED'
-                        )
-                    );
                 }
             }
             scheduleBoundsSync();
@@ -316,8 +326,7 @@ export class EmbeddedMpvSessionController {
             window.removeEventListener('resize', scheduleBoundsSync);
             window.removeEventListener('scroll', scheduleBoundsSync, true);
             window.clearInterval(positionPoll);
-            detachDprWatch?.();
-            detachDprWatch = null;
+            stopDprWatch();
 
             if (this.activeBoundsSync === scheduleBoundsSync) {
                 this.activeBoundsSync = null;
@@ -328,17 +337,89 @@ export class EmbeddedMpvSessionController {
             }
 
             const id = activeSessionId;
+            const last = untracked(() => this.session());
             activeSessionId = null;
             this.sessionId.set(null);
             this.session.set(null);
-
+            // Null when a page already took the session from the window.
+            const held = release?.();
             if (id) {
-                if (untracked(() => this.isFrameCopyEngine())) {
-                    window.electron?.detachEmbeddedMpvFrameView?.();
-                }
-                void window.electron?.disposeEmbeddedMpvSession(id);
+                this.endOrPark(id, playback, last, held?.keep);
             }
         };
+    }
+
+    private holdInMiniPlayer(
+        host: HTMLElement,
+        id: string,
+        playback: ResolvedPortalPlayback,
+        taken: () => void
+    ): (() => { keep: boolean }) | null {
+        if (!this.inMiniPlayer) return null;
+        return this.handover.hold(id, {
+            streamUrl: playback.streamUrl,
+            snapshot: () => untracked(() => this.session()),
+            letGo: () => {
+                taken();
+                frameCanvas(host)?.removeAttribute('data-session-id');
+                window.electron?.detachEmbeddedMpvFrameView?.(id);
+            },
+        });
+    }
+
+    /**
+     * Frame-copy engine: start the preload frame pump that paints helper
+     * frames onto the component's canvas. A failed attach (no canvas, no
+     * WebGL2, reader missing) must surface as a session error — otherwise
+     * the helper keeps playing audio behind a black canvas with no recovery
+     * UI.
+     */
+    private async attachFrames(
+        host: HTMLElement,
+        id: string,
+        stillOwned: () => boolean
+    ): Promise<void> {
+        frameCanvas(host)?.setAttribute('data-session-id', id);
+        const attached = await window.electron
+            ?.attachEmbeddedMpvFrameView?.(id)
+            .catch(() => false);
+        if (attached !== false || !stillOwned()) {
+            return;
+        }
+        await window.electron
+            ?.disposeEmbeddedMpvSession(id)
+            .catch(() => undefined);
+        throw new Error(
+            this.translate.instant('EMBEDDED_MPV.PLAYER.FRAME_VIEW_FAILED')
+        );
+    }
+
+    /**
+     * Teardown of a session this controller still owns. A playing stream
+     * stays alive for the player that takes over: the mini player when the
+     * page is left, the page the mini player goes back to (`keep`).
+     */
+    private endOrPark(
+        id: string,
+        playback: ResolvedPortalPlayback,
+        last: EmbeddedMpvSession | null,
+        keep = this.handover.takeoverExpected
+    ): void {
+        const frameCopy = untracked(() => this.isFrameCopyEngine());
+        if (frameCopy) {
+            window.electron?.detachEmbeddedMpvFrameView?.(id);
+        }
+        if (
+            keep &&
+            frameCopy &&
+            last?.id === id &&
+            (last.status === 'playing' || last.status === 'paused') &&
+            !last.recording?.active
+        ) {
+            this.handover.park(playback.streamUrl, last);
+            return;
+        }
+        void window.electron?.disposeEmbeddedMpvSession(id);
     }
 
     // Transport/track/recording commands delegate to the command runner (owns
@@ -361,8 +442,14 @@ export class EmbeddedMpvSessionController {
     readonly setSubtitleStyle = (
         style: EmbeddedMpvSubtitleStyle
     ): Promise<void> => this.commands.setSubtitleStyle(style);
+    readonly setPictureAdjustments = (
+        values: PlayerPictureAdjustments
+    ): Promise<void> => this.commands.setPictureAdjustments(values);
     readonly setSpeed = (speed: number): Promise<void> =>
         this.commands.setSpeed(speed);
+    readonly setVideoFit = (
+        mode: 'original' | 'crop' | 'stretch'
+    ): Promise<void> => this.commands.setVideoFit(mode);
     readonly setAspect = (aspect: string): Promise<void> =>
         this.commands.setAspect(aspect);
     readonly startRecording = (

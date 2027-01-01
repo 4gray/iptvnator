@@ -3,7 +3,7 @@ export const PERFORMANCE_PHASE_BOUNDARY = {
     START: 'start',
 } as const;
 
-export type PerformancePhaseBoundary =
+type PerformancePhaseBoundary =
     (typeof PERFORMANCE_PHASE_BOUNDARY)[keyof typeof PERFORMANCE_PHASE_BOUNDARY];
 
 export const M3U_IMPORT_PERFORMANCE_PHASE_EVENT_CHANNEL =

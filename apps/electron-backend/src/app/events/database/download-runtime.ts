@@ -29,6 +29,9 @@ import {
     type DownloadTask,
 } from './download-task';
 import { describeError } from './download-transfer';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 export { broadcastDownloadUpdate, setMainWindow } from './download-broadcast';
 
@@ -199,8 +202,8 @@ async function processQueue(): Promise<void> {
     try {
         await startDownload(task);
     } catch (error) {
-        console.error(
-            `[Downloads] Unhandled error for ${task.fileName}:`,
+        logger.error(
+            `Unhandled error for ${task.fileName}:`,
             describeError(error)
         );
         finishTask(task);

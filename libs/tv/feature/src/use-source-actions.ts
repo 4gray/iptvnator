@@ -1,38 +1,16 @@
+import {
+    connection,
+    type SourceRequest,
+    sourceJob,
+    sameSourceIntent,
+    sourceActionContext,
+} from './source-action-intent';
+import { isCollectionView, isSavedView } from './navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { restoreFocus } from '@iptvnator/tv/ui';
-import type { Media, Source } from '@iptvnator/tv/util';
+import { backspaceEdits, restoreFocus } from '@iptvnator/tv/ui';
+import { isBackKey, type Media } from '@iptvnator/tv/util';
 import { navigationOrigin, type NavigationOrigin } from './use-route-history';
 import type { TvModel } from './use-tv';
-
-const connection = (s: Source) =>
-    JSON.stringify([
-        s.id,
-        s.provider,
-        s.url,
-        s.username,
-        s.password,
-        s.macAddress,
-        s.serialNumber,
-        s.deviceId1,
-        s.deviceId2,
-        s.signature1,
-        s.signature2,
-        s.userAgent,
-        s.referrer,
-        s.origin,
-        s.m3uItems,
-    ]);
-interface SourceRequest {
-    item: Media;
-    intent: 'open' | 'play';
-    origin: NavigationOrigin;
-    source: string;
-    backend: string;
-    activated: boolean;
-    generation: number;
-    context: string;
-    retryLabel: string;
-}
 
 /** Saved items activate their exact source before opening or playing. */
 export function useSourceActions(
@@ -43,17 +21,14 @@ export function useSourceActions(
         busy: boolean;
     }
 ) {
-    const context = JSON.stringify([
-        tv.route.view,
-        tv.route.kind,
-        tv.data.favoriteScope,
-    ]);
+    const context = sourceActionContext(tv);
     const [pending, setPending] = useState<SourceRequest>();
     const request = useRef<SourceRequest>();
     const details = useRef<SourceRequest>();
     const playback = useRef<{
         job: SourceRequest;
         controller: AbortController;
+        inFlight: boolean;
     }>();
     const generation = useRef(0);
     const sourceSave = useRef<{ done: boolean }>();
@@ -72,11 +47,19 @@ export function useSourceActions(
         const playing = playback.current;
         playback.current = undefined;
         playing?.controller.abort();
-        if (playing) latest.current.tv.stop();
+        if (
+            playing &&
+            (playing.job.intent !== 'previous' ||
+                latest.current.tv.player.current?.item?.id ===
+                    playing.job.item.id)
+        )
+            latest.current.tv.stop();
         if (
             [
+                'Retry previous channel',
                 'Retry Home title',
                 'Retry favorite',
+                'Retry History title',
                 'Retry series details',
             ].includes(latest.current.tv.errorRetryLabel ?? '')
         )
@@ -97,22 +80,50 @@ export function useSourceActions(
     const perform = (job: SourceRequest) => {
         const current = latest.current;
         if (
-            job.intent === 'play' ||
-            (job.item.kind === 'live' && current.tv.route.view === 'favorites')
+            job.intent !== 'open' ||
+            (job.item.kind === 'live' &&
+                isCollectionView(current.tv.route.view))
         ) {
-            const owned = { job, controller: new AbortController() };
+            const owned = {
+                job,
+                controller: new AbortController(),
+                inFlight: true,
+            };
             playback.current = owned;
             setPending(job);
             void current.tv
-                .play(job.item, '', job.origin, owned.controller.signal, () => {
-                    if (generation.current === job.generation)
-                        start(job.item, 'play', job.origin);
-                })
+                .play(
+                    job.item,
+                    '',
+                    job.intent === 'previous'
+                        ? current.tv.playbackOrigin
+                        : job.origin,
+                    owned.controller.signal,
+                    {
+                        retry: () => {
+                            if (generation.current === job.generation)
+                                start(job.item, job.intent, job.origin);
+                        },
+                        label:
+                            job.intent === 'previous'
+                                ? job.retryLabel
+                                : undefined,
+                    },
+                    job.intent === 'previous'
+                )
                 .then((started) => {
                     if (playback.current !== owned) return;
+                    owned.inFlight = false;
                     // A failed resolution retains ownership of its Retry notice
                     // until the user retries, changes title or leaves Home.
-                    if (started) playback.current = undefined;
+                    if (started) {
+                        playback.current = undefined;
+                        if (job.intent === 'previous') {
+                            latest.current.tv.setSelected(job.item);
+                            latest.current.tv.setFullscreen(true);
+                            restoreFocus('player-previous', 'player-toggle');
+                        }
+                    }
                     setPending(undefined);
                 });
         } else if (job.item.kind === 'episode') {
@@ -141,8 +152,19 @@ export function useSourceActions(
     ) {
         const current = latest.current.tv;
         if (
-            !['home', 'favorites'].includes(current.route.view) ||
-            current.fullscreen
+            intent === 'previous'
+                ? current.route.view !== 'live' || item.kind !== 'live'
+                : !isSavedView(current.route.view) || current.fullscreen
+        )
+            return;
+        if (
+            sameSourceIntent(
+                item,
+                intent,
+                request.current,
+                playback.current,
+                details.current
+            )
         )
             return;
         abortIntent();
@@ -154,23 +176,15 @@ export function useSourceActions(
             return;
         }
         current.setError('');
-        const job: SourceRequest = {
+        const job = sourceJob(
             item,
             intent,
             origin,
-            source: connection(source),
-            backend: JSON.stringify([
-                current.data.backend,
-                current.data.backendToken,
-            ]),
-            activated: false,
-            generation: generation.current,
-            context,
-            retryLabel:
-                current.route.view === 'home'
-                    ? 'Retry Home title'
-                    : 'Retry favorite',
-        };
+            source,
+            current,
+            generation.current,
+            context
+        );
         if (
             item.sourceId === current.data.activeId &&
             current.ready &&
@@ -213,6 +227,7 @@ export function useSourceActions(
         const launched = playback.current;
         if (
             launched &&
+            launched.job.intent !== 'previous' &&
             tv.fullscreen &&
             tv.playing?.id === launched.job.item.id
         ) {
@@ -220,6 +235,18 @@ export function useSourceActions(
             playback.current = undefined;
             setPending(undefined);
         }
+        const launchedSource = tv.data.sources.find(
+            (s) => s.id === launched?.job.item.sourceId
+        );
+        if (
+            launched?.job.intent === 'previous' &&
+            (context !== launched.job.context ||
+                !launchedSource ||
+                connection(launchedSource) !== launched.job.source ||
+                JSON.stringify([tv.data.backend, tv.data.backendToken]) !==
+                    launched.job.backend)
+        )
+            abortIntent();
         if (sourceSave.current?.done) sourceSave.current = undefined;
         const job = request.current;
         if (!job) return;
@@ -242,41 +269,32 @@ export function useSourceActions(
         ) {
             cancel();
             perform(job);
-        } else if (
-            job.activated &&
-            !tv.busy &&
-            tv.errorRetryLabel === 'Retry connection'
-        )
-            fail(job);
+        } else if (job.activated && tv.providerFailed) fail(job);
     });
     const waitingDetails =
         series.busy &&
         !!details.current &&
-        ['home', 'favorites'].includes(tv.route.view) &&
+        isSavedView(tv.route.view) &&
         !tv.fullscreen;
     useEffect(() => {
         if (!pending && !waitingDetails) return;
         const job = request.current;
-        const timer = setTimeout(() => {
-            if (job) fail(job);
-        }, 40000);
+        // Once activated, a playlist connection already has a transport deadline.
+        const timer =
+            job && (!job.activated || job.provider !== 'm3u')
+                ? setTimeout(() => fail(job), 40_000)
+                : undefined;
         const back = (event: KeyboardEvent) => {
             if (
-                latest.current.tv.fullscreen ||
+                (latest.current.tv.fullscreen &&
+                    (request.current ?? playback.current?.job)?.intent !==
+                        'previous') ||
                 document.querySelector('[data-tv-modal]') ||
                 (!request.current && !details.current && !playback.current)
             )
                 return;
-            if (
-                event.keyCode !== 461 &&
-                !['Escape', 'BrowserBack', 'Backspace'].includes(event.key)
-            )
-                return;
-            if (
-                event.key === 'Backspace' &&
-                (event.target as HTMLElement).matches('input,textarea')
-            )
-                return;
+            if (!isBackKey(event)) return;
+            if (backspaceEdits(event)) return;
             event.preventDefault();
             event.stopImmediatePropagation();
             abortIntent(true);
@@ -298,17 +316,26 @@ export function useSourceActions(
     );
     useEffect(() => {
         if (
-            ['Retry Home title', 'Retry favorite'].includes(
-                tv.errorRetryLabel ?? ''
-            ) &&
-            !['home', 'favorites'].includes(tv.route.view)
+            (tv.errorRetryLabel === 'Retry previous channel' &&
+                tv.route.view !== 'live') ||
+            ([
+                'Retry Home title',
+                'Retry favorite',
+                'Retry History title',
+            ].includes(tv.errorRetryLabel ?? '') &&
+                !isSavedView(tv.route.view))
         )
             tv.setError('');
     }, [tv.route.view, tv.errorRetryLabel]);
     return {
-        open: (item: Media) => start(item, 'open'),
-        play: (item: Media) => start(item, 'play'),
+        open: (item: Media, origin?: NavigationOrigin) =>
+            start(item, 'open', origin),
+        play: (item: Media, origin?: NavigationOrigin) =>
+            start(item, 'play', origin),
+        previous: (item: Media) =>
+            start(item, 'previous', navigationOrigin('player-previous')),
         pending: !!pending,
+        pendingItemId: pending?.item.id,
         sourceName: pending
             ? tv.data.sources.find(
                   (source) => source.id === pending.item.sourceId

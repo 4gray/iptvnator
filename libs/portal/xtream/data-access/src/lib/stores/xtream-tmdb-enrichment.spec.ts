@@ -1,8 +1,8 @@
-import { TmdbMatchService } from '@iptvnator/services/tmdb-match';
+import { TmdbMatchService } from '@iptvnator/shared/tmdb-runtime/match';
 import type {
     TmdbEnrichmentService,
     TmdbSelectionQuery,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import {
     enrichSerialSeasonWithTmdb,
     enrichSerialSelectionWithTmdb,
@@ -805,4 +805,49 @@ describe('enrichSerialSeasonWithTmdb', () => {
             )['1'][0].title
         ).toBe('Episode 1');
     });
+});
+
+describe('TMDB merge failures', () => {
+    it.each(['movie', 'tv'] as const)(
+        'keeps provider %s data and logs under the TMDB scope when the merge throws',
+        async (mediaType) => {
+            const warn = jest
+                .spyOn(console, 'warn')
+                .mockImplementation(() => undefined);
+            const store = createStore(
+                mediaType === 'movie' ? vodItem : serialItem
+            );
+            store.setSelectedItem.mockImplementation(() => {
+                throw new Error('synthetic merge failure');
+            });
+            const details = {
+                id: 603,
+                overview: 'TMDB overview',
+                vote_average: 8.2,
+                vote_count: 26000,
+            };
+            const enrichment = createEnrichment({
+                enrichMovie: jest.fn().mockResolvedValue(details),
+                enrichTv: jest.fn().mockResolvedValue(details),
+            } as Partial<TmdbEnrichmentService>);
+
+            if (mediaType === 'movie') {
+                await enrichVodSelectionWithTmdb(store, enrichment, '42');
+            } else {
+                await enrichSerialSelectionWithTmdb(store, enrichment, '7');
+            }
+
+            expect(store.selectedItem()).toBe(
+                mediaType === 'movie' ? vodItem : serialItem
+            );
+            expect(warn).toHaveBeenCalledWith(
+                '[TMDB]',
+                mediaType === 'movie'
+                    ? 'VOD merge failed:'
+                    : 'series merge failed:',
+                expect.objectContaining({ message: 'synthetic merge failure' })
+            );
+            warn.mockRestore();
+        }
+    );
 });

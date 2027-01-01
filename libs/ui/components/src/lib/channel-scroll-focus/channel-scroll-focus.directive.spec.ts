@@ -81,6 +81,27 @@ describe('Channel scroll focus', () => {
         expect(document.activeElement).toBe(pane);
     });
 
+    it('lets the channel keys through to the live view in couch mode', () => {
+        const reached = vi.fn();
+        document.body.append(fixture.nativeElement);
+        document.addEventListener('keydown', reached);
+        action.focus();
+
+        key(action, 'PageDown');
+        expect(reached).not.toHaveBeenCalled();
+
+        document.documentElement.classList.add('couch-mode');
+        action.focus();
+        key(action, 'PageDown');
+        key(action, 'PageUp');
+        expect(reached).toHaveBeenCalledTimes(2);
+        expect(document.activeElement).toBe(action);
+
+        document.documentElement.classList.remove('couch-mode');
+        document.removeEventListener('keydown', reached);
+        fixture.nativeElement.remove();
+    });
+
     it('does not steal input focus after an asynchronous row removal', async () => {
         const row = pane.querySelector('.channel-list-item')!;
         pane.querySelector<HTMLElement>('.favorite-button')!.focus();
@@ -92,7 +113,7 @@ describe('Channel scroll focus', () => {
     });
 
     it('transfers focus both ways without clicks or scroll resets', () => {
-        const click = jest.fn();
+        const click = vi.fn();
         pane.addEventListener('click', click);
         pane.scrollTop = 400;
         category.focus();
@@ -146,7 +167,7 @@ describe('Channel scroll focus', () => {
     it.each(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'])(
         'retains native %s scrolling when a virtual row is recycled',
         (name) => {
-            const globalKey = jest.fn();
+            const globalKey = vi.fn();
             document.addEventListener('keydown', globalKey);
             try {
                 action.focus();

@@ -11,7 +11,6 @@ import {
 } from '@iptvnator/portal/shared/data-access';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { ResizableDirective } from '@iptvnator/ui/components';
-import { EpgListViewComponent, EpgTimelineComponent } from '@iptvnator/ui/epg';
 import {
     AudioPlayerComponent,
     WebPlayerViewComponent,
@@ -27,6 +26,7 @@ import {
 import {
     StubAudioPlayerComponent,
     StubEpgTimelineComponent,
+    EPG_PANEL_STUB,
     StubGlobalFavoritesListComponent,
     StubResizableDirective,
     StubWebPlayerViewComponent,
@@ -110,8 +110,6 @@ describe('UnifiedLiveTabComponent open in playlist', () => {
                 remove: {
                     imports: [
                         AudioPlayerComponent,
-                        EpgListViewComponent,
-                        EpgTimelineComponent,
                         GlobalFavoritesListComponent,
                         ResizableDirective,
                         WebPlayerViewComponent,
@@ -127,6 +125,7 @@ describe('UnifiedLiveTabComponent open in playlist', () => {
                     ],
                 },
             })
+            .overrideComponent(...EPG_PANEL_STUB)
             .compileComponents();
 
         navigate = jest

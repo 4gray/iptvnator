@@ -18,6 +18,7 @@ import {
 import { FullscreenChannelPanelComponent } from './fullscreen-channel-panel.component';
 import {
     FULLSCREEN_CHANNEL_PANEL,
+    FULLSCREEN_PANEL_VIEW_KEY,
     type FullscreenChannelPanelContext,
     type FullscreenChannelPanelHost,
 } from './fullscreen-channel-panel.model';
@@ -95,6 +96,38 @@ class NoSearchHostComponent implements FullscreenChannelPanelHost {
     readonly panelKind = 'episodes' as const;
 }
 
+@Component({
+    imports: [FullscreenChannelPanelComponent],
+    template: `
+        <div #stage class="stage">
+            <app-fullscreen-channel-panel [stage]="stage" />
+        </div>
+        <ng-template #panel let-searchTerm="searchTerm">
+            <div data-test-id="host-list">{{ searchTerm() }}</div>
+        </ng-template>
+        <ng-template #timeline let-searchTerm="searchTerm">
+            <div data-test-id="host-timeline">{{ searchTerm() }}</div>
+        </ng-template>
+    `,
+    providers: [
+        {
+            provide: FULLSCREEN_CHANNEL_PANEL,
+            useExisting: forwardRef(() => TimelineHostComponent),
+        },
+    ],
+})
+class TimelineHostComponent implements FullscreenChannelPanelHost {
+    private readonly panelRef =
+        viewChild<TemplateRef<FullscreenChannelPanelContext>>('panel');
+    private readonly timelineRef =
+        viewChild<TemplateRef<FullscreenChannelPanelContext>>('timeline');
+    readonly timelineEnabled = signal(true);
+    readonly panelTemplate = computed(() => this.panelRef() ?? null);
+    readonly timelineTemplate = computed(() =>
+        this.timelineEnabled() ? (this.timelineRef() ?? null) : null
+    );
+}
+
 function pointerEvent(
     type: string,
     pointerType = 'mouse',
@@ -145,17 +178,18 @@ describe('FullscreenChannelPanelComponent', () => {
     const openByHover = () => {
         stage.dispatchEvent(pointerEvent('pointermove'));
         hotZone()?.dispatchEvent(pointerEvent('pointerenter'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         fixture.detectChanges();
     };
 
     beforeEach(async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         await TestBed.configureTestingModule({
             imports: [
                 HostComponent,
                 NoHostComponent,
                 NoSearchHostComponent,
+                TimelineHostComponent,
                 NoopAnimationsModule,
                 TranslateModule.forRoot(),
             ],
@@ -175,7 +209,7 @@ describe('FullscreenChannelPanelComponent', () => {
 
     afterEach(() => {
         fixture.destroy();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('renders nothing outside fullscreen', () => {
@@ -252,23 +286,23 @@ describe('FullscreenChannelPanelComponent', () => {
             panel()?.dispatchEvent(
                 pointerEvent('pointerleave', 'mouse', { relatedTarget: pane })
             );
-            jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+            vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
             fixture.detectChanges();
             expect(isOpen()).toBe(true);
 
             // A pending close is cancelled by reaching the menu.
             panel()?.dispatchEvent(pointerEvent('pointerleave'));
             pane.dispatchEvent(pointerEvent('pointerover'));
-            jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+            vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
             fixture.detectChanges();
             expect(isOpen()).toBe(true);
 
             // Leaving the menu for the video closes after the grace period.
             document.body.dispatchEvent(pointerEvent('pointerover'));
-            jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS - 1);
+            vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS - 1);
             fixture.detectChanges();
             expect(isOpen()).toBe(true);
-            jest.advanceTimersByTime(1);
+            vi.advanceTimersByTime(1);
             fixture.detectChanges();
             expect(isOpen()).toBe(false);
         });
@@ -327,7 +361,7 @@ describe('FullscreenChannelPanelComponent', () => {
         fixture.detectChanges();
         expect(isHintVisible()).toBe(true);
 
-        jest.advanceTimersByTime(CHANNEL_PANEL_HINT_IDLE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_HINT_IDLE_MS);
         fixture.detectChanges();
         expect(isHintVisible()).toBe(false);
 
@@ -346,7 +380,7 @@ describe('FullscreenChannelPanelComponent', () => {
             )
         ).toBe(true);
 
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(true);
         expect(edgeHint()).toBeNull();
@@ -410,13 +444,13 @@ describe('FullscreenChannelPanelComponent', () => {
             pointerEvent('pointerover')
         );
         panel()?.dispatchEvent(pointerEvent('pointerleave'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(true);
 
         panel()?.dispatchEvent(pointerEvent('pointerenter'));
         panel()?.dispatchEvent(pointerEvent('pointerleave'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(false);
     });
@@ -432,7 +466,7 @@ describe('FullscreenChannelPanelComponent', () => {
         // next target is still inside the panel, so no close is scheduled.
         list.dispatchEvent(new MouseEvent('click', { bubbles: true }));
         panel()?.dispatchEvent(pointerEvent('pointerover'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
         fixture.detectChanges();
 
         expect(isOpen()).toBe(true);
@@ -462,7 +496,7 @@ describe('FullscreenChannelPanelComponent', () => {
             children.indexOf(scrim)
         );
         hotZone()?.dispatchEvent(pointerEvent('pointerover'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS + 1);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS + 1);
         fixture.detectChanges();
         expect(isOpen()).toBe(true);
 
@@ -470,7 +504,7 @@ describe('FullscreenChannelPanelComponent', () => {
         query('fullscreen-channel-panel-scrim')?.dispatchEvent(
             pointerEvent('pointerover')
         );
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(false);
     });
@@ -478,9 +512,9 @@ describe('FullscreenChannelPanelComponent', () => {
     it('does not open for a mouse that merely sweeps across the edge', () => {
         setFullscreen(stage);
         hotZone()?.dispatchEvent(pointerEvent('pointerenter'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS - 1);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS - 1);
         hotZone()?.dispatchEvent(pointerEvent('pointerleave'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         fixture.detectChanges();
 
         expect(isOpen()).toBe(false);
@@ -489,7 +523,7 @@ describe('FullscreenChannelPanelComponent', () => {
     it('opens on a touch tap on the edge without any dwell', () => {
         setFullscreen(stage);
         hotZone()?.dispatchEvent(pointerEvent('pointerenter', 'touch'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(false);
 
@@ -563,7 +597,7 @@ describe('FullscreenChannelPanelComponent', () => {
         stage.dispatchEvent(pointerEvent('pointermove'));
         hotZone()?.dispatchEvent(pointerEvent('pointerenter'));
         hotZone()?.dispatchEvent(pointerEvent('pointerdown'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(true);
 
@@ -601,14 +635,14 @@ describe('FullscreenChannelPanelComponent', () => {
         openByHover();
 
         panel()?.dispatchEvent(pointerEvent('pointerleave'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS - 1);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS - 1);
         panel()?.dispatchEvent(pointerEvent('pointerenter'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(true);
 
         panel()?.dispatchEvent(pointerEvent('pointerleave'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(false);
     });
@@ -629,7 +663,7 @@ describe('FullscreenChannelPanelComponent', () => {
         fixture.detectChanges();
         expect(isOpen()).toBe(true);
 
-        jest.advanceTimersByTime(0);
+        vi.advanceTimersByTime(0);
         expect(document.activeElement).toBe(
             query('fullscreen-channel-panel-search')
         );
@@ -673,7 +707,7 @@ describe('FullscreenChannelPanelComponent', () => {
         // The panel slid out from under the pointer: the browser reports the
         // hot zone under it again without any movement. The edge stays clear.
         hotZone()?.dispatchEvent(pointerEvent('pointerenter'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(false);
         expect(isHintVisible()).toBe(false);
@@ -681,7 +715,7 @@ describe('FullscreenChannelPanelComponent', () => {
         stage.dispatchEvent(pointerEvent('pointermove'));
         fixture.detectChanges();
         expect(isHintVisible()).toBe(true);
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(true);
     });
@@ -802,7 +836,7 @@ describe('FullscreenChannelPanelComponent', () => {
         it('lands keyboard focus on the panel itself when C opens it', () => {
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c' }));
             noSearch.detectChanges();
-            jest.advanceTimersByTime(0);
+            vi.advanceTimersByTime(0);
 
             expect(document.activeElement).toBe(q('fullscreen-channel-panel'));
         });
@@ -821,5 +855,99 @@ describe('FullscreenChannelPanelComponent', () => {
                 )
             ).toBe(false);
         });
+    });
+    describe('host with a programme timeline', () => {
+        let timeline: ComponentFixture<TimelineHostComponent>;
+        const q = <T extends HTMLElement>(testId: string): T | null =>
+            timeline.nativeElement.querySelector(`[data-test-id="${testId}"]`);
+        const open = () => {
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c' }));
+            timeline.detectChanges();
+        };
+        const isWide = () =>
+            q('fullscreen-channel-panel')?.classList.contains(
+                'fullscreen-channel-panel--wide'
+            ) === true;
+
+        const create = () => {
+            timeline = TestBed.createComponent(TimelineHostComponent);
+            timeline.detectChanges();
+            fullscreenElement = timeline.nativeElement.querySelector('.stage');
+            document.dispatchEvent(new Event('fullscreenchange'));
+            timeline.detectChanges();
+        };
+
+        beforeEach(() => {
+            fixture.destroy();
+            localStorage.removeItem(FULLSCREEN_PANEL_VIEW_KEY);
+            create();
+        });
+
+        afterEach(() => {
+            timeline.destroy();
+            localStorage.removeItem(FULLSCREEN_PANEL_VIEW_KEY);
+        });
+
+        it('opens as the list and switches to the wide timeline body, keeping the search', () => {
+            open();
+            expect(q('host-list')).not.toBeNull();
+            expect(q('host-timeline')).toBeNull();
+            expect(isWide()).toBe(false);
+
+            const toggle = q<HTMLButtonElement>(
+                'fullscreen-channel-panel-view-toggle'
+            );
+            expect(toggle?.getAttribute('aria-pressed')).toBe('false');
+            toggle?.click();
+            timeline.detectChanges();
+
+            expect(q('host-list')).toBeNull();
+            expect(q('host-timeline')).not.toBeNull();
+            expect(isWide()).toBe(true);
+            expect(toggle?.getAttribute('aria-pressed')).toBe('true');
+
+            const search = q<HTMLInputElement>(
+                'fullscreen-channel-panel-search'
+            );
+            if (!search) throw new Error('search field missing');
+            search.value = 'news';
+            search.dispatchEvent(new Event('input'));
+            timeline.detectChanges();
+            expect(q('host-timeline')?.textContent?.trim()).toBe('news');
+        });
+
+        it('remembers the timeline for the next panel', () => {
+            open();
+            q('fullscreen-channel-panel-view-toggle')?.click();
+            timeline.detectChanges();
+            expect(localStorage.getItem(FULLSCREEN_PANEL_VIEW_KEY)).toBe(
+                'timeline'
+            );
+
+            timeline.destroy();
+            create();
+            open();
+            expect(q('host-timeline')).not.toBeNull();
+            expect(isWide()).toBe(true);
+        });
+
+        it('falls back to the list without a switch when the host withdraws its timeline', () => {
+            localStorage.setItem(FULLSCREEN_PANEL_VIEW_KEY, 'timeline');
+            timeline.destroy();
+            create();
+            timeline.componentInstance.timelineEnabled.set(false);
+            open();
+
+            expect(q('fullscreen-channel-panel-view-toggle')).toBeNull();
+            expect(q('host-list')).not.toBeNull();
+            expect(isWide()).toBe(false);
+        });
+    });
+
+    it('offers no list/timeline switch to a host without a timeline', () => {
+        setFullscreen(stage);
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c' }));
+        fixture.detectChanges();
+        expect(query('fullscreen-channel-panel-view-toggle')).toBeNull();
     });
 });

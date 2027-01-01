@@ -8,7 +8,7 @@ type IpcHandler = (_event: unknown, ...args: unknown[]) => Promise<unknown>;
  * just calls `setupDownloadsEventsHarness()` from its own `beforeEach`.
  */
 
-export const mockRegisteredHandlers = new Map<string, IpcHandler>();
+const mockRegisteredHandlers = new Map<string, IpcHandler>();
 export const mockGetDatabase = jest.fn();
 export const mockRemoveDownloadFromRuntime = jest.fn();
 export const mockIsDownloadCommitting = jest.fn();
@@ -118,6 +118,15 @@ export async function setupDownloadsEventsHarness(): Promise<void> {
     }));
     jest.doMock('../../database/connection', () => ({
         getDatabase: mockGetDatabase,
+    }));
+    // The row mocks below handle individual IPC requests, not the artwork
+    // worker's background scan. Its real cache has a separate fixture.
+    jest.doMock('./download-artwork-runtime', () => ({
+        getDownloadArtworkCache: () => ({
+            localArtworkFor: jest.fn().mockResolvedValue(undefined),
+            scheduleIfStale: jest.fn(),
+        }),
+        scheduleDownloadArtworkReconcile: jest.fn(),
     }));
     jest.doMock('./download-file-path', () => ({
         removePartialDownloadFile: mockRemovePartialDownloadFile,
