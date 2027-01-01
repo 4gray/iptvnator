@@ -123,3 +123,32 @@ test('@mobile @pwa @xtream touch phones navigate from a bottom tab bar', async (
         .click();
     await expect(page).toHaveURL(/xtreams.*live/);
 });
+
+// iOS reports the safe area (home indicator, rounded corners) only to a page
+// that asks for `viewport-fit=cover`; Chromium has no such inset to emulate,
+// so this pins the request itself and what must not sit on the bar.
+test('@mobile @pwa @settings the tab bar owns the bottom edge: toasts float above it', async ({
+    page,
+}) => {
+    await page.goto('/workspace/settings/appearance');
+    await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+        'content',
+        /viewport-fit=cover/
+    );
+    expect(
+        await tabBar(page).evaluate(
+            (bar) => getComputedStyle(bar.parentElement!).paddingBottom
+        )
+    ).toBe('0px');
+
+    await page
+        .locator('[data-test-id="cover-titles-toggle"]')
+        .getByRole('switch')
+        .tap();
+    await page.locator('[data-test-id="save-settings"]').tap();
+    const toast = page.locator('.mat-mdc-snack-bar-container').last();
+    await expect(toast).toBeVisible();
+    const toastBox = await toast.boundingBox();
+    const barBox = await tabBar(page).boundingBox();
+    expect(toastBox!.y + toastBox!.height).toBeLessThanOrEqual(barBox!.y);
+});
