@@ -12,3 +12,11 @@
         inset: min(0px, calc(50% - #{$size} / 2));
     }
 }
+
+// The same for a finger: 44px, and only on a touch screen, so a mouse keeps
+// the tight target and neighbours in a dense row do not overlap there.
+@mixin touch-target($size: 44px) {
+    @media (pointer: coarse) {
+        @include min-target($size);
+    }
+}

@@ -18,6 +18,7 @@ import {
 } from '@iptvnator/ui/breakpoints';
 import {
     LiveCategoriesPopover,
+    CatalogCategoriesFoldService,
     LiveLayoutSidebarStateService,
 } from '@iptvnator/portal/shared/util';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
@@ -76,9 +77,11 @@ export class WorkspaceLiveCategoriesPopoverService implements LiveCategoriesPopo
         const sidebarState = this.sidebarState.stateOf('portal');
         const categoriesHidden =
             this.sidebarState.areCategoriesHiddenFor('portal');
+        // A catalog's title is the trigger only while its rail is folded.
+        const catalogFolded = inject(CatalogCategoriesFoldService).folded;
         let previous: string | null = null;
         effect(() => {
-            const next = `${sidebarState()}:${categoriesHidden()}`;
+            const next = `${sidebarState()}:${categoriesHidden()}:${catalogFolded()}`;
             const changed = previous !== null && next !== previous;
             previous = next;
             if (changed) {

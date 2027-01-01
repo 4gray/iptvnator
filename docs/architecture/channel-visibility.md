@@ -108,6 +108,9 @@ scrolls to a category, `filter=new|hidden` starts filtered.
   one column under foldable headings, the current one pinned on top. Folded
   channels are not "shown": select all, ranges and arrow keys skip them. A
   search or a filter opens every category.
+  The editor opens as the board, and as the list at phone width
+  (`PHONE_VIEWPORT_QUERY`, read once in `ChannelEditorView`), where the board
+  shows one column and the edge of the next. The layout is not stored.
 - The action bar under the channels takes room only while there is a selection,
   a search or a change to undo. `followActiveRow` measures the shorter window
   and keeps the row just picked in view. The shortcuts below are the tooltip of

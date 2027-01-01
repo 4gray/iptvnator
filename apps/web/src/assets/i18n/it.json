@@ -3255,6 +3255,18 @@
         "PAIR_SCAN": "Nella sezione \"Connectivity\" (Connettività), tocca l'icona del codice QR per scansionarlo. In alternativa, puoi scansionarlo con la fotocamera del tuo telefono e aprire il link nell'app IPTVnator per richiedere l'accesso. Assicurati che entrambi i dispositivi siano collegati alla stessa rete."
     },
     "SOURCE_SYNC": {
+        "FIND_TITLE": "Server nella tua rete",
+        "FIND_HINT": "Trova i server IPTVnator attivi nella tua rete domestica.",
+        "FIND": "Cerca nella rete",
+        "FINDING": "Ricerca nella tua rete…",
+        "FOUND_COUNT": "Server trovati: {{count}}",
+        "FIND_EMPTY": "Nessun server trovato. Verifica che il server sia attivo e sulla stessa rete, oppure inserisci il suo indirizzo.",
+        "FIND_EMPTY_MAC": "Se macOS chiede l’accesso alla rete locale, consentilo e ripeti la ricerca.",
+        "FIND_ADDED": "Già aggiunto",
+        "FIND_MOVED": "Salvato come {{address}}, che non risponde.",
+        "FIND_TOKEN": "Token di accesso richiesto.",
+        "FIND_PAIRED_ONLY": "IPTVnator su un altro computer. Accetta solo browser e dispositivi Android associati, quindi l’app desktop non può connettersi.",
+        "FIND_USE_ADDRESS": "Usa questo indirizzo",
         "ACTIVE": "Attiva",
         "USE_LOCAL": "Usa libreria locale",
         "ADD": "Aggiungi server",
