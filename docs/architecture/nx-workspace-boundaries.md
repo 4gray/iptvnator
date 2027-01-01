@@ -442,9 +442,9 @@ static runtime imports and re-exports from their public entry points.
 - In `ui-epg`, the timeline utilities and renderer share the minute constant
   and block types through `epg-timeline.model.ts`. The renderer must stay
   independent of the utility module that re-exports it.
-- Inside `tv-util`, import source helpers from `source-utils.ts` and progress
-  updates from `record-progress.ts` directly. Only use type imports from
-  `index.ts` so its re-exports cannot introduce a runtime cycle.
+- Inside `tv-util`, import types from `models.ts`, source helpers from
+  `source-utils.ts` and progress updates from `record-progress.ts`. Reserve
+  the public barrel for consumers.
 
 Use `@iptvnator/portal/shared/ui/catalog-grid` for the catalog grid and
 infinite scroll directive, and `@iptvnator/portal/shared/data-access/workspace-back`

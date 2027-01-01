@@ -1,4 +1,4 @@
-import type { Kind, ProviderClient } from './index';
+import type { Kind, ProviderClient } from './models';
 
 /** The server permits two concurrent cold index builds. Direct providers keep
  * their original parallel Home behaviour. Cancellation never starts a third

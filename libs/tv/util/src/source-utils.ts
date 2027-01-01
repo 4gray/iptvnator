@@ -1,4 +1,4 @@
-import type { Kind, Source } from './index';
+import type { Kind, Source } from './models';
 
 export const identity = (source: Source, kind: Kind, id: unknown) =>
     JSON.stringify([source.id, source.provider, kind, String(id)]);

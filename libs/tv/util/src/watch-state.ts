@@ -1,4 +1,4 @@
-import type { Media, Progress, UserData } from './index';
+import type { Media, Progress, UserData } from './models';
 import { recordProgress } from './record-progress';
 
 /** Browser-only equivalent of desktop's rounded 90 percent watched policy. */

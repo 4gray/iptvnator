@@ -1,5 +1,5 @@
 import { normalizeStalkerMacAddress } from '@iptvnator/shared/interfaces';
-import type { Source } from './index';
+import type { Source } from './models';
 import { httpUrl } from './source-utils';
 export type SourceDraft = Omit<Source, 'id' | 'endpoint' | 'full' | 'token'>;
 /** Narrow incoming phone data; transport/session fields never cross this boundary. */
