@@ -15,6 +15,7 @@ import {
 } from './activity-projection';
 import {
     knownActivityEpisode,
+    currentEpisodeMappings,
     knownActivityMedia,
     mapLoadedActivityEpisodes,
 } from './activity-episode-identity';
@@ -192,4 +193,120 @@ export function observeActivityEpisodes(
         return { ...row, resolvedEpisodes: next };
     });
     return changed ? { ...snapshot, sources } : snapshot;
+}
+
+/** A verified but not yet resolved watched/reset episode is still a later
+ * series decision. Hide superseded Home candidates without fabricating media,
+ * changing canonical positions, or masking a newer local decision. */
+export function filterSupersededSeriesResumes(
+    data: UserData,
+    snapshot: ActivitySnapshot | undefined,
+    candidates: Progress[]
+): Progress[] {
+    if (
+        !candidates.length ||
+        !snapshot ||
+        !sameActivityView(data, snapshot.started)
+    )
+        return candidates;
+    const known = knownActivityMedia(data);
+    const barriers = new Map<string, number>();
+    for (const { source, entries, resolvedEpisodes } of snapshot.sources) {
+        if (!sameActivitySource(data, source)) continue;
+        for (const entry of latestSeriesEntries(data, source, entries)) {
+            const content = entry.address.content;
+            if (
+                content.provider !== 'xtream' ||
+                content.kind !== 'episode' ||
+                resumable(entry) ||
+                knownActivityEpisode(source, entry, known) ||
+                resolvedEpisodes?.has(activityAddressKey(entry.address))
+            )
+                continue;
+            const parent = identity(source, 'series', content.seriesId);
+            barriers.set(
+                parent,
+                Math.max(barriers.get(parent) ?? 0, updated(entry))
+            );
+        }
+    }
+    if (!barriers.size) return candidates;
+    return candidates.filter((progress) => {
+        if (progress.item.kind !== 'episode' || !progress.item.parentId)
+            return true;
+        const later = barriers.get(progress.item.parentId);
+        const local = data.positions[progress.item.id] ?? progress;
+        return (
+            later === undefined ||
+            later <=
+                Math.max(
+                    progress.updated,
+                    local.updated,
+                    local.activityLocalModifiedAt ?? 0,
+                    local.watchedUpdated ?? 0
+                ) ||
+            (local.activityLocalModifiedAt === undefined &&
+                (local.revision ?? 0) > 0 &&
+                (local.watched !== undefined || local.reset))
+        );
+    });
+}
+
+/** The full refresh may finish after the selected display page has resolved an
+ * exact playable episode. Preserve only already-verified canonical mappings
+ * for entries present in the new full snapshot. The FULL entry's state remains
+ * authoritative; no early state, stale scope or missing address is imported. */
+export function carryVerifiedResumeMappings(
+    data: UserData,
+    full?: ActivitySnapshot,
+    early?: ActivitySnapshot
+): ActivitySnapshot | undefined {
+    if (
+        !full ||
+        !early ||
+        !sameActivityView(data, full.started) ||
+        !sameActivityView(data, early.started)
+    )
+        return full;
+    return {
+        ...full,
+        sources: full.sources.map((row) => {
+            if (!sameActivitySource(data, row.source)) return row;
+            const prior = early.sources.find((candidate) =>
+                sameActivitySource(
+                    { ...data, sources: [row.source] },
+                    candidate.source
+                )
+            );
+            if (!prior?.resolvedEpisodes?.size) return row;
+            const entries = row.entries.filter((entry) =>
+                ownedEntry(data, row.source, entry)
+            );
+            const retained = currentEpisodeMappings(
+                entries,
+                prior.resolvedEpisodes
+            );
+            if (!retained.size) return row;
+            const mappings = new Map(row.resolvedEpisodes);
+            for (const entry of entries) {
+                const content = entry.address.content;
+                const key = activityAddressKey(entry.address);
+                const mapping = retained.get(key);
+                if (
+                    !mapping ||
+                    mappings.has(key) ||
+                    content.provider !== 'xtream' ||
+                    content.kind !== 'episode' ||
+                    mapping.item.kind !== 'episode' ||
+                    mapping.item.sourceId !== row.source.id ||
+                    mapping.item.providerId !== content.id ||
+                    mapping.item.parentId !==
+                        identity(row.source, 'series', content.seriesId)
+                )
+                    continue;
+                mappings.set(key, mapping);
+            }
+            return { ...row, resolvedEpisodes: mappings };
+        }),
+    };
 }

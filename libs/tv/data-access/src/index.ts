@@ -197,6 +197,8 @@ export { subtitleChoices, type SubtitleSetting } from './subtitle-style';
 export { mediaTrackOptions } from './media-track-options';
 export {
     activityResumePreviews,
+    filterSupersededSeriesResumes,
+    carryVerifiedResumeMappings,
     findActivityPreview,
     observeActivityEpisodes,
 } from './activity-visible-resume';
