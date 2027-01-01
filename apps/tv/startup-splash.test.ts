@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test, type TestContext } from 'node:test';
 import { JSDOM } from 'jsdom';
-import { dismissBootSplash } from './src/startup-splash';
+import {
+    dismissBootSplash,
+    installBootSplashInputGuard,
+} from './src/startup-splash';
 
 function fixture(t: TestContext, animationName = 'tv-name-in', opacity = 0.3) {
     const dom = new JSDOM(
@@ -84,4 +87,47 @@ test('a missing animation-end event uses only the remaining boot safety budget',
     assert.ok(finish);
     finish();
     assert.equal(f.splash(), null);
+});
+
+test('hidden profile cannot be activated or dismissed by remote input until splash handoff', (t) => {
+    for (const immediate of [false, true]) {
+        const f = fixture(t);
+        const win = f.doc.defaultView!;
+        const card = f.doc.createElement('button');
+        f.doc.body.appendChild(card);
+        card.focus();
+        let received = 0;
+        for (const type of ['keydown', 'keyup', 'keypress', 'click']) {
+            f.doc.addEventListener(type, () => received++, true);
+        }
+        installBootSplashInputGuard(f.doc);
+        installBootSplashInputGuard(f.doc);
+        const send = (type: string, key: string) =>
+            card.dispatchEvent(
+                new win.KeyboardEvent(type, {
+                    key,
+                    bubbles: true,
+                    cancelable: true,
+                })
+            );
+        assert.equal(send('keydown', 'Enter'), false);
+        assert.equal(send('keyup', 'Enter'), false);
+        assert.equal(send('keydown', 'Escape'), false);
+        assert.equal(send('keypress', 'Enter'), false);
+        assert.equal(
+            card.dispatchEvent(
+                new win.MouseEvent('click', { bubbles: true, cancelable: true })
+            ),
+            false
+        );
+        assert.equal(received, 0);
+        dismissBootSplash(immediate, f.doc);
+        if (!immediate) {
+            assert.equal(send('keydown', 'ArrowRight'), false);
+            f.end('tv-name-in');
+        }
+        assert.equal(f.splash(), null);
+        assert.equal(send('keydown', 'Enter'), true);
+        assert.equal(received, 1);
+    }
 });

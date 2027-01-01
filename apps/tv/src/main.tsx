@@ -1,5 +1,8 @@
 import './legacy-capabilities';
-import { dismissBootSplash } from './startup-splash';
+import {
+    dismissBootSplash,
+    installBootSplashInputGuard,
+} from './startup-splash';
 import { render } from 'preact';
 import { startTvLog } from '@iptvnator/tv/data-access';
 import { TvApp } from '@iptvnator/tv/feature';
@@ -24,6 +27,7 @@ startTvLog({
     platform: tvPlatformLabels[currentTvPlatform()],
 });
 startTvLanguage();
+installBootSplashInputGuard();
 render(
     <TvApp buildInfo={__TV_BUILD_INFO__} onStartupReady={dismissBootSplash} />,
     root
