@@ -30,7 +30,9 @@ export class ServerCatalogueLibrary extends ServerLibrary {
         etag: string,
         signal: AbortSignal
     ) {
-        const query = new URLSearchParams({ action });
+        // Chromium 53 only accepts a query string, not a record initializer.
+        const query = new URLSearchParams();
+        query.set('action', action);
         if (mediaId !== undefined) query.set('mediaId', mediaId);
         const result = (await this.profileRequest(
             '/playlists/' +
