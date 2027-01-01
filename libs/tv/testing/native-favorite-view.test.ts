@@ -1,5 +1,8 @@
 import { test } from 'node:test';
-import { runSharedFavoriteSync } from '@iptvnator/tv/feature/shared-favorite-sync-runner';
+import {
+    runFavoriteRefresh,
+    runSharedFavoriteSync,
+} from '@iptvnator/tv/feature/shared-favorite-sync-runner';
 import type { ServerFavorites } from '@iptvnator/tv/data-access';
 import assert from 'node:assert/strict';
 import {
@@ -256,4 +259,156 @@ test('native in-play delivery verifies only the pending source and sends exactly
     assert.equal(contexts, 1);
     assert.equal(pendingFavorites(r.data).length, 0);
     assert.equal(favoriteItems(r.data).length, 1);
+});
+
+test('a full native outbox at startup must still show scoped server favorites without sending writes', async () => {
+    const r = runtime(memory(), sharedData({ sharedFavoriteContexts: {} }));
+    r.db.fail(true);
+    let reads = 0;
+    const server = {
+        context: async () => context,
+        listAll: async () => {
+            reads++;
+            return [
+                {
+                    address,
+                    state: {
+                        member: true,
+                        revision: 1,
+                        snapshot: { title: liveItem.title },
+                    },
+                },
+            ];
+        },
+        apply: () => assert.fail('read-only mode must not send writes'),
+    } as unknown as ServerFavorites;
+    const outcome = await runFavoriteRefresh(
+        {
+            server,
+            start: r.committed,
+            signal: new AbortController().signal,
+            deliveryOnly: false,
+            current: () => r.data,
+            owns: () => true,
+            contextFor: async () => context,
+            update: (change) => r.view.update(change),
+        },
+        r.view
+    );
+    assert.deepEqual(outcome, { failed: false, readOnly: true });
+    assert.equal(reads, 1);
+    assert.equal(favoriteItems(r.data).length, 1);
+    assert.equal(r.db.writes, 0);
+    assert.equal(r.db.raw, null);
+});
+
+test('read-only refresh preserves legacy intent ID, avoids writes in playback and retries after quota recovery', async () => {
+    const old = queue(sharedData());
+    const pendingId =
+        pendingFavorites(old)[0].entry.record.pending[0].operation.operationId;
+    const r = runtime(memory(), old);
+    r.db.fail(true);
+    let reads = 0,
+        applies = 0;
+    const server = {
+        context: async () => context,
+        listAll: async () => {
+            reads++;
+            return [{ address, state: { member: false, revision: 1 } }];
+        },
+        apply: async (
+            _address: unknown,
+            operation: { operationId: string }
+        ) => {
+            applies++;
+            assert.equal(operation.operationId, pendingId);
+            return {
+                status: 'applied',
+                state: {
+                    member: true,
+                    revision: 2,
+                    snapshot: { title: liveItem.title },
+                },
+            };
+        },
+    } as unknown as ServerFavorites;
+    const options = {
+        server,
+        start: old,
+        signal: new AbortController().signal,
+        deliveryOnly: false,
+        current: () => r.data,
+        owns: () => true,
+        contextFor: async () => context,
+        update: (change: (data: UserData) => UserData) => r.view.update(change),
+    };
+    assert.deepEqual(
+        await runFavoriteRefresh({ ...options, deliveryOnly: true }, r.view),
+        { failed: false, readOnly: true }
+    );
+    assert.equal(reads, 0);
+    assert.deepEqual(await runFavoriteRefresh(options, r.view), {
+        failed: false,
+        readOnly: true,
+    });
+    assert.equal(applies, 0);
+    assert.equal(
+        pendingFavorites(r.data)[0].entry.record.pending[0].operation
+            .operationId,
+        pendingId
+    );
+    assert.equal(favoriteItems(r.data).length, 1);
+    await assert.rejects(r.view.update(queue), { name: 'QuotaExceededError' });
+    assert.equal(r.db.raw, null);
+    r.db.fail(false);
+    assert.deepEqual(await runFavoriteRefresh(options, r.view), {
+        failed: false,
+        readOnly: false,
+    });
+    assert.equal(applies, 1);
+    assert.equal(pendingFavorites(r.data).length, 0);
+    assert.equal(favoriteItems(r.data).length, 1);
+});
+
+test('read-only refresh rejects a retired owner or unverified source without publishing', async () => {
+    const r = runtime();
+    r.db.fail(true);
+    assert.equal(await r.view.prepareRead(), false);
+    const rows = [
+        {
+            address,
+            state: {
+                member: true,
+                revision: 1,
+                snapshot: { title: liveItem.title },
+            },
+        },
+    ];
+    await assert.rejects(
+        r.view.refreshVerified(
+            source,
+            { ...context, sourceId: 'other' },
+            rows,
+            new Map(),
+            () => true
+        )
+    );
+    await assert.rejects(
+        r.view.refreshVerified(source, context, rows, new Map(), () => false)
+    );
+    assert.equal(favoriteItems(r.data).length, 0);
+    r.replace(sharedData({ favoritesConsent: 'other' }));
+    await assert.rejects(
+        r.view.refreshVerified(source, context, rows, new Map(), () => true)
+    );
+    assert.equal(favoriteItems(r.data).length, 0);
+    assert.equal(r.db.writes, 0);
+});
+
+test('unverified or corrupt private outbox is not a quota recovery', async () => {
+    const db = memory();
+    await db.store.setItem('unused', 'not-json');
+    const r = runtime(db);
+    await assert.rejects(r.view.prepareRead());
+    assert.equal(r.data.sharedFavorites[key], undefined);
 });

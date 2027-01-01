@@ -5,6 +5,7 @@ import {
     pendingFavorites,
     resolveFavoriteEntries,
     type ServerFavorites,
+    type NativeFavoriteView,
 } from '@iptvnator/tv/data-access';
 import type { FavoriteSourceContext } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { Source, UserData } from '@iptvnator/tv/util';
@@ -14,6 +15,7 @@ type Options = {
     start: UserData;
     signal: AbortSignal;
     deliveryOnly: boolean;
+    readOnlyView?: NativeFavoriteView;
     current: () => UserData;
     owns: (start: UserData, signal: AbortSignal, source?: Source) => boolean;
     contextFor: (
@@ -31,6 +33,7 @@ async function refreshSource(options: Options, source: Source) {
         start,
         signal,
         deliveryOnly,
+        readOnlyView,
         current,
         owns,
         contextFor,
@@ -45,13 +48,9 @@ async function refreshSource(options: Options, source: Source) {
         )
     )
         return false;
-    const context = await contextFor(
-        server,
-        start,
-        source,
-        signal,
-        deliveryOnly
-    );
+    const context = readOnlyView
+        ? await server.context(id, signal, source)
+        : await contextFor(server, start, source, signal, deliveryOnly);
     if (!owns(start, signal, source)) return false;
     if (deliveryOnly) return true;
     const entries = await server.listAll(id, signal);
@@ -63,6 +62,17 @@ async function refreshSource(options: Options, source: Source) {
         signal,
         current().favorites
     );
+    if (readOnlyView) {
+        if (owns(start, signal, source))
+            await readOnlyView.refreshVerified(
+                source,
+                context,
+                entries,
+                media,
+                () => owns(start, signal, source)
+            );
+        return owns(start, signal, source);
+    }
     await update((d) =>
         owns(start, signal, source)
             ? mergeFavoriteSource(d, source, context, entries, media)
@@ -85,7 +95,7 @@ export async function runSharedFavoriteSync(options: Options) {
             failed = true;
         }
     }
-    while (owns(start, signal)) {
+    while (!options.readOnlyView && owns(start, signal)) {
         const next = pendingFavorites(current()).find(({ entry }) =>
             verified.has(entry.address.sourceId)
         );
@@ -104,4 +114,21 @@ export async function runSharedFavoriteSync(options: Options) {
         );
     }
     return failed;
+}
+
+/** Native startup may fail only its migration write. Keep ordinary refreshes
+ * read-only until the outbox can initialize, and never deliver from that view. */
+export async function runFavoriteRefresh(
+    options: Options,
+    native?: NativeFavoriteView
+) {
+    const readOnly = !!native && !(await native.prepareRead());
+    const failed =
+        readOnly && options.deliveryOnly
+            ? false
+            : await runSharedFavoriteSync({
+                  ...options,
+                  readOnlyView: readOnly ? native : undefined,
+              });
+    return { failed, readOnly };
 }

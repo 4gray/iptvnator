@@ -2,9 +2,21 @@ import {
     assertFavoriteLocalRecord,
     favoriteAddressKey,
     parseFavoriteAddress,
+    type FavoriteList,
+    type FavoriteSourceContext,
 } from '@iptvnator/shared/interfaces/favorites-sync';
-import type { SharedFavoriteEntry, UserData } from '@iptvnator/tv/util';
-import { clearFavoriteIntents, sameFavoriteScope } from './favorites-scope';
+import type {
+    Media,
+    SharedFavoriteEntry,
+    Source,
+    UserData,
+} from '@iptvnator/tv/util';
+import {
+    clearFavoriteIntents,
+    favoriteContextKey,
+    sameFavoriteScope,
+} from './favorites-scope';
+import { mergeFavoriteSource } from './favorites-sync';
 import { resolveFavoriteMedia } from './favorites-refs';
 import {
     retainUserDataScope,
@@ -124,11 +136,32 @@ function keysFor(records: Readonly<Records>, binding: string) {
     });
 }
 
+function favoriteRows(
+    base: UserData,
+    records: Readonly<Records>,
+    binding: string,
+    previous: UserData,
+    includeLegacy = false
+) {
+    const next = clearFavoriteIntents(previous);
+    if (includeLegacy)
+        for (const [key, entry] of Object.entries(pendingRows(base)))
+            next[key] = restoredEntry(base, entry);
+    for (const id of keysFor(records, binding)) {
+        const key = (JSON.parse(id) as string[])[2];
+        next[key] = restoredEntry(
+            base,
+            outboxClone(scopedEntry(base, key, records[id]))
+        );
+    }
+    return next;
+}
 /** View-owned native favorite state. Only current pending operations and
  * conflict receipts are durable. The server mirror stays in memory and is
  * replaced only by the existing scoped verification/merge flow. */
 export class NativeFavoriteView {
     private overlay?: FavoriteView;
+    private initialized = false;
     private queue = Promise.resolve();
     private readonly binding: string;
     constructor(
@@ -149,7 +182,7 @@ export class NativeFavoriteView {
             : data;
     }
     private async initialize() {
-        if (this.overlay) return;
+        if (this.initialized) return;
         const base = this.current();
         if (!this.active(base)) throw invalid();
         // Legacy rows stay untouched. Import each existing exact operation ID
@@ -167,19 +200,16 @@ export class NativeFavoriteView {
                 }
                 records[marker] = true;
             }
-            const next = clearFavoriteIntents(base);
-            for (const id of keysFor(records, this.binding)) {
-                const key = (JSON.parse(id) as string[])[2];
-                const entry = scopedEntry(base, key, records[id]);
-                next[key] = restoredEntry(base, outboxClone(entry));
-            }
-            return next;
+            return favoriteRows(base, records, this.binding, this.view(base));
         });
         if (!this.active()) throw invalid();
         this.overlay = {
             sharedFavorites: entries,
-            sharedFavoriteContexts: base.sharedFavoriteContexts,
+            sharedFavoriteContexts:
+                this.overlay?.sharedFavoriteContexts ??
+                base.sharedFavoriteContexts,
         };
+        this.initialized = true;
         this.changed();
     }
     private serial<T>(task: () => Promise<T>) {
@@ -192,6 +222,92 @@ export class NativeFavoriteView {
     }
     ensure() {
         return this.serial(() => this.initialize());
+    }
+    /** A quota refusal is not an authorization failure. Read the original
+     * durable intent records without marking the migration or applying writes. */
+    async prepareRead(): Promise<boolean> {
+        try {
+            await this.ensure();
+            return true;
+        } catch (failure) {
+            if (
+                !(failure instanceof DOMException) ||
+                failure.name !== 'QuotaExceededError'
+            )
+                throw failure;
+            return this.serial(async () => {
+                if (this.initialized) return true;
+                if (this.overlay) return false;
+                const base = this.current();
+                if (!this.active(base)) throw invalid();
+                const entries = await this.outbox.read((records) => {
+                    const marker =
+                        records[
+                            outboxKey('migration', this.binding, 'favorites-v1')
+                        ];
+                    if (marker !== undefined && marker !== true)
+                        throw invalid();
+                    return favoriteRows(
+                        base,
+                        records,
+                        this.binding,
+                        base,
+                        marker !== true
+                    );
+                });
+                if (!this.active()) throw invalid();
+                this.overlay = {
+                    sharedFavorites: entries,
+                    sharedFavoriteContexts: base.sharedFavoriteContexts,
+                };
+                this.changed();
+                return false;
+            });
+        }
+    }
+    /** Only the already verified source snapshot can update this transient
+     * view. The original outbox and legacy operations remain untouched. */
+    refreshVerified(
+        source: Source,
+        context: FavoriteSourceContext,
+        entries: FavoriteList['entries'],
+        media: Map<string, Media>,
+        ownsRefresh: () => boolean
+    ) {
+        return this.serial(async () => {
+            const base = this.current();
+            if (
+                this.initialized ||
+                !this.overlay ||
+                !this.active(base) ||
+                !sameFavoriteScope(base, this.start, source) ||
+                !ownsRefresh() ||
+                context.sourceId !== source.libraryId ||
+                context.provider !== source.provider
+            )
+                throw invalid();
+            const current = this.view(base);
+            const next = mergeFavoriteSource(
+                current,
+                source,
+                context,
+                entries,
+                media
+            );
+            const key = favoriteContextKey(
+                base.library!.instanceId,
+                context.sourceId,
+                userDataScope(base)
+            );
+            this.overlay = {
+                sharedFavorites: next.sharedFavorites,
+                sharedFavoriteContexts: {
+                    ...current.sharedFavoriteContexts,
+                    [key]: context,
+                },
+            };
+            this.changed();
+        });
     }
     update(change: (data: UserData) => UserData): Promise<void> {
         return this.serial(async () => {

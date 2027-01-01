@@ -3,7 +3,7 @@ import { useFavoriteToggle } from './use-favorite-toggle';
 import { useFavoriteProjection } from './use-favorite-projection';
 import { useNativeFavoriteView } from './use-native-favorite-view';
 import { sharedFavoriteSetting } from './shared-favorite-setting';
-import { runSharedFavoriteSync } from './shared-favorite-sync-runner';
+import { runFavoriteRefresh } from './shared-favorite-sync-runner';
 import {
     importLocalFavorites,
     libraryCredentialKey,
@@ -28,6 +28,31 @@ function client(start: UserData) {
     );
 }
 
+function reportFavoriteRefresh(
+    data: UserData,
+    failed: boolean,
+    readOnly: boolean,
+    status: (message: string) => void,
+    error: (message: string) => void
+) {
+    status(
+        readOnly
+            ? 'Read only - TV storage full'
+            : failed
+              ? 'Not synchronized'
+              : `Synced · ${sharedFavoriteCounts(data).members} shared`
+    );
+    if (readOnly)
+        error(
+            failed
+                ? 'Some server favorites could not be refreshed. TV storage is full; changes could not be saved.'
+                : 'TV storage is full; server favorites are visible, but changes could not be saved.'
+        );
+    else if (failed)
+        error(
+            'Some shared favorites could not be refreshed. Retry when the source is available.'
+        );
+}
 export function useFavoritesSync(
     user: ReturnType<typeof useUserData>,
     playing: boolean
@@ -124,28 +149,28 @@ export function useFavoritesSync(
         setError('');
         try {
             const native = favoriteView.native();
-            if (native) await native.ensure();
-            const failed = await runSharedFavoriteSync({
-                server,
-                start,
-                signal: job.signal,
-                deliveryOnly,
-                current,
-                owns,
-                contextFor,
-                update: (change) => latest.current.update(change),
-            });
-            if (owns(start, job.signal)) {
-                setStatus(
-                    failed
-                        ? 'Not synchronized'
-                        : `Synced · ${sharedFavoriteCounts(current()).members} shared`
+            const outcome = await runFavoriteRefresh(
+                {
+                    server,
+                    start,
+                    signal: job.signal,
+                    deliveryOnly,
+                    current,
+                    owns,
+                    contextFor,
+                    update: (change) => latest.current.update(change),
+                },
+                native
+            );
+            const { failed, readOnly } = outcome;
+            if (owns(start, job.signal))
+                reportFavoriteRefresh(
+                    current(),
+                    failed,
+                    readOnly,
+                    setStatus,
+                    setError
                 );
-                if (failed)
-                    setError(
-                        'Some shared favorites could not be refreshed. Retry when the source is available.'
-                    );
-            }
         } catch {
             if (owns(start, job.signal)) {
                 setStatus('Not synchronized');
