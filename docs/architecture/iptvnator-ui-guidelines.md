@@ -1672,6 +1672,15 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   versus saving new rows. Keep unselected detected sources in the kit's native
   disclosure with “Enable for this playlist”; after an action removes or disables
   its button, move focus to a remaining source action or the add-row action.
+- **Phone.** Below the phone width a form, list or picker dialog
+  (`dialogSize('md' | 'lg')`) is a full-screen dialog: the preset adds the
+  pane class `DIALOG_PHONE_FULL_PANEL` and the shell's stylesheet opens that
+  pane edge to edge, with the header clear of the status bar, the footer on
+  the bottom edge above the home indicator and the body as the only
+  scroller. A confirmation or a PIN prompt (`sm`) stays a small centred
+  window, and from the tablet width up every dialog is a window. A call site
+  that sets its own `panelClass` after the spread passes the class along, as
+  the programme dialog does; `phone-dialogs.e2e.ts` measures both widths.
 - **Shell.** A dialog's markup is `app-dialog-shell`
   (`@iptvnator/ui/dialog`, re-exported from `@iptvnator/ui/components`; its
   own project so `ui-epg`, which `ui-components` depends on, can use it):
