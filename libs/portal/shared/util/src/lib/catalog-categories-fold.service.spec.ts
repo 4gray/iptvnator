@@ -1,3 +1,4 @@
+import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     CATALOG_CATEGORIES_FOLD_QUERY,
@@ -87,5 +88,34 @@ describe('CatalogCategoriesFoldService', () => {
         const origin = document.createElement('button');
         dropdown.open(origin);
         expect(open).toHaveBeenCalledWith(origin);
+    });
+
+    it('opens under an element the host renders', () => {
+        media = stubMatchMedia(true);
+        const open = vi.fn();
+        const host = document.createElement('div');
+        const action = host.appendChild(document.createElement('button'));
+        action.dataset['standbyAction'] = 'action';
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: ElementRef, useValue: new ElementRef(host) },
+                {
+                    provide: LIVE_CATEGORIES_POPOVER,
+                    useValue: {
+                        open,
+                        close: vi.fn(),
+                        showCategoriesPanel: vi.fn(),
+                    },
+                },
+            ],
+        });
+        const dropdown = TestBed.runInInjectionContext(() =>
+            injectCatalogCategoriesDropdown()
+        );
+
+        dropdown.openAt('[data-standby-action=missing]');
+        expect(open).not.toHaveBeenCalled();
+        dropdown.openAt('[data-standby-action=action]');
+        expect(open).toHaveBeenCalledWith(action);
     });
 });

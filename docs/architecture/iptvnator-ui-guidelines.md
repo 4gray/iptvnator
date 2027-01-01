@@ -1025,7 +1025,9 @@ and operates a timeline programme from the keyboard.
   (`data-test-id="catalog-category-dropdown"`) that opens the same popover,
   without the "show categories panel" footer: the fold follows the viewport
   and nothing is stored. A title's details then take the whole content width.
-  A mouse-driven window of that width keeps the rail.
+  A mouse-driven window of that width keeps the rail. Every view under a
+  folded rail needs its own way to the categories: the "No category selected"
+  view, which has no title, offers "Choose category" as its action.
   `tablet-catalog-categories.e2e.ts` covers it.
 - Compact desktop band (UI-67): between 641px and 1100px
   (`LIVE_COMPACT_VIEWPORT_QUERY`, `live-compact-viewport.ts`) the portal

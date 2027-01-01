@@ -1,4 +1,10 @@
-import { computed, inject, Injectable, Signal } from '@angular/core';
+import {
+    computed,
+    ElementRef,
+    inject,
+    Injectable,
+    Signal,
+} from '@angular/core';
 import { LIVE_CATEGORIES_POPOVER } from './live-categories-popover.token';
 import {
     injectLiveCompactViewport,
@@ -42,7 +48,7 @@ export class CatalogCategoriesFoldService {
 }
 
 /**
- * The catalog title's side of the fold: whether the title is the dropdown,
+ * The catalog's side of the fold: whether it offers the categories itself,
  * and the popover it opens. Not offered without the shell's popover (unit
  * tests, a host that renders no categories rail). Must run in an injection
  * context.
@@ -50,11 +56,27 @@ export class CatalogCategoriesFoldService {
 export function injectCatalogCategoriesDropdown(): {
     shown: Signal<boolean>;
     open(origin: HTMLElement): void;
+    /**
+     * Opens the popover under the host's first element matching `selector`:
+     * for a button another component renders, such as the action of the
+     * "no category selected" view, which has no title to carry the dropdown.
+     */
+    openAt(selector: string): void;
 } {
     const popover = inject(LIVE_CATEGORIES_POPOVER, { optional: true });
     const fold = inject(CatalogCategoriesFoldService);
+    const host = inject<ElementRef<HTMLElement>>(ElementRef, {
+        optional: true,
+    });
     return {
         shown: computed(() => popover !== null && fold.folded()),
         open: (origin) => popover?.open(origin),
+        openAt: (selector) => {
+            const origin =
+                host?.nativeElement.querySelector<HTMLElement>(selector);
+            if (origin) {
+                popover?.open(origin);
+            }
+        },
     };
 }

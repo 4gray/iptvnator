@@ -64,3 +64,28 @@ test('@mobile @xtream a touch tablet picks movie categories from the catalog tit
     const box = await detail.boundingBox();
     expect(box!.width).toBeGreaterThan(700);
 });
+
+test('@mobile @xtream a touch tablet reaches the categories from a category that is gone', async ({
+    page,
+    pwaMocks,
+}) => {
+    await interceptPwaProviderRequests(page);
+    await page.goto('/');
+    await addXtreamPortal(page, 'Synthetic Tablet Catalog', pwaMocks);
+    await expect(
+        page.locator('mat-card[data-catalog-focus-key]').first()
+    ).toBeVisible();
+
+    // A saved address of a category the portal no longer lists: no title,
+    // so the view's own action opens the folded rail.
+    await page.goto(page.url().replace(/\/vod.*$/, '/vod/987654321'));
+    const choose = page.getByRole('button', { name: 'Choose category' });
+    await expect(choose).toBeVisible();
+    await choose.tap();
+    const popover = page.locator('app-workspace-live-categories-popover');
+    await popover.locator('.category-item').nth(2).tap();
+    await expect(popover).toBeHidden();
+    await expect(
+        page.locator('[data-test-id="catalog-category-dropdown"]')
+    ).toBeVisible();
+});

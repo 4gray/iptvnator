@@ -483,5 +483,12 @@
         [description]="
             'PORTALS.ERROR_VIEW.NO_CATEGORY_SELECTED.DESCRIPTION' | translate
         "
+        [actionLabel]="
+            categoriesDropdown.shown()
+                ? ('LAYOUT.CHOOSE_CATEGORY' | translate)
+                : null
+        "
+        actionIcon="expand_more"
+        (action)="categoriesDropdown.openAt('[data-standby-action=action]')"
     />
 }
