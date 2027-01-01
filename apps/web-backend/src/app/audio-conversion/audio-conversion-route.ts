@@ -103,9 +103,10 @@ export function mountAudioConversion(
         `${AUDIO_CONVERSION_PLAY_PATH}:ticket`,
         deps.cors,
         async (req, res) => {
-            const entry = tickets.get(req.params['ticket']);
+            const ticket = String(req.params['ticket']);
+            const entry = tickets.get(ticket);
             if (!entry || entry.expires <= now()) {
-                tickets.delete(req.params['ticket']);
+                tickets.delete(ticket);
                 refuse(res, 404, 'audio_conversion_ticket_unknown');
                 return;
             }
