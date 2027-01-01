@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
     createBrowsingProvider,
     disconnectLibrary,
+    isTransientLibraryError,
     type ProviderGateway,
 } from '@iptvnator/tv/data-access';
 import { identity, initialData } from '@iptvnator/tv/util';
@@ -149,7 +150,10 @@ test('no fallback when capability, account, instance or server page fails; local
         f.setFail(true);
         await assert.rejects(
             provider.catalog('movie', '*', 0, '', signal),
-            /Server browsing/
+            (error: unknown) =>
+                error instanceof Error &&
+                /Server browsing/.test(error.message) &&
+                isTransientLibraryError(error)
         );
         assert.equal(actions.length, 0);
         assert.equal(

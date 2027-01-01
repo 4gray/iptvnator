@@ -6,9 +6,12 @@ import {
     loadHomeCatalogues,
     Media,
     ProviderClient,
+    type Kind,
 } from '@iptvnator/tv/util';
 import {
     exceedsSizeLimit,
+    isTransientLibraryError,
+    ProviderRequestError,
     tvLibraryReadOptimizations,
 } from '@iptvnator/tv/data-access';
 import { restoreFocus } from '@iptvnator/tv/ui';
@@ -48,15 +51,29 @@ function finishCatalogueFocus(pending: string, finish: () => void) {
 async function homeTitles(
     client: ProviderClient,
     signal: AbortSignal,
-    selections: CategoryProjections
+    selections: CategoryProjections,
+    publish: (kind: Kind, items: Media[]) => void
 ) {
     const failures: unknown[] = [];
     const lists = await loadHomeCatalogues(client, signal, (kind) =>
         client
             .catalog(kind, '', 0, '', signal, undefined, selections[kind])
-            .then((c) => c.items.slice(0, 12))
+            .then((c) => {
+                const items = c.items.slice(0, 12);
+                publish(kind, items);
+                return items;
+            })
             .catch((error) => {
                 failures.push(error);
+                if (
+                    !isTransientLibraryError(error) &&
+                    !(
+                        error instanceof ProviderRequestError &&
+                        !error.tokenRejected &&
+                        [502, 503, 504].includes(error.status)
+                    )
+                )
+                    publish(kind, []);
                 return [];
             })
     );
@@ -72,7 +89,7 @@ async function enrichHomeHero(
     items: Media[],
     signal: AbortSignal,
     owns: () => boolean,
-    setHome: (items: Media[]) => void
+    setHome: (update: (items: Media[]) => Media[]) => void
 ) {
     const hero = items.find((item) => item.kind === 'movie');
     if (!hero) return;
@@ -85,8 +102,8 @@ async function enrichHomeHero(
             detail.providerId === hero.providerId &&
             detail.kind === hero.kind
         )
-            setHome(
-                items.map((item) =>
+            setHome((current) =>
+                current.map((item) =>
                     item.id === detail.id
                         ? {
                               ...item,
@@ -127,6 +144,7 @@ function useHomeSnapshot(
     }>({ key: '', value: [] });
     return {
         key,
+        retainHome,
         home:
             state.key === key &&
             state.owner === owner &&
@@ -134,7 +152,16 @@ function useHomeSnapshot(
             selectionReady
                 ? state.value
                 : EMPTY_HOME,
-        setHome: (value: Media[]) => setState({ key, value, owner }),
+        setHome: (update: (items: Media[]) => Media[]) =>
+            setState((previous) => ({
+                key,
+                owner,
+                value: update(
+                    previous.key === key && previous.owner === owner
+                        ? previous.value
+                        : EMPTY_HOME
+                ),
+            })),
     };
 }
 
@@ -144,14 +171,25 @@ async function loadBrowse(
     signal: AbortSignal,
     selections: CategoryProjections,
     owns: () => boolean,
-    setHome: (items: Media[]) => void,
+    progressive: boolean,
+    setHome: (update: (items: Media[]) => Media[]) => void,
     setSelected: (item: Media) => void,
     setEpisodes: (items: Media[]) => void
 ) {
     if (route.view === 'home') {
-        const items = await homeTitles(client, signal, selections);
+        const items = await homeTitles(
+            client,
+            signal,
+            selections,
+            (kind, section) => {
+                if (progressive && owns())
+                    setHome((old) =>
+                        old.filter((item) => item.kind !== kind).concat(section)
+                    );
+            }
+        );
         if (owns()) {
-            setHome(items);
+            if (!progressive) setHome(() => items);
             void enrichHomeHero(client, items, signal, owns, setHome);
         }
     } else if (route.view === 'detail' && route.item) {
@@ -231,7 +269,7 @@ export function useContent(
     selectionReady = true,
     owner?: AbortSignal
 ) {
-    const { home, setHome, key } = useHomeSnapshot(
+    const { home, setHome, key, retainHome } = useHomeSnapshot(
         sourceId,
         ready,
         route.view,
@@ -288,6 +326,7 @@ export function useContent(
                     job.signal,
                     selections,
                     owns,
+                    retainHome,
                     setHome,
                     setSelected,
                     setEpisodes
