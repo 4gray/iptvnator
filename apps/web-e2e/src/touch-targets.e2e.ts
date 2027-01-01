@@ -90,6 +90,20 @@ test('@a11y @mobile @xtream small controls have a 44px target on a touch tablet'
         'guide day stepper',
         ['left', 'right']
     );
+    // A programme's details button is hidden until the card is hovered or
+    // focused, and a hidden button gets no larger target: it would take
+    // taps meant for the programme.
+    const restingInfo = layout
+        .locator(
+            '.epg-timeline__block:not(:hover):not(:focus-within) .epg-timeline__info'
+        )
+        .first();
+    await expect(restingInfo).toHaveCSS('opacity', '0');
+    expect(
+        await restingInfo.evaluate(
+            (element) => getComputedStyle(element, '::after').content
+        )
+    ).toBe('none');
 
     // Sources: the actions of a source row.
     await page.goto('/workspace/sources');
