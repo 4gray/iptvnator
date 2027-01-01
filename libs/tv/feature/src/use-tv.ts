@@ -96,9 +96,7 @@ export function useTv(
         report: reportConnection,
         owns: user.ownsView,
         userInitiated,
-        reset: () => {
-            resetConnectionView(stop, setSelected, player);
-        },
+        reset: () => resetConnectionView(stop, setSelected, player),
     });
     const { provider, ready, providerFailed, busy, connectionKey, enabled } =
         connection;
@@ -336,7 +334,9 @@ export function useTv(
     }
     const switchSource = createSourceSwitcher({
         stop,
+        owns: user.ownsView,
         update,
+        manualSwitch: connection.manualSwitch,
         selected: () => onSourceSelected(route, navigate),
         clearError,
         setError,

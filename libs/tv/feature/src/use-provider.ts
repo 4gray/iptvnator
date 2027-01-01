@@ -114,27 +114,27 @@ function useProviderAttempt(
     };
 }
 
+interface ProviderOptions {
+    owns: () => boolean;
+    userInitiated: boolean;
+    reset: () => void;
+    /** A non-retryable notice skips automatic reconnects. */
+    report: (message: string, retryable?: boolean) => void;
+    update: (change: (data: UserData) => UserData) => Promise<void>;
+}
+
 export function useProvider(
     data: UserData,
     storageReady: boolean,
     retry: number,
-    options: {
-        owns: () => boolean;
-        userInitiated: boolean;
-        reset: () => void;
-        /** `retryable: false` keeps the notice but skips automatic reconnects. */
-        report: (message: string, retryable?: boolean) => void;
-        update: (change: (data: UserData) => UserData) => Promise<void>;
-    }
+    options: ProviderOptions
 ) {
-    const [result, setResult] = useState<{
-        key: string;
-        retry: number;
-        items: Source['m3uItems'];
-        status: 'ready' | 'failed';
-    }>();
+    const [result, setResult] = useState<
+        ProviderAttempt & { status: 'ready' | 'failed' }
+    >();
     const [busy, setBusy] = useState(false);
     const provider = useRef<ProviderClient>();
+    const manualSwitch = useRef<string>();
     const pending = useRef<ReturnType<ReturnType<typeof useProviderAttempt>>>();
     const generation = useRef(0);
     const callbacks = useRef(options);
@@ -175,6 +175,10 @@ export function useProvider(
         }
         const attempt = { key: connectionKey, retry, items: active.m3uItems };
         const request = createAttempt(attempt);
+        if (manualSwitch.current === active.id) {
+            manualSwitch.current = undefined;
+            request.userInitiated = true;
+        }
         const { abort } = request;
         pending.current = request;
         const snapshot = { ...active };
@@ -262,6 +266,7 @@ export function useProvider(
                 callbacks.current.report
             ),
         provider,
+        manualSwitch,
         ready: status === 'ready' ? generation.current : 0,
         providerFailed: status === 'failed',
         busy,
