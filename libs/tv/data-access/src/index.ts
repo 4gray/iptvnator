@@ -208,3 +208,5 @@ export {
     verifyResumePage,
     type ResumePreviewPage,
 } from './activity-resume-preview';
+
+export * from './server-profile-sync';

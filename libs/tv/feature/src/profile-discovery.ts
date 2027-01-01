@@ -138,6 +138,26 @@ export function useProfileDiscovery(options: ProfileDiscoveryOptions) {
                 )
                     return;
             }
+            if (
+                library &&
+                defaultSyncAuthorized(
+                    repo.current,
+                    list,
+                    library,
+                    first,
+                    failed
+                )
+            ) {
+                // Only a current verified unprotected Default can initialize automatic consent.
+                try {
+                    await repo.current?.confirmDefaultSync(
+                        library,
+                        abort.signal
+                    );
+                } catch {
+                    if (abort.signal.aborted) return;
+                }
+            }
             settleProfileDiscovery(options, list, failed, first);
         };
         if (!library) {
@@ -174,6 +194,29 @@ export function useProfileDiscovery(options: ProfileDiscoveryOptions) {
         library?.instanceId,
         refresh,
     ]);
+}
+
+function defaultSyncAuthorized(
+    repo: UserDataRepository | undefined,
+    list: ServerProfileList | undefined,
+    library: LibrarySettings,
+    first: boolean,
+    failed: boolean
+) {
+    return (
+        !failed &&
+        !repo?.isNamedProfile &&
+        (list?.enabled === false ||
+            (!list && !knownProtectedDefault(library)) ||
+            (list?.enabled &&
+                !first &&
+                list.profiles.some(
+                    (profile) =>
+                        profile.id === 'default' &&
+                        !profile.hasPin &&
+                        !profile.kids
+                )))
+    );
 }
 
 function settleProfileDiscovery(

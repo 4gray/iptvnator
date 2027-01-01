@@ -45,6 +45,30 @@ function createView(runtime: ProfileRuntime, key: number) {
     };
 }
 
+function useSessionEffects(
+    data: UserData,
+    repo: { current?: UserDataRepository }
+) {
+    useEffect(() => {
+        applyTvTheme(data.theme, document.documentElement.style);
+    }, [data.theme]);
+    useEffect(
+        () =>
+            subscribeAccessRenewal((previous, next) =>
+                repo.current!.renewCloudflare(previous, next)
+            ),
+        []
+    );
+}
+
+function createRepository(
+    storage: UserDataStorage,
+    changed: (data: UserData) => void,
+    serverClientOwner?: string
+) {
+    return new UserDataRepository(storage, changed, !!serverClientOwner);
+}
+
 /**
  * The durable repository outlives the keyed TV view. Every old callback retains
  * its original capture; retiring the view aborts it before a new one mounts.
@@ -82,7 +106,11 @@ export function useProfileSession(serverClientOwner?: string) {
     const view = useRef<View>();
     const runtime = useRef<ProfileRuntime>();
     if (!repo.current)
-        repo.current = new UserDataRepository(storage.current, setData);
+        repo.current = createRepository(
+            storage.current,
+            setData,
+            serverClientOwner
+        );
     if (!runtime.current)
         runtime.current = new ProfileRuntime(
             repo.current,
@@ -118,16 +146,7 @@ export function useProfileSession(serverClientOwner?: string) {
         storage,
         view
     );
-    useEffect(() => {
-        applyTvTheme(data.theme, document.documentElement.style);
-    }, [data.theme]);
-    useEffect(
-        () =>
-            subscribeAccessRenewal((previous, next) =>
-                repo.current!.renewCloudflare(previous, next)
-            ),
-        []
-    );
+    useSessionEffects(data, repo);
     useProfileDiscovery({
         storageReady,
         library: data.library,

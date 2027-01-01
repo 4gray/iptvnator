@@ -1,12 +1,16 @@
 import { CloudflarePairingDialog } from './cloudflare-pairing-dialog';
 import { BrowsingSettings } from './browsing-settings';
-import { asName, TvDialog, TvSelect } from '@iptvnator/tv/ui';
+import { asName, TvSelect } from '@iptvnator/tv/ui';
 import { phonePairingAvailable } from '@iptvnator/tv/util';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { TvModel } from './use-tv';
 import { DevicePairingDialog } from './device-pairing-dialog';
-import { ServerHistorySettings } from './server-history-settings';
-import { ServerActivitySettings } from './server-activity-settings';
+import { LibrarySharingSettings } from './library-sharing-settings';
+import {
+    ServerProfileSyncChoice,
+    serverProfileSyncEnabled,
+    type ProfileSyncChoice,
+} from './server-profile-sync-choice';
 
 declare const __TV_SERVER_CLIENT_ENABLED__: boolean;
 
@@ -28,23 +32,36 @@ function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
     const saved = tv.data.library;
     const [url, setUrl] = useState(saved?.url ?? '');
     const [token, setToken] = useState(saved?.token ?? '');
-    const [pairing, setPairing] = useState<string>();
+    const [pairing, setPairing] = useState<{
+        url: string;
+        choice?: ProfileSyncChoice;
+    }>();
+    const serverMode = serverProfileSyncEnabled();
+    const [syncChoice, setSyncChoice] = useState<ProfileSyncChoice>(
+        saved?.profileSync?.choice ?? 'all'
+    );
     const [sourceId, setSourceId] = useState('');
     useLayoutEffect(() => {
         setUrl(saved?.url ?? '');
         setToken(saved?.token ?? '');
-    }, [saved?.url, saved?.token]);
+        setSyncChoice(saved?.profileSync?.choice ?? 'all');
+    }, [saved?.url, saved?.token, saved?.profileSync?.choice]);
     return (
         <section class="source-form" aria-label="Server library">
             <h2>Server library</h2>
             <p class="muted">
-                Share sources with your self-hosted PWA. Viewing progress stays
-                on this TV.
+                {serverMode
+                    ? 'Connect to your server and choose how personal viewing data is shared.'
+                    : 'Share sources with your self-hosted PWA. Viewing progress stays on this TV.'}
             </p>
             <form
                 onSubmit={(event) => {
                     event.preventDefault();
-                    void tv.library.connect(url, token);
+                    void tv.library.connect(
+                        url,
+                        token,
+                        serverMode ? syncChoice : undefined
+                    );
                 }}
             >
                 <label>
@@ -71,76 +88,176 @@ function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
                         onInput={(event) => setToken(event.currentTarget.value)}
                     />
                 </label>
-                <button
-                    disabled={tv.library.busy || !!tv.playing}
-                    class="primary"
-                    data-focus="library:connect"
-                >
-                    Connect library
-                </button>
-                <CloudflarePairingControl tv={tv} url={url} />
-                <PairWithPhone
-                    disabled={!url.trim() || tv.library.busy || !!tv.playing}
-                    pair={() => setPairing(url)}
+                <ConnectionPairingControls
+                    tv={tv}
+                    url={url}
+                    syncChoice={syncChoice}
+                    setSyncChoice={setSyncChoice}
+                    serverMode={serverMode}
+                    setPairing={setPairing}
                 />
             </form>
             {pairing && (
                 <DevicePairingDialog
-                    url={pairing}
+                    url={pairing.url}
                     close={() => setPairing(undefined)}
-                    connect={tv.library.connectPaired}
+                    connect={(device, signal) =>
+                        tv.library.connectPaired(device, signal, pairing.choice)
+                    }
                 />
             )}
             {tv.library.status ? (
                 <p role="status">{tv.library.status}</p>
             ) : null}
             {tv.library.error ? <p role="alert">{tv.library.error}</p> : null}
-            {saved ? (
-                <>
-                    <p class="muted">
-                        Last synchronized:{' '}
-                        {saved.lastSync
-                            ? new Date(saved.lastSync).toLocaleString()
-                            : 'Not yet synchronized'}
-                        . Sources refresh on launch, on return and every minute
-                        while not playing.
-                    </p>
-                    <div class="filters">
-                        <button
-                            disabled={tv.library.busy || !!tv.playing}
-                            data-focus="library:refresh"
-                            onClick={() => void tv.library.refresh()}
-                        >
-                            Refresh library now
-                        </button>
-                        <button
-                            data-focus="library:disconnect"
-                            onClick={() => void tv.library.disconnect()}
-                        >
-                            Disconnect library
-                        </button>
-                    </div>
-                    <p class="muted">
-                        Manage server sources in the PWA. Disconnecting keeps
-                        downloaded sources on this TV. Removing a server source
-                        removes its linked TV entry after refresh; viewing data
-                        is retained.
-                    </p>
-                    <LocalSourceCopy
-                        tv={tv}
-                        sourceId={sourceId}
-                        setSourceId={setSourceId}
-                    />
-                    <LibrarySharingSettings tv={tv} />
-                    <BrowsingSettings tv={tv} />
-                </>
-            ) : null}
+            {saved && (
+                <SavedLibraryControls
+                    tv={tv}
+                    saved={saved}
+                    sourceId={sourceId}
+                    setSourceId={setSourceId}
+                    serverMode={serverMode}
+                    syncChoice={syncChoice}
+                />
+            )}
         </section>
     );
 }
 
-function CloudflarePairingControl({ tv, url }: { tv: TvModel; url: string }) {
-    const [cloudflare, setCloudflare] = useState<string>();
+function ConnectionPairingControls({
+    tv,
+    url,
+    syncChoice,
+    setSyncChoice,
+    serverMode,
+    setPairing,
+}: {
+    tv: TvModel;
+    url: string;
+    syncChoice: ProfileSyncChoice;
+    setSyncChoice: (choice: ProfileSyncChoice) => void;
+    serverMode: boolean;
+    setPairing: (pairing: { url: string; choice?: ProfileSyncChoice }) => void;
+}) {
+    return (
+        <>
+            {' '}
+            <ServerProfileSyncChoice
+                choice={syncChoice}
+                change={setSyncChoice}
+            />
+            <button
+                disabled={tv.library.busy || !!tv.playing}
+                class="primary"
+                data-focus="library:connect"
+            >
+                {serverMode && syncChoice === 'all'
+                    ? 'Connect library and sync profiles'
+                    : 'Connect library'}
+            </button>
+            <CloudflarePairingControl
+                tv={tv}
+                url={url}
+                syncChoice={syncChoice}
+            />
+            <PairWithPhone
+                disabled={!url.trim() || tv.library.busy || !!tv.playing}
+                pair={() =>
+                    setPairing({
+                        url,
+                        choice: serverMode ? syncChoice : undefined,
+                    })
+                }
+                label={
+                    serverMode && syncChoice === 'all'
+                        ? 'Pair with phone and sync profiles'
+                        : undefined
+                }
+            />
+        </>
+    );
+}
+
+function SavedLibraryControls({
+    tv,
+    saved,
+    sourceId,
+    setSourceId,
+    serverMode,
+    syncChoice,
+}: {
+    tv: TvModel;
+    saved: NonNullable<TvModel['data']['library']>;
+    sourceId: string;
+    setSourceId: (id: string) => void;
+    serverMode: boolean;
+    syncChoice: ProfileSyncChoice;
+}) {
+    return (
+        <>
+            <p class="muted">
+                Last synchronized:{' '}
+                {saved.lastSync
+                    ? new Date(saved.lastSync).toLocaleString()
+                    : 'Not yet synchronized'}
+                . Sources refresh on launch, on return and every minute while
+                not playing.
+            </p>
+            <div class="filters">
+                <button
+                    disabled={tv.library.busy || !!tv.playing}
+                    data-focus="library:refresh"
+                    onClick={() => void tv.library.refresh()}
+                >
+                    Refresh library now
+                </button>
+                <button
+                    data-focus="library:disconnect"
+                    onClick={() => void tv.library.disconnect()}
+                >
+                    Disconnect library
+                </button>
+            </div>
+            <p class="muted">
+                Manage server sources in the PWA. Disconnecting keeps downloaded
+                sources on this TV. Removing a server source removes its linked
+                TV entry after refresh; viewing data is retained.
+            </p>
+            <LocalSourceCopy
+                tv={tv}
+                sourceId={sourceId}
+                setSourceId={setSourceId}
+            />
+            {serverMode && (
+                <button
+                    type="button"
+                    disabled={tv.library.busy || !!tv.playing}
+                    onClick={() => void tv.library.setPersonalSync(syncChoice)}
+                >
+                    {syncChoice === 'all'
+                        ? 'Apply synchronization to all authorized profiles'
+                        : 'Keep personal data on this TV'}
+                </button>
+            )}
+            <LibrarySharingSettings tv={tv} />
+            <BrowsingSettings tv={tv} />
+        </>
+    );
+}
+
+function CloudflarePairingControl({
+    tv,
+    url,
+    syncChoice,
+}: {
+    tv: TvModel;
+    url: string;
+    syncChoice: ProfileSyncChoice;
+}) {
+    const [cloudflare, setCloudflare] = useState<{
+        url: string;
+        choice: ProfileSyncChoice;
+    }>();
     if (
         typeof __TV_SERVER_CLIENT_ENABLED__ === 'undefined' ||
         !__TV_SERVER_CLIENT_ENABLED__
@@ -153,15 +270,23 @@ function CloudflarePairingControl({ tv, url }: { tv: TvModel; url: string }) {
                 class="primary"
                 data-focus="library:cloudflare"
                 disabled={!url.trim() || tv.library.busy || !!tv.playing}
-                onClick={() => setCloudflare(url)}
+                onClick={() => setCloudflare({ url, choice: syncChoice })}
             >
-                Cloudflare sign-in (QR code)
+                {syncChoice === 'all'
+                    ? 'Cloudflare sign-in and sync profiles (QR code)'
+                    : 'Cloudflare sign-in (QR code)'}
             </button>
             {cloudflare && (
                 <CloudflarePairingDialog
-                    url={cloudflare}
+                    url={cloudflare.url}
                     close={() => setCloudflare(undefined)}
-                    connect={tv.library.connectAccess}
+                    connect={(access, signal) =>
+                        tv.library.connectAccess(
+                            access,
+                            signal,
+                            cloudflare.choice
+                        )
+                    }
                 />
             )}
         </>
@@ -215,140 +340,14 @@ function LocalSourceCopy({
     ) : null;
 }
 
-function LibrarySharingSettings({ tv }: { tv: TvModel }) {
-    return (
-        <>
-            <SharedFavorites tv={tv} />
-            <ServerActivitySettings tv={tv} />
-            <ServerHistorySettings tv={tv} />
-        </>
-    );
-}
-
-function SharedFavorites({ tv }: { tv: TvModel }) {
-    const [askUpload, setAskUpload] = useState(false);
-    const sync = tv.favoritesSync;
-    return (
-        <section aria-label="Shared favorites">
-            <h2>Shared favorites</h2>
-            <p class="muted">
-                {tv.namedProfile
-                    ? "Synchronize this profile's favorites with the server library, or keep them on this TV only."
-                    : 'Synchronize favorites with the server library, or keep them on this TV only.'}{' '}
-                Switching never deletes favorites on this TV.
-            </p>
-            <TvSelect
-                label="Favorites"
-                focusKey="favorites:mode"
-                value={sync.mode}
-                options={[
-                    { value: 'local', label: 'This TV only' },
-                    { value: 'shared', label: 'Shared with the server' },
-                ]}
-                onChange={(value) => {
-                    if (value === 'shared') {
-                        if (sync.shareableCount) setAskUpload(true);
-                        else void sync.setShared(true);
-                    } else void sync.setShared(false);
-                }}
-            />
-            {sync.mode === 'shared' ? (
-                <>
-                    <p class="muted">
-                        {sync.counts.members} shared
-                        {sync.counts.pending
-                            ? ` · ${sync.counts.pending} changes pending`
-                            : ' · up to date'}
-                        {sync.counts.conflicts
-                            ? ` · ${sync.counts.conflicts} conflicts`
-                            : ''}
-                    </p>
-                    <div class="filters">
-                        <button
-                            disabled={sync.busy || !!tv.playing}
-                            data-focus="favorites:refresh"
-                            onClick={() => void sync.sync()}
-                        >
-                            Refresh favorites now
-                        </button>
-                        {sync.shareableCount ? (
-                            <button
-                                disabled={sync.busy || !!tv.playing}
-                                data-focus="favorites:upload"
-                                onClick={() => void sync.uploadLocal()}
-                            >
-                                Upload TV favorites
-                            </button>
-                        ) : null}
-                    </div>
-                </>
-            ) : null}
-            {sync.mode === 'shared'
-                ? sync.conflicts.map(([key, entry]) => (
-                      <div key={key} class="filters">
-                          <span>
-                              {asName(entry.media?.title) || 'Favorite'} changed
-                              on another device.
-                          </span>
-                          <button
-                              disabled={sync.busy}
-                              onClick={() => void sync.resolve(key, false)}
-                          >
-                              Use server choice
-                          </button>
-                          <button
-                              disabled={sync.busy}
-                              onClick={() => void sync.resolve(key, true)}
-                          >
-                              Keep TV choice
-                          </button>
-                      </div>
-                  ))
-                : null}
-            {sync.status ? <p role="status">{sync.status}</p> : null}
-            {sync.error ? <p role="alert">{sync.error}</p> : null}
-            {askUpload ? (
-                <TvDialog
-                    title="Share favorites from this TV?"
-                    close={() => setAskUpload(false)}
-                >
-                    <p>
-                        {sync.shareableCount} favorites on this TV can be shared
-                        with the server. Items already on the server are
-                        skipped. Nothing is deleted from this TV.
-                    </p>
-                    <div class="tv-card-options" role="group">
-                        <button
-                            class="primary"
-                            data-dialog-initial
-                            onClick={() => {
-                                setAskUpload(false);
-                                void sync.setShared(true, true);
-                            }}
-                        >
-                            Upload TV favorites
-                        </button>
-                        <button
-                            onClick={() => {
-                                setAskUpload(false);
-                                void sync.setShared(true);
-                            }}
-                        >
-                            Keep on this TV only
-                        </button>
-                    </div>
-                </TvDialog>
-            ) : null}
-        </section>
-    );
-}
-
 function PairWithPhone({
     disabled,
     pair,
+    label = 'Pair with phone',
 }: {
     disabled: boolean;
     pair: () => void;
+    label?: string;
 }) {
     if (!phonePairingAvailable(location.protocol)) return null;
     return (
@@ -358,7 +357,7 @@ function PairWithPhone({
             disabled={disabled}
             onClick={pair}
         >
-            Pair with phone
+            {label}
         </button>
     );
 }

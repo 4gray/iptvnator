@@ -8,6 +8,7 @@ import type {
     HistoryOperation,
 } from '@iptvnator/shared/interfaces/history-sync';
 import { HISTORY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/history-sync';
+import { personalSyncCapabilities } from './server-profile-sync-capabilities';
 import { ACTIVITY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/activity-sync';
 import type {
     Playlist,
@@ -42,6 +43,7 @@ type LibraryInit = RequestInit & {
 };
 export class ServerLibrary {
     readonly url: string;
+    private personalSyncInstance?: string;
     constructor(
         url: string,
         private token: string,
@@ -276,6 +278,9 @@ export class ServerLibrary {
         const capabilities = info.capabilities;
         return Array.isArray(capabilities) && capabilities.includes(capability);
     }
+    supportsPersonalSync(instanceId: string) {
+        return !!instanceId && this.personalSyncInstance === instanceId;
+    }
     supportsActivity(signal: AbortSignal) {
         return this.supports(ACTIVITY_SYNC_CAPABILITY, signal);
     }
@@ -377,6 +382,9 @@ export class ServerLibrary {
             remoteBrowsing,
             (id) => this.request(`/playlists/${encodeURIComponent(id)}`, signal)
         );
+        this.personalSyncInstance = personalSyncCapabilities(info.capabilities)
+            ? instanceId
+            : undefined;
         return {
             settings: {
                 url: this.url,
