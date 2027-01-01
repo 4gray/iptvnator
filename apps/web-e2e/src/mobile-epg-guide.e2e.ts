@@ -30,8 +30,10 @@ test('@mobile @pwa @xtream the guide drops keyboard chrome on a touch phone', as
     await page.goto('/');
     await addXtreamPortal(page, 'Phone Guide Portal', pwaMocks);
     await page.goto(page.url().replace(/\/vod.*$/, '/live'));
+    // The overview is a grid or a list, whichever the phone defaults to.
     await page
-        .locator('app-grid-list.live-all-items-grid mat-card')
+        .locator('.live-all-items-content')
+        .locator('app-grid-list mat-card, app-channel-list-item')
         .first()
         .click();
     await page.locator('.epg-timeline__guide').click();
