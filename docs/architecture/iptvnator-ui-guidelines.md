@@ -2429,8 +2429,15 @@ already stacked but the component has not.
   loading or empty.
   The toggle's label is variant-aware — categories, filters, or settings
   sections — because a fixed label would misdescribe two of the three.
-- Other side rails stack above the content instead of beside it: the
-  live-layout channel sidebar and the M3U channel drawer.
+- Other side rails stack with the content instead of beside it, and the
+  player goes on top: the live-layout channel sidebar (Xtream, Stalker, the
+  Favorites and Recently viewed live tabs) and the M3U channel drawer sit
+  under the player. The list is first in the DOM, so the host is a reversed
+  column. On a portrait phone the live-layout player is exactly 16:9 at full
+  width (taller only adds black bars) and the list takes the rest; the guide
+  panel under the player starts as its one-line strip until the viewer
+  expands it (`createLiveEpgPanelState`). A landscape phone cannot afford
+  16:9, so there the two panes share the height.
 
 ### Resizable rails need `!important`
 
@@ -2442,7 +2449,7 @@ the same rule — dragging is meaningless at full width. Since there is no globa
 
 ### State the content's floor, not the list's ceiling
 
-On routes that stack two lists above the player (live TV shows the categories
+On routes that stack two lists with the player (live TV shows the categories
 panel and the channel list), capping both lists still leaves the video a
 sliver. Give the player container a `min-height` instead and let the lists
 shrink into what is left.
