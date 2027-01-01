@@ -179,16 +179,23 @@ test(
             .getByRole('button', { name: 'Open in built-in player' })
             .click();
 
+        // The page reports the stream to the shell before the click too, so
+        // only the built-in player's own command counts.
         await expect
             .poll(() =>
                 page.evaluate(() =>
                     (
                         window as unknown as { postedToShell: string[] }
-                    ).postedToShell.some((message) =>
-                        message.includes('/vp9-eac3.mkv')
-                    )
+                    ).postedToShell
+                        .map((message) => JSON.parse(message) as unknown[])
+                        .filter(([command]) => command === 'playNative')
+                        .map(
+                            ([, , request]) =>
+                                new URL((request as { url: string }).url)
+                                    .pathname
+                        )
                 )
             )
-            .toBe(true);
+            .toEqual(['/vp9-eac3.mkv']);
     }
 );
