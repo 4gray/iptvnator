@@ -788,11 +788,18 @@ version uses the major, minor and workflow run number. For example,
 `0.26.1-nightly.20261201.1234` produces `com.iptvnator.tv.nightly_0.26.1234_all.ipk`.
 Settings > About also shows the full nightly version and Git revision.
 
-The existing nightly publisher requires the separate IPK. After publication
+The TV job also builds **IPTVnator TV Nightly Server Client** with the same
+numeric version, `TV_NIGHTLY_SERVER_CLIENT=1`, app ID
+`com.iptvnator.tv.nightly.serverclient`, a matching private service and the
+`database.operation` permission. Nightly publication requires exactly these
+two version-matched IPKs. Stable packaging is unchanged. After publication
 `refresh-nightly-pages` dispatches `deploy-website.yml` on `master`, even if
 cleanup of old releases subsequently fails.
 Every Pages deploy regenerates [Nightly](https://4gray.github.io/iptvnator/webos/nightly/repo.json)
-and Stable together. The generator selects the highest numeric published
+and Stable together. After the first Nightly Server Client release, it also
+generates the [Nightly Server Client feed](https://4gray.github.io/iptvnator/webos/nightly-serverclient/repo.json).
+If the newest nightly lacks a previously published variant, generation fails
+instead of offering an older package. The generator selects the highest numeric published
 nightly tag in `4gray/iptvnator-nightly` and checks the IPK digest, ID and
 version. Before the first separate package is published, older nightlies
 using the Stable ID are excluded. Nightly asset links expire when their

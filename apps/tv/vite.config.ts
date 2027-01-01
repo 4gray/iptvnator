@@ -40,6 +40,11 @@ export default defineConfig({
     base: './',
     define: {
         __TV_BUILD_INFO__: JSON.stringify(buildInfo),
+        __TV_NIGHTLY_STORAGE_NAMESPACE__: JSON.stringify(
+            buildInfo.appId === 'com.iptvnator.tv.nightly.serverclient'
+                ? 'iptvnator-nightly-serverclient:'
+                : ''
+        ),
         __TV_SERVER_CLIENT_ENABLED__: JSON.stringify(
             buildInfo.serverClient === true
         ),
@@ -144,7 +149,12 @@ export default defineConfig({
                 app.id = buildInfo.appId;
                 app.title = buildInfo.title;
                 app.version = buildInfo.version;
-                if (buildInfo.serverClient)
+                // The exact package manifest selected by tvPackageInfo includes
+                // the native database ACG once, for either server-client variant.
+                if (
+                    buildInfo.serverClient &&
+                    !app.requiredACG.includes('database.operation')
+                )
                     app.requiredACG.push('database.operation');
                 writeFileSync(manifest, JSON.stringify(app, null, 4) + '\n');
                 const file = resolve(output, 'index.html');

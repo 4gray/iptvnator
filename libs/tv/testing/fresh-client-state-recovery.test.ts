@@ -130,6 +130,62 @@ test('native DB8 journal saves a checkpoint whose full snapshot exceeds the byte
     reopened.close();
 });
 
+test('Nightly native DB8 journal saves a checkpoint whose full snapshot exceeds the byte budget', async (t) => {
+    const fixture = nativeFixture(t);
+    const nightlyOwner = 'com.iptvnator.tv.nightly.serverclient';
+    fixture.switchOwner(nightlyOwner);
+    const open = () => freshClientStateDatabase(nightlyOwner);
+    const nightlyKind = nightlyOwner + '.serverclient-state:1';
+    const clearCatalogs = t.mock.fn(async () => false);
+    const storage = new UserDataStorage(clearCatalogs, open);
+    const base = { ...initialData(), sources: [source] };
+    await storage.write(base);
+    const before = JSON.parse(
+        String(fixture.saved.get(nightlyKind)?.[0].payload)
+    );
+    const progress: Progress = {
+        item: { ...liveItem, kind: 'movie', title: 'x'.repeat(150 * 1024) },
+        seconds: 35,
+        duration: 100,
+        updated: 100,
+    };
+    const candidate = recordProgress(base, progress);
+    assert.ok(
+        Buffer.byteLength(JSON.stringify(candidate)) > FRESH_STATE_LIMIT,
+        'the real full snapshot exceeds the native quota'
+    );
+    const checkpoint = { progress, fingerprint: checkpointFingerprint(source) };
+    await storage.write(candidate, checkpoint);
+    assert.equal(
+        clearCatalogs.mock.callCount(),
+        0,
+        'DB8 has a separate byte limit'
+    );
+    const durable = JSON.parse(
+        String(fixture.saved.get(nightlyKind)?.[0].payload)
+    );
+    assert.deepEqual(durable.state.user, before.state.user);
+    const journal = JSON.stringify(['playback-checkpoints', 'user']);
+    assert.equal(durable.state[journal].length, 1);
+    assert.equal(durable.state[journal][0].progress.seconds, 35);
+    await storage.write(
+        recordProgress(base, { ...progress, seconds: 50, updated: 101 }),
+        {
+            ...checkpoint,
+            progress: { ...progress, seconds: 50, updated: 101 },
+        }
+    );
+    storage.close();
+    const reopened = new UserDataStorage(async () => false, open);
+    assert.equal(
+        (await reopened.read()).positions[progress.item.id].seconds,
+        50
+    );
+    assert.equal((await reopened.read()).history.length, 1);
+    assert.equal(fixture.saved.get(nightlyKind)?.length, 1);
+    reopened.close();
+});
+
 test('a colliding DB8 ID belonging to another kind is never overwritten or replaced with a random ID', async (t) => {
     const fixture = nativeFixture(t);
     const first = nativeFreshStateStore(owner);

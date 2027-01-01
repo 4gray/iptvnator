@@ -664,12 +664,18 @@ use ordered chunks that the owning client can discard after cancellation.
 The phone pairing button remains hidden on `file:` pending device verification.
 The standard and nightly packages continue to use IndexedDB. Setting
 `TV_SERVER_CLIENT_VERSION` to a numeric webOS version builds the separate LG
-app `com.iptvnator.tv.serverclient`. Only this app can open its private DB8
-state on the matching webOS origin. It does not import the standard app's data.
+app `com.iptvnator.tv.serverclient`. A nightly build with
+`TV_NIGHTLY_SERVER_CLIENT=1` uses `com.iptvnator.tv.nightly.serverclient` and
+its own service. Each Server Client opens private DB8 state only for its
+matching webOS origin. Pair each app separately. Neither imports data from
+another installation. Older LG versions can share file-origin storage, so
+the Nightly Server Client prefixes browser database names and local keys,
+including language and LG subtitle preferences, with
+`iptvnator-nightly-serverclient:`. Existing clients keep their original keys.
 The 256 KiB DB8 limit is independent of IndexedDB, so checkpoint recovery
-leaves downloaded catalogs intact. This build cannot target Tizen.
+leaves downloaded catalogs intact. Neither Server Client build targets Tizen.
 
-In this separate build, **Library & sync → Cloudflare sign-in (QR code)**
+In both Server Client builds, **Library & sync → Cloudflare sign-in (QR code)**
 starts [phone approval](pwa-self-hosted.md#optional-tv-approval-through-cloudflare).
 The phone needs permission to approve devices. The TV displays the public
 request identifier and keeps the claim proof and PKCE verifier on the device.
