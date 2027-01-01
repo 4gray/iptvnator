@@ -38,7 +38,24 @@ test.skip(
     'Decode counters are Chromium-only'
 );
 
-test.beforeEach(async ({ page }) => {
+const ANDROID_SHELL = '@android-shell';
+
+test.beforeEach(async ({ page }, testInfo) => {
+    if (testInfo.tags.includes(ANDROID_SHELL)) {
+        // The Android app exposes this bridge to the same web bundle.
+        await page.addInitScript(() => {
+            const shell = window as unknown as {
+                TvShell: { postMessage(message: string): void };
+                iptvnatorAndroidPlaybackEnabled: boolean;
+                postedToShell: string[];
+            };
+            shell.postedToShell = [];
+            shell.iptvnatorAndroidPlaybackEnabled = true;
+            shell.TvShell = {
+                postMessage: (message) => shell.postedToShell.push(message),
+            };
+        });
+    }
     await page.addInitScript(() => {
         const play = HTMLMediaElement.prototype.play;
         HTMLMediaElement.prototype.play = function () {
@@ -150,3 +167,30 @@ test('@web @m3u playback with decodable audio shows no silent-audio notice', asy
     expect(decodedAudioBytes).toBeGreaterThan(0);
     await expect(page.getByText(NOTICE)).toBeHidden();
 });
+
+test(
+    '@web @m3u silent playback in the Android app offers the built-in player',
+    { tag: ANDROID_SHELL },
+    async ({ page }) => {
+        await page.getByText('1. Dolby Audio Movie').click();
+
+        await expect(page.getByText(/The built-in player can/)).toBeVisible({
+            timeout: 25_000,
+        });
+        await page
+            .getByRole('button', { name: 'Open in built-in player' })
+            .click();
+
+        await expect
+            .poll(() =>
+                page.evaluate(() =>
+                    (
+                        window as unknown as { postedToShell: string[] }
+                    ).postedToShell.some((message) =>
+                        message.includes('/vp9-eac3.mkv')
+                    )
+                )
+            )
+            .toBe(true);
+    }
+);
