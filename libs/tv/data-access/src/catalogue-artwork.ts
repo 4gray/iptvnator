@@ -10,7 +10,8 @@ import {
     type XtreamCataloguePage,
 } from '@iptvnator/shared/interfaces';
 import { ServerCatalogueLibrary } from './server-catalogue-library';
-import { validPage, verifyCatalogueSource } from './server-catalog-provider';
+import { verifyCatalogueSource } from './server-catalog-provider';
+import { validPage } from './server-catalog-page';
 
 const CATALOGUE_ARTWORK_KILL_SWITCH = 'iptvnator.tv.disableCatalogueArtwork';
 

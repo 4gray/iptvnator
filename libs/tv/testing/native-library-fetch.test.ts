@@ -343,3 +343,89 @@ test('native library classifies only explicit transport-unavailable replies as t
         fixture.restore();
     }
 });
+
+test('only exact outstanding opted-in native preflights share a reply and cancellation', async () => {
+    let revision = 0;
+    const fixture = mockNative(() => ({
+        returnValue: true,
+        status: 200,
+        body: JSON.stringify({ revision: ++revision }),
+        headers: { etag: '"synthetic-etag"' },
+    }));
+    const path = '/v1/playlists/synthetic';
+    const get = (token: string, signal?: AbortSignal, coalesceRead = true) =>
+        libraryFetch(backend, path, instanceId, {
+            headers: { Authorization: 'Bearer ' + token },
+            signal,
+            coalesceRead,
+        });
+    try {
+        const cancelled = new AbortController();
+        const abandoned = get('owner', cancelled.signal);
+        const same = get('owner');
+        const peer = get('owner');
+        const different = get('different-owner');
+        cancelled.abort();
+        await assert.rejects(abandoned, { name: 'AbortError' });
+        const [first, second, third] = await Promise.all([
+            same,
+            peer,
+            different,
+        ]);
+        assert.deepEqual(await first.json(), await second.json());
+        assert.notEqual(await third.text(), '{"revision":1}');
+        assert.equal(first.headers.get('etag'), '"synthetic-etag"');
+        assert.equal(fixture.calls.length, 2);
+        await get('owner');
+        assert.equal(fixture.calls.length, 3);
+        // Postcondition reads do not join preflight work.
+        await Promise.all([get('owner'), get('owner', undefined, false)]);
+        assert.equal(fixture.calls.length, 5);
+    } finally {
+        fixture.restore();
+    }
+});
+test('preflight sharing never crosses source, device, deadline or conditional/personal requests', async () => {
+    const fixture = mockNative(() => ({
+        returnValue: true,
+        status: 200,
+        body: '{}',
+    }));
+    const get = (
+        path: string,
+        headers: Record<string, string> = {},
+        timeout = 15000
+    ) =>
+        libraryFetch(
+            backend,
+            path,
+            instanceId,
+            {
+                coalesceRead: true,
+                headers: {
+                    Authorization: 'Bearer synthetic-owner',
+                    ...headers,
+                },
+            },
+            timeout
+        );
+    try {
+        await Promise.all([
+            get('/v1/playlists/source-a'),
+            get('/v1/playlists/source-b'),
+            get('/v1/playlists/source-a', {
+                'x-iptvnator-device-key': 'a'.repeat(43),
+            }),
+            get('/v1/playlists/source-a', {}, 12000),
+            get('/v1/playlists/source-a', { 'If-Match': '"synthetic"' }),
+            get('/v1/playlists/source-a', { 'If-Match': '"synthetic"' }),
+            get('/v1/profiles'),
+            get('/v1/profiles'),
+            get('/v1/activity/sources/source-a/items?scope=shared'),
+            get('/v1/activity/sources/source-a/items?scope=shared'),
+        ]);
+        assert.equal(fixture.calls.length, 10);
+    } finally {
+        fixture.restore();
+    }
+});

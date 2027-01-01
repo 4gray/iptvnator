@@ -92,13 +92,14 @@ export class TvHistoryTransport {
         if (!source) throw new Error('History source unavailable.');
         return source;
     }
-    private async verified(source: Source) {
+    private async verified(source: Source, coalesceRead = false) {
         const result = await readVerifiedServerHistory(
             this.server,
             source,
             this.consent.instanceId,
             this.scope,
-            this.signal
+            this.signal,
+            coalesceRead
         );
         this.check();
         if (!sameActivitySource(this.current(), source))
@@ -123,7 +124,7 @@ export class TvHistoryTransport {
             if ((request.scope ?? DEFAULT_PERSONAL_SCOPE) !== this.scope)
                 throw new Error('History scope mismatch.');
             const source = this.source(request.id);
-            const result = await this.verified(source);
+            const result = await this.verified(source, true);
             this.bindings.set(source.libraryId!, {
                 localId: source.id,
                 sourceId: source.libraryId!,

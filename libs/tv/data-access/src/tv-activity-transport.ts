@@ -117,7 +117,8 @@ export class TvActivityTransport {
         );
         const remote = await this.server.activitySource(
             source.libraryId!,
-            this.signal
+            this.signal,
+            true
         );
         if (
             remote.libraryId !== source.libraryId ||
