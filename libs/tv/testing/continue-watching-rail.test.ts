@@ -87,15 +87,15 @@ function fixture(t: TestContext, initial: Progress[], restoreKey?: string) {
                     onMore: (count: number) => demands.push(count),
                     onWindow: (start: number, end: number) =>
                         ranges.push([start, end]),
-                    render: (progress: Progress) =>
+                    render: (progress: Progress, focusKey: string) =>
                         h(
                             'article',
-                            { class: 'resume-entry', key: progress.item.id },
+                            { class: 'resume-entry', key: focusKey },
                             h(
                                 'button',
                                 {
                                     class: 'resume-card',
-                                    'data-focus': progress.item.id,
+                                    'data-focus': focusKey,
                                 },
                                 progress.item.title
                             )
@@ -162,6 +162,46 @@ test('continuous D-pad traverses more than eight cards, bounds DOM and returns t
     }
     f.press('ArrowLeft');
     assert.equal(document.activeElement, f.sidebar);
+});
+
+test('resolving the focused preview keeps its Home action alive until the viewer changes titles', (t) => {
+    const [first, middle, last] = entries(3);
+    const full = {
+        ...middle,
+        activityRemote: true,
+        item: {
+            ...middle.item,
+            kind: 'episode' as const,
+            id: 'canonical-episode',
+            parentId: 'series-a',
+            title: 'Synthetic exact episode',
+        },
+    };
+    const preview = {
+        ...full,
+        item: {
+            ...full.item,
+            activityPreviewKey: 'address-a',
+            id: 'activity-preview:address-a',
+            title: 'Synthetic pending episode',
+        },
+    };
+    const f = fixture(t, [first, preview, last]);
+    f.select('item0');
+    f.press('ArrowRight');
+    const origin = f.focused();
+    assert.equal(document.activeElement?.textContent, preview.item.title);
+    const changes: string[] = [];
+    // Home cancels pending details and playback when another title gains focus.
+    f.root.addEventListener('focusin', () => {
+        if (f.focused() !== origin) changes.push(f.focused() ?? '');
+    });
+    f.show([first, full, last]);
+    assert.equal(document.activeElement?.textContent, full.item.title);
+    assert.deepEqual(changes, []);
+    assert.equal(f.focused(), origin);
+    f.press('ArrowRight');
+    assert.deepEqual(changes, ['item2']);
 });
 
 test('restores offscreen id, respects last edge, and preserves exact focus when list recency moves it', (t) => {

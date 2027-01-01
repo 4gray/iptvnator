@@ -13,11 +13,19 @@ import {
 } from '@iptvnator/tv/data-access';
 import type { TvModel } from './use-tv';
 
-/**
- * The featured title follows the Home card in focus. The choice is kept by
- * id, so it survives source activation and detail/player return; without one
- * (or once its card is gone) the newest unfinished title is featured.
- */
+/** Preview and playable episode IDs differ. Keep one Home focus key across
+ * resolution and playback without giving a preview a playable media ID. */
+export function resumeFocusKey({ item }: Progress) {
+    return item.kind === 'episode' && item.parentId && item.providerId
+        ? JSON.stringify([
+              'resume-episode',
+              item.sourceId,
+              item.parentId,
+              item.providerId,
+          ])
+        : item.id;
+}
+
 export function mergeVisibleResumes(
     canonical: Progress[],
     previews: Progress[]
@@ -79,7 +87,11 @@ export function useHomeFeature(
     const resumeProgress = (progress: Progress): Progress =>
         withResumeContext(progress, seriesForEpisode(progress.item, parents));
     const [selection, setSelection] = useState('');
-    const chosen = history.find((p) => p.item.id === selection);
+    const chosen = selection
+        ? history.find(
+              (p) => p.item.id === selection || resumeFocusKey(p) === selection
+          )
+        : undefined;
     const other =
         selection && !chosen
             ? [...favorites, ...tv.home, ...recentChannels(tv.data)].find(
@@ -123,9 +135,8 @@ export function useHomeFeature(
         resumeWindow,
         setResumeWindow,
         resumeProgress,
-        /** Media id of the featured card. */
-        id: (other ?? progress?.item)?.id,
-        /** Feature the Home card with this media id. */
+        /** The active Home focus key, independent of the playback identity. */
+        id: other?.id ?? (selectedProgress && resumeFocusKey(selectedProgress)),
         select: setSelection,
     };
 }

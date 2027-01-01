@@ -113,9 +113,10 @@ export function Home({
                         playbackKey={tv.playbackOrigin.focus}
                         onWindow={feature.setResumeWindow}
                         onMore={tv.activitySync.moreResumes}
-                        render={(p) => (
+                        render={(p, focusKey) => (
                             <ViewingCard
-                                key={p.item.id}
+                                key={focusKey}
+                                focusKey={focusKey}
                                 tv={tv}
                                 progress={feature.resumeProgress(p)}
                                 poster={artwork(p.item)}

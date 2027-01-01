@@ -205,6 +205,25 @@ test('a later compact page and full snapshot retain an already verified episode 
         resumeSeconds(hook.projection(selected).positions[item.id]),
         42
     );
+
+    // A refresh started before the mapping existed. It owns the progress,
+    // while the resolution completed on the current full snapshot stays valid.
+    const refreshed = entry('201');
+    refreshed.state.revision++;
+    refreshed.state.resume!.positionSeconds = 58;
+    await act(async () =>
+        hook.replace({
+            started: selected,
+            sources: [{ source, entries: [refreshed] }],
+        })
+    );
+    assert.equal(
+        resumeSeconds(hook.projection(selected).positions[item.id]),
+        58,
+        'a delayed full refresh must keep the verified episode with the incoming position'
+    );
+    await act(async () => hook.clear());
+    assert.equal(hook.projection(selected).positions[item.id], undefined);
 });
 
 test('unresolved later reset suppresses older same-series candidates but preserves newer local and unrelated scopes', () => {

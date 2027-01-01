@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useEffect, useRef, useState } from 'preact/hooks';
 import { focusInView, HorizontalRail } from '@iptvnator/tv/ui';
 import type { Progress } from '@iptvnator/tv/util';
+import { resumeFocusKey } from './use-home-feature';
 
 interface RailMetrics {
     first: number;
@@ -10,7 +11,7 @@ interface RailMetrics {
 }
 interface RailProps {
     items: Progress[];
-    render: (progress: Progress) => ComponentChildren;
+    render: (progress: Progress, focusKey: string) => ComponentChildren;
     onWindow: (start: number, end: number) => void;
     onMore?: (count: number) => void;
     restoreKey?: string;
@@ -32,7 +33,7 @@ function resumeRailWindow(metrics: RailMetrics, length: number) {
     };
 }
 function locate(items: Progress[], id?: string) {
-    return id ? items.findIndex(({ item }) => item.id === id) : -1;
+    return id ? items.findIndex((p) => resumeFocusKey(p) === id) : -1;
 }
 function buttonFor(row: HTMLElement, id: string) {
     return Array.from(
@@ -59,6 +60,12 @@ function rowMetrics(row: HTMLElement, previous: RailMetrics) {
 }
 function sameMetrics(a: RailMetrics, b: RailMetrics) {
     return a.first === b.first && a.count === b.count && a.step === b.step;
+}
+function nearLoadedEdge(row: HTMLElement, step: number) {
+    return (
+        row.scrollLeft > 0 &&
+        row.scrollLeft + row.clientWidth >= row.scrollWidth - step
+    );
 }
 function spacer(size: number) {
     return size > 0 ? (
@@ -132,9 +139,7 @@ export function ContinueWatchingRail({
             if (
                 !hidden &&
                 !viewSignal.aborted &&
-                element.scrollLeft > 0 &&
-                element.scrollLeft + element.clientWidth >=
-                    element.scrollWidth - metrics.step
+                nearLoadedEdge(element, metrics.step)
             )
                 onMore?.(metrics.count);
         };
@@ -217,7 +222,9 @@ export function ContinueWatchingRail({
                 }
             >
                 {spacer(start * metrics.step)}
-                {items.slice(start, end).map(render)}
+                {items
+                    .slice(start, end)
+                    .map((p) => render(p, resumeFocusKey(p)))}
                 {spacer((items.length - end) * metrics.step)}
             </div>
         </HorizontalRail>
@@ -248,12 +255,13 @@ function handleResumeKey(
     if (next < 0 || next >= items.length) return;
     event.preventDefault();
     event.stopPropagation();
-    const target = row && buttonFor(row, items[next].item.id);
+    const key = resumeFocusKey(items[next]);
+    const target = row && buttonFor(row, key);
     if (target) {
         focusInView(target);
         update();
     } else {
-        pending.current = items[next].item.id;
+        pending.current = key;
         setMetrics({ ...metrics, first: next });
     }
 }
@@ -283,7 +291,7 @@ function updateResumeWindow(
     const { start, end } = resumeRailWindow(next, items.length);
     const index = locate(items, activeResume(row));
     if (index >= 0 && (index < start || index >= end))
-        pending.current = items[first]?.item.id;
+        pending.current = resumeFocusKey(items[first]);
     if (!sameMetrics(next, metrics)) setMetrics(next);
 }
 
@@ -342,7 +350,7 @@ function planResumeWindow({
         items.length
     ) {
         index = clamp(locate(previousItems.current, focused), items.length - 1);
-        pending.current = items[index].item.id;
+        pending.current = resumeFocusKey(items[index]);
     }
     if (
         focused &&
@@ -350,12 +358,12 @@ function planResumeWindow({
         previousItems.current !== items &&
         locate(previousItems.current, focused) !== index
     )
-        pending.current = items[index].item.id;
+        pending.current = resumeFocusKey(items[index]);
     let first = changedOwner ? 0 : metrics.first;
     const current = resumeRailWindow({ ...metrics, first }, items.length);
     if (index >= 0 && (index < current.start || index >= current.end)) {
         first = index;
-        pending.current = items[index].item.id;
+        pending.current = resumeFocusKey(items[index]);
     }
     const { start, end } = resumeRailWindow(
         { ...metrics, first },
