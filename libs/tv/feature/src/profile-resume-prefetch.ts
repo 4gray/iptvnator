@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     ResumePrefetch,
+    tvLibraryReadOptimizations,
     validResumePrefetchGrant,
     warmableResumeSource,
     sameActivitySource,
@@ -57,12 +58,20 @@ export class ProfileResumePrefetch {
         const library = data.library;
         const source = warmableResumeSource(data);
         const grant = validResumePrefetchGrant(library);
-        if (!library || !grant || !source || !list.enabled || !listCurrent())
+        if (
+            !tvLibraryReadOptimizations() ||
+            !library ||
+            !grant ||
+            !source ||
+            !list.enabled ||
+            !listCurrent()
+        )
             return;
         const controller = new AbortController();
         this.controller = controller;
         const stillCurrent = () =>
             !controller.signal.aborted &&
+            tvLibraryReadOptimizations() &&
             listCurrent() &&
             current().activeId === source.id &&
             sameActivitySource(current(), source) &&
@@ -156,6 +165,7 @@ export function useProfileResumePrefetch(options: {
     const list = options.list;
     const data = options.current();
     const canPrepare = !!(
+        tvLibraryReadOptimizations() &&
         list &&
         options.pickerOpen &&
         options.ready &&

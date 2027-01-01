@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { tvStorageKey } from '@iptvnator/tv/util';
+import { tvLibraryReadOptimizations } from '@iptvnator/tv/data-access';
 
 const RESUME_PRIORITY_KILL_SWITCH = 'iptvnator.tv.disableInitialResumePriority';
 function resumePriorityEnabled() {
@@ -29,7 +30,8 @@ export function useInitialResumeGate(
         !eligible ||
         settled ||
         signal.aborted ||
-        !resumePriorityEnabled();
+        !resumePriorityEnabled() ||
+        !tvLibraryReadOptimizations();
     useEffect(() => {
         if (ready) {
             release(true);
