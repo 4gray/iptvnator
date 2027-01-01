@@ -406,6 +406,22 @@ test.describe('xtream portal routes on a phone', () => {
         await expect(watchStatus).toBeHidden();
         await expect(page.locator('.cdk-overlay-backdrop')).toHaveCount(0);
 
+        // The sort chip is a plain element and a removable filter chip is
+        // a Material button: they share one row, so one height.
+        await refine.click();
+        await watchStatus.click();
+        await page.getByRole('menuitemradio', { name: 'In progress' }).click();
+        await page.keyboard.press('Escape');
+        const chips = header.locator('.refinement-chip');
+        await expect(chips).toHaveCount(2);
+        const chipHeights = await chips.evaluateAll((elements) =>
+            elements.map((el) => el.getBoundingClientRect().height)
+        );
+        expect(chipHeights).toEqual([32, 32]);
+        await chips.last().click();
+        await expect(chips).toHaveCount(1);
+        await expect(page.locator('.cdk-overlay-backdrop')).toHaveCount(0);
+
         const rail = page.locator('.app-rail');
         const { x, y, height } = await boxOf(rail);
         for (const offset of [2, height - 3]) {
@@ -493,6 +509,30 @@ test.describe('xtream portal routes on a phone', () => {
         expect(inset?.slideOffset).toBeLessThan(1);
         expect(inset?.railInFade).toBeLessThan(0);
         await expectNoHorizontalOverflow(page, HERO_VIEWPORTS[0].width);
+    });
+
+    test('@mobile @xtream live overview opens as a list on a phone and keeps a saved choice', async ({
+        page,
+    }) => {
+        await page.setViewportSize(PHONE);
+        await page.goto(page.url().replace(/\/vod.*$/, '/live'));
+        const modes = page
+            .locator('.live-all-items-content')
+            .getByRole('radio');
+        await expect(modes).toHaveCount(2);
+        await expect(modes.first()).toHaveAccessibleName('List view');
+        await expect(modes.first()).toBeChecked();
+        await expect(
+            page.locator('.live-all-items-content app-grid-list')
+        ).toHaveCount(0);
+
+        await modes.last().click();
+        await expect(
+            page.locator('.live-all-items-content app-grid-list')
+        ).toBeVisible();
+        await page.reload();
+        await expect(modes.last()).toBeChecked();
+        await expectNoHorizontalOverflow(page, PHONE.width);
     });
 
     test('@mobile @xtream landscape live route keeps the channel list and the player inside the viewport', async ({
