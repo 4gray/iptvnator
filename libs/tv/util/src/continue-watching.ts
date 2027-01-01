@@ -1,4 +1,4 @@
-import type { Progress, UserData, Media } from './index';
+import type { Progress, UserData, Media } from './models';
 import { watchState } from './watch-state';
 import { seriesAction } from './series-continuity';
 

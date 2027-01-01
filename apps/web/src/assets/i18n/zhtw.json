@@ -3255,6 +3255,18 @@
         "PAIR_SCAN": "在「連線」中,點選二維碼圖示掃描此代碼。您也可以使用手機相機掃描此代碼,然後在 IPTVnator 應用程式中開啟連結以請求存取。請確保兩個設備位於同一網路中。"
     },
     "SOURCE_SYNC": {
+        "FIND_TITLE": "網路中的伺服器",
+        "FIND_HINT": "尋找在家用網路中執行的 IPTVnator 伺服器。",
+        "FIND": "在網路中尋找",
+        "FINDING": "正在搜尋您的網路…",
+        "FOUND_COUNT": "找到的伺服器：{{count}}",
+        "FIND_EMPTY": "找不到伺服器。請確認伺服器正在執行且位於同一網路，或輸入其位址。",
+        "FIND_EMPTY_MAC": "如果 macOS 要求存取區域網路，請允許並重新搜尋。",
+        "FIND_ADDED": "已新增",
+        "FIND_MOVED": "已儲存為 {{address}}，但該位址沒有回應。",
+        "FIND_TOKEN": "需要存取權杖。",
+        "FIND_PAIRED_ONLY": "另一台電腦上的 IPTVnator。它僅接受已配對的瀏覽器和 Android 裝置，因此桌面應用程式無法連線。",
+        "FIND_USE_ADDRESS": "使用此位址",
         "ACTIVE": "使用中",
         "USE_LOCAL": "使用本機媒體庫",
         "ADD": "新增伺服器",

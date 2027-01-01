@@ -46,4 +46,11 @@ test('@mobile @xtream a touch tablet shows no keyboard hints', async ({
     await expect(switcher.locator('.switcher__hints')).toBeHidden();
     await expect(switcher.locator('.switcher__all')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('switcher.png') });
+
+    // The command palette drops its key legend on touch too.
+    await page.keyboard.press('Escape');
+    await trigger.tap();
+    const palette = page.locator('.palette-search');
+    await expect(palette.locator('input')).toBeVisible();
+    await expect(page.locator('.palette-search__kbd').first()).toBeHidden();
 });

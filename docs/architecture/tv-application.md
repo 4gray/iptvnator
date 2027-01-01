@@ -494,7 +494,9 @@ During first setup, with no saved address and no sources, the TV reads its
 current network through the read-only
 webOS connection-manager service. Discovery probes only `iptvnator.local` and,
 when a private IPv4 /24 or smaller subnet is available, that local subnet on
-ports 3333, 3335 and 4333 (`/api`). Twelve concurrent requests, 750 ms per probe
+ports 4333 and 4335 (`/api`, the Docker app and its TV companion), 3333 and 3335.
+The desktop-hosted server on 4334 is not searched, because it accepts paired
+devices only and the packaged TV app cannot pair yet. Forty-eight concurrent requests, 750 ms per probe
 and a 55-second search deadline bound the work. Discovery sends no credentials.
 A single unprotected match is checked and saved automatically; multiple matches
 require selection and protected servers require their access token. Other
@@ -1344,6 +1346,14 @@ on demand after five minutes. Bulk programmes are normalized before checking
 current coverage. Invalid, past-only or future-only lists request the short guide
 and merge it with valid bulk entries, which win exact start-time collisions.
 A failed short request retains a usable bulk schedule.
+A row waits at most three seconds for the bulk guide before asking for its
+short guide. Later rows skip that wait for the same download. A bulk guide
+that supplies the current programme during the short request completes the
+row immediately and cancels that request. Otherwise merge any available bulk
+entries with the short schedule. If the short request fails or returns no
+programmes first, wait for the pending download within the original row
+deadline before caching an error or an empty result. A completed row stays
+subscribed to the download until the guide closes or its window changes.
 Cancelling one subscriber leaves the others alive;
 the final cancellation and provider disposal abort/fence the shared request.
 
