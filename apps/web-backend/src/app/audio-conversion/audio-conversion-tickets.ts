@@ -3,12 +3,6 @@ import { randomBytes } from 'node:crypto';
 const TICKET_TTL_MS = 30 * 60_000;
 const MAX_TICKETS = 64;
 
-export interface AudioTicket {
-    readonly url: URL;
-    /** Marks one conversion of this ticket as ended. */
-    release(): void;
-}
-
 /**
  * Tickets of the audio relay: a random id that stands for a provider target
  * the access guard already let through. A ticket lives while a conversion of

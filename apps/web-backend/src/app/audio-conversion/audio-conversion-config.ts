@@ -19,7 +19,7 @@ export interface AudioConversionOptions {
     readonly now?: () => number;
 }
 
-export const DEFAULT_MAX_AUDIO_CONVERSIONS = 2;
+const DEFAULT_MAX_AUDIO_CONVERSIONS = 2;
 export const AUDIO_CONVERSION_IDLE_TIMEOUT_MS = 30_000;
 
 export function audioConversionFfmpegPath(
