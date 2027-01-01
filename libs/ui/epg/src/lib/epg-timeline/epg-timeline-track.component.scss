@@ -438,7 +438,10 @@
     }
 }
 
+/* A selected block keeps them too: a touch screen has no hover, and a tap
+   gives no `:focus-visible`. */
 .epg-timeline__block:hover .epg-timeline__watch,
+.epg-timeline__block.is-selected .epg-timeline__watch,
 .epg-timeline__block:has(:focus-visible) .epg-timeline__watch {
     position: static;
     opacity: 1;
@@ -495,6 +498,7 @@
 }
 
 .epg-timeline__block:hover .epg-timeline__info,
+.epg-timeline__block.is-selected .epg-timeline__info,
 .epg-timeline__block:focus-within .epg-timeline__info {
     opacity: 1;
 }
