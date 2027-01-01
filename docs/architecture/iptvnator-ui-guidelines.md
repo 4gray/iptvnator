@@ -2398,6 +2398,15 @@ already stacked but the component has not.
   More opens a `MatBottomSheet`, not a menu: full width, rows 52px tall,
   groups split by a hairline, no arrow to the trigger. The sheet frame is
   themed once in `m3-theme.scss`.
+- On a touch tablet (wider than `phone`, taller than the `compact` height
+  step, `pointer: coarse`) the rail names every icon below it, since touch
+  never shows the tooltips: `touchRailLabels()` renders the labels (no
+  hidden copy elsewhere) and the shell widens the rail column from 60px to
+  72px under the same query. Labels are the link's own name in at most two
+  lines, with the tab bar's short name where one exists
+  (`railShortLabelKey`). The profile avatar and the server status keep
+  their icon alone. A phone on its side keeps the icon rail: taller links
+  would not fit its height.
 - The tab bar owns the bottom edge. `index.html` asks for
   `viewport-fit=cover`, without which iOS reports every
   `env(safe-area-inset-*)` as 0: the bar pads itself by the bottom inset

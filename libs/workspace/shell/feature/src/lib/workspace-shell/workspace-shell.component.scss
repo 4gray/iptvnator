@@ -217,6 +217,20 @@ app-workspace-shell-context-sidebar {
     }
 }
 
+// Touch tablets: the rail's icons carry their names (`touchRailLabels`), so
+// its column is wider. A phone on its side keeps the icon rail.
+@media #{bp.width-above(phone)} and #{bp.height-above(compact)} and (pointer: coarse) {
+    .workspace-shell {
+        grid-template-columns: 72px 1fr;
+    }
+
+    app-workspace-shell-header {
+        --workspace-header-lights-inset: calc(
+            var(--traffic-lights-clear-x, 0px) - 72px
+        );
+    }
+}
+
 @include bp.width-below(phone) {
     .workspace-shell {
         grid-template-columns: minmax(0, 1fr);

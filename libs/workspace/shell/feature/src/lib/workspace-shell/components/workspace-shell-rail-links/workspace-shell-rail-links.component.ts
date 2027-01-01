@@ -13,15 +13,17 @@ import {
     Router,
     RouterLink,
 } from '@angular/router';
+import { TranslatePipe } from '@ngx-translate/core';
 import { filter } from 'rxjs';
 import {
     PortalRailLink,
     PortalRailSection,
 } from '@iptvnator/portal/shared/util';
+import { railShortLabelKey } from './rail-labels';
 
 @Component({
     selector: 'app-workspace-shell-rail-links',
-    imports: [MatIcon, MatTooltip, RouterLink],
+    imports: [MatIcon, MatTooltip, RouterLink, TranslatePipe],
     templateUrl: './workspace-shell-rail-links.component.html',
     styleUrl: './workspace-shell-rail-links.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,6 +44,10 @@ export class WorkspaceShellRailLinksComponent {
         PortalRailSection | string | null | undefined
     >(null);
     readonly activeClass = input<'active' | 'is-active'>('is-active');
+    /** Each icon carries its name below it (touch tablets). */
+    readonly labelled = input(false);
+
+    protected readonly shortLabelKey = railShortLabelKey;
 
     resolveIcon(link: PortalRailLink): string {
         const normalizedPath = link.path
