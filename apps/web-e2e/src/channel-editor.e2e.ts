@@ -15,77 +15,87 @@ const row = (page: Page, name: string) =>
     });
 const total = (page: Page) => byTestId(page, 'channel-editor-total');
 
-async function seedSource(page: Page) {
+async function seedSource(page: Page, extraNews: string[] = []) {
     await page.route('**/__channel-editor-seed__', (route) =>
         route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })
     );
     await page.goto('/__channel-editor-seed__');
-    await page.evaluate((sourceId) => {
-        const channel = (name: string, group: string) => ({
-            id: `synthetic-${name}`,
-            name,
-            url: `https://fixture.invalid/${encodeURIComponent(name)}.m3u8`,
-            group: { title: group },
-            tvg: { id: '', name: '', logo: '' },
-            http: {},
-        });
-        const items = [
-            channel('Synthetic alpha HD', 'Synthetic news'),
-            channel('Synthetic alpha SD', 'Synthetic news'),
-            channel('Synthetic beta', 'Synthetic news'),
-            channel('Synthetic gamma SD', 'Synthetic sports'),
-            channel('Synthetic delta', 'Synthetic sports'),
-        ];
-        return new Promise<void>((resolve, reject) => {
-            const opening = indexedDB.open('iptvnator', 1);
-            opening.onerror = () => reject(opening.error);
-            opening.onupgradeneeded = () => {
-                const store = opening.result.createObjectStore('playlists', {
-                    keyPath: '_id',
-                });
-                for (const name of [
-                    '_id',
-                    'filename',
-                    'title',
-                    'count',
-                    'playlist',
-                    'importDate',
-                    'lastUsage',
-                    'favorites',
-                    'recentlyViewed',
-                    'autoRefresh',
-                    'url',
-                    'filePath',
-                ]) {
-                    store.createIndex(name, name);
-                }
-                const source = {
-                    _id: sourceId,
-                    title: 'Synthetic source',
-                    count: items.length,
-                    favorites: [],
-                    recentlyViewed: [],
-                    autoRefresh: false,
-                    playlist: {
-                        header: { attrs: {}, raw: '#EXTM3U' },
-                        items,
-                    },
+    await page.evaluate(
+        ({ sourceId, extraNews }) => {
+            const channel = (name: string, group: string) => ({
+                id: `synthetic-${name}`,
+                name,
+                url: `https://fixture.invalid/${encodeURIComponent(name)}.m3u8`,
+                group: { title: group },
+                tvg: { id: '', name: '', logo: '' },
+                http: {},
+            });
+            const items = [
+                channel('Synthetic alpha HD', 'Synthetic news'),
+                channel('Synthetic alpha SD', 'Synthetic news'),
+                channel('Synthetic beta', 'Synthetic news'),
+                channel('Synthetic gamma SD', 'Synthetic sports'),
+                channel('Synthetic delta', 'Synthetic sports'),
+                ...extraNews.map((name) => channel(name, 'Synthetic news')),
+            ];
+            return new Promise<void>((resolve, reject) => {
+                const opening = indexedDB.open('iptvnator', 1);
+                opening.onerror = () => reject(opening.error);
+                opening.onupgradeneeded = () => {
+                    const store = opening.result.createObjectStore(
+                        'playlists',
+                        {
+                            keyPath: '_id',
+                        }
+                    );
+                    for (const name of [
+                        '_id',
+                        'filename',
+                        'title',
+                        'count',
+                        'playlist',
+                        'importDate',
+                        'lastUsage',
+                        'favorites',
+                        'recentlyViewed',
+                        'autoRefresh',
+                        'url',
+                        'filePath',
+                    ]) {
+                        store.createIndex(name, name);
+                    }
+                    const source = {
+                        _id: sourceId,
+                        title: 'Synthetic source',
+                        count: items.length,
+                        favorites: [],
+                        recentlyViewed: [],
+                        autoRefresh: false,
+                        playlist: {
+                            header: { attrs: {}, raw: '#EXTM3U' },
+                            items,
+                        },
+                    };
+                    store.add(source);
+                    store.add({
+                        ...source,
+                        _id: `${sourceId}-other`,
+                        title: 'Synthetic other',
+                        count: 2,
+                        playlist: {
+                            ...source.playlist,
+                            items: items.slice(3, 5),
+                        },
+                    });
                 };
-                store.add(source);
-                store.add({
-                    ...source,
-                    _id: `${sourceId}-other`,
-                    title: 'Synthetic other',
-                    count: 2,
-                    playlist: { ...source.playlist, items: items.slice(3) },
-                });
-            };
-            opening.onsuccess = () => {
-                opening.result.close();
-                resolve();
-            };
-        });
-    }, sourceId);
+                opening.onsuccess = () => {
+                    opening.result.close();
+                    resolve();
+                };
+            });
+        },
+        { sourceId, extraNews }
+    );
 }
 
 test('hides a channel from its menu and undoes it @m3u', async ({ page }) => {
@@ -99,6 +109,28 @@ test('hides a channel from its menu and undoes it @m3u', async ({ page }) => {
 
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(listed(page, 'Synthetic beta')).toHaveCount(1);
+});
+
+test('leaves a separator entry out until the source keeps them @m3u', async ({
+    page,
+}) => {
+    const separator = '##### SYNTHETIC BLOCK #####';
+    await seedSource(page, [separator]);
+    await page.goto(`/workspace/playlists/${sourceId}/all`);
+    await expect(byTestId(page, 'channel-item')).toHaveCount(5);
+    await expect(listed(page, separator)).toHaveCount(0);
+
+    await page.goto(`/workspace/sources/${sourceId}/channels`);
+    await expect(byTestId(page, 'channel-editor-row')).toHaveCount(6);
+    await expect(total(page)).toHaveText('5 of 6 visible');
+    await byTestId(page, 'channel-editor-hide-separators')
+        .getByRole('switch')
+        .click();
+    await expect(total(page)).toHaveText('6 of 6 visible');
+
+    await byTestId(page, 'channel-editor-done').click();
+    await page.goto(`/workspace/playlists/${sourceId}/all`);
+    await expect(listed(page, separator)).toHaveCount(1);
 });
 
 test('edits the channels of a source by keyboard, search and rule @m3u', async ({
