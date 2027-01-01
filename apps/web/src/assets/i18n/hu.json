@@ -3255,6 +3255,18 @@
         "PAIR_SCAN": "A kód beolvasásához koppintson a QR-ikonra a „Kapcsolat” menüpontban. Telefonja kamerájával is beolvashatja a kódot, majd az IPTVnator alkalmazásban megnyithatja a hivatkozást a hozzáférés kérelmezéséhez. Mindkét eszköz ugyanahhoz a hálózathoz csatlakozzon."
     },
     "SOURCE_SYNC": {
+        "FIND_TITLE": "Kiszolgálók a hálózatodon",
+        "FIND_HINT": "Keresd meg az otthoni hálózatodon futó IPTVnator-kiszolgálókat.",
+        "FIND": "Keresés a hálózaton",
+        "FINDING": "Keresés a hálózatodon…",
+        "FOUND_COUNT": "Talált kiszolgálók: {{count}}",
+        "FIND_EMPTY": "Nem található kiszolgáló. Ellenőrizd, hogy a kiszolgáló fut-e és ugyanazon a hálózaton van-e, vagy add meg a címét.",
+        "FIND_EMPTY_MAC": "Ha a macOS hozzáférést kér a helyi hálózathoz, engedélyezd, majd keress újra.",
+        "FIND_ADDED": "Már hozzáadva",
+        "FIND_MOVED": "Mentve ezen a címen: {{address}}, de nem válaszol.",
+        "FIND_TOKEN": "Hozzáférési token szükséges.",
+        "FIND_PAIRED_ONLY": "IPTVnator egy másik számítógépen. Csak párosított böngészőket és Android-eszközöket fogad el, ezért az asztali alkalmazás nem tud csatlakozni.",
+        "FIND_USE_ADDRESS": "Cím használata",
         "ACTIVE": "Kiválasztva",
         "USE_LOCAL": "Helyi könyvtár használata",
         "ADD": "Kiszolgáló hozzáadása",
