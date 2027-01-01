@@ -305,6 +305,21 @@ describe('PlaylistSwitcherPanelComponent', () => {
         expect(added).toHaveBeenCalled();
     });
 
+    it('opens on the Add source action when there are no sources', async () => {
+        playlists.set([]);
+        const empty = TestBed.createComponent(PlaylistSwitcherPanelComponent);
+        document.body.appendChild(empty.nativeElement);
+        empty.detectChanges();
+        await empty.whenStable();
+
+        expect(document.activeElement).toBe(
+            (empty.nativeElement as HTMLElement).querySelector(
+                '[data-state-action="action"]'
+            )
+        );
+        empty.nativeElement.remove();
+    });
+
     it('falls back to All when the remembered type has no sources left', () => {
         component.setType('xtream');
         fixture.detectChanges();

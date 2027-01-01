@@ -241,9 +241,12 @@ export class PlaylistSwitcherPanelComponent {
     }
 
     private focusEntry(): void {
-        const panel = this.list().nativeElement.parentElement;
-        const add = panel?.querySelector<HTMLElement>('[data-state-action]');
-        (this.noSources() ? add : this.searchInput().nativeElement)?.focus();
+        // The empty state and its action render with the panel itself.
+        const panel = this.list().nativeElement.parentElement as HTMLElement;
+        const entry = this.noSources()
+            ? (panel.querySelector('[data-state-action]') as HTMLElement)
+            : this.searchInput().nativeElement;
+        entry.focus();
     }
 
     setQuery(value: string): void {
