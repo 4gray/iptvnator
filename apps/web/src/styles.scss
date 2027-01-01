@@ -422,8 +422,10 @@ body.dark-theme {
 
 // A toast floats above the bottom edge: Material's own 8px, plus the tab
 // bar where there is one and the home indicator's inset, which would
-// otherwise take the taps meant for the toast's action.
-.mat-mdc-snack-bar-container {
+// otherwise take the taps meant for the toast's action. The class is doubled
+// on purpose: Material injects `.mat-mdc-snack-bar-container { margin: 8px }`
+// after this stylesheet, and at equal specificity its shorthand would win.
+.mat-mdc-snack-bar-container.mat-mdc-snack-bar-container {
     margin-bottom: calc(
         var(--app-space-2) + var(--app-tab-bar-height, 0px) +
             env(safe-area-inset-bottom)
