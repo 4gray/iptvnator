@@ -800,7 +800,7 @@
     },
     "libs/shared/database/src/lib/testing/activity-storage.ts": {
         "max-lines-per-function": {
-            "Async function 'main'": [228]
+            "Async function 'main'": [214]
         }
     },
     "libs/shared/database/src/lib/testing/connection-upgrade.ts": {

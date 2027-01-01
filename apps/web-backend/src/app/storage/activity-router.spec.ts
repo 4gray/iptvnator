@@ -1,3 +1,4 @@
+import { SqliteActivityServerStore } from '@iptvnator/shared/database/activity-sync';
 import type { ServerInstanceInfo } from '@iptvnator/shared/interfaces';
 import type {
     ActivitySourceContext,
@@ -40,6 +41,39 @@ const headers = (instanceId: string) => ({
 });
 
 describe('activity HTTP API', () => {
+    it('keeps a busy preview store retryable without exposing its error message', () =>
+        withTempStorage(async (storage) => {
+            storage.playlists.upsert(source, { keepPayload: false });
+            const preview = jest
+                .spyOn(SqliteActivityServerStore.prototype, 'resumePreview')
+                .mockImplementationOnce(() => {
+                    throw Object.assign(new Error('synthetic detail'), {
+                        code: 'SQLITE_BUSY',
+                    });
+                });
+            try {
+                await withServer(app(storage), async (url) => {
+                    const response = await fetch(
+                        `${url}/v1/activity/sources/source/resume-preview?scope=shared&limit=1`,
+                        {
+                            headers: {
+                                ...headers(storage.database.instanceId),
+                                'if-match': storage.revisions.etag('source'),
+                            },
+                        }
+                    );
+                    expect(response.status).toBe(503);
+                    const body = await response.json();
+                    expect(body).toMatchObject({ code: 'storage_busy' });
+                    expect(JSON.stringify(body)).not.toContain(
+                        'synthetic detail'
+                    );
+                });
+            } finally {
+                preview.mockRestore();
+            }
+        }));
+
     it('rejects stale previews before initializing the source context', () =>
         withTempStorage(async (storage) => {
             storage.playlists.upsert(source, { keepPayload: false });
