@@ -1047,7 +1047,7 @@
             "Arrow function": [26]
         },
         "max-lines-per-function": {
-            "Function 'useSourceActions'": [326]
+            "Function 'useSourceActions'": [312]
         }
     },
     "libs/tv/feature/src/use-tv-remote.ts": {

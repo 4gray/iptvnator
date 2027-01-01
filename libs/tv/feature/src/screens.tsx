@@ -16,6 +16,7 @@ import { mediaTitle, Media } from '@iptvnator/tv/util';
 import { TvModel } from './use-tv';
 import { ViewingCard, type ViewingCardActions } from './viewing-card';
 import { useHomeFocus } from './use-home-focus';
+import { ContinueWatchingRail } from './continue-watching-rail';
 /** Home rails after Continue watching and Recent channels, in order. */
 export function homeRails(
     tv: TvModel,
@@ -102,27 +103,30 @@ export function Home({
                 compact={tv.data.layout === 'shelf'}
             />
             <div class="home-rows" ref={rows}>
-                {history.length ? (
-                    <section>
-                        <h2>Continue watching</h2>
-                        <HorizontalRail label="Continue watching">
-                            <div class="rail" data-tv-horizontal>
-                                {history.map((p) => (
-                                    <ViewingCard
-                                        key={p.item.id}
-                                        tv={tv}
-                                        progress={p}
-                                        poster={artwork(p.item)}
-                                        onArtworkFailure={(url) =>
-                                            artwork.failed(p.item, url)
-                                        }
-                                        actions={actions}
-                                    />
-                                ))}
-                            </div>
-                        </HorizontalRail>
-                    </section>
-                ) : null}
+                <section hidden={!history.length}>
+                    <h2>Continue watching</h2>
+                    <ContinueWatchingRail
+                        items={history}
+                        viewSignal={tv.viewSignal}
+                        restoreKey={tv.restoreKey}
+                        hidden={tv.fullscreen}
+                        playbackKey={tv.playbackOrigin.focus}
+                        onWindow={feature.setResumeWindow}
+                        onMore={tv.activitySync.moreResumes}
+                        render={(p) => (
+                            <ViewingCard
+                                key={p.item.id}
+                                tv={tv}
+                                progress={feature.resumeProgress(p)}
+                                poster={artwork(p.item)}
+                                onArtworkFailure={(url) =>
+                                    artwork.failed(p.item, url)
+                                }
+                                actions={actions}
+                            />
+                        )}
+                    />
+                </section>
                 <RecentChannels
                     data={tv.data}
                     play={actions.play}

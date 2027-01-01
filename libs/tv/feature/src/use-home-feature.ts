@@ -5,6 +5,7 @@ import {
     seriesForEpisode,
     withSeriesContext,
     type Media,
+    type Progress,
 } from '@iptvnator/tv/util';
 import { storedMediaPoster } from '@iptvnator/tv/data-access';
 import type { TvModel } from './use-tv';
@@ -14,6 +15,30 @@ import type { TvModel } from './use-tv';
  * id, so it survives source activation and detail/player return; without one
  * (or once its card is gone) the newest unfinished title is featured.
  */
+export function mergeVisibleResumes(
+    canonical: Progress[],
+    previews: Progress[]
+): Progress[] {
+    const seen = new Set<string>();
+    return [...canonical, ...previews]
+        .sort(
+            (a, b) =>
+                b.updated - a.updated ||
+                Number(!!a.item.activityPreviewKey) -
+                    Number(!!b.item.activityPreviewKey)
+        )
+        .filter(({ item }) => {
+            const key = JSON.stringify([
+                item.sourceId,
+                item.kind,
+                item.kind === 'episode' ? item.parentId || item.id : item.id,
+            ]);
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+}
+
 export function useHomeFeature(
     tv: TvModel,
     lists = new Map<string, Media[]>(),
@@ -23,26 +48,28 @@ export function useHomeFeature(
     const parents = [...tv.home, ...favorites];
     const history = useMemo(
         () =>
-            continueWatching(tv.data, 8, lists).map((progress) => {
-                const item = withSeriesContext(
-                    progress.item,
-                    seriesForEpisode(progress.item, parents)
-                );
-                return item === progress.item
-                    ? progress
-                    : { ...progress, item };
-            }),
+            mergeVisibleResumes(
+                continueWatching(tv.data, undefined, lists),
+                tv.activitySync.previewResumes
+            ),
         [
+            tv.activitySync.previewResumes,
             tv.data.history,
             tv.data.positions,
-            tv.data.activeId,
-            tv.home,
-            tv.data.favorites,
-            tv.data.sharedFavorites,
-            tv.data.favoritesMode,
+            tv.data.sources,
+            lists,
             revision,
         ]
     );
+    const [resumeWindow, setWindow] = useState({ start: 0, end: 0 });
+    const setResumeWindow = (start: number, end: number) =>
+        setWindow((previous) =>
+            previous.start === start && previous.end === end
+                ? previous
+                : { start, end }
+        );
+    const resumeProgress = (progress: Progress): Progress =>
+        withResumeContext(progress, seriesForEpisode(progress.item, parents));
     const [selection, setSelection] = useState('');
     const chosen = history.find((p) => p.item.id === selection);
     const other =
@@ -51,7 +78,15 @@ export function useHomeFeature(
                   (m) => m.id === selection
               )
             : undefined;
-    const progress = other ? undefined : (chosen ?? history[0]);
+    const selectedProgress = other ? undefined : (chosen ?? history[0]);
+    const selectedParent =
+        selectedProgress && seriesForEpisode(selectedProgress.item, parents);
+    const progress = useMemo(
+        () =>
+            selectedProgress &&
+            withResumeContext(selectedProgress, selectedParent),
+        [selectedProgress, selectedParent]
+    );
     const original =
         other ??
         progress?.item ??
@@ -77,10 +112,17 @@ export function useHomeFeature(
         item,
         progress,
         history,
+        resumeWindow,
+        setResumeWindow,
+        resumeProgress,
         /** Media id of the featured card. */
         id: (other ?? progress?.item)?.id,
         /** Feature the Home card with this media id. */
         select: setSelection,
     };
+}
+function withResumeContext(progress: Progress, parent?: Media): Progress {
+    const item = withSeriesContext(progress.item, parent);
+    return item === progress.item ? progress : { ...progress, item };
 }
 export type HomeFeature = ReturnType<typeof useHomeFeature>;

@@ -48,7 +48,11 @@ test('Home and detail keep a rejected poster suppressed when the catalogue repea
                 viewSignal: owner.signal,
                 ownsView: () => !owner.signal.aborted,
             } as unknown as TvModel,
-            { item, history: [] } as unknown as HomeFeature
+            {
+                item,
+                history: [],
+                resumeWindow: { start: 0, end: 0 },
+            } as unknown as HomeFeature
         );
         const open = (value: Media) => (opened = value);
         return h(Hero, {
@@ -127,6 +131,7 @@ test('Home continue watching exact saved artwork starts while provider catalogue
     } as unknown as TvModel;
     const feature = {
         history: [progress],
+        resumeWindow: { start: 0, end: 1 },
         item,
         progress,
         select: () => undefined,
@@ -147,6 +152,189 @@ test('Home continue watching exact saved artwork starts while provider catalogue
         );
         owner.abort();
         assert.equal(resolve(item), undefined);
+    } finally {
+        await act(() => render(null, root));
+    }
+});
+
+test('Continue Watching artwork requests only current viewport candidates, even with a large compact history', async (t) => {
+    browser(t);
+    const { requests } = fixture(t);
+    const history = Array.from({ length: 120 }, (_, index) => ({
+        item: {
+            id: identity(source, 'movie', String(index + 1)),
+            sourceId: source.id,
+            kind: 'movie' as const,
+            providerId: String(index + 1),
+            title: 'Synthetic resume ' + index,
+            raw: {},
+        },
+        seconds: 10,
+        duration: 100,
+        updated: index,
+    }));
+    const cache = createCatalogueArtworkCache();
+    const owner = new AbortController();
+    const root = document.createElement('div');
+    const tv = {
+        data: { library, sources: [source], history, activeId: source.id },
+        home: [],
+        favoriteItems: () => [],
+        route: { view: 'home' },
+        ready: 0,
+        fullscreen: false,
+        viewSignal: owner.signal,
+        ownsView: () => !owner.signal.aborted,
+    } as unknown as TvModel;
+    let resolve!: ReturnType<typeof useHomeArtwork>;
+    function View({ start, end }: { start: number; end: number }) {
+        resolve = useHomeArtwork(
+            tv,
+            {
+                history,
+                resumeWindow: { start, end },
+                item: history[start].item,
+            } as unknown as HomeFeature,
+            cache
+        );
+        return null;
+    }
+    const ids = () =>
+        requests
+            .filter((r) => r.url.pathname.endsWith('/catalog'))
+            .reduce<string[]>(
+                (all, r) =>
+                    all.concat(
+                        JSON.parse(r.url.searchParams.get('ids') || '[]')
+                    ),
+                []
+            );
+    try {
+        await act(() => render(h(View, { start: 0, end: 6 }), root));
+        for (let i = 0; i < 50 && !resolve(history[5].item); i++)
+            await act(() => new Promise<void>((done) => setTimeout(done, 5)));
+        assert.deepEqual(ids(), ['1', '2', '3', '4', '5', '6']);
+        assert.equal(resolve(history[99].item), undefined);
+        await act(() => render(h(View, { start: 29, end: 36 }), root));
+        for (let i = 0; i < 50 && !resolve(history[35].item); i++)
+            await act(() => new Promise<void>((done) => setTimeout(done, 5)));
+        assert.deepEqual(ids().slice(6), [
+            '30',
+            '31',
+            '32',
+            '33',
+            '34',
+            '35',
+            '36',
+        ]);
+        assert.equal(resolve(history[99].item), undefined);
+        owner.abort();
+        assert.equal(resolve(history[35].item), undefined);
+    } finally {
+        await act(() => render(null, root));
+    }
+});
+
+test('first compact episode preview window resolves verified parent series artwork before provider lists arrive', async (t) => {
+    browser(t);
+    const { requests } = fixture(t);
+    const { activityResumePreviews, createActivityReadConsent } =
+        await import('@iptvnator/tv/data-access');
+    const { initialData } = await import('@iptvnator/tv/util');
+    const initial = {
+        ...initialData(),
+        library,
+        sources: [source],
+        activeId: source.id,
+    };
+    const data = {
+        ...initial,
+        activityReadConsent: createActivityReadConsent(initial),
+    };
+    const entries: import('@iptvnator/tv/data-access').ActivityEntry[] =
+        Array.from({ length: 30 }, (_, index) => ({
+            address: {
+                instanceId: library.instanceId,
+                scope: 'shared',
+                sourceId: source.libraryId,
+                sourceIncarnation: 'incarnation',
+                content: {
+                    provider: 'xtream',
+                    kind: 'episode',
+                    seriesId: String(index + 101),
+                    id: String(index + 201),
+                },
+            },
+            state: {
+                revision: 1,
+                generation: 1,
+                owner: null,
+                watched: false,
+                watchedOrigin: null,
+                resume: { positionSeconds: 42 },
+                updatedAt: new Date(
+                    Date.UTC(2026, 0, 30 - index)
+                ).toISOString(),
+            },
+        }));
+    const previews = activityResumePreviews(data, {
+        started: data,
+        sources: [{ source, entries }],
+    });
+    assert.equal(previews.length, 30);
+    assert.equal(previews[0].item.parentSeries, undefined);
+    const forged = {
+        ...previews[0],
+        item: {
+            ...previews[0].item,
+            parentId: identity(source, 'series', '999'),
+        },
+    };
+    const history = [forged, ...previews.slice(1)];
+    const owner = new AbortController();
+    const cache = createCatalogueArtworkCache();
+    const root = document.createElement('div');
+    let resolve!: ReturnType<typeof useHomeArtwork>;
+    function View() {
+        resolve = useHomeArtwork(
+            {
+                data,
+                home: [],
+                favoriteItems: () => [],
+                route: { view: 'home' },
+                ready: 0,
+                fullscreen: false,
+                viewSignal: owner.signal,
+                ownsView: () => !owner.signal.aborted,
+            } as unknown as TvModel,
+            {
+                history,
+                resumeWindow: { start: 0, end: 0 },
+                item: undefined,
+            } as unknown as HomeFeature,
+            cache
+        );
+        return null;
+    }
+    try {
+        await act(() => render(h(View, {}), root));
+        for (let i = 0; i < 50 && !resolve(history[11].item); i++)
+            await act(() => new Promise<void>((done) => setTimeout(done, 5)));
+        const lookups = requests.filter((r) =>
+            r.url.pathname.endsWith('/catalog')
+        );
+        assert.equal(lookups.length, 1);
+        assert.equal(lookups[0].url.searchParams.get('kind'), 'series');
+        assert.deepEqual(
+            JSON.parse(lookups[0].url.searchParams.get('ids')!),
+            Array.from({ length: 11 }, (_, i) => String(i + 102))
+        );
+        assert.equal(resolve(history[11].item), 'https://art.test/112.jpg');
+        assert.equal(resolve(history[0].item), undefined);
+        assert.equal(resolve(history[12].item), undefined);
+        assert.equal(history[11].item.parentSeries, undefined);
+        owner.abort();
+        assert.equal(resolve(history[11].item), undefined);
     } finally {
         await act(() => render(null, root));
     }

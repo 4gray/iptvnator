@@ -1042,6 +1042,16 @@ local storage and reload the TV app. This restores per-request source checks,
 the original provider route and view-local artwork. Remove the setting and
 reload to re-enable these optimizations.
 
+The compact Continue Watching lane is an optional display-only selected-profile
+read. It verifies the identity/capability, exact scope, linked source and strong
+source ETag before reading the first visible page. Local pending and newer reset
+decisions still win, and the normal full activity refresh stays authoritative.
+The rail renders only the current viewport and requests later pages at its edge;
+canonical episode and parent artwork metadata are resolved only as demanded.
+The library-read rollback setting disables the compact lane and restores eager
+episode resolution. Server versions without the capability retain full activity
+sync. This is not pre-profile fetching or a persistent cache.
+
 ## Optional shared favorites
 
 Library settings can opt into the existing `favorites-v1` API for the selected

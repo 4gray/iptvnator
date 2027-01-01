@@ -51,6 +51,8 @@ export interface Media {
     season?: number;
     episode?: number;
     parentId?: string;
+    /** Display-only remote activity reference; resolve before any media action. */
+    activityPreviewKey?: string;
     /** Parent editorial context is independent of episode identity and playback. */
     seriesTitle?: string;
     seriesYear?: string;
