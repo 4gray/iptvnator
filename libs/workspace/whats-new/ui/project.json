@@ -5,6 +5,7 @@
     "prefix": "app",
     "projectType": "library",
     "tags": ["scope:workspace", "domain:workspace", "type:ui"],
+    "implicitDependencies": ["ui-styles"],
     "targets": {
         "test": {
             "executor": "nx:run-commands",
