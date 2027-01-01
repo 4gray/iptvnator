@@ -20,8 +20,10 @@
         type="button"
         class="tab-bar__tab"
         data-test-id="workspace-tab-bar-more"
+        aria-haspopup="dialog"
+        [attr.aria-expanded]="moreOpen()"
         [class.is-active]="moreActive()"
-        [matMenuTriggerFor]="moreMenu"
+        (click)="openMore()"
     >
         <span class="tab-bar__pill" aria-hidden="true">
             <mat-icon>more_horiz</mat-icon>
@@ -35,70 +37,92 @@
     </button>
 </nav>
 
-<mat-menu
-    #moreMenu="matMenu"
-    yPosition="above"
-    xPosition="before"
-    class="tab-bar-more-menu"
->
-    @for (link of split().more; track link.path.join('/')) {
-        <a
-            mat-menu-item
-            [routerLink]="link.path"
-            [class.is-active]="isActive(link)"
-        >
-            <mat-icon aria-hidden="true">{{ icon(link) }}</mat-icon>
-            <span>{{ link.tooltip }}</span>
-        </a>
-    }
-    <button
-        type="button"
-        mat-menu-item
-        data-test-id="workspace-tab-bar-add-source"
-        (click)="addSourceRequested.emit()"
-    >
-        <mat-icon aria-hidden="true">add</mat-icon>
-        <span>{{ 'WORKSPACE.SHELL.ADD_PLAYLIST' | translate }}</span>
-    </button>
-    @if (switcher?.available() && (switcher?.others()?.length ?? 0) > 0) {
-        @for (profile of switcher?.others() ?? []; track profile.id) {
+<!-- A bottom sheet, the phone's own way to show what does not fit the
+     bar: full width, within the thumb's reach, closed by a tap outside. -->
+<ng-template #moreSheet>
+    <div class="tab-bar-sheet" data-test-id="workspace-tab-bar-sheet">
+        <span class="tab-bar-sheet__grabber" aria-hidden="true"></span>
+        @if (split().more.length) {
+            <div class="tab-bar-sheet__group">
+                @for (link of split().more; track link.path.join('/')) {
+                    @let active = isActive(link);
+                    <a
+                        class="tab-bar-sheet__item"
+                        [routerLink]="link.path"
+                        [class.is-active]="active"
+                        [attr.aria-current]="active ? 'page' : null"
+                        (click)="closeMore()"
+                    >
+                        <mat-icon aria-hidden="true">{{ icon(link) }}</mat-icon>
+                        <span>{{ link.tooltip }}</span>
+                    </a>
+                }
+            </div>
+        }
+        <div class="tab-bar-sheet__group">
             <button
                 type="button"
-                mat-menu-item
-                (click)="switcher?.choose(profile.id)"
+                class="tab-bar-sheet__item"
+                data-test-id="workspace-tab-bar-add-source"
+                (click)="closeMore(); addSourceRequested.emit()"
             >
-                <span
-                    class="tab-bar-more-menu__avatar"
-                    aria-hidden="true"
-                    [style.background-color]="profile.colour"
-                    [style.color]="profile.textColour"
-                    >{{ profile.glyph }}</span
-                >
-                <span>{{
-                    'PROFILES.SWITCHER.BUTTON'
-                        | translate: { name: profile.name }
-                }}</span>
+                <mat-icon aria-hidden="true">add</mat-icon>
+                <span>{{ 'WORKSPACE.SHELL.ADD_PLAYLIST' | translate }}</span>
             </button>
-        }
-        <button type="button" mat-menu-item (click)="switcher?.manage()">
-            <mat-icon aria-hidden="true">manage_accounts</mat-icon>
-            <span>{{ 'PROFILES.SWITCHER.MANAGE' | translate }}</span>
-        </button>
-    }
-    @if (serverState() !== 'inactive') {
-        <a mat-menu-item routerLink="/workspace/settings/server">
-            <mat-icon aria-hidden="true">{{
-                serverNeedsAttention() ? 'cloud_off' : 'dns'
-            }}</mat-icon>
-            <span>{{ serverLabelKey() | translate }}</span>
-        </a>
-    }
-    <a
-        mat-menu-item
-        routerLink="/workspace/settings"
-        [class.is-active]="isSettingsRoute()"
-    >
-        <mat-icon aria-hidden="true">settings</mat-icon>
-        <span>{{ 'WORKSPACE.SHELL.RAIL_SETTINGS' | translate }}</span>
-    </a>
-</mat-menu>
+            @if (
+                switcher?.available() && (switcher?.others()?.length ?? 0) > 0
+            ) {
+                @for (profile of switcher?.others() ?? []; track profile.id) {
+                    <button
+                        type="button"
+                        class="tab-bar-sheet__item"
+                        (click)="closeMore(); switcher?.choose(profile.id)"
+                    >
+                        <span
+                            class="tab-bar-sheet__avatar"
+                            aria-hidden="true"
+                            [style.background-color]="profile.colour"
+                            [style.color]="profile.textColour"
+                            >{{ profile.glyph }}</span
+                        >
+                        <span>{{
+                            'PROFILES.SWITCHER.BUTTON'
+                                | translate: { name: profile.name }
+                        }}</span>
+                    </button>
+                }
+                <button
+                    type="button"
+                    class="tab-bar-sheet__item"
+                    (click)="closeMore(); switcher?.manage()"
+                >
+                    <mat-icon aria-hidden="true">manage_accounts</mat-icon>
+                    <span>{{ 'PROFILES.SWITCHER.MANAGE' | translate }}</span>
+                </button>
+            }
+        </div>
+        <div class="tab-bar-sheet__group">
+            @if (serverState() !== 'inactive') {
+                <a
+                    class="tab-bar-sheet__item"
+                    routerLink="/workspace/settings/server"
+                    (click)="closeMore()"
+                >
+                    <mat-icon aria-hidden="true">{{
+                        serverNeedsAttention() ? 'cloud_off' : 'dns'
+                    }}</mat-icon>
+                    <span>{{ serverLabelKey() | translate }}</span>
+                </a>
+            }
+            <a
+                class="tab-bar-sheet__item"
+                routerLink="/workspace/settings"
+                [class.is-active]="isSettingsRoute()"
+                (click)="closeMore()"
+            >
+                <mat-icon aria-hidden="true">settings</mat-icon>
+                <span>{{ 'WORKSPACE.SHELL.RAIL_SETTINGS' | translate }}</span>
+            </a>
+        </div>
+    </div>
+</ng-template>

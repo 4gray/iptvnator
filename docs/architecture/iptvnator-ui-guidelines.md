@@ -2365,6 +2365,9 @@ already stacked but the component has not.
   only row above the content, 48px, with Back and the drawer toggle sharing
   one slot. A narrow window with a mouse keeps the top bar. The tab bar
   carries no tooltips (`MatTooltip` pins `touch-action: none` on touch).
+  More opens a `MatBottomSheet`, not a menu: full width, rows 52px tall,
+  groups split by a hairline, no arrow to the trigger. The sheet frame is
+  themed once in `m3-theme.scss`.
 - The programme guide keeps its grid on a phone but gives it the room: the
   channel column is 132px instead of 232px (`epgGuideChannelColumnPx()`, a signal
   on the phone query that the scroll maths read too) and drops the channel

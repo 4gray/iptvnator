@@ -8,17 +8,22 @@ import {
     output,
     signal,
     type Signal,
+    type TemplateRef,
+    viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
-import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
+import {
+    MatBottomSheet,
+    type MatBottomSheetRef,
+} from '@angular/material/bottom-sheet';
 import {
     IsActiveMatchOptions,
     NavigationEnd,
     Router,
     RouterLink,
 } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { filter } from 'rxjs';
 import {
     PortalRailLink,
@@ -104,20 +109,21 @@ export function splitTabBarLinks(
 
 @Component({
     selector: 'app-workspace-shell-tab-bar',
-    imports: [
-        MatIcon,
-        MatMenu,
-        MatMenuItem,
-        MatMenuTrigger,
-        RouterLink,
-        TranslatePipe,
-    ],
+    imports: [MatIcon, RouterLink, TranslatePipe],
     templateUrl: './workspace-shell-tab-bar.component.html',
     styleUrl: './workspace-shell-tab-bar.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WorkspaceShellTabBarComponent {
     private readonly router = inject(Router);
+    private readonly bottomSheet = inject(MatBottomSheet);
+    private readonly translate = inject(TranslateService);
+    private readonly moreSheet =
+        viewChild.required<TemplateRef<unknown>>('moreSheet');
+    private moreRef: MatBottomSheetRef | null = null;
+
+    /** Whether the More sheet is open, for the tab's expanded state. */
+    readonly moreOpen = signal(false);
 
     readonly workspaceLinks = input<PortalRailLink[]>([]);
     readonly primaryContextLinks = input<PortalRailLink[]>([]);
@@ -167,6 +173,24 @@ export class WorkspaceShellTabBarComponent {
             this.serverState() === 'offline' ||
             this.serverState() === 'unauthorized'
     );
+
+    openMore(): void {
+        if (this.moreRef) return;
+        const ref = this.bottomSheet.open(this.moreSheet(), {
+            ariaLabel: this.translate.instant('WORKSPACE.SHELL.TAB_BAR_MORE'),
+            panelClass: 'tab-bar-sheet-panel',
+        });
+        this.moreRef = ref;
+        this.moreOpen.set(true);
+        ref.afterDismissed().subscribe(() => {
+            this.moreRef = null;
+            this.moreOpen.set(false);
+        });
+    }
+
+    closeMore(): void {
+        this.moreRef?.dismiss();
+    }
 
     isActive(link: PortalRailLink): boolean {
         this.navigation();

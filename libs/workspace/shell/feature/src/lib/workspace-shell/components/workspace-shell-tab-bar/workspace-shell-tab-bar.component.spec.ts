@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter, Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { NEVER, of } from 'rxjs';
@@ -56,13 +58,13 @@ describe('WorkspaceShellTabBarComponent', () => {
             '[data-test-id="workspace-tab-bar-more"]'
         );
     const menuItems = (): HTMLElement[] =>
-        Array.from(
-            document.querySelectorAll('.tab-bar-more-menu [mat-menu-item]')
-        );
+        Array.from(document.querySelectorAll('.tab-bar-sheet__item'));
     const openMore = (): void => {
         more().click();
         fixture.detectChanges();
     };
+
+    afterEach(() => TestBed.inject(MatBottomSheet).dismiss());
 
     beforeEach(async () => {
         available.set(false);
@@ -73,6 +75,10 @@ describe('WorkspaceShellTabBarComponent', () => {
             imports: [WorkspaceShellTabBarComponent],
             providers: [
                 provideRouter([{ path: '**', children: [] }]),
+                {
+                    provide: MATERIAL_ANIMATIONS,
+                    useValue: { animationsDisabled: true },
+                },
                 {
                     provide: PROFILE_SWITCHER,
                     useValue: {
@@ -180,12 +186,33 @@ describe('WorkspaceShellTabBarComponent', () => {
 
         const item = (text: string) =>
             menuItems().find((el) => el.textContent?.includes(text));
+        expect(more().getAttribute('aria-expanded')).toBe('true');
         item('PROFILES.SWITCHER.BUTTON')?.click();
         expect(choose).toHaveBeenCalledWith('p-2');
-
-        openMore();
         item('PROFILES.SWITCHER.MANAGE')?.click();
         expect(manage).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens one sheet however often More is tapped and closes it on a choice', async () => {
+        fixture.detectChanges();
+        openMore();
+        openMore();
+        expect(
+            document.querySelectorAll(
+                '[data-test-id="workspace-tab-bar-sheet"]'
+            )
+        ).toHaveLength(1);
+
+        const dismissed = jest.fn();
+        TestBed.inject(MatBottomSheet)
+            ._openedBottomSheetRef?.afterDismissed()
+            .subscribe(dismissed);
+        menuItems()[0].click();
+        // Without animations the sheet closes on a timer, not in this task.
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        await fixture.whenStable();
+        expect(dismissed).toHaveBeenCalled();
+        expect(fixture.componentInstance.moreOpen()).toBe(false);
     });
 
     it('shows the server state under More and flags the tab when it needs attention', () => {
