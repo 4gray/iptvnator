@@ -1507,6 +1507,18 @@ provider addresses: reset operations retain resolved tracking/season hints even
 before shared activity exists. `GET /sources/:id` returns the source incarnation,
 `GET /sources/:id/items?cursor=…` returns pages of 100 rows, `POST /read` reads one
 address, and `POST /operations` applies one operation. Responses are not cached.
+
+Hosts advertising `activity-resume-preview-v1` also offer a display-only
+`GET /v1/activity/sources/:id/resume-preview?scope=...&limit=...&cursor=...`
+route. The explicit authorized profile scope and verified source `If-Match`
+are required. The server walks only that source/incarnation/scope key range,
+selects the latest activity per series (or exact movie), and omits reset,
+watched and zero-position winners. Pages contain at most 32 resume entries;
+the cursor is tied to a digest of the exact scoped snapshot including resets,
+and stale cursors return 409. Nothing is persisted or mutated by this route.
+It does not establish selected-profile authorization or replace full activity
+synchronization, pending/conflict reconciliation or local consent enforcement.
+Clients without the capability keep the existing full sync.
 A persisted source fingerprint determines its incarnation; password rotation
 retains it, while a new account/endpoint or deletion/recreation retires it.
 The source repository invalidates a changed fingerprint inside its upsert
