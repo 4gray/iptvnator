@@ -1106,6 +1106,8 @@
             "DESCRIPTION": "Features we are still trying out. They are off until you turn them on, and they may change or go away.",
             "EXPLORE": "Explore",
             "EXPLORE_DESCRIPTION": "A map of how movies, series and people connect, marked with what your sources have. Start from any title and follow actors, directors and similar titles.",
+            "SERVER_AUDIO": "Sound converted on the server",
+            "SERVER_AUDIO_DESCRIPTION": "When a live channel plays without sound because the browser can't decode Dolby or DTS, the player offers to turn the sound on. Your server then converts only the sound and leaves the picture untouched. The video goes through your server.",
             "EXPERIMENTAL": "Experimental",
             "OPEN_EXPLORE": "Open Explore",
             "OPTIONS": "Options",
@@ -1143,7 +1145,9 @@
                 "STALKER_SOURCE_HINT": "Add a Stalker portal, then start the copy with the sync button in its header.",
                 "LIBRARY_RUNTIME_HINT": "The Library reads the catalogs saved by the desktop app.",
                 "LIBRARY_SOURCE": "Xtream or Stalker source",
-                "LIBRARY_SOURCE_HINT": "Add an Xtream source and let it load its movies and series. A Stalker source takes part once its catalog is saved locally (the lab for local Stalker catalogs). M3U sources are not part of the Library yet."
+                "LIBRARY_SOURCE_HINT": "Add an Xtream source and let it load its movies and series. A Stalker source takes part once its catalog is saved locally (the lab for local Stalker catalogs). M3U sources are not part of the Library yet.",
+                "SERVER_AUDIO": "FFmpeg on your server",
+                "SERVER_AUDIO_HINT": "The Docker image includes FFmpeg. On another server, install FFmpeg and restart the server."
             },
             "SPORTS": "Sports",
             "SPORTS_DESCRIPTION": "Games found in your TV guide, grouped across channels: what is live, what is a replay and where you can watch it. Works from the guide alone, without a sports service.",
@@ -1467,6 +1471,9 @@
             "TRY_EMBEDDED_MPV": "No audio is being decoded. If this video should have sound, the browser player probably can't play its audio format (such as Dolby or DTS). Embedded MPV can.",
             "TRY_BUILT_IN_PLAYER": "No audio is being decoded. If this video should have sound, the web player probably can't play its audio format (such as Dolby or DTS). The built-in player can.",
             "TRY_EXTERNAL": "No audio is being decoded. If this video should have sound, the browser player probably can't play its audio format (such as Dolby or DTS). Try MPV or VLC.",
+            "TRY_SERVER_AUDIO": "No audio is being decoded. The browser player probably can't play this channel's audio format (such as Dolby or DTS). Your server can convert it.",
+            "TURN_ON_SOUND": "Turn on sound",
+            "SERVER_AUDIO_FAILED": "The server could not convert the sound.",
             "SWITCH_TO_EMBEDDED_MPV": "Switch to Embedded MPV"
         }
     },

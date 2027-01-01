@@ -59,6 +59,8 @@ import { lazyProfileSwitcherFactory } from './services/profile-switcher-lazy';
 import { profilesAvailabilityFactory } from './services/profiles-availability';
 import { providePortalPlaybackPositions } from './services/portal-playback-positions.service';
 import { provideAndroidPlaybackCheckpoint } from './services/android-playback-checkpoint.providers';
+import { AUDIO_RELAY } from '@iptvnator/services/audio-relay';
+import { PwaAudioRelay } from './services/pwa-audio-relay';
 import { PwaService } from './services/pwa.service';
 import { shouldEnableServiceWorker } from './services/runtime-config';
 import { BUILD_COMMIT } from '../environments/build-commit';
@@ -149,6 +151,10 @@ export const appConfig: ApplicationConfig = {
         {
             provide: DataService,
             useFactory: DataFactory,
+        },
+        {
+            provide: AUDIO_RELAY,
+            useFactory: () => (window.electron ? null : inject(PwaAudioRelay)),
         },
         {
             provide: PORTAL_PLAYER,

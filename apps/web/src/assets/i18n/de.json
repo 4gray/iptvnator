@@ -1106,6 +1106,8 @@
             "DESCRIPTION": "Funktionen, die wir noch ausprobieren. Sie bleiben aus, bis du sie einschaltest, und können sich ändern oder wieder verschwinden.",
             "EXPLORE": "Erkunden",
             "EXPLORE_DESCRIPTION": "Eine Karte, wie Filme, Serien und Personen zusammenhängen, mit Markierung dessen, was deine Quellen haben. Beginne bei einem beliebigen Titel und folge Darstellern, Regie und ähnlichen Titeln.",
+            "SERVER_AUDIO": "Ton auf dem Server umgewandelt",
+            "SERVER_AUDIO_DESCRIPTION": "Wenn ein Live-Sender ohne Ton läuft, weil der Browser Dolby oder DTS nicht dekodieren kann, bietet der Player an, den Ton einzuschalten. Dein Server wandelt dann nur den Ton um und lässt das Bild unverändert. Das Video läuft über deinen Server.",
             "EXPERIMENTAL": "Experimentell",
             "OPEN_EXPLORE": "Erkunden öffnen",
             "OPTIONS": "Optionen",
@@ -1143,7 +1145,9 @@
                 "STALKER_SOURCE_HINT": "Füge ein Stalker-Portal hinzu und starte die Kopie dann mit der Synchronisierungsschaltfläche in seiner Kopfzeile.",
                 "LIBRARY_RUNTIME_HINT": "Die Mediathek liest die Kataloge, die die Desktop-App gespeichert hat.",
                 "LIBRARY_SOURCE": "Xtream- oder Stalker-Quelle",
-                "LIBRARY_SOURCE_HINT": "Füge eine Xtream-Quelle hinzu und lass sie ihre Filme und Serien laden. Eine Stalker-Quelle gehört dazu, sobald ihr Katalog lokal gespeichert ist (Experiment für lokale Stalker-Kataloge). M3U-Quellen gehören noch nicht zur Mediathek."
+                "LIBRARY_SOURCE_HINT": "Füge eine Xtream-Quelle hinzu und lass sie ihre Filme und Serien laden. Eine Stalker-Quelle gehört dazu, sobald ihr Katalog lokal gespeichert ist (Experiment für lokale Stalker-Kataloge). M3U-Quellen gehören noch nicht zur Mediathek.",
+                "SERVER_AUDIO": "FFmpeg auf deinem Server",
+                "SERVER_AUDIO_HINT": "Das Docker-Image enthält FFmpeg. Auf einem anderen Server installiere FFmpeg und starte den Server neu."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Spiele aus deinem TV-Programm, über alle Sender gebündelt: was live läuft, was eine Wiederholung ist und wo du es sehen kannst. Arbeitet nur mit dem TV-Programm, ohne Sportdienst.",
@@ -1467,6 +1471,9 @@
             "TRY_EMBEDDED_MPV": "Es wird kein Ton dekodiert. Falls dieses Video Ton haben sollte, kann der Browser-Player sein Audioformat (z. B. Dolby oder DTS) wahrscheinlich nicht abspielen. Eingebettetes MPV kann es.",
             "TRY_BUILT_IN_PLAYER": "Es wird kein Ton dekodiert. Falls dieses Video Ton haben sollte, kann der Web-Player das Audioformat (etwa Dolby oder DTS) vermutlich nicht abspielen. Der integrierte Player kann es.",
             "TRY_EXTERNAL": "Es wird kein Ton dekodiert. Falls dieses Video Ton haben sollte, kann der Browser-Player sein Audioformat (z. B. Dolby oder DTS) wahrscheinlich nicht abspielen. Versuche MPV oder VLC.",
+            "TRY_SERVER_AUDIO": "Es wird kein Ton dekodiert. Der Browser-Player kann das Tonformat dieses Senders (etwa Dolby oder DTS) vermutlich nicht abspielen. Dein Server kann es umwandeln.",
+            "TURN_ON_SOUND": "Ton einschalten",
+            "SERVER_AUDIO_FAILED": "Der Server konnte den Ton nicht umwandeln.",
             "SWITCH_TO_EMBEDDED_MPV": "Zu eingebettetem MPV wechseln"
         }
     },

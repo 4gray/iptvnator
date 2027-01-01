@@ -1106,6 +1106,8 @@
             "DESCRIPTION": "Recursos que ainda estamos testando. Ficam desligados até você ligá-los e podem mudar ou sumir.",
             "EXPLORE": "Explorar",
             "EXPLORE_DESCRIPTION": "Um mapa de como filmes, séries e pessoas se conectam, marcando o que suas fontes têm. Comece por qualquer título e siga atores, diretores e títulos parecidos.",
+            "SERVER_AUDIO": "Som convertido no servidor",
+            "SERVER_AUDIO_DESCRIPTION": "Quando um canal ao vivo fica sem som porque o navegador não decodifica Dolby ou DTS, o player oferece ativar o som. Seu servidor converte apenas o som e deixa a imagem intacta. O vídeo passa pelo seu servidor.",
             "EXPERIMENTAL": "Em teste",
             "OPEN_EXPLORE": "Abrir Explorar",
             "OPTIONS": "Opções",
@@ -1143,7 +1145,9 @@
                 "STALKER_SOURCE_HINT": "Adicione um portal Stalker e depois inicie a cópia com o botão de sincronização no cabeçalho dele.",
                 "LIBRARY_RUNTIME_HINT": "A Biblioteca lê os catálogos salvos pelo app de desktop.",
                 "LIBRARY_SOURCE": "Fonte Xtream ou Stalker",
-                "LIBRARY_SOURCE_HINT": "Adicione uma fonte Xtream e deixe que ela carregue filmes e séries. Uma fonte Stalker participa quando seu catálogo está salvo localmente (o experimento de catálogos Stalker locais). Fontes M3U ainda não fazem parte da Biblioteca."
+                "LIBRARY_SOURCE_HINT": "Adicione uma fonte Xtream e deixe que ela carregue filmes e séries. Uma fonte Stalker participa quando seu catálogo está salvo localmente (o experimento de catálogos Stalker locais). Fontes M3U ainda não fazem parte da Biblioteca.",
+                "SERVER_AUDIO": "FFmpeg no seu servidor",
+                "SERVER_AUDIO_HINT": "A imagem Docker inclui o FFmpeg. Em outro servidor, instale o FFmpeg e reinicie o servidor."
             },
             "SPORTS": "Esportes",
             "SPORTS_DESCRIPTION": "Jogos encontrados no seu guia de TV, agrupados por canais: o que está ao vivo, o que é reprise e onde você pode assistir. Funciona só com o guia, sem serviço esportivo.",
@@ -1467,6 +1471,9 @@
             "TRY_EMBEDDED_MPV": "Nenhum áudio está sendo decodificado. Se este vídeo deveria ter som, provavelmente o reprodutor do navegador não é compatível com o formato de áudio dele (como Dolby ou DTS). O MPV integrado consegue reproduzi-lo.",
             "TRY_BUILT_IN_PLAYER": "Nenhum áudio está sendo decodificado. Se este vídeo deveria ter som, o player web provavelmente não reproduz o formato de áudio dele (como Dolby ou DTS). O player integrado reproduz.",
             "TRY_EXTERNAL": "Nenhum áudio está sendo decodificado. Se este vídeo deveria ter som, provavelmente o reprodutor do navegador não é compatível com o formato de áudio dele (como Dolby ou DTS). Experimente o MPV ou o VLC.",
+            "TRY_SERVER_AUDIO": "Nenhum áudio está sendo decodificado. O player do navegador provavelmente não reproduz o formato de áudio deste canal (como Dolby ou DTS). Seu servidor pode convertê-lo.",
+            "TURN_ON_SOUND": "Ativar som",
+            "SERVER_AUDIO_FAILED": "O servidor não conseguiu converter o som.",
             "SWITCH_TO_EMBEDDED_MPV": "Mudar para o MPV integrado"
         }
     },

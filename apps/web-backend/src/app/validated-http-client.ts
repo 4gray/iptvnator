@@ -10,6 +10,7 @@ import axios, { AxiosRequestConfig } from 'axios';
 import { Agent as HttpAgent, ClientRequest } from 'node:http';
 import { Agent as HttpsAgent } from 'node:https';
 import { isIP, LookupFunction } from 'node:net';
+import type { Readable } from 'node:stream';
 import { ProviderRequestError } from './provider-request-error';
 import { ProviderUrlPolicy, validateProviderUrl } from './provider-url-policy';
 
@@ -76,9 +77,30 @@ export class ValidatedHttpClient implements WebBackendHttpClient {
         private readonly maxResponseBytes = DEFAULT_PROVIDER_RESPONSE_BYTES
     ) {}
 
-    async get<T>(
+    get<T>(
         rawUrl: string,
         options: WebBackendHttpGetOptions = {}
+    ): Promise<WebBackendHttpResponse<T>> {
+        return this.request<T>(rawUrl, options, false);
+    }
+
+    /**
+     * Opens the body as a stream instead of buffering it, for media that has
+     * no end. Every hop passes the same validation and pinning as `get`. The
+     * caller owns the stream and must destroy it; `timeout` covers each hop up
+     * to its response headers only.
+     */
+    openStream(
+        rawUrl: string,
+        options: Omit<WebBackendHttpGetOptions, 'responseType'> = {}
+    ): Promise<WebBackendHttpResponse<Readable>> {
+        return this.request<Readable>(rawUrl, options, true);
+    }
+
+    private async request<T>(
+        rawUrl: string,
+        options: WebBackendHttpGetOptions,
+        streamed: boolean
     ): Promise<WebBackendHttpResponse<T>> {
         let currentUrl = rawUrl;
         let params = options.params;
@@ -119,6 +141,7 @@ export class ValidatedHttpClient implements WebBackendHttpClient {
                 const httpAgent = new HttpAgent(agentOptions);
                 const httpsAgent = new HttpsAgent(agentOptions);
                 let response: WebBackendHttpResponse<T>;
+                let bodyOwnsAgents = false;
                 try {
                     response = await this.transport.get<T>(target.url.href, {
                         ...options,
@@ -134,41 +157,22 @@ export class ValidatedHttpClient implements WebBackendHttpClient {
                             REDIRECT_STATUSES.has(status) ||
                             (status >= 200 && status < 300),
                     });
+                    if (streamed && !REDIRECT_STATUSES.has(response.status)) {
+                        // The pinned sockets carry the body, so they live
+                        // until the caller closes it.
+                        bodyOwnsAgents = true;
+                        (response.data as Readable).once('close', () => {
+                            httpAgent.destroy();
+                            httpsAgent.destroy();
+                        });
+                        return { ...response, finalUrl: target.url.href };
+                    }
                     if (!REDIRECT_STATUSES.has(response.status)) {
-                        try {
-                            return {
-                                ...response,
-                                finalUrl: target.url.href,
-                                data: await readProviderBody(
-                                    response.data,
-                                    options.responseType === 'arraybuffer',
-                                    options.timeout,
-                                    response.request?.socket ?? undefined,
-                                    this.maxResponseBytes
-                                ),
-                            };
-                        } catch (error) {
-                            if (axios.isCancel(error)) throw error;
-                            if (
-                                error instanceof ProviderResponseTooLargeError
-                            ) {
-                                throw Object.assign(error, {
-                                    response: { status: response.status },
-                                });
-                            }
-                            // A broken/stalled body still proves the endpoint
-                            // answered. Preserve buffered axios error semantics.
-                            throw Object.assign(
-                                new Error('Provider response body failed'),
-                                {
-                                    cause: error,
-                                    response: {
-                                        status: response.status,
-                                        statusText: response.statusText,
-                                    },
-                                }
-                            );
-                        }
+                        return await this.readBody(
+                            response,
+                            target.url.href,
+                            options
+                        );
                     }
                     initialResponded = true;
                     discardProviderBody(response.data);
@@ -176,8 +180,10 @@ export class ValidatedHttpClient implements WebBackendHttpClient {
                     discardProviderErrorBody(error);
                     throw error;
                 } finally {
-                    httpAgent.destroy();
-                    httpsAgent.destroy();
+                    if (!bodyOwnsAgents) {
+                        httpAgent.destroy();
+                        httpsAgent.destroy();
+                    }
                 }
                 if (redirects >= 5) throw redirectError('Too many redirects');
                 const location = response.headers.location;
@@ -206,6 +212,42 @@ export class ValidatedHttpClient implements WebBackendHttpClient {
         } catch (error) {
             if (error instanceof ProviderRequestError) throw error;
             throw new ProviderRequestError(initialResponded, error);
+        }
+    }
+
+    private async readBody<T>(
+        response: WebBackendHttpResponse<T>,
+        finalUrl: string,
+        options: WebBackendHttpGetOptions
+    ): Promise<WebBackendHttpResponse<T>> {
+        try {
+            return {
+                ...response,
+                finalUrl,
+                data: await readProviderBody(
+                    response.data,
+                    options.responseType === 'arraybuffer',
+                    options.timeout,
+                    response.request?.socket ?? undefined,
+                    this.maxResponseBytes
+                ),
+            };
+        } catch (error) {
+            if (axios.isCancel(error)) throw error;
+            if (error instanceof ProviderResponseTooLargeError) {
+                throw Object.assign(error, {
+                    response: { status: response.status },
+                });
+            }
+            // A broken/stalled body still proves the endpoint
+            // answered. Preserve buffered axios error semantics.
+            throw Object.assign(new Error('Provider response body failed'), {
+                cause: error,
+                response: {
+                    status: response.status,
+                    statusText: response.statusText,
+                },
+            });
         }
     }
 }

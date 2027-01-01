@@ -1106,6 +1106,8 @@
             "DESCRIPTION": "Funzioni che stiamo ancora provando. Restano spente finché non le attivi e possono cambiare o sparire.",
             "EXPLORE": "Esplora",
             "EXPLORE_DESCRIPTION": "Una mappa di come film, serie e persone sono collegati, con ciò che hanno le tue fonti. Parti da un titolo qualsiasi e segui attori, registi e titoli simili.",
+            "SERVER_AUDIO": "Audio convertito sul server",
+            "SERVER_AUDIO_DESCRIPTION": "Quando un canale in diretta è muto perché il browser non decodifica Dolby o DTS, il lettore propone di attivare l'audio. Il tuo server converte solo l'audio e lascia intatta l'immagine. Il video passa dal tuo server.",
             "EXPERIMENTAL": "Sperimentale",
             "OPEN_EXPLORE": "Apri Esplora",
             "OPTIONS": "Opzioni",
@@ -1143,7 +1145,9 @@
                 "STALKER_SOURCE_HINT": "Aggiungi un portale Stalker, poi avvia la copia con il pulsante di sincronizzazione nella sua intestazione.",
                 "LIBRARY_RUNTIME_HINT": "La Libreria legge i cataloghi salvati dall'app desktop.",
                 "LIBRARY_SOURCE": "Sorgente Xtream o Stalker",
-                "LIBRARY_SOURCE_HINT": "Aggiungi una sorgente Xtream e lascia che carichi film e serie. Una sorgente Stalker partecipa quando il suo catalogo è salvato in locale (l'esperimento dei cataloghi Stalker locali). Le sorgenti M3U non fanno ancora parte della Libreria."
+                "LIBRARY_SOURCE_HINT": "Aggiungi una sorgente Xtream e lascia che carichi film e serie. Una sorgente Stalker partecipa quando il suo catalogo è salvato in locale (l'esperimento dei cataloghi Stalker locali). Le sorgenti M3U non fanno ancora parte della Libreria.",
+                "SERVER_AUDIO": "FFmpeg sul tuo server",
+                "SERVER_AUDIO_HINT": "L'immagine Docker include FFmpeg. Su un altro server, installa FFmpeg e riavvia il server."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Le partite trovate nella tua guida TV, raggruppate per canali: cosa è in diretta, cosa è una replica e dove puoi guardarlo. Funziona con la sola guida, senza un servizio sportivo.",
@@ -1467,6 +1471,9 @@
             "TRY_EMBEDDED_MPV": "Nessun audio viene decodificato. Se questo video dovrebbe avere l’audio, probabilmente il player del browser non supporta il suo formato audio (ad esempio Dolby o DTS). L’MPV integrato può riprodurlo.",
             "TRY_BUILT_IN_PLAYER": "Nessun audio viene decodificato. Se questo video dovrebbe avere l'audio, probabilmente il player web non supporta il suo formato audio (come Dolby o DTS). Il player integrato sì.",
             "TRY_EXTERNAL": "Nessun audio viene decodificato. Se questo video dovrebbe avere l’audio, probabilmente il player del browser non supporta il suo formato audio (ad esempio Dolby o DTS). Prova MPV o VLC.",
+            "TRY_SERVER_AUDIO": "Nessun audio viene decodificato. Probabilmente il lettore del browser non riproduce il formato audio di questo canale (come Dolby o DTS). Il tuo server può convertirlo.",
+            "TURN_ON_SOUND": "Attiva audio",
+            "SERVER_AUDIO_FAILED": "Il server non è riuscito a convertire l'audio.",
             "SWITCH_TO_EMBEDDED_MPV": "Passa a MPV integrato"
         }
     },

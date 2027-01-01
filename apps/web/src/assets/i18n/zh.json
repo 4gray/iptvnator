@@ -1106,6 +1106,8 @@
             "DESCRIPTION": "我们仍在试验的功能。在你开启之前保持关闭，之后可能会变化或移除。",
             "EXPLORE": "探索",
             "EXPLORE_DESCRIPTION": "一张展示电影、剧集与人物之间关联的地图，并标出你的来源中已有的内容。从任意作品出发，沿着演员、导演和相似作品继续浏览。",
+            "SERVER_AUDIO": "在服务器上转换声音",
+            "SERVER_AUDIO_DESCRIPTION": "当浏览器无法解码 Dolby 或 DTS，直播频道没有声音时，播放器会提示开启声音。你的服务器只转换声音，画面保持不变。视频会经过你的服务器。",
             "EXPERIMENTAL": "实验性",
             "OPEN_EXPLORE": "打开探索",
             "OPTIONS": "选项",
@@ -1143,7 +1145,9 @@
                 "STALKER_SOURCE_HINT": "添加 Stalker 门户，然后用其标题栏中的同步按钮开始复制。",
                 "LIBRARY_RUNTIME_HINT": "媒体库读取桌面应用保存的目录。",
                 "LIBRARY_SOURCE": "Xtream 或 Stalker 源",
-                "LIBRARY_SOURCE_HINT": "添加一个 Xtream 源并让它加载电影和剧集。Stalker 源在其目录保存到本地后即可加入（Stalker 目录本地副本实验功能）。M3U 源暂不包含在媒体库中。"
+                "LIBRARY_SOURCE_HINT": "添加一个 Xtream 源并让它加载电影和剧集。Stalker 源在其目录保存到本地后即可加入（Stalker 目录本地副本实验功能）。M3U 源暂不包含在媒体库中。",
+                "SERVER_AUDIO": "服务器上的 FFmpeg",
+                "SERVER_AUDIO_HINT": "Docker 镜像已包含 FFmpeg。在其他服务器上，请安装 FFmpeg 并重启服务器。"
             },
             "SPORTS": "体育",
             "SPORTS_DESCRIPTION": "从您的节目单中找到的比赛，跨频道汇总：哪些是直播，哪些是重播，以及在哪里可以观看。仅依靠节目单工作，不需要体育数据服务。",
@@ -1467,6 +1471,9 @@
             "TRY_EMBEDDED_MPV": "未解码任何音频。如果此视频应有声音，浏览器播放器可能不支持其音频格式（如 Dolby 或 DTS）。嵌入式 MPV 可以播放。",
             "TRY_BUILT_IN_PLAYER": "未解码到音频。如果此视频应该有声音，网页播放器可能无法播放其音频格式（如 Dolby 或 DTS）。内置播放器可以播放。",
             "TRY_EXTERNAL": "未解码任何音频。如果此视频应有声音，浏览器播放器可能不支持其音频格式（如 Dolby 或 DTS）。请尝试 MPV 或 VLC。",
+            "TRY_SERVER_AUDIO": "没有解码到音频。浏览器播放器可能无法播放此频道的音频格式（如 Dolby 或 DTS）。你的服务器可以转换它。",
+            "TURN_ON_SOUND": "开启声音",
+            "SERVER_AUDIO_FAILED": "服务器无法转换声音。",
             "SWITCH_TO_EMBEDDED_MPV": "切换到嵌入式 MPV"
         }
     },

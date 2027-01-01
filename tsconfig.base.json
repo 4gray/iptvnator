@@ -314,6 +314,9 @@
             "@iptvnator/services/android-shell-controls": [
                 "libs/services/src/lib/android-shell-controls.ts"
             ],
+            "@iptvnator/services/audio-relay": [
+                "libs/services/src/lib/audio-relay.ts"
+            ],
             "@iptvnator/services/provider-catch-up": [
                 "libs/services/src/lib/provider-catch-up.service.ts"
             ],
