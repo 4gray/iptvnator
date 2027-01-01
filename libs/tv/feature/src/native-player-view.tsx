@@ -9,7 +9,9 @@ import { UpNextCard, useUpNext } from './up-next-card';
 import type { usePlayerControls } from './player-controls';
 import { SubtitleOverlay, useSubtitles } from './subtitles';
 import { SubtitlePanel } from './subtitle-panel';
+import { SkipIntroButton, useSkipIntro } from './skip-intro';
 import { PlayerChrome } from './player-chrome';
+import { usePlayerShortcuts } from './player-shortcuts';
 
 export function NativePlayerView({
     tv,
@@ -44,6 +46,7 @@ export function NativePlayerView({
         controls.reveal,
         seriesDetails.busy
     );
+    const intro = useSkipIntro(tv, video, !!overlay.panel || subtitlePanel);
     useLayoutEffect(() => {
         if (!element?.ended || !vod.next || !tv.fullscreen) return;
         let owns = true;
@@ -60,6 +63,14 @@ export function NativePlayerView({
         element?.ended && current && current.kind !== 'live'
             ? tv.startOver(current)
             : tv.player.current?.toggle();
+    usePlayerShortcuts({
+        enabled: tv.fullscreen && !!current && !overlay.panel && !subtitlePanel,
+        seekable: current?.kind !== 'live',
+        controlsVisible: controls.visible || !!tv.error,
+        reveal: controls.reveal,
+        toggle: togglePlayback,
+        seek: (delta) => tv.player.current?.seek(delta),
+    });
     // The visible controls layer sits over the video and receives bare picture clicks.
     const clickPicture = (event: MouseEvent) => {
         if (
@@ -88,6 +99,7 @@ export function NativePlayerView({
             ) : (
                 <SubtitleOverlay tv={tv} sub={sub} />
             )}
+            {intro.visible ? <SkipIntroButton skip={intro.skip} /> : null}
             {tv.fullscreen && upNext.card ? (
                 <UpNextCard
                     card={upNext.card}

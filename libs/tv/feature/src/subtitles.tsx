@@ -168,7 +168,6 @@ export function SubtitleOverlay({
                 bottom: `${s.offset}vh`,
                 textAlign: 'center',
                 pointerEvents: 'none',
-                zIndex: 3,
             }}
         >
             <span

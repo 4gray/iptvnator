@@ -85,6 +85,26 @@ test('picture clicks and Space after seeking toggle playback without activating 
             video.evaluate((element: HTMLVideoElement) => element.currentTime)
         )
         .toBeGreaterThanOrEqual(19.9);
+
+    // From Play/Pause the arrows seek directly and focus stays put.
+    const toggle = player.locator('[data-focus="player-toggle"]');
+    const time = () =>
+        video.evaluate((element: HTMLVideoElement) => element.currentTime);
+    await toggle.focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(time).toBeLessThan(15);
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(time).toBeGreaterThanOrEqual(19.5);
+    await expect(toggle).toBeFocused();
+
+    // With the controls dormant, one OK pauses and brings them back.
+    await page.keyboard.press('Space');
+    await expect(video).toHaveJSProperty('paused', false);
+    const controls = player.locator('.player-controls');
+    await expect(controls).toHaveClass(/dormant/, { timeout: 8000 });
+    await page.keyboard.press('Enter');
+    await expect(video).toHaveJSProperty('paused', true);
+    await expect(controls).not.toHaveClass(/dormant/);
     await page.keyboard.press('Space');
     await expect(video).toHaveJSProperty('paused', false);
 });

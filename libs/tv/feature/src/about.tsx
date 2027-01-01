@@ -72,6 +72,11 @@ export function About({ build }: { build: TvBuildInfo }) {
                 ))}
             </div>
             <section class="about-project">
+                <h3>Skip intro data</h3>
+                <p>TheIntroDB · theintrodb.org</p>
+                <p>SkipDB · skipdb.tv · Open Database License (ODbL) 1.0</p>
+            </section>
+            <section class="about-project">
                 <h3>Project & source code</h3>
                 <p>{build.projectUrl}</p>
                 <p class="muted">

@@ -24,5 +24,6 @@ export { storedMediaPoster } from './stored-artwork';
 export { findParentSeries } from './parent-series';
 
 export * from './subtitles';
+export * from './intro';
 export * from './local-setup';
 export { clearCatalogCache } from './catalog-cache';

@@ -23,6 +23,35 @@
     animation: tv-up-next-in 220ms ease-out;
 }
 
+/* Skip intro sits where Up next does; one is at the start, one at the end. */
+.tv-skip-intro {
+    position: absolute;
+    right: var(--tv-safe-x);
+    bottom: calc(var(--tv-safe-y) + 150px);
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    padding: var(--tv-space-2) var(--tv-space-3);
+    border: 1px solid var(--tv-line);
+    border-radius: var(--tv-control-radius);
+    background: rgba(12, 11, 15, 0.88);
+    color: var(--tv-text);
+    font: inherit;
+    font-size: var(--tv-type-meta);
+    font-weight: 700;
+}
+
+.tv-skip-intro:focus {
+    background: var(--tv-text);
+    color: var(--tv-bg);
+}
+
+.tv-skip-intro svg {
+    width: 28px;
+    height: 28px;
+    margin-right: var(--tv-space-1);
+}
+
 .tv-up-next > * + * {
     margin-left: var(--tv-space-3);
 }
