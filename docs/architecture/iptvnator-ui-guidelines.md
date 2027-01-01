@@ -2365,6 +2365,11 @@ already stacked but the component has not.
   only row above the content, 48px, with Back and the drawer toggle sharing
   one slot. A narrow window with a mouse keeps the top bar. The tab bar
   carries no tooltips (`MatTooltip` pins `touch-action: none` on touch).
+- The programme guide keeps its grid on a phone but gives it the room: the
+  channel column is 132px instead of 232px (`epgGuideChannelColumnPx()`, a signal
+  on the phone query that the scroll maths read too) and drops the channel
+  number. With `pointer: coarse` the key legend and the `Esc` label are
+  hidden, and on a touch phone the zoom slider too.
 - In narrow catalog panes, Refine shares a row with the category title and
   count. Sort and filter chips wrap below when present.
 - The shell context panel (categories, filters, settings sections) is an

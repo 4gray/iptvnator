@@ -35,7 +35,7 @@ import { EpgGuideDialogController } from './epg-guide-dialog.controller';
 import { EpgGuideFocusController } from './epg-guide-focus.controller';
 import { EpgGuideKeyboardController } from './epg-guide-keyboard.controller';
 import {
-    EPG_GUIDE_CHANNEL_COLUMN_PX,
+    epgGuideChannelColumnPx,
     EpgGuideDensity,
 } from './epg-guide-layout.util';
 import {
@@ -150,7 +150,7 @@ export class EpgGuideComponent implements OnDestroy {
     readonly searchStatus = this.search.status;
     readonly searchPanelVisible = this.search.panelVisible;
     readonly catchUp = this.source.catchUp;
-    readonly channelColumnPx = EPG_GUIDE_CHANNEL_COLUMN_PX;
+    readonly channelColumnPx = epgGuideChannelColumnPx();
 
     readonly totalCount = computed(() => this.source.channels().length);
     readonly rows = computed(() =>
@@ -199,7 +199,7 @@ export class EpgGuideComponent implements OnDestroy {
         viewport: () => this.viewport(),
         rows: () => this.rows(),
         rowHeightPx: () => this.rowHeightPx(),
-        channelColumnPx: () => this.channelColumnPx,
+        channelColumnPx: () => this.channelColumnPx(),
         blocksFor: (row) => this.blocksFor(row),
         activeRow: () => this.activeRowIndex(),
         ensureLoaded: (channels) => this.programsService.ensureLoaded(channels),

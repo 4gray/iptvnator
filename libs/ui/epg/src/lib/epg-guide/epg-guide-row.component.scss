@@ -1,5 +1,6 @@
 @use '../epg-theme' as *;
 @use '../../../../styles/focus-ring';
+@use '../../../../styles/breakpoints' as bp;
 
 :host {
     display: flex;
@@ -387,5 +388,18 @@
     }
     &:hover {
         color: $accent-text;
+    }
+}
+
+// The phone column (see epgGuideChannelColumnPx) has room for the logo and
+// a name; the number is the first thing to go.
+@include bp.width-below(phone) {
+    .epg-guide-row__num {
+        display: none;
+    }
+
+    .epg-guide-row__channel {
+        gap: var(--app-space-2);
+        padding: 0 var(--app-space-2);
     }
 }
