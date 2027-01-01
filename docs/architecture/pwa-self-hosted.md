@@ -409,6 +409,8 @@ The current self-hosted PWA uses these `apps/web-backend` routes:
 - `GET /parse?targetId=<id>`
 - `GET /xtream?targetId=<id>&username=<u>&password=<p>&action=<action>`
 - `GET /stalker?targetId=<id>&macAddress=<mac>&action=<action>`
+- `GET /stream/audio/status`, `POST /stream/audio/tickets` and
+  `GET /stream/audio/play/<ticket>`: see [Audio conversion](#audio-conversion)
 
 Source synchronization adds `background=1` to `/parse` so each provider hop
 uses the 30-second background idle timeout. On-demand downloads use 120 seconds.
@@ -541,6 +543,44 @@ protocol hash fallback described in [Stalker contracts](stalker-portal.md).
 HTTPS retains native Web Crypto. This compatibility path does not encrypt
 HTTP or enable browser features that require a secure context, such as service
 worker registration.
+
+### Audio conversion
+
+Browsers other than Safari do not decode AC-3, E-AC-3 or DTS, so such a stream
+plays without sound. `GET /stream/audio/play/<ticket>` relays a registered
+provider stream through FFmpeg: the picture is copied, the first sound track
+becomes stereo AAC at 192 kbit/s, and the reply is a continuous MPEG transport
+stream (`video/mp2t`). This is the only route that carries media through the
+server; every other playback reads the provider directly.
+
+- The provider is read by the backend's validated client and piped into
+  FFmpeg's standard input. FFmpeg never opens a URL, so the provider URL
+  policy, address pinning and redirect checks hold for every hop.
+- `POST /stream/audio/tickets` with `{ "targetId": "<id>" }` (an id from
+  `POST /provider-targets`, never a raw URL) sits behind the access guard and
+  answers `{ "ticket": "<random>" }`. A ticket expires 30 minutes after
+  its last use, so a player's own reconnects keep working. The play route is the one route the access guard lets through
+  without a token, because a media element cannot send an `Authorization`
+  header; the ticket is its credential. In Cloudflare Tunnel mode the device
+  check still refuses it, so conversion does not work there yet.
+- `IPTVNATOR_AUDIO_CONVERSIONS` limits conversions at once (default 2, `0`
+  turns the route off). A request beyond the limit answers `429
+  audio_conversion_busy`.
+- `IPTVNATOR_FFMPEG_PATH` names the program (default `ffmpeg` on `PATH`). The
+  Docker image installs it. Without a working program the route answers `503
+  audio_conversion_unavailable`, and `GET /stream/audio/status` answers
+  `{ "available": false, "maxConversions": <n> }`.
+- A converter that produces nothing, a provider that cannot be opened and a
+  provider that sends nothing for 30 seconds end the relay; before the first
+  byte the answer is `502 audio_conversion_failed`.
+- When the client disconnects, the provider connection is closed and FFmpeg is
+  killed, so the provider sees one connection for one viewer.
+- The reply sets `X-Accel-Buffering: no` so the bundled nginx passes the
+  stream on as it arrives. Neither the URL nor FFmpeg's output is logged.
+
+The input container is probed, so a transport stream and a progressive
+Matroska file both convert. There is no seeking: the relay plays from where
+the provider starts.
 
 ## Shared source library
 
@@ -1391,6 +1431,8 @@ Default runtime values:
 - `NODE_EXTRA_CA_CERTS` unset
 - `IPTVNATOR_STORAGE=server`, `IPTVNATOR_DATA_DIR=/data` (a `VOLUME`)
 - `IPTVNATOR_ACCESS_TOKEN` unset (optional shared token), `IPTVNATOR_MAX_DOCUMENT_MB=64`
+- `IPTVNATOR_AUDIO_CONVERSIONS=2`, `IPTVNATOR_FFMPEG_PATH` unset (the image's
+  `ffmpeg`); see [Audio conversion](#audio-conversion)
 - `IPTVNATOR_BACKEND_START_TIMEOUT=300`: seconds the entrypoint waits for
   `/health`; the backend migrates its database before it listens
 
