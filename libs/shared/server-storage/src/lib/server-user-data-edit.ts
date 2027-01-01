@@ -82,16 +82,29 @@ export function applyEdit(
             const key = itemKey(item);
             return !(was.has(key) && !now.has(key) && free(item, was.get(key)));
         });
+        // The first position of each key, so a bulk edit stays linear.
+        const positions = new Map<string, number>();
+        result.forEach((item, index) => {
+            const key = itemKey(item);
+            if (!positions.has(key)) {
+                positions.set(key, index);
+            }
+        });
         for (const [key, item] of now) {
             // Untouched by the edit: the server's state of it wins.
             if (same(was.get(key), item)) {
                 continue;
             }
-            const index = result.findIndex((entry) => itemKey(entry) === key);
-            if (!free(index < 0 ? undefined : result[index], was.get(key))) {
+            const index = positions.get(key);
+            if (
+                !free(
+                    index === undefined ? undefined : result[index],
+                    was.get(key)
+                )
+            ) {
                 continue;
             }
-            if (index < 0) {
+            if (index === undefined) {
                 result.push(item);
             } else {
                 result[index] = item;
