@@ -3,6 +3,7 @@ import * as schema from '@iptvnator/shared/database/schema';
 import {
     addVisibilityRule,
     emptyChannelVisibility,
+    hideSeparatorChannels,
     setChannelsHidden,
     type ChannelVisibilityState,
 } from '@iptvnator/shared/interfaces';
@@ -94,6 +95,30 @@ describe('hidden live channels in SQLite reads', () => {
         expect(await search()).toEqual(['Orbit One']);
         save('one', { ...emptyChannelVisibility(), onlySelected: ['7'] });
         expect(await search()).toEqual([]);
+    });
+
+    it('leaves separator entries out of a source without saved decisions', async () => {
+        const { id: category } = sqlite
+            .prepare(
+                `SELECT c.id FROM categories c WHERE c.playlist_id = 'one'`
+            )
+            .get() as { id: number };
+        sqlite
+            .prepare(
+                `INSERT INTO content
+                    (category_id, title, type, xtream_id, rating, added, poster_url)
+                 VALUES (?, '### ORBIT ###', 'live', 12, '', '', '')`
+            )
+            .run(category);
+
+        expect(await search()).toEqual(['Orbit One', 'Orbit Two UHD']);
+        expect(await search(false)).toHaveLength(3);
+        save('one', hideSeparatorChannels(emptyChannelVisibility(), false));
+        expect(await search()).toEqual([
+            '### ORBIT ###',
+            'Orbit One',
+            'Orbit Two UHD',
+        ]);
     });
 
     it('keeps each source apart in global search', async () => {

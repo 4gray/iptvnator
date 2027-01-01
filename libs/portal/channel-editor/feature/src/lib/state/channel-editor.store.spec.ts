@@ -127,6 +127,24 @@ describe('ChannelEditorStore', () => {
         expect(store.isCategoryHidden('later')).toBe(true);
     });
 
+    it('hides separator entries until the source keeps them', async () => {
+        const separator = { ...channel('n1')[0], key: 'x', name: '### A ###' };
+        expect(store.hidesSeparators()).toBe(true);
+        expect(store.isHidden()(separator)).toBe(true);
+
+        store.setHidesSeparators(false);
+        await store.settled();
+        expect(saved.separators).toBe('shown');
+        expect(store.isHidden()(separator)).toBe(false);
+        expect(store.lastChange()?.labelKey).toBe(
+            'CHANNEL_VISIBILITY.SEPARATORS_SHOWN'
+        );
+
+        store.setHidesSeparators(true);
+        expect(store.hidesSeparators()).toBe(true);
+        expect(store.isHidden()(separator)).toBe(true);
+    });
+
     it('returns to what is stored when a save fails', async () => {
         store.setHidden(channel('n1'), true);
         await store.settled();

@@ -54,9 +54,9 @@ export function asStringArray(value: unknown): string[] {
 export function m3uVisibilityTests(fields: M3uHiddenFields | null | undefined) {
     const groups = new Set(asStringArray(fields?.hiddenGroupTitles));
     const state = fields?.channelVisibility;
-    const hiddenByIdentity = isChannelVisibilityState(state)
-        ? channelHiddenTest(state)
-        : null;
+    const hiddenByIdentity = channelHiddenTest(
+        isChannelVisibilityState(state) ? state : null
+    );
     return {
         groupHidden: (channel: Channel) => groups.has(channel.group.title),
         channelHidden: (channel: Channel) =>

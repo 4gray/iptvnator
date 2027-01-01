@@ -29,15 +29,29 @@ decides it. Whole categories are a separate, older setting: see
 | `onlySelected` | Categories where a channel without a decision stays hidden |
 | `knownCategories` | Present while "Hide new categories" is on: the categories known then |
 | `added` | M3U only: when a refresh added a channel, kept for seven days |
+| `separators` | Absent: separator entries stay hidden. `shown`: the source keeps them |
 
 Hidden is computed at read time by `channelHiddenTest(state)`. There is no
 `hidden` column on the content rows, so a refresh, an import or a new rule
 never has to rewrite them. The first match wins:
 
 1. the channel's own entry (a channel shown by hand beats a rule);
-2. a rule that matches its name;
-3. its category is in `onlySelected`;
-4. its category is not in `knownCategories`.
+2. its name is a separator entry, unless `separators` is `shown`;
+3. a rule that matches its name;
+4. its category is in `onlySelected`;
+5. its category is not in `knownCategories`.
+
+### Separator entries
+
+Providers list headings as channels, such as `##### SPORT #####` or
+`=== 4K ===`. They have no stream. `isSeparatorChannelName` takes a name as
+one when it starts with three or more of one decoration character and ends
+with three or more of the same (or the closing bracket), or consists of such
+a run only. These are hidden by default, also in a source that has no saved
+state: `channelHiddenTest(undefined)` returns that test, and the SQL readers
+in the database worker apply it to every Xtream and M3U source. "Hide
+separator entries" in the editor's rail switches it per source, and a single
+entry can be shown by hand like any channel a rule hides.
 
 ### Keys
 
