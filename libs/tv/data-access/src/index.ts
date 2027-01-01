@@ -166,6 +166,10 @@ export {
     PERSONAL_OUTBOX_LIMIT,
 } from './db8-personal-outbox-store';
 export {
+    createNativeFavoriteView,
+    NativeFavoriteView,
+} from './native-favorite-view';
+export {
     createFreshStateDatabase,
     freshClientStateDatabase,
 } from './fresh-client-state-db';

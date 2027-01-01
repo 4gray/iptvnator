@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NativeActivityOutbox } from '../data-access/src/native-activity-outbox';
-import { NativeHistoryOutbox } from '../data-access/src/native-history-outbox';
+import { NativeActivityOutbox } from '@iptvnator/tv/data-access/native-activity-outbox';
+import { NativeHistoryOutbox } from '@iptvnator/tv/data-access/native-history-outbox';
 import { ActivitySyncClient } from '@iptvnator/shared/sync/activity';
 import { HistorySyncClient } from '@iptvnator/shared/sync/history';
 import {

@@ -1,20 +1,17 @@
 import type { useUserData } from './user-data';
 import { useFavoriteToggle } from './use-favorite-toggle';
 import { useFavoriteProjection } from './use-favorite-projection';
+import { useNativeFavoriteView } from './use-native-favorite-view';
 import { sharedFavoriteSetting } from './shared-favorite-setting';
+import { runSharedFavoriteSync } from './shared-favorite-sync-runner';
 import {
     importLocalFavorites,
     libraryCredentialKey,
     resolveFavoriteConflict,
     FavoritesError,
     ServerFavorites,
-    commitFavoriteResult,
     favoriteContextKey,
     favoritePersonalScope,
-    loggedProviderGateway,
-    mergeFavoriteSource,
-    pendingFavorites,
-    resolveFavoriteEntries,
     sameFavoriteScope,
     sharedFavoriteCounts,
 } from '@iptvnator/tv/data-access';
@@ -35,13 +32,14 @@ export function useFavoritesSync(
     user: ReturnType<typeof useUserData>,
     playing: boolean
 ) {
-    const { data, storageReady: ready, update, repo } = user;
-    const getData = () => repo.current!.data;
+    const { data, storageReady: ready, update } = user;
+    const favoriteView = useNativeFavoriteView(user);
+    const getData = favoriteView.current;
     const [busy, setBusy] = useState(false);
     const [status, setStatus] = useState('');
     const [error, setError] = useState('');
-    const latest = useRef({ getData, playing, update });
-    latest.current = { getData, playing, update };
+    const latest = useRef({ getData, playing, update: favoriteView.update });
+    latest.current = { getData, playing, update: favoriteView.update };
     const lane = useRef(new LatestRequest());
     const running = useRef(false);
     const current = () => latest.current.getData();
@@ -54,7 +52,8 @@ export function useFavoritesSync(
         server: ServerFavorites,
         start: UserData,
         source: Source,
-        signal: AbortSignal
+        signal: AbortSignal,
+        requireFresh = false
     ) {
         if (!owns(start, signal, source)) throw new Error('Cancelled');
         const key = favoriteContextKey(
@@ -70,6 +69,13 @@ export function useFavoritesSync(
                 source
             );
             if (!owns(start, signal, source)) throw new Error('Cancelled');
+            if (
+                cached &&
+                cached.sourceId === context.sourceId &&
+                cached.provider === context.provider &&
+                cached.sourceIncarnation === context.sourceIncarnation
+            )
+                return context;
             await latest.current.update((d) =>
                 owns(start, signal, source)
                     ? {
@@ -91,7 +97,7 @@ export function useFavoritesSync(
                     delete contexts[key];
                     return { ...d, sharedFavoriteContexts: contexts };
                 });
-            } else if (cached) return cached;
+            } else if (cached && !requireFresh) return cached;
             throw failure;
         }
     }
@@ -104,7 +110,9 @@ export function useFavoritesSync(
     async function sync(manual = false) {
         const start = current();
         if (!canSync(start)) return;
-        if (latest.current.playing) {
+        const deliveryOnly =
+            latest.current.playing && !!favoriteView.native() && !manual;
+        if (latest.current.playing && !deliveryOnly) {
             if (manual)
                 setError('Stop playback before refreshing shared favorites.');
             return;
@@ -114,71 +122,19 @@ export function useFavoritesSync(
         running.current = true;
         setBusy(true);
         setError('');
-        let failed = false;
-        const verified = new Set<string>();
         try {
-            // Revalidate all sources before any queued write can block discovery.
-            for (const source of start.sources) {
-                if (!source.libraryId || !owns(start, job.signal, source))
-                    continue;
-                try {
-                    const context = await contextFor(
-                        server,
-                        start,
-                        source,
-                        job.signal
-                    );
-                    if (!owns(start, job.signal, source)) continue;
-                    const entries = await server.listAll(
-                        source.libraryId!,
-                        job.signal
-                    );
-                    if (!owns(start, job.signal, source)) continue;
-                    const media = await resolveFavoriteEntries(
-                        source,
-                        entries,
-                        loggedProviderGateway(start, source),
-                        job.signal,
-                        current().favorites
-                    );
-                    await latest.current.update((d) =>
-                        owns(start, job.signal, source)
-                            ? mergeFavoriteSource(
-                                  d,
-                                  source,
-                                  context,
-                                  entries,
-                                  media
-                              )
-                            : d
-                    );
-                    verified.add(source.libraryId);
-                } catch {
-                    failed = true;
-                }
-            }
-            while (owns(start, job.signal)) {
-                const next = pendingFavorites(current()).find(({ entry }) =>
-                    verified.has(entry.address.sourceId)
-                );
-                if (!next) break;
-                const head = next.entry.record.pending[0];
-                const result = await server.apply(
-                    head.address,
-                    head.operation,
-                    job.signal
-                );
-                await latest.current.update((d) =>
-                    owns(start, job.signal)
-                        ? commitFavoriteResult(
-                              d,
-                              next.key,
-                              head.operation.operationId,
-                              result
-                          ).data
-                        : d
-                );
-            }
+            const native = favoriteView.native();
+            if (native) await native.ensure();
+            const failed = await runSharedFavoriteSync({
+                server,
+                start,
+                signal: job.signal,
+                deliveryOnly,
+                current,
+                owns,
+                contextFor,
+                update: (change) => latest.current.update(change),
+            });
             if (owns(start, job.signal)) {
                 setStatus(
                     failed
@@ -205,6 +161,8 @@ export function useFavoritesSync(
 
     const optimistic = useFavoriteToggle({
         user,
+        projectionData: favoriteView.data,
+        sendWhilePlaying: !!favoriteView.native(),
         latest,
         current,
         owns,
@@ -270,7 +228,7 @@ export function useFavoritesSync(
         }
     }
 
-    const setShared = sharedFavoriteSetting({
+    const changeShared = sharedFavoriteSetting({
         owns: user.ownsView,
         named: user.namedProfile,
         current,
@@ -285,6 +243,16 @@ export function useFavoritesSync(
         error: setError,
         status: setStatus,
     });
+    async function setShared(shared: boolean, upload = false) {
+        const previous = favoriteView.native();
+        await changeShared(shared, upload);
+        await previous?.revoke().catch(() => {
+            if (user.ownsView())
+                setError(
+                    'Previous favorite sharing changes could not be retired.'
+                );
+        });
+    }
     const refresh = useRef(() => void sync());
     refresh.current = () => {
         if (
@@ -323,9 +291,13 @@ export function useFavoritesSync(
         playing,
     ]);
 
-    const projection = useFavoriteProjection(data, user.viewSignal);
+    const projection = useFavoriteProjection(
+        favoriteView.data,
+        user.viewSignal
+    );
     return {
         bindings: optimistic.bindings(projection.items),
+        projectionEntries: favoriteView.data.sharedFavorites,
         conflicts: projection.conflicts,
         resolve,
         busy,

@@ -1,6 +1,6 @@
-import { NativePersonalOutbox } from '../data-access/src/native-personal-outbox';
-import { NativeActivityOutbox } from '../data-access/src/native-activity-outbox';
-import { NativeHistoryOutbox } from '../data-access/src/native-history-outbox';
+import { NativePersonalOutbox } from '@iptvnator/tv/data-access/native-personal-outbox';
+import { NativeActivityOutbox } from '@iptvnator/tv/data-access/native-activity-outbox';
+import { NativeHistoryOutbox } from '@iptvnator/tv/data-access/native-history-outbox';
 import type {
     ActivityAddress,
     ActivityLocalRecord,
