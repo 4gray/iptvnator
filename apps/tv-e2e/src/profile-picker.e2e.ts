@@ -140,7 +140,7 @@ test('Back owns a pending picker selection while the submit remains focused', as
         await expect(pin).toHaveValue('');
         await expect(dialog.locator('.profile-opening')).toBeVisible();
         await expect(
-            dialog.locator('.profile-opening').getByText('Opening profile…')
+            dialog.locator('.profile-opening').getByText('Opening profile: Robin')
         ).toBeVisible();
         await page.screenshot({
             path: testInfo.outputPath('profile-opening.png'),
