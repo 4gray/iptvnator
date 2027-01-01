@@ -23,7 +23,7 @@ export function railShortLabelKey(link: PortalRailLink): string | null {
  * which leaves a phone on its side with the icons alone. The shell's
  * stylesheet widens the rail column under the same query.
  */
-export const TOUCH_RAIL_LABELS_QUERY = `${widthAbove('phone')} and ${heightAbove('compact')} and (pointer: coarse)`;
+const TOUCH_RAIL_LABELS_QUERY = `${widthAbove('phone')} and ${heightAbove('compact')} and (pointer: coarse)`;
 
 /**
  * True where the rail's icons carry their names: touch has no hover for
