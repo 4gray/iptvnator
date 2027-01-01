@@ -31,9 +31,10 @@ export function readXtreamHiddenTests(
 ): ReadonlyMap<string, ChannelHiddenTest> {
     const rows = sqlite
         .prepare(
-            `SELECT id, json_extract(payload, '$.channelVisibility') AS state
+            `SELECT id, CASE WHEN json_valid(payload)
+                THEN json_extract(payload, '$.channelVisibility') END AS state
              FROM playlists
-             WHERE type = 'xtream' AND json_valid(payload)`
+             WHERE type = 'xtream'`
         )
         .all() as { id: string; state: string | null }[];
     const tests = new Map<string, ChannelHiddenTest>();

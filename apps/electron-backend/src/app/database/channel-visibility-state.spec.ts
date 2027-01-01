@@ -113,6 +113,9 @@ describe('hidden live channels in SQLite reads', () => {
 
         expect(await search()).toEqual(['Orbit One', 'Orbit Two UHD']);
         expect(await search(false)).toHaveLength(3);
+        // A source created without a document hides them as well.
+        sqlite.prepare(`UPDATE playlists SET payload = NULL`).run();
+        expect(await search()).toEqual(['Orbit One', 'Orbit Two UHD']);
         save('one', hideSeparatorChannels(emptyChannelVisibility(), false));
         expect(await search()).toEqual([
             '### ORBIT ###',
