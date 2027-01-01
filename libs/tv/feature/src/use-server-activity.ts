@@ -70,6 +70,7 @@ export function useServerActivity(
         resolvePreview,
         previewResumes,
         fullSettled,
+        clear,
         replacePreview,
     } = useActivitySnapshot(user);
     const [busy, setBusyState] = useState(false);
@@ -135,7 +136,7 @@ export function useServerActivity(
     const { setting, setMode } = useActivityConsent(
         user,
         lane.current,
-        replace,
+        clear,
         setBusy,
         setStatus,
         setError

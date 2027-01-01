@@ -708,3 +708,44 @@ test('a server-committed begin reply held during profile switch cannot publish i
         (await rows(request, 'shared'))[0].state.resume.positionSeconds
     ).toBe(4);
 });
+// Hold only the synthetic full read so the preview's independent first page is observable.
+test('selected compact resume arrives before full activity and preserves local state', async ({
+    page,
+}, testInfo) => {
+    await connect(page);
+    await choose(page, robin);
+    const previewScopes: string[] = [];
+    let releaseFull!: () => void;
+    const fullGate = new Promise<void>((resolve) => {
+        releaseFull = resolve;
+    });
+    await page.route('**/v1/activity/sources/*/items?*', async (route) => {
+        await fullGate;
+        await route.continue();
+    });
+    page.on('response', (response) => {
+        const url = new URL(response.url());
+        if (response.ok() && url.pathname.endsWith('/resume-preview'))
+            previewScopes.push(url.searchParams.get('scope') || 'shared');
+    });
+    try {
+        await enable(page, robin, false);
+        await nav(page, 'Home');
+        const row = page
+            .locator('.resume-card')
+            .filter({ hasText: 'Synthetic remote movie' });
+        await expect(row).toBeVisible();
+        expect(previewScopes).toEqual([robin.scope]);
+        expect((await state(page, robin))?.positions).toEqual({});
+        expect((await state(page, robin))?.history).toEqual([]);
+        await page.screenshot({
+            path: testInfo.outputPath('compact-resume-home.png'),
+        });
+    } finally {
+        releaseFull();
+    }
+    await settings(page);
+    await expect(activity(page).getByRole('status')).toHaveText(
+        'Server progress received'
+    );
+});

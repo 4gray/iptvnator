@@ -37,6 +37,11 @@ export function useActivitySnapshot(user: ReturnType<typeof useUserData>) {
         setSnapshot(next);
     };
 
+    const clear = () => {
+        replace(undefined);
+        setFullSettled(false);
+    };
+
     const replacePreview = (value?: ActivitySnapshot) => {
         const next = observeActivityEpisodes(
             current(),
@@ -130,6 +135,7 @@ export function useActivitySnapshot(user: ReturnType<typeof useUserData>) {
         snapshot,
         fullSnapshot,
         fullSettled,
+        clear,
         replacePreview,
         latestSnapshot,
         replace,
