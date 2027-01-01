@@ -36,7 +36,15 @@ test('@mobile @pwa @xtream the guide drops keyboard chrome on a touch phone', as
         .locator('app-grid-list mat-card, app-channel-list-item')
         .first()
         .click();
-    await page.locator('.epg-timeline__guide').click();
+    // The guide button sits in the panel under the player, which may open
+    // as its one-line strip on a phone.
+    const guideButton = page.locator('.epg-timeline__guide');
+    const panelToggle = page.locator('.epg-timeline__collapse');
+    await expect(panelToggle).toBeVisible();
+    if (!(await guideButton.isVisible())) {
+        await panelToggle.click();
+    }
+    await guideButton.click();
 
     const guide = page.locator('app-epg-guide');
     await expect(
