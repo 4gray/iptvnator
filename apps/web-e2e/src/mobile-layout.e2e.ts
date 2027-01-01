@@ -503,7 +503,12 @@ test.describe('xtream portal routes on a phone', () => {
     }) => {
         await page.setViewportSize(PORTRAIT_PHONE);
         await page.goto(page.url().replace(/\/vod.*$/, '/live'));
-        await page.locator('app-live-stream-layout mat-card').first().click();
+        // The overview is a grid or a list, whichever the phone opens in.
+        await page
+            .locator('app-live-stream-layout')
+            .locator('mat-card, app-channel-list-item')
+            .first()
+            .click();
 
         const player = page.locator('app-live-stream-layout .video-player');
         const sidebar = page.locator('app-live-stream-layout .sidebar');
