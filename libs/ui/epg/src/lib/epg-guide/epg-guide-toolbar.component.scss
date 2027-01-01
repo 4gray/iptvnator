@@ -289,7 +289,11 @@
     .guide-toolbar__zoom {
         display: none;
     }
+}
 
+// Not on a landscape phone: there the toolbar is one scrolling row (the
+// `short` step above) and the fields keep their own widths.
+@media #{bp.width-below(phone)} and #{bp.height-above(short)} and (pointer: coarse) {
     // The two fields share the last row instead of taking one each, which
     // gives the grid below a channel row more. The spacer before them, gone
     // since the `compact` step, comes back as the line break: a full-width

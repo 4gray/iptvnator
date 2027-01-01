@@ -92,4 +92,12 @@ test('@mobile @pwa @xtream the guide drops keyboard chrome on a touch phone', as
     await expect.poll(cellWidth).toBe(232);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect.poll(cellWidth).toBe(132);
+
+    // A landscape phone keeps the toolbar on one scrolling row, where the
+    // fields hold their own widths instead of sharing what is left.
+    await page.setViewportSize({ width: 568, height: 320 });
+    const fieldWidth = (index: number) =>
+        fields.nth(index).evaluate((el) => el.getBoundingClientRect().width);
+    await expect.poll(() => fieldWidth(0)).toBeGreaterThanOrEqual(120);
+    await expect.poll(() => fieldWidth(1)).toBeGreaterThanOrEqual(120);
 });
