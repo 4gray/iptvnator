@@ -195,3 +195,5 @@ export {
 } from './media-tracks';
 export { subtitleChoices, type SubtitleSetting } from './subtitle-style';
 export { mediaTrackOptions } from './media-track-options';
+
+export { receivePersonalState } from './personal-state-receive';

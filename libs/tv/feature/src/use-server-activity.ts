@@ -11,6 +11,7 @@ import {
     resolveActivityEpisodes,
     loggedProviderGateway,
     readServerActivity,
+    receivePersonalState,
     sameActivitySource,
     sameActivityView,
     ServerLibrary,
@@ -109,10 +110,14 @@ export function useServerActivity(
                 }
             );
             if (!result || !owns()) return;
-            const { failed, results } = result;
+            const { failed, writeFailed, results } = result;
             replace({ started, sources: results });
             setStatus(activityStatus(failed, results.length));
-            if (failed)
+            if (writeFailed)
+                setError(
+                    'Server progress synchronization could not be saved on this TV. Local viewing progress is preserved.'
+                );
+            else if (failed)
                 setError(
                     'Some server progress could not be matched or read. Local viewing progress is preserved.'
                 );
@@ -168,46 +173,33 @@ async function receiveActivity(
     previous: ActivitySnapshot | undefined,
     publish: (sources: ActivitySnapshot['sources']) => void
 ) {
-    const received: ActivitySnapshot['sources'] = [];
-    const linked = started.sources.filter(
-        (s) => s.libraryId && s.provider === 'xtream'
+    const server = client(started);
+    const received = await receivePersonalState(
+        started,
+        current,
+        owns,
+        async (source) => ({
+            source,
+            entries: await readServerActivity(
+                server,
+                source,
+                started.library!.instanceId,
+                favoritePersonalScope(started),
+                signal
+            ),
+        }),
+        (row) => row.entries.length,
+        writer && (() => writer.refresh())
     );
-    let failed = false;
-    if (writer) {
-        received.push(...(await writer.refresh()));
-        failed = received.length !== linked.length;
-    } else {
-        const server = client(started);
-        for (const source of linked) {
-            if (!owns()) return;
-            try {
-                const entries = await readServerActivity(
-                    server,
-                    source,
-                    started.library!.instanceId,
-                    favoritePersonalScope(started),
-                    signal
-                );
-                received.push({ source, entries });
-            } catch {
-                failed = true;
-            }
-        }
-    }
-    if (!owns()) return;
+    if (!received || !owns()) return;
+    let failed = received.readFailed;
     const results: ActivitySnapshot['sources'] = [];
-    let count = 0;
-    for (const { source, entries } of received) {
+    for (const { source, entries } of received.rows) {
         // A durable writer may have finished after the source or account changed.
         if (
             !sameActivitySource(started, source) ||
             !sameActivitySource(current(), source)
         ) {
-            failed = true;
-            continue;
-        }
-        count += entries.length;
-        if (count > 10000) {
             failed = true;
             continue;
         }
@@ -261,7 +253,7 @@ async function receiveActivity(
             failed = true;
         }
     }
-    return { results: [...results], failed };
+    return { results: [...results], failed, writeFailed: received.writeFailed };
 }
 
 function useActivityRefresh(
