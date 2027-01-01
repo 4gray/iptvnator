@@ -18,6 +18,11 @@ import {
 import { activityReadEnabled, sameActivitySource } from './activity-projection';
 
 export class ActivityResumeLibrary extends ServerCatalogueLibrary {
+    supportsResumePreview(signal: AbortSignal) {
+        return this.canUseNativeTransport()
+            ? Promise.resolve(true)
+            : this.supports(ACTIVITY_RESUME_PREVIEW_CAPABILITY, signal);
+    }
     async resumePreview(
         source: Source,
         etag: string,
@@ -26,10 +31,7 @@ export class ActivityResumeLibrary extends ServerCatalogueLibrary {
         signal: AbortSignal,
         cursor?: string
     ) {
-        if (
-            !this.canUseNativeTransport() &&
-            !(await this.supports(ACTIVITY_RESUME_PREVIEW_CAPABILITY, signal))
-        )
+        if (!(await this.supportsResumePreview(signal)))
             throw new Error('Resume preview unavailable.');
         const query = new URLSearchParams();
         query.set('scope', scope);
@@ -145,6 +147,7 @@ function verifyResumeEntries(combined: ActivityEntry[]) {
 /** Exact source document proof before first page; later cursor remains fenced by ETag/revision. */
 export async function readResumePage(
     client: {
+        supportsResumePreview: ActivityResumeLibrary['supportsResumePreview'];
         catalogueSource(
             sourceId: string,
             signal: AbortSignal,
@@ -162,6 +165,8 @@ export async function readResumePage(
     if (signal.aborted) throw new Error('Resume preview cancelled.');
     let etag = previous?.etag;
     if (!etag) {
+        if (!(await client.supportsResumePreview(signal)) || signal.aborted)
+            throw new Error('Resume preview unavailable.');
         const remote = await client.catalogueSource(
             source.libraryId!,
             signal,

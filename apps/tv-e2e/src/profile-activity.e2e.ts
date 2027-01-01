@@ -16,6 +16,7 @@ import {
     xtream,
     moreAction,
     backFromPlayback,
+    cardAction,
 } from './helpers';
 
 const server = tvOrigins.library;
@@ -741,6 +742,18 @@ test('selected compact resume arrives before full activity and preserves local s
         await page.screenshot({
             path: testInfo.outputPath('compact-resume-home.png'),
         });
+        await cardAction(page, row);
+        await expect
+            .poll(() =>
+                page
+                    .locator('video')
+                    .evaluate(
+                        (video: HTMLVideoElement) =>
+                            !video.seeking && video.currentTime >= 8
+                    )
+            )
+            .toBe(true);
+        await backFromPlayback(page);
     } finally {
         releaseFull();
     }

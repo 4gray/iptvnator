@@ -54,6 +54,7 @@ export function useResumePreview(
         const pages = new Map<string, ResumePreviewPage>();
         const retired = new Set<string>();
         let busy = false;
+        let lastVisibleCount = 0;
         const library = data.library!;
         const client = new ActivityResumeLibrary(
             library.url,
@@ -89,55 +90,57 @@ export function useResumePreview(
                 retired.add(source.id);
             }
         }
+        const hasMore = () =>
+            sources.some(
+                (source) =>
+                    !retired.has(source.id) &&
+                    (!pages.has(source.id) || !!pages.get(source.id)?.cursor)
+            );
         async function load(count = initialResumeDemand) {
-            if (
-                busy ||
-                !owns() ||
-                !sources.some(
-                    (source) =>
-                        !retired.has(source.id) &&
-                        (!pages.has(source.id) ||
-                            !!pages.get(source.id)?.cursor)
-                )
-            )
-                return;
+            if (busy || !owns() || !hasMore()) return;
             busy = true;
+            const demand = Math.max(
+                1,
+                Math.min(ACTIVITY_RESUME_PREVIEW_MAX_LIMIT, count)
+            );
+            // Follow filtered pages immediately, but cap each visible demand to three
+            // request rounds. Full activity refresh remains the authoritative fallback.
             try {
-                await Promise.all(
-                    sources.map((source) =>
-                        fetchPage(
-                            source,
-                            Math.max(
-                                1,
-                                Math.min(
-                                    ACTIVITY_RESUME_PREVIEW_MAX_LIMIT,
-                                    count
-                                )
+                const initialCount = lastVisibleCount;
+                for (let round = 0; round < 3 && owns() && hasMore(); round++) {
+                    await Promise.all(
+                        sources.map((source) => fetchPage(source, demand))
+                    );
+                    if (!owns()) return;
+                    const rows = await Promise.all(
+                        sources.map((source) =>
+                            previewRow(
+                                source,
+                                pages.get(source.id),
+                                current,
+                                owns,
+                                latest.current.writer
                             )
                         )
-                    )
-                );
-                if (!owns()) return;
-                const rows = await Promise.all(
-                    sources.map((source) =>
-                        previewRow(
-                            source,
-                            pages.get(source.id),
-                            current,
-                            owns,
-                            latest.current.writer
-                        )
-                    )
-                );
-                if (owns())
+                    );
+                    if (!owns()) return;
+                    const accepted = rows.filter(
+                        (row): row is NonNullable<typeof row> =>
+                            !!row && sameActivitySource(current(), row.source)
+                    );
                     latest.current.publish({
                         started: data,
-                        sources: rows.filter(
-                            (row): row is NonNullable<typeof row> =>
-                                !!row &&
-                                sameActivitySource(current(), row.source)
-                        ),
+                        sources: accepted,
                     });
+                    const visible = (lastVisibleCount =
+                        countResumeEntries(accepted));
+                    const received = countResumeEntries(pages.values());
+                    if (
+                        visible >= initialCount + demand ||
+                        visible === received
+                    )
+                        break;
+                }
             } finally {
                 busy = false;
             }
@@ -150,7 +153,10 @@ export function useResumePreview(
             cancel();
             user.viewSignal.removeEventListener('abort', cancel);
             more.current = undefined;
-            latest.current.publish(undefined);
+            // Playback commits the current selected preview after the screen changes.
+            // Stop further requests, but retain the exact owned position until the player reads it.
+            if (!retainPlaybackPreview(latest.current, user, current(), data))
+                latest.current.publish(undefined);
         };
     }, [
         complete,
@@ -166,6 +172,28 @@ export function useResumePreview(
     return (count?: number) => more.current?.(count);
 }
 
+function countResumeEntries(rows: Iterable<{ entries: unknown[] }>) {
+    let total = 0;
+    for (const row of rows) total += row.entries.length;
+    return total;
+}
+
+function retainPlaybackPreview(
+    latest: { playing: boolean; complete: boolean },
+    user: ReturnType<typeof useUserData>,
+    current: UserData,
+    started: UserData
+) {
+    return (
+        latest.playing &&
+        !latest.complete &&
+        user.ownsView() &&
+        !user.viewSignal.aborted &&
+        sameActivityView(current, started) &&
+        activitySourceSetKey(current.sources) ===
+            activitySourceSetKey(started.sources)
+    );
+}
 async function previewRow(
     source: Source,
     page: ResumePreviewPage | undefined,

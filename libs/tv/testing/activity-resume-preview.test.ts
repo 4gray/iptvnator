@@ -133,6 +133,7 @@ test('source proof, cancellation and unsupported server never return a preview',
     const c = new AbortController();
     let calls = 0;
     const client = {
+        supportsResumePreview: async () => true,
         catalogueSource: async () => ({ source, etag }),
         resumePreview: async () => {
             calls++;
@@ -202,8 +203,76 @@ test('source proof, cancellation and unsupported server never return a preview',
     );
 });
 
+test('real browser resume entrypoint refuses a replaced instance before sending any saved token', async (t) => {
+    const original = globalThis.fetch;
+    const calls: { path: string; token: string | null }[] = [];
+    globalThis.fetch = async (input, init = {}) => {
+        calls.push({
+            path: new URL(String(input)).pathname,
+            token: new Headers(init.headers).get('Authorization'),
+        });
+        return Response.json({
+            service: 'iptvnator',
+            apiVersion: 1,
+            storage: 'server',
+            auth: 'token',
+            instanceId: 'replacement',
+            capabilities: ['activity-resume-preview-v1'],
+        });
+    };
+    t.after(() => {
+        globalThis.fetch = original;
+    });
+    await assert.rejects(
+        readResumePage(
+            new ActivityResumeLibrary(
+                data.library!.url,
+                'synthetic-private-token',
+                'instance'
+            ),
+            source,
+            'instance',
+            'shared',
+            12,
+            new AbortController().signal
+        ),
+        /changed/
+    );
+    assert.deepEqual(calls, [{ path: '/api/v1/instance', token: null }]);
+});
+
+function resetSeries(data: UserData): UserData {
+    const item = {
+        id: identity(source, 'episode', '12:season:204'),
+        kind: 'episode' as const,
+        parentId: identity(source, 'series', '12'),
+        sourceId: source.id,
+        providerId: '204',
+        title: 'Synthetic',
+        raw: {},
+    };
+    return {
+        ...data,
+        positions: {
+            [item.id]: {
+                item,
+                updated: Date.parse('2026-02-01T00:00:00Z'),
+                duration: 100,
+                seconds: 0,
+                reset: true,
+            },
+        },
+    };
+}
 test('newer local series reset and exact owned pending intent suppress remote peek, foreign intent cannot', async () => {
     const page = verified(response());
+    assert.equal(
+        activityResumePreviews(resetSeries(data), {
+            started: data,
+            sources: [{ source, entries: [entry()] }],
+        }).length,
+        0
+    );
     const item = {
         id: identity(source, 'episode', '12:season:204'),
         kind: 'episode' as const,
@@ -303,6 +372,9 @@ test('actual preview hook waits for selected ownership/consent, pages only on de
     const repo = { current: { data: initial as UserData } };
     let owns = false;
     let requestMore: ((count?: number) => void) | undefined;
+    const originalAuthority =
+        ActivityResumeLibrary.prototype.supportsResumePreview;
+    ActivityResumeLibrary.prototype.supportsResumePreview = async () => true;
     const originalSource = ActivityResumeLibrary.prototype.catalogueSource;
     const originalPreview = ActivityResumeLibrary.prototype.resumePreview;
     Object.defineProperty(ActivityResumeLibrary.prototype, 'catalogueSource', {
@@ -328,6 +400,8 @@ test('actual preview hook waits for selected ownership/consent, pages only on de
         },
     });
     t.after(() => {
+        ActivityResumeLibrary.prototype.supportsResumePreview =
+            originalAuthority;
         render(null, root);
         Object.defineProperty(
             ActivityResumeLibrary.prototype,
@@ -342,7 +416,13 @@ test('actual preview hook waits for selected ownership/consent, pages only on de
         dom.window.close();
         Object.assign(globalThis, previous);
     });
-    function Harness({ complete }: { complete: boolean }) {
+    function Harness({
+        complete,
+        playing,
+    }: {
+        complete: boolean;
+        playing: boolean;
+    }) {
         const user = {
             data: repo.current.data,
             repo,
@@ -352,16 +432,16 @@ test('actual preview hook waits for selected ownership/consent, pages only on de
         } as unknown as ReturnType<typeof useUserData>;
         requestMore = useResumePreview(
             user,
-            false,
+            playing,
             complete,
             undefined,
             (value) => published.push(value)
         );
         return null;
     }
-    const show = async (complete = false) => {
+    const show = async (complete = false, playing = false) => {
         await act(async () => {
-            render(h(Harness, { complete }), root);
+            render(h(Harness, { complete, playing }), root);
             await new Promise<void>((resolve) => setTimeout(resolve, 0));
         });
     };
@@ -388,10 +468,33 @@ test('actual preview hook waits for selected ownership/consent, pages only on de
         published[published.length - 1]?.sources[0]?.entries.length,
         2
     );
-    await show(true);
-    assert.equal(published[published.length - 1], undefined);
+    await show(false, true);
+    assert.equal(
+        published[published.length - 1]?.sources[0]?.entries.length,
+        2
+    );
     requestMore?.(6);
     assert.equal(calls.length, 2);
+    await show(true);
+    repo.current.data = resetSeries(data);
+    await show();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(calls.slice(2), [
+        { limit: 12, cursor: undefined },
+        { limit: 12, cursor: 'next' },
+    ]);
+    assert.equal(
+        published[published.length - 1]?.sources[0]?.entries.length,
+        1
+    );
+    assert.equal(
+        published[published.length - 1]?.sources[0]?.entries[0]?.address.content
+            .id,
+        '301'
+    );
+    await show(true);
+    requestMore?.(6);
+    assert.equal(calls.length, 4);
 });
 test('full display and compact projection agree that latest reset commit supersedes older capture metadata', () => {
     const resume = {

@@ -19,6 +19,7 @@ import {
     mapLoadedActivityEpisodes,
 } from './activity-episode-identity';
 import type { ActivityEntry } from './server-activity';
+import { filterResumeEntries } from './activity-resume-preview';
 import { userDataScope } from './profile-runtime-owner';
 import type { Source } from '@iptvnator/tv/util';
 
@@ -111,7 +112,11 @@ export function activityResumePreviews(
     const previews: Progress[] = [];
     for (const { source, entries, resolvedEpisodes } of snapshot.sources) {
         if (!sameActivitySource(data, source)) continue;
-        for (const entry of latestSeriesEntries(data, source, entries)) {
+        for (const entry of filterResumeEntries(
+            data,
+            source,
+            Array.from(latestSeriesEntries(data, source, entries))
+        )) {
             const preview = previewForEntry(
                 source,
                 entry,
@@ -154,7 +159,8 @@ export function findActivityPreview(
             content.kind === 'episode' &&
             content.id === item.providerId &&
             item.parentId === identity(source, 'series', content.seriesId) &&
-            resumable(entry)
+            resumable(entry) &&
+            filterResumeEntries(data, source, [entry]).length === 1
         )
             return { row, entry };
     }
