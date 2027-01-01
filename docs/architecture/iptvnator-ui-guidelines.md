@@ -2210,6 +2210,12 @@ the heading, one description and the host's content.
   waves stop short of the copy. Sources: the
   block is centred, with the paste field and one filled card per source
   type; the page has no other heading, so the screen's is the `<h1>`.
+- Narrow panes (below the 900px the mascot needs beside the copy): a
+  bottom-aligned block gets a small mascot on top of it, at most 280px, in
+  the room left above the copy. It takes only leftover room, so a pane as
+  tall as its copy shows none, and under 160px of room (a landscape phone)
+  the figure is not drawn. Centred and top-aligned blocks stay without one.
+  `standby-narrow.e2e.ts` covers it.
 - The paste field (`app-welcome-paste`) takes a playlist link or the whole
   message a provider sent. It names the source it recognizes as the user
   types (the add-source dialog's detection, run locally), and its accent
