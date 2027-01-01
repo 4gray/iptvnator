@@ -167,22 +167,53 @@ export function useHomeArtwork(
         ),
         cache
     );
-    return Object.assign(
-        (item: Media) =>
-            resolve.displayPoster(
-                target(item),
-                storedMediaPoster(
-                    item,
-                    tv.data.sources.find((s) => s.id === item.sourceId),
-                    parents
-                )
-            ),
-        {
-            description: (item: Media) => resolve.description(target(item)),
-            failed: (item: Media, url: string) =>
-                resolve.failed(target(item), url),
-        }
-    );
+    const poster = (item: Media) =>
+        resolve.displayPoster(
+            target(item),
+            storedMediaPoster(
+                item,
+                tv.data.sources.find((s) => s.id === item.sourceId),
+                parents
+            )
+        );
+    useInitialResumeArtworkSettlement(tv, feature, enabled, (item) => {
+        const value = target(item);
+        return (
+            !!poster(item) ||
+            (!tv.activitySync?.prefetchedArtworkPending?.has(value.id) &&
+                resolve.settled(value))
+        );
+    });
+    return Object.assign(poster, {
+        description: (item: Media) => resolve.description(target(item)),
+        failed: (item: Media, url: string) => resolve.failed(target(item), url),
+    });
+}
+
+function useInitialResumeArtworkSettlement(
+    tv: TvModel,
+    feature: HomeFeature,
+    enabled: boolean,
+    settled: (item: Media) => boolean
+) {
+    useLayoutEffect(() => {
+        const sync = tv.activitySync;
+        const snapshot = sync?.artworkGateSnapshot;
+        if (
+            !snapshot ||
+            !enabled ||
+            !tv.ownsView() ||
+            tv.route.view !== 'home' ||
+            tv.backgroundReady !== false
+        )
+            return;
+        const visible = feature.history.slice(
+            feature.resumeWindow.start,
+            feature.resumeWindow.end || initialResumeDemand
+        );
+        if (visible.every(({ item }) => settled(item)))
+            sync.settleInitialResumeArtwork(snapshot);
+    });
 }
 
 function backgroundArtwork(

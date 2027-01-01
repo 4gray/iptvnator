@@ -198,7 +198,7 @@ export function useCatalogueArtwork(
                                         description.item,
                                         description.text
                                     );
-                                if (posters.size || description)
+                                if (checked.length || description)
                                     repaint((n) => n + 1);
                             },
                             allowExact,
@@ -208,7 +208,7 @@ export function useCatalogueArtwork(
                     } catch {
                         // Back off transport failures without storing unverified item misses.
                         if (owns())
-                            failedUntil.set(source.id, Date.now() + MISS_MS);
+                            markArtworkFailure(cache, source.id, repaint);
                     } finally {
                         if (owns() && finishRejected(cache, batch, attempted))
                             repaint((n) => n + 1);
@@ -238,6 +238,15 @@ export function useCatalogueArtwork(
         tv.ownsView() &&
         latest.current === key;
     return artworkResolver(cache, supported, owns, () => repaint((n) => n + 1));
+}
+
+function markArtworkFailure(
+    cache: CatalogueArtworkCache,
+    sourceId: string,
+    repaint: (update: (n: number) => number) => void
+) {
+    cache.failedUntil.set(sourceId, Date.now() + MISS_MS);
+    repaint((n) => n + 1);
 }
 
 function ensureArtworkScope(
@@ -367,6 +376,17 @@ function artworkResolver(
         return poster === item.poster ? item : { ...item, poster };
     };
     return Object.assign(resolve, {
+        settled(item: Media) {
+            if (item.kind === 'episode' || !supported.has(item.sourceId))
+                return true;
+            if (!owns()) return false;
+            const key = artworkKey(item);
+            return (
+                !!cache.entries.get(key) ||
+                (cache.failedUntil.get(item.sourceId) ?? 0) > Date.now() ||
+                cache.rejected.get(key)?.pending === false
+            );
+        },
         description(item: Media) {
             const entry = owns()
                 ? cache.descriptions.get(artworkKey(item))
