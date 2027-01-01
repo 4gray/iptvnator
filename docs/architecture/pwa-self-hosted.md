@@ -559,7 +559,9 @@ server; every other playback reads the provider directly.
 - `POST /stream/audio/tickets` with `{ "targetId": "<id>" }` (an id from
   `POST /provider-targets`, never a raw URL) sits behind the access guard and
   answers `{ "ticket": "<random>" }`. A ticket expires 30 minutes after
-  its last use, so a player's own reconnects keep working. The play route is the one route the access guard lets through
+  its last conversion ended, never while one runs, so a player's own
+  reconnects keep working. With every conversion taken the ticket route
+  answers `429 audio_conversion_busy` as well. The play route is the one route the access guard lets through
   without a token, because a media element cannot send an `Authorization`
   header; the ticket is its credential. In Cloudflare Tunnel mode the device
   check still refuses it, so conversion does not work there yet.
@@ -591,7 +593,7 @@ once the viewer chooses "Turn on sound" in the silent-audio notice, the view
 plays the relay address as MPEG-TS (mpegts.js) for this video only. It is
 offered for a live stream that is MPEG-TS, or an Xtream live playlist with an
 MPEG-TS twin (`liveAutoTsUrl`); a plain HLS or DASH address, a protected
-stream and a film are not relayed.
+stream and a film are not relayed. A relay that fails before its first picture returns the view to the provider's stream with a notice; after that a failure is an ordinary playback issue.
 
 ## Shared source library
 

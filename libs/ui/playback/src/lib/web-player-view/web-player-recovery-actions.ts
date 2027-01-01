@@ -67,15 +67,24 @@ export class WebPlayerRecoveryActions {
         issue: PlaybackDiagnostic | null,
         binding: PlaybackBinding
     ): void => {
-        if (!this.options.android().suspended())
-            this.options.recovery().handlePlaybackIssue(issue, binding);
+        if (this.options.android().suspended()) return;
+        // A relay that never started gives way to the provider's stream.
+        if (
+            issue &&
+            this.options.ownsBinding(binding) &&
+            this.audioRelay.failed()
+        )
+            return;
+        this.options.recovery().handlePlaybackIssue(issue, binding);
     };
 
     readonly handlePlaybackStarted = (binding: PlaybackBinding): void => {
         const { android, recovery, ownsBinding, formats } = this.options;
         if (android().suspended()) return;
         recovery().syncSession();
-        if (ownsBinding(binding) && !formats.busy()) formats.started();
+        if (!ownsBinding(binding)) return;
+        this.audioRelay.started();
+        if (!formats.busy()) formats.started();
     };
 
     readonly requestRecommendedPlayer = (

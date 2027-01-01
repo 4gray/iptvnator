@@ -202,12 +202,17 @@ describe('audio conversion route', () => {
             const response = await fetch(
                 `${origin}/stream/audio/play/${ticket}`
             );
+            // A long viewing: the ticket's idle time starts only when the
+            // conversion ends, so it is not used up while it plays.
+            clock += 120 * 60_000;
             await response.text();
+            // The server notices the disconnect a moment later.
+            await new Promise((resolve) => setTimeout(resolve, 50));
             return response.status;
         };
 
         expect(await play()).toBe(200);
-        // A reconnect of the same player within the ticket's life.
+        // A reconnect of the same player within the ticket's idle time.
         clock += 29 * 60_000;
         expect(await play()).toBe(200);
         clock += 31 * 60_000;

@@ -10,6 +10,7 @@ import {
     resolvePlaybackUrlSourceKind,
 } from '@iptvnator/playback/util';
 import { SettingsStore } from '@iptvnator/services';
+import { NotificationService } from '@iptvnator/services/notifications';
 import { AUDIO_RELAY } from '@iptvnator/services/audio-relay';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import { resolveWebPlayerIsLive } from './web-player-playback-state';
@@ -48,10 +49,15 @@ export function audioRelaySource(
 export class WebPlayerAudioRelay {
     private readonly relay = inject(AUDIO_RELAY);
     private readonly settings = inject(SettingsStore);
+    private readonly notifications = inject(NotificationService);
     private readonly source = computed(() => audioRelaySource(this.upstream()));
     private readonly state = linkedSignal({
         source: () => ({ key: this.sessionKey(), source: this.source() }),
-        computation: () => ({ url: null as string | null, pending: false }),
+        computation: () => ({
+            url: null as string | null,
+            pending: false,
+            started: false,
+        }),
     });
     /** The upstream playback, or its relayed form once turned on. */
     readonly playback = computed(() => {
@@ -92,20 +98,43 @@ export class WebPlayerAudioRelay {
         const source = this.source();
         const state = this.state();
         if (!this.relay || !source || state.url || state.pending) return false;
-        this.state.set({ url: null, pending: true });
+        this.state.set({ url: null, pending: true, started: false });
         const own = this.state();
         try {
             const url = await this.relay.open(source);
             // A new video or source since the click owns a fresh state.
             if (this.state() !== own) return true;
-            this.state.set({ url, pending: false });
+            this.state.set({ url, pending: false, started: false });
             return true;
         } catch {
             if (this.state() === own) {
-                this.state.set({ url: null, pending: false });
+                this.state.set({ url: null, pending: false, started: false });
             }
             return false;
         }
+    }
+
+    /** The engine plays: a later failure is an ordinary playback issue. */
+    started(): void {
+        const state = this.state();
+        if (state.url && !state.started) {
+            this.state.set({ ...state, started: true });
+        }
+    }
+
+    /**
+     * The engine reported a failure. A relay that never started (the server
+     * was busy, FFmpeg gave nothing) hands the view back its provider stream
+     * and says so; the result tells the caller the failure is dealt with.
+     */
+    failed(): boolean {
+        const state = this.state();
+        if (!state.url || state.started) return false;
+        this.state.set({ url: null, pending: false, started: false });
+        this.notifications.error(
+            'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.SERVER_AUDIO_FAILED'
+        );
+        return true;
     }
 }
 

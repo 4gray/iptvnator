@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { SettingsStore } from '@iptvnator/services';
 import { AUDIO_RELAY } from '@iptvnator/services/audio-relay';
+import { NotificationService } from '@iptvnator/services/notifications';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import {
     audioRelaySource,
@@ -59,12 +60,14 @@ describe('WebPlayerAudioRelay', () => {
     const serverAudioLab = signal(true);
     const isAvailable = vi.fn();
     const open = vi.fn();
+    const error = vi.fn();
 
     function create(relay: unknown = { isAvailable, open }) {
         TestBed.configureTestingModule({
             providers: [
                 { provide: AUDIO_RELAY, useValue: relay },
                 { provide: SettingsStore, useValue: { serverAudioLab } },
+                { provide: NotificationService, useValue: { error } },
             ],
         });
         return TestBed.runInInjectionContext(
@@ -78,6 +81,7 @@ describe('WebPlayerAudioRelay', () => {
         serverAudioLab.set(true);
         isAvailable.mockReset().mockResolvedValue(true);
         open.mockReset().mockResolvedValue(RELAYED);
+        error.mockReset();
     });
 
     it('is offered only with the lab on, a relay, a server and a live stream', async () => {
@@ -166,5 +170,30 @@ describe('WebPlayerAudioRelay', () => {
         expect(relay.playback()?.streamUrl).toBe(
             'https://provider.example/live/2.ts'
         );
+    });
+
+    it('returns to the provider stream when the relay never starts playing', async () => {
+        const relay = create();
+        expect(relay.failed()).toBe(false);
+        await relay.turnOn();
+
+        expect(relay.failed()).toBe(true);
+
+        expect(relay.playback()?.streamUrl).toBe(LIVE_TS);
+        expect(error).toHaveBeenCalledWith(
+            'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.SERVER_AUDIO_FAILED'
+        );
+        expect(await relay.canOffer()).toBe(true);
+    });
+
+    it('keeps the relay once it has played: a later failure is ordinary', async () => {
+        const relay = create();
+        await relay.turnOn();
+        relay.started();
+
+        expect(relay.failed()).toBe(false);
+
+        expect(relay.playback()?.streamUrl).toBe(RELAYED);
+        expect(error).not.toHaveBeenCalled();
     });
 });

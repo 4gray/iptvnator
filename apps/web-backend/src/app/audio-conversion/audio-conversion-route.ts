@@ -3,7 +3,6 @@ import express, {
     type RequestHandler,
     type Response,
 } from 'express';
-import { randomBytes } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import { createLogger } from '@iptvnator/shared/logging';
 import {
@@ -15,12 +14,10 @@ import {
     spawnConverter,
     type AudioConversionOptions,
 } from './audio-conversion-config';
+import { AudioConversionTickets } from './audio-conversion-tickets';
 import { AUDIO_CONVERSION_PLAY_PATH } from './audio-conversion-path';
 
 const logger = createLogger('web-backend-audio');
-
-const TICKET_TTL_MS = 30 * 60_000;
-const MAX_TICKETS = 64;
 
 export interface AudioConversionDeps {
     readonly cors: RequestHandler;
@@ -70,8 +67,7 @@ export function mountAudioConversion(
         });
     });
 
-    const now = options.now ?? Date.now;
-    const tickets = new Map<string, { readonly url: URL; expires: number }>();
+    const tickets = new AudioConversionTickets(options.now ?? Date.now);
     app.options('/stream/audio/tickets', deps.cors);
     app.post(
         '/stream/audio/tickets',
@@ -89,12 +85,13 @@ export function mountAudioConversion(
                 refuse(res, 404, 'PROVIDER_TARGET_NOT_FOUND');
                 return;
             }
-            for (const [id, entry] of tickets) {
-                if (entry.expires <= now() || tickets.size >= MAX_TICKETS)
-                    tickets.delete(id);
+            // Refused here too, so the player keeps its stream when all
+            // conversions are taken.
+            if (running >= limit) {
+                refuse(res, 429, 'audio_conversion_busy');
+                return;
             }
-            const ticket = randomBytes(32).toString('base64url');
-            tickets.set(ticket, { url, expires: now() + TICKET_TTL_MS });
+            const ticket = tickets.issue(url);
             res.set('Cache-Control', 'no-store').json({ ticket });
         }
     );
@@ -104,20 +101,17 @@ export function mountAudioConversion(
         deps.cors,
         async (req, res) => {
             const ticket = String(req.params['ticket']);
-            const entry = tickets.get(ticket);
-            if (!entry || entry.expires <= now()) {
-                tickets.delete(ticket);
+            const url = tickets.url(ticket);
+            if (!url) {
                 refuse(res, 404, 'audio_conversion_ticket_unknown');
                 return;
             }
-            // A player reconnects on its own: a ticket lives while in use.
-            entry.expires = now() + TICKET_TTL_MS;
-            const url = entry.url;
             if (running >= limit) {
                 refuse(res, 429, 'audio_conversion_busy');
                 return;
             }
             running++;
+            const endTicket = tickets.begin(ticket);
             const upstream = new AbortController();
             let source: Readable | null = null;
             let child: ReturnType<typeof start> | null = null;
@@ -127,6 +121,7 @@ export function mountAudioConversion(
                 if (released) return;
                 released = true;
                 running--;
+                endTicket();
                 if (idle) clearTimeout(idle);
                 upstream.abort();
                 source?.destroy();
