@@ -1465,6 +1465,7 @@
         "REPORT_PRIVACY": "Copia datos técnicos sin URL del flujo, credenciales ni mensajes de error originales.",
         "AUDIO_NOT_DECODED": {
             "TRY_EMBEDDED_MPV": "No se está decodificando audio. Si este vídeo debería tener sonido, es probable que el reproductor del navegador no admita su formato de audio (como Dolby o DTS). El MPV integrado puede reproducirlo.",
+            "TRY_BUILT_IN_PLAYER": "No se está decodificando audio. Si este vídeo debería tener sonido, es probable que el reproductor web no admita su formato de audio (como Dolby o DTS). El reproductor integrado sí.",
             "TRY_EXTERNAL": "No se está decodificando audio. Si este vídeo debería tener sonido, es probable que el reproductor del navegador no admita su formato de audio (como Dolby o DTS). Prueba MPV o VLC.",
             "SWITCH_TO_EMBEDDED_MPV": "Cambiar a MPV integrado"
         }

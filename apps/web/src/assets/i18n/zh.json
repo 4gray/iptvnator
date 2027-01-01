@@ -1465,6 +1465,7 @@
         "REPORT_PRIVACY": "复制技术信息，不包含流地址、凭据或原始错误消息。",
         "AUDIO_NOT_DECODED": {
             "TRY_EMBEDDED_MPV": "未解码任何音频。如果此视频应有声音，浏览器播放器可能不支持其音频格式（如 Dolby 或 DTS）。嵌入式 MPV 可以播放。",
+            "TRY_BUILT_IN_PLAYER": "未解码到音频。如果此视频应该有声音，网页播放器可能无法播放其音频格式（如 Dolby 或 DTS）。内置播放器可以播放。",
             "TRY_EXTERNAL": "未解码任何音频。如果此视频应有声音，浏览器播放器可能不支持其音频格式（如 Dolby 或 DTS）。请尝试 MPV 或 VLC。",
             "SWITCH_TO_EMBEDDED_MPV": "切换到嵌入式 MPV"
         }

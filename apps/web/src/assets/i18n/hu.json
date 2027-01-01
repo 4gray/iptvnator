@@ -1465,6 +1465,7 @@
         "REPORT_PRIVACY": "A vágólapra csak a műszaki információk kerülnek; az adatfolyamok URL-címe, a hitelesítési adatok és az eredeti hibaüzenetek nem.",
         "AUDIO_NOT_DECODED": {
             "TRY_EMBEDDED_MPV": "A lejátszó nem dekódol hangot. Ha a videóhoz hang is tartozik, a böngészőalapú lejátszó valószínűleg nem támogatja a hangformátumát (például Dolby vagy DTS). A beágyazott MPV viszont támogatja ezt a hangformátumot.",
+            "TRY_BUILT_IN_PLAYER": "Nincs dekódolt hang. Ha ennek a videónak lennie kellene hangjának, a webes lejátszó valószínűleg nem tudja lejátszani a hangformátumát (például Dolby vagy DTS). A beépített lejátszó igen.",
             "TRY_EXTERNAL": "A lejátszó nem dekódol hangot. Ha a videóhoz hang is tartozik, a böngészőalapú lejátszó valószínűleg nem támogatja a hangformátumát (például Dolby vagy DTS). Próbálja ki az MPV-t vagy a VLC-t.",
             "SWITCH_TO_EMBEDDED_MPV": "Váltás a beágyazott MPV-re"
         }
