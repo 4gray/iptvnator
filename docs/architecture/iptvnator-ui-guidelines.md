@@ -2368,6 +2368,13 @@ already stacked but the component has not.
   More opens a `MatBottomSheet`, not a menu: full width, rows 52px tall,
   groups split by a hairline, no arrow to the trigger. The sheet frame is
   themed once in `m3-theme.scss`.
+- The tab bar owns the bottom edge. `index.html` asks for
+  `viewport-fit=cover`, without which iOS reports every
+  `env(safe-area-inset-*)` as 0: the bar pads itself by the bottom inset
+  (home indicator, rounded corners) and `body` by the side insets. Pages
+  above the bar do not add the bottom inset again. `styles.scss` publishes
+  `--app-tab-bar-height` on touch phones; toasts and the update card add it
+  to their bottom offset, so nothing floats on the bar.
 - The programme guide keeps its grid on a phone but gives it the room: the
   channel column is 132px instead of 232px (`epgGuideChannelColumnPx()`, a signal
   on the phone query that the scroll maths read too) and drops the channel

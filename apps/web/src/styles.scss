@@ -169,6 +169,30 @@ html:is(.electron, .tv-shell) > body {
     user-select: none;
 }
 
+// The page covers the whole screen (`viewport-fit=cover` in index.html), the
+// only way iOS reports the safe area at all. Sideways, a phone's notch and
+// rounded corners get their room back here; the bottom inset belongs to
+// whatever sits at the bottom edge (the tab bar, a sheet, a toast).
+body {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+}
+
+// Touch phones: the bottom tab bar (`app-workspace-shell-tab-bar`) is the
+// bottom edge. Its height is published here, so what floats above the
+// bottom edge (toasts, the update card) clears the bar, and the bar itself
+// holds the home indicator's inset, so the pages above it do not add it
+// again.
+@media #{bp.width-below(phone)} and (pointer: coarse) {
+    html {
+        --app-tab-bar-height: 60px;
+    }
+
+    .settings-container {
+        --settings-safe-bottom: 0px;
+    }
+}
+
 // Text fields remain selectable in every runtime.
 input,
 textarea {
@@ -396,6 +420,18 @@ body.dark-theme {
     );
 }
 
+// A toast floats above the bottom edge: Material's own 8px, plus the tab
+// bar where there is one and the home indicator's inset, which would
+// otherwise take the taps meant for the toast's action. The class is doubled
+// on purpose: Material injects `.mat-mdc-snack-bar-container { margin: 8px }`
+// after this stylesheet, and at equal specificity its shorthand would win.
+.mat-mdc-snack-bar-container.mat-mdc-snack-bar-container {
+    margin-bottom: calc(
+        var(--app-space-2) + var(--app-tab-bar-height, 0px) +
+            env(safe-area-inset-bottom)
+    );
+}
+
 // Reserve room for active bottom controls, including connection recovery,
 // wrapped save buttons and settings toasts that already clear the save bar.
 body:has(
@@ -442,7 +478,9 @@ body:has(.app-notification--above-save-bar) app-pwa-update-notification {
 
 // Settings pages keep a save bar at the bottom; the toast clears it.
 .mat-mdc-snack-bar-container.app-notification--above-save-bar {
-    margin-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    margin-bottom: calc(
+        76px + var(--app-tab-bar-height, 0px) + env(safe-area-inset-bottom, 0px)
+    );
 }
 
 // WCAG-friendly visually-hidden helper — content stays in the
