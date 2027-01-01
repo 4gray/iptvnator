@@ -11,6 +11,7 @@ import { WORKSPACE_CATEGORY_SORT_STORAGE_KEY } from '@iptvnator/portal/shared/ut
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
 import { XtreamContentLoadState } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+// One line on purpose: this spec sits at the file length limit.
 // prettier-ignore
 import { CatalogCategoriesFoldService, LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
 import {
@@ -279,20 +280,18 @@ describe('WorkspaceContextPanelComponent', () => {
             Array.from(
                 fixture.nativeElement.querySelectorAll('.rail-header__action')
             ) as HTMLButtonElement[];
-        // Search, sort and manage wait for the list; hiding the rail does not.
-        expect(actions()).toHaveLength(4);
-        expect(actions().filter((b) => b.disabled)).toHaveLength(3);
-        expect(fixture.componentInstance.focusTarget()).toBe(actions()[3]);
+        expect(actions()).toHaveLength(3);
+        expect(actions().every((button) => button.disabled)).toBe(true);
+        expect(fixture.componentInstance.focusTarget()).toBeNull();
 
         xtreamCategories.set(loaded);
         xtreamIsLoadingCategories.set(false);
         fixture.detectChanges();
 
-        expect(actions()).toHaveLength(4);
+        expect(actions()).toHaveLength(3);
         expect(actions()[0].disabled).toBe(false);
         expect(actions()[1].disabled).toBe(false);
-        // The hide chevron leads, as on the live rail.
-        expect(fixture.componentInstance.focusTarget()).toBe(actions()[3]);
+        expect(fixture.componentInstance.focusTarget()).toBe(actions()[0]);
     });
 
     it('keeps local xtream loading states quiet when no import is running', () => {
@@ -737,11 +736,14 @@ describe('WorkspaceContextPanelComponent', () => {
         });
 
         it('folds a VOD rail through the catalog fold, not the live panels', () => {
-            const hide = jest
-                .spyOn(TestBed.inject(CatalogCategoriesFoldService), 'hide')
-                .mockImplementation();
+            const fold = TestBed.inject(CatalogCategoriesFoldService);
+            const hide = jest.spyOn(fold, 'hide').mockImplementation();
             fixture.componentRef.setInput('section', 'vod');
             xtreamSelectedCategoryId.set(1);
+            fixture.detectChanges();
+            // No catalog title on screen (a title's own page): no way back.
+            expect(hideButton()).toBeNull();
+            fold.registerDropdownHost();
             fixture.detectChanges();
             hideButton()?.click();
             expect(hide).toHaveBeenCalledTimes(1);

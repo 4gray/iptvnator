@@ -206,6 +206,9 @@ describe('CatalogCategoriesFoldService', () => {
         );
         TestBed.tick();
         expect(dropdown.shown()).toBe(false);
+        // The rail may offer its hide button only while this view is up.
+        const fold = TestBed.inject(CatalogCategoriesFoldService);
+        expect(fold.hasDropdownHost()).toBe(true);
 
         document.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'b', ctrlKey: true })
@@ -221,6 +224,7 @@ describe('CatalogCategoriesFoldService', () => {
         expect(dropdown.shown()).toBe(false);
 
         TestBed.resetTestingModule();
+        expect(fold.hasDropdownHost()).toBe(false);
         document.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'b', ctrlKey: true })
         );

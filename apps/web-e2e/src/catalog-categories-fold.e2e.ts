@@ -40,8 +40,18 @@ test('@xtream @web the movie categories rail folds into the catalog title', asyn
     const before = await cardsInFirstRow();
     await page.screenshot({ path: testInfo.outputPath('rail-open.png') });
 
+    // A title's own page has no dropdown to come back through, so the rail
+    // keeps its chevron to itself there.
+    const hide = rail.locator('[data-test-id="context-hide-categories"]');
+    await cards.first().click();
+    await expect(page.locator('app-portal-detail-shell h1')).toBeVisible();
+    await expect(firstCategory).toBeVisible();
+    await expect(hide).toHaveCount(0);
+    await page.goBack();
+    await expect(cards.first()).toBeVisible();
+
     // The chevron folds the rail; focus lands on the way back.
-    await rail.locator('[data-test-id="context-hide-categories"]').click();
+    await hide.click();
     await expect(panel).toHaveClass(FOLDED);
     await expect(dropdown).toBeFocused();
     await expect.poll(cardsInFirstRow).toBeGreaterThan(before);

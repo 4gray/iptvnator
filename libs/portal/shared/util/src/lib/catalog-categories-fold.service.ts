@@ -85,6 +85,20 @@ export class CatalogCategoriesFoldService {
         return choice === null ? this.touchTablet() : choice === 'hidden';
     });
 
+    /**
+     * A view that turns its title into the category dropdown is on screen,
+     * so a folded rail has a way back. A title's own page has none: the
+     * rail keeps its hide button to itself there.
+     */
+    readonly hasDropdownHost = computed(() => this.dropdownHosts() > 0);
+    private readonly dropdownHosts = signal(0);
+
+    /** Returns the release for the host's destruction. */
+    registerDropdownHost(): () => void {
+        this.dropdownHosts.update((count) => count + 1);
+        return () => this.dropdownHosts.update((count) => count - 1);
+    }
+
     hide(): void {
         this.choose('hidden');
     }
@@ -148,9 +162,11 @@ export function injectCatalogCategoriesDropdown(): {
             }
         };
         doc.addEventListener('keydown', onKeydown);
-        inject(DestroyRef).onDestroy(() =>
-            doc.removeEventListener('keydown', onKeydown)
-        );
+        const releaseHost = fold.registerDropdownHost();
+        inject(DestroyRef).onDestroy(() => {
+            doc.removeEventListener('keydown', onKeydown);
+            releaseHost();
+        });
         // Folding removes the rail's hide button from under the focus: the
         // title's dropdown, the way back, takes it once rendered.
         let wasShown: boolean | null = null;

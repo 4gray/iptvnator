@@ -174,6 +174,8 @@ export class WorkspaceContextPanelComponent {
     readonly canHideCategories = computed(
         () =>
             this.presentation() === 'sidebar' &&
+            (this.isLiveSection() ||
+                this.catalogCategoriesFold.hasDropdownHost()) &&
             !this.contextDrawer?.isOpen() &&
             !(
                 this.context().provider === 'xtreams' &&

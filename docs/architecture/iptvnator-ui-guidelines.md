@@ -1032,7 +1032,10 @@ and operates a timeline programme from the keyboard.
   same popover, and takes focus when the chevron folds the rail. A title's
   details then take the whole content width. Every view under a folded rail
   needs its own way to the categories: the "No category selected" view,
-  which has no title, offers "Choose category" as its action.
+  which has no title, offers "Choose category" as its action. The rail
+  shows its hide chevron only while such a view is on screen
+  (`hasDropdownHost`): a title's own page has no way back, so it cannot
+  fold the rail there.
   `catalog-categories-fold.e2e.ts` and `tablet-catalog-categories.e2e.ts`
   cover it.
 - Compact desktop band (UI-67): between 641px and 1100px
