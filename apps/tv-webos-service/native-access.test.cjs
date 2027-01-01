@@ -270,6 +270,32 @@ test('descriptor pressure recovery retains conservative memory admission when me
     assert.ok(results.every(item=>!item.error&&item.response.status===200));
     assert.ok(fixture.counts().peak<=4);
 });
+test('completed requests stop counting against a previous memory snapshot when meminfo becomes unavailable',async(t)=>{
+    // The initial measurement leaves a 1 MiB budget after headroom. Three
+    // completed requests must not permanently consume the socket reserves.
+    const state={limit:64,open:10,availableKb:5*1024};
+    const fixture=await adaptiveFixture(t,state,5);
+    assert.equal((await fixture.send().result).error,null);
+    state.memUnavailable=true;
+    for(let i=0;i<4;i++) {
+        const reply=await fixture.send(65536,500).result;
+        assert.equal(reply.error,null,'completed requests must not exhaust the fallback budget');
+    }
+    assert.ok(state.reads.memory>1);
+    assert.equal(fixture.counts().requests,5);
+});
+test('a measured memory shortage retires idle pooled sockets even when no requests are active',async(t)=>{
+    // One descriptor slot forces a fresh sample for the next request.
+    const state={limit:64,open:55,availableKb:32*1024};
+    const fixture=await adaptiveFixture(t,state,5);
+    assert.equal((await fixture.send().result).error,null);
+    assert.equal(fixture.counts().sockets,1);
+    state.availableKb=0;
+    assert.match((await fixture.send(65536,200).result).error.message,/timed out/);
+    assert.ok(state.reads.memory>1);
+    assert.equal(fixture.counts().requests,1);
+    assert.equal(fixture.counts().sockets,0,'idle sockets must be released under measured memory pressure');
+});
 test('real memory pressure stays constrained until a fresh available-memory sample',async(t)=>{
     const state={limit:64,open:10,memoryPressure:true,availableKb:32*1024};
     const fixture=await adaptiveFixture(t,state,20);

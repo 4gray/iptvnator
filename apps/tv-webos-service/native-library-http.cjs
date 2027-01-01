@@ -115,18 +115,23 @@ function admission(files, retireIdle, report) {
                 var slots=knownFd ?
                     softLimit-descriptorHeadroom(softLimit)-descriptors-active :
                     UNKNOWN_BUDGET-active;
-                if (knownFd && slots<=0){limitKnown=false;shrink();}
+                var descriptorPressure=knownFd && slots<=0;
+                if (descriptorPressure) limitKnown=false;
                 memorySampleAt=monotonic();
                 if (bytes===null) {
                     memoryBudget=measuredMemory?Math.min(memoryBudget,UNKNOWN_MEMORY_BUDGET):UNKNOWN_MEMORY_BUDGET;
-                    if(!measuredMemory)snapshotDebt=0;
                     slots=Math.min(slots,UNKNOWN_BUDGET-active);
                 } else {
                     measuredMemory=true;
                     memoryBudget=Math.max(0,bytes-Math.max(4*1024*1024,Math.floor(bytes/10)));
-                    snapshotDebt=0;
                 }
-                if (remainingMemory()<0) shrink();
+                // Debt belongs to one sampling interval. During fallback keep
+                // the last lower budget (including zero) and live reservations,
+                // but do not accumulate every completed request indefinitely.
+                snapshotDebt=0;
+                var freeBytes=remainingMemory();
+                if (descriptorPressure || freeBytes<0 ||
+                    (queue.length && freeBytes<initialCost(queue[0]))) shrink();
                 snapshotSlots=Math.max(0,slots);
                 snapshotKnownFd=knownFd; snapshotKnownMemory=bytes!==null;
                 snapshotMeasured=knownFd && snapshotKnownMemory;
@@ -175,7 +180,7 @@ function admission(files, retireIdle, report) {
         if(snapshotMeasured&&queue.length&&active>=width&&now>=backoffUntil&&now-lastGrowth>=PRESSURE_RETRY_MS) return false;
         if(queue.length&&(snapshotCapacity()<=0||remainingMemory()<initialCost(queue[0]))) return false;
         // Retired body/connection resources may still await GC or remain idle.
-        // Their debt is conservatively reserved until the next actual sample.
+        // Their debt is conservatively reserved until the next resource check.
         if(remainingMemory()<Math.max(SOCKET_RESERVE,bodyUsage().largest)) return false;
         return true;
     }
