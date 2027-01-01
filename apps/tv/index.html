@@ -4,8 +4,173 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
         <title>IPTVnator TV</title>
+        <style>
+            .tv-startup-screen {
+                position: fixed;
+                top: 0;
+                right: 0;
+                bottom: 0;
+                left: 0;
+                z-index: 10000;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                flex-direction: column;
+                background: #0b1018;
+                color: #f2f5fa;
+                font-family: Arial, sans-serif;
+                text-align: center;
+            }
+            #tv-boot-splash {
+                z-index: 10001;
+            }
+            .tv-startup-brand {
+                position: relative;
+                width: 720px;
+                height: 256px;
+            }
+            .tv-startup-logo,
+            .tv-startup-wordmark {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+            }
+            .tv-startup-logo {
+                width: 256px;
+                height: 256px;
+                animation: tv-logo-out 4s ease both;
+            }
+            .tv-startup-wordmark {
+                font-size: 104px;
+                font-weight: 700;
+                white-space: nowrap;
+            }
+            #tv-boot-splash .tv-startup-wordmark {
+                animation: tv-name-in 4s ease both;
+            }
+            .tv-startup-spinner {
+                display: block;
+                width: 48px;
+                height: 48px;
+                box-sizing: border-box;
+                margin: 24px auto 0;
+                border: 5px solid rgba(243, 245, 248, 0.2);
+                border-top-color: #f3f5f8;
+                border-radius: 50%;
+                animation: tv-startup-spin 2s linear infinite;
+            }
+            #tv-boot-splash .tv-startup-wait {
+                animation: tv-wait-in 4s ease both;
+            }
+            #tv-boot-splash.tv-startup-ready .tv-startup-wait {
+                visibility: hidden;
+            }
+            @media (max-width: 1280px) {
+                .tv-startup-brand {
+                    width: 520px;
+                    height: 180px;
+                }
+                .tv-startup-logo {
+                    width: 180px;
+                    height: 180px;
+                }
+                .tv-startup-wordmark {
+                    font-size: 76px;
+                }
+            }
+            @keyframes tv-logo-out {
+                0%,
+                40% {
+                    opacity: 1;
+                    transform: translate(-50%, -50%) scale(1);
+                }
+                100% {
+                    opacity: 0;
+                    transform: translate(-50%, -50%) scale(0.8);
+                }
+            }
+            @keyframes tv-name-in {
+                0%,
+                40% {
+                    opacity: 0;
+                    transform: translate(-50%, -50%) scale(0.94);
+                }
+                100% {
+                    opacity: 1;
+                    transform: translate(-50%, -50%) scale(1);
+                }
+            }
+            @keyframes tv-wait-in {
+                0%,
+                90% {
+                    opacity: 0;
+                }
+                100% {
+                    opacity: 1;
+                }
+            }
+            .tv-startup-sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                padding: 0;
+                margin: -1px;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
+                border: 0;
+            }
+            @keyframes tv-startup-spin {
+                to {
+                    transform: rotate(360deg);
+                }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .tv-startup-logo {
+                    display: none;
+                }
+                #tv-boot-splash .tv-startup-wordmark,
+                #tv-boot-splash .tv-startup-wait {
+                    animation: none;
+                    opacity: 1;
+                }
+                .tv-startup-spinner {
+                    animation: none;
+                }
+            }
+        </style>
+        <noscript>
+            <style>
+                #tv-boot-splash {
+                    display: none;
+                }
+            </style>
+        </noscript>
     </head>
     <body>
+        <div
+            id="tv-boot-splash"
+            class="tv-startup-screen"
+            role="status"
+            aria-live="polite"
+        >
+            <div class="tv-startup-brand" aria-hidden="true">
+                <img
+                    class="tv-startup-logo"
+                    src="./large-icon.png"
+                    alt=""
+                    width="256"
+                    height="256"
+                />
+                <strong class="tv-startup-wordmark">IPTVnator</strong>
+            </div>
+            <div class="tv-startup-wait" aria-hidden="true">
+                <span class="tv-startup-spinner"></span>
+            </div>
+            <span class="tv-startup-sr-only">Starting IPTVnator.</span>
+        </div>
+        <noscript>IPTVnator requires JavaScript to start.</noscript>
         <div id="app"></div>
         <script type="module" src="/src/main.tsx"></script>
     </body>
