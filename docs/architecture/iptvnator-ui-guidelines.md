@@ -2372,6 +2372,11 @@ already stacked but the component has not.
   hidden, and on a touch phone the zoom slider too.
 - In narrow catalog panes, Refine shares a row with the category title and
   count. Sort and filter chips wrap below when present.
+  The chips share one 32px height, whether a chip is a plain label (sort) or
+  a removable Material button.
+- The "All channels" overview of a live source opens as a list on a phone
+  and lists that view first in its toggle (`restoreLiveOverviewViewMode`,
+  `liveOverviewViewModes`); a saved choice wins on any screen.
 - The shell context panel (categories, filters, settings sections) is an
   off-canvas drawer: hidden by default so the route content owns the full
   pane, opened from a toggle in the workspace header, closed by selection,
