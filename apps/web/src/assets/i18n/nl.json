@@ -3255,6 +3255,18 @@
         "PAIR_SCAN": "Tik in het gedeelte 'Connectivity' op het QR-pictogram om deze code te scannen. U kunt de code ook scannen met de camera van uw telefoon en de link openen in de IPTVnator-app om toegang aan te vragen. Zorg ervoor dat beide apparaten met hetzelfde netwerk zijn verbonden."
     },
     "SOURCE_SYNC": {
+        "FIND_TITLE": "Servers op je netwerk",
+        "FIND_HINT": "Vind IPTVnator-servers die op je thuisnetwerk draaien.",
+        "FIND": "Zoeken op netwerk",
+        "FINDING": "Je netwerk wordt doorzocht…",
+        "FOUND_COUNT": "Gevonden servers: {{count}}",
+        "FIND_EMPTY": "Geen servers gevonden. Controleer of de server draait en op hetzelfde netwerk zit, of voer het adres in.",
+        "FIND_EMPTY_MAC": "Als macOS om toegang tot je lokale netwerk vraagt, sta dit toe en zoek opnieuw.",
+        "FIND_ADDED": "Al toegevoegd",
+        "FIND_MOVED": "Opgeslagen als {{address}}, dat niet reageert.",
+        "FIND_TOKEN": "Toegangstoken vereist.",
+        "FIND_PAIRED_ONLY": "IPTVnator op een andere computer. Deze accepteert alleen gekoppelde browsers en Android-apparaten, dus de desktop-app kan geen verbinding maken.",
+        "FIND_USE_ADDRESS": "Dit adres gebruiken",
         "ACTIVE": "Actief",
         "USE_LOCAL": "Lokale bibliotheek gebruiken",
         "ADD": "Server toevoegen",

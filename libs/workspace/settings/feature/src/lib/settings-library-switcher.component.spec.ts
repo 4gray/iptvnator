@@ -257,4 +257,114 @@ describe('Settings library switcher', () => {
             'SOURCE_SYNC.CONNECTION_RECOVERY'
         );
     });
+
+    describe('search in the home network', () => {
+        const found = {
+            apiUrl: 'http://192.168.1.20:4333/api',
+            instanceId: 'nas',
+            host: 'nas.home.test',
+            auth: 'token' as 'token' | 'none',
+            pairedOnly: false,
+        };
+        const discover = vi.fn();
+
+        async function search(...servers: object[]) {
+            discover.mockResolvedValue(servers);
+            Object.assign(window.electron, { sourceSyncDiscover: discover });
+            await render();
+            expect(discover).not.toHaveBeenCalled();
+            find('server-find').click();
+            await settle();
+        }
+
+        it('is absent where the app cannot look around the network', async () => {
+            await render();
+            expect(find('server-find')).toBeNull();
+        });
+
+        it('prefills a protected server and waits for its token', async () => {
+            await search(found);
+            change.mockClear();
+            find('server-found-connect').click();
+            await settle();
+            expect(change).not.toHaveBeenCalled();
+            expect((find('source-server-url') as HTMLInputElement).value).toBe(
+                found.apiUrl
+            );
+            expect(document.activeElement).toBe(find('source-server-token'));
+            await input('source-server-token', 'synthetic');
+            find('source-server-connect').click();
+            await settle();
+            expect(change).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    action: 'select',
+                    apiUrl: found.apiUrl,
+                    name: found.host,
+                    token: 'synthetic',
+                })
+            );
+        });
+
+        it('connects to an open server at once and reports a failure', async () => {
+            await search({ ...found, auth: 'none' });
+            change.mockReset().mockRejectedValue(new Error('offline'));
+            find('server-found-connect').click();
+            await settle();
+            expect(change).toHaveBeenCalledWith({
+                action: 'select',
+                apiUrl: found.apiUrl,
+                name: found.host,
+            });
+            expect(find('source-server-message').textContent).toContain(
+                'SOURCE_SYNC.CONNECTION_FAILED'
+            );
+        });
+
+        it('offers no connection to a server that only accepts paired devices', async () => {
+            await search({ ...found, pairedOnly: true });
+            expect(find('server-found').textContent).toContain(
+                'SOURCE_SYNC.FIND_PAIRED_ONLY'
+            );
+            expect(find('server-found-connect')).toBeNull();
+        });
+
+        it('leaves a saved server alone while its own address works', async () => {
+            await search({ ...found, instanceId: server.instanceId });
+            expect(find('server-found').textContent).toContain(
+                'SOURCE_SYNC.FIND_ADDED'
+            );
+            expect(find('server-found-connect')).toBeNull();
+            expect(find('server-found-move')).toBeNull();
+        });
+
+        it('asks for the token again before a saved server moves to a new address', async () => {
+            change.mockRejectedValue(new Error('SOURCE_SYNC.OFFLINE'));
+            await search({ ...found, instanceId: server.instanceId });
+            change.mockReset().mockResolvedValue(4);
+            find('server-found-move').click();
+            await settle();
+            expect(change).not.toHaveBeenCalled();
+            expect((find('source-server-url') as HTMLInputElement).value).toBe(
+                found.apiUrl
+            );
+            expect(document.activeElement).toBe(find('source-server-token'));
+            await input('source-server-token', 'synthetic');
+            find('source-server-connect').click();
+            await settle();
+            expect(change).toHaveBeenCalledWith({
+                action: 'save',
+                apiUrl: found.apiUrl,
+                previous: server,
+                token: 'synthetic',
+                name: server.name,
+            });
+        });
+
+        it('says so when nothing answers', async () => {
+            await search();
+            expect(find('server-find-status').textContent).toContain(
+                'SOURCE_SYNC.FIND_EMPTY'
+            );
+        });
+    });
 });
