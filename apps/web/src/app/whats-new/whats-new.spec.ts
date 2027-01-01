@@ -1,5 +1,6 @@
-import { signal } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { MatDialog } from '@angular/material/dialog';
 import { NavigationEnd, Router } from '@angular/router';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
@@ -14,8 +15,12 @@ import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 import { PwaUpdateService } from '@iptvnator/workspace/runtime/data-access';
 import { Subject } from 'rxjs';
+import { AppConfig } from '../../environments/environment';
 import { WhatsNewHostComponent } from './whats-new-host.component';
-import { pendingWhatsNewVersion } from './whats-new-panel.component';
+import {
+    pendingWhatsNewVersion,
+    WhatsNewPanelComponent,
+} from './whats-new-panel.component';
 
 describe('pendingWhatsNewVersion', () => {
     it.each([
@@ -165,5 +170,88 @@ describe('WhatsNewHostComponent', () => {
 
         fixture.componentRef.setInput('blocked', true);
         expect(shown()).toBe(false);
+    });
+});
+
+@Component({ selector: 'app-whats-new-host', template: '' })
+class HostStub {
+    readonly version = input.required<string>();
+    readonly blocked = input(false);
+    readonly finished = output<void>();
+}
+
+describe('WhatsNewPanelComponent', () => {
+    const config = AppConfig as { version: string };
+    const originalVersion = config.version;
+    const key = 'whatsNewSeenVersion';
+
+    beforeEach(() => {
+        localStorage.removeItem(key);
+        config.version = '0.27.0';
+        TestBed.configureTestingModule({
+            imports: [WhatsNewPanelComponent],
+        }).overrideComponent(WhatsNewPanelComponent, {
+            set: { imports: [HostStub] },
+        });
+    });
+
+    afterEach(() => {
+        localStorage.removeItem(key);
+        config.version = originalVersion;
+        jest.restoreAllMocks();
+    });
+
+    /** Starts the app once; the deferred host resolves asynchronously. */
+    async function start(ready = true) {
+        const fixture = TestBed.createComponent(WhatsNewPanelComponent);
+        const settle = async () => {
+            fixture.detectChanges();
+            await fixture.whenStable();
+            await new Promise((resolve) => setTimeout(resolve));
+            fixture.detectChanges();
+        };
+        fixture.componentRef.setInput('ready', ready);
+        await settle();
+        const host = () =>
+            fixture.debugElement.query(By.directive(HostStub))
+                ?.componentInstance as HostStub | undefined;
+        return { fixture, host, settle };
+    }
+
+    it('waits for the first page', async () => {
+        const { fixture, host, settle } = await start(false);
+        expect(host()).toBeUndefined();
+
+        fixture.componentRef.setInput('ready', true);
+        await settle();
+        expect(host()?.version()).toBe('0.27.0');
+    });
+
+    it('remembers a finished release, so the next start has no card', async () => {
+        const first = await start();
+        first.host()?.finished.emit();
+        first.fixture.detectChanges();
+
+        expect(first.host()).toBeUndefined();
+        expect(localStorage.getItem(key)).toBe('0.27');
+        expect((await start()).host()).toBeUndefined();
+
+        config.version = '0.28.0';
+        expect((await start()).host()).toBeDefined();
+    });
+
+    it('works for the session where storage is not available', async () => {
+        jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+            throw new Error('denied');
+        });
+        jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+            throw new Error('denied');
+        });
+        const { fixture, host } = await start();
+        expect(host()).toBeDefined();
+
+        host()?.finished.emit();
+        fixture.detectChanges();
+        expect(host()).toBeUndefined();
     });
 });

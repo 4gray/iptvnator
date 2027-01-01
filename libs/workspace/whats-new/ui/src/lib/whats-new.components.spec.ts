@@ -118,6 +118,18 @@ describe("What's new components", () => {
             );
         });
 
+        it('opens the release notes of the version on show', () => {
+            render('0.27.1')
+                .querySelector<HTMLElement>(
+                    '[data-test-id="whats-new-section-notes"]'
+                )
+                ?.click();
+
+            expect(dialog.open.mock.calls[0][1].data).toMatchObject({
+                initialVersion: '0.27.0',
+            });
+        });
+
         it('does not mention features this app lacks', () => {
             audience.set({ desktop: false, hasXtream: true });
 
