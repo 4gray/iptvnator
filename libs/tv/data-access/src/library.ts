@@ -313,15 +313,11 @@ export class ServerLibrary {
         );
     }
 
-    async activitySource(
-        sourceId: string,
-        signal: AbortSignal,
-        coalesceRead = false
-    ) {
+    // Personal history/activity verification must read the current source after its context.
+    async activitySource(sourceId: string, signal: AbortSignal) {
         const document = (await this.profileRequest(
             '/playlists/' + encodeURIComponent(sourceId),
-            signal,
-            { coalesceRead }
+            signal
         )) as Playlist;
         return librarySource(document, this.expectedInstance);
     }

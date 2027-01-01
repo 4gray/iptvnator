@@ -3,11 +3,16 @@ import assert from 'node:assert/strict';
 import { emptyActivityState } from '@iptvnator/shared/interfaces/activity-sync';
 import {
     createActivityReadConsent,
+    createHistoryConsent,
+    readServerActivity,
+    ServerLibrary,
     isTransientLibraryError,
     libraryFetch,
     TvActivityWriter,
 } from '@iptvnator/tv/data-access';
 import { initialData } from '@iptvnator/tv/util';
+import { TvActivityTransport } from '../data-access/src/tv-activity-transport';
+import { TvHistoryTransport } from '../data-access/src/tv-history-transport';
 
 type Call = { uri: string; payload: Record<string, unknown> };
 const backend = 'https://library.example.test/api';
@@ -15,7 +20,11 @@ const instanceId = 'synthetic-instance';
 const requestUri = 'luna://com.iptvnator.tv.synthetic.service/libraryRequest';
 const replyUri = 'luna://com.iptvnator.tv.synthetic.service/libraryReply';
 
-function mockNative(respond: (call: Call) => Record<string, unknown>) {
+function mockNative(
+    respond: (
+        call: Call
+    ) => Record<string, unknown> | Promise<Record<string, unknown>>
+) {
     const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
     const originalFetch = globalThis.fetch;
     const calls: Call[] = [];
@@ -24,8 +33,7 @@ function mockNative(respond: (call: Call) => Record<string, unknown>) {
         call(uri: string, text: string) {
             const call = { uri, payload: JSON.parse(text) };
             calls.push(call);
-            const reply = respond(call);
-            queueMicrotask(() =>
+            void Promise.resolve(respond(call)).then((reply) =>
                 this.onservicecallback?.(JSON.stringify(reply))
             );
         }
@@ -429,3 +437,143 @@ test('preflight sharing never crosses source, device, deadline or conditional/pe
         fixture.restore();
     }
 });
+for (const kind of [
+    'activity-read',
+    'activity-context',
+    'history-read',
+] as const) {
+    test(`${kind}: a pending old account document cannot validate a replacement incarnation`, async () => {
+        const data = initialData();
+        const token = 'synthetic-owner';
+        const source = {
+            id: 'local',
+            libraryId: 'source',
+            provider: 'xtream' as const,
+            name: 'Synthetic source',
+            url: 'https://source.example.test/',
+            username: 'account-a',
+            password: 'synthetic-password',
+        };
+        data.library = {
+            url: backend,
+            instanceId,
+            token,
+            lastSync: 0,
+            originals: {},
+        };
+        data.sources = [source];
+        data.activityDeviceId = 'synthetic-device';
+        data.historyDeviceId = 'synthetic-device';
+        data.activityReadConsent = createActivityReadConsent(data, true);
+        data.historyReadConsent = createHistoryConsent(data, true);
+        const context = {
+            sourceId: 'source',
+            provider: 'xtream',
+            sourceIncarnation: 'replacement-incarnation',
+        };
+        const document = (username: string) => ({
+            _id: 'source',
+            title: source.name,
+            serverUrl: source.url,
+            username,
+            password: source.password,
+        });
+        const reply = (value: unknown) => ({
+            returnValue: true,
+            status: 200,
+            body: JSON.stringify(value),
+        });
+        let release!: (v: Record<string, unknown>) => void;
+        const oldDocument = new Promise<Record<string, unknown>>((resolve) => {
+            release = resolve;
+        });
+        let contextSeen!: () => void;
+        const seen = new Promise<void>((resolve) => {
+            contextSeen = resolve;
+        });
+        let sourceReads = 0;
+        const fixture = mockNative(({ payload }) => {
+            const path = String(payload.path);
+            if (path === '/v1/playlists/source')
+                return ++sourceReads === 1
+                    ? oldDocument
+                    : reply(document('account-b'));
+            if (path === '/v1/instance')
+                return reply({
+                    service: 'iptvnator',
+                    apiVersion: 1,
+                    storage: 'server',
+                    auth: 'token',
+                    instanceId,
+                    capabilities: ['activity-v1', 'history-v1'],
+                });
+            if (path === '/v1/history/sources/source')
+                return reply({
+                    scope: { ...context, instanceId, personalScope: 'shared' },
+                    state: { revision: 0, cleared: 0, items: [] },
+                });
+            if (path.includes('/items')) return reply({ entries: [] });
+            contextSeen();
+            return reply(context);
+        });
+        const signal = new AbortController().signal;
+        try {
+            const pending = libraryFetch(
+                backend,
+                '/v1/playlists/source',
+                instanceId,
+                {
+                    headers: { Authorization: `Bearer ${token}` },
+                    coalesceRead: true,
+                }
+            );
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+            const client = new ServerLibrary(backend, token, instanceId);
+            const personal =
+                kind === 'activity-read'
+                    ? readServerActivity(
+                          client,
+                          source,
+                          instanceId,
+                          'shared',
+                          signal
+                      )
+                    : kind === 'activity-context'
+                      ? new TvActivityTransport(
+                            data,
+                            () => data,
+                            () => true,
+                            signal
+                        ).request({
+                            operation: 'activity-context',
+                            id: 'source',
+                        })
+                      : new TvHistoryTransport(
+                            data,
+                            () => data,
+                            () => true,
+                            signal
+                        ).request({
+                            operation: 'history-read',
+                            id: 'source',
+                            scope: 'shared',
+                        });
+            const refusal = assert.rejects(personal, /source changed/i);
+            await seen;
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+            release(reply(document('account-a')));
+            await pending;
+            await refusal;
+            assert.equal(sourceReads, 2);
+            assert.equal(
+                fixture.calls.some(({ payload }) =>
+                    String(payload.path).includes('/items')
+                ),
+                false
+            );
+        } finally {
+            release(reply(document('account-a')));
+            fixture.restore();
+        }
+    });
+}

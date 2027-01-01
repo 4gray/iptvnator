@@ -1047,6 +1047,9 @@ instance and exact linked-source preflights when callers opt in. The in-flight
 key includes the typed backend, instance, credentials and timeout. Each waiter
 retains its own cancellation; no result is reused after completion, and
 authenticated personal reads, writes or postconditions never join this lane.
+Personal activity/history source proofs are explicitly fresh after reading the
+context: a pending catalogue document from the old account cannot authorize a
+replacement account incarnation.
 Native profile selection relies on the native service's existing fresh identity
 and profile-capability check rather than a duplicate public GET. Browser and
 rollback paths retain their original explicit verification. Every protected

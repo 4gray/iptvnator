@@ -38,8 +38,7 @@ export async function readVerifiedServerHistory(
     source: Source,
     instanceId: string,
     personalScope: PersonalScope,
-    signal: AbortSignal,
-    coalesceRead = false
+    signal: AbortSignal
 ): Promise<{ scope: HistoryScope; state: HistoryState }> {
     if (
         !source.libraryId ||
@@ -56,11 +55,7 @@ export async function readVerifiedServerHistory(
         instanceId,
         personalScope
     );
-    const remote = await client.activitySource(
-        source.libraryId,
-        signal,
-        coalesceRead
-    );
+    const remote = await client.activitySource(source.libraryId, signal);
     if (
         remote.libraryId !== source.libraryId ||
         !sameLibrarySource(source, remote) ||

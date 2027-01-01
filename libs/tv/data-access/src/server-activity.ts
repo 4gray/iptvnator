@@ -144,7 +144,7 @@ export async function readServerActivity(
         await client.activityContext(source.libraryId, signal),
         source
     );
-    const remote = await client.activitySource(source.libraryId, signal, true);
+    const remote = await client.activitySource(source.libraryId, signal);
     if (
         remote.libraryId !== source.libraryId ||
         !sameLibrarySource(source, remote) ||
