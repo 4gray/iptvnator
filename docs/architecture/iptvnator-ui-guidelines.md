@@ -2336,8 +2336,17 @@ dialog and an Xtream search.
   which grows the target and not the look. Its container must not clip it:
   `app-meta-chip` clips the inline axis only.
 
+- On a touch screen (`pointer: coarse`) the target is 44px. Icon buttons get
+  Material's touch target back from one global rule (`controls.touch-targets`
+  in `apps/web/src/styles.scss`), other small controls include
+  `hit-area.touch-target`, and `nav-item` rows are 44px tall. The look does
+  not change, and a mouse keeps the tight targets. A neighbour or a clipping
+  container still limits the target on that side: a row of adjacent 28px
+  icons shares the overlap.
+
 `control-names-and-targets.e2e.ts` in `web-e2e` checks both on the header, a
 catalog page and the detail hero's links.
+`touch-targets.e2e.ts` checks the touch targets on a tablet viewport.
 
 ## Phone Layout
 

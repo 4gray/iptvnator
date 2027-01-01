@@ -1,5 +1,6 @@
 @use '../epg-theme' as *;
 @use '../../../../styles/focus-ring';
+@use '../../../../styles/hit-area';
 
 :host {
     box-sizing: border-box;
@@ -476,6 +477,15 @@
         opacity 120ms,
         background 120ms,
         color 120ms;
+
+    // `position: absolute` above already anchors the target.
+    @media (pointer: coarse) {
+        &::after {
+            content: '';
+            position: absolute;
+            inset: calc(50% - 22px);
+        }
+    }
 
     mat-icon {
         font-size: 16px;
