@@ -2373,6 +2373,12 @@ already stacked but the component has not.
   on the phone query that the scroll maths read too) and drops the channel
   number. With `pointer: coarse` the key legend and the `Esc` label are
   hidden, and on a touch phone the zoom slider too.
+- Keyboard hints are for keyboards: with `pointer: coarse`, at any width, the
+  header's palette trigger shows its bolt icon in place of the shortcut label
+  (`command-trigger-as-icon`), and the source switcher and the command palette
+  drop their key legends. New key legends follow the same query.
+- The programme guide's buttons use `view_timeline`; `grid_view` stays with the
+  grid view switch and multiview, which stand beside them.
 - In narrow catalog panes, Refine shares a row with the category title and
   count. Sort and filter chips wrap below when present.
   The chips share one 32px height, whether a chip is a plain label (sort) or
