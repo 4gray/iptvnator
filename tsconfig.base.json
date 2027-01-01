@@ -196,6 +196,9 @@
             "@iptvnator/workspace/release-notes/ui": [
                 "libs/workspace/release-notes/ui/src/index.ts"
             ],
+            "@iptvnator/workspace/whats-new/ui": [
+                "libs/workspace/whats-new/ui/src/index.ts"
+            ],
             "@iptvnator/workspace/settings/feature": [
                 "libs/workspace/settings/feature/src/index.ts"
             ],

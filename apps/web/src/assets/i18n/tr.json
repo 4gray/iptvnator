@@ -3860,5 +3860,27 @@
         "COPY_NOT_CHECKED": "Denetlenemedi",
         "SUBTITLES": "Altyazı: {{language}}",
         "SWITCHER_NOTE": "Tüm kaynaklar birlikte"
+    },
+    "WHATS_NEW": {
+        "TITLE": "Yenilikler",
+        "CARD_HEADING": "IPTVnator {{version}} yenilikleri",
+        "STEP": "{{current}} / {{total}}",
+        "NEXT": "İleri",
+        "DONE": "Bitti",
+        "ALL_CHANGES": "Tüm değişiklikler",
+        "ALSO": "Bu sürümde ayrıca",
+        "FULL_NOTES": "Tüm sürüm notları",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "Girişi tek tıkla atlayın",
+            "SKIP_INTRO_TEXT": "Açılış jeneriğinde bir düğme görünür. Ona veya S tuşuna basın, bölüm başlasın.",
+            "PASTE_SOURCE_TITLE": "Yapıştırarak kaynak ekleyin",
+            "PASTE_SOURCE_TEXT": "Sağlayıcınızın mesajının tamamını kopyalayıp yapıştırın. IPTVnator bağlantıyı, kullanıcı adını ve şifreyi bulur.",
+            "COPIES_TITLE": "Bir filmin tüm kopyaları",
+            "COPIES_TEXT": "Film sayfası hangi kaynaklarınızda olduğunu ve kalitesini gösterir. Birini seçip izleyin.",
+            "THEMES_TITLE": "On altı yeni renk teması",
+            "THEMES_TEXT": "Nord, Dracula, Catppuccin ve diğerleri, açık ve koyu. Ayarlar'dan birini seçin.",
+            "ALSO_PICTURE": "Oynatıcıda parlaklık, kontrast ve renk kaydırıcıları",
+            "ALSO_LANGUAGE": "Oynatıcı ses ve altyazı dilinizi hatırlar"
+        }
     }
 }

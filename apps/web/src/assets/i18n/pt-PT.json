@@ -3860,5 +3860,27 @@
         "COPY_NOT_CHECKED": "Não foi possível verificar",
         "SUBTITLES": "Legendas: {{language}}",
         "SWITCHER_NOTE": "Todas as fontes juntas"
+    },
+    "WHATS_NEW": {
+        "TITLE": "Novidades",
+        "CARD_HEADING": "Novidades do IPTVnator {{version}}",
+        "STEP": "{{current}} de {{total}}",
+        "NEXT": "Seguinte",
+        "DONE": "Concluir",
+        "ALL_CHANGES": "Todas as alterações",
+        "ALSO": "Também nesta versão",
+        "FULL_NOTES": "Notas de versão completas",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "Salte a introdução com um clique",
+            "SKIP_INTRO_TEXT": "Durante o genérico inicial aparece um botão. Clique nele ou prima S, e o episódio começa.",
+            "PASTE_SOURCE_TITLE": "Adicione uma fonte só a colar",
+            "PASTE_SOURCE_TEXT": "Copie a mensagem completa do seu fornecedor e cole-a. O IPTVnator encontra a ligação, o utilizador e a senha.",
+            "COPIES_TITLE": "Todas as cópias de um filme",
+            "COPIES_TEXT": "A página do filme mostra quais das suas fontes o têm e com que qualidade. Escolha uma e veja.",
+            "THEMES_TITLE": "Dezasseis novos temas de cores",
+            "THEMES_TEXT": "Nord, Dracula, Catppuccin e outros, claros e escuros. Escolha um nas definições.",
+            "ALSO_PICTURE": "Controlos de brilho, contraste e cor no leitor",
+            "ALSO_LANGUAGE": "O leitor memoriza o idioma do áudio e das legendas"
+        }
     }
 }

@@ -3860,5 +3860,27 @@
         "COPY_NOT_CHECKED": "无法检查",
         "SUBTITLES": "字幕：{{language}}",
         "SWITCHER_NOTE": "所有源合在一起"
+    },
+    "WHATS_NEW": {
+        "TITLE": "更新内容",
+        "CARD_HEADING": "IPTVnator {{version}} 新功能",
+        "STEP": "{{current}} / {{total}}",
+        "NEXT": "下一步",
+        "DONE": "完成",
+        "ALL_CHANGES": "所有更改",
+        "ALSO": "此版本还包括",
+        "FULL_NOTES": "完整发行说明",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "一键跳过片头",
+            "SKIP_INTRO_TEXT": "播放片头时会出现一个按钮。点击它或按 S 键，正片随即开始。",
+            "PASTE_SOURCE_TITLE": "粘贴一次即可添加源",
+            "PASTE_SOURCE_TEXT": "复制服务商发来的整条消息并粘贴，IPTVnator 会自动找出其中的链接、用户名和密码。",
+            "COPIES_TITLE": "查看一部电影的所有副本",
+            "COPIES_TEXT": "电影页面会列出拥有该片的源及其画质，选择一个即可观看。",
+            "THEMES_TITLE": "十六款新配色主题",
+            "THEMES_TEXT": "Nord、Dracula、Catppuccin 等，浅色深色都有，可在设置中选择。",
+            "ALSO_PICTURE": "播放器新增亮度、对比度和色彩滑块",
+            "ALSO_LANGUAGE": "播放器会记住您的音频和字幕语言"
+        }
     }
 }

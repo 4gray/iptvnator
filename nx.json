@@ -132,6 +132,7 @@
                         "workspace-profiles-ui",
                         "workspace-profiles-util",
                         "workspace-release-notes-ui",
+                        "workspace-whats-new-ui",
                         "workspace-settings-feature"
                     ]
                 },

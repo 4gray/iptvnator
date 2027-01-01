@@ -3860,5 +3860,27 @@
         "COPY_NOT_CHECKED": "Could not check",
         "SUBTITLES": "Subtitles: {{language}}",
         "SWITCHER_NOTE": "All sources together"
+    },
+    "WHATS_NEW": {
+        "TITLE": "What's new",
+        "CARD_HEADING": "New in IPTVnator {{version}}",
+        "STEP": "{{current}} of {{total}}",
+        "NEXT": "Next",
+        "DONE": "Done",
+        "ALL_CHANGES": "All changes",
+        "ALSO": "Also in this version",
+        "FULL_NOTES": "Full release notes",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "Skip the intro with one press",
+            "SKIP_INTRO_TEXT": "A button appears while the opening titles play. Press it, or the S key, and the episode starts.",
+            "PASTE_SOURCE_TITLE": "Add a source with one paste",
+            "PASTE_SOURCE_TEXT": "Copy the whole message from your provider and paste it. IPTVnator finds the link, login and password in it.",
+            "COPIES_TITLE": "See every copy of a movie",
+            "COPIES_TEXT": "The movie page lists your sources that have it, with the quality of each. Pick one and watch.",
+            "THEMES_TITLE": "Sixteen new color themes",
+            "THEMES_TEXT": "Nord, Dracula, Catppuccin and more, light and dark. Pick one in Settings.",
+            "ALSO_PICTURE": "Sliders for brightness, contrast and color in the player",
+            "ALSO_LANGUAGE": "The player remembers your audio and subtitle language"
+        }
     }
 }

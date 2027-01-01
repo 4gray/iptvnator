@@ -3860,5 +3860,27 @@
         "COPY_NOT_CHECKED": "Nem sikerült ellenőrizni",
         "SUBTITLES": "Felirat: {{language}}",
         "SWITCHER_NOTE": "Minden forrás együtt"
+    },
+    "WHATS_NEW": {
+        "TITLE": "Újdonságok",
+        "CARD_HEADING": "Az IPTVnator {{version}} újdonságai",
+        "STEP": "{{current}} / {{total}}",
+        "NEXT": "Következő",
+        "DONE": "Kész",
+        "ALL_CHANGES": "Minden változás",
+        "ALSO": "Szintén ebben a verzióban",
+        "FULL_NOTES": "Teljes kiadási megjegyzések",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "Intró átugrása egy kattintással",
+            "SKIP_INTRO_TEXT": "A főcím alatt megjelenik egy gomb. Kattints rá, vagy nyomd meg az S billentyűt, és indul az epizód.",
+            "PASTE_SOURCE_TITLE": "Forrás hozzáadása beillesztéssel",
+            "PASTE_SOURCE_TEXT": "Másold ki a szolgáltató teljes üzenetét, és illeszd be. Az IPTVnator megtalálja benne a linket és a belépést.",
+            "COPIES_TITLE": "Egy film összes példánya",
+            "COPIES_TEXT": "A film oldalán látod, melyik forrásodban van meg és milyen minőségben. Válassz egyet, és nézd.",
+            "THEMES_TITLE": "Tizenhat új színtéma",
+            "THEMES_TEXT": "Nord, Dracula, Catppuccin és mások, világosak és sötétek. A Beállításokban választhatsz.",
+            "ALSO_PICTURE": "Fényerő-, kontraszt- és színcsúszkák a lejátszóban",
+            "ALSO_LANGUAGE": "A lejátszó megjegyzi a hang és a felirat nyelvét"
+        }
     }
 }

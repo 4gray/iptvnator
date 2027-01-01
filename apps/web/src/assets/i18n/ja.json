@@ -3860,5 +3860,27 @@
         "COPY_NOT_CHECKED": "確認できませんでした",
         "SUBTITLES": "字幕: {{language}}",
         "SWITCHER_NOTE": "すべてのソースをまとめて表示"
+    },
+    "WHATS_NEW": {
+        "TITLE": "更新内容",
+        "CARD_HEADING": "IPTVnator {{version}} の新機能",
+        "STEP": "{{current}} / {{total}}",
+        "NEXT": "次へ",
+        "DONE": "完了",
+        "ALL_CHANGES": "すべての変更",
+        "ALSO": "このバージョンのその他の変更",
+        "FULL_NOTES": "リリースノート全文",
+        "V0_27": {
+            "SKIP_INTRO_TITLE": "ワンクリックでイントロをスキップ",
+            "SKIP_INTRO_TEXT": "オープニング中にボタンが表示されます。ボタンか S キーを押すと本編が始まります。",
+            "PASTE_SOURCE_TITLE": "貼り付けるだけでソースを追加",
+            "PASTE_SOURCE_TEXT": "プロバイダーからのメッセージ全体をコピーして貼り付けると、リンク、ログイン名、パスワードを自動で見つけます。",
+            "COPIES_TITLE": "映画のすべてのコピーを表示",
+            "COPIES_TEXT": "映画のページに、その映画があるソースと画質が並びます。選んで再生できます。",
+            "THEMES_TITLE": "16 の新しいカラーテーマ",
+            "THEMES_TEXT": "Nord、Dracula、Catppuccin など、ライトとダークを用意。設定で選べます。",
+            "ALSO_PICTURE": "プレーヤーに明るさ、コントラスト、色のスライダー",
+            "ALSO_LANGUAGE": "音声と字幕の言語をプレーヤーが記憶"
+        }
     }
 }
