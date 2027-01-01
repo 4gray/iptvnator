@@ -1,7 +1,10 @@
 {
     "$schema": "./node_modules/nx/schemas/nx-schema.json",
     "namedInputs": {
-        "default": ["{projectRoot}/**/*", "sharedGlobals"],
+        "default": [
+            "{projectRoot}/**/*",
+            "sharedGlobals"
+        ],
         "production": [
             "default",
             "!{projectRoot}/.eslintrc.json",
@@ -32,43 +35,67 @@
     "targetDefaults": {
         "@angular/build:application": {
             "cache": true,
-            "dependsOn": ["^build"],
-            "inputs": ["production", "^production"]
+            "dependsOn": [
+                "^build"
+            ],
+            "inputs": [
+                "production",
+                "^production"
+            ]
         },
         "lint": {
             "cache": true,
-            "inputs": ["default", "eslintConfig"]
+            "inputs": [
+                "default",
+                "eslintConfig"
+            ]
         },
         "@nx/js:tsc": {
             "cache": true,
-            "dependsOn": ["^build"],
-            "inputs": ["production", "^production"]
+            "dependsOn": [
+                "^build"
+            ],
+            "inputs": [
+                "production",
+                "^production"
+            ]
         },
         "e2e-ci--src/*.e2e.ts": [
             {
                 "filter": {
-                    "projects": ["electron-backend-e2e"]
+                    "projects": [
+                        "electron-backend-e2e"
+                    ]
                 },
                 "dependsOn": [
                     {
-                        "projects": ["electron-backend"],
+                        "projects": [
+                            "electron-backend"
+                        ],
                         "target": "build-e2e"
                     }
                 ]
             },
             {
                 "filter": {
-                    "projects": ["web-e2e"]
+                    "projects": [
+                        "web-e2e"
+                    ]
                 },
                 "dependsOn": []
             },
             {
                 "filter": {
-                    "projects": ["tv-e2e"]
+                    "projects": [
+                        "tv-e2e"
+                    ]
                 },
                 "dependsOn": [
                     {
-                        "projects": ["tv", "tv-setup"],
+                        "projects": [
+                            "tv",
+                            "tv-setup"
+                        ],
                         "target": "build"
                     }
                 ]

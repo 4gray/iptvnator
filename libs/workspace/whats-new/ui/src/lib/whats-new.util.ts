@@ -9,7 +9,7 @@ import {
 } from './whats-new.content';
 
 /** How many cards one viewer sees. */
-export const WHATS_NEW_CARD_LIMIT = 3;
+const WHATS_NEW_CARD_LIMIT = 3;
 
 /** What a card's conditions are checked against. */
 export interface WhatsNewAudience {
