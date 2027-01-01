@@ -12,12 +12,33 @@
                 <div class="category-meta">
                     <h1 class="category-title">
                         @let categoryTitle = selectedCategoryTitle();
-                        {{
+                        @let shownTitle =
                             categoryTitle == null
                                 ? ('PORTALS.ALL_CATEGORIES' | translate)
                                 : categoryTitle.trim() ||
-                                  ('PORTALS.UNNAMED_CATEGORY' | translate)
-                        }}
+                                  ('PORTALS.UNNAMED_CATEGORY' | translate);
+                        @if (categoriesDropdown.shown()) {
+                            <!-- The rail is folded (a touch tablet held
+                                 upright): the title opens it as a popover. -->
+                            <button
+                                #categoryDropdown
+                                type="button"
+                                class="category-title__dropdown"
+                                data-test-id="catalog-category-dropdown"
+                                aria-haspopup="dialog"
+                                aria-expanded="false"
+                                (click)="
+                                    categoriesDropdown.open(categoryDropdown)
+                                "
+                            >
+                                <span>{{ shownTitle }}</span>
+                                <mat-icon aria-hidden="true"
+                                    >expand_more</mat-icon
+                                >
+                            </button>
+                        } @else {
+                            {{ shownTitle }}
+                        }
                     </h1>
                     <div
                         class="category-subtitle"
@@ -462,5 +483,12 @@
         [description]="
             'PORTALS.ERROR_VIEW.NO_CATEGORY_SELECTED.DESCRIPTION' | translate
         "
+        [actionLabel]="
+            categoriesDropdown.shown()
+                ? ('LAYOUT.CHOOSE_CATEGORY' | translate)
+                : null
+        "
+        actionIcon="expand_more"
+        (action)="categoriesDropdown.openAt('[data-standby-action=action]')"
     />
 }
