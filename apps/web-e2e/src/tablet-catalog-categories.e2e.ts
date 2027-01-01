@@ -5,8 +5,9 @@ import {
 } from './sources-pwa.helpers';
 
 /**
- * A touch tablet held upright has no room for the categories rail beside a
- * catalog: the rail folds, and the catalog's title opens it as a popover.
+ * A touch tablet starts a catalog with the categories rail folded: beside
+ * the rail an upright one has no room for the posters. The catalog's title
+ * opens the categories as a popover, whose footer brings the rail back.
  */
 
 // Declared here, not in the test: `isMobile` fails context creation in
@@ -49,10 +50,6 @@ test('@mobile @xtream a touch tablet picks movie categories from the catalog tit
     const popover = page.locator('app-workspace-live-categories-popover');
     const category = popover.locator('.category-item').nth(2);
     const name = (await category.locator('.nav-item-label').innerText()).trim();
-    // A catalog has no rail to bring back.
-    await expect(
-        popover.locator('[data-test-id="live-categories-popover-show-panel"]')
-    ).toHaveCount(0);
     await category.tap();
     await expect(popover).toBeHidden();
     await expect(dropdown).toHaveText(new RegExp(name));
@@ -63,6 +60,34 @@ test('@mobile @xtream a touch tablet picks movie categories from the catalog tit
     await expect(detail.locator('h1')).toBeVisible();
     const box = await detail.boundingBox();
     expect(box!.width).toBeGreaterThan(700);
+});
+
+test('@mobile @xtream a touch tablet can pin the categories rail and fold it again', async ({
+    page,
+    pwaMocks,
+}) => {
+    await interceptPwaProviderRequests(page);
+    await page.goto('/');
+    await addXtreamPortal(page, 'Synthetic Tablet Catalog', pwaMocks);
+    const rail = page.locator('app-workspace-shell-context-sidebar');
+    const dropdown = page.locator('[data-test-id="catalog-category-dropdown"]');
+
+    // The popover's footer brings the rail back, and the choice is kept.
+    await dropdown.tap();
+    await page
+        .locator('[data-test-id="live-categories-popover-show-panel"]')
+        .tap();
+    await expect(rail.locator('.category-item').first()).toBeVisible();
+    await expect(dropdown).toHaveCount(0);
+    await page.reload();
+    await expect(rail.locator('.category-item').first()).toBeVisible();
+
+    // The rail's own chevron folds it again.
+    await rail.locator('[data-test-id="context-hide-categories"]').tap();
+    await expect(rail.locator('aside.context-panel')).toHaveClass(
+        /context-panel--collapsed/
+    );
+    await expect(dropdown).toBeVisible();
 });
 
 test('@mobile @xtream a touch tablet reaches the categories from a category that is gone', async ({
