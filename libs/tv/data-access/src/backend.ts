@@ -158,6 +158,10 @@ export async function localNetwork(
  */
 const DISCOVERY_PORTS = ['4333/api', '4335/api', '3333', '3335'];
 const DISCOVERY_PARALLEL = 48;
+const isPrivateIpv4 = ([first, second]: number[]) =>
+    first === 10 ||
+    (first === 172 && second >= 16 && second <= 31) ||
+    (first === 192 && second === 168);
 /** At most one RFC1918 /24, narrowed further for smaller subnets. Never scan public addresses. */
 export function discoveryCandidates(network?: Network) {
     const candidates = DISCOVERY_PORTS.map(
@@ -169,11 +173,7 @@ export function discoveryCandidates(network?: Network) {
         !ip ||
         ip.length !== 4 ||
         ip.some((v) => !Number.isInteger(v) || v < 0 || v > 255) ||
-        !(
-            ip[0] === 10 ||
-            (ip[0] === 172 && ip[1] >= 16 && ip[1] <= 31) ||
-            (ip[0] === 192 && ip[1] === 168)
-        )
+        !isPrivateIpv4(ip)
     )
         return candidates;
     if (
