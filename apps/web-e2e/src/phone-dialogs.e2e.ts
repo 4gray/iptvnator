@@ -23,10 +23,14 @@ test('@mobile a form dialog fills a phone screen', async ({
     await expect
         .poll(async () => dialog.boundingBox())
         .toEqual({ x: 0, y: 0, width: 390, height: 844 });
+    // Polled: the dialog scales in, and its footer settles with it.
     const primary = dialog.locator('.app-dialog__footer button').last();
-    const box = await primary.boundingBox();
-    expect(box!.y + box!.height).toBeGreaterThan(844 - 40);
-    expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+    const bottom = async () => {
+        const box = await primary.boundingBox();
+        return box ? box.y + box.height : 0;
+    };
+    await expect.poll(bottom).toBeGreaterThan(844 - 40);
+    expect(await bottom()).toBeLessThanOrEqual(844);
     await page.screenshot({ path: testInfo.outputPath('add-source.png') });
 
     // The header close stays on screen and dismisses it.
