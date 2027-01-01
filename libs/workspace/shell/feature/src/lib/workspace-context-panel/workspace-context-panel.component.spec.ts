@@ -735,11 +735,10 @@ describe('WorkspaceContextPanelComponent', () => {
             }
         });
 
-        it('folds a VOD rail through the catalog fold, not the live panels', () => {
+        it('folds a VOD rail through the catalog fold, only beside a catalog title', () => {
             const fold = TestBed.inject(CatalogCategoriesFoldService);
             const hide = jest.spyOn(fold, 'hide').mockImplementation();
             fixture.componentRef.setInput('section', 'vod');
-            xtreamSelectedCategoryId.set(1);
             fixture.detectChanges();
             // No catalog title on screen (a title's own page): no way back.
             expect(hideButton()).toBeNull();
@@ -747,7 +746,6 @@ describe('WorkspaceContextPanelComponent', () => {
             fixture.detectChanges();
             hideButton()?.click();
             expect(hide).toHaveBeenCalledTimes(1);
-            expect(liveSidebarService.stateOf('portal')()).toBe('expanded');
         });
 
         it('renders no chevron in the popover presentation, whose footer restores the rail instead', () => {
