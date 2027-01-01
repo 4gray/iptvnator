@@ -15,6 +15,7 @@ import type {
 } from './playback-recovery-session';
 import type { WebPlayerRecoveryController } from './web-player-recovery-controller';
 import type { WebPlayerSourceSniff } from './web-player-source-sniff';
+import { WebPlayerAudioRelay } from './web-player-audio-relay';
 import { prepareWebPlaybackEngine } from './web-player-engine-preparation';
 import { toVideoPlayer } from './web-player-recovery-policy';
 
@@ -25,9 +26,14 @@ export class WebPlayerRecoveryActions {
             this.options.sessionKey();
             return null;
         });
-    readonly webPlayback = computed(
-        () => this.renewedPlayback() ?? this.options.formats.playback()
+    /** Server-side sound conversion, the last stage before the engine. */
+    readonly audioRelay = new WebPlayerAudioRelay(
+        computed(
+            () => this.renewedPlayback() ?? this.options.formats.playback()
+        ),
+        () => this.options.sessionKey()
     );
+    readonly webPlayback = this.audioRelay.playback;
     readonly androidLinkStatus = computed(() => {
         const android = this.options.android();
         if (android.refreshingLink()) return 'LOADING';

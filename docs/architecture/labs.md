@@ -161,6 +161,15 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
   playback, copy and download from the guide in the browser and self-hosted
   web version. The desktop app always offers catch-up. While the lab is off,
   the guide's notice for a channel with an archive points to it.
+- Sound converted on the server (`serverAudio`, web version only, read
+  through `SettingsStore.serverAudioLab` by `WebPlayerAudioRelay`): when a
+  live channel plays without sound because the browser cannot decode Dolby
+  or DTS, the silent-audio notice offers "Turn on sound". The server then
+  relays the stream through FFmpeg, which converts only the sound. Its one
+  requirement, `server-audio`, is ready when the server reports FFmpeg
+  (`GET /stream/audio/status`). Routes, limits and what is relayed:
+  [pwa-self-hosted.md](pwa-self-hosted.md), "Audio conversion". Films and
+  plain HLS channels are not covered yet.
 
 ## The Explore lab
 

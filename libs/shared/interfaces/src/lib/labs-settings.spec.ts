@@ -40,6 +40,7 @@ describe('normalizeLabsSettings', () => {
             stalkerCatalog: false,
             webCatchUp: false,
             channelFrames: false,
+            serverAudio: false,
         });
         // A lab without options keeps only its switch.
         expect(normalizeLabsSettings({ sports: true }).sports).toBe(true);
@@ -158,6 +159,8 @@ describe('lab registry', () => {
         const web = labsForRuntime(true).map((lab) => lab.id);
         expect(desktop).not.toContain('webCatchUp');
         expect(web).toContain('webCatchUp');
+        expect(desktop).not.toContain('serverAudio');
+        expect(web).toContain('serverAudio');
         expect(web).toEqual(LAB_DEFINITIONS.map((lab) => lab.id));
     });
 

@@ -1106,6 +1106,8 @@
             "DESCRIPTION": "Funkcje, które wciąż testujemy. Są wyłączone, dopóki ich nie włączysz, i mogą się zmienić lub zniknąć.",
             "EXPLORE": "Odkrywaj",
             "EXPLORE_DESCRIPTION": "Mapa powiązań między filmami, serialami i ludźmi, z zaznaczeniem tego, co mają twoje źródła. Zacznij od dowolnego tytułu i podążaj za aktorami, reżyserami i podobnymi tytułami.",
+            "SERVER_AUDIO": "Dźwięk przekodowany na serwerze",
+            "SERVER_AUDIO_DESCRIPTION": "Gdy kanał na żywo gra bez dźwięku, bo przeglądarka nie dekoduje Dolby ani DTS, odtwarzacz zaproponuje włączenie dźwięku. Twój serwer przekodowuje wtedy tylko dźwięk, a obraz zostawia bez zmian. Wideo przechodzi przez twój serwer.",
             "EXPERIMENTAL": "Eksperymentalne",
             "OPEN_EXPLORE": "Otwórz Odkrywaj",
             "OPTIONS": "Opcje",
@@ -1143,7 +1145,9 @@
                 "STALKER_SOURCE_HINT": "Dodaj portal Stalker, a następnie uruchom kopiowanie przyciskiem synchronizacji w jego nagłówku.",
                 "LIBRARY_RUNTIME_HINT": "Biblioteka czyta katalogi zapisane przez aplikację na komputer.",
                 "LIBRARY_SOURCE": "Źródło Xtream lub Stalker",
-                "LIBRARY_SOURCE_HINT": "Dodaj źródło Xtream i pozwól mu wczytać filmy i seriale. Źródło Stalker bierze udział, gdy jego katalog jest zapisany lokalnie (eksperyment z lokalnymi katalogami Stalker). Źródła M3U nie są jeszcze częścią Biblioteki."
+                "LIBRARY_SOURCE_HINT": "Dodaj źródło Xtream i pozwól mu wczytać filmy i seriale. Źródło Stalker bierze udział, gdy jego katalog jest zapisany lokalnie (eksperyment z lokalnymi katalogami Stalker). Źródła M3U nie są jeszcze częścią Biblioteki.",
+                "SERVER_AUDIO": "FFmpeg na twoim serwerze",
+                "SERVER_AUDIO_HINT": "Obraz Docker zawiera FFmpeg. Na innym serwerze zainstaluj FFmpeg i uruchom serwer ponownie."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Mecze znalezione w Twoim programie TV, zebrane z różnych kanałów: co jest na żywo, co jest powtórką i gdzie można to obejrzeć. Działa na samym programie TV, bez serwisu sportowego.",
@@ -1467,6 +1471,9 @@
             "TRY_EMBEDDED_MPV": "Nie jest dekodowany żaden dźwięk. Jeśli to wideo powinno mieć dźwięk, odtwarzacz przeglądarkowy prawdopodobnie nie obsługuje jego formatu audio (np. Dolby lub DTS). Wbudowany MPV go odtworzy.",
             "TRY_BUILT_IN_PLAYER": "Dźwięk nie jest dekodowany. Jeśli to wideo powinno mieć dźwięk, odtwarzacz internetowy prawdopodobnie nie obsługuje jego formatu audio (na przykład Dolby lub DTS). Wbudowany odtwarzacz go obsługuje.",
             "TRY_EXTERNAL": "Nie jest dekodowany żaden dźwięk. Jeśli to wideo powinno mieć dźwięk, odtwarzacz przeglądarkowy prawdopodobnie nie obsługuje jego formatu audio (np. Dolby lub DTS). Spróbuj MPV lub VLC.",
+            "TRY_SERVER_AUDIO": "Dźwięk nie jest dekodowany. Odtwarzacz przeglądarki prawdopodobnie nie obsługuje formatu dźwięku tego kanału (np. Dolby lub DTS). Twój serwer może go przekodować.",
+            "TURN_ON_SOUND": "Włącz dźwięk",
+            "SERVER_AUDIO_FAILED": "Serwer nie zdołał przekodować dźwięku.",
             "SWITCH_TO_EMBEDDED_MPV": "Przełącz na Wbudowany MPV"
         }
     },

@@ -1106,6 +1106,8 @@
             "DESCRIPTION": "Des fonctions que nous testons encore. Elles restent désactivées jusqu’à ce que vous les activiez et peuvent changer ou disparaître.",
             "EXPLORE": "Explorer",
             "EXPLORE_DESCRIPTION": "Une carte des liens entre films, séries et personnes, avec ce que vos sources proposent. Partez de n’importe quel titre et suivez acteurs, réalisateurs et titres similaires.",
+            "SERVER_AUDIO": "Son converti sur le serveur",
+            "SERVER_AUDIO_DESCRIPTION": "Quand une chaîne en direct est muette parce que le navigateur ne décode pas le Dolby ou le DTS, le lecteur propose d'activer le son. Votre serveur convertit alors uniquement le son et laisse l'image intacte. La vidéo passe par votre serveur.",
             "EXPERIMENTAL": "Expérimental",
             "OPEN_EXPLORE": "Ouvrir Explorer",
             "OPTIONS": "Réglages",
@@ -1143,7 +1145,9 @@
                 "STALKER_SOURCE_HINT": "Ajoutez un portail Stalker, puis lancez la copie avec le bouton de synchronisation dans son en-tête.",
                 "LIBRARY_RUNTIME_HINT": "La Médiathèque lit les catalogues enregistrés par l'application de bureau.",
                 "LIBRARY_SOURCE": "Source Xtream ou Stalker",
-                "LIBRARY_SOURCE_HINT": "Ajoutez une source Xtream et laissez-la charger ses films et séries. Une source Stalker participe une fois son catalogue enregistré localement (l'expérience des catalogues Stalker locaux). Les sources M3U ne font pas encore partie de la Médiathèque."
+                "LIBRARY_SOURCE_HINT": "Ajoutez une source Xtream et laissez-la charger ses films et séries. Une source Stalker participe une fois son catalogue enregistré localement (l'expérience des catalogues Stalker locaux). Les sources M3U ne font pas encore partie de la Médiathèque.",
+                "SERVER_AUDIO": "FFmpeg sur votre serveur",
+                "SERVER_AUDIO_HINT": "L'image Docker contient FFmpeg. Sur un autre serveur, installez FFmpeg et redémarrez le serveur."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Les matchs trouvés dans votre guide TV, regroupés par chaînes : ce qui est en direct, ce qui est une rediffusion et où le regarder. Fonctionne avec le guide seul, sans service sportif.",
@@ -1467,6 +1471,9 @@
             "TRY_EMBEDDED_MPV": "Aucun son n’est décodé. Si cette vidéo doit avoir du son, le lecteur du navigateur ne prend probablement pas en charge son format audio (Dolby ou DTS, par exemple). Le MPV intégré peut le lire.",
             "TRY_BUILT_IN_PLAYER": "Aucun son n'est décodé. Si cette vidéo devrait avoir du son, le lecteur web ne prend probablement pas en charge son format audio (Dolby ou DTS, par exemple). Le lecteur intégré le peut.",
             "TRY_EXTERNAL": "Aucun son n’est décodé. Si cette vidéo doit avoir du son, le lecteur du navigateur ne prend probablement pas en charge son format audio (Dolby ou DTS, par exemple). Essayez MPV ou VLC.",
+            "TRY_SERVER_AUDIO": "Aucun son n'est décodé. Le lecteur du navigateur ne peut probablement pas lire le format audio de cette chaîne (Dolby ou DTS, par exemple). Votre serveur peut le convertir.",
+            "TURN_ON_SOUND": "Activer le son",
+            "SERVER_AUDIO_FAILED": "Le serveur n'a pas pu convertir le son.",
             "SWITCH_TO_EMBEDDED_MPV": "Passer au MPV intégré"
         }
     },

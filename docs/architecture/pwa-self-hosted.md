@@ -582,6 +582,17 @@ The input container is probed, so a transport stream and a progressive
 Matroska file both convert. There is no seeking: the relay plays from where
 the provider starts.
 
+The client is the "Sound converted on the server" lab (`serverAudio`, web
+version only; see [labs.md](labs.md)). `PwaAudioRelay` (the `AUDIO_RELAY`
+token, `null` in the desktop app) asks the status route, registers the stream
+as a provider target, takes a ticket and returns the play address.
+`WebPlayerAudioRelay` is the web player view's last stage before the engine:
+once the viewer chooses "Turn on sound" in the silent-audio notice, the view
+plays the relay address as MPEG-TS (mpegts.js) for this video only. It is
+offered for a live stream that is MPEG-TS, or an Xtream live playlist with an
+MPEG-TS twin (`liveAutoTsUrl`); a plain HLS or DASH address, a protected
+stream and a film are not relayed.
+
 ## Shared source library
 
 The self-hosted PWA discovers the runtime `BACKEND_URL` before Angular bootstrap.
