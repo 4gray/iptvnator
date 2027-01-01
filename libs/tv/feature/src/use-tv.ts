@@ -35,6 +35,11 @@ import { useContent } from './use-content';
 import { useViewCategorySelection } from './use-view-category-selection';
 import { useRef, useState } from 'preact/hooks';
 import { cancelConnectionOnBack, useProvider } from './use-provider';
+import {
+    ownsProfileBack,
+    resetConnectionView,
+    useConnectionRetry,
+} from './connection-ownership';
 import { useSourceNavigation } from './use-source-navigation';
 import { LatestRequest, Media } from '@iptvnator/tv/util';
 import { focusKey, platformBack, restoreFocus } from '@iptvnator/tv/ui';
@@ -52,7 +57,7 @@ export function useTv(
         setConnectionFailed,
         retryConnection
     );
-    const [retry, setRetry] = useState(0);
+    const { retry, userInitiated, retrySource } = useConnectionRetry();
     const [selected, setSelected] = useState<Media>();
     const [playing, setPlaying] = useState<Media>();
     const [fullscreen, setFullscreen] = useState(false);
@@ -89,10 +94,10 @@ export function useTv(
     const connection = useProvider(data, storageReady, retry, {
         update,
         report: reportConnection,
+        owns: user.ownsView,
+        userInitiated,
         reset: () => {
-            stop();
-            setSelected(undefined);
-            player.current?.clearDiagnostic();
+            resetConnectionView(stop, setSelected, player);
         },
     });
     const { provider, ready, providerFailed, busy, connectionKey, enabled } =
@@ -124,9 +129,9 @@ export function useTv(
         categorySelection.ready,
         user.viewSignal
     );
-    function retryConnection() {
+    function retryConnection(userInitiated = true) {
         recovery.resetReconnect();
-        setRetry((n) => n + 1);
+        retrySource(userInitiated);
     }
     useInitialTvRoute(storageReady, data.sources.length > 0, setRoute);
     const recovery = useReconnect({
@@ -137,7 +142,7 @@ export function useTv(
         loading: content.busy,
         playing: !!playing || !!intent.opening,
         ready,
-        retry: () => setRetry((n) => n + 1),
+        retry: () => retrySource(false),
     });
     function cancelPlayback() {
         playback.current.cancel();
@@ -300,6 +305,7 @@ export function useTv(
         setError,
     });
     function back() {
+        if (!ownsProfileBack(session, user.ownsView)) return;
         if (cancelConnectionOnBack(backend, connection, route.view, fullscreen))
             return;
         if (fullscreen) {
@@ -340,8 +346,7 @@ export function useTv(
         backend,
         update,
         setError,
-        finished: () =>
-            onSourceSaved(() => setRetry((n) => n + 1), clearError, navigate),
+        finished: () => onSourceSaved(retrySource, clearError, navigate),
     });
     return {
         ...user,

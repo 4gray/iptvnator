@@ -77,11 +77,50 @@ const sourceFingerprint = (source: Source, library: UserData['library']) =>
             : []),
     ]);
 
+type ProviderAttempt = {
+    key: string;
+    retry: number;
+    items: Source['m3uItems'];
+};
+function useProviderAttempt(
+    connectionKey: string,
+    retry: number,
+    items: Source['m3uItems'],
+    enabled: boolean,
+    callbacks: { current: { owns: () => boolean; userInitiated: boolean } }
+) {
+    const explicitRetryConsumed = useRef<number>();
+    const latest = useRef({ connectionKey, retry, items, enabled });
+    latest.current = { connectionKey, retry, items, enabled };
+    return (attempt: ProviderAttempt) => {
+        const abort = new AbortController();
+        // An explicitly requested retry can be cancelled once, not later
+        // passive reconnects using the same retry generation.
+        const userInitiated =
+            callbacks.current.userInitiated &&
+            explicitRetryConsumed.current !== attempt.retry;
+        if (userInitiated) explicitRetryConsumed.current = attempt.retry;
+        return {
+            userInitiated,
+            abort,
+            owns: () =>
+                !abort.signal.aborted &&
+                callbacks.current.owns() &&
+                latest.current.enabled &&
+                latest.current.connectionKey === attempt.key &&
+                latest.current.retry === attempt.retry &&
+                latest.current.items === attempt.items,
+        };
+    };
+}
+
 export function useProvider(
     data: UserData,
     storageReady: boolean,
     retry: number,
     options: {
+        owns: () => boolean;
+        userInitiated: boolean;
         reset: () => void;
         /** `retryable: false` keeps the notice but skips automatic reconnects. */
         report: (message: string, retryable?: boolean) => void;
@@ -96,7 +135,7 @@ export function useProvider(
     }>();
     const [busy, setBusy] = useState(false);
     const provider = useRef<ProviderClient>();
-    const pending = useRef<AbortController>();
+    const pending = useRef<ReturnType<ReturnType<typeof useProviderAttempt>>>();
     const generation = useRef(0);
     const callbacks = useRef(options);
     callbacks.current = options;
@@ -104,6 +143,13 @@ export function useProvider(
     const fingerprint = active ? sourceFingerprint(active, data.library) : '';
     const connectionKey = `${fingerprint}:${data.backend}:${data.backendToken}`;
     const enabled = storageReady && !!active;
+    const createAttempt = useProviderAttempt(
+        connectionKey,
+        retry,
+        active?.m3uItems,
+        enabled,
+        callbacks
+    );
     // Stored lists of removed sources, or saved under old credentials, are deleted.
     const library = data.sources
         .map((s) => `${s.id}:${catalogFingerprint(s)}`)
@@ -127,8 +173,10 @@ export function useProvider(
             setBusy(false);
             return;
         }
-        const abort = new AbortController();
-        pending.current = abort;
+        const attempt = { key: connectionKey, retry, items: active.m3uItems };
+        const request = createAttempt(attempt);
+        const { abort } = request;
+        pending.current = request;
         const snapshot = { ...active };
         const client = createBrowsingProvider(
             snapshot,
@@ -138,7 +186,7 @@ export function useProvider(
                 callbacks.current.update((d) => ({
                     ...d,
                     sources: d.sources.map((s) =>
-                        s.id === source.id && !abort.signal.aborted
+                        s.id === source.id && request.owns()
                             ? {
                                   ...s,
                                   endpoint: source.endpoint,
@@ -152,7 +200,6 @@ export function useProvider(
         provider.current = client;
         setBusy(true);
         callbacks.current.report('');
-        const attempt = { key: connectionKey, retry, items: active.m3uItems };
         const started = Date.now();
         const elapsed = () => `${((Date.now() - started) / 1000).toFixed(1)} s`;
         tvLog().info(
@@ -162,7 +209,7 @@ export function useProvider(
         client
             .connect(abort.signal)
             .then(() => {
-                if (!abort.signal.aborted) {
+                if (request.owns()) {
                     tvLog().info('source', `Connected in ${elapsed()}`);
                     callbacks.current.report('');
                     generation.current++;
@@ -170,7 +217,7 @@ export function useProvider(
                 }
             })
             .catch((error) => {
-                if (!abort.signal.aborted) {
+                if (request.owns()) {
                     tvLog().warn(
                         'source',
                         `Connection failed after ${elapsed()}: ${describeError(error)}`
@@ -190,12 +237,12 @@ export function useProvider(
                 }
             })
             .finally(() => {
-                if (pending.current === abort) pending.current = undefined;
-                if (!abort.signal.aborted) setBusy(false);
+                if (request.owns()) setBusy(false);
+                if (pending.current === request) pending.current = undefined;
             });
         return () => {
             abort.abort();
-            if (pending.current === abort) pending.current = undefined;
+            if (pending.current === request) pending.current = undefined;
             client.dispose();
         };
     }, [
@@ -207,19 +254,13 @@ export function useProvider(
         retry,
     ]);
     return {
-        cancel: () => {
-            const attempt = pending.current;
-            if (!attempt || attempt.signal.aborted) return false;
-            pending.current = undefined;
-            attempt.abort();
-            provider.current?.dispose();
-            setBusy(false);
-            callbacks.current.report(
-                'Connection cancelled. Retry when ready.',
-                false
-            );
-            return true;
-        },
+        cancel: () =>
+            cancelProviderAttempt(
+                pending,
+                provider,
+                setBusy,
+                callbacks.current.report
+            ),
         provider,
         ready: status === 'ready' ? generation.current : 0,
         providerFailed: status === 'failed',
@@ -229,18 +270,43 @@ export function useProvider(
     };
 }
 
+export function cancelProviderAttempt(
+    pending: {
+        current?: {
+            abort: AbortController;
+            owns: () => boolean;
+            userInitiated: boolean;
+        };
+    },
+    provider: { current?: ProviderClient },
+    setBusy: (busy: boolean) => void,
+    report: (message: string, retryable?: boolean) => void
+) {
+    const attempt = pending.current;
+    if (!attempt?.userInitiated || !attempt.owns()) return false;
+    pending.current = undefined;
+    attempt.abort.abort();
+    provider.current?.dispose();
+    setBusy(false);
+    report('Connection cancelled. Retry when ready.', false);
+    return true;
+}
+
 /**
- * Back cancels a server setup from any page, but a source connection only from
- * Home, where Back has no page to leave. Elsewhere Back just navigates and the
- * source, often still starting on its own, keeps connecting. True means Back
+ * Back cancels a server setup from any page, but an explicit source connection only from
+ * Home, where Back has no page to leave. Passive startup/reconnect and
+ * all other navigation keep the source connecting. True means Back
  * was used up.
  */
 export function cancelConnectionOnBack(
     backend: { cancelPending: () => boolean },
     connection: Pick<ReturnType<typeof useProvider>, 'cancel'>,
     view: string,
-    fullscreen: boolean
+    fullscreen: boolean,
+    owns: () => boolean = () => true
 ) {
+    // A retired view or open profile picker must not abort the active source.
+    if (!owns()) return true;
     if (fullscreen) return false;
     const setup = backend.cancelPending();
     if (view !== 'home' || !(setup || connection.cancel())) return false;

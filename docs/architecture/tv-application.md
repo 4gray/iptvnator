@@ -1843,7 +1843,7 @@ deliberate input. OK reveals the controls without activating them, restoring
 the dismissed control or falling back to play/pause if it is unavailable.
 
 Outside fullscreen, Back cancels an explicit backend setup/discovery from any
-view, and an in-flight source connection from Home only. From Home it cancels
+view, and an explicitly initiated source connection from Home only. Passive source startup remains running when Back leaves Home. From Home an explicit attempt cancels
 without exiting the app; from other views it continues normal route navigation
 and leaves the source connecting, since that is often its automatic start.
 Backend setup is cancellable
