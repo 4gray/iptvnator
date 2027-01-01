@@ -2368,6 +2368,11 @@ already stacked but the component has not.
   More opens a `MatBottomSheet`, not a menu: full width, rows 52px tall,
   groups split by a hairline, no arrow to the trigger. The sheet frame is
   themed once in `m3-theme.scss`.
+- The programme guide keeps its grid on a phone but gives it the room: the
+  channel column is 132px instead of 232px (`epgGuideChannelColumnPx()`, a signal
+  on the phone query that the scroll maths read too) and drops the channel
+  number. With `pointer: coarse` the key legend and the `Esc` label are
+  hidden, and on a touch phone the zoom slider too.
 - In narrow catalog panes, Refine shares a row with the category title and
   count. Sort and filter chips wrap below when present.
 - The shell context panel (categories, filters, settings sections) is an

@@ -282,3 +282,15 @@
         flex-basis: 160px;
     }
 }
+
+// Touch phones: a slider is hard to hit beside the switches, and without
+// it the channel filter fits on their row instead of taking its own.
+@media #{bp.width-below(phone)} and (pointer: coarse) {
+    .guide-toolbar__zoom {
+        display: none;
+    }
+
+    .guide-toolbar__input:not(.guide-toolbar__input--search) {
+        max-width: none;
+    }
+}
