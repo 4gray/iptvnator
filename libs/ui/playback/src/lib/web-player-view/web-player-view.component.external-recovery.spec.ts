@@ -32,6 +32,7 @@ import { ElectronStreamHeadersService } from './electron-stream-headers.service'
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
 import {
     StubArtPlayerComponent,
+    StubChannelFramePosterComponent,
     StubEmbeddedMpvPlayerComponent,
     StubSecondStreamComponent,
     StubFullscreenChannelPanelComponent,
@@ -113,6 +114,7 @@ describe('WebPlayerViewComponent external recovery integration', () => {
                         MatTooltipModule,
                         PlaybackDiagnosticPanelComponent,
                         StubArtPlayerComponent,
+                        StubChannelFramePosterComponent,
                         StubEmbeddedMpvPlayerComponent,
                         StubSecondStreamComponent,
                         StubFullscreenChannelPanelComponent,

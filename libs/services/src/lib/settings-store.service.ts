@@ -139,6 +139,10 @@ export const SettingsStore = signalStore(
         webCatchUpLab: computed(() =>
             isLabEnabled(store.labs?.(), 'webCatchUp')
         ),
+        /** The "Covers from watched channels" lab. */
+        channelFramesLab: computed(() =>
+            isLabEnabled(store.labs?.(), 'channelFrames')
+        ),
     })),
     withMethods((store, storage = inject(StorageMap)) => {
         const epgSources = inject(EpgSourceSettingsService);

@@ -5,6 +5,7 @@ import {
     Empty,
     VirtualCollection,
     tvDisplayTitle,
+    asName,
 } from '@iptvnator/tv/ui';
 import type { Media } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
@@ -33,7 +34,11 @@ function Categories({
                         aria-pressed={category.categoryId === tv.route.category}
                         onClick={() => browse.choose(category.categoryId)}
                     >
-                        <strong>{category.name}</strong>
+                        <strong>
+                            {category.categoryId
+                                ? asName(category.name)
+                                : category.name}
+                        </strong>
                         <span aria-hidden="true">→</span>
                     </button>
                 )}
@@ -68,8 +73,10 @@ function ChannelStatus({
     if (!source) return null;
     return (
         <small>
-            {tv.data.sources.find((entry) => entry.id === item.sourceId)
-                ?.name ?? 'Source unavailable'}
+            {asName(
+                tv.data.sources.find((entry) => entry.id === item.sourceId)
+                    ?.name
+            ) ?? 'Source unavailable'}
         </small>
     );
 }
@@ -206,7 +213,11 @@ export function LiveChannels({
                     }}
                 >
                     <div class="channel-pane-header">
-                        <h2>{browse.categoryName}</h2>
+                        <h2>
+                            {tv.route.category
+                                ? asName(browse.categoryName)
+                                : browse.categoryName}
+                        </h2>
                         <ChannelSearch tv={tv} />
                     </div>
                     <div class="channels" key={tv.catalogKey}>
@@ -237,7 +248,9 @@ export function LiveChannels({
                         aria-label="Back to categories"
                     >
                         <span aria-hidden="true">← </span>
-                        {browse.categoryName}
+                        {tv.route.category
+                            ? asName(browse.categoryName)
+                            : browse.categoryName}
                     </button>
                 )}
                 {!browse.categoriesOpen ? <ChannelSearch tv={tv} /> : null}

@@ -113,6 +113,10 @@
     );
 }
 
+.editor-rail__switch + .editor-rail__switch {
+    margin-top: var(--app-space-2);
+}
+
 .editor-rail__switch ::ng-deep [mat-internal-form-field] {
     display: flex;
     justify-content: space-between;

@@ -186,6 +186,17 @@
     aspect-ratio: 16 / 9;
 }
 
+// The playback error panel fills the screen under the overlaid header, which
+// stays on top so Close is reachable. Tell the panel how tall the header's
+// row is, so its message starts below the title instead of behind it.
+// In fullscreen the header is left behind (the player view inside this
+// screen is the fullscreen element), so nothing is reserved there.
+.player-shell__screen:has(> .player-shell__header--overlay):not(
+        :has(:fullscreen)
+    ) {
+    --playback-diagnostic-inset-top: 48px;
+}
+
 .player-shell__screen > app-web-player-view {
     display: block;
     width: 100%;

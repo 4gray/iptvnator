@@ -656,4 +656,19 @@ describe('XtreamApiService', () => {
         );
         expect(shortItems[0].stop_timestamp).toBe(fullItems[0].stop_timestamp);
     });
+
+    it('returns series episodes with malformed text fields normalized', async () => {
+        dataService.sendIpcEvent.mockResolvedValue({
+            payload: {
+                info: {},
+                episodes: {
+                    '1': [{ id: '1', title: 'One', info: { releasedate: 7 } }],
+                },
+            },
+        });
+
+        const details = await service.getSeriesInfo(credentials, 5);
+
+        expect(details.episodes['1'][0].info).toEqual({ releasedate: '' });
+    });
 });

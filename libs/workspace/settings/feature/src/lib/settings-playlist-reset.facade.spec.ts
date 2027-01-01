@@ -8,6 +8,7 @@ import {
     selectIsEpgAvailable,
 } from '@iptvnator/m3u-state';
 import {
+    ChannelFramesService,
     ParentalLockService,
     DatabaseService,
     PlaylistsService,
@@ -74,6 +75,9 @@ describe('SettingsPlaylistResetFacade', () => {
                 }),
                 MockProvider(ParentalLockService, {
                     clearAllLocks: vi.fn().mockResolvedValue(true),
+                }),
+                MockProvider(ChannelFramesService, {
+                    clear: vi.fn().mockResolvedValue(undefined),
                 }),
                 MockProvider(PlaylistStorageBackend, {
                     kind: vi.fn().mockReturnValue('indexeddb'),
@@ -250,6 +254,8 @@ describe('SettingsPlaylistResetFacade', () => {
 
         expect(playlistsService.removeAll).toHaveBeenCalled();
         expect(databaseService.deleteAllPlaylists).not.toHaveBeenCalled();
+        // Bulk deletion skips the per-source cleanup, so frames go here.
+        expect(TestBed.inject(ChannelFramesService).clear).toHaveBeenCalled();
         expect(
             TestBed.inject(ParentalLockService).clearAllLocks
         ).toHaveBeenCalled();

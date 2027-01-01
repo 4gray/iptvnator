@@ -2250,6 +2250,9 @@ collection detail and search):
   retires it when the selection leaves the owner; that clears the pending
   flag, not the repeat guard of a launch still in flight.
 
+Copies of the movie in other sources join the same starts; see
+[the Stalker movie page](./vod-multi-source.md#the-stalker-movie-page).
+
 Regression coverage: `stalker-series-launch-queue.spec.ts`,
 `stalker-series-view.component.spec.ts`,
 `stalker-series-view.season-watch.spec.ts`,

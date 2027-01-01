@@ -6,9 +6,12 @@ import {
     TimelineAxis,
 } from '@iptvnator/shared/epg';
 import { gridTime, gridVisiblePrograms, Media } from '@iptvnator/tv/util';
-import { ChannelLogo, tvDisplayTitle } from '@iptvnator/tv/ui';
+import { ChannelLogo, tvDisplayTitle, asName } from '@iptvnator/tv/ui';
 import type { GridSchedule } from './use-grid-guide';
 import type { useGridNavigation } from './use-grid-navigation';
+const Title = ({ of }: { of: { title: string } }) => (
+    <strong>{asName(of.title)}</strong>
+);
 export function GridGuideRows({
     items,
     indices,
@@ -138,7 +141,7 @@ export function GridGuideRows({
                                                 }}
                                                 data-grid-row={row}
                                                 data-grid-key={p.id}
-                                                title={`${gridTime(p.start)}–${gridTime(p.end)} ${p.title}`}
+                                                title={`${gridTime(p.start)}–${gridTime(p.end)} ${asName(p.title)}`}
                                                 onFocus={() =>
                                                     navigation.onFocus(
                                                         row,
@@ -155,7 +158,7 @@ export function GridGuideRows({
                                                 onClick={inspect}
                                             >
                                                 <time>{gridTime(p.start)}</time>
-                                                <strong>{p.title}</strong>
+                                                <Title of={p} />
                                             </button>
                                         );
                                     })}

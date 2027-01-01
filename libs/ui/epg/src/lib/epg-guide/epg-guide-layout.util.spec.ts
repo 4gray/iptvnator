@@ -1,9 +1,13 @@
+import { TestBed } from '@angular/core/testing';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import {
     buildGuideDayAxis,
     buildGuideRowBlocks,
     buildGuideTicks,
+    EPG_GUIDE_CHANNEL_COLUMN_PX,
+    EPG_GUIDE_PHONE_CHANNEL_COLUMN_PX,
     EPG_GUIDE_ZOOM_DEFAULT,
+    epgGuideChannelColumnPx,
     guideNowLeftPx,
     guideTrackWidthPx,
     guideXForMs,
@@ -179,5 +183,52 @@ describe('epg-guide-layout.util', () => {
             { axis, hourWidthPx: 240, nowMs: axis.startMs, offsetMinutes: 60 }
         );
         expect(blocks[0].leftPx).toBe(11 * 240);
+    });
+});
+
+describe('epgGuideChannelColumnPx', () => {
+    const original = window.matchMedia;
+    let listener: (() => void) | undefined;
+    const query = {
+        matches: false,
+        addEventListener: vi.fn((_: string, fn: () => void) => {
+            listener = fn;
+        }),
+        removeEventListener: vi.fn(),
+    };
+
+    beforeEach(() => {
+        query.matches = false;
+        window.matchMedia = (() => query) as never;
+    });
+
+    afterEach(() => {
+        window.matchMedia = original;
+        TestBed.resetTestingModule();
+    });
+
+    it('keeps the wide channel column above the phone breakpoint', () => {
+        const column = TestBed.runInInjectionContext(epgGuideChannelColumnPx);
+        expect(column()).toBe(EPG_GUIDE_CHANNEL_COLUMN_PX);
+    });
+
+    it('follows a rotation into the phone layout and back out', () => {
+        const column = TestBed.runInInjectionContext(epgGuideChannelColumnPx);
+
+        query.matches = true;
+        listener?.();
+        expect(column()).toBe(EPG_GUIDE_PHONE_CHANNEL_COLUMN_PX);
+
+        TestBed.resetTestingModule();
+        expect(query.removeEventListener).toHaveBeenCalledWith(
+            'change',
+            listener
+        );
+    });
+
+    it('uses the wide column where there is no matchMedia', () => {
+        window.matchMedia = undefined as never;
+        const column = TestBed.runInInjectionContext(epgGuideChannelColumnPx);
+        expect(column()).toBe(EPG_GUIDE_CHANNEL_COLUMN_PX);
     });
 });

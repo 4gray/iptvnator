@@ -27,7 +27,7 @@ test('switches only between advertised live stream formats without changing chan
     await expect
         .poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime))
         .toBeGreaterThan(0.1);
-    await expect(opener).toHaveText('Format: MPEG-TS');
+    await expect(opener).toHaveText('TS');
     await opener.click();
     await dialog.getByRole('button', { name: 'HLS', exact: true }).click();
     await expect.poll(selectedUrl).toBe(original);

@@ -82,6 +82,7 @@ $material-components: (
     form-field,
     select,
     dialog,
+    bottom-sheet,
     slide-toggle,
     slider,
     menu,
@@ -291,6 +292,20 @@ html {
 
     .mat-mdc-dialog-surface {
         border: 1px solid var(--app-line-strong);
+    }
+
+    // A bottom sheet (the phone tab bar's More) is the same surface with
+    // only its top corners rounded; its rows run edge to edge.
+    .mat-bottom-sheet-container {
+        @include mat.bottom-sheet-overrides(
+            (
+                container-shape: var(--app-radius-4xl),
+                container-background-color: var(--app-widget-bg),
+                container-text-color: var(--app-heading-color),
+            )
+        );
+
+        padding: 0;
     }
 
     // ─── Destructive actions ───────────────────────────────────────────────

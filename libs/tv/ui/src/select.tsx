@@ -1,6 +1,7 @@
 import type { JSX } from 'preact';
 import { useId, useRef, useState } from 'preact/hooks';
 import { TvDialog } from './dialog';
+import { translate } from './language';
 
 export interface TvOption {
     value: string;
@@ -44,6 +45,10 @@ function navigateChoices(event: JSX.TargetedKeyboardEvent<HTMLDivElement>) {
     event.preventDefault();
     event.stopPropagation();
 }
+const matches = (option: TvOption, query: string) =>
+    translate(option.label)
+        .toLocaleLowerCase()
+        .includes(query.toLocaleLowerCase());
 export function TvSelect({
     label,
     value,
@@ -71,9 +76,7 @@ export function TvSelect({
     const trigger = useRef<HTMLButtonElement>(null);
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
-    const filtered = options.filter((option) =>
-        option.label.toLocaleLowerCase().includes(query.toLocaleLowerCase())
-    );
+    const filtered = options.filter((option) => matches(option, query));
     return (
         <>
             <button

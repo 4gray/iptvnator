@@ -1,6 +1,12 @@
-import { EpgPreferencesService } from '@iptvnator/services';
+import { EpgPreferencesService, injectChannelFrame } from '@iptvnator/services';
+import { Store } from '@ngrx/store';
 import { ClipboardModule } from '@angular/cdk/clipboard';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    inject,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
     MAT_DIALOG_DATA,
@@ -16,7 +22,10 @@ import {
     isM3uCatchupPlaybackSupported,
 } from '@iptvnator/shared/m3u-utils';
 import { Channel } from '@iptvnator/shared/interfaces';
-import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
+import {
+    resolveChannelEpgLookupKey,
+    selectActivePlaylistId,
+} from '@iptvnator/m3u-state';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
 import { DialogShellComponent } from '@iptvnator/ui/dialog';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
@@ -42,6 +51,14 @@ export interface PortalChannelDetails {
     readonly archiveDays?: number;
     /** The stream address as shown, with the password masked. */
     readonly shownStreamUrl?: string;
+    /** The source, for the channel's kept frame (Labs). */
+    readonly playlistId?: string;
+}
+
+/** An M3U channel, opened from a list outside its playlist. */
+interface PlaylistChannelDetails {
+    readonly channel: Channel;
+    readonly playlistId: string;
 }
 
 type DetailField = readonly [
@@ -69,20 +86,38 @@ type DetailField = readonly [
 export class ChannelDetailsDialogComponent {
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly translate = inject(TranslateService);
-    private readonly data = inject<Channel | PortalChannelDetails>(
-        MAT_DIALOG_DATA
-    );
+    private readonly data = inject<
+        Channel | PortalChannelDetails | PlaylistChannelDetails
+    >(MAT_DIALOG_DATA);
     readonly portal = 'portalChannel' in this.data ? this.data : null;
-    readonly channel = this.portal?.portalChannel ?? (this.data as Channel);
+    private readonly playlistChannel =
+        'playlistId' in this.data && 'channel' in this.data ? this.data : null;
+    readonly channel =
+        this.portal?.portalChannel ??
+        this.playlistChannel?.channel ??
+        (this.data as Channel);
+
+    /** The channel's kept frame (Labs: channel frames), as a banner. */
+    readonly frame = computed(() =>
+        this.frameOf(this.playlistId, this.channel.name)
+    );
+    private readonly frameOf = injectChannelFrame();
+    private readonly playlistId =
+        this.portal?.playlistId ??
+        this.playlistChannel?.playlistId ??
+        inject(Store, { optional: true })?.selectSignal(
+            selectActivePlaylistId
+        )();
 
     /** Opens the dialog with the size every entry point shares. */
     static open(
         dialog: MatDialog,
-        channel: Channel
+        channel: Channel,
+        playlistId?: string
     ): MatDialogRef<ChannelDetailsDialogComponent> {
         return dialog.open(ChannelDetailsDialogComponent, {
             ...dialogSize('md'),
-            data: channel,
+            data: playlistId ? { channel, playlistId } : channel,
         });
     }
 

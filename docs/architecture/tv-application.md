@@ -388,8 +388,11 @@ webOS TV 27 requires it. The app declares `network.query` for the connection
 manager's network status (discovery) and `activity.operation` for the service's
 keepAlive activity. `tv:verify-build` fails when the app or service bundle calls
 a Luna service whose group is not declared; calls to the app's own service need
-none. ACG enforcement has not yet been validated on a webOS TV 26 Re:New or 27
-device. The webOS TV 26 Simulator runs the app and its service (with its own
+none. LG's ACG table lists no group for `com.webos.media`, which names and
+switches embedded tracks, so the list cannot declare it and `tv:verify-build`
+skips it. If webOS TV 26 refuses that service under the declared list, the
+player keeps the element's own track lists. ACG enforcement has not yet been
+validated on a webOS TV 26 Re:New or 27 device. The webOS TV 26 Simulator runs the app and its service (with its own
 Node, a no-op activity manager and no ACG), which covers the app–service
 handshake only.
 
@@ -661,12 +664,18 @@ use ordered chunks that the owning client can discard after cancellation.
 The phone pairing button remains hidden on `file:` pending device verification.
 The standard and nightly packages continue to use IndexedDB. Setting
 `TV_SERVER_CLIENT_VERSION` to a numeric webOS version builds the separate LG
-app `com.iptvnator.tv.serverclient`. Only this app can open its private DB8
-state on the matching webOS origin. It does not import the standard app's data.
+app `com.iptvnator.tv.serverclient`. A nightly build with
+`TV_NIGHTLY_SERVER_CLIENT=1` uses `com.iptvnator.tv.nightly.serverclient` and
+its own service. Each Server Client opens private DB8 state only for its
+matching webOS origin. Pair each app separately. Neither imports data from
+another installation. Older LG versions can share file-origin storage, so
+the Nightly Server Client prefixes browser database names and local keys,
+including language and LG subtitle preferences, with
+`iptvnator-nightly-serverclient:`. Existing clients keep their original keys.
 The 256 KiB DB8 limit is independent of IndexedDB, so checkpoint recovery
-leaves downloaded catalogs intact. This build cannot target Tizen.
+leaves downloaded catalogs intact. Neither Server Client build targets Tizen.
 
-In this separate build, **Library & sync → Cloudflare sign-in (QR code)**
+In both Server Client builds, **Library & sync → Cloudflare sign-in (QR code)**
 starts [phone approval](pwa-self-hosted.md#optional-tv-approval-through-cloudflare).
 The phone needs permission to approve devices. The TV displays the public
 request identifier and keeps the claim proof and PKCE verifier on the device.
@@ -1136,6 +1145,12 @@ identity and catalog page. Controls appear on demand; remote media keys and
 native VOD seeking use the same adapter. In fullscreen, Space and clicking
 the picture toggle playback or restart an ended title. The seek slider keeps
 its arrow keys, and an open dialog keeps its own Space activation.
+Left and Right on the slider move a preview in steps of 10 seconds, growing to
+120 while held; `useSeekScrub` seeks once, 700 ms after the last press or on OK.
+A single native seek took about 5 seconds on a 2019 Samsung, so seeking per key
+press stalls playback. Up and Down between the player buttons pass through the
+slider. The buttons below the slider are icons that show their name while
+focused; an episode offers Previous episode next to Next episode.
 The seek slider sits on one row between the elapsed and total time, with its
 caption kept for assistive technology only. The controls carry no decorative
 captions: the line above the title is the season and episode, or a red `LIVE`
@@ -1150,6 +1165,30 @@ The audio and subtitle chooser follows the current video element's native
 track lists. It offers audio alternatives and captions or subtitles with
 an Off option. Unsupported changes leave the prior selection in place
 where the decoder permits. The list scrolls inside the dialog.
+
+### Embedded tracks on LG webOS
+
+LG's `<video>` does not expose tracks embedded in MKV, MP4 or TS files.
+`MediaTracks` (`libs/tv/data-access/src/media-tracks.ts`) lists and switches
+them through `luna://com.webos.media`, addressed by the element's `mediaId`:
+
+- The TV sends `sourceInfo` once, early, so it subscribes as soon as the
+  element has a new `mediaId`. No extra provider connection is opened.
+- A choice is applied 500 ms after `playing` or `seeked`, and `selectTrack`
+  500 ms after `setSubtitleEnable`; the TV ignores earlier calls.
+- For HLS only on and off are offered: choosing between in-manifest captions
+  can freeze the picture on some webOS versions.
+- The TV draws the text, so size, colour, background, position and timing are
+  limited to what its service accepts. Picture subtitles (PGS, VobSub) may be
+  listed but not drawn.
+
+Once the TV has answered with a track list, the same "Audio & subtitles" dialog
+shows those rows (`mediaTrackOptions`) instead of the element's own lists, plus
+"Subtitle style and timing", which opens `SubtitleStylePanel` at the side so the
+picture stays in view. Until then, and without a Luna bus (browser, Tizen), the
+element's lists are offered. A choice the TV refuses returns to the last one it
+accepted and the dialog says so. The last language, on/off and style are kept on
+the TV in `localStorage`; timing belongs to one title.
 Xtream Live trims and lowercases the advertised formats. It prefers HLS
 (`m3u8`), accepts MPEG-TS (`ts`) and offers switching only when the account
 advertises both. Unknown suffixes are never used to construct stream URLs.
@@ -1816,6 +1855,30 @@ Retry connection. Periodic backend health checks are not treated as explicit set
 In Settings, moving focus reveals the control inside its own category list
 or settings pane on both axes. It preserves the outer page scroll position
 even on older TVs that ignore the `preventScroll` focus option.
+## Subtitles on Samsung TVs
+
+HTML video on Tizen reports no text tracks for MKV or MP4 files. Where
+`webapis.avplay` exists and the viewer turned on "Samsung player for films and
+episodes" (Settings, Playback), `installAvplay`
+(`libs/tv/data-access/src/avplay-video.ts`, `avplay-session.ts`) plays those
+files through AVPlay behind the app's `<video>`: it overrides the media
+properties and methods on that one element, so `NativePlayer` and the controls
+stay unchanged. Live channels, HLS and other file types use HTML video, and so
+does a file AVPlay cannot open. The resume position is applied before the first
+frame, and AVPlay is suspended while the app is hidden.
+
+The setting is off by default and kept in `localStorage` on the TV
+(`samsungFilePlayer`), not in the synced user data: it describes the device. It
+is shown only where `webapis.avplay` exists. It is an engine change for files,
+checked on one Tizen 5.0 TV so far; make it the default only after more devices
+are confirmed.
+
+The file's subtitles and audio languages appear in the shared "Audio &
+subtitles" dialog (`PlayerTracks`): `nativeTrackOptions` takes the subtitle rows
+from `avplaySubtitleOptions` when AVPlay plays the file, and the audio rows from
+the `audioTracks` the element reports. AVPlay delivers each line as text;
+`SubtitleText` draws it. The chosen subtitle language is kept on the TV and
+turned on again for the next title; subtitles are off until one is chosen.
 
 ## Horizontal navigation
 
@@ -1958,3 +2021,19 @@ LG documents the target engine in the [CLI guide](https://webostv.developer.lge.
 and [streaming support](https://webostv.developer.lge.com/develop/specifications/streaming-protocol-drm).
 See the [development and device checklist](../development/tv-development.md)
 for commands and the exact distinction between mock and hardware verification.
+
+## Languages
+
+Components keep their English texts. `startTvLanguage` (`libs/tv/ui/src/language.ts`)
+hooks into Preact's `options.vnode` and replaces text children and labels with
+the entry from `libs/tv/ui/src/languages/<code>.json`: exact texts under `words`,
+texts with values under `patterns` (`{1}` inserts a captured group, `{t1}` its
+translation). A text without an entry stays English. The TV's language is the
+default; Settings → Appearance → Language overrides it, and Save reloads the app.
+`language.test.ts` requires every file to cover the same texts. It also reads the
+fixed texts of the TV screens (element text and labelled props, see
+`libs/tv/testing/language-texts.ts`) and fails when one has no entry. A new or
+reworded text needs an entry in every language file, or a line in
+`libs/tv/testing/language-english-only.json` when it stays English. Texts built
+in plain `.ts` code are not covered by that check. `tvDisplayTitle` and `asName`
+mark provider titles and other names so they are never translated.

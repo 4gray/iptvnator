@@ -62,53 +62,18 @@ import {
     captureStalkerCollectionStoreState,
     restoreStalkerCollectionStoreState,
 } from './stalker-collection-store-snapshot';
+import {
+    STALKER_VOD_SOURCES_PROVIDERS,
+    StalkerVodSources,
+} from './stalker-vod-sources/stalker-vod-sources.service';
 
 @Component({
     selector: 'app-stalker-collection-detail',
     imports: [PortalDetailShellComponent, StalkerInlineDetailComponent],
-    template: `
-        @if (inlineDetail().categoryId) {
-            <app-stalker-inline-detail
-                [playbackSessionKey]="playbackSessionKey()"
-                [categoryId]="inlineDetail().categoryId"
-                [seriesItem]="inlineDetail().seriesItem"
-                [isSeries]="inlineDetail().isSeries"
-                [vodDetailsItem]="inlineDetail().vodDetailsItem"
-                [isFavorite]="isSelectedVodFavorite()"
-                [playbackPosition]="selectedVodPlaybackPosition()"
-                [inlinePlayback]="inlinePlayback()"
-                [externalPlayback]="externalPlayback.activeSession()"
-                [isWatched]="playback.watchedToggle.isWatched()"
-                [watchedToggleBusy]="playback.watchedToggle.busy()"
-                [watchedToggleReady]="playback.positionLoaded()"
-                [playbackStartPending]="playback.playbackStartPending()"
-                (backClicked)="closeRequested.emit()"
-                (playClicked)="onVodPlay($event)"
-                (resumeClicked)="onVodResume($event)"
-                (favoriteToggled)="onVodFavoriteToggled($event)"
-                (watchedToggled)="playback.toggleSelectedVodWatched($event)"
-                (inlineTimeUpdated)="handleInlineTimeUpdate($event)"
-                (inlinePlaybackClosed)="closeInlinePlayer()"
-                (streamUrlCopied)="showCopyNotification()"
-                (inlineExternalFallbackRequested)="
-                    handleExternalFallbackRequest($event)
-                "
-                (externalPlayRequested)="
-                    playback.vodDetailActions.openExternal($event)
-                "
-                (resetProgressRequested)="
-                    playback.vodDetailActions.resetProgress($event)
-                "
-            />
-        } @else {
-            <app-portal-detail-shell
-                [isLoading]="true"
-                [backAvailable]="false"
-            />
-        }
-    `,
+    templateUrl: './stalker-collection-detail.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     providers: [
+        ...STALKER_VOD_SOURCES_PROVIDERS,
         {
             provide: VIEW_IN_PORTAL_HANDOFF,
             useExisting: forwardRef(() => StalkerCollectionDetailComponent),
@@ -158,6 +123,7 @@ export class StalkerCollectionDetailComponent implements ViewInPortalHandoff {
         vodDetailsItem: () => this.vodDetailsItem(),
     });
 
+    private readonly vodSources = inject(StalkerVodSources);
     readonly playback = new StalkerCollectionPlaybackController({
         item: () => this.item(),
         stalkerStore: this.stalkerStore,
@@ -167,6 +133,7 @@ export class StalkerCollectionDetailComponent implements ViewInPortalHandoff {
         notifications: this.notifications,
         translateService: this.translateService,
         logger: this.logger,
+        vodSources: this.vodSources,
     });
 
     readonly inlinePlayback = this.playback.inlinePlayback;
@@ -209,6 +176,14 @@ export class StalkerCollectionDetailComponent implements ViewInPortalHandoff {
         );
         inject(DestroyRef).onDestroy(() => unsubscribePositionUpdates?.());
         resumeStalkerCollectionVodFromMiniPlayer(this);
+        this.vodSources.bind({
+            item: this.vodDetailsItem,
+            playlist: () => {
+                const item = this.item();
+                return item && { id: item.playlistId, name: item.playlistName };
+            },
+            ...this.playback.sourcesHost(),
+        });
 
         effect(() => {
             this.portalFavorites.value();

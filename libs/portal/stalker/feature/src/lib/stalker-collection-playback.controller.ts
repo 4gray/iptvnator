@@ -20,6 +20,7 @@ import {
 import { createStalkerVodDetailActions } from './stalker-vod-detail-actions';
 import { StalkerVodPlaybackController } from './stalker-vod-playback-controller';
 import { createStalkerVodWatchedToggle } from './stalker-vod-watched-toggle';
+import type { StalkerVodSources } from './stalker-vod-sources/stalker-vod-sources.service';
 
 interface StalkerCollectionPlaybackOwner {
     readonly sourceId: string;
@@ -39,6 +40,7 @@ interface StalkerCollectionPlaybackControllerConfig {
     notifications: NotificationService;
     translateService: TranslateService;
     logger: Logger;
+    vodSources: Pick<StalkerVodSources, 'track'>;
 }
 
 /**
@@ -108,6 +110,7 @@ export class StalkerCollectionPlaybackController {
             logger: config.logger,
             playbackErrorLogMessage: 'Failed to start collection VOD playback',
             playbackOwnerKey: () => this.playbackSessionKey(),
+            tracksPosition: (position) => config.vodSources.track(position),
         });
     }
 
@@ -141,6 +144,11 @@ export class StalkerCollectionPlaybackController {
         translate: this.config.translateService,
         logError: (message, error) => this.config.logger.error(message, error),
     });
+
+    /** How copies of the movie in other sources use this player. */
+    sourcesHost() {
+        return this.vodPlayback.sourcesHost();
+    }
 
     onVodPlay(item: VodDetailsItem): void {
         if (item.type === 'stalker') {

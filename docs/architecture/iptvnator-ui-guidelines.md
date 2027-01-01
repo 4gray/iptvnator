@@ -2357,8 +2357,29 @@ already stacked but the component has not.
   the server status and profile switcher buttons beside it (all 44px, 375px
   fits). In standalone mode, the inset for the status bar sits above the 52px
   scroller.
+- On a touch phone (`phone` width and `pointer: coarse`) that top bar is
+  hidden and `app-workspace-shell-tab-bar` takes its place at the bottom:
+  Dashboard, up to three sections of the open source (the collections when no
+  source is open) and More, which keeps every other rail destination, Add
+  source, profiles, the server status and Settings. The header is then the
+  only row above the content, 48px, with Back and the drawer toggle sharing
+  one slot. A narrow window with a mouse keeps the top bar. The tab bar
+  carries no tooltips (`MatTooltip` pins `touch-action: none` on touch).
+  More opens a `MatBottomSheet`, not a menu: full width, rows 52px tall,
+  groups split by a hairline, no arrow to the trigger. The sheet frame is
+  themed once in `m3-theme.scss`.
+- The programme guide keeps its grid on a phone but gives it the room: the
+  channel column is 132px instead of 232px (`epgGuideChannelColumnPx()`, a signal
+  on the phone query that the scroll maths read too) and drops the channel
+  number. With `pointer: coarse` the key legend and the `Esc` label are
+  hidden, and on a touch phone the zoom slider too.
 - In narrow catalog panes, Refine shares a row with the category title and
   count. Sort and filter chips wrap below when present.
+  The chips share one 32px height, whether a chip is a plain label (sort) or
+  a removable Material button.
+- The "All channels" overview of a live source opens as a list on a phone
+  and lists that view first in its toggle (`restoreLiveOverviewViewMode`,
+  `liveOverviewViewModes`); a saved choice wins on any screen.
 - The shell context panel (categories, filters, settings sections) is an
   off-canvas drawer: hidden by default so the route content owns the full
   pane, opened from a toggle in the workspace header, closed by selection,
@@ -2408,8 +2429,15 @@ already stacked but the component has not.
   loading or empty.
   The toggle's label is variant-aware — categories, filters, or settings
   sections — because a fixed label would misdescribe two of the three.
-- Other side rails stack above the content instead of beside it: the
-  live-layout channel sidebar and the M3U channel drawer.
+- Other side rails stack with the content instead of beside it, and the
+  player goes on top: the live-layout channel sidebar (Xtream, Stalker, the
+  Favorites and Recently viewed live tabs) and the M3U channel drawer sit
+  under the player. The list is first in the DOM, so the host is a reversed
+  column. On a portrait phone the live-layout player is exactly 16:9 at full
+  width (taller only adds black bars) and the list takes the rest; the guide
+  panel under the player starts as its one-line strip until the viewer
+  expands it (`createLiveEpgPanelState`). A landscape phone cannot afford
+  16:9, so there the two panes share the height.
 
 ### Resizable rails need `!important`
 
@@ -2421,7 +2449,7 @@ the same rule — dragging is meaningless at full width. Since there is no globa
 
 ### State the content's floor, not the list's ceiling
 
-On routes that stack two lists above the player (live TV shows the categories
+On routes that stack two lists with the player (live TV shows the categories
 panel and the channel list), capping both lists still leaves the video a
 sliver. Give the player container a `min-height` instead and let the lists
 shrink into what is left.

@@ -11,6 +11,13 @@ import { M3uProvider } from './m3u';
 export { tvLibraryReadOptimizations } from './library-read-optimizations';
 export * from './storage';
 export * from './player';
+export { fileSubtitles, subtitleEvent } from './avplay-session';
+export { restoreSubtitleLanguage } from './avplay-subtitle-options';
+export {
+    avplayForLive,
+    installAvplay,
+    samsungFilePlayer,
+} from './avplay-video';
 export { ProviderTransport };
 export {
     CATALOG_REFRESH_MS,
@@ -180,3 +187,11 @@ export {
 export { NativeLiveStall } from './native-live-stall';
 
 export { CategorySelectionLibrary } from './category-selection-library';
+export {
+    MediaTracks,
+    nameTracks,
+    sourceTracks,
+    SUBTITLE_DELAY_STEP_MS,
+} from './media-tracks';
+export { subtitleChoices, type SubtitleSetting } from './subtitle-style';
+export { mediaTrackOptions } from './media-track-options';

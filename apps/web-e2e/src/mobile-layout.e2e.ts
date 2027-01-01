@@ -25,7 +25,9 @@ import {
  *      On a portal list, the header's history Back yields to the toggle.
  *   5. On a 640x360 landscape phone the live route keeps the channel
  *      sidebar at least 72px tall and the player container inside the
- *      viewport.
+ *      viewport. On a portrait phone the player sits above the channel
+ *      list at exactly 16:9, and the guide panel starts as its one-line
+ *      strip.
  *   6. The phone dashboard hero: the slide covers the lower part of the
  *      art, the art fades on under it into the first rail, the banner keeps
  *      one height across slides, and the slide's action stays reachable on
@@ -39,6 +41,7 @@ import {
  */
 
 const PHONE = { width: 375, height: 812 };
+const PORTRAIT_PHONE = { width: 390, height: 844 };
 const LANDSCAPE_PHONE = { width: 640, height: 360 };
 const HERO_VIEWPORTS = [
     { width: 390, height: 844 },
@@ -271,55 +274,24 @@ test.describe('touch-only phone', () => {
         }
     });
 
-    // MatTooltip pins `touch-action: none` inline on every link on a touch
-    // platform, so a swipe that started on an icon never moved the bar and
-    // only the gaps between icons scrolled it.
-    test('@mobile @pwa @xtream top bar scrolls from a swipe that starts on an icon', async ({
-        browserName,
+    // A touch phone has no top bar to swipe any more: its links moved to
+    // the bottom tab bar (mobile-tab-bar.e2e.ts). MatTooltip pins
+    // `touch-action: none` on a touch platform, which once froze the
+    // swiped top bar, so the bar that replaced it must carry no tooltip.
+    test('@mobile @pwa @xtream touch phones trade the top bar for a tab bar without tooltips', async ({
         page,
         pwaMocks,
     }) => {
-        test.skip(
-            browserName !== 'chromium',
-            'The swipe is sent as CDP touch events, which only Chromium has.'
-        );
         await interceptPwaProviderRequests(page);
         await page.goto('/');
         await addXtreamPortal(page, 'Touch Rail Portal', pwaMocks);
         await page.goto(page.url().replace(/\/vod.*$/, '/live'));
 
-        const rail = page.locator('.app-rail');
-        const link = rail.locator('a').nth(1);
-        await expect(link).toBeVisible();
-        await expect
-            .poll(() => rail.evaluate((el) => el.scrollWidth - el.clientWidth))
-            .toBeGreaterThan(0);
-
-        const box = await boxOf(link);
-        const x = box.x + box.width / 2;
-        const y = box.y + box.height / 2;
-        const cdp = await page.context().newCDPSession(page);
-        await cdp.send('Input.dispatchTouchEvent', {
-            type: 'touchStart',
-            touchPoints: [{ x, y }],
-        });
-        for (let step = 1; step <= 8; step++) {
-            await cdp.send('Input.dispatchTouchEvent', {
-                type: 'touchMove',
-                touchPoints: [{ x: x - step * 15, y }],
-            });
-        }
-        await cdp.send('Input.dispatchTouchEvent', {
-            type: 'touchEnd',
-            touchPoints: [],
-        });
-
-        await expect
-            .poll(() => rail.evaluate((el) => el.scrollLeft))
-            .toBeGreaterThan(0);
-        // Every rail control, footer buttons included, lets the bar pan.
+        await expect(page.locator('.app-rail')).toBeHidden();
+        const bar = page.locator('[data-test-id="workspace-tab-bar"]');
+        await expect(bar).toBeVisible();
         expect(
-            await rail.evaluate(
+            await bar.evaluate(
                 (el) =>
                     [...el.querySelectorAll('a, button')].filter(
                         (control) =>
@@ -327,6 +299,7 @@ test.describe('touch-only phone', () => {
                     ).length
             )
         ).toBe(0);
+        await expectNoHorizontalOverflow(page, PHONE.width);
     });
 });
 
@@ -404,6 +377,22 @@ test.describe('xtream portal routes on a phone', () => {
         await expect(watchStatus).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(watchStatus).toBeHidden();
+        await expect(page.locator('.cdk-overlay-backdrop')).toHaveCount(0);
+
+        // The sort chip is a plain element and a removable filter chip is
+        // a Material button: they share one row, so one height.
+        await refine.click();
+        await watchStatus.click();
+        await page.getByRole('menuitemradio', { name: 'In progress' }).click();
+        await page.keyboard.press('Escape');
+        const chips = header.locator('.refinement-chip');
+        await expect(chips).toHaveCount(2);
+        const chipHeights = await chips.evaluateAll((elements) =>
+            elements.map((el) => el.getBoundingClientRect().height)
+        );
+        expect(chipHeights).toEqual([32, 32]);
+        await chips.last().click();
+        await expect(chips).toHaveCount(1);
         await expect(page.locator('.cdk-overlay-backdrop')).toHaveCount(0);
 
         const rail = page.locator('.app-rail');
@@ -495,6 +484,114 @@ test.describe('xtream portal routes on a phone', () => {
         await expectNoHorizontalOverflow(page, HERO_VIEWPORTS[0].width);
     });
 
+    test('@mobile @xtream portrait live route puts a 16:9 player above the channel list', async ({
+        page,
+    }) => {
+        await page.setViewportSize(PORTRAIT_PHONE);
+        await page.goto(page.url().replace(/\/vod.*$/, '/live'));
+        // The overview is a grid or a list, whichever the phone opens in.
+        await page
+            .locator('app-live-stream-layout')
+            .locator('mat-card, app-channel-list-item')
+            .first()
+            .click();
+
+        const player = page.locator('app-live-stream-layout .video-player');
+        const sidebar = page.locator('app-live-stream-layout .sidebar');
+        await expect(player).toBeVisible();
+        await expect(sidebar).toBeVisible();
+
+        // Full width and exactly 16:9, so no height goes to black bars.
+        const playerBox = await boxOf(player);
+        expect(playerBox.width).toBeGreaterThanOrEqual(
+            PORTRAIT_PHONE.width - 1
+        );
+        expect(
+            Math.abs(playerBox.height - (playerBox.width * 9) / 16)
+        ).toBeLessThanOrEqual(1);
+
+        // The guide panel is its one-line strip until the viewer opens it,
+        // and the channel list starts under it and keeps the rest.
+        const guidePanel = page.locator('app-live-stream-layout .epg');
+        await expect(guidePanel).toHaveClass(/epg-collapsed/);
+        const sidebarBox = await boxOf(sidebar);
+        expect(sidebarBox.y).toBeGreaterThanOrEqual(
+            playerBox.y + playerBox.height
+        );
+        expect(sidebarBox.height).toBeGreaterThan(PORTRAIT_PHONE.height * 0.4);
+        expect(sidebarBox.y + sidebarBox.height).toBeLessThanOrEqual(
+            PORTRAIT_PHONE.height + 1
+        );
+
+        await expectNoHorizontalOverflow(page, PORTRAIT_PHONE.width);
+    });
+
+    test('@mobile @xtream live overview opens as a list on a phone and keeps a saved choice', async ({
+        page,
+    }) => {
+        await page.setViewportSize(PHONE);
+        await page.goto(page.url().replace(/\/vod.*$/, '/live'));
+        const modes = page
+            .locator('.live-all-items-content')
+            .getByRole('radio');
+        await expect(modes).toHaveCount(2);
+        await expect(modes.first()).toHaveAccessibleName('List view');
+        await expect(modes.first()).toBeChecked();
+        await expect(
+            page.locator('.live-all-items-content app-grid-list')
+        ).toHaveCount(0);
+
+        await modes.last().click();
+        await expect(
+            page.locator('.live-all-items-content app-grid-list')
+        ).toBeVisible();
+        await page.reload();
+        await expect(modes.last()).toBeChecked();
+        await expectNoHorizontalOverflow(page, PHONE.width);
+    });
+
+    test('@mobile @xtream @playback a playback error fits the phone inline player under its title', async ({
+        page,
+    }) => {
+        await page.setViewportSize(PORTRAIT_PHONE);
+        // The movie must fail the same way wherever the suite runs: where
+        // the mock's sample stream is reachable it would simply play.
+        await page.route('**/movie/**', (route) =>
+            route.fulfill({ status: 404, body: '' })
+        );
+        await page.locator('app-grid-list mat-card').first().click();
+        await page.getByRole('button', { name: /^Play/ }).first().click();
+
+        // The inline player (16:9, about 220px tall here) shows the
+        // diagnostic panel.
+        const panel = page.locator(
+            '[data-test-id="playback-diagnostic-banner"]'
+        );
+        await expect(panel).toBeVisible({ timeout: 20_000 });
+        const retry = panel.locator('[data-test-id="playback-retry"]');
+        await expect(retry).toBeVisible();
+
+        // Everything is on screen without scrolling inside the player.
+        await expect
+            .poll(() =>
+                panel.evaluate((el) => el.scrollHeight - el.clientHeight)
+            )
+            .toBeLessThanOrEqual(1);
+        const panelBox = await boxOf(panel);
+        const retryBox = await boxOf(retry);
+        expect(retryBox.y + retryBox.height).toBeLessThanOrEqual(
+            panelBox.y + panelBox.height
+        );
+
+        // The message starts under the title laid over the player, not
+        // behind it, and Close stays reachable above the panel.
+        const titleBox = await boxOf(page.locator('.player-shell__title'));
+        expect(panelBox.y).toBeGreaterThanOrEqual(
+            titleBox.y + titleBox.height - 1
+        );
+        await expect(page.locator('.player-shell__close')).toBeVisible();
+    });
+
     test('@mobile @xtream landscape live route keeps the channel list and the player inside the viewport', async ({
         page,
     }) => {
@@ -523,7 +620,7 @@ test.describe('xtream portal routes on a phone', () => {
         await page.setViewportSize(LANDSCAPE_PHONE);
         await expect(headerRailToggle).toBeHidden();
 
-        // The sidebar stacks at full width above the player.
+        // The sidebar stacks at full width under the player.
         await expect
             .poll(async () => (await sidebar.boundingBox())?.width ?? 0)
             .toBeGreaterThanOrEqual(LANDSCAPE_PHONE.width - 2);

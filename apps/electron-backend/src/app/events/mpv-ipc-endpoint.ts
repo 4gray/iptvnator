@@ -53,7 +53,8 @@ export function spawnPlayerWithEndpoint(
     endpoint?: PlayerIpcEndpoint,
     stdio: SpawnOptions['stdio'] = tracksProcess
         ? ['ignore', 'pipe', 'pipe']
-        : 'ignore'
+        : 'ignore',
+    env?: NodeJS.ProcessEnv
 ) {
     try {
         externalPlayerProcessTeardownGate.assertLaunchAllowed();
@@ -61,6 +62,7 @@ export function spawnPlayerWithEndpoint(
             shell: false,
             detached: !tracksProcess,
             stdio,
+            ...(env ? { env } : {}),
         });
         if (endpoint) {
             child.once('exit', endpoint.dispose);

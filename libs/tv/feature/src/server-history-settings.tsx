@@ -1,4 +1,4 @@
-import { TvDialog, TvSelect } from '@iptvnator/tv/ui';
+import { asName, TvDialog, TvSelect } from '@iptvnator/tv/ui';
 import { useState } from 'preact/hooks';
 import type { Source } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
@@ -66,7 +66,7 @@ export function ServerHistorySettings({ tv }: { tv: TvModel }) {
                             disabled={history.busy || !!tv.playing}
                             onClick={() => setClear(source)}
                         >
-                            Clear server history: {source.name}
+                            Clear server history: {asName(source.name)}
                         </button>
                     ))}
                 </section>
@@ -79,9 +79,9 @@ export function ServerHistorySettings({ tv }: { tv: TvModel }) {
                     close={() => setClear(undefined)}
                 >
                     <p>
-                        Clear recently viewed for {clear.name} on this profile
-                        across devices? The TV's local history and viewing
-                        progress remain.
+                        Clear recently viewed for {asName(clear.name)} on this
+                        profile across devices? The TV's local history and
+                        viewing progress remain.
                     </p>
                     <div class="tv-card-options">
                         <button

@@ -101,10 +101,10 @@
     },
     "apps/electron-backend/src/app/events/mpv-session.service.ts": {
         "complexity": {
-            "Async function 'launchMpvPlayer'": [44]
+            "Async function 'launchMpvPlayer'": [43]
         },
         "max-lines-per-function": {
-            "Async function 'launchMpvPlayer'": [278]
+            "Async function 'launchMpvPlayer'": [273]
         }
     },
     "apps/electron-backend/src/app/events/source-server-transport.ts": {
@@ -163,8 +163,8 @@
             "Async function 'openVlcPlayer'": [52]
         },
         "max-lines-per-function": {
-            "Arrow function": [351, 331],
-            "Async function 'openVlcPlayer'": [570]
+            "Arrow function": [350, 330],
+            "Async function 'openVlcPlayer'": [569]
         }
     },
     "apps/electron-backend/src/app/events/xtream.events.ts": {
@@ -458,8 +458,8 @@
             "Async arrow function": [34, 25, 22]
         },
         "max-lines-per-function": {
-            "Arrow function": [446],
-            "Function 'withStalkerPlayer'": [453]
+            "Arrow function": [406],
+            "Function 'withStalkerPlayer'": [413]
         }
     },
     "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-series.feature.ts": {
@@ -977,10 +977,10 @@
     },
     "libs/tv/feature/src/native-player-view.tsx": {
         "complexity": {
-            "Function 'NativePlayerView'": [53]
+            "Function 'NativePlayerView'": [29]
         },
         "max-lines-per-function": {
-            "Function 'NativePlayerView'": [243]
+            "Function 'NativePlayerView'": [159]
         }
     },
     "libs/tv/feature/src/person-page.tsx": {
@@ -1062,7 +1062,7 @@
     },
     "libs/tv/feature/src/use-vod-sequence.ts": {
         "max-lines-per-function": {
-            "Function 'useVodSequence'": [190]
+            "Function 'useVodSequence'": [171]
         }
     },
     "libs/tv/ui/src/focus.ts": {
@@ -1077,7 +1077,7 @@
     },
     "libs/tv/ui/src/select.tsx": {
         "max-lines-per-function": {
-            "Function 'TvSelect'": [153]
+            "Function 'TvSelect'": [151]
         }
     },
     "libs/tv/ui/src/virtual-collection.tsx": {

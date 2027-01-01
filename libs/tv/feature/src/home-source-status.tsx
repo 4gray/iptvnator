@@ -1,3 +1,4 @@
+import { asName } from '@iptvnator/tv/ui';
 export function HomeSourceStatus({
     actions,
 }: {
@@ -5,7 +6,7 @@ export function HomeSourceStatus({
 }) {
     return actions.pending ? (
         <div class="home-source-pending" role="status">
-            Opening the title… {actions.sourceName}{' '}
+            Opening the title… {asName(actions.sourceName)}{' '}
             <button onClick={actions.cancel}>Cancel opening title</button>
         </div>
     ) : null;

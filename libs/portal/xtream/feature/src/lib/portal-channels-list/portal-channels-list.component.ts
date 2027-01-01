@@ -969,6 +969,7 @@ export class PortalChannelsListComponent implements OnDestroy {
                 name: channel.title || channel.name || '',
                 logo: channel.stream_icon ?? channel.poster_url,
                 category: this.xtreamStore.getSelectedCategory()?.name,
+                playlistId: this.xtreamStore.currentPlaylist()?.id,
                 epgId: channel.epg_channel_id,
                 streamUrl,
                 shownStreamUrl: maskXtreamLivePassword(streamUrl),

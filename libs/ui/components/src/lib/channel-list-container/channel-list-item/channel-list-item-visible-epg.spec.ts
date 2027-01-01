@@ -16,9 +16,7 @@ describe('ChannelListItemComponent rendered EPG key', () => {
                 NoopAnimationsModule,
                 TranslateModule.forRoot(),
             ],
-            providers: [
-                { provide: VisibleEpgKeys, useValue: keys },
-            ],
+            providers: [{ provide: VisibleEpgKeys, useValue: keys }],
         }).compileComponents();
         fixture = TestBed.createComponent(ChannelListItemComponent);
     });

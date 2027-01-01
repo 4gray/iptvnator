@@ -31,9 +31,11 @@ export interface VodSourceDiscoveryRequest {
     /**
      * The film's name in its own catalog. Details often give another one, and
      * the versions listed beside it are found by the catalog name only: the
-     * grouped catalog relies on every one of them being offered.
+     * grouped catalog relies on every one of them being offered. Without a
+     * `playlistId` the name counts in every source: a Stalker page goes by the
+     * original title, others may carry the name the portal lists it under.
      */
-    catalog?: { playlistId: string; title: string };
+    catalog?: { playlistId?: string; title: string };
 }
 
 export interface VodSourceDiscoveryResult {
@@ -89,7 +91,9 @@ export class VodSourceDiscoveryService {
             return {
                 sources: [
                     ...(rows ?? []).filter((row) => !this.isWithheld(row)),
-                    ...siblings.filter((row) => !known.has(rowId(row))),
+                    ...siblings.filter(
+                        (row) => !known.has(rowId(row)) && !this.isWithheld(row)
+                    ),
                 ].map(toCandidate),
                 matchKind: 'title-year',
             };
@@ -145,9 +149,13 @@ export class VodSourceDiscoveryService {
         const rows = await window.electron.dbFindTitleSources({
             title: catalog.title,
             year: statedYear ?? year ?? null,
+            ...(!catalog.playlistId && this.readsStalkerCopies()
+                ? { stalker: true }
+                : {}),
         });
         return (rows ?? []).filter(
-            (row) => row.playlistId === catalog.playlistId
+            (row) =>
+                !catalog.playlistId || row.playlistId === catalog.playlistId
         );
     }
 }

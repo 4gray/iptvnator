@@ -19,6 +19,7 @@ import {
 } from '../services/proxy-config';
 import { applyProxyToSession } from '../services/proxy-session.service';
 import { requestWithValidatedRedirects } from '../util/validated-axios';
+import { ensureProxyBridge } from '../services/proxy-bridge.service';
 
 /** Neutral, stable host for the reachability probe (RFC 2606 example domain). */
 const PROXY_TEST_URL = 'https://example.com';
@@ -44,6 +45,9 @@ ipcMain.handle(
     PROXY_SET,
     async (_event, config: ProxyConfig): Promise<ProxyConfigState> => {
         writeProxyConfig(config);
+        // Start or stop the player bridge before the renderer session is set:
+        // a SOCKS-auth upstream points the renderer at the bridge's port.
+        await ensureProxyBridge();
         await applyProxyToSession();
         return currentState();
     }
