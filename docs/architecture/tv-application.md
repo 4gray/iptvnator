@@ -1342,7 +1342,9 @@ A row waits at most three seconds for the bulk guide before asking for its
 short guide. Later rows skip that wait for the same download. A bulk guide
 that supplies the current programme during the short request completes the
 row immediately and cancels that request. Otherwise merge any available bulk
-entries even when the short response is empty. A completed row stays
+entries with the short schedule. If the short request fails or returns no
+programmes first, wait for the pending download within the original row
+deadline before caching an error or an empty result. A completed row stays
 subscribed to the download until the guide closes or its window changes.
 Cancelling one subscriber leaves the others alive;
 the final cancellation and provider disposal abort/fence the shared request.

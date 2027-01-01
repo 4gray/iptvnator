@@ -235,6 +235,34 @@ test('an empty successful short response keeps a bulk guide that landed during t
     assert.equal((await row)[0]?.title, 'Current');
 });
 
+for (const outcome of ['empty', 'failed']) {
+    test(`an early ${outcome} short guide leaves time for the shared schedule`, async (context) => {
+        const { row, shared, short } = pendingGuides(context);
+        assert.equal(await settle(context, row, 3000), undefined);
+        short.resolve(
+            outcome === 'empty'
+                ? { js: [] }
+                : Promise.reject(new Error('Unavailable'))
+        );
+        await tick();
+        context.mock.timers.tick(1000);
+        shared.resolve(bulk('Current'));
+        assert.equal((await row)[0]?.title, 'Current');
+    });
+}
+
+test('a row with an empty short guide still respects its original deadline', async (context) => {
+    const { row, short, transport, owner } = pendingGuides(context);
+    setTimeout(() => owner.abort(), 10000);
+    assert.equal(await settle(context, row, 3000), undefined);
+    const rejected = assert.rejects(row, { name: 'AbortError' });
+    short.resolve({ js: [] });
+    await tick();
+    context.mock.timers.tick(7000);
+    await rejected;
+    assert.equal(transport.calls[0].signal.aborted, true);
+});
+
 test('a late future bulk entry wins matching start times and the short guide supplies the current programme', async (context) => {
     const { row, shared, short } = pendingGuides(context);
     const future = {

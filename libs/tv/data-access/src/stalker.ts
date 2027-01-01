@@ -259,6 +259,9 @@ export class StalkerProvider implements ProviderClient {
             const programs = await (current
                 ? Promise.race([short, current])
                 : short);
+            // An empty row is cached for five minutes. Give the shared
+            // request the rest of the caller's deadline before returning it.
+            if (!programs.length && late) await late;
             if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
             // Keep the longer bulk schedule; it owns exact start-time collisions.
             const merged = new Map(
@@ -266,13 +269,12 @@ export class StalkerProvider implements ProviderClient {
             );
             return [...merged.values()].sort((a, b) => a.start - b.start);
         } catch (error) {
-            const bulkPrograms = available();
-            if (
-                signal.aborted ||
-                (error as Error)?.name === 'AbortError' ||
-                !bulkPrograms.length
-            )
+            if (signal.aborted || (error as Error)?.name === 'AbortError')
                 throw error;
+            if (late) await late;
+            if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            const bulkPrograms = available();
+            if (!bulkPrograms.length) throw error;
             return bulkPrograms;
         } finally {
             signal.removeEventListener('abort', cancel);
