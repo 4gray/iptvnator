@@ -494,7 +494,9 @@ During first setup, with no saved address and no sources, the TV reads its
 current network through the read-only
 webOS connection-manager service. Discovery probes only `iptvnator.local` and,
 when a private IPv4 /24 or smaller subnet is available, that local subnet on
-ports 3333, 3335 and 4333 (`/api`). Twelve concurrent requests, 750 ms per probe
+ports 4333 and 4335 (`/api`, the Docker app and its TV companion), 3333 and 3335.
+The desktop-hosted server on 4334 is not searched, because it accepts paired
+devices only and the packaged TV app cannot pair yet. Forty-eight concurrent requests, 750 ms per probe
 and a 55-second search deadline bound the work. Discovery sends no credentials.
 A single unprotected match is checked and saved automatically; multiple matches
 require selection and protected servers require their access token. Other

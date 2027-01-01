@@ -3255,6 +3255,18 @@
         "PAIR_SCAN": "\"Connectivity\" (Bağlantı) bölümünde, bu kodu taramak için QR simgesine dokunun. Kodu telefonunuzun kamerasıyla tarayıp açılan bağlantıyı IPTVnator uygulaması üzerinden kullanarak da erişim talebinde bulunabilirsiniz. Her iki cihazın da aynı ağ üzerinde olduğundan emin olun."
     },
     "SOURCE_SYNC": {
+        "FIND_TITLE": "Ağınızdaki sunucular",
+        "FIND_HINT": "Ev ağınızda çalışan IPTVnator sunucularını bulun.",
+        "FIND": "Ağda bul",
+        "FINDING": "Ağınız aranıyor…",
+        "FOUND_COUNT": "Bulunan sunucular: {{count}}",
+        "FIND_EMPTY": "Sunucu bulunamadı. Sunucunun çalıştığını ve aynı ağda olduğunu kontrol edin veya adresini girin.",
+        "FIND_EMPTY_MAC": "macOS yerel ağınıza erişim isterse izin verin ve yeniden arayın.",
+        "FIND_ADDED": "Zaten eklendi",
+        "FIND_MOVED": "{{address}} olarak kayıtlı, ancak bu adres yanıt vermiyor.",
+        "FIND_TOKEN": "Erişim belirteci gerekli.",
+        "FIND_PAIRED_ONLY": "Başka bir bilgisayardaki IPTVnator. Yalnızca eşleştirilmiş tarayıcıları ve Android cihazlarını kabul ettiğinden masaüstü uygulaması bağlanamaz.",
+        "FIND_USE_ADDRESS": "Bu adresi kullan",
         "ACTIVE": "Etkin",
         "USE_LOCAL": "Yerel kitaplığı kullan",
         "ADD": "Sunucu ekle",
