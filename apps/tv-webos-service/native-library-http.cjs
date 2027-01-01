@@ -20,7 +20,13 @@ function descriptorHeadroom(limit) {
 function authorities(files, callback) {
     var missing=false, roots, extra, remaining=2, failureCode=null;
     function loaded(error,text,isSystem) {
-        if (error){missing=true;failureCode=errorCode(error);}
+        if (error){
+            missing=true;
+            // Either read may finish last. Prefer memory pressure, then
+            // descriptor pressure, over an unrelated missing bundle.
+            if (!memoryPressure(failureCode) && (!failureCode || resourcePressure(error)))
+                failureCode=errorCode(error);
+        }
         else if (isSystem) roots=text.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g);
         else extra=text;
         if (--remaining!==0) return;
@@ -111,6 +117,9 @@ function admission(files, retireIdle, report) {
             function complete() {
                 if (--remaining!==0) return;
                 if (pressure) return constrained('fd-or-memory',pressure);
+                // A transport failure may have invalidated memory while
+                // these asynchronous resource reads were still pending.
+                if (started<memorySampleAt) return admit(0,false);
                 var knownFd=!!softLimit && descriptors!==null;
                 var slots=knownFd ?
                     softLimit-descriptorHeadroom(softLimit)-descriptors-active :
@@ -194,7 +203,7 @@ function admission(files, retireIdle, report) {
         backoffUntil=lastGrowth+Math.max(PRESSURE_RETRY_MS,identityRtt*2);
         retireIdle();
     }
-    function constrained(stage,code) {
+    function invalidateResources(stage,code) {
         if(report)report({event:'resource-pressure',stage:stage,errorCode:code});
         // Descriptor exhaustion invalidates FD reservations, but is not a
         // measurement of available memory. Keep the prior memory budget so
@@ -205,6 +214,9 @@ function admission(files, retireIdle, report) {
         }
         limitKnown=false;softLimit=null;snapshotAt=0;snapshotSlots=0;
         shrink();
+    }
+    function constrained(stage,code) {
+        invalidateResources(stage,code);
         admit(0,false);
     }
     function bodyUsage() {
@@ -281,7 +293,7 @@ function admission(files, retireIdle, report) {
             // reclaimed. Track conservative actual bytes, not route maxima.
             snapshotDebt+=SOCKET_RESERVE+4*job.receivedBytes;
             removeWaiting(job); live.splice(live.indexOf(job),1);
-            if (pressure){limitKnown=false;softLimit=null;snapshotAt=0;snapshotSlots=0;shrink();}
+            if (pressure) invalidateResources('transport',pressure);
             if (job.identity && success) observeIdentity(monotonic()-started);
             schedule(0);
         },{
@@ -413,6 +425,11 @@ function createNativeLibraryHttp(files, idleMs, observer) {
             if (transient) error.transportUnavailable = true;
             finish(error);
         }
+        function recordFailure(error) {
+            if (done) return;
+            if (trace) trace.errorCode=errorCode(error);
+            if (resourcePressure(error)) pressure=error.code;
+        }
         function onResponse(response) {
             var status=response.statusCode || 502;
             if(trace){trace.status=status;trace.headersMs=monotonic()-started;}
@@ -425,7 +442,10 @@ function createNativeLibraryHttp(files, idleMs, observer) {
                 return fail('Native library response too large.');
             var chunks=[],size=0;
             response.on('aborted',function(){fail('Native library response interrupted.');});
-            response.on('error',function(){fail('Native library response failed.');});
+            response.on('error',function(error){
+                recordFailure(error);
+                fail('Native library response failed.',pressure);
+            });
             function consume() {
                 if (done) return;
                 if(trace){trace.bodyLeaseMs=monotonic()-started;trace.bodyResourceSnapshot=lease.snapshot();}
@@ -469,9 +489,15 @@ function createNativeLibraryHttp(files, idleMs, observer) {
                     if(seenSockets)seenSockets.set(socket,true);
                     if(socket.connecting){socket.once('connect',function(){trace.connectMs=monotonic()-started;});socket.once('secureConnect',function(){trace.tlsMs=monotonic()-started;});}
                 });}
-                request.on('error',function(error){if(trace)trace.errorCode=errorCode(error);pressure=!!resourcePressure(error);fail('Native library connection failed.',pressure || ['ECONNREFUSED','ETIMEDOUT','ENETUNREACH','EHOSTUNREACH','EAI_AGAIN'].indexOf(error && error.code)>=0);});
+                request.on('error',function(error){
+                    recordFailure(error);
+                    fail('Native library connection failed.',pressure || ['ECONNREFUSED','ETIMEDOUT','ENETUNREACH','EHOSTUNREACH','EAI_AGAIN'].indexOf(error && error.code)>=0);
+                });
                 request.end(body || '');
-            } catch (error) {if(trace)trace.errorCode=errorCode(error);pressure=!!resourcePressure(error);fail('Native library connection failed.',pressure);}
+            } catch (error) {
+                recordFailure(error);
+                fail('Native library connection failed.',pressure);
+            }
         }
         timer=setTimeout(function(){fail('Native library request timed out.',true);},timeout);
         cancelQueued=enqueue(function(retire, bodyLease) {
@@ -485,7 +511,10 @@ function createNativeLibraryHttp(files, idleMs, observer) {
             sharedAuthorities(function(error,roots,key) {
                 if (done) return;
                 if(trace)trace.caMs=monotonic()-caStarted;
-                if (error){if(trace)trace.errorCode=errorCode(error);pressure=!!resourcePressure(error);return fail('System certificate bundle unavailable.',pressure);}
+                if (error){
+                    recordFailure(error);
+                    return fail('System certificate bundle unavailable.',pressure);
+                }
                 options.ca=roots;trustKey=key;
                 send();
             });

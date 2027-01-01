@@ -482,6 +482,48 @@ test('actual socket pressure invalidates a fresh resource snapshot before later 
     assert.ok(state.reads.limit>=2,'socket pressure invalidated cached soft limit');
 });
 
+test('socket ENOMEM waits for fresh memory telemetry before sending more requests',async(t)=>{
+    const state={limit:64,open:10,availableKb:32*1024};
+    const fixture=await adaptiveFixture(t,state,5);
+    const http=require('http');
+    const injected=t.mock.method(http,'request',()=>{
+        const req=new (require('node:events').EventEmitter)();
+        req.abort=()=>{};
+        req.end=()=>process.nextTick(()=>req.emit('error',Object.assign(new Error('socket pressure'),{code:'ENOMEM'})));
+        return req;
+    });
+    assert.equal((await fixture.send().result).error.transportUnavailable,true);
+    injected.mock.restore();
+    state.memUnavailable=true;
+    assert.match((await fixture.send(65536,150).result).error?.message||'',/timed out/);
+    assert.equal(fixture.counts().requests,0);
+    state.memUnavailable=false;
+    assert.equal((await fixture.send().result).error,null);
+    assert.equal(fixture.counts().requests,1);
+});
+
+test('certificate ENOBUFS survives another failed read and blocks admission until memory recovers',async()=>{
+    const state={limit:64,open:10,availableKb:32*1024};
+    const files=adaptiveHardware(state),read=files.readFile;
+    let attempts=0;
+    files.readFile=(path,encoding,callback)=>{
+        if(path.startsWith('/proc/'))return read(path,encoding,callback);
+        const code=++attempts%2?'ENOBUFS':'ENOENT';
+        process.nextTick(callback,Object.assign(new Error('CA read failed'),{code}));
+    };
+    const send=require('./native-library-http.cjs').createNativeLibraryHttp(files);
+    const target={protocol:'https:',hostname:'library.example.test',port:443,base:'/api'};
+    const call=()=>new Promise(resolve=>send(target,'/v1/instance','GET',{},null,65536,150,resolve,true));
+    const first=await call();
+    state.memUnavailable=true;
+    assert.match((await call()).message,/timed out/);
+    assert.equal(first.transportUnavailable,true);
+    assert.equal(attempts,2);
+    state.memUnavailable=false;
+    assert.match((await call()).message,/certificate bundle unavailable/);
+    assert.equal(attempts,4);
+});
+
 test('temporary transport rollback selects original unpooled HTTP implementation',()=>{
     const path=require.resolve('./native-library-http.cjs');
     const previous=process.env.IPTVNATOR_DISABLE_NATIVE_HTTP_OPTIMIZATIONS;

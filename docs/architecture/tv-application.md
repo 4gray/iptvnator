@@ -443,7 +443,8 @@ the existing per-response byte limits for streamed bodies. Unknown OS limits use
 a conservative four-request fallback. If memory readings become unavailable,
 the last lower memory budget and live reservations still apply. Completed
 requests count only until the next resource check. A zero memory budget
-requires a fresh positive reading before requests can resume.
+requires a fresh positive reading before requests can resume. Memory exhaustion
+during a socket operation or certificate read also resets the budget to zero.
 Opted-in library and typed linked-provider
 requests may reuse connections only within the same pinned origin, original Host
 and TLS trust bundle. Idle sockets retire on pressure. Every server identity,
