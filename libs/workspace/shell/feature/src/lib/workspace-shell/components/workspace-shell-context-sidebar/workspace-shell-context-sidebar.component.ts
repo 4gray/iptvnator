@@ -13,7 +13,9 @@ import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ResizableDirective } from '@iptvnator/ui/components';
 import {
+    CatalogCategoriesFoldService,
     focusIfFocusLost,
+    LIVE_CATEGORY_SECTIONS,
     LiveLayoutSidebarStateService,
     PortalRailSection,
     WorkspaceFavoriteFoldersPanel,
@@ -32,12 +34,6 @@ import {
     WorkspaceContextPanelLike,
     WorkspaceContextPanelLoader,
 } from './workspace-context-panel-loader.service';
-
-const LIVE_SECTIONS: ReadonlySet<PortalRailSection> = new Set([
-    'live',
-    'itv',
-    'radio',
-]);
 
 @Component({
     selector: 'app-workspace-shell-context-sidebar',
@@ -58,6 +54,9 @@ const LIVE_SECTIONS: ReadonlySet<PortalRailSection> = new Set([
 export class WorkspaceShellContextSidebarComponent {
     private readonly liveSidebarStateService = inject(
         LiveLayoutSidebarStateService
+    );
+    private readonly catalogCategoriesFold = inject(
+        CatalogCategoriesFoldService
     );
     private readonly portalStores = inject(WorkspacePortalStoresService);
     // Root-provided; optional keeps standalone unit tests light. Only relevant
@@ -91,7 +90,7 @@ export class WorkspaceShellContextSidebarComponent {
         return (
             this.variant() === 'category' &&
             section !== null &&
-            LIVE_SECTIONS.has(section)
+            LIVE_CATEGORY_SECTIONS.has(section)
         );
     });
     /**
@@ -110,9 +109,15 @@ export class WorkspaceShellContextSidebarComponent {
     readonly isContextPanelCollapsed = computed(() =>
         this.variant() === 'favorite-folders'
             ? this.liveSidebarStateService.isCollapsedFor('favorite-folders')()
-            : this.isLiveCategoryRoute() &&
+            : this.variant() === 'category' &&
               !this.isLiveContentBlocked() &&
-              this.liveSidebarStateService.areCategoriesHiddenFor('portal')()
+              (this.isLiveCategoryRoute()
+                  ? this.liveSidebarStateService.areCategoriesHiddenFor(
+                        'portal'
+                    )()
+                  : // Movies and series: a touch tablet in the compact band
+                    // reaches the categories from the catalog's title.
+                    this.catalogCategoriesFold.folded())
     );
     /**
      * A folded rail is only 0px wide; its search, sort and category buttons

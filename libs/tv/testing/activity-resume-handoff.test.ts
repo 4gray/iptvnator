@@ -22,10 +22,8 @@ import {
     type Source,
     type UserData,
 } from '@iptvnator/tv/util';
-import { useActivitySnapshot } from '../feature/src/use-activity-snapshot';
-import { useHomeFeature } from '../feature/src/use-home-feature';
-import type { useUserData } from '../feature/src/user-data';
-import type { TvModel } from '../feature/src/use-tv';
+import { useActivitySnapshot, type TvModel } from '@iptvnator/tv/feature';
+import { useHomeFeature } from '@iptvnator/tv/feature/use-home-feature';
 
 const source: Source = {
     id: 'local',
@@ -156,7 +154,7 @@ test('a later compact page and full snapshot retain an already verified episode 
         repo,
         ownsView: () => true,
         viewSignal: new AbortController().signal,
-    } as unknown as ReturnType<typeof useUserData>;
+    } as unknown as Parameters<typeof useActivitySnapshot>[0];
     function Harness() {
         hook = useActivitySnapshot(user);
         return null;

@@ -1,5 +1,6 @@
 @use '../epg-theme' as *;
 @use '../../../../styles/focus-ring';
+@use '../../../../styles/hit-area';
 
 :host {
     box-sizing: border-box;
@@ -129,7 +130,11 @@
 
     /* short programmes get a faint amber wash so they read as "brief" */
     &.is-short:not(.is-now):not(.is-playing) {
-        background: color-mix(in srgb, var(--app-status-warning) 8%, transparent);
+        background: color-mix(
+            in srgb,
+            var(--app-status-warning) 8%,
+            transparent
+        );
     }
 }
 
@@ -433,7 +438,10 @@
     }
 }
 
+/* A selected block keeps them too: a touch screen has no hover, and a tap
+   gives no `:focus-visible`. */
 .epg-timeline__block:hover .epg-timeline__watch,
+.epg-timeline__block.is-selected .epg-timeline__watch,
 .epg-timeline__block:has(:focus-visible) .epg-timeline__watch {
     position: static;
     opacity: 1;
@@ -490,8 +498,21 @@
 }
 
 .epg-timeline__block:hover .epg-timeline__info,
+.epg-timeline__block.is-selected .epg-timeline__info,
 .epg-timeline__block:focus-within .epg-timeline__info {
     opacity: 1;
+}
+
+// The larger touch target comes with the icon: around a hidden one it would
+// take taps meant for the programme. The button's `position: absolute`
+// anchors it.
+@media (pointer: coarse) {
+    .epg-timeline__block:hover .epg-timeline__info::after,
+    .epg-timeline__block:focus-within .epg-timeline__info::after {
+        content: '';
+        position: absolute;
+        inset: calc(50% - 22px);
+    }
 }
 
 /* ── group-of-shorts chip (E) ── */

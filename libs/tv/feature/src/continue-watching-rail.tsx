@@ -24,7 +24,7 @@ const INITIAL_STEP = 224;
 const clamp = (value: number, max: number) =>
     Math.max(0, Math.min(value, Math.max(0, max)));
 
-export function resumeRailWindow(metrics: RailMetrics, length: number) {
+function resumeRailWindow(metrics: RailMetrics, length: number) {
     const first = clamp(metrics.first, length - metrics.count);
     return {
         start: Math.max(0, first - metrics.count),
@@ -122,6 +122,7 @@ export function ContinueWatchingRail({
     });
     const update = () =>
         updateResumeWindow(row.current, latest.current, pending, setMetrics);
+    const hasItems = items.length > 0;
     useEffect(() => {
         const element = row.current;
         if (!element) return;
@@ -139,14 +140,18 @@ export function ContinueWatchingRail({
         };
         element.addEventListener('scroll', scrolled, { passive: true });
         window.addEventListener('resize', update);
+        return () => {
+            element.removeEventListener('scroll', scrolled);
+            window.removeEventListener('resize', update);
+        };
+    }, [hasItems]);
+    useEffect(() => {
         const userMoved = () => {
             restoreWanted.current = undefined;
         };
         document.addEventListener('keydown', userMoved, true);
         document.addEventListener('mousedown', userMoved, true);
         return () => {
-            element.removeEventListener('scroll', scrolled);
-            window.removeEventListener('resize', update);
             document.removeEventListener('keydown', userMoved, true);
             document.removeEventListener('mousedown', userMoved, true);
         };
@@ -155,17 +160,16 @@ export function ContinueWatchingRail({
         previousItems.current = items;
         wasHidden.current = hidden;
         const element = row.current;
-        if (!element) return;
         if (owner.current !== viewSignal) {
             owner.current = viewSignal;
             restoreWanted.current = undefined;
             seenRestore.current = restoreKey;
             pending.current = undefined;
-            element.scrollLeft = 0;
+            if (element) element.scrollLeft = 0;
             observed.current = '';
             setMetrics((value) => ({ ...value, first: 0 }));
         }
-        if (hidden) return;
+        if (!element || hidden) return;
         const measured = rowMetrics(element, metrics);
         if (
             measured.step !== metrics.step ||
@@ -188,6 +192,9 @@ export function ContinueWatchingRail({
         }
         update();
     });
+    // Keep listening for navigation while waiting for a delayed restore, but
+    // an empty rail would trap Up from the first populated row on Home.
+    if (!hasItems) return null;
     return (
         <HorizontalRail label="Continue watching">
             <div

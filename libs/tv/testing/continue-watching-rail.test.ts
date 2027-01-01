@@ -4,7 +4,7 @@ import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { installRemote } from '@iptvnator/tv/ui';
 import type { Progress } from '@iptvnator/tv/util';
-import { ContinueWatchingRail } from '../feature/src/continue-watching-rail';
+import { ContinueWatchingRail } from '@iptvnator/tv/feature';
 import { JSDOM } from 'jsdom';
 
 function entries(count: number, prefix = 'item'): Progress[] {
@@ -188,6 +188,7 @@ test('restores offscreen id, respects last edge, and preserves exact focus when 
 test('delayed exact restore survives empty rows but user navigation cancels it', (t) => {
     const f = fixture(t, [], 'item90');
     assert.equal(f.mounted(), 0);
+    assert.equal(f.root.querySelector('.rail'), null);
     f.show(entries(120));
     assert.equal(f.focused(), 'item90');
     assert.ok(f.mounted() <= 12);
