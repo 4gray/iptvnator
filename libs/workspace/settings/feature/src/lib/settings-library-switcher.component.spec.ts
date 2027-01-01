@@ -360,6 +360,43 @@ describe('Settings library switcher', () => {
             });
         });
 
+        it('moves a saved server to an open address without asking for a token', async () => {
+            change.mockRejectedValue(new Error('SOURCE_SYNC.OFFLINE'));
+            await search({
+                ...found,
+                auth: 'none',
+                instanceId: server.instanceId,
+            });
+            find('server-found-move').click();
+            await settle();
+            expect(document.activeElement).toBe(find('source-server-url'));
+        });
+
+        it('treats a failed search as empty and explains the macOS prompt', async () => {
+            Object.assign(window.electron, { platform: 'darwin' });
+            discover.mockRejectedValue(new Error('unavailable'));
+            Object.assign(window.electron, { sourceSyncDiscover: discover });
+            await render();
+            find('server-find').click();
+            await settle();
+            const status = find('server-find-status').textContent;
+            expect(status).toContain('SOURCE_SYNC.FIND_EMPTY');
+            expect(status).toContain('SOURCE_SYNC.FIND_EMPTY_MAC');
+            expect((find('server-find') as HTMLButtonElement).disabled).toBe(
+                false
+            );
+        });
+
+        it('offers a move only once the connected server is offline', async () => {
+            sync.connection = server;
+            sync.state.set('connected');
+            await search({ ...found, instanceId: server.instanceId });
+            expect(find('server-found-move')).toBeNull();
+            sync.state.set('offline');
+            await settle();
+            expect(find('server-found-move')).not.toBeNull();
+        });
+
         it('says so when nothing answers', async () => {
             await search();
             expect(find('server-find-status').textContent).toContain(

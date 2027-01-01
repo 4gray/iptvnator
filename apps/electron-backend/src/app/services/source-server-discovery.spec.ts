@@ -2,10 +2,23 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { NetworkInterfaceInfo } from 'node:os';
 import {
+    discoverSourceServers,
     discoveryOrigins,
     probeSourceServer,
     searchSourceServers,
 } from './source-server-discovery';
+
+const mockReverse = jest.fn();
+jest.mock('node:dns/promises', () => ({
+    Resolver: class {
+        reverse = mockReverse;
+    },
+}));
+const mockInterfaces = jest.fn();
+jest.mock('node:os', () => ({
+    ...jest.requireActual('node:os'),
+    networkInterfaces: () => mockInterfaces(),
+}));
 
 const entry = (cidr: string, internal = false) =>
     ({
@@ -169,5 +182,46 @@ describe('source server discovery', () => {
                 host: 'nas.home.test',
             },
         ]);
+    });
+
+    it.each([
+        ['the name the network gives', ['nas.home.test'], 'nas.home.test'],
+        ['no name when there is none', [], undefined],
+        ['no name when it is too long', ['n'.repeat(121)], undefined],
+    ])('shows %s', async (_case, names, host) => {
+        mockReverse.mockResolvedValueOnce(names);
+        const [server] = await searchSourceServers(
+            ['http://192.168.1.20:4333'],
+            async (origin) => ({
+                apiUrl: `${origin}/api`,
+                instanceId: 'nas',
+                auth: 'none',
+                pairedOnly: false,
+            })
+        );
+        expect(mockReverse).toHaveBeenLastCalledWith('192.168.1.20');
+        expect(server.host).toBe(host);
+    });
+
+    it('keeps a server whose name lookup fails', async () => {
+        mockReverse.mockRejectedValueOnce(new Error('ENOTFOUND'));
+        await expect(
+            searchSourceServers(['http://192.168.1.20:4333'], async () => ({
+                apiUrl: 'http://192.168.1.20:4333/api',
+                instanceId: 'nas',
+                auth: 'none',
+                pairedOnly: false,
+            }))
+        ).resolves.toHaveLength(1);
+    });
+
+    it('shares one running search between clicks and starts anew afterwards', async () => {
+        mockInterfaces.mockReturnValue({});
+        const first = discoverSourceServers();
+        expect(discoverSourceServers()).toBe(first);
+        await first;
+        expect(mockInterfaces).toHaveBeenCalledTimes(1);
+        await discoverSourceServers();
+        expect(mockInterfaces).toHaveBeenCalledTimes(2);
     });
 });
