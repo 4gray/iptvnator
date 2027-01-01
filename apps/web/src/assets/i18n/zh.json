@@ -3255,6 +3255,18 @@
         "PAIR_SCAN": "在“连接”(Connectivity)页面中,点击二维码图标进行扫描。您也可以使用手机摄像头扫描该二维码,并在 IPTVnator 应用中打开链接以申请访问权限。请确保两台设备处于同一网络下。"
     },
     "SOURCE_SYNC": {
+        "FIND_TITLE": "网络中的服务器",
+        "FIND_HINT": "查找在家庭网络中运行的 IPTVnator 服务器。",
+        "FIND": "在网络中查找",
+        "FINDING": "正在搜索您的网络…",
+        "FOUND_COUNT": "找到的服务器：{{count}}",
+        "FIND_EMPTY": "未找到服务器。请确认服务器正在运行并位于同一网络，或输入其地址。",
+        "FIND_EMPTY_MAC": "如果 macOS 请求访问本地网络，请允许并重新搜索。",
+        "FIND_ADDED": "已添加",
+        "FIND_MOVED": "已保存为 {{address}}，但该地址没有响应。",
+        "FIND_TOKEN": "需要访问令牌。",
+        "FIND_PAIRED_ONLY": "另一台计算机上的 IPTVnator。它仅接受已配对的浏览器和 Android 设备，因此桌面应用无法连接。",
+        "FIND_USE_ADDRESS": "使用此地址",
         "ACTIVE": "使用中",
         "USE_LOCAL": "使用本地媒体库",
         "ADD": "添加服务器",

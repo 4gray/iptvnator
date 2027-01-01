@@ -1,7 +1,7 @@
 export * from './components';
 export { Backdrop } from './backdrop';
 export * from './focus';
-export { revealInScroller } from './focus-scroll';
+export { revealInScroller, focusInView } from './focus-scroll';
 export {
     asName,
     setTvLanguage,

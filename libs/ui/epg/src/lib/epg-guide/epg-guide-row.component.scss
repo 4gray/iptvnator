@@ -120,6 +120,24 @@
     }
 }
 
+// Touch phones: the channel column is 132px, a dozen letters on one line.
+// The name takes the second line too; the programme now on air, which the
+// grid shows right beside it, gives its line up. "Playing" stays.
+@media #{bp.width-below(phone)} and (pointer: coarse) {
+    .epg-guide-row__name b {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-height: 1.25;
+        white-space: normal;
+        overflow-wrap: break-word;
+    }
+
+    :host(:not(.is-active)) .epg-guide-row__name small {
+        display: none;
+    }
+}
+
 .epg-guide-row__playing {
     color: $accent-blue;
     font-size: 18px;

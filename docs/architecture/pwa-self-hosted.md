@@ -595,6 +595,22 @@ verifies and saves a library without activating it. **Connect** also selects it.
 server explicitly confirms the return to local. No source deletion is sent.
 Android pairing and the legacy recovery form keep their own controls.
 
+**Find on network** (desktop app only) looks for servers when the person asks,
+never in the background. `source-server-discovery.ts` in the main process reads
+`GET /api/v1/instance` without credentials, redirects or a proxy on ports 4333
+(Docker) and 4334 (desktop-hosted) of each private IPv4 network, limited to the
+256 addresses around this computer, plus `localhost:4333`. Tunnel and container
+interfaces are skipped. A server that answers on several addresses is listed
+once by instance ID, with its reverse DNS name when the network provides one. An
+open server connects directly; a protected one fills in the address and waits
+for the token. A desktop-hosted server is listed without a connect action,
+because its guard accepts paired device credentials only and the desktop client
+has no pairing flow. When a saved server stops answering and its instance ID
+appears at another address, the row offers to edit the saved address. The saved
+token is not sent there, because the public instance ID does not prove identity.
+A browser cannot enumerate its network, so the PWA has no search. On macOS the
+first search can trigger the Local Network prompt and fail until it is allowed.
+
 A pre-existing selected or disconnected server is included without a startup
 migration. Electron keeps the selected or last disconnected record at the root
 of `source-server.json` and other disconnected records in `others`, with tokens
@@ -1507,6 +1523,20 @@ provider addresses: reset operations retain resolved tracking/season hints even
 before shared activity exists. `GET /sources/:id` returns the source incarnation,
 `GET /sources/:id/items?cursor=…` returns pages of 100 rows, `POST /read` reads one
 address, and `POST /operations` applies one operation. Responses are not cached.
+
+Hosts advertising `activity-resume-preview-v1` also offer a display-only
+`GET /v1/activity/sources/:id/resume-preview?scope=...&limit=...&cursor=...`
+route. The explicit authorized profile scope and verified source `If-Match`
+are required. The server walks only that source/incarnation/scope key range,
+selects the latest activity per series (or exact movie), and omits reset,
+watched and zero-position winners. Pages contain at most 32 resume entries;
+the cursor is tied to a digest of the exact scoped snapshot including resets,
+and stale cursors return 409. The server verifies the source revision before
+initializing its activity incarnation, as on a full read. The preview does
+not persist pages or change viewing progress.
+It does not establish selected-profile authorization or replace full activity
+synchronization, pending/conflict reconciliation or local consent enforcement.
+Clients without the capability keep the existing full sync.
 A persisted source fingerprint determines its incarnation; password rotation
 retains it, while a new account/endpoint or deletion/recreation retires it.
 The source repository invalidates a changed fingerprint inside its upsert

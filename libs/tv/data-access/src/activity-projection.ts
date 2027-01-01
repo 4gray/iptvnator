@@ -2,6 +2,7 @@ import { libraryCredentialKey } from './cloudflare-access-session';
 import { createRandomId } from '@iptvnator/shared/interfaces';
 import {
     activityAddressKey,
+    activityResumeRecency,
     assertActivityToken,
 } from '@iptvnator/shared/interfaces/activity-sync';
 import {
@@ -112,6 +113,30 @@ export function sameActivityView(current: UserData, started: UserData) {
         userDataScope(current) === userDataScope(started)
     );
 }
+/** Routine repository commits can clone sources. Retire a read only when its
+ * linked account or actual provider route changes, never on object identity. */
+export function activitySourceSetKey(sources: Source[]) {
+    return JSON.stringify(
+        sources
+            .filter(
+                (source) => source.libraryId && source.provider === 'xtream'
+            )
+            .map((source) => [
+                source.id,
+                source.libraryId,
+                source.provider,
+                source.url,
+                source.username,
+                source.password,
+                source.userAgent,
+                source.referrer,
+                source.origin,
+                source.searchBrowsing,
+            ])
+            .sort((a, b) => String(a[0]).localeCompare(String(b[0])))
+    );
+}
+
 export function sameActivitySource(data: UserData, source: Source) {
     return data.sources.some(
         (s) =>
@@ -188,7 +213,7 @@ function localWins(
 }
 /** A delayed checkpoint/import may arrive after a newer local play. Manual
  * remote watch/reset decisions instead use their actual server commit time. */
-function changedAt(entry: ActivityEntry) {
+export function activityChangedAt(entry: ActivityEntry) {
     const state = entry.state;
     const applied = Date.parse(state.updatedAt ?? '');
     const played = Date.parse(state.positionMetadata?.playedAt ?? '');
@@ -206,9 +231,7 @@ function activityProgress(
     local?: Progress
 ): Progress {
     const resume = entry.state.resume;
-    const updated = Date.parse(
-        entry.state.positionMetadata?.playedAt ?? entry.state.updatedAt ?? ''
-    );
+    const updated = activityResumeRecency(entry.state);
     return {
         item,
         updated: Number.isFinite(updated) ? updated : 0,
@@ -248,7 +271,7 @@ export function projectServerActivity(
             );
             if (!item) continue;
             const local = data.positions[item.id];
-            const remoteTime = changedAt(entry);
+            const remoteTime = activityChangedAt(entry);
             if (
                 localWins(
                     local,

@@ -48,6 +48,14 @@ const POSITIONS: ConnectedPosition[] = [
         offsetY: -8,
     },
 ];
+/**
+ * The pane gets its size before the deferred panel renders. The overlay
+ * measures the pane when it opens, and an empty pane has no area: every
+ * position "fits", so nothing was pushed back and the panel ran past the
+ * right edge on a phone. The template also gives the pane a 1px minimum
+ * height for the same reason.
+ */
+const PANE_WIDTH = 'min(440px, calc(100vw - 16px))';
 /** The popover keeps this far from the window's bottom edge. */
 const VIEWPORT_MARGIN = 12;
 
@@ -90,6 +98,7 @@ export class PlaylistSwitcherComponent {
     readonly addPlaylistRequested = output<void>();
 
     readonly positions = POSITIONS;
+    readonly paneWidth = PANE_WIDTH;
     readonly isOpen = signal(false);
     readonly maxHeight = signal<string | null>(null);
     readonly activePlaylistId = this.playlistContext.resolvedPlaylistId;

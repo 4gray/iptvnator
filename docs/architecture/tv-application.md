@@ -511,7 +511,9 @@ During first setup, with no saved address and no sources, the TV reads its
 current network through the read-only
 webOS connection-manager service. Discovery probes only `iptvnator.local` and,
 when a private IPv4 /24 or smaller subnet is available, that local subnet on
-ports 3333, 3335 and 4333 (`/api`). Twelve concurrent requests, 750 ms per probe
+ports 4333 and 4335 (`/api`, the Docker app and its TV companion), 3333 and 3335.
+The desktop-hosted server on 4334 is not searched, because it accepts paired
+devices only and the packaged TV app cannot pair yet. Forty-eight concurrent requests, 750 ms per probe
 and a 55-second search deadline bound the work. Discovery sends no credentials.
 A single unprotected match is checked and saved automatically; multiple matches
 require selection and protected servers require their access token. Other
@@ -885,11 +887,11 @@ The validated activity snapshot is transient and owned by the current view and
 consent generation. It overlays resume/watched state in detail, episode and
 Home Continue watching displays and playback resume, but never rewrites the
 locally persisted positions or recently viewed history. Unknown episode IDs use
-the exact provider series response, not the displayed season number. At most 40
-series detail lookups run per refresh, two at a time, newest first per source;
-verified mappings may be reused for five minutes in the same view, source and
-incarnation. Verified groups project as they complete; the periodic refresh does
-not replace a read already in progress. Unavailable or ambiguous episodes
+the exact provider series response. With library read optimizations enabled,
+TV resolves episodes on demand. The rollback path looks up at most 40 series
+per refresh, two at a time, newest first per source. Verified mappings may be
+reused for five minutes in the same view, source and incarnation. The periodic
+refresh leaves a read already in progress alone. Unavailable or ambiguous episodes
 remain unprojected. Local playback/manual
 edits newer than the server state or made during the read take precedence,
 including manual edits whose history timestamp is unchanged. A confirmed native
@@ -1058,6 +1060,16 @@ For rollback set `iptvnator.tv.disableLibraryReadOptimizations` to `1` in
 local storage and reload the TV app. This restores per-request source checks,
 the original provider route and view-local artwork. Remove the setting and
 reload to re-enable these optimizations.
+
+The compact Continue Watching lane is an optional display-only selected-profile
+read. It verifies the identity/capability, exact scope, linked source and strong
+source ETag before reading the first visible page. Local pending and newer reset
+decisions still win, and the normal full activity refresh stays authoritative.
+The rail renders only the current viewport and requests later pages at its edge;
+canonical episode and parent artwork metadata are resolved only as demanded.
+The library-read rollback setting disables the compact lane and restores eager
+episode resolution. Server versions without the capability retain full activity
+sync. This is not pre-profile fetching or a persistent cache.
 
 ## Optional shared favorites
 
@@ -1361,6 +1373,14 @@ on demand after five minutes. Bulk programmes are normalized before checking
 current coverage. Invalid, past-only or future-only lists request the short guide
 and merge it with valid bulk entries, which win exact start-time collisions.
 A failed short request retains a usable bulk schedule.
+A row waits at most three seconds for the bulk guide before asking for its
+short guide. Later rows skip that wait for the same download. A bulk guide
+that supplies the current programme during the short request completes the
+row immediately and cancels that request. Otherwise merge any available bulk
+entries with the short schedule. If the short request fails or returns no
+programmes first, wait for the pending download within the original row
+deadline before caching an error or an empty result. A completed row stays
+subscribed to the download until the guide closes or its window changes.
 Cancelling one subscriber leaves the others alive;
 the final cancellation and provider disposal abort/fence the shared request.
 
@@ -1630,8 +1650,9 @@ activity. Known sequences advance to the next supplied unwatched episode after
 completion, across season boundaries, without reviving an older gap. Season-0
 extras do not displace regular seasons; an extras-only series uses its supplied
 run. A caught-up series offers explicit replay in Details. Unknown-duration
-positions remain resumable. The Continue watching rail retains up to eight titles
-using the same grouping. Retained history from a removed source remains visible
+positions remain resumable. The Continue watching rail uses the same grouping,
+mounts a window of cards and loads more as the viewer approaches the end.
+Retained history from a removed source remains visible
 as unavailable; it cannot launch through another source or gain a new successor.
 Previous/Next controls wrap on OK or pointer click; there is
 no automatic rotation or playback on focus. Changing the featured title cancels

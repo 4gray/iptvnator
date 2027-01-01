@@ -127,6 +127,100 @@ test('secure library preserves companion base path and fences device key behind 
     }
 });
 
+function libraryLaneFixture(){
+    const methods={},cancelers={},calls=[];
+    registerNativeLibrary({register:(name,handler,cancel)=>{methods[name]=handler;cancelers[name]=cancel;}},app,
+        (target,path,method,headers,body,max,ms,cb)=>{
+            const entry={target,path,method,headers,body,cb,cancelled:false};
+            calls.push(entry);
+            return ()=>{entry.cancelled=true;cb(new Error('cancelled transport'));};
+        });
+    function start(patch={}) {
+        const payload={backend:origin+'/library',instanceId:'fixture',token,deviceKey:key,method:'GET',path:'/v1/profiles',...patch};
+        let resolve;
+        const result=new Promise(done=>resolve=done);
+        const message={sender:app,payload,respond:resolve};
+        methods.libraryRequest(message);
+        return {result,cancel:()=>cancelers.libraryRequest(message)};
+    }
+    const reply=(entry,instance='fixture',capabilities=['profiles-v1'])=>entry.cb(null,{
+        status:200,headers:{},body:entry.path==='/v1/instance'?
+            JSON.stringify({service:'iptvnator',apiVersion:1,storage:'server',auth:'token',instanceId:instance,capabilities}):'{}'
+    });
+    return {calls,start,reply};
+}
+
+test('native resume preview accepts only exact scoped bounded GET with strong source fence',()=>{
+    const route='/v1/activity/sources/source%2Fid/resume-preview';
+    const valid={backend:origin+'/library',instanceId:'fixture',token,deviceKey:key,method:'GET',path:route+'?scope=profile%3A01234567-0123-0123-0123-0123456789ab&limit=13&cursor=abc_DEF-123',ifMatch:'"source-generation"'};
+    const op=decodeOperation(valid);
+    assert.equal(op.path,valid.path);
+    assert.equal(op.headers['If-Match'],valid.ifMatch);
+    assert.equal(op.resumePreview,true);
+    assert.equal(op.method,'GET');
+    assert.equal(op.body,undefined);
+    assert.equal(decodeOperation({...valid,path:route+'?scope=shared&limit=1'}).resumePreview,true);
+    assert.equal(decodeOperation({...valid,path:route+'?scope=shared&limit=32'}).resumePreview,true);
+    for(const bad of [
+        {...valid,path:route},
+        {...valid,path:route+'?limit=13'},
+        {...valid,path:route+'?scope=shared'},
+        {...valid,path:route+'?scope=profile%3Aother&limit=13'},
+        {...valid,path:route+'?scope=shared&scope=shared&limit=13'},
+        {...valid,path:route+'?scope=shared&limit=0'},
+        {...valid,path:route+'?scope=shared&limit=33'},
+        {...valid,path:route+'?scope=shared&limit=01'},
+        {...valid,path:route+'?scope=shared&limit=13&extra=1'},
+        {...valid,path:route+'?scope=shared&limit=13&cursor='},
+        {...valid,path:route+'?scope=shared&limit=13&cursor=a%2Fb'},
+        {...valid,path:route+'?scope=shared&limit=13&cursor='+'x'.repeat(513)},
+        {...valid,path:'/v1/activity/sources/../resume-preview?scope=shared&limit=13'},
+        {...valid,ifMatch:undefined},
+        {...valid,ifMatch:'W/"source"'},
+        {...valid,ifMatch:'*'},
+        {...valid,ifNoneMatch:'*'},
+        {...valid,method:'POST',body:'{}'},
+        {...valid,body:'{}'},
+        {...valid,requireCatalogueFence:true}
+    ])assert.throws(()=>decodeOperation(bad),undefined,JSON.stringify(bad));
+});
+
+test('native resume preview checks fresh identity and capability before scoped request; fallback and cancellation stay intact',async()=>{
+    const lane=libraryLaneFixture();
+    const preview={path:'/v1/activity/sources/source/resume-preview?scope=shared&limit=13',ifMatch:'"source-generation"'};
+    const cap=['activity-resume-preview-v1'];
+    const older=lane.start(preview);
+    lane.reply(lane.calls[0],'fixture',[]);
+    assert.equal((await older.result).returnValue,false);
+    assert.equal(lane.calls.length,1);
+    const replaced=lane.start(preview);
+    lane.reply(lane.calls[1],'replaced',cap);
+    assert.equal((await replaced.result).returnValue,false);
+    assert.equal(lane.calls.length,2);
+    const request=lane.start(preview);
+    assert.equal(lane.calls[2].path,'/v1/instance');
+    assert.equal(lane.calls[2].headers['If-Match'],undefined);
+    assert.equal(lane.calls[2].headers['X-IPTVnator-Device-Key'],undefined);
+    lane.reply(lane.calls[2],'fixture',cap);
+    assert.equal(lane.calls.length,4);
+    assert.equal(lane.calls[3].path,preview.path);
+    assert.equal(lane.calls[3].headers['If-Match'],preview.ifMatch);
+    assert.equal(lane.calls[3].headers['X-IPTVnator-Device-Key'],key);
+    assert.equal(lane.calls[3].body,undefined);
+    lane.calls[3].cb(null,{status:412,headers:{},body:'{}'});
+    assert.equal((await request.result).status,412);
+    const pending=lane.start(preview);
+    pending.cancel();
+    assert.equal((await pending.result).returnValue,false);
+    lane.reply(lane.calls[4],'fixture',cap);
+    assert.equal(lane.calls.length,5);
+    const fallback=lane.start({path:'/v1/activity/sources/source/items?scope=shared'});
+    lane.reply(lane.calls[5],'fixture',[]);
+    assert.equal(lane.calls[6].path,'/v1/activity/sources/source/items?scope=shared');
+    lane.reply(lane.calls[6]);
+    assert.equal((await fallback.result).returnValue,true);
+});
+
 test('opt-in native HTTP reuses an exact origin connection but isolates original DNS host and retires idle sockets',async(t)=>{
     const http=require('http'),nativeHttp=require('./native-library-http.cjs').createNativeLibraryHttp(require('fs'),80);
     const ids=new Map(),sockets=new Set();

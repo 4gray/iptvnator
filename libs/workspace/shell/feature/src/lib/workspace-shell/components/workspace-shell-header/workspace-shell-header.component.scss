@@ -3,6 +3,23 @@
 @use '../../../../../../../../ui/styles/hit-area';
 @use '../../../../../../../../ui/styles/breakpoints' as bp;
 
+// The palette trigger shows the bolt icon in place of its shortcut label:
+// where the label costs too much width, or means nothing (no keyboard).
+@mixin command-trigger-as-icon {
+    .command-trigger {
+        min-width: 28px;
+        padding: 0 4px;
+    }
+
+    .command-trigger__shortcut {
+        display: none;
+    }
+
+    .command-trigger__icon {
+        display: inline-flex;
+    }
+}
+
 :host {
     display: block;
     min-width: 0;
@@ -478,18 +495,7 @@
     // the input. The bolt icon takes its place; the tooltip keeps the
     // shortcut.
     :host-context(body.frameless-platform) .search-field {
-        .command-trigger {
-            min-width: 28px;
-            padding: 0 4px;
-        }
-
-        .command-trigger__shortcut {
-            display: none;
-        }
-
-        .command-trigger__icon {
-            display: inline-flex;
-        }
+        @include command-trigger-as-icon;
     }
 }
 
@@ -573,18 +579,7 @@
         // This button is the only pointer-driven way into the command
         // palette, so it stays; only its keyboard-shortcut label is swapped
         // for an icon that means something without a keyboard.
-        .command-trigger {
-            min-width: 28px;
-            padding: 0 4px;
-        }
-
-        .command-trigger__shortcut {
-            display: none;
-        }
-
-        .command-trigger__icon {
-            display: inline-flex;
-        }
+        @include command-trigger-as-icon;
     }
 
     .header-actions-cluster {
@@ -635,5 +630,13 @@
 
     .search-field input {
         text-overflow: ellipsis;
+    }
+}
+
+// A touch screen of any width: "Ctrl+K" names a key nobody has at hand, and
+// on a tablet its width comes out of the search field.
+@media (pointer: coarse) {
+    .search-field {
+        @include command-trigger-as-icon;
     }
 }

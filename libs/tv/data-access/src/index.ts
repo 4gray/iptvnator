@@ -195,3 +195,18 @@ export {
 } from './media-tracks';
 export { subtitleChoices, type SubtitleSetting } from './subtitle-style';
 export { mediaTrackOptions } from './media-track-options';
+export {
+    activityResumePreviews,
+    filterSupersededSeriesResumes,
+    carryVerifiedResumeMappings,
+    findActivityPreview,
+    observeActivityEpisodes,
+} from './activity-visible-resume';
+export {
+    ActivityResumeLibrary,
+    readResumePage,
+    visibleResumeEntries,
+    filterResumeEntries,
+    verifyResumePage,
+    type ResumePreviewPage,
+} from './activity-resume-preview';
