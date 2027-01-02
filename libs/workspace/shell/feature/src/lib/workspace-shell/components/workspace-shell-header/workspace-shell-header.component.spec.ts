@@ -660,6 +660,38 @@ describe('WorkspaceShellHeaderComponent', () => {
         });
     });
 
+    it('shortens the search placeholder to one word at phone width', () => {
+        const placeholder = (host: ComponentFixture<unknown>) =>
+            (host.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+                '#workspace-shell-search-input'
+            )?.placeholder;
+        expect(placeholder(fixture)).toBe(
+            'WORKSPACE.SHELL.SEARCH_PLAYLIST_PLACEHOLDER'
+        );
+
+        const matchMedia = window.matchMedia;
+        window.matchMedia = jest.fn().mockReturnValue({
+            matches: true,
+            addEventListener: jest.fn(),
+            removeEventListener: jest.fn(),
+        });
+        try {
+            const phone = TestBed.createComponent(
+                WorkspaceShellHeaderComponent
+            );
+            phone.componentRef.setInput('playlistTitle', 'Playlist A');
+            phone.componentRef.setInput('canUseSearch', true);
+            phone.componentRef.setInput(
+                'searchPlaceholder',
+                'WORKSPACE.SHELL.SEARCH_PLAYLIST_PLACEHOLDER'
+            );
+            phone.detectChanges();
+            expect(placeholder(phone)).toBe('WORKSPACE.SHELL.SEARCH_LABEL');
+        } finally {
+            window.matchMedia = matchMedia;
+        }
+    });
+
     it('hides a yielding Back only in the phone layout', () => {
         const styleSource = readFileSync(
             join(__dirname, 'workspace-shell-header.component.scss'),
