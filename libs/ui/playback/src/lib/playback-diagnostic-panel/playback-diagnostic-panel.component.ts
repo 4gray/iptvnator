@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { version as appVersion } from '@package';
+import { PLAYBACK_SOURCE_SEARCH } from './playback-source-search';
 import { createDiagnosticReport } from './playback-diagnostic-report.util';
 import { ClipboardModule } from '@angular/cdk/clipboard';
 import {
@@ -87,6 +88,11 @@ export class PlaybackDiagnosticPanelComponent {
     readonly supportsManagedExternalPlayers = input.required<boolean>();
     readonly playbackExternallyTransferable = input.required<boolean>();
     readonly alternativeSources = input<readonly VodSourceDescriptor[]>([]);
+    /** Live channel with copies in other sources: offer to find one that plays. */
+    readonly searchHost = inject(PLAYBACK_SOURCE_SEARCH, { optional: true });
+    readonly sourceSearch = computed(
+        () => this.searchHost?.searchOffer() ?? null
+    );
     readonly externalStates = input.required<ExternalRecoveryStates>();
     readonly pending = input(false);
     readonly androidLinkStatus = input('');
@@ -229,8 +235,12 @@ export class PlaybackDiagnosticPanelComponent {
                 ({ action }) => action === 'retry' || action === 'player'
             )
     );
-    readonly hasPrimaryRecommendation = computed(() =>
-        this.recommendations().some(({ priority }) => priority === 'primary')
+    readonly hasPrimaryRecommendation = computed(
+        () =>
+            !!this.sourceSearch() ||
+            this.recommendations().some(
+                ({ priority }) => priority === 'primary'
+            )
     );
 
     readonly getDiagnosticTitleKey = getDiagnosticTitleKey;

@@ -102,6 +102,38 @@
                     </span>
                 </button>
             }
+            @if (!android && sourceSearch(); as search) {
+                <button
+                    type="button"
+                    class="web-player-diagnostic__player-card web-player-diagnostic__player-card--primary"
+                    [class.web-player-diagnostic__player-card--disabled]="
+                        pending()
+                    "
+                    [disabled]="pending()"
+                    data-test-id="playback-find-source"
+                    (click)="searchHost?.findWorking()"
+                >
+                    <mat-icon aria-hidden="true">travel_explore</mat-icon>
+                    <span class="web-player-diagnostic__player-copy">
+                        <span class="web-player-diagnostic__player-label">
+                            {{
+                                (search.exhausted
+                                    ? 'PORTALS.LIVE_BACKUP.SEARCH_AGAIN'
+                                    : 'PORTALS.LIVE_BACKUP.FIND_WORKING'
+                                ) | translate
+                            }}
+                        </span>
+                        <span class="web-player-diagnostic__player-hint">
+                            {{
+                                (search.exhausted
+                                    ? 'PORTALS.LIVE_BACKUP.NONE_PLAYED'
+                                    : 'PORTALS.LIVE_BACKUP.FIND_WORKING_HINT'
+                                ) | translate: { count: search.total }
+                            }}
+                        </span>
+                    </span>
+                </button>
+            }
             @for (
                 recommendation of recommendations();
                 track getRecommendationKey(recommendation)

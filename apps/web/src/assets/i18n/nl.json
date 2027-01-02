@@ -2214,7 +2214,16 @@
             "MAIN": "Hoofdbron",
             "SIMILAR": "Vergelijkbare naam",
             "SAME_PROVIDER": "Zelfde aanbieder",
-            "PLAYING_FROM": "Speelt af via {{name}}"
+            "PLAYING_FROM": "Speelt af via {{name}}",
+            "TITLE": "Andere bronnen voor dit kanaal",
+            "SUBTITLE": "Hetzelfde kanaal in je andere afspeellijsten. De gids, favorieten en geschiedenis blijven bij het oorspronkelijke kanaal.",
+            "FIND_WORKING": "Werkende bron zoeken",
+            "FIND_WORKING_HINT": "Probeert de andere bronnen één voor één. Bronnen: {{count}}",
+            "SEARCH_AGAIN": "Opnieuw zoeken",
+            "NONE_PLAYED": "Geen andere bron speelde af. Geprobeerde bronnen: {{count}}",
+            "AUTO": "Automatisch een werkende bron zoeken",
+            "AUTO_HINT": "Als de stream uitvalt, worden de kopieën geprobeerd die zeker hetzelfde kanaal zijn.",
+            "SEARCHING": "Bron {{index}} van {{total}} wordt geprobeerd"
         }
     },
     "INFORMATION": "Informatie",

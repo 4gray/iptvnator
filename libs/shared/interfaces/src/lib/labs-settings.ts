@@ -21,6 +21,11 @@ export interface ExploreLabOptions {
     availableOnly: boolean;
 }
 
+interface LiveBackupStreamLabOptions {
+    /** Look for a working copy by itself when the live stream fails. */
+    autoSwitch: boolean;
+}
+
 /**
  * The stored shape: `<id>: boolean` per lab plus `<id>Options` for a lab
  * with options. Flat on purpose, so settings written before the registry
@@ -44,6 +49,7 @@ export interface LabsSettings {
     channelFrames: boolean;
     /** Backup stream: a live channel's copies in the other sources. */
     liveBackupStream: boolean;
+    liveBackupStreamOptions: LiveBackupStreamLabOptions;
 }
 
 /** Ids of the labs: the boolean keys of the stored shape. */
@@ -366,7 +372,18 @@ const CHANNEL_FRAMES_LAB: LabDefinition = {
  * the playing channel and can continue from one of them. Copies are found
  * in the local catalog, so the desktop app only.
  */
-const LIVE_BACKUP_STREAM_LAB: LabDefinition = {
+const DEFAULT_LIVE_BACKUP_STREAM_OPTIONS: LiveBackupStreamLabOptions = {
+    autoSwitch: true,
+};
+
+function normalizeLiveBackupStreamOptions(
+    value: unknown
+): LiveBackupStreamLabOptions {
+    const options = isRecord(value) ? value : {};
+    return { autoSwitch: options['autoSwitch'] !== false };
+}
+
+const LIVE_BACKUP_STREAM_LAB: LabDefinition<LiveBackupStreamLabOptions> = {
     id: 'liveBackupStream',
     icon: 'swap_horiz',
     titleKey: 'SETTINGS.LABS.LIVE_BACKUP_STREAM',
@@ -380,6 +397,8 @@ const LIVE_BACKUP_STREAM_LAB: LabDefinition = {
         },
     ],
     searchKeywords: ['backup', 'failover', 'source', 'copy', 'live', 'stream'],
+    defaultOptions: DEFAULT_LIVE_BACKUP_STREAM_OPTIONS,
+    normalizeOptions: normalizeLiveBackupStreamOptions,
 };
 
 /** Every lab, in the order the Labs page lists them. */

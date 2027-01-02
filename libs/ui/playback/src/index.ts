@@ -21,4 +21,5 @@ export {
     type DetailVodSources,
 } from './lib/vod-details/vod-details-sources';
 export * from './lib/web-player-view/electron-stream-headers.service';
+export * from './lib/playback-diagnostic-panel/playback-source-search';
 export * from './lib/web-player-view/web-player-view.component';

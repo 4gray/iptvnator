@@ -1,5 +1,6 @@
 import {
     computed,
+    DestroyRef,
     effect,
     inject,
     Injectable,
@@ -14,8 +15,10 @@ import {
 import { SettingsStore } from '@iptvnator/services';
 import type {
     LiveChannelCopy,
+    PlaybackSourceSearchOffer,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
+import { liveSourceLabel, orderLiveCopies } from './xtream-live-backup-order';
 
 type Playback = ResolvedPortalPlayback | null;
 
@@ -32,6 +35,18 @@ interface ActiveCopy {
 /** One copy in a list: a playlist can carry the channel more than once. */
 export function liveCopyKey(copy: LiveChannelCopy): string {
     return `${copy.playlistId}:${copy.xtreamId}`;
+}
+
+/** A copy that neither plays nor fails within this time counts as failed. */
+export const LIVE_COPY_START_TIMEOUT_MS = 15_000;
+
+interface CopySearch {
+    baseUrl: string;
+    /** Position of the copy being tried, from 1. */
+    index: number;
+    total: number;
+    /** Only copies that are surely the same channel (the automatic search). */
+    reliableOnly: boolean;
 }
 
 /**
@@ -89,11 +104,149 @@ export class XtreamLiveBackup {
     /** Key of the copy being opened. */
     readonly pendingKey = signal('');
 
+    private readonly searching = signal<CopySearch | null>(null);
+    /** Original stream whose copies were all tried without one playing. */
+    private readonly exhaustedFor = signal('');
+    /** Copies the running search has tried. */
+    private tried = new Set<string>();
+    private autoSearchedFor = '';
+    /** Sources that played or failed since the layout opened. */
+    private readonly health = new Map<string, boolean>();
+    private watchdog: ReturnType<typeof setTimeout> | null = null;
+
+    /** Position in the running search for a copy that plays. */
+    readonly searchProgress = computed(() => {
+        const search = this.searching();
+        return search && search.baseUrl === this.base()?.()?.streamUrl
+            ? { index: search.index, total: search.total }
+            : null;
+    });
+    /** What the error screen offers; null when the channel has no copies. */
+    readonly searchOffer = computed<PlaybackSourceSearchOffer | null>(() => {
+        const total = this.copies().length;
+        return total > 0
+            ? {
+                  total,
+                  exhausted: this.exhaustedFor() === this.base()?.()?.streamUrl,
+              }
+            : null;
+    });
+    /** Look for a copy by itself when the stream fails. */
+    readonly autoSwitch = computed(
+        () =>
+            this.settings.resolvedLabs?.().liveBackupStreamOptions
+                ?.autoSwitch !== false
+    );
+
     constructor() {
         effect(() => {
             const key = this.channelKey();
             untracked(() => void this.load(key));
         });
+        inject(DestroyRef).onDestroy(() => this.clearWatchdog());
+    }
+
+    setAutoSwitch(autoSwitch: boolean): void {
+        const labs = this.settings.resolvedLabs?.();
+        if (!labs) return;
+        void this.settings.updateSettings({
+            labs: { ...labs, liveBackupStreamOptions: { autoSwitch } },
+        });
+    }
+
+    /** The viewer picked a source in the menu: that ends a running search. */
+    choose(copy: LiveChannelCopy | null): Promise<void> {
+        this.endSearch();
+        return this.select(copy);
+    }
+
+    /**
+     * Tries the copies one by one and stays on the first that plays. Sources
+     * that played since the layout opened go first, failed ones last.
+     */
+    findWorking(reliableOnly = false): void {
+        const baseUrl = this.base()?.()?.streamUrl;
+        if (!baseUrl || this.copies().length === 0) return;
+        this.tried = new Set();
+        this.exhaustedFor.set('');
+        this.searching.set(null);
+        void this.tryNext(baseUrl, reliableOnly);
+    }
+
+    /** The player reports that the current stream does not play. */
+    onPlaybackFailed(): void {
+        const baseUrl = this.base()?.()?.streamUrl;
+        if (!baseUrl) return;
+        const active = this.activeCopy();
+        if (active) this.health.set(active.copy.playlistId, false);
+        const search = this.searching();
+        if (search?.baseUrl === baseUrl) {
+            void this.tryNext(baseUrl, search.reliableOnly);
+        } else if (
+            this.autoSwitch() &&
+            this.autoSearchedFor !== baseUrl &&
+            this.copies().length > 0
+        ) {
+            this.autoSearchedFor = baseUrl;
+            this.findWorking(true);
+        }
+    }
+
+    /** The player reports that the current stream plays. */
+    onPlaybackStarted(): void {
+        const active = this.activeCopy();
+        if (active) this.health.set(active.copy.playlistId, true);
+        if (active || !this.searching()) this.endSearch();
+    }
+
+    private async tryNext(
+        baseUrl: string,
+        reliableOnly: boolean
+    ): Promise<void> {
+        this.clearWatchdog();
+        const candidates = orderLiveCopies(
+            this.copies().filter(
+                (copy) =>
+                    !this.tried.has(liveCopyKey(copy)) &&
+                    (!reliableOnly || copy.match === 'reliable')
+            ),
+            this.health
+        );
+        const next = candidates[0];
+        if (!next) {
+            this.searching.set(null);
+            if (!reliableOnly) this.exhaustedFor.set(baseUrl);
+            await this.select(null);
+            return;
+        }
+        this.tried.add(liveCopyKey(next));
+        this.searching.set({
+            baseUrl,
+            index: (this.searching()?.index ?? 0) + 1,
+            total: (this.searching()?.index ?? 0) + candidates.length,
+            reliableOnly,
+        });
+        await this.select(next);
+        if (this.searching()?.baseUrl !== baseUrl) return;
+        if (this.activeKey() !== liveCopyKey(next)) {
+            if (this.base()?.()?.streamUrl === baseUrl)
+                await this.tryNext(baseUrl, reliableOnly);
+            else this.searching.set(null);
+            return;
+        }
+        this.watchdog = setTimeout(() => {
+            if (this.activeKey() === liveCopyKey(next)) this.onPlaybackFailed();
+        }, LIVE_COPY_START_TIMEOUT_MS);
+    }
+
+    private endSearch(): void {
+        this.clearWatchdog();
+        this.searching.set(null);
+    }
+
+    private clearWatchdog(): void {
+        if (this.watchdog) clearTimeout(this.watchdog);
+        this.watchdog = null;
     }
 
     /** What the player plays: the original, or the chosen copy's stream. */
@@ -109,7 +262,7 @@ export class XtreamLiveBackup {
     }
 
     /** Switches to a copy; `null` returns to the channel's own stream. */
-    async select(copy: LiveChannelCopy | null): Promise<void> {
+    private async select(copy: LiveChannelCopy | null): Promise<void> {
         const baseUrl = this.base()?.()?.streamUrl;
         if (!copy || !baseUrl) {
             this.pendingKey.set('');
@@ -163,8 +316,11 @@ export class XtreamLiveBackup {
         if (this.channelKey() !== key) return;
         this.found.set({
             key,
-            copies: Array.isArray(copies) ? copies : [],
-            ownName: own?.name ?? own?.title ?? '',
+            copies: (Array.isArray(copies) ? copies : []).map((copy) => ({
+                ...copy,
+                playlistName: liveSourceLabel(copy.playlistName),
+            })),
+            ownName: liveSourceLabel(own?.name ?? own?.title ?? ''),
         });
     }
 }

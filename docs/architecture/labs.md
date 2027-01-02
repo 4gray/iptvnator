@@ -175,8 +175,21 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
   the session key, `catalogIdentity`, guide, favourites and history stay the
   original channel's, and archive playback is always the original's. The copy
   is bound to the original stream URL, so any new tune or archive start ends
-  it. Nothing switches by itself yet: automatic switching on a stalled
-  stream is the next step of the plan.
+  it. The panel is a CDK overlay with a fixed header, a scrolling list and
+  a footer. A search (`findWorking`) walks the copies one at a time and
+  stops on the first that reports `playbackStarted`; a copy that fails, or
+  shows nothing within `LIVE_COPY_START_TIMEOUT_MS`, gives way to the next.
+  Sources that played in this session go first and sources that failed go
+  last (`orderLiveCopies`). The search starts from the panel, from "Find a
+  working source" on the playback error screen
+  (the layout provides `PLAYBACK_SOURCE_SEARCH`, which the error screen reads), or by itself when
+  the stream fails and the lab option `liveBackupStreamOptions.autoSwitch`
+  is on (the default; the panel carries the switch). The automatic search
+  runs once per tuned channel and tries `reliable` copies only; the manual
+  one tries every copy. The search listens to the web players' events, so
+  Embedded MPV and external players take no part in it. A source named by
+  its URL is shown by host name only (`liveSourceLabel`), so a login in the
+  address never reaches the screen.
 - Catch-up in the web version (`webCatchUp`, web version only, read through
   `SettingsStore.webCatchUpLab` by `ProviderCatchUpService`): Xtream archive
   playback, copy and download from the guide in the browser and self-hosted

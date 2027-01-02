@@ -2214,7 +2214,16 @@
             "MAIN": "メインのソース",
             "SIMILAR": "似た名前",
             "SAME_PROVIDER": "同じプロバイダー",
-            "PLAYING_FROM": "{{name}} から再生中"
+            "PLAYING_FROM": "{{name}} から再生中",
+            "TITLE": "このチャンネルの他のソース",
+            "SUBTITLE": "他のプレイリストにある同じチャンネルです。番組表、お気に入り、履歴は元のチャンネルに残ります。",
+            "FIND_WORKING": "再生できるソースを探す",
+            "FIND_WORKING_HINT": "他のソースを順番に試します。ソース数: {{count}}",
+            "SEARCH_AGAIN": "もう一度探す",
+            "NONE_PLAYED": "他のソースはどれも再生できませんでした。試したソース数: {{count}}",
+            "AUTO": "再生できるソースを自動で探す",
+            "AUTO_HINT": "ストリームが止まったとき、確実に同じチャンネルのコピーを試します。",
+            "SEARCHING": "ソース {{index}}/{{total}} を試しています"
         }
     },
     "INFORMATION": "情報",

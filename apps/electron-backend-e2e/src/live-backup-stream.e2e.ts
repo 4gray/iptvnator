@@ -107,3 +107,69 @@ test('@live-backup @electron the backup stream lab plays a live channel from ano
         await closeElectronApp(app);
     }
 });
+
+/**
+ * The channel's own source stops answering. The lab looks for a copy that
+ * plays by itself; with that switched off in the panel, the error screen
+ * offers the search as a button.
+ */
+test('@live-backup @electron the backup stream lab finds a working source for a failed channel', async ({
+    dataDir,
+    request,
+}) => {
+    test.setTimeout(240_000);
+    await resetMockServers(request, ['xtream']);
+    const app = await launchElectronApp(dataDir);
+    try {
+        const page = app.mainWindow;
+        await addXtreamPortal(page, { ...ACCOUNT, name: 'Backup One' });
+        await waitForXtreamWorkspaceReady(page);
+        await addXtreamPortal(page, {
+            ...ACCOUNT,
+            name: 'Backup Two',
+            serverUrl: SECOND_ADDRESS,
+        });
+        await waitForXtreamWorkspaceReady(page);
+        await openSettings(page);
+        await openSettingsSection(page, 'labs');
+        await setSwitch(
+            page
+                .getByTestId('labs-liveBackupStream-toggle')
+                .getByRole('switch'),
+            true
+        );
+        await page.goBack();
+        // Backup Two's streams are gone; its catalog still loads.
+        await page
+            .context()
+            .route(/127\.0\.0\.1:\d+\/live\//, (route) => route.abort());
+
+        await openWorkspaceSection(page, 'Live TV');
+        await page.waitForURL(/\/workspace\/xtreams\/[^/]+\/live/);
+        const chip = page.getByTestId('live-sources-chip');
+        await page.getByText(CHANNEL, { exact: true }).first().click();
+        await expect(chip).toContainText('Backup One', { timeout: 90_000 });
+        await expect(
+            page.getByTestId('playback-diagnostic-banner')
+        ).toHaveCount(0, { timeout: 30_000 });
+
+        await chip.click();
+        await expect(page.getByTestId('live-sources-panel')).toContainText(
+            'Other sources for this channel'
+        );
+        await setSwitch(
+            page.getByTestId('live-sources-auto').getByRole('switch'),
+            false
+        );
+        await page.getByTestId('live-source-main').click();
+
+        const find = page.getByTestId('playback-find-source');
+        await expect(find).toBeVisible({ timeout: 90_000 });
+        await expect(chip).toHaveText(/2/);
+        await find.click();
+        await expect(chip).toContainText('Backup One', { timeout: 90_000 });
+        await expect(find).toHaveCount(0, { timeout: 30_000 });
+    } finally {
+        await closeElectronApp(app);
+    }
+});

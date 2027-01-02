@@ -1,73 +1,170 @@
 @let copies = backup.copies();
-@if (copies.length) {
+@if (copies.length > 0) {
     @let active = backup.activeCopy();
-    @let tooltip =
-        active
-            ? ('PORTALS.LIVE_BACKUP.PLAYING_FROM'
-              | translate: { name: active.copy.playlistName })
-            : ('PORTALS.LIVE_BACKUP.OPEN' | translate);
+    @let progress = backup.searchProgress();
     <button
         type="button"
         class="live-sources-chip"
         [class.live-sources-chip--copy]="active"
+        [class.live-sources-chip--open]="isOpen()"
+        cdkOverlayOrigin
+        #trigger="cdkOverlayOrigin"
         data-test-id="live-sources-chip"
-        [matMenuTriggerFor]="menu"
-        [matTooltip]="tooltip"
-        [attr.aria-label]="tooltip"
+        [attr.aria-expanded]="isOpen()"
+        [attr.aria-label]="'PORTALS.LIVE_BACKUP.OPEN' | translate"
+        [matTooltip]="
+            progress
+                ? ('PORTALS.LIVE_BACKUP.SEARCHING' | translate: progress)
+                : active
+                  ? ('PORTALS.LIVE_BACKUP.PLAYING_FROM'
+                    | translate: { name: active.copy.playlistName })
+                  : ('PORTALS.LIVE_BACKUP.OPEN' | translate)
+        "
+        [matTooltipDisabled]="isOpen()"
+        (click)="toggle()"
     >
         <mat-icon aria-hidden="true">swap_horiz</mat-icon>
-        <span class="live-sources-chip__name">{{
-            active ? active.copy.playlistName : copies.length + 1
-        }}</span>
+        <span class="live-sources-chip__text" aria-live="polite">
+            @if (progress) {
+                {{ 'PORTALS.LIVE_BACKUP.SEARCHING' | translate: progress }}
+            } @else {
+                {{ active ? active.copy.playlistName : copies.length + 1 }}
+            }
+        </span>
     </button>
-    <mat-menu #menu="matMenu" xPosition="before">
-        <button
-            mat-menu-item
-            role="menuitemradio"
-            data-test-id="live-source-main"
-            [attr.aria-checked]="!active"
-            (click)="backup.select(null)"
+
+    <!-- CDK overlay, as the movie sources panel: a titled panel with a switch
+         and a scrolling list is more than Material's menu holds. -->
+    <ng-template
+        cdkConnectedOverlay
+        [cdkConnectedOverlayOrigin]="trigger"
+        [cdkConnectedOverlayOpen]="isOpen()"
+        [cdkConnectedOverlayHasBackdrop]="true"
+        cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+        [cdkConnectedOverlayPositions]="positions"
+        [cdkConnectedOverlayViewportMargin]="16"
+        [cdkConnectedOverlayFlexibleDimensions]="true"
+        [cdkConnectedOverlayGrowAfterOpen]="true"
+        [cdkConnectedOverlayMinHeight]="minPanelHeight"
+        (backdropClick)="close()"
+        (detach)="close()"
+        (overlayKeydown)="onKeydown($event)"
+    >
+        <section
+            class="live-sources"
+            role="dialog"
+            aria-labelledby="live-sources-title"
+            data-test-id="live-sources-panel"
         >
-            <mat-icon aria-hidden="true">{{
-                active ? 'radio_button_unchecked' : 'radio_button_checked'
-            }}</mat-icon>
-            <span class="live-source">
-                <span class="live-source__name">{{ backup.ownName() }}</span>
-                <span class="live-source__note">{{
-                    'PORTALS.LIVE_BACKUP.MAIN' | translate
-                }}</span>
-            </span>
-        </button>
-        @for (copy of copies; track key(copy)) {
-            @let playing = backup.activeKey() === key(copy);
-            <button
-                mat-menu-item
-                role="menuitemradio"
-                data-test-id="live-source-copy"
-                [attr.aria-checked]="playing"
-                [disabled]="backup.pendingKey() === key(copy)"
-                (click)="backup.select(copy)"
+            <header class="live-sources__header">
+                <h3 class="live-sources__title" id="live-sources-title">
+                    {{ 'PORTALS.LIVE_BACKUP.TITLE' | translate }}
+                </h3>
+                <p class="live-sources__hint">
+                    {{ 'PORTALS.LIVE_BACKUP.SUBTITLE' | translate }}
+                </p>
+            </header>
+
+            <div
+                class="live-sources__list"
+                role="radiogroup"
+                aria-labelledby="live-sources-title"
             >
-                <mat-icon aria-hidden="true">{{
-                    playing ? 'radio_button_checked' : 'radio_button_unchecked'
-                }}</mat-icon>
-                <span class="live-source">
-                    <span class="live-source__name">
-                        {{ copy.playlistName }}
+                <button
+                    type="button"
+                    class="live-source"
+                    role="radio"
+                    data-test-id="live-source-main"
+                    [class.live-source--on]="!active"
+                    [attr.aria-checked]="!active"
+                    (click)="choose(null)"
+                >
+                    <span class="live-source__mark" aria-hidden="true"></span>
+                    <span class="live-source__text">
+                        <span class="live-source__name">{{
+                            backup.ownName()
+                        }}</span>
+                        <span class="live-source__note">{{
+                            'PORTALS.LIVE_BACKUP.MAIN' | translate
+                        }}</span>
+                    </span>
+                </button>
+                @for (copy of copies; track key(copy)) {
+                    @let playing = backup.activeKey() === key(copy);
+                    <button
+                        type="button"
+                        class="live-source"
+                        role="radio"
+                        data-test-id="live-source-copy"
+                        [class.live-source--on]="playing"
+                        [attr.aria-checked]="playing"
+                        [disabled]="backup.pendingKey() === key(copy)"
+                        (click)="choose(copy)"
+                    >
+                        <span
+                            class="live-source__mark"
+                            aria-hidden="true"
+                        ></span>
+                        <span class="live-source__text">
+                            <span class="live-source__name">{{
+                                copy.playlistName
+                            }}</span>
+                            <span class="live-source__note">
+                                {{ copy.title }}
+                                @if (copy.match === 'similar') {
+                                    ·
+                                    {{
+                                        'PORTALS.LIVE_BACKUP.SIMILAR'
+                                            | translate
+                                    }}
+                                }
+                                @if (copy.sameServer) {
+                                    ·
+                                    {{
+                                        'PORTALS.LIVE_BACKUP.SAME_PROVIDER'
+                                            | translate
+                                    }}
+                                }
+                            </span>
+                        </span>
                         @if (copy.quality) {
-                            <span class="live-source__quality">{{
+                            <span class="live-source__tag">{{
                                 copy.quality
                             }}</span>
                         }
+                    </button>
+                }
+            </div>
+
+            <footer class="live-sources__footer">
+                <button
+                    type="button"
+                    class="live-sources__find"
+                    data-test-id="live-sources-find"
+                    (click)="findWorking()"
+                >
+                    <mat-icon aria-hidden="true">travel_explore</mat-icon>
+                    {{ 'PORTALS.LIVE_BACKUP.FIND_WORKING' | translate }}
+                </button>
+                <label class="live-sources__auto">
+                    <span class="live-sources__auto-text">
+                        <span>{{
+                            'PORTALS.LIVE_BACKUP.AUTO' | translate
+                        }}</span>
+                        <span class="live-sources__auto-hint">{{
+                            'PORTALS.LIVE_BACKUP.AUTO_HINT' | translate
+                        }}</span>
                     </span>
-                    <span class="live-source__note">
-                        {{ copy.title }}
-                        @for (note of notes(copy); track note) {
-                            · {{ note | translate }}
-                        }
-                    </span>
-                </span>
-            </button>
-        }
-    </mat-menu>
+                    <mat-slide-toggle
+                        data-test-id="live-sources-auto"
+                        [checked]="backup.autoSwitch()"
+                        [attr.aria-label]="
+                            'PORTALS.LIVE_BACKUP.AUTO' | translate
+                        "
+                        (change)="backup.setAutoSwitch($event.checked)"
+                    />
+                </label>
+            </footer>
+        </section>
+    </ng-template>
 }

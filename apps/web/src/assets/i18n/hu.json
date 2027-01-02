@@ -2214,7 +2214,16 @@
             "MAIN": "Fő forrás",
             "SIMILAR": "Hasonló név",
             "SAME_PROVIDER": "Ugyanaz a szolgáltató",
-            "PLAYING_FROM": "Lejátszás innen: {{name}}"
+            "PLAYING_FROM": "Lejátszás innen: {{name}}",
+            "TITLE": "A csatorna más forrásai",
+            "SUBTITLE": "Ugyanaz a csatorna a többi lejátszási listádban. A műsorújság, a kedvencek és az előzmények az eredeti csatornánál maradnak.",
+            "FIND_WORKING": "Működő forrás keresése",
+            "FIND_WORKING_HINT": "Sorban kipróbálja a többi forrást. Források: {{count}}",
+            "SEARCH_AGAIN": "Keresés újra",
+            "NONE_PLAYED": "Egyik másik forrás sem indult el. Kipróbált források: {{count}}",
+            "AUTO": "Működő forrás automatikus keresése",
+            "AUTO_HINT": "Ha az adás megszakad, azokat a másolatokat próbálja, amelyek biztosan ugyanaz a csatorna.",
+            "SEARCHING": "{{index}}. forrás próbája ({{total}} közül)"
         }
     },
     "INFORMATION": "Információk",

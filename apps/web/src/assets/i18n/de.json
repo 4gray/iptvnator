@@ -2214,7 +2214,16 @@
             "MAIN": "Hauptquelle",
             "SIMILAR": "Ähnlicher Name",
             "SAME_PROVIDER": "Gleicher Anbieter",
-            "PLAYING_FROM": "Läuft über {{name}}"
+            "PLAYING_FROM": "Läuft über {{name}}",
+            "TITLE": "Andere Quellen für diesen Sender",
+            "SUBTITLE": "Derselbe Sender in deinen anderen Playlists. Programm, Favoriten und Verlauf bleiben beim ursprünglichen Sender.",
+            "FIND_WORKING": "Funktionierende Quelle finden",
+            "FIND_WORKING_HINT": "Probiert die anderen Quellen nacheinander. Quellen: {{count}}",
+            "SEARCH_AGAIN": "Erneut suchen",
+            "NONE_PLAYED": "Keine andere Quelle lief. Geprüfte Quellen: {{count}}",
+            "AUTO": "Funktionierende Quelle automatisch finden",
+            "AUTO_HINT": "Bei einem Streamfehler werden die Kopien probiert, die sicher derselbe Sender sind.",
+            "SEARCHING": "Quelle {{index}} von {{total}} wird probiert"
         }
     },
     "INFORMATION": "Information",

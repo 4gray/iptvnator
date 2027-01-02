@@ -2214,7 +2214,16 @@
             "MAIN": "主源",
             "SIMILAR": "名称相似",
             "SAME_PROVIDER": "同一提供商",
-            "PLAYING_FROM": "正在从 {{name}} 播放"
+            "PLAYING_FROM": "正在从 {{name}} 播放",
+            "TITLE": "此频道的其他来源",
+            "SUBTITLE": "您其他播放列表中的同一频道。节目指南、收藏和历史记录仍保留在原频道。",
+            "FIND_WORKING": "查找可用的来源",
+            "FIND_WORKING_HINT": "逐个尝试其他来源。来源数：{{count}}",
+            "SEARCH_AGAIN": "重新查找",
+            "NONE_PLAYED": "其他来源均无法播放。已尝试的来源数：{{count}}",
+            "AUTO": "自动查找可用的来源",
+            "AUTO_HINT": "播放失败时，尝试确定为同一频道的副本。",
+            "SEARCHING": "正在尝试第 {{index}} 个来源，共 {{total}} 个"
         }
     },
     "INFORMATION": "信息",

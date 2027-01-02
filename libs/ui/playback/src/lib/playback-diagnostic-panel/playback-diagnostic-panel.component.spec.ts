@@ -2,6 +2,8 @@ import { CdkCopyToClipboard } from '@angular/cdk/clipboard';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { PLAYBACK_SOURCE_SEARCH } from './playback-source-search';
 import { By } from '@angular/platform-browser';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -197,6 +199,53 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             { code: DIAGNOSTIC.code },
             { code: DIAGNOSTIC.code },
         ]);
+    });
+
+    it('offers to find a working source for a live channel with copies', () => {
+        const find = () =>
+            fixture.nativeElement.querySelector(
+                '[data-test-id="playback-find-source"]'
+            ) as HTMLButtonElement | null;
+        fixture.detectChanges();
+        expect(find()).toBeNull();
+
+        const offer = signal({ total: 3, exhausted: false });
+        let requests = 0;
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            imports: [
+                PlaybackDiagnosticPanelComponent,
+                TranslateModule.forRoot(),
+            ],
+            providers: [
+                {
+                    provide: PLAYBACK_SOURCE_SEARCH,
+                    useValue: {
+                        searchOffer: offer,
+                        findWorking: () => requests++,
+                    },
+                },
+            ],
+        });
+        fixture = TestBed.createComponent(PlaybackDiagnosticPanelComponent);
+        fixture.componentRef.setInput('diagnostic', DIAGNOSTIC);
+        fixture.componentRef.setInput('recommendations', []);
+        fixture.componentRef.setInput('playback', PLAYBACK);
+        fixture.componentRef.setInput('supportsManagedExternalPlayers', false);
+        fixture.componentRef.setInput('playbackExternallyTransferable', true);
+        fixture.componentRef.setInput('externalStates', externalStates());
+        fixture.detectChanges();
+        expect(find()?.textContent).toContain(
+            'PORTALS.LIVE_BACKUP.FIND_WORKING'
+        );
+        find()?.click();
+        expect(requests).toBe(1);
+
+        offer.set({ total: 3, exhausted: true });
+        fixture.detectChanges();
+        expect(find()?.textContent).toContain(
+            'PORTALS.LIVE_BACKUP.NONE_PLAYED'
+        );
     });
 
     it('keeps the focused external button mounted through launch and started states', () => {

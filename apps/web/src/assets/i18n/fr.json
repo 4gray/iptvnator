@@ -2214,7 +2214,16 @@
             "MAIN": "Source principale",
             "SIMILAR": "Nom similaire",
             "SAME_PROVIDER": "Même fournisseur",
-            "PLAYING_FROM": "Lecture depuis {{name}}"
+            "PLAYING_FROM": "Lecture depuis {{name}}",
+            "TITLE": "Autres sources pour cette chaîne",
+            "SUBTITLE": "La même chaîne dans vos autres playlists. Le guide, les favoris et l'historique restent avec la chaîne d'origine.",
+            "FIND_WORKING": "Trouver une source qui fonctionne",
+            "FIND_WORKING_HINT": "Essaie les autres sources une par une. Sources : {{count}}",
+            "SEARCH_AGAIN": "Chercher à nouveau",
+            "NONE_PLAYED": "Aucune autre source n'a fonctionné. Sources essayées : {{count}}",
+            "AUTO": "Trouver automatiquement une source qui fonctionne",
+            "AUTO_HINT": "Quand le flux échoue, essaie les copies qui sont à coup sûr la même chaîne.",
+            "SEARCHING": "Essai de la source {{index}} sur {{total}}"
         }
     },
     "INFORMATION": "Information",

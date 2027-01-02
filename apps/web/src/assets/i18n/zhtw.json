@@ -2214,7 +2214,16 @@
             "MAIN": "主要來源",
             "SIMILAR": "名稱相似",
             "SAME_PROVIDER": "同一供應商",
-            "PLAYING_FROM": "正在從 {{name}} 播放"
+            "PLAYING_FROM": "正在從 {{name}} 播放",
+            "TITLE": "此頻道的其他來源",
+            "SUBTITLE": "您其他播放清單中的同一頻道。節目表、收藏和歷史記錄仍保留在原頻道。",
+            "FIND_WORKING": "尋找可用的來源",
+            "FIND_WORKING_HINT": "逐一嘗試其他來源。來源數：{{count}}",
+            "SEARCH_AGAIN": "重新尋找",
+            "NONE_PLAYED": "其他來源都無法播放。已嘗試的來源數：{{count}}",
+            "AUTO": "自動尋找可用的來源",
+            "AUTO_HINT": "播放失敗時，嘗試確定為同一頻道的副本。",
+            "SEARCHING": "正在嘗試第 {{index}} 個來源，共 {{total}} 個"
         }
     },
     "INFORMATION": "資訊",

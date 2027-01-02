@@ -9,7 +9,10 @@ import type {
     LiveChannelCopy,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
-import { XtreamLiveBackup } from './xtream-live-backup';
+import {
+    LIVE_COPY_START_TIMEOUT_MS,
+    XtreamLiveBackup,
+} from './xtream-live-backup';
 
 const copy: LiveChannelCopy = {
     playlistId: 'north',
@@ -31,6 +34,7 @@ const live = (id: number, streamUrl: string): ResolvedPortalPlayback => ({
 
 describe('XtreamLiveBackup', () => {
     const lab = signal(true);
+    const options = signal({ autoSwitch: true });
     const find = jest.fn();
     const base = signal<ResolvedPortalPlayback | null>(null);
     let backup: XtreamLiveBackup;
@@ -44,6 +48,7 @@ describe('XtreamLiveBackup', () => {
 
     beforeEach(() => {
         lab.set(true);
+        options.set({ autoSwitch: true });
         base.set(null);
         find.mockReset().mockResolvedValue([copy]);
         window.electron = {
@@ -54,7 +59,12 @@ describe('XtreamLiveBackup', () => {
                 XtreamLiveBackup,
                 {
                     provide: SettingsStore,
-                    useValue: { liveBackupStreamLab: lab },
+                    useValue: {
+                        liveBackupStreamLab: lab,
+                        resolvedLabs: () => ({
+                            liveBackupStreamOptions: options(),
+                        }),
+                    },
                 },
                 {
                     provide: XTREAM_DATA_SOURCE,
@@ -106,7 +116,7 @@ describe('XtreamLiveBackup', () => {
         base.set(live(1, 'http://harbor.test/live/1.m3u8'));
         await settle();
 
-        await backup.select(copy);
+        await backup.choose(copy);
         expect(playback()).toEqual(
             expect.objectContaining({
                 streamUrl: 'http://north.test/live/30.m3u8',
@@ -117,7 +127,7 @@ describe('XtreamLiveBackup', () => {
         );
         expect(backup.activeKey()).toBe('north:30');
 
-        await backup.select(null);
+        await backup.choose(null);
         expect(playback()?.streamUrl).toBe('http://harbor.test/live/1.m3u8');
         expect(backup.activeKey()).toBe('');
     });
@@ -125,7 +135,7 @@ describe('XtreamLiveBackup', () => {
     it('drops the copy when another channel is tuned', async () => {
         base.set(live(1, 'http://harbor.test/live/1.m3u8'));
         await settle();
-        await backup.select(copy);
+        await backup.choose(copy);
 
         find.mockResolvedValue([]);
         base.set(live(2, 'http://harbor.test/live/2.m3u8'));
@@ -144,9 +154,145 @@ describe('XtreamLiveBackup', () => {
         expect(backup.copies()).toEqual([]);
 
         lab.set(true);
+        options.set({ autoSwitch: true });
         delete (window as { electron?: unknown }).electron;
         base.set(live(3, 'http://harbor.test/live/3.m3u8'));
         await settle();
         expect(backup.copies()).toEqual([]);
+    });
+    describe('search for a copy that plays', () => {
+        const east: LiveChannelCopy = {
+            ...copy,
+            playlistId: 'east',
+            playlistName: 'Eastgate',
+            match: 'similar',
+        };
+        const west: LiveChannelCopy = {
+            ...copy,
+            playlistId: 'west',
+            playlistName: 'Westside',
+        };
+        const own = 'http://harbor.test/live/1.m3u8';
+
+        beforeEach(async () => {
+            find.mockResolvedValue([copy, east, west]);
+            base.set(live(1, own));
+            await settle();
+        });
+
+        it('offers the search on the error screen only with copies', () => {
+            expect(backup.searchOffer()).toEqual({
+                total: 3,
+                exhausted: false,
+            });
+        });
+
+        it('tries the copies in turn and stays on the first that plays', async () => {
+            backup.findWorking();
+            await settle();
+            expect(playback()?.streamUrl).toBe(
+                'http://north.test/live/30.m3u8'
+            );
+            expect(backup.searchProgress()).toEqual({ index: 1, total: 3 });
+
+            backup.onPlaybackFailed();
+            await settle();
+            expect(playback()?.streamUrl).toBe('http://east.test/live/30.m3u8');
+            expect(backup.searchProgress()).toEqual({ index: 2, total: 3 });
+
+            backup.onPlaybackStarted();
+            expect(backup.searchProgress()).toBeNull();
+            expect(backup.activeKey()).toBe('east:30');
+        });
+
+        it('returns to the own stream and says so when no copy plays', async () => {
+            backup.findWorking();
+            await settle();
+            for (let i = 0; i < 3; i++) {
+                backup.onPlaybackFailed();
+                await settle();
+            }
+
+            expect(playback()?.streamUrl).toBe(own);
+            expect(backup.searchProgress()).toBeNull();
+            expect(backup.searchOffer()).toEqual({ total: 3, exhausted: true });
+        });
+
+        it('searches by itself once per tune, through the sure copies only', async () => {
+            backup.onPlaybackFailed();
+            await settle();
+            expect(backup.activeKey()).toBe('north:30');
+
+            backup.onPlaybackFailed();
+            await settle();
+            expect(backup.activeKey()).toBe('west:30');
+
+            backup.onPlaybackFailed();
+            await settle();
+            expect(playback()?.streamUrl).toBe(own);
+            expect(backup.searchOffer()?.exhausted).toBe(false);
+
+            backup.onPlaybackFailed();
+            await settle();
+            expect(playback()?.streamUrl).toBe(own);
+        });
+
+        it('leaves a failed stream alone when the automatic search is off', async () => {
+            options.set({ autoSwitch: false });
+            backup.onPlaybackFailed();
+            await settle();
+
+            expect(playback()?.streamUrl).toBe(own);
+        });
+
+        it('starts the next search with the source that played', async () => {
+            backup.findWorking();
+            await settle();
+            backup.onPlaybackFailed();
+            await settle();
+            backup.onPlaybackStarted();
+
+            base.set(live(2, 'http://harbor.test/live/2.m3u8'));
+            await settle();
+            backup.findWorking();
+            await settle();
+
+            expect(backup.activeKey()).toBe('east:30');
+        });
+
+        it('treats a copy that never starts as failed', async () => {
+            jest.useFakeTimers();
+            backup.findWorking();
+            await jest.advanceTimersByTimeAsync(1);
+            expect(backup.activeKey()).toBe('north:30');
+
+            await jest.advanceTimersByTimeAsync(LIVE_COPY_START_TIMEOUT_MS);
+            jest.useRealTimers();
+            await settle();
+
+            expect(backup.activeKey()).toBe('east:30');
+        });
+
+        it('ends the search when the viewer picks a source', async () => {
+            backup.findWorking();
+            await settle();
+            await backup.choose(west);
+
+            expect(backup.searchProgress()).toBeNull();
+            expect(backup.activeKey()).toBe('west:30');
+        });
+    });
+
+    it('shows only the host of a source named by its address', async () => {
+        find.mockResolvedValue([
+            {
+                ...copy,
+                playlistName: 'http://user:secret@tv.example:8080/get.php',
+            },
+        ]);
+        base.set(live(1, 'http://harbor.test/live/1.m3u8'));
+        await settle();
+
+        expect(backup.copies()[0].playlistName).toBe('tv.example');
     });
 });

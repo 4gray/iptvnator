@@ -2214,7 +2214,16 @@
             "MAIN": "기본 소스",
             "SIMILAR": "비슷한 이름",
             "SAME_PROVIDER": "같은 제공업체",
-            "PLAYING_FROM": "{{name}}에서 재생 중"
+            "PLAYING_FROM": "{{name}}에서 재생 중",
+            "TITLE": "이 채널의 다른 소스",
+            "SUBTITLE": "다른 재생목록에 있는 같은 채널입니다. 편성표, 즐겨찾기, 기록은 원래 채널에 남습니다.",
+            "FIND_WORKING": "작동하는 소스 찾기",
+            "FIND_WORKING_HINT": "다른 소스를 하나씩 시도합니다. 소스 수: {{count}}",
+            "SEARCH_AGAIN": "다시 찾기",
+            "NONE_PLAYED": "다른 소스 중 재생된 것이 없습니다. 시도한 소스 수: {{count}}",
+            "AUTO": "작동하는 소스 자동으로 찾기",
+            "AUTO_HINT": "스트림이 끊기면 확실히 같은 채널인 사본을 시도합니다.",
+            "SEARCHING": "소스 {{index}}/{{total}} 시도 중"
         }
     },
     "INFORMATION": "정보",

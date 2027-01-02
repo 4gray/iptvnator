@@ -2214,7 +2214,16 @@
             "MAIN": "Main source",
             "SIMILAR": "Similar name",
             "SAME_PROVIDER": "Same provider",
-            "PLAYING_FROM": "Playing from {{name}}"
+            "PLAYING_FROM": "Playing from {{name}}",
+            "TITLE": "Other sources for this channel",
+            "SUBTITLE": "The same channel in your other playlists. The guide, favorites and history stay with the original.",
+            "FIND_WORKING": "Find a working source",
+            "FIND_WORKING_HINT": "Tries the other sources one by one. Sources to try: {{count}}",
+            "SEARCH_AGAIN": "Search again",
+            "NONE_PLAYED": "No other source played. Sources tried: {{count}}",
+            "AUTO": "Find a working source automatically",
+            "AUTO_HINT": "When the stream fails, tries the copies that are surely the same channel.",
+            "SEARCHING": "Trying source {{index}} of {{total}}"
         }
     },
     "INFORMATION": "Information",

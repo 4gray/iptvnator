@@ -41,6 +41,7 @@ describe('normalizeLabsSettings', () => {
             webCatchUp: false,
             channelFrames: false,
             liveBackupStream: false,
+            liveBackupStreamOptions: { autoSwitch: true },
         });
         // A lab without options keeps only its switch.
         expect(normalizeLabsSettings({ sports: true }).sports).toBe(true);

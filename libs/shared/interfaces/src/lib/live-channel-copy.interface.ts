@@ -28,3 +28,14 @@ export interface LiveChannelCopy {
     /** The source shares its server with the channel's own source. */
     sameServer: boolean;
 }
+
+/**
+ * What the playback error screen offers when the failed live channel has
+ * copies in other sources: a search for one that plays.
+ */
+export interface PlaybackSourceSearchOffer {
+    /** Copies the search can try. */
+    total: number;
+    /** The search ran and no copy played. */
+    exhausted: boolean;
+}

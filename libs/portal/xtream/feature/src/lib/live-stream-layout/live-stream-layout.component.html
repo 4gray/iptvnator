@@ -208,6 +208,7 @@
                     [timelineSegments]="catchupTimelineSegments()"
                     [recordingMetadata]="recordingMetadata()"
                     (playbackStarted)="onInlinePlaybackStarted($event)"
+                    (playbackFailed)="liveBackup.onPlaybackFailed()"
                     (externalFallbackRequested)="
                         handleExternalFallbackRequest($event)
                     "

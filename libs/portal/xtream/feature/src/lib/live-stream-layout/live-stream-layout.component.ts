@@ -80,6 +80,7 @@ import {
     type FullscreenChannelPanelContext,
     type FullscreenChannelPanelHost,
     type PlaybackFallbackRequest,
+    PLAYBACK_SOURCE_SEARCH,
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
 import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
@@ -165,6 +166,7 @@ interface LiveTune {
         XtreamGuideExternalPlayback,
         XtreamTuneRequests,
         XtreamLiveBackup,
+        { provide: PLAYBACK_SOURCE_SEARCH, useExisting: XtreamLiveBackup },
         { provide: EPG_GUIDE_SOURCE, useExisting: XtreamEpgGuideSourceService },
         LiveStreamAutoOpenStateService,
         XtreamLiveChannelNavigationService,
@@ -573,9 +575,8 @@ export class LiveStreamLayoutComponent
             : null;
     });
     /** The channel's own stream, or the copy chosen in the backup lab. */
-    readonly activePlayback = inject(XtreamLiveBackup).connect(
-        this.ownPlayback
-    );
+    readonly liveBackup = inject(XtreamLiveBackup);
+    readonly activePlayback = this.liveBackup.connect(this.ownPlayback);
     private readonly activeLiveItemId = signal<number | null>(null);
     private readonly activeGuideItem = signal<XtreamLiveChannelItem | null>(
         null
@@ -1226,8 +1227,9 @@ export class LiveStreamLayoutComponent
     }
 
     onInlinePlaybackStarted(playback: ResolvedPortalPlayback): void {
-        if (playback === this.activePlayback())
-            this.tuneRequests.confirmInline();
+        if (playback !== this.activePlayback()) return;
+        this.liveBackup.onPlaybackStarted();
+        this.tuneRequests.confirmInline();
     }
 
     async onProgramActivated(event: EpgProgramActivationEvent): Promise<void> {
