@@ -1,7 +1,12 @@
-import { activePersonalScope } from '@iptvnator/services/profiles/active-scope';
+import {
+    activePersonalScope,
+    capturePersonalScopeGuard,
+} from '@iptvnator/services/profiles/active-scope';
+import { sourceVerificationEpoch } from '@iptvnator/services/source-sync/connection';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
 import { Injectable, Injector, inject } from '@angular/core';
-import { DataService } from '@iptvnator/services';
+import { Router } from '@angular/router';
+import { DataService, ParentalLockService } from '@iptvnator/services';
 import {
     ExternalPlayerSession,
     OPEN_MPV_PLAYER,
@@ -16,7 +21,7 @@ import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { SettingsStore } from '@iptvnator/workspace/runtime/data-access';
 import { createLogger } from '@iptvnator/shared/logging';
 
-import { ExternalEpisodeNavigationService } from './external-episode-navigation.service';
+import type { ExternalEpisodeNavigationService } from './external-episode-navigation.service';
 import type { SeriesNavigationContext } from '@iptvnator/ui/playback/mini-player';
 
 const logger = createLogger('Player');
@@ -32,6 +37,13 @@ export class PlayerService {
     private dataService = inject(DataService);
     private settingsStore = inject(SettingsStore);
     private readonly injector = inject(Injector);
+    private episodeNavigation?: ExternalEpisodeNavigationService;
+    private externalLaunchGeneration = 0;
+
+    // The external MPV episode resolver is not required by app startup,
+    // embedded playback, movies or a client's first VLC launch.
+    loadExternalEpisodeNavigation = () =>
+        import('./external-episode-navigation.service');
 
     isEmbeddedPlayer(
         player = this.settingsStore.player() ?? VideoPlayer.VideoJs
@@ -129,6 +141,37 @@ export class PlayerService {
         player: ExternalPlayerName,
         origin?: Pick<SeriesNavigationContext, 'returnUrl' | 'returnState'>
     ): Promise<ExternalPlayerSession | void> {
+        const generation = ++this.externalLaunchGeneration;
+        let navigation = this.episodeNavigation;
+        navigation?.retire();
+        if (
+            !navigation &&
+            window.electron?.onExternalPlayerNavigation &&
+            player === 'mpv' &&
+            playback.contentInfo?.contentType === 'episode'
+        ) {
+            origin ??= {
+                returnUrl: this.injector.get(Router).url,
+                returnState: window.history.state,
+            };
+            const requireScope = capturePersonalScopeGuard();
+            const sourceEpoch = sourceVerificationEpoch();
+            const lock = this.injector.get(ParentalLockService);
+            const lockVersion = lock.version();
+            const loaded = await this.loadExternalEpisodeNavigation();
+            // A newer playback, profile switch, source replacement, or parental
+            // policy change during chunk loading invalidates the pending launch.
+            if (generation !== this.externalLaunchGeneration) return;
+            requireScope();
+            if (
+                sourceEpoch !== sourceVerificationEpoch() ||
+                lock.version() !== lockVersion
+            )
+                return;
+            navigation = this.episodeNavigation = this.injector.get(
+                loaded.ExternalEpisodeNavigationService
+            );
+        }
         if (playback.contentInfo) {
             const scope = activePersonalScope();
             // Default keeps its historic payload; the native echo carries other launch owners.
@@ -142,10 +185,7 @@ export class PlayerService {
                 )
                 .catch(() => undefined);
         }
-        const navigation = window.electron?.onExternalPlayerNavigation
-            ? this.injector.get(ExternalEpisodeNavigationService)
-            : undefined;
-        navigation?.retire();
+
         const launchId =
             player === 'mpv'
                 ? (navigation?.begin(

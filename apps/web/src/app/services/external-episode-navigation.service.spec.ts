@@ -8,6 +8,7 @@ import {
     PlaylistsService,
 } from '@iptvnator/services';
 import { setActivePersonalScope } from '@iptvnator/services/profiles';
+import { invalidateSourceVerification } from '@iptvnator/services/source-sync/connection';
 import {
     type ExternalPlayerNavigationEvent,
     type ExternalPlayerSession,
@@ -527,5 +528,126 @@ describe('ExternalEpisodeNavigationService', () => {
         emit(event);
         await settle();
         expect(resolveNext).not.toHaveBeenCalled();
+    });
+
+    it('rejects a profile-switched episode while the optional native feature loads', async () => {
+        const player = TestBed.inject(PlayerService);
+        let release!: () => void;
+        player.loadExternalEpisodeNavigation = async () => {
+            await new Promise<void>((resolve) => {
+                release = resolve;
+            });
+            return import('./external-episode-navigation.service');
+        };
+        const pending = player.openExternalPlayback(
+            { ...playback, contentInfo: { ...playback.contentInfo! } },
+            'mpv',
+            origin
+        );
+        expect(sendIpc).not.toHaveBeenCalled();
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        setActivePersonalScope('shared');
+        release();
+        await expect(pending).rejects.toThrow('The profile has changed');
+        expect(sendIpc).not.toHaveBeenCalled();
+    });
+
+    it('does not load the episode feature for a movie or launch a superseded waiting episode', async () => {
+        const player = TestBed.inject(PlayerService);
+        let release!: () => void;
+        const loader = jest.fn(async () => {
+            await new Promise<void>((resolve) => {
+                release = resolve;
+            });
+            return import('./external-episode-navigation.service');
+        });
+        player.loadExternalEpisodeNavigation = loader;
+        const movie = {
+            ...playback,
+            launchId: 'movie-launch',
+            contentInfo: {
+                ...playback.contentInfo!,
+                contentType: 'vod' as const,
+            },
+        };
+        const waiting = player.openExternalPlayback(
+            { ...playback, contentInfo: { ...playback.contentInfo! } },
+            'mpv',
+            origin
+        );
+        expect(sendIpc).not.toHaveBeenCalled();
+        await player.openExternalPlayback(movie, 'mpv', origin);
+        expect(loader).toHaveBeenCalledTimes(1);
+        release();
+        await expect(waiting).resolves.toBeUndefined();
+        expect(sendIpc).toHaveBeenCalledTimes(1);
+        expect(sendIpc).toHaveBeenCalledWith(
+            'OPEN_MPV_PLAYER',
+            expect.objectContaining({ launchId: 'movie-launch' })
+        );
+    });
+
+    it('does not launch an episode if parental policy changed during lazy loading', async () => {
+        const player = TestBed.inject(PlayerService);
+        let release!: () => void;
+        player.loadExternalEpisodeNavigation = async () => {
+            await new Promise<void>((resolve) => {
+                release = resolve;
+            });
+            return import('./external-episode-navigation.service');
+        };
+        const pending = player.openExternalPlayback(
+            { ...playback, contentInfo: { ...playback.contentInfo! } },
+            'mpv',
+            origin
+        );
+        version.set(2);
+        release();
+        await expect(pending).resolves.toBeUndefined();
+        expect(sendIpc).not.toHaveBeenCalled();
+    });
+    it('does not launch an episode after source verification changes during lazy loading', async () => {
+        const player = TestBed.inject(PlayerService);
+        let release!: () => void;
+        player.loadExternalEpisodeNavigation = async () => {
+            await new Promise<void>((resolve) => {
+                release = resolve;
+            });
+            return import('./external-episode-navigation.service');
+        };
+        const pending = player.openExternalPlayback(
+            { ...playback, contentInfo: { ...playback.contentInfo! } },
+            'mpv',
+            origin
+        );
+        invalidateSourceVerification();
+        release();
+        await expect(pending).resolves.toBeUndefined();
+        expect(sendIpc).not.toHaveBeenCalled();
+    });
+    it('retains the original series page when routing changes during lazy loading', async () => {
+        const player = TestBed.inject(PlayerService);
+        const route = TestBed.inject(Router) as { url: string };
+        route.url = origin.returnUrl;
+        let release!: () => void;
+        player.loadExternalEpisodeNavigation = async () => {
+            await new Promise<void>((resolve) => {
+                release = resolve;
+            });
+            return import('./external-episode-navigation.service');
+        };
+        const pending = player.openExternalPlayback(
+            { ...playback, contentInfo: { ...playback.contentInfo! } },
+            'mpv'
+        );
+        route.url = '/workspace/settings';
+        release();
+        await pending;
+        emit(event);
+        await settle();
+        expect(resolveNext).toHaveBeenCalledWith(
+            expect.objectContaining({ returnUrl: origin.returnUrl }),
+            expect.anything()
+        );
     });
 });
