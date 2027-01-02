@@ -1323,6 +1323,48 @@ console.log('19. under the Android bridge: a text field reached with the D-pad k
     check(await keyboardRequests() === requestsBeforeHardwareEdits, 'hardware edits do not request the on-screen keyboard');
     await tvPage.close();
 }
+console.log('20. a remote (no hover): the player controls hide under the focus');
+{
+    const remoteContext = await browser.newContext({ viewport: { width: 1280, height: 720 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+    await remoteContext.addInitScript(() => { window.TvShell = { postMessage() {} }; });
+    const remotePage = await remoteContext.newPage();
+    remotePage.setDefaultTimeout(15000);
+    await remotePage.goto(URL_ + '/workspace/sources', { waitUntil: 'networkidle' });
+    await remotePage.getByRole('button', { name: 'Add Xtream', exact: true }).click();
+    const form = remotePage.locator('mat-dialog-container');
+    await form.locator('[formcontrolname="title"]').fill('Mock portal');
+    await form.locator('[formcontrolname="serverUrl"]').fill(PROVIDER);
+    await form.locator('#username').fill('user');
+    await form.locator('#password').fill('pass');
+    await form.getByRole('button', { name: /^add/i }).last().click();
+    await remotePage.waitForURL(/\/xtreams\/[^/]+\//);
+    await remotePage.goto(remotePage.url().replace(/(xtreams\/[^/]+).*/, '$1/vod'));
+    await remotePage.locator('mat-card').first().click();
+    await remotePage.getByRole('button', { name: /play|watch/i }).first().click();
+    const video = remotePage.locator('app-web-player-view video');
+    // The clip lasts two seconds: a slow rate keeps one play under way for the whole check.
+    await video.evaluate((element) => { element.loop = true; element.playbackRate = 0.07; return element.play(); });
+    const bar = remotePage.locator('.player-controls__bar');
+    const shown = /player-controls__bar--visible/;
+    for (const [name, control] of [
+        ['the player menu button', remotePage.locator('[data-tv-player-menu]')],
+        ['Pause', bar.getByRole('button', { name: 'Pause', exact: true })],
+    ]) {
+        await remotePage.keyboard.press('ArrowDown'); // the focus below belongs to the remote, not to a tap
+        await control.focus();
+        await expect(bar).toHaveClass(shown);
+        await expect(bar).not.toHaveClass(shown, { timeout: 8000 });
+        check(await control.evaluate((element) => element === document.activeElement), 'the controls hide and the focus stays on ' + name);
+        await remotePage.keyboard.press('Enter');
+        await expect(bar).toHaveClass(shown);
+        check(await remotePage.getByRole('menu').count() === 0 && !(await video.evaluate((element) => element.paused)),
+            'the first OK on ' + name + ' only brings the controls back');
+    }
+    await remotePage.keyboard.press('Enter');
+    await expect.poll(() => video.evaluate((element) => element.paused)).toBe(true);
+    check(true, 'the next OK presses Pause');
+    await remoteContext.close();
+}
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
 process.exitCode = failures ? 1 : 0;
 await browser.close();
