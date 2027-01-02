@@ -1,5 +1,12 @@
 import { TvSearchField } from './tv-search-field';
-import { ChannelLogo, Empty, VirtualCollection } from '@iptvnator/tv/ui';
+import { CategoryPicker } from './category-picker';
+import {
+    ChannelLogo,
+    Empty,
+    VirtualCollection,
+    tvDisplayTitle,
+    asName,
+} from '@iptvnator/tv/ui';
 import type { Media } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 import { categoryKey, useLiveBrowse } from './use-live-browse';
@@ -27,7 +34,11 @@ function Categories({
                         aria-pressed={category.categoryId === tv.route.category}
                         onClick={() => browse.choose(category.categoryId)}
                     >
-                        <strong>{category.name}</strong>
+                        <strong>
+                            {category.categoryId
+                                ? asName(category.name)
+                                : category.name}
+                        </strong>
                         <span aria-hidden="true">→</span>
                     </button>
                 )}
@@ -62,8 +73,10 @@ function ChannelStatus({
     if (!source) return null;
     return (
         <small>
-            {tv.data.sources.find((entry) => entry.id === item.sourceId)
-                ?.name ?? 'Source unavailable'}
+            {asName(
+                tv.data.sources.find((entry) => entry.id === item.sourceId)
+                    ?.name
+            ) ?? 'Source unavailable'}
         </small>
     );
 }
@@ -112,7 +125,7 @@ function Channels({
                         </span>
                         <ChannelLogo src={item.poster} />
                         <span>
-                            <strong>{item.title}</strong>
+                            <strong>{tvDisplayTitle(item.title)}</strong>
                             <ChannelStatus
                                 tv={tv}
                                 item={item}
@@ -165,6 +178,20 @@ export function LiveChannels({
                 <section class="category-pane" aria-label="Channel categories">
                     <div class="channel-pane-header">
                         <h2>Categories</h2>
+                        <CategoryPicker
+                            key={JSON.stringify([
+                                tv.data.activeId,
+                                tv.categorySelection.scope,
+                            ])}
+                            selection={tv.categorySelection}
+                            client={tv.guideClient}
+                            kind="live"
+                            m3u={
+                                tv.data.sources.find(
+                                    (s) => s.id === tv.data.activeId
+                                )?.provider === 'm3u'
+                            }
+                        />
                     </div>
                     <div class="category-list">
                         <Categories tv={tv} browse={browse} error={false} />
@@ -186,7 +213,11 @@ export function LiveChannels({
                     }}
                 >
                     <div class="channel-pane-header">
-                        <h2>{browse.categoryName}</h2>
+                        <h2>
+                            {tv.route.category
+                                ? asName(browse.categoryName)
+                                : browse.categoryName}
+                        </h2>
                         <ChannelSearch tv={tv} />
                     </div>
                     <div class="channels" key={tv.catalogKey}>
@@ -217,7 +248,9 @@ export function LiveChannels({
                         aria-label="Back to categories"
                     >
                         <span aria-hidden="true">← </span>
-                        {browse.categoryName}
+                        {tv.route.category
+                            ? asName(browse.categoryName)
+                            : browse.categoryName}
                     </button>
                 )}
                 {!browse.categoriesOpen ? <ChannelSearch tv={tv} /> : null}

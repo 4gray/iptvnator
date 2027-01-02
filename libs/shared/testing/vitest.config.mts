@@ -27,6 +27,7 @@ const compileComponents =
         'libs/ui/state',
         'libs/workspace/profiles/ui',
         'libs/workspace/release-notes/ui',
+        'libs/workspace/whats-new/ui',
     ].includes(project);
 const useTestBed =
     compileComponents ||

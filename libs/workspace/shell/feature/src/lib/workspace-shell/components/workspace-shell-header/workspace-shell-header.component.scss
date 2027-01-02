@@ -3,6 +3,23 @@
 @use '../../../../../../../../ui/styles/hit-area';
 @use '../../../../../../../../ui/styles/breakpoints' as bp;
 
+// The palette trigger shows the bolt icon in place of its shortcut label:
+// where the label costs too much width, or means nothing (no keyboard).
+@mixin command-trigger-as-icon {
+    .command-trigger {
+        min-width: 28px;
+        padding: 0 4px;
+    }
+
+    .command-trigger__shortcut {
+        display: none;
+    }
+
+    .command-trigger__icon {
+        display: inline-flex;
+    }
+}
+
 :host {
     display: block;
     min-width: 0;
@@ -315,6 +332,45 @@
     color: var(--mat-sys-primary);
 }
 
+// A closed lock is the resting state and stays quiet. The open one is the cue:
+// locked categories are visible to everyone until the app locks again.
+.header-actions .header-parental-lock[data-state='unlocked'] {
+    color: var(--app-status-expiry);
+    background: color-mix(in srgb, var(--app-status-expiry) 14%, transparent);
+
+    &:hover {
+        background: color-mix(
+            in srgb,
+            var(--app-status-expiry) 22%,
+            transparent
+        );
+    }
+}
+
+.header-parental-lock__label {
+    display: none;
+}
+
+// The word shows where the header has room to spare; below that the button is
+// one plain slot, which the overflow plan counts on.
+@include bp.width-above(desktop) {
+    .header-actions .header-parental-lock[data-state='unlocked'] {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--app-space-2);
+        width: auto;
+        padding-inline: var(--app-space-2-5) var(--app-space-3);
+    }
+
+    .header-parental-lock__label {
+        display: inline;
+        font-family: var(--app-font-family, inherit);
+        font-size: var(--app-text-sm);
+        font-weight: 600;
+        white-space: nowrap;
+    }
+}
+
 // Both groups sit at the trailing edge, so the divider between them always
 // separates the page's own actions from the global ones.
 .header-actions-cluster {
@@ -439,18 +495,7 @@
     // the input. The bolt icon takes its place; the tooltip keeps the
     // shortcut.
     :host-context(body.frameless-platform) .search-field {
-        .command-trigger {
-            min-width: 28px;
-            padding: 0 4px;
-        }
-
-        .command-trigger__shortcut {
-            display: none;
-        }
-
-        .command-trigger__icon {
-            display: inline-flex;
-        }
+        @include command-trigger-as-icon;
     }
 }
 
@@ -534,18 +579,7 @@
         // This button is the only pointer-driven way into the command
         // palette, so it stays; only its keyboard-shortcut label is swapped
         // for an icon that means something without a keyboard.
-        .command-trigger {
-            min-width: 28px;
-            padding: 0 4px;
-        }
-
-        .command-trigger__shortcut {
-            display: none;
-        }
-
-        .command-trigger__icon {
-            display: inline-flex;
-        }
+        @include command-trigger-as-icon;
     }
 
     .header-actions-cluster {
@@ -569,4 +603,40 @@
 .header-shortcut.is-active {
     background: var(--app-selection-surface);
     color: var(--app-selection-color);
+}
+
+// Touch phones: the tab bar replaces the rail, and this row is all the
+// chrome above the content.
+@media #{bp.width-below(phone)} and (pointer: coarse) {
+    // Without Add source (see `addSourceInTabBar`) the cluster is often
+    // empty: it must not keep a gap that leaves the search field short of
+    // the edge.
+    .header-actions-cluster:not(
+        :has(:is(button, a, app-catalog-sync-indicator))
+    ) {
+        display: none;
+    }
+
+    // One navigation slot: Back stands where the drawer toggle stood, so
+    // the switcher does not shift between a list and its detail page.
+    .header-back {
+        margin-inline-start: 0;
+    }
+
+    // As tall as the switcher beside it.
+    .search-field {
+        height: 38px;
+    }
+
+    .search-field input {
+        text-overflow: ellipsis;
+    }
+}
+
+// A touch screen of any width: "Ctrl+K" names a key nobody has at hand, and
+// on a tablet its width comes out of the search field.
+@media (pointer: coarse) {
+    .search-field {
+        @include command-trigger-as-icon;
+    }
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { TvDialog } from '@iptvnator/tv/ui';
+import { PlayerButton } from './player-bar';
 import type { NativePlayer } from '@iptvnator/tv/data-access';
 const label = (format: 'm3u8' | 'ts') =>
     format === 'm3u8' ? 'HLS' : 'MPEG-TS';
@@ -23,17 +24,23 @@ export function PlayerLiveFormat({
     };
     return (
         <>
-            <button
+            <PlayerButton
+                icon="format"
+                label="Stream format"
+                badge={
+                    selected
+                        ? selected.format === 'ts'
+                            ? 'TS'
+                            : 'HLS'
+                        : undefined
+                }
                 data-focus="player-live-format"
-                aria-label="Stream format"
                 onFocus={reveal}
                 onClick={() => {
                     setOpen(true);
                     reveal();
                 }}
-            >
-                Format: {selected ? label(selected.format) : 'Auto'}
-            </button>
+            />
             {open ? (
                 <TvDialog
                     title="Stream format"

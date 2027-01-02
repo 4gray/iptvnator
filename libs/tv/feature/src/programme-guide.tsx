@@ -1,4 +1,4 @@
-import { HorizontalRail } from '@iptvnator/tv/ui';
+import { asName, HorizontalRail } from '@iptvnator/tv/ui';
 import {
     GuideProgram,
     guidePrograms,
@@ -33,6 +33,7 @@ export function ProgrammeGuide({
     enabled,
     sourceName,
     error,
+    loading,
     close,
 }: {
     programs: Program[];
@@ -40,6 +41,7 @@ export function ProgrammeGuide({
     enabled: boolean;
     sourceName: string;
     error: string;
+    loading?: boolean;
     close: () => void;
 }) {
     const rows = useMemo(() => guidePrograms(programs), [programs]);
@@ -48,8 +50,8 @@ export function ProgrammeGuide({
             <header class="programme-guide-header">
                 <div>
                     <span class="muted">Programme guide</span>
-                    <h1>{channel?.title ?? 'Live TV'}</h1>
-                    <p class="muted source-name">{sourceName}</p>
+                    <h1>{asName(channel?.title) ?? 'Live TV'}</h1>
+                    <p class="muted source-name">{asName(sourceName)}</p>
                 </div>
                 <button data-focus="guide-close" onClick={close}>
                     Close programme ×
@@ -59,7 +61,11 @@ export function ProgrammeGuide({
                 <p role="status" class="muted">
                     {!enabled
                         ? 'Programme guide is disabled in Settings.'
-                        : error || 'No programme information supplied.'}
+                        : !channel
+                          ? 'Select a channel to view its programme.'
+                          : loading
+                            ? 'Loading programme information...'
+                            : error || 'No programme information supplied.'}
                 </p>
             ) : (
                 <ProgrammeSchedule key={channel?.id ?? ''} rows={rows} />
@@ -237,7 +243,7 @@ function ProgrammeSchedule({ rows }: { rows: GuideProgram[] }) {
                                         <time>
                                             {time(row.start)} – {time(row.end)}
                                         </time>
-                                        <strong>{row.title}</strong>
+                                        <strong>{asName(row.title)}</strong>
                                         {row.start <= now && row.end > now ? (
                                             <small>Now playing</small>
                                         ) : null}
@@ -276,7 +282,7 @@ function ProgrammeSchedule({ rows }: { rows: GuideProgram[] }) {
                     <span class="programme-guide-state">
                         {current ? 'Now playing' : date(selected.start)}
                     </span>
-                    <h2>{selected.title}</h2>
+                    <h2>{asName(selected.title)}</h2>
                     <p class="muted">
                         {time(selected.start)} – {time(selected.end)}
                     </p>

@@ -55,7 +55,7 @@ data source and explicit capabilities.
   with an extension or an explicit HTTP(S) direct address. Never combine fields
   from incomplete candidates; Favorite/Watched do not require playback fields.
 - Electron VOD multi-source covers Xtream movie versions within and across
-  playlists. Keep optional card grouping separate from stored identity.
+  playlists, plus locally saved Stalker catalogs. Keep optional card grouping separate from stored identity.
 
 Keep `XtreamStore` lazy via `@iptvnator/portal/xtream/data-access/store`.
 Allow saved reads before account confirmation. Guard remote loads and

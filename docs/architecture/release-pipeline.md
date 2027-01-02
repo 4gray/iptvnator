@@ -351,7 +351,7 @@ into `apps/website/public/blog/guides/screenshots/` instead of a release folder
 (`outputDirectoryFor` in `screenshot-guards.mjs`). Guide shots go through every
 guard a release shot does; the add-playlist dialog shots fill the form with the
 mock's fictional `marketing` credentials and use a labeled hand-out for the
-Auto-detect method rather than a `get.php?username=…` link, because G4 rejects
+paste field rather than a `get.php?username=…` link, because G4 rejects
 any URL carrying query credentials. The Xtream shot clicks **Test HTTPS and
 HTTP** against the plain-`http://` mock, so no HTTPS probe is made, and fails
 the run unless the status line reports an active portal; the mock does not
@@ -379,6 +379,50 @@ version left behind. An **empty** `.changes/` directory is a different thing
 and does fail: it almost always means this step ran after `--consume`, and
 reporting that as "internal-only" would hide the one ordering mistake the
 pipeline is built to prevent.
+
+## What's new cards
+
+After an update to a new stable minor release the app shows a small card in
+the bottom-right corner with up to three novelties, one at a time. Settings >
+About keeps the same cards under "What's new". Nothing is downloaded: texts
+and pictures ship with the app.
+
+**Writing them.** Notes with a `highlight:` are the candidates. Add one entry
+per minor release to `WHATS_NEW_RELEASES`
+(`libs/workspace/whats-new/ui/src/lib/whats-new.content.ts`)
+and its texts to every locale file under `WHATS_NEW.V<major>_<minor>`. This
+can be done as soon as a feature lands: the entry stays hidden until the app's
+version reaches it.
+
+- Up to five cards in order of interest. `for` limits a card to
+  `app: 'desktop' | 'web'` or to people with an Xtream source; each person
+  sees the first three that suit them. The rest are named under "Also in this
+  version", together with `alsoKeys`.
+- Title up to 45 characters, text up to 120 in English, in plain words: what
+  the person can do now, without player or library names.
+- `art` names a picture in `whats-new-art.component.html`, built from small
+  copies of the app's controls in theme tokens. Use invented source names.
+- The maintainer approves the texts before the release.
+
+`whats-new.content.spec.ts` checks the limits and fails on the version bump
+when the new minor has no entry. A release with nothing to show gets an entry
+with empty lists. Patch releases share the minor's entry.
+
+**When the card shows.** `WhatsNewPanelComponent` (`apps/web/src/app/whats-new`)
+loads with the app and only compares the version with
+`localStorage.whatsNewSeenVersion`; the rest is a lazy chunk.
+
+- Never in a nightly build, which also leaves the stored version alone.
+- Not on a first start. An app without sources counts as one, and the version
+  is stored as seen.
+- Only on the dashboard and the source list. It steps aside for the mini
+  player, an external player, a kids profile and update notices, and returns
+  at the same novelty.
+- Closing it at any step, "Done" and "All changes" store the version as seen.
+  An unclosed card comes back on the next start.
+
+To look at the cards before the release, set `package.json.version` to the
+new version locally and remove `whatsNewSeenVersion` from local storage.
 
 ## Draft verification
 
@@ -788,11 +832,18 @@ version uses the major, minor and workflow run number. For example,
 `0.26.1-nightly.20261201.1234` produces `com.iptvnator.tv.nightly_0.26.1234_all.ipk`.
 Settings > About also shows the full nightly version and Git revision.
 
-The existing nightly publisher requires the separate IPK. After publication
+The TV job also builds **IPTVnator TV Nightly Server Client** with the same
+numeric version, `TV_NIGHTLY_SERVER_CLIENT=1`, app ID
+`com.iptvnator.tv.nightly.serverclient`, a matching private service and the
+`database.operation` permission. Nightly publication requires exactly these
+two version-matched IPKs. Stable packaging is unchanged. After publication
 `refresh-nightly-pages` dispatches `deploy-website.yml` on `master`, even if
 cleanup of old releases subsequently fails.
 Every Pages deploy regenerates [Nightly](https://4gray.github.io/iptvnator/webos/nightly/repo.json)
-and Stable together. The generator selects the highest numeric published
+and Stable together. After the first Nightly Server Client release, it also
+generates the [Nightly Server Client feed](https://4gray.github.io/iptvnator/webos/nightly-serverclient/repo.json).
+If the newest nightly lacks a previously published variant, generation fails
+instead of offering an older package. The generator selects the highest numeric published
 nightly tag in `4gray/iptvnator-nightly` and checks the IPK digest, ID and
 version. Before the first separate package is published, older nightlies
 using the Stable ID are excluded. Nightly asset links expire when their

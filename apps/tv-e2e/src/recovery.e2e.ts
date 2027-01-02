@@ -4,6 +4,7 @@ import {
     fillTvField,
     addSource,
     backend,
+    chooseTv,
     nav,
     start,
     cardAction,
@@ -45,13 +46,14 @@ test('large catalog loads on scroll with bounded DOM and restores remote focus a
         '80'
     );
     expect(await page.locator('.poster-card').count()).toBeLessThanOrEqual(60);
-    const first = page.locator('.poster-card[data-virtual-index="62"]');
+    // At seven columns, indices 61 and 62 end the same row.
+    const first = page.locator('.poster-card[data-virtual-index="61"]');
     await first.focus();
     const key = await first.getAttribute('data-focus');
     await expect(first).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await expect(
-        page.locator('.poster-card[data-virtual-index="63"]')
+        page.locator('.poster-card[data-virtual-index="62"]')
     ).toBeFocused();
     const openedKey = await page
         .locator('.poster-card:focus')
@@ -108,7 +110,10 @@ test('latest search wins, missing artwork and empty catalogs remain usable', asy
     await expect(page.locator('.poster-card')).toHaveCount(0);
     await expect(page.locator('.empty')).toBeVisible();
     await fillTvField(search, '');
-    await expect(page.locator('.poster-card')).toHaveCount(40);
+    await expect(page.locator('.poster-card')).toHaveCount(0);
+    await expect(page.getByText('Enter a title to search.')).toBeVisible();
+    await fillTvField(search, 'star');
+    await expect(page.locator('.poster-card').first()).toBeVisible();
     await expect(page.locator('.poster-fallback').first()).toBeVisible();
 });
 test('confirmed VOD position survives reload and resumes on the same title', async ({
@@ -279,8 +284,12 @@ test('Back on Home cancels a pending source connection and offers a retry', asyn
         await page.getByRole('button', { name: 'Edit', exact: true }).click();
         await page.getByRole('button', { name: 'Save and connect' }).click();
         await expect.poll(connection.requested).toBe(true);
-        await expect(page.locator('.loading')).toContainText(
-            'Connecting to your source'
+        await expect(page.locator('main.loading')).toHaveAttribute(
+            'aria-busy',
+            'true'
+        );
+        await expect(page.getByText(/Connecting to your source/i)).toHaveCount(
+            0
         );
         await page.keyboard.press('Escape');
         await expect(page.getByRole('alert')).toContainText(
@@ -306,6 +315,40 @@ test('Back on Home cancels a pending source connection and offers a retry', asyn
     }
 });
 
+for (const control of ['Sources', 'Active source']) {
+    test(`Home Back cancels a saved source switched through ${control}`, async ({
+        page,
+    }) => {
+        await start(page);
+        await addSource(page, 'xtream');
+        await addSource(page, 'm3u');
+        await nav(page, 'Sources');
+        const connection = await holdSourceConnection(page);
+        try {
+            if (control === 'Sources')
+                await page
+                    .locator('.source-row')
+                    .getByRole('button', { name: 'TV xtream', exact: true })
+                    .click();
+            else
+                await chooseTv(page, 'Active source', {
+                    label: 'TV xtream · XTREAM',
+                });
+            await expect.poll(connection.requested).toBe(true);
+            await expect(
+                page.locator('[data-focus="nav:home"]')
+            ).toHaveAttribute('aria-current', 'page');
+            await page.keyboard.press('Escape');
+            await expect(page.getByRole('alert')).toContainText(
+                'Connection cancelled'
+            );
+            await expect(page.locator('.loading')).toBeHidden();
+        } finally {
+            connection.release();
+        }
+    });
+}
+
 for (const screen of ['Movies', 'Settings']) {
     test(`Back from ${screen} leaves a source that is still starting connected`, async ({
         page,
@@ -324,9 +367,13 @@ for (const screen of ['Movies', 'Settings']) {
             await expect(
                 page.locator('[data-focus="nav:home"]')
             ).toHaveAttribute('aria-current', 'page');
-            await expect(page.locator('.loading')).toContainText(
-                'Connecting to your source'
+            await expect(page.locator('main.loading')).toHaveAttribute(
+                'aria-busy',
+                'true'
             );
+            await expect(
+                page.getByText(/Connecting to your source/i)
+            ).toHaveCount(0);
             connection.release();
             await expect(page.locator('.loading')).toBeHidden();
             await expect(page.getByRole('alert')).toHaveCount(0);

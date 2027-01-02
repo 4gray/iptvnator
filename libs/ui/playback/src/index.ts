@@ -15,5 +15,10 @@ export * from './lib/portal-inline-player/up-next-rail.component';
 export * from './lib/portal-inline-player/up-next-rail.util';
 export * from './lib/video-player/sidebar/sidebar.component';
 export * from './lib/vod-details/vod-details.component';
+export {
+    DETAIL_VOD_SOURCES,
+    type DetailVodPinnedStart,
+    type DetailVodSources,
+} from './lib/vod-details/vod-details-sources';
 export * from './lib/web-player-view/electron-stream-headers.service';
 export * from './lib/web-player-view/web-player-view.component';

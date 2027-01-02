@@ -5,6 +5,7 @@ import {
     XtreamCredentials,
 } from '../services/xtream-api.service';
 import {
+    activePersonalScope,
     PersonalScopeChangedError,
     setActivePersonalScope,
 } from '@iptvnator/services/profiles/active-scope';
@@ -128,6 +129,124 @@ describe('PwaXtreamDataSource category visibility', () => {
         expect(results).toMatchObject([{ stream_id: 1 }]);
     });
 
+    it.each([
+        ['categories', false],
+        ['content', false],
+        ['categories', true],
+        ['content', true],
+    ] as const)(
+        'defers %s publication on a bootstrap relock while independent reads reject (cached: %s)',
+        async (kind, cached) => {
+            const lock = TestBed.inject(ParentalLockService);
+            let version = 0;
+            Object.defineProperty(lock, 'version', {
+                configurable: true,
+                value: () => version,
+            });
+            jest.spyOn(lock, 'active').mockImplementation(() => version > 0);
+            jest.spyOn(lock, 'lockedXtreamIds').mockReturnValue([2]);
+            apiService.getCategories.mockResolvedValue([
+                { category_id: '1', category_name: 'Synthetic available' },
+                { category_id: '002', category_name: 'Synthetic locked' },
+            ]);
+            apiService.getStreams.mockResolvedValue([
+                { stream_id: 1, name: 'Synthetic available', category_id: '1' },
+                { stream_id: 2, name: 'Synthetic locked', category_id: '002' },
+            ]);
+            const load = (sessionId?: string) =>
+                kind === 'categories'
+                    ? dataSource.getCategories('source', credentials, 'vod', {
+                          sessionId,
+                      })
+                    : dataSource.getContent(
+                          'source',
+                          credentials,
+                          'movie',
+                          undefined,
+                          undefined,
+                          { sessionId }
+                      );
+            if (cached) await expect(load()).resolves.toHaveLength(2);
+            const bootstrap = load('synthetic-import');
+            const independent = load();
+            version++;
+            await Promise.all([
+                expect(bootstrap).resolves.toEqual([]),
+                expect(independent).rejects.toThrow('Catalog owner changed'),
+            ]);
+
+            // The deferred reload sees only allowed rows, without a refetch.
+            await expect(load()).resolves.toMatchObject([{ category_id: '1' }]);
+            expect(
+                kind === 'categories'
+                    ? apiService.getCategories
+                    : apiService.getStreams
+            ).toHaveBeenCalledTimes(cached ? 1 : 2);
+        }
+    );
+
+    it.each(['categories', 'content'] as const)(
+        'rejects retired %s producers before cache, progress, or result publication',
+        async (kind) => {
+            let release!: (value: unknown[]) => void;
+            const held = new Promise<unknown[]>((resolve) => {
+                release = resolve;
+            });
+            apiService.getCategories.mockReturnValue(held);
+            apiService.getStreams.mockReturnValue(held);
+            const progress = jest.fn(),
+                total = jest.fn();
+            const previous = activePersonalScope();
+            const request =
+                kind === 'categories'
+                    ? dataSource.getCategories('source', credentials, 'vod')
+                    : dataSource.getContent(
+                          'source',
+                          credentials,
+                          'movie',
+                          progress,
+                          total
+                      );
+            const rejected = expect(request).rejects.toThrow(
+                'The profile has changed'
+            );
+            try {
+                setActivePersonalScope(
+                    'profile:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+                );
+                setActivePersonalScope(previous);
+                release([
+                    {
+                        category_id: '1',
+                        category_name: 'Retired',
+                        stream_id: 1,
+                        name: 'Retired',
+                    },
+                ]);
+                await rejected;
+                expect(progress).not.toHaveBeenCalled();
+                expect(total).not.toHaveBeenCalled();
+                expect(await dataSource.hasContent('source', 'movie')).toBe(
+                    false
+                );
+                if (kind === 'categories') {
+                    apiService.getCategories.mockResolvedValueOnce([
+                        { category_id: '2', category_name: 'Fresh' },
+                    ]);
+                    const fresh = await dataSource.getCategories(
+                        'source',
+                        credentials,
+                        'vod'
+                    );
+                    expect(fresh.map((row) => row.category_id)).toEqual(['2']);
+                    expect(apiService.getCategories).toHaveBeenCalledTimes(2);
+                }
+            } finally {
+                setActivePersonalScope(previous);
+            }
+        }
+    );
+
     it('uses the inherited and overridden synced selection before matching even with the legacy include-hidden toggle', async () => {
         (sourceConnection as jest.Mock).mockReturnValue({
             instanceId: 'server',
@@ -188,6 +307,52 @@ describe('PwaXtreamDataSource category visibility', () => {
         expect(
             (await dataSource.getAllCategories('source', 'movies')).length
         ).toBe(3);
+    });
+
+    it('rejects an outstanding lazy search if the active profile changes before selection arrives', async () => {
+        (sourceConnection as jest.Mock).mockReturnValue({
+            instanceId: 'server',
+            apiUrl: 'https://example.test',
+        });
+        readSelection.mockResolvedValue(undefined);
+        apiService.getStreams.mockResolvedValue([
+            { stream_id: 1, name: 'Synthetic title', category_id: '1' },
+        ]);
+        await dataSource.getContent('source', credentials, 'movie');
+        let entered!: () => void;
+        let release!: () => void;
+        const pending = new Promise<void>((resolve) => {
+            entered = resolve;
+        });
+        const held = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        readSelection.mockImplementation(async () => {
+            entered();
+            await held;
+            return undefined;
+        });
+        const original = activePersonalScope();
+        try {
+            const request = dataSource.searchContent(
+                'source',
+                'synthetic',
+                ['movie'],
+                false
+            );
+            const rejected = expect(request).rejects.toThrow(
+                'The profile has changed'
+            );
+            await pending;
+            setActivePersonalScope(
+                'profile:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+            );
+            release();
+            await rejected;
+        } finally {
+            release();
+            setActivePersonalScope(original);
+        }
     });
 
     it('distinguishes exact raw provider keys 007 and 7 only for linked selection', async () => {

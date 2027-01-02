@@ -15,7 +15,7 @@ import {
     buildXtreamVodFallbackViewModel,
     hasUsableXtreamVodMetadata,
 } from './vod-details-fallback.util';
-import { resolveVodMultiSourceMovie } from './vod-multi-source-identity';
+import { resolveVodMultiSourceMovie } from '@iptvnator/portal/shared/data-access';
 
 type XtreamVodIdentityItem = XtreamVodDetails & {
     readonly id?: number | string;

@@ -181,7 +181,6 @@ export const SERIES_MENU_ACTION = {
     SeasonWatched: 'season-watched',
     SeriesWatched: 'series-watched',
     ResetProgress: 'reset-progress',
-    Sources: 'sources',
     ExternalPlayer: 'external-player',
     CopyUrl: 'copy-url',
     DownloadSeason: 'download-season',
@@ -206,7 +205,6 @@ export interface SeriesMenuInput {
     readonly startPending: boolean;
     /** A season/series watched batch still persists: a reset request is refused meanwhile. */
     readonly watchBatchRunning: boolean;
-    readonly sourcesCount: number;
     readonly externalPlayerHint: 'MPV' | 'VLC' | null;
     readonly copyUrlEpisodeCode: string | null;
     readonly downloadVisible: boolean;
@@ -258,16 +256,6 @@ export function buildSeriesMenuSections(
         });
     }
     const source: VodMoreMenuSection['items'][number][] = [];
-    if (input.sourcesCount > 1) {
-        source.push({
-            id: SERIES_MENU_ACTION.Sources,
-            labelKey: 'PORTALS.DETAIL.OTHER_SOURCES',
-            icon: 'video_library',
-            hint: input.sourcesCount,
-            kind: 'sources',
-            testId: 'vod-menu-sources',
-        });
-    }
     if (input.externalPlayerHint) {
         source.push({
             id: SERIES_MENU_ACTION.ExternalPlayer,

@@ -120,7 +120,7 @@ export const sortByMode = (
     });
 };
 
-const filterBySearchTerm = (
+export const filterBySearchTerm = (
     items: XtreamSelectionItem[],
     searchTerm: string
 ): XtreamSelectionItem[] => {

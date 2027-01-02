@@ -1,3 +1,4 @@
+import { ArtworkImage } from './artwork-image';
 import { Media } from '@iptvnator/tv/util';
 import { useState } from 'preact/hooks';
 
@@ -10,14 +11,11 @@ export function Backdrop({ item }: { item?: Media }) {
     return (
         <div class={`page-backdrop${own ? ' has-art' : ''}`} aria-hidden="true">
             {src ? (
-                <img
+                <ArtworkImage
                     key={src}
                     src={src}
-                    alt=""
+                    lazy={false}
                     onLoad={() => setLoaded(src)}
-                    onError={(event) => {
-                        event.currentTarget.style.display = 'none';
-                    }}
                 />
             ) : null}
             <div class="backdrop-scrim" />

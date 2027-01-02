@@ -40,7 +40,7 @@ function createItem(
     overrides: Partial<TestRecentlyAddedItem> = {}
 ): TestRecentlyAddedItem {
     return {
-        added: toEpochSeconds('2026-05-18T00:00:00.000Z'),
+        added: toEpochSeconds('2026-05-18T00:00:00.000'),
         category_id: 10,
         poster_url: '',
         title: `Item ${index}`,
@@ -89,7 +89,7 @@ describe('RecentlyAddedComponent', () => {
     beforeEach(() => {
         dateNowSpy = jest
             .spyOn(Date, 'now')
-            .mockReturnValue(Date.parse('2026-05-19T00:00:00.000Z'));
+            .mockReturnValue(Date.parse('2026-05-19T00:00:00.000'));
 
         TestBed.configureTestingModule({
             providers: [
@@ -145,7 +145,7 @@ describe('RecentlyAddedComponent', () => {
             createItem(index + 1, {
                 added: String(
                     Math.floor(
-                        (Date.parse('2026-05-18T00:00:00.000Z') -
+                        (Date.parse('2026-05-18T00:00:00.000') -
                             index * 60_000) /
                             1000
                     )
@@ -155,7 +155,7 @@ describe('RecentlyAddedComponent', () => {
             })
         );
         const futureItem = createItem(999, {
-            added: toEpochSeconds('2030-01-01T00:00:00.000Z'),
+            added: toEpochSeconds('2030-01-01T00:00:00.000'),
             title: 'Future Provider Item',
             xtream_id: 999,
         });
@@ -241,7 +241,7 @@ describe('RecentlyAddedComponent', () => {
 
     it('filters invalid provider dates before slicing small VOD rails', () => {
         const futureItem = createItem(999, {
-            added: toEpochSeconds('2030-01-01T00:00:00.000Z'),
+            added: toEpochSeconds('2030-01-01T00:00:00.000'),
             title: 'Future Provider Item',
             xtream_id: 999,
         });
@@ -268,7 +268,7 @@ describe('RecentlyAddedComponent', () => {
         expect(
             component.cardLabel(
                 createItem(1, {
-                    added: toEpochSeconds('2026-05-18T12:00:00.000Z'),
+                    added: toEpochSeconds('2026-05-18T12:00:00.000'),
                 }),
                 'vod'
             )
@@ -276,7 +276,7 @@ describe('RecentlyAddedComponent', () => {
         expect(
             component.channelNote(
                 createItem(2, {
-                    added: toEpochSeconds('2026-05-19T00:00:00.000Z'),
+                    added: toEpochSeconds('2026-05-19T00:00:00.000'),
                 })
             )
         ).toBe('Today');
@@ -290,8 +290,8 @@ describe('RecentlyAddedComponent', () => {
         expect(
             component.cardLabel(
                 createItem(1, {
-                    added: toEpochSeconds('2026-04-01T00:00:00.000Z'),
-                    last_modified: toEpochSeconds('2026-05-18T12:00:00.000Z'),
+                    added: toEpochSeconds('2026-04-01T00:00:00.000'),
+                    last_modified: toEpochSeconds('2026-05-18T12:00:00.000'),
                 }),
                 'series'
             )
@@ -299,8 +299,8 @@ describe('RecentlyAddedComponent', () => {
         expect(
             component.cardLabel(
                 createItem(2, {
-                    added: toEpochSeconds('2026-05-18T12:00:00.000Z'),
-                    last_modified: toEpochSeconds('2026-05-18T12:00:00.000Z'),
+                    added: toEpochSeconds('2026-05-18T12:00:00.000'),
+                    last_modified: toEpochSeconds('2026-05-18T12:00:00.000'),
                 }),
                 'series'
             )
@@ -311,7 +311,7 @@ describe('RecentlyAddedComponent', () => {
         store.vodStreams.set([
             createItem(1),
             createItem(2, {
-                added: toEpochSeconds('2026-01-01T00:00:00.000Z'),
+                added: toEpochSeconds('2026-01-01T00:00:00.000'),
             }),
         ]);
         const component = TestBed.runInInjectionContext(
@@ -411,7 +411,7 @@ describe('RecentlyAddedComponent', () => {
 
         store.currentPlaylist.set({
             id: 'playlist-1',
-            importDate: '2026-05-18T20:15:00.000Z',
+            importDate: '2026-05-18T20:15:00.000',
         });
         expect(component.subtitle()).toMatch(
             /^PORTALS\.RECENTLY_ADDED_PAGE\.SUBTITLE · PORTALS\.RECENTLY_ADDED_PAGE\.UPDATED_(TODAY|YESTERDAY)$/

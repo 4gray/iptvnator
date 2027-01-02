@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import type { SeriesResumeTarget } from '@iptvnator/portal/shared/util';
 import type {
     StalkerMappedEpisode,
@@ -9,6 +10,7 @@ import {
     resolveStalkerResumeEpisode,
     StalkerResumeSeasonHydration,
     stalkerSeriesResumeKey,
+    stalkerResumeOffset,
 } from './stalker-series-resume';
 
 function episode(
@@ -50,6 +52,77 @@ const target: SeriesResumeTarget = {
 };
 
 describe('resolveStalkerResumeEpisode', () => {
+    it('matches the playing episode by full identity even when another season shares its tracking id', () => {
+        const identity = {
+            provider: 'stalker',
+            kind: 'episode',
+            mode: 'lazy',
+            seriesId: 'show-a',
+            seasonKey: 'season-b',
+            id: 'ep-5',
+            episodeNumber: 5,
+        } as const;
+        const returning = {
+            ...target,
+            seriesXtreamId: 0,
+            miniPlayer: {
+                identity,
+                playlistId: 'p1',
+                positionSeconds: 84,
+                request: 1,
+            },
+        };
+        const other = episode({
+            id: target.contentXtreamId,
+            episode_num: 5,
+            activityIdentity: { ...identity, seasonKey: 'season-a' },
+        });
+        const actual = episode({
+            id: 73,
+            episode_num: 5,
+            activityIdentity: identity,
+        });
+        expect(
+            resolveStalkerResumeEpisode({
+                target: returning,
+                episodesBySeason: { '1': [other] },
+            })
+        ).toBeNull();
+        const pending = season({
+            season_number: '2',
+            providerSeasonKey: 'season-b',
+        });
+        expect(
+            findStalkerResumeLazySeason({
+                target: returning,
+                seasons: [season({}), pending],
+            })
+        ).toBe(pending);
+        expect(
+            resolveStalkerResumeEpisode({
+                target: returning,
+                episodesBySeason: { '1': [other], '2': [actual] },
+            })
+        ).toBe(actual);
+        expect(
+            stalkerResumeOffset(returning, actual, {
+                episodePlaybackPositions: signal(
+                    new Map([
+                        [
+                            73,
+                            {
+                                contentType: 'episode' as const,
+                                contentXtreamId: 73,
+                                positionSeconds: 2,
+                            },
+                        ],
+                    ])
+                ),
+                rawSeriesPositions: signal([]),
+            })
+        ).toBe(84);
+    });
+
     it('prefers the exact scoped tracking id the position was saved under', () => {
         const scoped = episode({ id: 1750797722, season: 2, episode_num: 9 });
         const byCoordinates = episode({ id: 42, season: 1, episode_num: 5 });

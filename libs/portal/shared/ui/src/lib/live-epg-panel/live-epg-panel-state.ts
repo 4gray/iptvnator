@@ -2,10 +2,16 @@ import { computed, inject, Signal, signal } from '@angular/core';
 import { SettingsStore } from '@iptvnator/services';
 import { EpgViewMode } from '@iptvnator/shared/interfaces';
 import {
+    DEFAULT_LIVE_EPG_PANEL_STATE,
+    LIVE_EPG_PANEL_STATE_STORAGE_KEY,
     LiveEpgPanelState,
     persistLiveEpgPanelState,
     restoreLiveEpgPanelState,
 } from '@iptvnator/portal/shared/util';
+import {
+    PHONE_VIEWPORT_QUERY,
+    viewportMediaQuery,
+} from '@iptvnator/ui/breakpoints';
 import { getTodayEpgDateKey } from '@iptvnator/ui/epg';
 
 /**
@@ -24,11 +30,25 @@ export interface LiveEpgPanelStateController {
 }
 
 /**
+ * On a phone the player sits above the channel list, and an expanded guide
+ * panel under it would leave the list a few rows. Until the viewer chooses
+ * otherwise the panel starts as its one-line "on now" strip there.
+ */
+function initialLiveEpgPanelState(): LiveEpgPanelState {
+    return restoreLiveEpgPanelState(
+        LIVE_EPG_PANEL_STATE_STORAGE_KEY,
+        viewportMediaQuery(PHONE_VIEWPORT_QUERY)?.matches
+            ? 'collapsed'
+            : DEFAULT_LIVE_EPG_PANEL_STATE
+    );
+}
+
+/**
  * Must run in an injection context (the hosting component's field
  * initializer or constructor).
  */
 export function createLiveEpgPanelState(): LiveEpgPanelStateController {
-    const state = signal<LiveEpgPanelState>(restoreLiveEpgPanelState());
+    const state = signal<LiveEpgPanelState>(initialLiveEpgPanelState());
     const selectedDate = signal(getTodayEpgDateKey());
 
     return {

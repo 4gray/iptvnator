@@ -131,25 +131,14 @@ export function TvApp({
             />
             <main
                 hidden={tv.fullscreen || !tv.storageReady}
-                class={
-                    cinematic
-                        ? `cinematic-page ${r.view}-page`
-                        : r.view === 'settings'
-                          ? 'settings-page'
-                          : r.view === 'live'
-                            ? 'live-page'
-                            : ''
-                }
+                {...sourcePageProps(r.view, cinematic, tv)}
             >
                 {cinematic ? <Backdrop item={featured} /> : null}
                 <PageHeader tv={tv} cancelOpening={homeActions.leave} />
                 <HomeSourceStatus actions={homeActions} />
-                {metadata.failed ? (
-                    <div class="metadata-notice" role="status">
-                        TMDB is unavailable. Showing provider information.
-                        <button onClick={metadata.retry}>Retry metadata</button>
-                    </div>
-                ) : null}
+                {r.view !== 'detail' && (
+                    <TitleMetadataNotice metadata={metadata} />
+                )}
                 <ConnectionAlerts
                     backendError={backendUnavailable.error}
                     retryBackend={backendUnavailable.tryAgain}
@@ -168,11 +157,6 @@ export function TvApp({
                 ) : null}
                 {tv.reconnectStatus ? (
                     <p role="status">{tv.reconnectStatus}</p>
-                ) : null}
-                {tv.busy ? (
-                    <div class="loading" role="status">
-                        Connecting to your source…
-                    </div>
                 ) : null}
                 {r.view === 'home' ? (
                     <Home
@@ -220,14 +204,18 @@ export function TvApp({
                         memory={personMemory.current}
                     />
                 ) : r.view === 'detail' ? (
-                    <Detail
-                        key={r.item?.id}
-                        tv={display}
-                        metadataClient={metadata.client}
-                        metadataLoading={metadata.loading}
-                        season={detailSeason.season}
-                        selectSeason={detailSeason.select}
-                    />
+                    <>
+                        <Detail
+                            key={r.item?.id}
+                            tv={display}
+                            metadataClient={metadata.client}
+                            metadataLoading={metadata.loading}
+                            season={detailSeason.season}
+                            selectSeason={detailSeason.select}
+                        />
+                        <TitleMetadataNotice metadata={metadata} />
+                        <TitleLoading busy={tv.busy} />
+                    </>
                 ) : (
                     <CatalogScreen tv={tv} />
                 )}
@@ -256,6 +244,24 @@ export function TvApp({
     );
 }
 
+function sourcePageProps(
+    view: string,
+    cinematic: boolean,
+    tv: { busy: boolean; catalogRetaining: boolean }
+) {
+    const loading = view !== 'detail' && tv.busy && !tv.catalogRetaining;
+    return { class: pageClass(view, cinematic, loading), 'aria-busy': loading };
+}
+
+function pageClass(view: string, cinematic: boolean, loading: boolean) {
+    const suffix = loading ? ' loading' : '';
+    if (cinematic) return `cinematic-page ${view}-page${suffix}`;
+    if (view === 'settings' || view === 'live') return `${view}-page${suffix}`;
+    return ['movies', 'series', 'search'].includes(view)
+        ? 'catalogue-page' + suffix
+        : suffix;
+}
+
 function createSettingsMemory(): SettingsMemory {
     return {
         category: 'connection',
@@ -276,4 +282,24 @@ function profileNav(session: ProfileSession) {
               open: session.openPicker,
           }
         : undefined;
+}
+
+function TitleMetadataNotice({
+    metadata,
+}: {
+    metadata: { failed: boolean; retry: () => void };
+}) {
+    return metadata.failed ? (
+        <div class="metadata-notice" role="status">
+            TMDB is unavailable. Showing provider information.{' '}
+            <button onClick={metadata.retry}>Retry metadata</button>
+        </div>
+    ) : null;
+}
+function TitleLoading({ busy }: { busy: boolean }) {
+    return busy ? (
+        <div class="loading" role="status">
+            Loading title information.
+        </div>
+    ) : null;
 }

@@ -3,6 +3,7 @@ import {
     getRegisteredProviderUrl,
     interceptProviderTargetRegistration,
 } from './provider-target-route';
+import { openAddSourceForm } from './add-source-form';
 
 for (const canTryHttp of [true, false]) {
     test(`@xtream connection test respects proxy evidence: fallback=${canTryHttp}`, async ({
@@ -34,9 +35,7 @@ for (const canTryHttp of [true, false]) {
         });
         await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.getByRole('dialog');
-        await dialog
-            .getByRole('radio', { name: /Xtream credentials/i })
-            .click();
+        await openAddSourceForm(dialog, 'xtream');
         await dialog.locator('#title').fill('Synthetic protocol test');
         await dialog
             .locator('#serverUrl')

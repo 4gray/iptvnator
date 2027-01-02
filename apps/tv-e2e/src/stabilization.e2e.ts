@@ -7,6 +7,7 @@ import {
     nav,
     start,
 } from './helpers';
+import { prepareLiveMedia } from './live-media';
 
 test('automatic retries are bounded and a network return can restart recovery', async ({
     page,
@@ -48,19 +49,24 @@ test('returning to the app preserves an existing playback session without resolv
 }) => {
     await start(page);
     await addSource(page, 'xtream');
-    await nav(page, 'TV');
+    const video = await prepareLiveMedia(page);
     await page.locator('.channel').first().click();
-    await expect(page.locator('video[src], video source')).toHaveAttribute(
-        'src',
-        /live/
-    );
+    await expect
+        .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+        .toBeGreaterThan(0.1);
+    const session = () =>
+        video.evaluate((v: HTMLVideoElement) => ({
+            src: v.currentSrc,
+            loads: v.dataset.loads,
+            paused: v.paused,
+        }));
     let registrations = 0;
     page.on('request', (request) => {
         if (request.url().endsWith('/provider-targets')) registrations++;
     });
-    const before = await page
-        .locator('video[src], video source')
-        .getAttribute('src');
+    const before = await session();
+    expect(new URL(before.src).searchParams.get('channel')).toMatch(/\/live\//);
+    expect(before.paused).toBe(false);
     await page.evaluate(() => {
         Object.defineProperty(document, 'hidden', {
             configurable: true,
@@ -74,10 +80,16 @@ test('returning to the app preserves an existing playback session without resolv
         document.dispatchEvent(new Event('visibilitychange'));
         window.dispatchEvent(new Event('online'));
     });
-    await expect(page.locator('video[src], video source')).toHaveAttribute(
-        'src',
-        before!
-    );
+    // Hiding the app pauses playback. Only an explicit Play should resume it.
+    expect(await session()).toEqual({ ...before, paused: true });
+    await page.getByRole('button', { name: 'Open fullscreen' }).click();
+    const toggle = page.locator('[data-focus="player-toggle"]');
+    await expect(toggle).toHaveAccessibleName('Play');
+    await toggle.click();
+    await expect
+        .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+        .toBeGreaterThan(0.3);
+    expect(await session()).toEqual(before);
     expect(registrations).toBe(0);
 });
 

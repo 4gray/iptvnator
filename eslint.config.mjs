@@ -360,8 +360,12 @@ export default [
         },
     },
     {
-        files: ['apps/tv/src/**/*.{ts,tsx}', 'libs/tv/**/*.{ts,tsx}'],
-        ignores: ['**/testing/**'],
+        files: [
+            'apps/tv/src/**/*.{ts,tsx}',
+            'libs/tv/**/*.{ts,tsx}',
+            'libs/portal/{xtream,stalker}/client/src/**/*.{ts,tsx}',
+        ],
+        ignores: ['**/testing/**', 'libs/portal/*/client/**/*.spec.ts'],
         rules: {
             'no-restricted-imports': [
                 'error',
@@ -369,18 +373,22 @@ export default [
                     paths: [...legacyBareAliases, ...builtinModules].map(
                         (name) => ({
                             name,
-                            message: 'TV uses scoped, browser-only imports.',
+                            message: 'TV and provider clients use scoped, browser-only imports.',
                         })
                     ),
                     patterns: [
                         ...legacyBareAliases.map((name) => `${name}/*`),
                         '@angular/*',
                         '@ngrx/*',
+                        'rxjs',
+                        'rxjs/*',
                         'electron',
                         'electron/*',
                         'node:*',
                         '@iptvnator/services',
+                        '@iptvnator/services/*',
                         '@iptvnator/portal/*/data-access',
+                        '@iptvnator/portal/*/data-access/*',
                     ],
                 },
             ],

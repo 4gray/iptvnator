@@ -73,9 +73,9 @@ function readM3uHiddenTests(
     const tests = new Map<string, ChannelHiddenTest>();
     for (const { id, state } of rows) {
         const parsed: unknown = state === null ? null : JSON.parse(state);
-        const test = isChannelVisibilityState(parsed)
-            ? channelHiddenTest(parsed)
-            : null;
+        const test = channelHiddenTest(
+            isChannelVisibilityState(parsed) ? parsed : null
+        );
         if (test) tests.set(id, test);
     }
     return tests;

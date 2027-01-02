@@ -1,8 +1,9 @@
 # IPTVnator TV prototype
 
 The TV client is a separate Preact 10 application (`apps/tv`), with feature,
-UI, data-access and pure contracts under `libs/tv`. It does not load the Angular
-renderer, Electron bridge, Node runtime or another player engine.
+UI, data-access and pure contracts under `libs/tv`. It runs independently of the
+Angular renderer, Electron bridge and Node runtime. A single native video
+element also handles the optional local MPEG-TS and HLS transports described below.
 The approved target is LG OLED55BX9LB, firmware 04.64.00, webOS 5.x / Chromium 68.
 Samsung Tizen TV uses the same client/build, with a minimum of Tizen 5.5
 (2020, Chromium 69). Tizen 5.0 (2019, Chromium 63) is below the build's Chromium
@@ -12,7 +13,7 @@ records verified scenarios on a Samsung Q60C with Tizen 9.0 and remaining checks
 
 ## Older Chromium compatibility
 
-The standard TV package keeps a single classic script, lowered to ES2016 so
+The standard TV package starts with a single classic script, lowered to ES2016 so
 older Chromium 53 engines can parse it before checking runtime capabilities.
 Missing browser APIs (including string padding) and focus-within behavior are
 installed conditionally. Legacy focus classes expand the navigation rail only
@@ -26,6 +27,12 @@ does not add a new server API or certify codecs, device authorization, or
 the native provider service on older webOS; older service runtimes may need
 a separate home-server setup.
 
+Chromium 53 has no `BigInt`. The TV build replaces only the pinned
+`@noble/hashes/sha2.js` initialization block with its precomputed 32-bit
+words. If an upgrade changes that block, review it before updating the pin.
+The TV tests compare all six SHA-2 variants with Node, and the legacy
+browser test starts the built app with `BigInt` unavailable.
+
 ## Runtime and ownership
 
 - `tv-feature`: shell, sources/settings forms, cinematic home, catalogs, live
@@ -38,9 +45,10 @@ a separate home-server setup.
 - `tv-util`: provider, source, catalog and playback contracts. A media key is a
   JSON tuple containing source identity, provider, content type and provider ID.
   Episode keys additionally preserve parent and season/episode coordinates.
-- Framework-free clients live in their provider domains and are exposed via
-  `@iptvnator/portal/xtream/client` and `@iptvnator/portal/stalker/client`.
-  Angular imports must continue to use the existing data-access wrappers.
+- `portal-xtream-client` and `portal-stalker-client` are independent Nx
+  libraries exposed via `@iptvnator/portal/xtream/client` and
+  `@iptvnator/portal/stalker/client`. TV and the Angular data-access wrappers
+  depend on the clients. The Angular stores stay outside the TV build graph.
 - `tv-webos-service` (`apps/tv-webos-service`): the webOS JS service packaged
   with the LG app. It serves the provider routes on loopback; see
   [Provider gateways](#provider-gateways).
@@ -51,9 +59,13 @@ Angular, NgRx, RxJS and Electron. TV client lint rejects Node/framework imports
 and existing domain/type constraints remain additive.
 
 Vite consumes the scoped paths from `tsconfig.base.json` in descending alias
-length, so configured sub-entrypoints resolve before a parent barrel. The
-Stalker client uses the shared `stalker-session` sub-entrypoint; `tv:verify-build`
-must continue to build this real graph and enforce the browser-only contract.
+length, so configured sub-entrypoints resolve before a parent barrel.
+`tv:verify-build` builds this graph and enforces the browser-only contract.
+
+The startup splash covers loading only. Install remote handlers before the first
+interactive frame. As soon as the session view, profile chooser or recovery UI
+is ready, remove the splash and its input guard together. The logo animation
+can finish during a slow load, but it never delays access to a ready screen.
 
 ## Samsung Tizen package
 
@@ -387,8 +399,11 @@ webOS TV 27 requires it. The app declares `network.query` for the connection
 manager's network status (discovery) and `activity.operation` for the service's
 keepAlive activity. `tv:verify-build` fails when the app or service bundle calls
 a Luna service whose group is not declared; calls to the app's own service need
-none. ACG enforcement has not yet been validated on a webOS TV 26 Re:New or 27
-device. The webOS TV 26 Simulator runs the app and its service (with its own
+none. LG's ACG table lists no group for `com.webos.media`, which names and
+switches embedded tracks, so the list cannot declare it and `tv:verify-build`
+skips it. If webOS TV 26 refuses that service under the declared list, the
+player keeps the element's own track lists. ACG enforcement has not yet been
+validated on a webOS TV 26 Re:New or 27 device. The webOS TV 26 Simulator runs the app and its service (with its own
 Node, a no-op activity manager and no ACG), which covers the app–service
 handshake only.
 
@@ -432,6 +447,23 @@ M3U URL imports use the shared playlist parser on the selected gateway and
 shared VOD detection.
 Groups and recognized standalone VOD are exposed. Standalone episode URLs do
 not acquire an invented series hierarchy. XMLTV and DRM are excluded.
+
+The webOS native HTTP service admits requests against measured process descriptor
+and available memory snapshots, reserving response memory at headers and enforcing
+the existing per-response byte limits for streamed bodies. Unknown OS limits use
+a conservative four-request fallback. If memory readings become unavailable,
+the last lower memory budget and live reservations still apply. Completed
+requests count only until the next resource check. A zero memory budget
+requires a fresh positive reading before requests can resume. Memory exhaustion
+during a socket operation or certificate read also resets the budget to zero.
+Opted-in library and typed linked-provider
+requests may reuse connections only within the same pinned origin, original Host
+and TLS trust bundle. Idle sockets retire on pressure. Every server identity,
+capability, token, account and source fence still runs; neither authorization nor
+response data is cached here. The temporary service environment rollback
+`IPTVNATOR_DISABLE_NATIVE_HTTP_OPTIMIZATIONS=1` restores the original HTTP
+transport. Native service diagnostics are opt-in and report only route classes,
+timings and resource counts.
 
 ### Diagnostics log
 
@@ -490,7 +522,9 @@ During first setup, with no saved address and no sources, the TV reads its
 current network through the read-only
 webOS connection-manager service. Discovery probes only `iptvnator.local` and,
 when a private IPv4 /24 or smaller subnet is available, that local subnet on
-ports 3333, 3335 and 4333 (`/api`). Twelve concurrent requests, 750 ms per probe
+ports 4333 and 4335 (`/api`, the Docker app and its TV companion), 3333 and 3335.
+The desktop-hosted server on 4334 is not searched, because it accepts paired
+devices only and the packaged TV app cannot pair yet. Forty-eight concurrent requests, 750 ms per probe
 and a 55-second search deadline bound the work. Discovery sends no credentials.
 A single unprotected match is checked and saved automatically; multiple matches
 require selection and protected servers require their access token. Other
@@ -660,12 +694,18 @@ use ordered chunks that the owning client can discard after cancellation.
 The phone pairing button remains hidden on `file:` pending device verification.
 The standard and nightly packages continue to use IndexedDB. Setting
 `TV_SERVER_CLIENT_VERSION` to a numeric webOS version builds the separate LG
-app `com.iptvnator.tv.serverclient`. Only this app can open its private DB8
-state on the matching webOS origin. It does not import the standard app's data.
+app `com.iptvnator.tv.serverclient`. A nightly build with
+`TV_NIGHTLY_SERVER_CLIENT=1` uses `com.iptvnator.tv.nightly.serverclient` and
+its own service. Each Server Client opens private DB8 state only for its
+matching webOS origin. Pair each app separately. Neither imports data from
+another installation. Older LG versions can share file-origin storage, so
+the Nightly Server Client prefixes browser database names and local keys,
+including language and LG subtitle preferences, with
+`iptvnator-nightly-serverclient:`. Existing clients keep their original keys.
 The 256 KiB DB8 limit is independent of IndexedDB, so checkpoint recovery
-leaves downloaded catalogs intact. This build cannot target Tizen.
+leaves downloaded catalogs intact. Neither Server Client build targets Tizen.
 
-In this separate build, **Library & sync → Cloudflare sign-in (QR code)**
+In both Server Client builds, **Library & sync → Cloudflare sign-in (QR code)**
 starts [phone approval](pwa-self-hosted.md#optional-tv-approval-through-cloudflare).
 The phone needs permission to approve devices. The TV displays the public
 request identifier and keeps the claim proof and PKCE verifier on the device.
@@ -675,6 +715,13 @@ and retrying a failed local save reuses the rotated grant. A token refresh
 keeps the same device and profile identity. Newly linked Xtream sources use
 server browsing when the library advertises the catalogue capability. Existing
 choices remain in effect.
+
+On an expired grant, **Sign in again** repeats phone approval for the
+verified library and device. An empty invitation checks the existing device
+without enrolling a new one or restoring a revoked device. Keep the same
+server origin, instance, device key, sources and personal data. Only after a
+successful save may existing clients use the new grant. Retire pending
+refreshes of the old grant. A cancelled approval leaves the pairing intact.
 
 The Library & sync panel also supports the existing approved-device pairing API.
 The QR contains only the public claim ID; the claim secret stays on the TV. The
@@ -797,7 +844,9 @@ A keyed TV profile session now owns the existing view hooks while the durable
 repository and library stay mounted. After saved data loads, the TV makes a
 bounded profile discovery request only when a library is connected. A server
 that explicitly supports and enables profiles opens the adult profile picker
-before any personal view is mounted. Older, disabled or unreachable servers
+before any personal view is mounted. An explicit request to sign in again
+also opens the picker, even without a saved PIN hint. Rediscover profiles
+after sign-in and enforce any required PIN. Older, disabled or unreachable servers
 continue with the ordinary Default view. A token-free policy hint, keyed to the
 exact library URL and instance, remembers only whether a verified enabled Default
 requires a PIN. If that known protected library is offline at startup, keep the
@@ -815,8 +864,9 @@ Each profile card uses the verified server model and existing modal remote
 controls. A light fill identifies the focused card. The chooser labels locked
 and unavailable profiles and shows the chosen name while opening a profile.
 The Default choice also goes through verified selection and any
-required PIN; there is no shortcut around it. While selecting, focus moves to
-the enabled Close button; the picker owns Back even if focus leaves its panel.
+required PIN. During verification focus stays on the selected card or PIN
+submit button. Close remains available and the picker owns Back even if
+focus leaves its panel.
 Closing a PIN prompt aborts the
 selection and clears the PIN, and closing the startup picker returns to the
 neutral choose-profile screen. Profile unlock and selection are in memory only.
@@ -849,11 +899,11 @@ The validated activity snapshot is transient and owned by the current view and
 consent generation. It overlays resume/watched state in detail, episode and
 Home Continue watching displays and playback resume, but never rewrites the
 locally persisted positions or recently viewed history. Unknown episode IDs use
-the exact provider series response, not the displayed season number. At most 40
-series detail lookups run per refresh, two at a time, newest first per source;
-verified mappings may be reused for five minutes in the same view, source and
-incarnation. Verified groups project as they complete; the periodic refresh does
-not replace a read already in progress. Unavailable or ambiguous episodes
+the exact provider series response. With library read optimizations enabled,
+TV resolves episodes on demand. The rollback path looks up at most 40 series
+per refresh, two at a time, newest first per source. Verified mappings may be
+reused for five minutes in the same view, source and incarnation. The periodic
+refresh leaves a read already in progress alone. Unavailable or ambiguous episodes
 remain unprojected. Local playback/manual
 edits newer than the server state or made during the read take precedence,
 including manual edits whose history timestamp is unchanged. A confirmed native
@@ -928,6 +978,11 @@ household choices, including how to handle new categories. A named profile can
 override a choice or use Inherit to follow Default again. Choose categories
 opens a searchable checklist of up to 25 rows per page and refreshes the
 server selection. Only the expanded checklist requests a category inventory.
+Manage categories opens the same editor from the catalogue picker or the
+Live TV category list. It reloads the selection for the current section and
+requests the full source inventory, including categories hidden from browsing.
+An empty or invalid inventory leaves editing disabled until a successful
+refresh. Saving a new Live selection invalidates the remembered list of groups.
 
 The TV can apply an existing Stalker selection but cannot edit it. It verifies
 membership, item identity and counts across all provider pages of the selected
@@ -1001,6 +1056,13 @@ the next ten-second tick while the TV is visible. A live channel waits for
 a warm catalogue. The saved views render their rows before the artwork
 arrives. Read-only history can display the first linked source while others
 are loading. A refresh keeps the previous snapshot until completion.
+The four-cover limit is shared across sources. A deferred source stays
+eligible for the next visible tick. When a saved poster fails, the TV can
+request a replacement by exact ID once. A failed capability check backs off
+for one minute without consuming that attempt. A repeated failed URL stays hidden
+on Home and on the detail page. The display copy of a title can replace
+unsupported decorations after a language tag. Playback, storage and search
+keep the original title and IDs.
 
 Set `iptvnator.tv.disableCatalogueArtwork` to `1` in local storage and
 reload to stop catalogue artwork reads and retries. Existing images stored
@@ -1010,6 +1072,29 @@ For rollback set `iptvnator.tv.disableLibraryReadOptimizations` to `1` in
 local storage and reload the TV app. This restores per-request source checks,
 the original provider route and view-local artwork. Remove the setting and
 reload to re-enable these optimizations.
+
+Concurrent native reads can also share outstanding (never completed) public
+instance and exact linked-source preflights when callers opt in. The in-flight
+key includes the typed backend, instance, credentials and timeout. Each waiter
+retains its own cancellation; no result is reused after completion, and
+authenticated personal reads, writes or postconditions never join this lane.
+Personal activity/history source proofs are explicitly fresh after reading the
+context: a pending catalogue document from the old account cannot authorize a
+replacement account incarnation.
+Native profile selection relies on the native service's existing fresh identity
+and profile-capability check rather than a duplicate public GET. Browser and
+rollback paths retain their original explicit verification. Every protected
+operation retains the same owner/source/scope fences.
+
+The compact Continue Watching lane is an optional display-only selected-profile
+read. It verifies the identity/capability, exact scope, linked source and strong
+source ETag before reading the first visible page. Local pending and newer reset
+decisions still win, and the normal full activity refresh stays authoritative.
+The rail renders only the current viewport and requests later pages at its edge;
+canonical episode and parent artwork metadata are resolved only as demanded.
+The library-read rollback setting disables the compact lane and restores eager
+episode resolution. Server versions without the capability retain full activity
+sync. This is not pre-profile fetching or a persistent cache.
 
 ## Optional shared favorites
 
@@ -1024,6 +1109,10 @@ an explicit local import; declining keeps the archive untouched. Linked Xtream,
 Stalker and M3U favorites use the shared typed references, while episodes and
 unlinked sources stay local. Favorites consent is independent from viewing
 progress and does not enable any activity or history request.
+
+The favorite button shows the pending choice immediately. Repeated presses
+for the same item in that source and profile cannot queue duplicate writes.
+If the write fails, the button returns to the saved state and offers a retry.
 
 The TV stores membership and its outbox together in its existing IndexedDB record.
 Current shared membership, including removals, projects over matching local rows;
@@ -1070,6 +1159,29 @@ trigger. Lists with more than twelve choices offer a text filter. Dialogs use
 keys. Long detail descriptions expose a full-text dialog whose scroll region
 accepts Up/Down; closing it restores the description action.
 
+Movies, Series and Search show seven covers across above 1400px, five at
+901–1400px and three at 900px or below. At the smallest width the filters
+wrap onto two rows. A blank global Search makes no catalogue request.
+Clearing it cancels pending work, hides the results and clears its category.
+Typing waits for 300 ms of inactivity. Clearing the local filter in Movies,
+Series or Live keeps the selected category. While a new query is pending,
+keep the last committed page visible with progress inside the search field.
+Do not carry it across views, sources, profiles, category selections, sorts
+or connections. If replacing results removes the focused card and the viewer
+has not moved elsewhere, return focus to search.
+
+The guide waits 180 ms on the selected channel before fetching listings.
+It reuses up to 40 entries for one minute within the same connection.
+A failed refresh or a ten-second timeout removes expired listings and shows
+the unavailable state. An empty schedule and a pending request have separate
+messages. Guide availability never gates playback.
+
+One activation starts one playback request. On first opening the player,
+the video surface becomes visible before native playback starts. Next starts
+the replacement episode on the visible surface before the old episode's
+controls unmount. An unconfirmed VOD start times out after 25 seconds.
+Pressing Play again on an already playing video does not restart this timer.
+
 One `HTMLVideoElement` exists for preview and fullscreen. A native `play()` that
 rejects with `AbortError` may be interrupted by media startup: wait for
 readyState ≥ 2 for up to six seconds, retry that loaded source only once,
@@ -1087,6 +1199,12 @@ identity and catalog page. Controls appear on demand; remote media keys and
 native VOD seeking use the same adapter. In fullscreen, Space and clicking
 the picture toggle playback or restart an ended title. The seek slider keeps
 its arrow keys, and an open dialog keeps its own Space activation.
+Left and Right on the slider move a preview in steps of 10 seconds, growing to
+120 while held; `useSeekScrub` seeks once, 700 ms after the last press or on OK.
+A single native seek took about 5 seconds on a 2019 Samsung, so seeking per key
+press stalls playback. Up and Down between the player buttons pass through the
+slider. The buttons below the slider are icons that show their name while
+focused; an episode offers Previous episode next to Next episode.
 The seek slider sits on one row between the elapsed and total time, with its
 caption kept for assistive technology only. The controls carry no decorative
 captions: the line above the title is the season and episode, or a red `LIVE`
@@ -1101,9 +1219,52 @@ The audio and subtitle chooser follows the current video element's native
 track lists. It offers audio alternatives and captions or subtitles with
 an Off option. Unsupported changes leave the prior selection in place
 where the decoder permits. The list scrolls inside the dialog.
-Xtream Live offers HLS and MPEG-TS switching only when the account
-advertises both. Automatic recovery tries one alternative on a supported
+
+### Embedded tracks on LG webOS
+
+LG's `<video>` does not expose tracks embedded in MKV, MP4 or TS files.
+`MediaTracks` (`libs/tv/data-access/src/media-tracks.ts`) lists and switches
+them through `luna://com.webos.media`, addressed by the element's `mediaId`:
+
+- The TV sends `sourceInfo` once, early, so it subscribes as soon as the
+  element has a new `mediaId`. No extra provider connection is opened.
+- A choice is applied 500 ms after `playing` or `seeked`, and `selectTrack`
+  500 ms after `setSubtitleEnable`; the TV ignores earlier calls.
+- For HLS only on and off are offered: choosing between in-manifest captions
+  can freeze the picture on some webOS versions.
+- The TV draws the text, so size, colour, background, position and timing are
+  limited to what its service accepts. Picture subtitles (PGS, VobSub) may be
+  listed but not drawn.
+
+Once the TV has answered with a track list, the same "Audio & subtitles" dialog
+shows those rows (`mediaTrackOptions`) instead of the element's own lists, plus
+"Subtitle style and timing", which opens `SubtitleStylePanel` at the side so the
+picture stays in view. Until then, and without a Luna bus (browser, Tizen), the
+element's lists are offered. A choice the TV refuses returns to the last one it
+accepted and the dialog says so. The last language, on/off and style are kept on
+the TV in `localStorage`; timing belongs to one title.
+Xtream Live trims and lowercases the advertised formats. It prefers HLS
+(`m3u8`), accepts MPEG-TS (`ts`) and offers switching only when the account
+advertises both. Unknown suffixes are never used to construct stream URLs.
+Automatic recovery tries one alternative on a supported
 failure. A user pause or a replacement playback request cancels recovery.
+If paused while the local transport is loading, the next Play attaches the
+same requested live stream. Repeated Play during loading waits for that
+attachment. A channel change discards the old request.
+
+On demand playback can restore a native audio track after a resume or seek.
+Keep an explicit track choice made while paused. Wait for the current play
+intent to reach `playing` and for position restoration to finish. Restore only
+the exact same track object on the same source, once, if no track is enabled.
+Respect mute and volume, and leave the decoder's current choice untouched.
+
+If native playback of an exact live `.ts` or advertised live `.m3u8` URL shows no progress or picture
+after ten seconds, the player checks whether the local engine supports live
+playback. Keep the native source during this check. A late picture, pause,
+stop or channel change cancels the handoff. Retry the same URL with the
+engine at most once per source. Only fixed error categories and a valid
+HTTP status for an HTTP error may appear in engine diagnostics.
+
 The stall monitor checks for a stopped media clock after 25 seconds or a
 stopped positive frame count after 12 seconds with at least four seconds of
 media progress. A missing or permanently zero frame counter cannot establish
@@ -1237,6 +1398,14 @@ on demand after five minutes. Bulk programmes are normalized before checking
 current coverage. Invalid, past-only or future-only lists request the short guide
 and merge it with valid bulk entries, which win exact start-time collisions.
 A failed short request retains a usable bulk schedule.
+A row waits at most three seconds for the bulk guide before asking for its
+short guide. Later rows skip that wait for the same download. A bulk guide
+that supplies the current programme during the short request completes the
+row immediately and cancels that request. Otherwise merge any available bulk
+entries with the short schedule. If the short request fails or returns no
+programmes first, wait for the pending download within the original row
+deadline before caching an error or an empty result. A completed row stays
+subscribed to the download until the guide closes or its window changes.
 Cancelling one subscriber leaves the others alive;
 the final cancellation and provider disposal abort/fence the shared request.
 
@@ -1506,8 +1675,9 @@ activity. Known sequences advance to the next supplied unwatched episode after
 completion, across season boundaries, without reviving an older gap. Season-0
 extras do not displace regular seasons; an extras-only series uses its supplied
 run. A caught-up series offers explicit replay in Details. Unknown-duration
-positions remain resumable. The Continue watching rail retains up to eight titles
-using the same grouping. Retained history from a removed source remains visible
+positions remain resumable. The Continue watching rail uses the same grouping,
+mounts a window of cards and loads more as the viewer approaches the end.
+Retained history from a removed source remains visible
 as unavailable; it cannot launch through another source or gain a new successor.
 Previous/Next controls wrap on OK or pointer click; there is
 no automatic rotation or playback on focus. Changing the featured title cancels
@@ -1603,6 +1773,21 @@ metadata language, connection check and an explicit save result. These settings
 survive relaunch in the same atomic IndexedDB snapshot; older snapshots default
 to disabled. The TV requires a user-entered key, even in builds with an injected
 desktop default. Requests go directly to TMDB, independently of the provider backend.
+
+Movie descriptions load separately from catalogue and episode browsing.
+Playback remains available during that request. A return visit can show the
+last verified text while refreshing the exact provider ID. The in-memory
+description caches keep up to 48 entries for ten minutes per owner. The
+detail cache also checks source, client and connection generation. An
+unchanged TMDB query can reuse its result without replacing provider playback
+fields. Home and Detail use a description recovered during an exact artwork
+lookup only when the title has no description. This fallback stays out of
+favorites, history and playback checkpoints. Returning from a person page
+waits for credits before restoring focus.
+For rollback, set `iptvnator.tv.disableMovieDescriptionCache` to `1` in
+local storage and reload. This uses the shared browse request for movie
+details and disables description and query reuse. Remove the setting and
+reload to restore the optimized path. Remove the switch by 0.28.0.
 
 `@iptvnator/shared/tmdb` owns the framework-free API client, title/year confidence
 matching, dead provider-ID recovery, language fallback and metadata orchestration.
@@ -1721,7 +1906,10 @@ deliberate input. OK reveals the controls without activating them, restoring
 the dismissed control or falling back to play/pause if it is unavailable.
 
 Outside fullscreen, Back cancels an explicit backend setup/discovery from any
-view, and an in-flight source connection from Home only. From Home it cancels
+view, and an explicitly initiated source connection from Home only. Choosing
+a saved source in Sources or Active source makes only that connection
+cancellable. Playback retains its own cancellation handler. Passive source
+startup remains running when Back leaves Home. From Home an explicit attempt cancels
 without exiting the app; from other views it continues normal route navigation
 and leaves the source connecting, since that is often its automatic start.
 Backend setup is cancellable
@@ -1733,16 +1921,53 @@ Retry connection. Periodic backend health checks are not treated as explicit set
 In Settings, moving focus reveals the control inside its own category list
 or settings pane on both axes. It preserves the outer page scroll position
 even on older TVs that ignore the `preventScroll` focus option.
+## Subtitles on Samsung TVs
+
+HTML video on Tizen reports no text tracks for MKV or MP4 files. Where
+`webapis.avplay` exists and the viewer turned on "Samsung player for films and
+episodes" (Settings, Playback), `installAvplay`
+(`libs/tv/data-access/src/avplay-video.ts`, `avplay-session.ts`) plays those
+files through AVPlay behind the app's `<video>`: it overrides the media
+properties and methods on that one element, so `NativePlayer` and the controls
+stay unchanged. Live channels, HLS and other file types use HTML video, and so
+does a file AVPlay cannot open. The resume position is applied before the first
+frame, and AVPlay is suspended while the app is hidden.
+
+The setting is off by default and kept in `localStorage` on the TV
+(`samsungFilePlayer`), not in the synced user data: it describes the device. It
+is shown only where `webapis.avplay` exists. It is an engine change for files,
+checked on one Tizen 5.0 TV so far; make it the default only after more devices
+are confirmed.
+
+The file's subtitles and audio languages appear in the shared "Audio &
+subtitles" dialog (`PlayerTracks`): `nativeTrackOptions` takes the subtitle rows
+from `avplaySubtitleOptions` when AVPlay plays the file, and the audio rows from
+the `audioTracks` the element reports. AVPlay delivers each line as text;
+`SubtitleText` draws it. The chosen subtitle language is kept on the TV and
+turned on again for the next title; subtitles are off until one is chosen.
 
 ## Horizontal navigation
 
+Ordinary source and catalogue loads expose the busy state on the main view
+without adding a connection message to every page. Navigation remains usable.
+Keep the title details loading message and actionable connection errors.
+
 Home rails, combined credits, provider-version choices and programme dates use
 `HorizontalRail` with a `data-tv-horizontal` scroller. Left/Right moves focus
-between enabled row items and stops at either end; Up/Down leaves the row.
+between enabled row items. At the left edge of main content, Left enters
+the navigation rail at Home. Editing, dialogs and fullscreen playback keep
+their own key handling. Up/Down leaves the row. Home follows rail order
+even behind the fixed hero. Vertical movement in Live stays in the current
+column or moves to the shared header. Up from the first channel reaches
+its search field. Scroll only as far as needed to reveal the focused item.
 Focus scrolls the item into view without opening or playing it. Pointer-only
 side arrows advance a visible group and focus the newly revealed item. They
-appear only when content overflows and disable at the corresponding edge.
-Arrows stay outside remote and Tab focus and do not overlap cards.
+appear only when content overflows and disable when the first or last item
+is fully visible, even if the outer padding or card gap is still offscreen.
+Arrows stay outside remote and Tab focus. The right arrow sits in the safe
+area. In the compact main layout, the left arrow uses the edge of a scrolled
+row. At the start of the row it is hidden and ignores pointer input so the
+first card remains unobstructed.
 Focus restoration retains the saved main scroll offset for virtualized items
 while their windows are measured. Other targets still scroll into view, including
 horizontal rails and History covers reordered by playback.
@@ -1761,20 +1986,25 @@ spacing scale, the 64×48 safe area, 72px controls with a 14px radius and 96px
 list rows. No text is below 22px. Text is set in Atkinson Hyperlegible Next and
 content and channel titles in Archivo; both are bundled variable fonts
 (`@fontsource-variable/*`, Latin subsets), so webOS and Tizen render the same
-faces and other scripts fall back to the system sans. Colours follow the main
+faces. Local [symbol font subsets](../../apps/tv/public/licenses/TV-symbol-fonts.md)
+load on demand for supported characters. Other scripts fall back to the system
+sans. Colours follow the main
 app: graphite surfaces with its selection blue (`--tv-accent`) for brand and
 progress, red only for live. Styles use these tokens instead of literal sizes. Windows
 narrower than 1400px redefine the tokens to the earlier, denser scale.
 Virtualized channel rows keep a 9px spacing, which the list's step assumes.
 
-The main menu is a 120px icon rail (`--tv-rail`), and the page starts right
-after it. While focus is in the rail its labels and a scrim appear over the
+Main content starts 16px after the main menu's icon rail (`--tv-rail`).
+The right and vertical safe areas retain their responsive sizes. The rail uses
+64px at rest and 156px when open, 60px and 140px at widths up to 1400px,
+and 56px and 136px at widths up to 900px.
+While focus is in the rail its labels and a scrim appear over the
 page; with a pointer they appear only while the cursor is over the rail.
 Under remote focus the rail's box keeps its width: a label and its plate are
 drawn by the button's `::before` and never cover a control underneath. Under a
 pointer `MainRail` sets `.rail-open` and the box takes `--tv-rail-open`, so a
 whole row takes the click and the cursor can travel along a label. It opens
-when the cursor enters the 120px rail, lasts while the cursor is within the
+when the cursor enters the icon rail, lasts while the cursor is within the
 open rail, and closes when a section is chosen, which frees the page under
 the labels at once; it opens again from the icons. Nothing but opacity
 animates.
@@ -1784,7 +2014,7 @@ them is a line: no focus ring and no side or bottom bar.
 
 - Focus is one light plate (`--tv-focus-bg` with `--tv-on-focus` text) on
   buttons, fields, list rows and guide cells. Artwork cards scale to 1.08 and
-  the other cards of the same rail or grid dim to 50%. A checkbox lights its
+  neighbouring cards keep their brightness. A checkbox lights its
   whole row; scrollable text lifts one tone and lights its scrollbar thumb; the
   seek bar grows.
 - Selected (current nav item, settings category, tab, category, day) is the
@@ -1822,9 +2052,20 @@ No relay or transcoder is included in this prototype.
 
 HLS URLs whose pathname ends in `.m3u8` use a native `<source>` with explicit
 `application/vnd.apple.mpegurl` before `load()`, following LG's native transport
-selection contract. This alone does not solve every signed-link rejection;
+selection contract. If a live account explicitly advertises HLS, even as the
+only format, a native failure can load the local `engines/hls.js` light build
+and try the same playlist once before any advertised alternate format.
+An inferred extension alone does not opt a source in. The light build needs
+MSE and CORS access to the playlist and segments. It does not provide DRM
+or alternate audio and subtitle tracks. This does not solve every signed-link rejection;
 provider session and media access still require separate checks. Query parameters remain unchanged;
-other URLs retain native format detection. Stop/switch removes both `src` and
+other URLs retain native format detection except for raw live MPEG-TS.
+For an exact live `.ts` URL on a Media Source Extensions device, the player
+can load the local `engines/mpegts.js` script when native transport is unavailable
+or rejected. The development server and TV packages serve the same script.
+It uses the original URL under browser media access and CORS restrictions.
+An unsupported engine leaves the original native path available if untried.
+Stop/switch removes both `src` and
 child sources, and source-level errors reach the playback retry UI. This does
 not add headers, rewrite manifests or proxy media.
 
@@ -1846,3 +2087,19 @@ LG documents the target engine in the [CLI guide](https://webostv.developer.lge.
 and [streaming support](https://webostv.developer.lge.com/develop/specifications/streaming-protocol-drm).
 See the [development and device checklist](../development/tv-development.md)
 for commands and the exact distinction between mock and hardware verification.
+
+## Languages
+
+Components keep their English texts. `startTvLanguage` (`libs/tv/ui/src/language.ts`)
+hooks into Preact's `options.vnode` and replaces text children and labels with
+the entry from `libs/tv/ui/src/languages/<code>.json`: exact texts under `words`,
+texts with values under `patterns` (`{1}` inserts a captured group, `{t1}` its
+translation). A text without an entry stays English. The TV's language is the
+default; Settings → Appearance → Language overrides it, and Save reloads the app.
+`language.test.ts` requires every file to cover the same texts. It also reads the
+fixed texts of the TV screens (element text and labelled props, see
+`libs/tv/testing/language-texts.ts`) and fails when one has no entry. A new or
+reworded text needs an entry in every language file, or a line in
+`libs/tv/testing/language-english-only.json` when it stays English. Texts built
+in plain `.ts` code are not covered by that check. `tvDisplayTitle` and `asName`
+mark provider titles and other names so they are never translated.

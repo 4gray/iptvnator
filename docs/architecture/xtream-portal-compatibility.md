@@ -46,8 +46,12 @@ Ownership follows the workspace boundaries:
 
 - routed screens and screen-session orchestration:
   `libs/portal/xtream/feature`
-- Xtream API, cache, Signal Store, and data sources:
-  `libs/portal/xtream/data-access`
+- `libs/portal/xtream/client` owns the framework-free TV wire client, EPG
+  normalization and VOD playback source resolution. The Angular API uses
+  `@iptvnator/portal/xtream/client/epg` to load the EPG normalizer on demand
+  and `@iptvnator/portal/xtream/client/vod` for playback helpers.
+- `libs/portal/xtream/data-access` owns the Angular API, cache, Signal Store
+  and data sources.
 - provider-neutral collection services and reusable multi-source
   discovery/resolution: `libs/portal/shared/data-access`
 - reusable presentation: `libs/portal/shared/ui`
@@ -102,8 +106,10 @@ keeps the rows and arms one marker per content type in `app_state`
 `saveXtreamCategories` and `saveXtreamContent` of that type no longer return
 early because rows exist:
 
-- Categories are matched by provider ID. A kept one keeps its row ID and its
-  content and takes the new name, order and flags; a dropped one goes with
+- Categories are matched by provider ID. A kept one retains its row ID and
+  content and takes the new name, order and flags. A change to the exact
+  provider category ID or name invalidates the association on retained
+  content until the stream refresh verifies it again. A dropped one goes with
   its content, in row-budgeted commits between which the worker serves
   queued requests. An empty category answer leaves the saved ones alone and
   the streams are merged under them, where deleting and importing again
@@ -175,6 +181,22 @@ publishing rows or starting the next type. Publication retains its distinct
 state fields and renderer performance phase; cancellation and progress callbacks
 remain scoped to their owning session. Empty-catalog reuse and refill semantics
 are unchanged.
+
+Electron loads the category and content import module on the first full
+catalogue read. Capture the active profile, connection, verification epoch
+and cancellation signal before waiting for that module. Recheck ownership
+after asynchronous reads. Drop late IPC progress events when ownership ends.
+An independent read cannot publish after a parental lock change. Initial
+hydration may finish the import, but withholds earlier rows until the
+[deferred filtered reload](parental-lock.md#in-memory-catalogs).
+
+The PWA loads its catalogue query helpers on demand. Check the same profile,
+connection, verification epoch and cancellation signal across the import,
+provider calls and visibility reads. Keep raw rows in the session cache and
+apply category selection, visibility and parental filters on each browse or
+search. A parental lock change during initial hydration withholds the rows
+until the deferred reload. An independent read under an obsolete lock version
+rejects. The category editor still receives hidden and locked categories.
 
 On a playlist bootstrap the route session starts that initialization ahead of
 the account check (`initializeContent(firstType, accountActive)`), so a saved
@@ -1548,6 +1570,13 @@ selection (`stores/xtream-detail-metadata.ts`), since both detail routes bind
 `info` fields directly. A `get_vod_info` response made only of stand-ins
 therefore counts as sparse and gets the fallback page above.
 
+Episode fields get a stricter pass, for every `getSeriesInfo` caller:
+`services/xtream-series-episode-fields.ts` turns a `title`, `releasedate`,
+`plot`, `duration` or `movie_image` that is not a string (a number, `[]`,
+`{}`) into text or `''`. A text method called on such a value throws inside an
+episode row and stops the render pass there, so later rows appear one per
+pass (#2972). Strings, stand-ins included, stay as sent.
+
 ## Catch-Up Playback URLs
 
 Xtream-compatible portals differ on archive playback URL shape. IPTVnator
@@ -1727,6 +1756,12 @@ it) and the PWA do not use the page. Kill switch:
 `localStorage['iptvnator.xtreamCatalogHead'] = 'off'` shows the skeleton
 until the list is read; remove after 0.28. Measurements:
 [J2 on a large library](performance-journeys.md#j2-on-a-large-library-opt-in).
+
+For linked sources, resolve category support before reading the first page.
+The worker receives the same effective selection as the full list. The
+renderer checks the connection, profile, source incarnation, inventory and
+selection revision before and after the read and while showing the page.
+If verification changes, discard the preview and wait for the full list.
 
 List as text (desktop): the whole list behind that page reaches the window
 as one JSON text instead of as row objects, which are copied row by row at

@@ -1,13 +1,20 @@
 import { hasLunaBus, lunaCall, type LunaReply } from './luna';
 export const FRESH_STATE_KEY = 'iptvnator.tv.serverclient-state.v1';
 export const FRESH_STATE_LIMIT = 256 * 1024;
+// Stable main-shard ID: base64(first 8 SHA-256 bytes of owner/slot).
+// DB8 IDs are globally unique; never retry creation with a random ID.
+const firstIds = {
+    'com.iptvnator.tv.serverclient': 'casVr3wxnbg',
+    'com.iptvnator.tv.nightly.serverclient': 'gCAiRfuN7gE',
+} as const;
+export type ServerClientOwner = keyof typeof firstIds;
+export function isServerClientOwner(value: string): value is ServerClientOwner {
+    return Object.prototype.hasOwnProperty.call(firstIds, value);
+}
 const spec = {
     key: FRESH_STATE_KEY,
     slot: 'serverclient-state-v1',
     suffix: '.serverclient-state:1',
-    // Stable main-shard ID: base64(first 8 SHA-256 bytes of owner/slot).
-    // DB8 IDs are globally unique; never retry creation with a random ID.
-    firstId: 'casVr3wxnbg',
     limit: FRESH_STATE_LIMIT,
 };
 type Db8Call = (
@@ -58,7 +65,7 @@ class Db8ServerStateStore implements ServerStateStore {
     private ready?: Promise<void>;
     private observed?: Row;
     constructor(
-        private owner: string,
+        private owner: ServerClientOwner,
         private call: Db8Call
     ) {
         this.kind = owner + spec.suffix;
@@ -126,14 +133,14 @@ class Db8ServerStateStore implements ServerStateStore {
                         ? { _id: current._id, _rev: current._rev }
                         : // DB8 assigns a positive revision to a new object.
                           // Competing first puts use the same ID and stale rev 0.
-                          { _id: spec.firstId, _rev: 0 }),
+                          { _id: firstIds[this.owner], _rev: 0 }),
                 },
             ],
         });
         const saved = await this.read();
         if (
             !saved ||
-            saved._id !== (current?._id ?? spec.firstId) ||
+            saved._id !== (current?._id ?? firstIds[this.owner]) ||
             saved.payload !== value
         )
             throw invalid();
@@ -147,7 +154,7 @@ export function nativeFreshStateStore(expectedOwner: string) {
     if (
         !hasLunaBus() ||
         typeof window === 'undefined' ||
-        expectedOwner !== 'com.iptvnator.tv.serverclient'
+        !isServerClientOwner(expectedOwner)
     )
         return undefined;
     const runtime = window as unknown as {
@@ -161,7 +168,7 @@ export function nativeFreshStateStore(expectedOwner: string) {
     ).split(' ')[0];
     if (owner !== expectedOwner || window.location.origin !== 'file://' + owner)
         return undefined;
-    return new Db8ServerStateStore(owner, (method, params) =>
+    return new Db8ServerStateStore(expectedOwner, (method, params) =>
         lunaCall(
             'luna://com.palm.db/' + method,
             params,

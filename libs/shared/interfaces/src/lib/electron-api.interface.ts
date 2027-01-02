@@ -8,6 +8,7 @@ import type {
     M3uFavoriteState,
 } from './m3u-favorite-mutation';
 import type { M3uHistoryState } from './m3u-history-mutation';
+import type { LibraryRequest } from './library-catalog.interface';
 import type { M3uRecentlyViewedItem } from './playlist-recently-viewed.interface';
 import type {
     HostedServerCommand,
@@ -835,6 +836,9 @@ export interface ElectronBridgeApi {
     sourceSyncLibrary?: (
         change: import('./source-sync.interface').SourceLibraryChange
     ) => Promise<number | null>;
+    sourceSyncDiscover?: () => Promise<
+        import('./source-sync.interface').DiscoveredSourceServer[]
+    >;
     sourceSyncLocalCount?: () => Promise<number>;
     sourceSyncConfigure?: (
         url: string,
@@ -1386,8 +1390,11 @@ export interface ElectronBridgeApi {
     dbGetContentHead: (
         playlistId: string,
         type: 'movie' | 'series',
-        limit: number
+        limit: number,
+        categorySelection?: CategorySelectionSnapshot
     ) => Promise<ElectronBridgeXtreamContent[]>;
+    /** The Library lab: see `library-catalog.interface.ts`. */
+    dbLibrary: (request: LibraryRequest) => Promise<unknown>;
     dbSaveContent: (
         playlistId: string,
         streams: ElectronBridgeXtreamContentStream[],
@@ -1511,10 +1518,12 @@ export interface ElectronBridgeApi {
         titles: string[],
         options?: CatalogTitleMatchOptions
     ) => Promise<CatalogTitleMatch[]>;
-    /** VOD multi-source: every copy of a movie in the user's Xtream playlists */
+    /** VOD multi-source: every copy of a movie in the user's sources */
     dbFindTitleSources: (request: {
         title: string;
         year?: number | null;
+        /** Also read the finished local copies of Stalker catalogs. */
+        stalker?: boolean;
     }) => Promise<VodSourceCandidateRow[]>;
     /** Per-movie pinned source; keys are passed most-trusted first */
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;

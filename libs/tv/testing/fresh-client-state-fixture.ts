@@ -7,6 +7,7 @@ const global = globalThis as Record<string, unknown>;
 
 export function nativeFixture(t: TestContext) {
     const saved = new Map<string, Record<string, unknown>[]>();
+    let activeOwner = owner;
     let revision = 0,
         fail = false,
         idbOpens = 0;
@@ -24,7 +25,7 @@ export function nativeFixture(t: TestContext) {
             calls.push({ method, input });
             let answer: object = { returnValue: true };
             if (method === 'putKind') {
-                assert.equal(input.owner, owner);
+                assert.equal(input.owner, activeOwner);
                 assert.equal(input.private, true);
                 assert.equal(input.sync, false);
             } else if (method === 'find') {
@@ -83,11 +84,12 @@ export function nativeFixture(t: TestContext) {
     };
     replace('__TV_BUILD_INFO__', { appId: owner });
     replace('__TV_FRESH_STORAGE_NAMESPACE__', 'iptvnator-fresh-client-v1:');
-    replace('window', {
+    const runtime = {
         PalmServiceBridge: Bridge,
         PalmSystem: { identifier: owner },
         location: { origin: 'file://' + owner, protocol: 'file:' },
-    });
+    };
+    replace('window', runtime);
     replace('indexedDB', {
         open() {
             idbOpens++;
@@ -106,6 +108,11 @@ export function nativeFixture(t: TestContext) {
     return {
         saved,
         calls,
+        switchOwner(next: string) {
+            activeOwner = next;
+            runtime.PalmSystem.identifier = next;
+            runtime.location.origin = 'file://' + next;
+        },
         fail: () => {
             fail = true;
         },

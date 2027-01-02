@@ -1,4 +1,5 @@
 import { Injector, runInInjectionContext } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 import { DatabaseService } from './database-electron.service';
 import { PlaylistStorageBackend } from './playlist-storage-backend';
@@ -46,7 +47,13 @@ describe('cached Xtream synchronized selection identity fence', () => {
         dbGetGlobalRecentlyAdded: jest.fn(),
         dbRecoverXtreamCategoryIds: jest.fn(),
     };
-    const client = { read: jest.fn(), mayRequireSelection: jest.fn() };
+    const client = {
+        read: jest.fn(),
+        mayRequireSelection: jest.fn(),
+        supports: jest.fn(),
+        catalogHeadStamp: jest.fn(),
+        peek: jest.fn(),
+    };
     const listMetas = jest.fn();
     let service: DatabaseService;
     beforeEach(() => {
@@ -56,6 +63,9 @@ describe('cached Xtream synchronized selection identity fence', () => {
             apiUrl: 'https://example.test',
         });
         client.mayRequireSelection.mockReturnValue(true);
+        client.supports.mockReturnValue(true);
+        client.catalogHeadStamp.mockReturnValue('verified-revision');
+        client.peek.mockReturnValue(snapshot);
         client.read.mockResolvedValue(snapshot);
         listMetas.mockResolvedValue([
             {
@@ -71,7 +81,7 @@ describe('cached Xtream synchronized selection identity fence', () => {
             writable: true,
             value: calls,
         });
-        const injector = Injector.create({
+        TestBed.configureTestingModule({
             providers: [
                 {
                     provide: PlaylistStorageBackend,
@@ -84,7 +94,10 @@ describe('cached Xtream synchronized selection identity fence', () => {
                 { provide: CategorySelectionService, useValue: client },
             ],
         });
-        service = runInInjectionContext(injector, () => new DatabaseService());
+        service = runInInjectionContext(
+            TestBed.inject(Injector),
+            () => new DatabaseService()
+        );
     });
     afterEach(() =>
         Object.defineProperty(window, 'electron', {
@@ -118,6 +131,7 @@ describe('cached Xtream synchronized selection identity fence', () => {
             },
         };
         client.read.mockResolvedValue(selected);
+        client.peek.mockReturnValue(selected);
         const policy = {
             categorySelections: [selected],
             categorySelectionLegacySources: [],
@@ -137,7 +151,12 @@ describe('cached Xtream synchronized selection identity fence', () => {
         await expect(
             service.getXtreamContentHead(sourceId, 'movie', 8)
         ).resolves.toEqual([]);
-        expect(calls.dbGetContentHead).not.toHaveBeenCalled();
+        expect(calls.dbGetContentHead).toHaveBeenCalledWith(
+            sourceId,
+            'movie',
+            8,
+            selected
+        );
         await service.searchXtreamContent(sourceId, 'test', ['movie'], false);
         expect(calls.dbSearchContent).toHaveBeenCalledWith(
             sourceId,
@@ -197,7 +216,8 @@ describe('cached Xtream synchronized selection identity fence', () => {
             'stalker'
         );
     });
-    it('does not fetch an unrestricted first batch while a linked selection is active', async () => {
+    it('does not fetch an unrestricted first batch while a linked selection lacks its verified stamp', async () => {
+        client.catalogHeadStamp.mockReturnValue(null);
         calls.dbGetContentHead.mockResolvedValueOnce([{ id: 1 }]);
         await expect(
             service.getXtreamContentHead(sourceId, 'movie', 1)
@@ -332,6 +352,7 @@ describe('cached Xtream synchronized selection identity fence', () => {
     it('keeps linked sources with no initialized choices on the legacy read paths', async () => {
         client.read.mockResolvedValue(undefined);
         client.mayRequireSelection.mockReturnValue(false);
+        client.supports.mockReturnValue(false);
         await service.getXtreamCategories(sourceId, 'live');
         await service.getXtreamContentHead(sourceId, 'movie', 2);
         await service.searchXtreamContent(sourceId, 'sample', ['movie'], false);

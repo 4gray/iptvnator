@@ -172,6 +172,15 @@ describe('PlaylistContextFacade', () => {
         ]);
     });
 
+    it('opens the chosen source from the Library page', () => {
+        router.url = '/workspace/library?q=signal';
+        instantiateFacade().selectPlaylist(xtreamB);
+
+        expect(router.navigate).toHaveBeenCalledWith(
+            expect.arrayContaining(['workspace', 'xtreams', xtreamB._id])
+        );
+    });
+
     it('keeps the channel editor open when switching the source it edits', () => {
         router.url = '/workspace/sources/xtream-a/channels?filter=new';
         const service = instantiateFacade();

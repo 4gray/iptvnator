@@ -34,10 +34,16 @@ export interface LabsSettings {
     sports: boolean;
     /** For you: what to watch next, built from the watch history. */
     forYou: boolean;
+    /** Library: movies and series of every Xtream source as one catalog. */
+    library: boolean;
     /** Stalker catalog copy: movies and series of a portal kept on disk. */
     stalkerCatalog: boolean;
     /** Xtream catch-up in the browser and self-hosted web version. */
     webCatchUp: boolean;
+    /** Channel frames: covers kept from live channels while watched. */
+    channelFrames: boolean;
+    /** Sound converted on the server for streams the browser plays silent. */
+    serverAudio: boolean;
 }
 
 /** Ids of the labs: the boolean keys of the stored shape. */
@@ -248,6 +254,47 @@ const FOR_YOU_LAB: LabDefinition = {
 };
 
 /**
+ * Library: the movies and series of every saved Xtream source, and of
+ * Stalker sources with a local catalog copy, as one catalog, one card per title, with language, genre, year and quality
+ * filters. Turning it on builds a derived index in the desktop database
+ * (docs/architecture/labs.md, "The Library lab").
+ */
+const LIBRARY_LAB: LabDefinition = {
+    id: 'library',
+    icon: 'video_library',
+    titleKey: 'SETTINGS.LABS.LIBRARY',
+    descriptionKey: 'SETTINGS.LABS.LIBRARY_DESCRIPTION',
+    route: '/workspace/library',
+    openLabelKey: 'SETTINGS.LABS.OPEN_LIBRARY',
+    railLabelKey: 'SETTINGS.LABS.LIBRARY',
+    requirements: [
+        {
+            check: 'library-runtime',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.SPORTS_RUNTIME`,
+            hintKey: `${REQUIREMENTS}.LIBRARY_RUNTIME_HINT`,
+        },
+        {
+            check: 'library-source',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.LIBRARY_SOURCE`,
+            hintKey: `${REQUIREMENTS}.LIBRARY_SOURCE_HINT`,
+            link: '/workspace/sources',
+        },
+    ],
+    searchKeywords: [
+        'library',
+        'all sources',
+        'all playlists',
+        'catalog',
+        'language',
+        'duplicates',
+        'movies',
+        'series',
+    ],
+};
+
+/**
  * Local copy of Stalker catalogs: a sync button on Stalker sources saves a
  * portal's movies and series in the desktop database, and search, similar
  * titles and the stream picker read it
@@ -300,13 +347,61 @@ const WEB_CATCHUP_LAB: LabDefinition = {
     runtime: 'web',
 };
 
+/**
+ * Covers from watched channels: once a day the player keeps one good frame
+ * of a live channel being watched (local only, never synced) and the
+ * Dashboard shows it instead of the bare logo.
+ */
+const CHANNEL_FRAMES_LAB: LabDefinition = {
+    id: 'channelFrames',
+    icon: 'wallpaper',
+    titleKey: 'SETTINGS.CHANNEL_FRAME_COVERS',
+    descriptionKey: 'SETTINGS.CHANNEL_FRAME_COVERS_DESCRIPTION',
+    requirements: [],
+    searchKeywords: ['frame', 'cover', 'screenshot', 'dashboard', 'live'],
+};
+
+/**
+ * Sound converted on the server: a live stream whose sound the browser cannot
+ * decode (AC-3, E-AC-3, DTS) is replayed through the server's FFmpeg relay,
+ * which copies the picture and turns the sound into AAC. The desktop app has
+ * Embedded MPV for this, so the lab exists in the web version only.
+ */
+const SERVER_AUDIO_LAB: LabDefinition = {
+    id: 'serverAudio',
+    icon: 'volume_up',
+    titleKey: 'SETTINGS.LABS.SERVER_AUDIO',
+    descriptionKey: 'SETTINGS.LABS.SERVER_AUDIO_DESCRIPTION',
+    requirements: [
+        {
+            check: 'server-audio',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.SERVER_AUDIO`,
+            hintKey: `${REQUIREMENTS}.SERVER_AUDIO_HINT`,
+        },
+    ],
+    searchKeywords: [
+        'audio',
+        'sound',
+        'dolby',
+        'ac3',
+        'dts',
+        'ffmpeg',
+        'transcode',
+    ],
+    runtime: 'web',
+};
+
 /** Every lab, in the order the Labs page lists them. */
 export const LAB_DEFINITIONS: readonly LabDefinition[] = [
     EXPLORE_LAB,
     SPORTS_LAB,
     FOR_YOU_LAB,
+    LIBRARY_LAB,
     STALKER_CATALOG_LAB,
     WEB_CATCHUP_LAB,
+    CHANNEL_FRAMES_LAB,
+    SERVER_AUDIO_LAB,
 ];
 
 /** The labs this runtime offers: web-only labs are left out on the desktop. */

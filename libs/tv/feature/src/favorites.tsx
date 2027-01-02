@@ -5,6 +5,7 @@ import {
 import { useMemo, useState } from 'preact/hooks';
 import { storedMediaPoster } from '@iptvnator/tv/data-access';
 import {
+    asName,
     Empty,
     Poster,
     TvSelect,
@@ -76,7 +77,7 @@ export function FavoriteSources({
                 { value: 'all', label: 'All playlists' },
                 {
                     value: 'current',
-                    label: `Current · ${source?.name ?? 'No playlist selected'}`,
+                    label: `Current · ${asName(source?.name) ?? 'No playlist selected'}`,
                 },
             ]}
             onChange={(value) =>
@@ -163,15 +164,20 @@ export function Favorites({
                     <Poster
                         item={{
                             ...item,
-                            poster:
+                            poster: artwork.displayPoster(
+                                target(item),
                                 storedMediaPoster(
                                     item,
                                     tv.data.sources.find(
                                         (s) => s.id === item.sourceId
                                     ),
                                     parents
-                                ) || artwork(target(item)).poster,
+                                )
+                            ),
                         }}
+                        onArtworkFailure={(url) =>
+                            artwork.failed(target(item), url)
+                        }
                         open={() => actions.open(item)}
                         sourceName={
                             tv.data.sources.find(

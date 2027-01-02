@@ -29,6 +29,9 @@ portraits. They are browser captures of the TV interface._
 - Optional TMDB artwork, descriptions, metadata chips, cast and filmographies
   using your own API key or read access token.
 - Native TV video playback, including live preview and fullscreen viewing.
+- Subtitles and audio tracks stored inside films and episodes on LG webOS, with
+  subtitle size, colour, background, position and timing. Subtitles were
+  confirmed on a 2026 LG QNED70B (webOS TV 26) with an earlier build.
 
 ## Compatibility
 
@@ -44,6 +47,14 @@ The build targets Chromium 68. LG lists the engine used by each platform in its
 [webOS compatibility table](https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine).
 Stream formats, codecs, audio and seeking depend on the TV and provider; a
 successful browser test does not establish native playback compatibility.
+
+When an explicitly advertised live HLS source fails natively, the TV can try
+the same playlist once through the locally packaged HLS.js light MSE decoder,
+then use the existing advertised alternate format if that fails. The fallback
+requires browser MSE codec support and normal CORS permission on every HLS
+resource; it does not relay media or bypass provider access restrictions. The
+light decoder does not provide alternate audio/subtitle tracks, HEVC/AC-3 in
+MPEG-TS or DRM. Native playback remains preferred.
 
 **No home server is needed for your sources.** On LG webOS, a provider service
 packaged with the app connects Xtream, Stalker and M3U sources from the TV.
@@ -86,7 +97,7 @@ your web origin and the packaged TV origins you use in `CLIENT_URL`:
 services:
     iptvnator:
         environment:
-            CLIENT_URL: 'http://iptvnator.home.test:4333,file://com.iptvnator.tv.prototype-webos,file://com.iptvnator.tv.nightly-webos'
+            CLIENT_URL: 'http://iptvnator.home.test:4333,file://com.iptvnator.tv.prototype-webos,file://com.iptvnator.tv.nightly-webos,file://com.iptvnator.tv.nightly.serverclient-webos'
 ```
 
 This is an environment excerpt; keep the rest of the Compose configuration.
@@ -209,6 +220,17 @@ development changes with older code.
 Nightly can have regressions. Open **IPTVnator TV** to switch back to Stable.
 Older nightly IPKs used the Stable application ID. Installing the separate
 Nightly app leaves that existing installation and its local data in place.
+
+#### Nightly Server Client
+
+For phone approval through Cloudflare and private webOS device storage,
+add `https://4gray.github.io/iptvnator/webos/nightly-serverclient/repo.json`
+to Homebrew Channel after the first Server Client Nightly is published.
+Install **IPTVnator TV Nightly Server Client** alongside your other TV apps.
+Pair it once in **Settings → Library & sync** with a server that accepts the
+new webOS origin shown above. The app starts with its own local settings and
+cache. It leaves other installations in place and does not import their data.
+Edits to the same server library can still appear in every connected client.
 
 #### Local builds
 

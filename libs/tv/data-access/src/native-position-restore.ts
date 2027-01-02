@@ -15,7 +15,8 @@ export class NativePositionRestore {
         private hasItem: () => boolean,
         private confirmed: () => boolean,
         private onConfirm: () => void,
-        private onTimeout: () => void
+        private onTimeout: () => void,
+        private beforeSeek: () => void = () => undefined
     ) {}
 
     cancel() {
@@ -69,6 +70,7 @@ export class NativePositionRestore {
         if (!nativeSeekable(v, target)) return;
         pending.lastAttempt = Date.now();
         try {
+            this.beforeSeek();
             v.currentTime = target;
             pending.attempted = true;
         } catch {

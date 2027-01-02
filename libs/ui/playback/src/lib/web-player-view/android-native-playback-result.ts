@@ -61,7 +61,7 @@ function readAndroidPlaybackResult(
     return undefined;
 }
 
-function hasValidAndroidPosition(data: AndroidPlaybackResult): boolean {
+export function hasValidAndroidPosition(data: AndroidPlaybackResult): boolean {
     return (
         Number.isSafeInteger(data.positionMs) &&
         Number.isSafeInteger(data.durationMs) &&
@@ -76,7 +76,7 @@ function androidPlayedSeconds(data: AndroidPlaybackResult): number {
         : 0;
 }
 
-function androidPositionUpdate(data: AndroidPlaybackResult): PlayerTimeUpdate {
+export function androidPositionUpdate(data: AndroidPlaybackResult): PlayerTimeUpdate {
     const savedAt = data.savedAt;
     const validTimestamp =
         savedAt &&

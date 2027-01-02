@@ -1,7 +1,5 @@
+import { createStalkerRecentCapture } from '../utils/stalker-recent-capture';
 import { stalkerPlaybackWithRenewal } from '../utils/stalker-renewable-playback';
-import { ProfileStateUnavailableError } from '@iptvnator/services/profiles';
-import { captureHistoryOwner } from '@iptvnator/services/history-events';
-import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import { stalkerSessionFingerprint } from '@iptvnator/shared/interfaces/stalker-session';
 import { StalkerFavoritePlaybackResolver } from '../../stalker-favorite-playback.service';
 import { inject, Injector } from '@angular/core';
@@ -30,13 +28,8 @@ import {
     normalizeStalkerEntityId,
     normalizeStalkerEntityIdAsNumber,
 } from '../../stalker-vod.utils';
+import { StalkerPlayerFeatureStoreContract } from '../stalker-store.contracts';
 import {
-    StalkerPlayerFeatureStoreContract,
-    StalkerRecentlyViewedItem,
-} from '../stalker-store.contracts';
-import {
-    buildStalkerRecentlyViewedPayload,
-    dispatchStalkerPlaylistMetaUpdate,
     fetchStalkerExpireDate,
     fetchStalkerMovieFileId,
     fetchStalkerPlaybackLink,
@@ -98,70 +91,13 @@ export function withStalkerPlayer() {
                     };
                 };
 
-                const persistRecentlyViewed = (
-                    playlistId: string,
-                    recentItem: StalkerRecentlyViewedItem
-                ): void => {
-                    playlistService
-                        .addPortalRecentlyViewed(playlistId, recentItem)
-                        .subscribe({
-                            next: (updatedPlaylist) => {
-                                dispatchStalkerPlaylistMetaUpdate(
-                                    ngrxStore,
-                                    playlistId,
-                                    {
-                                        recentlyViewed:
-                                            updatedPlaylist?.recentlyViewed,
-                                    },
-                                    false
-                                );
-                            },
-                            error: (error) => {
-                                if (
-                                    !(
-                                        error instanceof
-                                        ProfileStateUnavailableError
-                                    )
-                                )
-                                    logger.error(
-                                        'Failed to record playback history',
-                                        error
-                                    );
-                            },
-                        });
-                };
-
-                // Capture source ownership before link resolution can outlive a portal edit or switch.
-                const captureRecentlyViewed = () => {
-                    const playlistId = storeState.currentPlaylist()?._id;
-                    const contentType = storeState.selectedContentType();
-                    const current = captureHistoryOwner(
-                        sourceConnection()?.instanceId,
-                        playlistId ?? '',
-                        () => sourceConnection()?.instanceId
-                    );
-                    return (
-                        streamUrl: string,
-                        item: StalkerPlayableItem | null | undefined,
-                        cmd?: string,
-                        cover?: string,
-                        title?: string
-                    ): void => {
-                        if (!item || !playlistId || !current()) return;
-                        const recentItem = buildStalkerRecentlyViewedPayload(
-                            { ...item, cmd, cover, title },
-                            contentType
-                        );
-                        historyGate.defer(
-                            { sourceId: playlistId, streamUrls: [streamUrl] },
-                            () =>
-                                persistRecentlyViewed(playlistId, {
-                                    ...recentItem,
-                                    added_at: Date.now(),
-                                })
-                        );
-                    };
-                };
+                const captureRecentlyViewed = createStalkerRecentCapture({
+                    store: storeState,
+                    playlists: playlistService,
+                    ngrxStore,
+                    historyGate,
+                    logError: (message, error) => logger.error(message, error),
+                });
 
                 const injector = inject(Injector);
                 const resolveVodPlaybackInternal = async (
@@ -494,6 +430,22 @@ export function withStalkerPlayer() {
                             episodeNum,
                             episodeId,
                             startTime
+                        );
+                    },
+                    /** The movie on screen plays from a copy in another source. */
+                    recordVodViewed(
+                        streamUrl: string,
+                        title?: string,
+                        thumbnail?: string
+                    ): void {
+                        const item =
+                            storeState.selectedItem() as StalkerPlayableItem | null;
+                        captureRecentlyViewed()(
+                            streamUrl,
+                            item,
+                            item?.cmd,
+                            thumbnail,
+                            title
                         );
                     },
                     async resolveItvPlayback(

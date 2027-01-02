@@ -1,4 +1,5 @@
 @let meta = normalizedMeta();
+@let copies = sources.host;
 
 <app-portal-detail-shell
     [title]="meta.title"
@@ -87,7 +88,16 @@
             [cast]="hero.castNames()"
             [directors]="hero.directorNames()"
             (moreRequested)="scrollToCast()"
-        />
+        >
+            @if (copies?.ui?.currentSource(); as source) {
+                <app-vod-source-line
+                    [source]="source"
+                    [sources]="copies!.multiSource.sources()"
+                    (checkRequested)="copies!.ui.checkSource($event)"
+                    (listRequested)="sources.revealList()"
+                />
+            }
+        </app-detail-credits>
         @if (meta.ratingKinopoisk) {
             <div class="details__meta-item">
                 <span class="label">{{
@@ -212,6 +222,23 @@
             detail-player
             [playbackSessionKey]="playbackSessionKey()"
             [playback]="playback"
+            [alternativeSources]="copies?.multiSource?.alternatives() ?? []"
+            [allSources]="copies?.multiSource?.sources() ?? []"
+            [sourcesMatchKind]="
+                copies?.multiSource?.matchKind() ?? 'title-year'
+            "
+            [sourcesAutoFailoverEnabled]="
+                copies?.multiSource?.autoFailoverEnabled() ?? false
+            "
+            [sourcesAutoFailoverSupported]="
+                copies?.ui?.autoFailoverSupported() ?? false
+            "
+            [sourcesPlaybackLive]="copies?.ui?.playbackLive() ?? false"
+            (sourcesAutoFailoverToggled)="copies?.ui?.setAutoFailover($event)"
+            (alternativeSourceRequested)="copies?.ui?.playFromSource($event)"
+            (sourcePinRequested)="copies?.ui?.pinSource($event)"
+            (sourceCheckRequested)="copies?.ui?.checkSource($event)"
+            (playbackFailed)="copies?.ui?.onPlaybackFailed()"
             (timeUpdate)="onInlineTimeUpdate($event)"
             (closed)="closeInlinePlayback()"
             (streamUrlCopied)="onStreamUrlCopied()"
@@ -222,6 +249,16 @@
     }
 
     <div detail-extras>
+        @if (copies && copies.multiSource.sources().length > 1) {
+            <app-vod-source-list
+                [sources]="copies.multiSource.sources()"
+                [currentId]="copies.ui.currentSource()?.id ?? null"
+                [playbackLive]="copies.ui.playbackLive()"
+                (playRequested)="copies.ui.playFromSource($event)"
+                (pinRequested)="copies.ui.pinSource($event)"
+                (checkRequested)="copies.ui.checkSource($event)"
+            />
+        }
         <app-cast-crew-row
             [cast]="hero.castMembers()"
             [directors]="hero.directorMembers()"

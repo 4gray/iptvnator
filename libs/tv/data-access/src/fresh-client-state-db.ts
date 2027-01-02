@@ -2,14 +2,16 @@ import {
     FRESH_STATE_KEY,
     FRESH_STATE_LIMIT,
     nativeFreshStateStore,
+    isServerClientOwner,
     type ServerStateStore,
+    type ServerClientOwner,
 } from './db8-server-state-store';
 
-const owner = 'com.iptvnator.tv.serverclient';
+const defaultOwner = 'com.iptvnator.tv.serverclient';
 const invalid = () =>
     new Error('Private beta TV storage could not be verified.');
 type State = Record<string, unknown>;
-type Envelope = { version: 1; owner: typeof owner; state: State };
+type Envelope = { version: 1; owner: ServerClientOwner; state: State };
 type Request = {
     result?: unknown;
     onsuccess?: () => void;
@@ -37,7 +39,7 @@ function validKey(key: string, journal = true): boolean {
 function clone<T>(value: T): T {
     return value === undefined ? value : JSON.parse(JSON.stringify(value));
 }
-function deserialize(raw: string | null): State {
+function deserialize(raw: string | null, owner: ServerClientOwner): State {
     if (raw === null) return Object.create(null);
     if (new Blob([raw]).size > FRESH_STATE_LIMIT) throw invalid();
     const row = JSON.parse(raw) as Envelope;
@@ -57,7 +59,7 @@ function deserialize(raw: string | null): State {
 function validKeySafe(key: string) {
     return validKey(key);
 }
-function serialize(state: State) {
+function serialize(state: State, owner: ServerClientOwner) {
     const value = JSON.stringify({
         version: 1,
         owner,
@@ -129,9 +131,12 @@ class StateTransaction {
         if (this.finished) throw invalid();
         this.aborted = true;
     }
-    async run(store: ServerStateStore) {
+    async run(store: ServerStateStore, owner: ServerClientOwner) {
         try {
-            const state = deserialize(await store.getItem(FRESH_STATE_KEY));
+            const state = deserialize(
+                await store.getItem(FRESH_STATE_KEY),
+                owner
+            );
             // onSuccess handlers may append operations, exactly as IDB's synchronous request callbacks.
             for (let i = 0; i < this.operations.length && !this.aborted; i++) {
                 const { request, run } = this.operations[i];
@@ -140,7 +145,7 @@ class StateTransaction {
             }
             if (this.aborted) throw this.error ?? invalid();
             if (this.changed)
-                await store.setItem(FRESH_STATE_KEY, serialize(state));
+                await store.setItem(FRESH_STATE_KEY, serialize(state, owner));
         } catch (error) {
             this.error = error;
             this.finished = true;
@@ -154,8 +159,11 @@ class StateTransaction {
 
 /** Caller supplies the owning DB8 store, whose compare-and-swap and readback
  * are independently verified. A closed connection rejects new transactions. */
-export async function createFreshStateDatabase(store: ServerStateStore) {
-    deserialize(await store.getItem(FRESH_STATE_KEY));
+export async function createFreshStateDatabase(
+    store: ServerStateStore,
+    owner: ServerClientOwner = defaultOwner
+) {
+    deserialize(await store.getItem(FRESH_STATE_KEY), owner);
     let queue = Promise.resolve();
     let closed = false;
     const db = {
@@ -172,7 +180,7 @@ export async function createFreshStateDatabase(store: ServerStateStore) {
                 throw invalid();
             const transaction = new StateTransaction(mode === 'readwrite');
             queue = queue
-                .then(() => transaction.run(store))
+                .then(() => transaction.run(store, owner))
                 .catch(() => undefined);
             return transaction;
         },
@@ -185,6 +193,7 @@ export function freshClientStateDatabase(
     expectedOwner: string
 ): Promise<IDBDatabase> {
     const store = nativeFreshStateStore(expectedOwner);
-    if (!store) return Promise.reject(invalid());
-    return createFreshStateDatabase(store);
+    if (!store || !isServerClientOwner(expectedOwner))
+        return Promise.reject(invalid());
+    return createFreshStateDatabase(store, expectedOwner);
 }

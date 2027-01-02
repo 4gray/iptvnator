@@ -155,6 +155,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         ],
     },
     {
+        method: 'sourceSyncDiscover',
+        args: [],
+        channel: 'SOURCE_SYNC:DISCOVER',
+        forwardedArgs: [],
+    },
+    {
         method: 'sourceSyncLocalSources',
         args: [],
         channel: 'DB_GET_STANDALONE_SOURCES',
@@ -471,9 +477,21 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
     },
     {
         method: 'dbGetContentHead',
+        args: [playlistId, 'movie', 50, categorySelection],
+        channel: 'DB_GET_CONTENT_HEAD',
+        forwardedArgs: [playlistId, 'movie', 50, categorySelection],
+    },
+    {
+        method: 'dbGetContentHead',
         args: [playlistId, 'movie', 50],
         channel: 'DB_GET_CONTENT_HEAD',
         forwardedArgs: [playlistId, 'movie', 50],
+    },
+    {
+        method: 'dbLibrary',
+        args: [{ action: 'sync', cursor: 0 }],
+        channel: 'DB_LIBRARY',
+        forwardedArgs: [{ action: 'sync', cursor: 0 }],
     },
     {
         method: 'dbSaveContent',

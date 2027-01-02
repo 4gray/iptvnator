@@ -1,3 +1,4 @@
+import { directionalTarget, verticalAvailable } from './focus-direction';
 import {
     isBackKey,
     isEraseKey,
@@ -5,14 +6,13 @@ import {
     type TvMediaAction,
 } from '@iptvnator/tv/util';
 import { registerTvKeys } from './platform';
+import { focusInView, focusWithoutScroll, revealFocus } from './focus-scroll';
 import { editingImeField, imeOwnsKey } from './ime-guard';
 
 const selectors =
     'button:not(:disabled):not([data-tv-pointer-only]),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[data-tv-scroll]';
-
 const textFieldSelector =
     'textarea,input:not([type="checkbox"]):not([type="radio"])';
-
 /** The element is a text field accepting input right now (not read-only). */
 export function editingText(target: Element | null): boolean {
     return (
@@ -20,7 +20,6 @@ export function editingText(target: Element | null): boolean {
         !(target as HTMLInputElement).readOnly
     );
 }
-
 /** The element is a textarea accepting input right now (not read-only). */
 export function editingTextarea(target: Element | null): boolean {
     return (
@@ -28,7 +27,6 @@ export function editingTextarea(target: Element | null): boolean {
         !(target as HTMLTextAreaElement).readOnly
     );
 }
-
 /** Backspace/legacy erase deletes text only while an actual text field is editable. */
 export function backspaceEdits(event: {
     key?: string;
@@ -56,7 +54,6 @@ export function backspaceEdits(event: {
 function setPointerMode(on: boolean) {
     document.documentElement.classList.toggle('tv-pointer', on);
 }
-
 /** A moving pointer enters pointer mode and focuses buttons outside active text edits. */
 export function pointerMoved(event: MouseEvent) {
     if (!event.movementX && !event.movementY) return;
@@ -70,9 +67,8 @@ export function pointerMoved(event: MouseEvent) {
         !button.hasAttribute('data-tv-pointer-only') &&
         button !== document.activeElement
     )
-        button.focus({ preventScroll: true });
+        focusWithoutScroll(button);
 }
-
 /** The element that scrolls the page: Home scrolls its rows, not `main`. */
 export function pageScroller(): HTMLElement | null {
     return (
@@ -107,14 +103,14 @@ export function restoreFocus(
             elements.find((e) => e.dataset.focus === key) ??
             elements.find((e) => e.dataset.focus === fallback) ??
             firstFocus(elements);
-        target?.focus();
+        focusWithoutScroll(target);
         if (scroll !== undefined) {
             const main = pageScroller();
             if (main) main.scrollTop = scroll;
             // Virtual spacers are measured after this frame; retain their saved offset.
             if (!target?.hasAttribute('data-virtual-index'))
-                target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        }
+                revealFocus(target);
+        } else revealFocus(target);
     });
 }
 /** A profile at the top of the rail is not the default entry point. */
@@ -124,71 +120,49 @@ function firstFocus(elements: HTMLElement[]) {
               elements[0])
         : elements[0];
 }
-
-function directionalTarget(
+/** On the main page, Home is always the rail entry, never the profile.
+ * Modal and fullscreen scopes deliberately have no rail exit. */
+function pageRailEntry(
     from: HTMLElement,
-    candidates: HTMLElement[],
-    direction: string,
-    horizontal: boolean
+    root: Document | Element | null | undefined
 ) {
-    const home = candidates.find((item) => item.dataset.focus === 'nav:home');
-    const profile = candidates.find(
-        (item) => item.dataset.focus === 'nav:profile'
+    if (root !== document || !from?.closest('main')) return undefined;
+    const home = document.querySelector<HTMLElement>(
+        'aside [data-focus="nav:home"]'
     );
-    if (from.dataset.focus === 'nav:home' && direction === 'ArrowUp' && profile)
-        return profile;
-    if (
-        from.dataset.focus === 'nav:profile' &&
-        direction === 'ArrowDown' &&
-        home
-    )
-        return home;
-
-    const target = nearestTarget(
-        from,
-        candidates.filter((item) => item !== profile),
-        direction,
-        horizontal
-    );
-    // Entering the menu from content selects Home; Up deliberately reaches
-    // the profile. Without a selectable profile the existing rail is unchanged.
-    if (
-        profile &&
-        home &&
-        direction === 'ArrowLeft' &&
-        !from.closest('aside') &&
-        target?.closest('aside')
-    )
-        return home;
-    return target;
+    return home &&
+        home.offsetWidth &&
+        home.offsetHeight &&
+        !home.closest('[hidden]')
+        ? home
+        : undefined;
 }
-
-function nearestTarget(
+function focusTarget(target?: HTMLElement) {
+    focusInView(target);
+}
+/** Rows own their order, but the first item must never trap the Left key. */
+function moveHorizontalRow(
     from: HTMLElement,
-    candidates: HTMLElement[],
     direction: string,
-    horizontal: boolean
+    rail?: HTMLElement
 ) {
-    const rect = from.getBoundingClientRect();
-    const sign = /Left|Up/.test(direction) ? -1 : 1;
-    let score = Infinity;
-    let target: HTMLElement | undefined;
-    for (const element of candidates) {
-        const r = element.getBoundingClientRect();
-        const x = r.left + r.width / 2 - rect.left - rect.width / 2;
-        const y = r.top + r.height / 2 - rect.top - rect.height / 2;
-        const primary = horizontal ? x : y;
-        const secondary = horizontal ? y : x;
-        if (primary * sign <= 3) continue;
-        const distance = Math.abs(primary) + Math.abs(secondary) * 3;
-        if (distance < score) {
-            score = distance;
-            target = element;
-        }
-    }
-    return target;
+    const row = from.closest('[data-tv-horizontal]');
+    if (!row) return false;
+    const items = Array.from(
+        row.querySelectorAll<HTMLElement>(selectors)
+    ).filter(
+        (item) =>
+            !!item.offsetWidth &&
+            !!item.offsetHeight &&
+            !item.closest('[hidden]')
+    );
+    const index = items.indexOf(from);
+    const target = items[index + (direction === 'ArrowRight' ? 1 : -1)];
+    focusTarget(
+        target ?? (direction === 'ArrowLeft' && index === 0 ? rail : undefined)
+    );
+    return true;
 }
-
 function remoteDirection(event: KeyboardEvent) {
     const directions: Record<number, string> = {
         37: 'ArrowLeft',
@@ -198,12 +172,48 @@ function remoteDirection(event: KeyboardEvent) {
     };
     return directions[event.keyCode] ?? event.key ?? '';
 }
+/** If a refreshed row removed its focused button, a vertical key recovers
+ * inside the last owning region instead of treating the page as rail entry. */
+function rememberPageRegion() {
+    let region = document.activeElement?.closest('main,aside')?.tagName;
+    const remember = (event: FocusEvent) => {
+        const target = (event.target as Element | null)?.closest?.(
+            'main,aside'
+        );
+        if (target) region = target.tagName;
+    };
+    document.addEventListener('focusin', remember);
+    return {
+        candidates: (items: HTMLElement[]) =>
+            region
+                ? items.filter(
+                      (item) =>
+                          item.closest(region!.toLowerCase()) &&
+                          verticalAvailable(item)
+                  )
+                : items,
+        dispose: () => document.removeEventListener('focusin', remember),
+    };
+}
+function recoverPageFocus(
+    candidates: HTMLElement[],
+    pageFocus: ReturnType<typeof rememberPageRegion>,
+    horizontal: boolean,
+    root: ParentNode | null
+) {
+    firstFocus(
+        !horizontal && root === document
+            ? pageFocus.candidates(candidates)
+            : candidates
+    )?.focus();
+}
 export function installRemote(
     back: () => void,
     fullscreen: () => boolean,
     playerKey: (action: TvMediaAction) => void
 ) {
     registerTvKeys();
+    const pageFocus = rememberPageRegion();
     let lastMove = 0;
     let spaceHandled = false;
     const handler = (event: KeyboardEvent) => {
@@ -245,22 +255,14 @@ export function installRemote(
         event.preventDefault();
         if (event.repeat && Date.now() - lastMove < 75) return;
         lastMove = Date.now();
-        const row = horizontal && from?.closest('[data-tv-horizontal]');
-        if (row) {
-            const items = Array.from(
-                row.querySelectorAll<HTMLElement>(selectors)
-            );
-            const index = items.indexOf(from);
-            const target = items[index + (direction === 'ArrowRight' ? 1 : -1)];
-            target?.focus();
-            target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-            return;
-        }
         const root =
             topmostTvModal() ??
             (fullscreen()
                 ? document.querySelector('.native-player.fullscreen')
                 : document);
+        const rail = pageRailEntry(from, root);
+        if (horizontal && from && moveHorizontalRow(from, direction, rail))
+            return;
         const candidates = Array.from(
             root?.querySelectorAll<HTMLElement>(selectors) ?? []
         ).filter(
@@ -271,17 +273,18 @@ export function installRemote(
                 !e.closest('[hidden]')
         );
         if (!from || from === document.body || !from.offsetWidth) {
-            firstFocus(candidates)?.focus();
+            recoverPageFocus(candidates, pageFocus, horizontal, root);
             return;
         }
         const target = directionalTarget(
             from,
             candidates,
             direction,
-            horizontal
+            horizontal,
+            rail,
+            root === document
         );
-        target?.focus();
-        target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        focusTarget(target);
     };
     // Match the handled keydown even if focus or fullscreen changed meanwhile.
     const keyup = (event: KeyboardEvent) => {
@@ -308,12 +311,12 @@ export function installRemote(
     document.addEventListener('keydown', handler);
     document.addEventListener('keyup', keyup);
     return () => {
+        pageFocus.dispose();
         document.removeEventListener('keydown', captureRemote, true);
         document.removeEventListener('keydown', handler);
         document.removeEventListener('keyup', keyup);
     };
 }
-
 /**
  * Space toggles playback in the fullscreen player, never inside text entry.
  * The seek slider is an input too, but Space means nothing to it.

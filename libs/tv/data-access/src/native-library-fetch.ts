@@ -2,6 +2,8 @@ import { LibraryTransportError } from './library-error';
 import { webOsDeviceServiceUri } from './device-service';
 import { hasLunaBus, lunaCall, type LunaReply } from './luna';
 import { needsNativePairing } from './native-pairing';
+import { PendingLibraryReads } from './pending-library-reads';
+import { tvLibraryReadOptimizations } from './library-read-optimizations';
 
 export async function readNativeLibraryReply(
     value: unknown,
@@ -134,12 +136,48 @@ async function nativeResponse(
     });
 }
 
+type LibraryRequestInit = RequestInit & {
+    requireCatalogueFence?: boolean;
+    coalesceRead?: boolean;
+};
+const pendingNativeReads = new PendingLibraryReads<Response>();
+
+async function readNative(
+    params: ReturnType<typeof nativeRequest>,
+    signal: AbortSignal,
+    timeout: number
+) {
+    const reply = await lunaCall(
+        webOsDeviceServiceUri().replace(/\/start$/, '/libraryRequest'),
+        params,
+        signal,
+        timeout
+    );
+    if (signal.aborted) throw new DOMException('Cancelled.', 'AbortError');
+    return nativeResponse(reply, signal);
+}
+
+function shouldCoalesceRead(
+    init: LibraryRequestInit,
+    params: ReturnType<typeof nativeRequest>
+) {
+    return (
+        init.coalesceRead &&
+        tvLibraryReadOptimizations() &&
+        params.method === 'GET' &&
+        !params.ifMatch &&
+        !params.ifNoneMatch &&
+        (params.path === '/v1/instance' ||
+            /^\/v1\/playlists\/[^/?]+$/.test(params.path))
+    );
+}
+
 /** Native legacy transport for explicitly allowlisted library paths only. */
 export async function libraryFetch(
     backend: string,
     path: string,
     instanceId: string,
-    init: RequestInit & { requireCatalogueFence?: boolean } = {},
+    init: LibraryRequestInit = {},
     timeout = 15000
 ): Promise<Response> {
     const headers =
@@ -166,21 +204,26 @@ export async function libraryFetch(
     const signal = init.signal ?? new AbortController().signal;
     if (signal.aborted) throw new DOMException('Cancelled.', 'AbortError');
     const params = nativeRequest(backend, path, instanceId, init);
-    const reply = await lunaCall(
-        webOsDeviceServiceUri().replace(/\/start$/, '/libraryRequest'),
-        params,
-        signal,
-        timeout
-    );
-    if (signal.aborted) throw new DOMException('Cancelled.', 'AbortError');
-    return nativeResponse(reply, signal);
+    // Only explicitly opted-in public capability or source preflight reads.
+    // Exact typed request includes backend, instance and credentials; never
+    // share mutation/postcondition or personal data requests.
+    if (shouldCoalesceRead(init, params)) {
+        const response = await pendingNativeReads.run(
+            JSON.stringify([params, timeout]),
+            signal,
+            (owned) => readNative(params, owned, timeout)
+        );
+        if (signal.aborted) throw new DOMException('Cancelled.', 'AbortError');
+        return response.clone();
+    }
+    return readNative(params, signal, timeout);
 }
 
 export function libraryRequestInit(
-    init: RequestInit & { requireCatalogueFence?: boolean },
+    init: LibraryRequestInit,
     signal: AbortSignal,
     token?: string
-): RequestInit & { requireCatalogueFence?: boolean } {
+): LibraryRequestInit {
     return {
         ...init,
         signal,

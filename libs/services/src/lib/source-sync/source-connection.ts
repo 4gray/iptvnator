@@ -14,6 +14,7 @@ let selected: SourceServerConnection | null = null;
 let nativePairing: SourceServerConnection | null = null;
 let readFailed = false;
 let verificationEpoch = 0;
+const verificationListeners = new Set<(epoch: number) => void>();
 
 export const sourceConnection = () => selected;
 export const sourceConnectionReadFailed = () => readFailed;
@@ -21,6 +22,13 @@ export function markSourceConnectionReadFailed(): void {
     readFailed = true;
 }
 export const sourceVerificationEpoch = () => verificationEpoch;
+/** Lazy projections may observe revocation without importing Angular here. */
+export function onSourceVerificationInvalidated(
+    listener: (epoch: number) => void
+): () => void {
+    verificationListeners.add(listener);
+    return () => verificationListeners.delete(listener);
+}
 export const sourceProfileName = () =>
     selected
         ? `iptvnator-server:${selected.instanceId}`
@@ -78,12 +86,19 @@ export { assertSourceInstance };
 function prefersBrowserSourceSelection(): boolean {
     try {
         const active = localStorage.getItem(CONNECTION_KEY);
-        if (active) return parseSourceConnection(active).apiUrl !== `${location.origin}/api`;
+        if (active)
+            return (
+                parseSourceConnection(active).apiUrl !==
+                `${location.origin}/api`
+            );
         const disabled = localStorage.getItem(DISABLED_KEY);
         if (!disabled) return false;
         try {
             // Older shells disconnected the paired API as a browser source. A fresh native pairing can reopen it.
-            return parseSourceConnection(disabled).apiUrl !== `${location.origin}/api`;
+            return (
+                parseSourceConnection(disabled).apiUrl !==
+                `${location.origin}/api`
+            );
         } catch {
             return true; // Legacy or forgotten source selection disables discovery.
         }
@@ -217,6 +232,13 @@ export async function forgetNativeHostedPairing(): Promise<void> {
 
 export function invalidateSourceVerification(): void {
     verificationEpoch++;
+    for (const listener of verificationListeners) {
+        try {
+            listener(verificationEpoch);
+        } catch {
+            // A failed observer cannot prevent revocation.
+        }
+    }
 }
 
 export function isSourceBackendRequest(url: string): boolean {

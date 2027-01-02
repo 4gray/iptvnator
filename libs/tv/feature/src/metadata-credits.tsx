@@ -1,4 +1,4 @@
-import { HorizontalRail } from '@iptvnator/tv/ui';
+import { asName, HorizontalRail } from '@iptvnator/tv/ui';
 import { detailPeople, type Media } from '@iptvnator/tv/util';
 import { PersonAvatar } from './person-avatar';
 
@@ -23,7 +23,7 @@ export function MetadataCredits({
                                 class="person-chip"
                                 data-focus={`person:${person.tmdbPersonId ?? person.name}`}
                                 disabled={!person.tmdbPersonId}
-                                aria-label={`View filmography: ${person.name}`}
+                                aria-label={`View filmography: ${asName(person.name)}`}
                                 onClick={() => {
                                     if (person.tmdbPersonId)
                                         open({
@@ -37,7 +37,7 @@ export function MetadataCredits({
                                     photo={person.profileUrl}
                                 />
                                 <span>
-                                    <strong>{person.name}</strong>
+                                    <strong>{asName(person.name)}</strong>
                                     <small>{person.role}</small>
                                 </span>
                             </button>

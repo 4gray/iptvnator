@@ -471,6 +471,27 @@ describe('StalkerCatalogFacadeService', () => {
         }
     );
 
+    it('completes the poster address of a row handed over as the portal sent it', () => {
+        const currentPlaylist = stalkerStoreMock[
+            'currentPlaylist'
+        ] as ReturnType<typeof signal>;
+        currentPlaylist.set({
+            ...playlist,
+            portalUrl: 'http://portal.example/stalker_portal/c',
+        });
+        const service = TestBed.inject(StalkerCatalogFacadeService);
+
+        service.selectItem({ id: '42', screenshot_uri: '/covers/42.jpg' });
+
+        expect(stalkerStoreMock.setSelectedItem).toHaveBeenCalledWith(
+            expect.objectContaining({
+                info: expect.objectContaining({
+                    movie_image: 'http://portal.example/covers/42.jpg',
+                }),
+            })
+        );
+    });
+
     it.each([true, 1, '1', 'true', 'TRUE'] as const)(
         'normalizes inline series=%p when selecting a VOD item',
         (series) => {

@@ -11,7 +11,7 @@ import {
     type StalkerWatchdogProfileTiming,
 } from './stalker-watchdog.controller';
 import { stalkerSessionFingerprint } from '@iptvnator/shared/interfaces/stalker-session';
-import type { StalkerAuthenticationResult } from './stalker-auth.api';
+import type { StalkerAuthenticationResult } from '@iptvnator/portal/stalker/client';
 
 export { stalkerSessionFingerprint } from '@iptvnator/shared/interfaces/stalker-session';
 

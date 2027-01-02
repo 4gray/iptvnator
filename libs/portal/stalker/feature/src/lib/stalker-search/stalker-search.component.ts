@@ -74,6 +74,10 @@ import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import { createStalkerVodDetailActions } from '../stalker-vod-detail-actions';
 import { StalkerSearchPagingController } from './stalker-search-paging.controller';
 import { StalkerWorkspaceRouteSession } from '../stalker-workspace-route-session.service';
+import {
+    STALKER_VOD_SOURCES_PROVIDERS,
+    StalkerVodSources,
+} from '../stalker-vod-sources/stalker-vod-sources.service';
 
 interface StalkerFilter {
     key: StalkerSearchContentType;
@@ -94,6 +98,7 @@ interface StalkerFilter {
     ],
     templateUrl: './stalker-search.component.html',
     styleUrl: './stalker-search.component.scss',
+    providers: STALKER_VOD_SOURCES_PROVIDERS,
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StalkerSearchComponent {
@@ -204,6 +209,7 @@ export class StalkerSearchComponent {
     readonly playbackStartPending = computed(() =>
         this.vodPlayback.playbackStartPending()
     );
+    private readonly vodSources = inject(StalkerVodSources);
     private readonly vodPlayback = new StalkerVodPlaybackController({
         inlinePlayback: this.inlinePlayback,
         selectedVodPosition: this.selectedVodPosition,
@@ -214,6 +220,7 @@ export class StalkerSearchComponent {
         logger: this.logger,
         playbackErrorLogMessage: 'Failed to start search VOD playback',
         playbackOwnerKey: () => this.playbackOwnerKey(),
+        tracksPosition: (position) => this.vodSources.track(position),
     });
 
     readonly portalFavorites = createPortalFavoritesResource(
@@ -250,6 +257,14 @@ export class StalkerSearchComponent {
     readonly isSelectedVodFavorite = signal<boolean>(false);
 
     constructor() {
+        this.vodSources.bind({
+            item: this.vodDetailsItem,
+            playlist: () => {
+                const playlist = this.currentPlaylist();
+                return playlist && { id: playlist._id, name: playlist.title };
+            },
+            ...this.vodPlayback.sourcesHost(),
+        });
         const switched = () => {
             this.vodPlayback.retirePendingStart(this.currentPlaybackOwnerKey);
             this.closeInlinePlayer();

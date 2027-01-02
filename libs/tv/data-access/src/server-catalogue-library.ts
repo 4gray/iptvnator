@@ -19,6 +19,10 @@ export class ServerCatalogueLibrary extends ServerLibrary {
         return this.optimized && this.canUseNativeTransport();
     }
 
+    supportsProviderMetadata(signal: AbortSignal) {
+        return this.supports(LINKED_PROVIDER_META_CAPABILITY, signal);
+    }
+
     async providerMetadata(
         sourceId: string,
         action: string,
@@ -26,7 +30,9 @@ export class ServerCatalogueLibrary extends ServerLibrary {
         etag: string,
         signal: AbortSignal
     ) {
-        const query = new URLSearchParams({ action });
+        // Chromium 53 only accepts a query string, not a record initializer.
+        const query = new URLSearchParams();
+        query.set('action', action);
         if (mediaId !== undefined) query.set('mediaId', mediaId);
         const result = (await this.profileRequest(
             '/playlists/' +
@@ -45,7 +51,7 @@ export class ServerCatalogueLibrary extends ServerLibrary {
 
     async catalogueAuthority(signal: AbortSignal) {
         this.requireProfileRequest(signal);
-        const info = await this.inspect(signal);
+        const info = await this.inspect(signal, true);
         this.requireProfileRequest(signal);
         const capabilities: string[] = Array.isArray(info.capabilities)
             ? info.capabilities
@@ -59,7 +65,9 @@ export class ServerCatalogueLibrary extends ServerLibrary {
                 this.optimized &&
                 this.canUseNativeTransport() &&
                 capabilities.includes('xtream-catalogue-fenced-v1'),
-            categorySelection: capabilities.includes(CATEGORY_SELECTION_CATALOGUE_CAPABILITY),
+            categorySelection: capabilities.includes(
+                CATEGORY_SELECTION_CATALOGUE_CAPABILITY
+            ),
         };
     }
     supportsWarmArtwork(signal: AbortSignal) {
@@ -74,12 +82,17 @@ export class ServerCatalogueLibrary extends ServerLibrary {
     supportsCategorySelectionCatalogue(signal: AbortSignal) {
         return this.supports(CATEGORY_SELECTION_CATALOGUE_CAPABILITY, signal);
     }
-    async catalogueSource(sourceId: string, signal: AbortSignal) {
+    async catalogueSource(
+        sourceId: string,
+        signal: AbortSignal,
+        coalesceRead = false
+    ) {
         let etag: string | null = null;
         const document = await this.profileRequest(
             '/playlists/' + encodeURIComponent(sourceId),
             signal,
             {
+                coalesceRead,
                 readEtag: (value) => {
                     etag = value;
                 },

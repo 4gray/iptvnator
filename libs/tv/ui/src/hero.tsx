@@ -1,3 +1,5 @@
+import { asName } from './language';
+import { tvDisplayTitle } from './display-title';
 import {
     mediaTitle,
     progressLabel,
@@ -11,8 +13,17 @@ const kindLabel: Partial<Record<Media['kind'], string>> = {
     series: 'Series',
     episode: 'Series',
 };
+function heroDescription(item?: Media, recovered?: string) {
+    return (
+        item?.description ||
+        recovered ||
+        'Live television, films and stories from your own sources. Pick something worth staying in for.'
+    );
+}
+
 export function Hero({
     item,
+    description,
     sourceName,
     open,
     play,
@@ -21,6 +32,7 @@ export function Hero({
     detailsBusy = false,
 }: {
     item?: Media;
+    description?: string;
     sourceName?: string;
     open: (item: Media) => void;
     play: (item: Media) => void;
@@ -39,9 +51,13 @@ export function Hero({
                         ? 'Continue watching'
                         : (item && kindLabel[item.kind]) || 'IPTVnator'}
                 </span>
-                <h1>{item ? mediaTitle(item) : 'Make yourself at home.'}</h1>
+                <h1>
+                    {item
+                        ? tvDisplayTitle(mediaTitle(item))
+                        : 'Make yourself at home.'}
+                </h1>
                 {sourceName ? (
-                    <span class="home-source-name">{sourceName}</span>
+                    <span class="home-source-name">{asName(sourceName)}</span>
                 ) : null}
                 {progress ? (
                     <div class="hero-position">
@@ -49,7 +65,7 @@ export function Hero({
                             <span class="hero-episode">
                                 S{progress.item.season ?? 1} · E
                                 {progress.item.episode ?? 1} ·{' '}
-                                {progress.item.title}
+                                {tvDisplayTitle(progress.item.title)}
                             </span>
                         ) : null}
                         <span class="hero-progress">
@@ -75,10 +91,7 @@ export function Hero({
                 ) : (
                     // The description lives in Details once there is
                     // something to continue, so the rail fits on screen.
-                    <p>
-                        {item?.description ||
-                            'Live television, films and stories from your own sources. Pick something worth staying in for.'}
-                    </p>
+                    <p>{heroDescription(item, description)}</p>
                 )}
                 {item ? (
                     <div class="actions">

@@ -7,6 +7,7 @@ import {
     tagExternalPlayerError,
 } from '@iptvnator/shared/interfaces';
 import App from '../app';
+import { playerHttpStatus } from './external-player-http-status';
 import { isExternalPlayerTraceEnabled, trace } from '../services/debug-trace';
 import { ExternalPlayerLaunchContext } from './external-player-launch-context';
 import { ExternalPlayerSessionRegistry } from './external-player-session-registry';
@@ -77,10 +78,11 @@ export function classifyPlayerError(
     ) {
         return 'connection-failed';
     }
-    if (error.includes('403') || error.includes('Forbidden')) {
+    const status = playerHttpStatus(error);
+    if (status === '403' || error.includes('Forbidden')) {
         return 'access-denied';
     }
-    if (error.includes('404') || error.includes('Not Found')) {
+    if (status === '404' || error.includes('Not Found')) {
         return 'stream-not-found';
     }
     if (error.includes('Timed out') || error.includes('timeout')) {

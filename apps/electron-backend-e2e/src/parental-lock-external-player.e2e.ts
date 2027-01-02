@@ -155,7 +155,7 @@ test('@electron @parental @playback relock and reload close an MPV session opene
 
         const lockButton = page.getByTestId('header-parental-lock');
         await lockButton.click();
-        await expect(lockButton).toHaveClass(/is-active/);
+        await expect(lockButton).toHaveAttribute('data-state', 'locked');
         await expect.poll(() => playerIsAlive(unlockedPid)).toBe(false);
 
         // Opened while locked: it came from the filtered catalog and must
@@ -168,9 +168,9 @@ test('@electron @parental @playback relock and reload close an MPV session opene
         pids.push(lockedPid);
         await lockButton.click();
         await enterPin(page);
-        await expect(lockButton).not.toHaveClass(/is-active/);
+        await expect(lockButton).not.toHaveAttribute('data-state', 'locked');
         await lockButton.click();
-        await expect(lockButton).toHaveClass(/is-active/);
+        await expect(lockButton).toHaveAttribute('data-state', 'locked');
         // Nothing to wait for when the session is rightly left alone: give
         // a wrong close (sent at once on relock) time to land.
         // eslint-disable-next-line playwright/no-wait-for-timeout
@@ -182,7 +182,7 @@ test('@electron @parental @playback relock and reload close an MPV session opene
         // closes a player still running from the unlocked page.
         await lockButton.click();
         await enterPin(page);
-        await expect(lockButton).not.toHaveClass(/is-active/);
+        await expect(lockButton).not.toHaveAttribute('data-state', 'locked');
         const reloadedPid = await launchPlayer(
             app,
             playerPath,
@@ -190,8 +190,9 @@ test('@electron @parental @playback relock and reload close an MPV session opene
         );
         pids.push(reloadedPid);
         await reloadFromMainProcess(app);
-        await expect(page.getByTestId('header-parental-lock')).toHaveClass(
-            /is-active/
+        await expect(page.getByTestId('header-parental-lock')).toHaveAttribute(
+            'data-state',
+            'locked'
         );
         // The tracker loads once the reloaded page is idle (at most ~6 s).
         await expect

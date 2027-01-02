@@ -21,6 +21,12 @@ export async function prepareLiveMedia(page: Page, openAllChannels = true) {
     await video.evaluate((v: HTMLVideoElement) => {
         // Chromium does not decode provider HLS. Keep native decoding and loads,
         // substituting only the test media URL, with channel identity in its query.
+        // This fixture exercises the native source lifecycle by substituting
+        // a decoded WebM. Mark only TS as supported on this synthetic element;
+        // the separate raw-TS proof does not override native capability.
+        const canPlayType = v.canPlayType.bind(v);
+        v.canPlayType = (type) =>
+            type === 'video/mp2t' ? 'probably' : canPlayType(type);
         const src = Object.getOwnPropertyDescriptor(
             HTMLMediaElement.prototype,
             'src'

@@ -1,7 +1,4 @@
-import {
-    XTREAM_CATALOGUE_PAGE_SIZE,
-    type XtreamCataloguePage,
-} from '@iptvnator/shared/interfaces';
+import { XTREAM_CATALOGUE_PAGE_SIZE } from '@iptvnator/shared/interfaces';
 import type {
     Catalog,
     CatalogSort,
@@ -25,6 +22,8 @@ import { ServerCatalogueLibrary } from './server-catalogue-library';
 import { sameLibrarySource } from './library-sources';
 import type { XtreamProvider } from './xtream';
 import { ServerCatalogueRequests } from './server-catalogue-requests';
+import { PendingLibraryReads } from './pending-library-reads';
+import { validPage } from './server-catalog-page';
 
 /** Verify the capability and exact stored provider account before querying any index. */
 export async function verifyCatalogueSource(
@@ -44,11 +43,13 @@ export async function verifyCatalogueSource(
 export async function verifyAccount(
     library: ServerCatalogueLibrary,
     source: Source,
-    signal: AbortSignal
+    signal: AbortSignal,
+    coalesceRead = false
 ) {
     const { source: remote, etag } = await library.catalogueSource(
         source.libraryId!,
-        signal
+        signal,
+        coalesceRead
     );
     if (
         signal.aborted ||
@@ -63,75 +64,6 @@ export async function verifyAccount(
     return etag;
 }
 
-export function validPage(
-    value: unknown,
-    kind: Exclude<Kind, 'episode'>,
-    page: number
-): value is XtreamCataloguePage {
-    const result = value as XtreamCataloguePage;
-    const fields = new Set([
-        'stream_id',
-        'id',
-        'series_id',
-        'container_extension',
-        'name',
-        'title',
-        'o_name',
-        'original_name',
-        'added',
-        'last_modified',
-        'category_id',
-        'year',
-        'releaseDate',
-        'releasedate',
-        'tmdb_id',
-        'genre',
-        'genres_str',
-        'country',
-        'stream_icon',
-        'cover',
-        'backdrop_path',
-    ]);
-    return (
-        !!result &&
-        Array.isArray(result.items) &&
-        result.items.length <= XTREAM_CATALOGUE_PAGE_SIZE &&
-        Number.isSafeInteger(result.total) &&
-        result.total >= 0 &&
-        result.page === page &&
-        result.limit === XTREAM_CATALOGUE_PAGE_SIZE &&
-        Number.isSafeInteger(result.revision) &&
-        result.revision > 0 &&
-        Array.isArray(result.categories) &&
-        result.categories.length <= 10000 &&
-        result.categories.every(
-            (row) =>
-                row &&
-                typeof row.id === 'string' &&
-                typeof row.name === 'string'
-        ) &&
-        result.items.every(
-            (row) =>
-                row &&
-                typeof row === 'object' &&
-                !Array.isArray(row) &&
-                !!text(
-                    kind === 'series'
-                        ? row.series_id
-                        : (row.stream_id ?? row.id)
-                ) &&
-                !!text(row.name ?? row.title) &&
-                Object.entries(row).every(
-                    ([key, value]) =>
-                        fields.has(key) &&
-                        ((typeof value === 'number' &&
-                            Number.isFinite(value)) ||
-                            (typeof value === 'string' && value.length <= 2048))
-                )
-        )
-    );
-}
-
 /** Bounded server pages only. Details, playback and EPG stay on the original provider. */
 export class ServerCatalogProvider implements ProviderClient {
     readonly capabilities;
@@ -143,6 +75,11 @@ export class ServerCatalogProvider implements ProviderClient {
     private readonly listeners = new Set<() => void>();
     private disposed = false;
     private fencedAuthority?: { etag: string; categorySelection: boolean };
+    private readonly pendingAuthority = new PendingLibraryReads<{
+        etag: string;
+        categorySelection: boolean;
+        fenced: boolean;
+    }>();
     private revisions = new Map<
         Kind,
         { sourceEtag: string; serverRevision: number; localRevision: number }
@@ -167,9 +104,24 @@ export class ServerCatalogProvider implements ProviderClient {
             throw unavailable();
         if (this.fencedAuthority)
             return { ...this.fencedAuthority, fenced: true };
+        if (this.library.canReuseNativeMetadata())
+            return this.pendingAuthority.run('authority', signal, (owned) =>
+                this.readAuthority(owned)
+            );
+        return this.readAuthority(signal);
+    }
+    private async readAuthority(signal: AbortSignal) {
+        if (!this.library) throw unavailable();
         const capability = await this.library.catalogueAuthority(signal);
-        if (!capability.catalogue) throw unavailable();
-        const etag = await verifyAccount(this.library, this.source, signal);
+        if (!capability.catalogue || signal.aborted || this.disposed)
+            throw unavailable();
+        const etag = await verifyAccount(
+            this.library,
+            this.source,
+            signal,
+            capability.fenced
+        );
+        if (signal.aborted || this.disposed) throw unavailable();
         if (capability.fenced)
             this.fencedAuthority = {
                 etag,

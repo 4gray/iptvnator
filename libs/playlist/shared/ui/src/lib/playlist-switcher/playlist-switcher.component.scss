@@ -145,3 +145,12 @@
         backdrop-filter: none;
     }
 }
+
+// On a narrow phone the popover does not fit beside the trigger and the
+// overlay pushes it back, 16px short of the right edge. Shift it so that it
+// keeps 8px there, which centres it once it is as wide as the screen allows.
+@include bp.width-below(phone-sm) {
+    ::ng-deep .playlist-switcher-pane {
+        margin-left: var(--app-space-2);
+    }
+}

@@ -63,6 +63,7 @@ import type { VideoPlayerOptions } from '../vjs-player/vjs-player.types';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import { ExternalPlaybackRecoveryCoordinator } from './external-playback-recovery-coordinator';
 import { PlaybackRecoverySession } from './playback-recovery-session';
+import { ChannelFramePosterComponent } from '../channel-frame-poster/channel-frame-poster.component';
 import { WebPlayerApplicationHandoffCoordinator } from './web-player-application-handoff';
 import { bindWebPlayerApplication } from './web-player-application-effect';
 import { createWebPlayerApplicationOwnership } from './web-player-application-ownership';
@@ -89,6 +90,7 @@ import { WebPlayerEmbeddedMpvMove } from './web-player-embedded-mpv-move';
     },
     imports: [
         AudioDecodeNoticeDirective,
+        ChannelFramePosterComponent,
         SecondStreamComponent,
         SecondStreamFloatingDirective,
         TranslatePipe,
@@ -335,7 +337,8 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly visiblePlaybackDiagnostic =
         this.recovery.visiblePlaybackDiagnostic;
     readonly androidExternal = new AndroidTvExternalPlayback(
-        this.resolvedPlayback
+        this.resolvedPlayback,
+        this
     );
     readonly recommendations = this.recovery.recommendations;
     readonly effectiveStartTime = computed(() =>
@@ -379,7 +382,7 @@ export class WebPlayerViewComponent implements OnDestroy {
     );
 
     private readonly companion = viewChild<SecondStreamComponent>('companion');
-    private readonly playbackEvents = new WebPlayerPlaybackEvents({
+    readonly playbackEvents = new WebPlayerPlaybackEvents({
         recovery: this.recovery,
         recoverySession: this.recoverySession,
         activity: this.activity,
@@ -427,8 +430,6 @@ export class WebPlayerViewComponent implements OnDestroy {
 
     readonly handlePlaybackIssue = this.recoveryActions.handlePlaybackIssue;
     readonly handlePlaybackStarted = this.recoveryActions.handlePlaybackStarted;
-    readonly requestRecommendedPlayer =
-        this.recoveryActions.requestRecommendedPlayer;
     readonly retryPlayback = this.recoveryActions.retryPlayback;
 
     readonly startOver = this.recoveryActions.startOver;

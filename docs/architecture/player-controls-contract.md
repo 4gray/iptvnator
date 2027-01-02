@@ -171,6 +171,14 @@ primary unless another source is the primary recommendation), so the screen
 never ends with only the copy utilities. A ranked retry shows no reason caption.
 The one fact under the description (HTTP status, else codecs, else container or
 MIME type) carries its detail label, and only the value is monospace.
+The panel sizes itself by the player box (container queries). In a player up to
+300px tall, such as the 16:9 inline player on a phone, it has to fit without
+scrolling: the title and the description keep two lines each, the fact and
+action captions stay in Technical details, and the actions are a row of compact
+buttons. Under 150px (the thumbnail docked beside the guide) only the title
+remains. A host that lays its own header over the player sets
+`--playback-diagnostic-inset-top` to that header's height (the inline player
+does, 48px), so the message starts under the title while Close stays on top.
 On Android TV the panel centers within the video area and uses the app theme
 for actions and focus. The primary action spans the panel. Secondary actions
 stack in narrow players, and the video area scrolls if the panel is taller.

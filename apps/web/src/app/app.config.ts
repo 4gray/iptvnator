@@ -42,6 +42,7 @@ import {
 import { STALKER_PLAYLIST_CONNECTION_EDITOR } from '@iptvnator/playlist/shared/ui/stalker-connection-editor';
 import { provideXtreamDataSource } from '@iptvnator/portal/xtream/data-access/data-sources';
 import {
+    provideChannelFramesPlaylistCleanup,
     provideParentalLockPlaylistCleanup,
     DataService,
     PROFILE_SWITCHER,
@@ -58,6 +59,8 @@ import { lazyProfileSwitcherFactory } from './services/profile-switcher-lazy';
 import { profilesAvailabilityFactory } from './services/profiles-availability';
 import { providePortalPlaybackPositions } from './services/portal-playback-positions.service';
 import { provideAndroidPlaybackCheckpoint } from './services/android-playback-checkpoint.providers';
+import { AUDIO_RELAY } from '@iptvnator/services/audio-relay';
+import { PwaAudioRelay } from './services/pwa-audio-relay';
 import { PwaService } from './services/pwa.service';
 import { shouldEnableServiceWorker } from './services/runtime-config';
 import { BUILD_COMMIT } from '../environments/build-commit';
@@ -150,6 +153,10 @@ export const appConfig: ApplicationConfig = {
             useFactory: DataFactory,
         },
         {
+            provide: AUDIO_RELAY,
+            useFactory: () => (window.electron ? null : inject(PwaAudioRelay)),
+        },
+        {
             provide: PORTAL_PLAYER,
             useExisting: PlayerService,
         },
@@ -166,6 +173,7 @@ export const appConfig: ApplicationConfig = {
         ...provideWorkspaceShellActions(),
         ...provideParentalLockPrompt(),
         provideParentalLockPlaylistCleanup(),
+        provideChannelFramesPlaylistCleanup(),
         {
             provide: HISTORY_PLAYLIST_BRIDGE,
             useFactory: historyPlaylistBridgeFactory,

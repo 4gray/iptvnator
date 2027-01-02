@@ -1,3 +1,8 @@
+import { DestroyRef } from '@angular/core';
+import {
+    createHandheldSettingsController,
+    trackWorkspaceDrawer,
+} from './handheld-settings-controller';
 import { TestBed } from '@angular/core/testing';
 import {
     NavigationCancel,
@@ -26,6 +31,11 @@ describe('WorkspaceShellContextDrawerService', () => {
             ],
         });
         service = TestBed.inject(WorkspaceShellContextDrawerService);
+        trackWorkspaceDrawer(
+            TestBed.inject(Router),
+            TestBed.inject(DestroyRef),
+            () => service.close()
+        );
     });
 
     it('opens on demand and stays open until closed', () => {
@@ -41,6 +51,42 @@ describe('WorkspaceShellContextDrawerService', () => {
 
     it('starts closed', () => {
         expect(service.isOpen()).toBe(false);
+    });
+
+    it('keeps startup drawer state independent of a lazy handheld controller', () => {
+        expect(service.handheldSettings()).toBe(false);
+        expect(service.settingsIndexOpen()).toBe(false);
+        expect(service.openSettingsIndex()).toBe(false);
+        service.open();
+        service.selectSettingsSection();
+        expect(service.isOpen()).toBe(false);
+    });
+
+    it('detaches only the matching workspace lifecycle owner', () => {
+        const first = {
+            handheldSettings: () => true,
+            settingsIndexOpen: () => false,
+            openSettingsIndex: jest.fn(() => true),
+            selectSettingsSection: jest.fn(),
+        };
+        const second = {
+            ...first,
+            settingsIndexOpen: () => true,
+            selectSettingsSection: jest.fn(),
+        };
+        const detachFirst = service.attachHandheldSettings(first);
+        expect(service.handheldSettings()).toBe(true);
+        expect(service.openSettingsIndex()).toBe(true);
+        expect(first.openSettingsIndex).toHaveBeenCalledTimes(1);
+        const detachSecond = service.attachHandheldSettings(second);
+        detachFirst();
+        expect(service.settingsIndexOpen()).toBe(true);
+        service.selectSettingsSection();
+        expect(second.selectSettingsSection).toHaveBeenCalledTimes(1);
+        expect(first.selectSettingsSection).not.toHaveBeenCalled();
+        detachSecond();
+        expect(service.handheldSettings()).toBe(false);
+        expect(service.settingsIndexOpen()).toBe(false);
     });
 
     it('toggles open and closed', () => {
@@ -111,7 +157,13 @@ describe('WorkspaceShellContextDrawerService viewport tracking', () => {
                 },
             ],
         });
-        return TestBed.inject(WorkspaceShellContextDrawerService);
+        const service = TestBed.inject(WorkspaceShellContextDrawerService);
+        trackWorkspaceDrawer(
+            TestBed.inject(Router),
+            TestBed.inject(DestroyRef),
+            () => service.close()
+        );
+        return service;
     }
 
     it('closes when the viewport leaves the phone breakpoint', () => {
@@ -170,6 +222,18 @@ describe('compact Android settings index', () => {
             ],
         });
         service = TestBed.inject(WorkspaceShellContextDrawerService);
+        trackWorkspaceDrawer(
+            TestBed.inject(Router),
+            TestBed.inject(DestroyRef),
+            () => service.close()
+        );
+        const controller = createHandheldSettingsController(
+            TestBed.inject(Router),
+            TestBed.inject(DestroyRef),
+            () => service.close()
+        );
+        if (!controller) throw new Error('Expected Android controller');
+        service.attachHandheldSettings(controller);
     });
     afterEach(() => {
         if (originalBridge)

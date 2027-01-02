@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { openAddSourceForm } from './add-source-form';
 
 const firstId = 'synthetic-source-a';
 const secondId = 'synthetic-source-b';
@@ -168,7 +169,8 @@ async function seedLegacyProfile(page: Page, includeStalker = false) {
                         store.add({
                             _id: stalkerId,
                             title: 'Synthetic Stalker source',
-                            portalUrl: 'https://portal.fixture.invalid/portal.php',
+                            portalUrl:
+                                'https://portal.fixture.invalid/portal.php',
                             macAddress: '02:00:00:00:00:42',
                             favorites: [
                                 {
@@ -394,12 +396,8 @@ test('@m3u @collections starts with a flat list in a new profile', async ({
     await expect(titles(page)).toHaveCount(0);
     await expect(panel(page)).toHaveCount(0);
 
-    await page
-        .locator('[data-test-id="header-add-source"]')
-        .click();
-    await dialog(page)
-        .getByRole('radio', { name: /Raw m3u text/i })
-        .click();
+    await page.locator('[data-test-id="header-add-source"]').click();
+    await openAddSourceForm(dialog(page), 'text');
     await dialog(page)
         .getByLabel('Insert m3u(8) playlist as text')
         .fill(
@@ -875,7 +873,9 @@ test('@stalker @collections keeps typed historical live and radio favorites with
     await folder(page, 'All channels').click();
     const station = channel(page, 'Synthetic station');
     await station.locator('.channel-content').press('Enter');
-    const video = page.locator('app-unified-live-tab app-web-player-view video');
+    const video = page.locator(
+        'app-unified-live-tab app-web-player-view video'
+    );
     const playbackTime = () =>
         video.evaluate((media: HTMLVideoElement) => media.currentTime);
     await expect.poll(playbackTime).toBeGreaterThan(0);
@@ -940,20 +940,46 @@ test('@m3u @collections keeps the favorite content selector in place when the fo
     const selector = page.locator('.collection-header .content-toggle');
     const movies = selector.getByRole('radio', { name: 'Movies', exact: true });
     const live = selector.getByRole('radio', { name: 'Live TV', exact: true });
-    for (const width of [1440, 1000, 820, 720]) {
-        await page.setViewportSize({ width, height: 900 });
-        await expect(panel(page)).toBeVisible();
-        const from = await selector.boundingBox();
-        await movies.press('Space');
-        await expect(panel(page)).toHaveCount(0);
-        const to = await selector.boundingBox();
-        if (!from || !to)
-            throw new Error('Favorite content selector is missing');
-        expect(to.x).toBeCloseTo(from.x, 0);
-        expect(to.y).toBeCloseTo(from.y, 0);
-        await expect(movies).toBeFocused();
-        await live.press('Space');
-        await expect(panel(page)).toBeVisible();
+    const title = page.locator('.collection-header h1');
+    const scope = page.locator('.collection-header .scope-toggle');
+    const middle = async (control: Locator) => {
+        const box = await control.boundingBox();
+        if (!box) throw new Error('A favorites header control is missing');
+        return box.y + box.height / 2;
+    };
+    for (const widenRail of [false, true]) {
+        if (widenRail) {
+            // Further than it goes: the rail stops at its maximum, which
+            // smaller windows lower.
+            await page.setViewportSize({ width: 1440, height: 900 });
+            await resizeRail(
+                page,
+                page.locator('#workspace-favorite-folders'),
+                400
+            );
+        }
+        for (const width of [1440, 1201, 1000, 900, 820, 720]) {
+            await page.setViewportSize({ width, height: 900 });
+            await expect(panel(page)).toBeVisible();
+            // The desktop window is never narrower than 900px: there the title,
+            // the tabs and the source switch share one row beside the rail.
+            if (width >= 900) {
+                const row = await middle(title);
+                expect(await middle(selector)).toBeCloseTo(row, 0);
+                expect(await middle(scope)).toBeCloseTo(row, 0);
+            }
+            const from = await selector.boundingBox();
+            await movies.press('Space');
+            await expect(panel(page)).toHaveCount(0);
+            const to = await selector.boundingBox();
+            if (!from || !to)
+                throw new Error('Favorite content selector is missing');
+            expect(to.x).toBeCloseTo(from.x, 0);
+            expect(to.y).toBeCloseTo(from.y, 0);
+            await expect(movies).toBeFocused();
+            await live.press('Space');
+            await expect(panel(page)).toBeVisible();
+        }
     }
 });
 

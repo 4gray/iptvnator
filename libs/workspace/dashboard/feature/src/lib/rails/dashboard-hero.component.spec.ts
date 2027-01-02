@@ -28,6 +28,7 @@ const slide = (id: string, title: string): DashboardHeroSlide => ({
     accentHue: 200,
     backdropSource: 'fallback',
     hasBackdrop: false,
+    frameLabel: null,
     primaryAction: {
         labelKey: 'WORKSPACE.DASHBOARD.HERO_CONTINUE',
         icon: 'play_arrow',

@@ -1,0 +1,20 @@
+{
+    "name": "portal-xtream-client",
+    "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+    "projectType": "library",
+    "sourceRoot": "libs/portal/xtream/client/src",
+    "tags": ["scope:portal", "domain:xtream", "type:data-access"],
+    "targets": {
+        "test": {
+            "executor": "nx:run-commands",
+            "metadata": { "technologies": ["vitest"] }
+        },
+        "lint": {
+            "inputs": [
+                "default",
+                "^default",
+                "eslintConfig"
+            ]
+        }
+    }
+}

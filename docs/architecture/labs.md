@@ -74,8 +74,9 @@ never disagree. Specs provide a fake reader.
 
 Checks that exist today: `tmdb`, `network`, `library`, `epg`, `history`
 (Explore), `sports-runtime`, `sports-guide`, `sports-channels` (Sports),
-`for-you-runtime` (For you) and `stalker-catalog-runtime`, `stalker-source`
-(local copy of Stalker catalogs).
+`for-you-runtime` (For you), `stalker-catalog-runtime`, `stalker-source`
+(local copy of Stalker catalogs) and `server-audio` (Sound converted on the
+server).
 
 ### A setting that becomes a lab
 
@@ -122,15 +123,54 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
 
 ## Labs that exist
 
-- Explore, Sports and For you: described below.
+- Explore, Sports, For you and Library: described below.
 - Local copy of Stalker catalogs (`stalkerCatalog`, desktop only, read
   through `SettingsStore.stalkerCatalogLab`):
   [stalker-portal.md](stalker-portal.md), "Local Catalog Copy".
+- Covers from watched channels (`channelFrames`, read through
+  `SettingsStore.channelFramesLab`): while it is on, the built-in web
+  players (Video.js, HTML5, ArtPlayer) and Embedded MPV's frame-copy engine
+  keep one scored frame of a watched
+  live channel per day in IndexedDB (`ChannelFramesService`, 50 MB, 30 days,
+  removed with its playlist). The Dashboard hero and channel rails show it
+  instead of the logo, the channel details dialog shows it as a banner, and
+  every player shows it dimmed under a spinner while a live channel starts
+  (`ChannelFramePosterComponent`, gone at the first playing picture or after
+  30 s, or at an engine's error panel). Rows of the fullscreen channel
+  panel and the multiview stream picker show a card with the frame on hover
+  or focus (`ChannelFramePeekComponent` inside `app-channel-list-item`, a CDK
+  overlay so the virtual scroll viewport does not clip it; on
+  only under `CHANNEL_FRAME_PEEK`), and only for a known source: the panel
+  passes the playing channel's source, a picker row its own.
+  `injectChannelFrame` is the one lookup. It returns nothing while the lab
+  is off, and nothing from a source with any locked category while the
+  parental lock is closed: frames are keyed by channel name, and recents,
+  favourites and the player do not all carry a category the lock can check.
+  Nothing is captured while the lock is open. Frames are kept per profile:
+  a profile's keys carry its `profile:<id>` prefix, the household keeps the
+  plain keys, and a capture begun under one profile is dropped if the
+  profile changes before it is saved. Multiview companions are never
+  captured. Switching the lab off deletes the frames (the only clear action
+  in the web version); on the desktop Storage also clears them. The
+  frame-copy canvas is WebGL
+  without `preserveDrawingBuffer`, so it is read right after an animation
+  frame (`grabChannelFrameSource`); the player marks it `data-playing`
+  while the session plays. MPV's native-view engine and external players do
+  not capture yet.
 - Catch-up in the web version (`webCatchUp`, web version only, read through
   `SettingsStore.webCatchUpLab` by `ProviderCatchUpService`): Xtream archive
   playback, copy and download from the guide in the browser and self-hosted
   web version. The desktop app always offers catch-up. While the lab is off,
   the guide's notice for a channel with an archive points to it.
+- Sound converted on the server (`serverAudio`, web version only, read
+  through `SettingsStore.serverAudioLab` by `WebPlayerAudioRelay`): when a
+  live channel plays without sound because the browser cannot decode Dolby
+  or DTS, the silent-audio notice offers "Turn on sound". The server then
+  relays the stream through FFmpeg, which converts only the sound. Its one
+  requirement, `server-audio`, is ready when the server reports FFmpeg
+  (`GET /stream/audio/status`) and `missing` until then. Routes, limits and what is relayed:
+  [pwa-self-hosted.md](pwa-self-hosted.md), "Audio conversion". Films and
+  plain HLS channels are not covered yet.
 
 ## The Explore lab
 
@@ -505,3 +545,107 @@ are not synchronized between devices and are not part of a backup.
 - No genre or people controls yet, and no weighting by how much of a title
   was watched.
 - A seed that TMDB does not know contributes nothing and is still listed.
+
+## The Library lab
+
+`/workspace/library` shows the movies and series of every saved Xtream source,
+and of every Stalker source with a finished local catalog copy, as one catalog: one card per title, sorted by date added, title, year or
+rating, with filters by language, genre, year, quality and source. The
+playlist switcher gets a "Library" entry while the lab is on; on the page and
+on a title opened from it, that entry is the current one, and choosing a source
+opens the source. Live TV and M3U
+playlists are not part of it.
+
+### The index
+
+The page reads a derived index in the desktop database, not `content` itself:
+`library_items` holds one row per movie or series with what its title and
+category say (language, subtitles, quality, year, read by
+`createCatalogLabelReader`), its genres as bits of `CATALOG_GENRE_KEYS`, and a
+key that is the same for copies of one title (kind, cleaned title, year).
+`library_sources` remembers what each source looked like when it was read.
+
+- The tables are created on the first visit, never by a migration, and no
+  existing table changes. `{ action: 'drop' }` removes them; a new
+  `LIBRARY_INDEX_VERSION` rebuilds them.
+- The renderer drives the build through `DB_LIBRARY` (`window.electron.dbLibrary`,
+  `{ action: 'sync', cursor }`): each call is one short transaction in the
+  database worker, so other requests run in between. A source is read again
+  only when its counts or sums changed; a removed source is cleaned first.
+- The first build writes rows without indexes and creates them at the end.
+  Until then the status says `ready: false` and the page shows progress.
+
+Code: `apps/electron-backend/src/app/database/operations/library-index.*.ts`
+and `library.operations.ts`; contract in
+`libs/shared/interfaces/src/lib/library-catalog.interface.ts`.
+
+### Stalker sources
+
+- A Stalker source takes part while the `stalkerCatalog` lab is on and its copy
+  has a finished pass (`stalker_catalog_state.completed_at`), per content type.
+  The sync status names those sources (`stalkerPlaylistIds`); the page leaves
+  every other Stalker source out of the filter.
+- Its rows have `content_id` 0 and the portal's id in `provider_id`.
+  `library_categories` keeps the portal's section and category; an item points
+  at it with the negated id, so it never meets an id of `categories`.
+- The year beside the title in the portal's row counts as listed by the source.
+- Hidden categories come from the playlist's `hiddenStalkerCategories`. The
+  parental locks of Stalker sources are known to the renderer alone, which
+  sends them as `LibraryFilter.lockedStalkerCategories`.
+- The search reads both names of a title (`names`), without an index.
+- A copy is read again when its crawl state changed, not while a crawl runs.
+- A title opens over its category list with `?from=library&item=<id>`; without
+  `item` the route is a plain category.
+- The copy has no category names. A title that names no language itself gets
+  the one at least 90 % of the portal's descriptions are written in, Russian or
+  Ukrainian only. It is a guess at the sound, made for the whole portal and
+  never from a single description.
+
+### How a page is read
+
+- One card per key: the copy that comes first in the chosen order among the
+  copies inside the filter. "Recently added" places a title by its oldest
+  copy, so a source that re-adds its whole catalog does not flood the top.
+- Pages use keyset cursors. A filter that leaves few titles is collected from
+  the covering index and sorted in memory.
+- Hidden categories never take part, locked ones not while the parental lock
+  is active. Sources switched off on the page are left out; a source whose
+  account has expired starts switched off.
+- The header's search box writes `q`, which becomes `LibraryFilter.text`. Words
+  of three letters and more go through `content_title_fts`, shorter ones are
+  read from the titles; a title found by one copy keeps all its copies. The
+  other filters stay on, and the Movies/Series toggle shows the matches of each.
+- A language filter matches the sound or the subtitles of a copy.
+- A card names two languages where they fit and counts the rest; hovering the
+  line lists them all.
+- "Check all" in the list of copies (`LibraryCopyCheckService`) resolves each
+  copy's stream as Play would and probes it, one copy per source at a time. A
+  series is judged by its first episode. What cannot be asked is "Could not
+  check", never unavailable. The picture size a source states replaces the
+  quality read from the title; Stalker movies state none. Verdicts are shared
+  with the film page (`VodSourceProbeCacheService`, 10 minutes).
+- A card with several copies lists them (`LibraryCopiesDialogComponent`),
+  ordered by `orderLibraryCopies`: a source that answers, then the viewer's
+  languages, then the picture quality. The chosen copy opens on its normal
+  Xtream detail route with `?from=library` (`LIBRARY_ORIGIN_PARAMS`): the
+  shell leaves out the source's categories, sections and search, the rail
+  keeps Library marked, Similar titles stay in the Library, and Back without
+  in-app history leads to `/workspace/library`.
+
+### Rules that must hold
+
+- The index is disposable: nothing else may read it, and no user data lives
+  in it.
+- Titles merge by cleaned title and the year the source lists. A copy without
+  one joins only other copies without one. The year a detail page learns later
+  (`release_year`) is shown but never decides which copies belong together.
+- The page remembers its choices (kind, sort, languages, quality, sources) in
+  `localStorage` under `iptvnator.library`, per device.
+
+### Limits
+
+- The index takes about 250 MB per million movies and series.
+- Filter counts over several million rows take seconds; the grid does not
+  wait for them.
+- Watched and favorite marks, and a way to split two titles merged by
+  mistake, are not there yet.

@@ -1,3 +1,4 @@
+import { tvStorageKey } from '@iptvnator/tv/util';
 import { xtreamCatalogTimestamp } from '@iptvnator/portal/xtream/client';
 import {
     CatalogSort,
@@ -27,7 +28,9 @@ function isCatalogOrderCacheEnabled(): boolean {
     try {
         return (
             typeof window === 'undefined' ||
-            window.localStorage.getItem(CATALOG_ORDER_CACHE_KILL_SWITCH) !== '1'
+            window.localStorage.getItem(
+                tvStorageKey(CATALOG_ORDER_CACHE_KILL_SWITCH)
+            ) !== '1'
         );
     } catch {
         return true;

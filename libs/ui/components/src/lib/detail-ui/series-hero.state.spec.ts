@@ -27,7 +27,6 @@ const BASE = {
     playbackActive: false,
     startPending: false,
     watchBatchRunning: false,
-    sourcesCount: 0,
     externalPlayerHint: 'MPV' as const,
     copyUrlEpisodeCode: null,
     downloadVisible: false,

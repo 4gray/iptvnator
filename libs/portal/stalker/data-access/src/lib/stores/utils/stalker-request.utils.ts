@@ -1,4 +1,4 @@
-import type { StalkerRequestOptions } from '../../stalker-request-options';
+import type { StalkerRequestOptions } from '@iptvnator/portal/stalker/client';
 import { DataService } from '@iptvnator/services';
 import {
     isFullStalkerPortalPlaylist,

@@ -272,3 +272,65 @@ test('a Home playback retry remains cancellable while resolving its address', as
         release();
     }
 });
+
+test('repeated Watch now on a saved title cannot reopen its menu or restart pending resolution', async ({
+    page,
+}) => {
+    await setup(page, true);
+    let held = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    await page.route('**/xtream?**', async (route) => {
+        if (
+            new URL(route.request().url()).searchParams.get('action') !==
+            'get_vod_info'
+        )
+            return route.fallback();
+        held++;
+        await gate;
+        try {
+            await route.fallback();
+        } catch {
+            /* Obsolete request */
+        }
+    });
+    try {
+        const title = card(page, sourceA);
+        await title.click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toHaveCount(1);
+        const watch = dialog.locator('button.primary');
+        await watch.evaluate((button: HTMLElement) => {
+            button.click();
+            button.click();
+        });
+        await expect.poll(() => held).toBe(1);
+        await expect(dialog).toHaveCount(0);
+        await expect(
+            page.getByRole('button', { name: 'Cancel opening title' })
+        ).toBeVisible();
+        await title.click();
+        await expect(dialog).toHaveCount(0);
+        expect(held).toBe(1);
+        await page.locator('video').evaluate((video: HTMLVideoElement) => {
+            video.muted = true;
+        });
+        release();
+        await expect(
+            page.locator('.native-player.fullscreen:not([hidden])')
+        ).toHaveCount(1);
+        await expect
+            .poll(() =>
+                page
+                    .locator('video')
+                    .evaluate((v: HTMLVideoElement) => v.currentTime)
+            )
+            .toBeGreaterThan(0.1);
+        await expect(dialog).toHaveCount(0);
+        await backFromPlayback(page);
+    } finally {
+        release();
+    }
+});

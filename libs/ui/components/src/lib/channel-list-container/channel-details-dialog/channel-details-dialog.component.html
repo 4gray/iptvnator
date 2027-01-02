@@ -4,6 +4,18 @@
     [heading]="channel.name"
     [subtitle]="subtitle"
 >
+    @if (frame(); as frame) {
+        <div
+            class="channel-details__frame"
+            data-test-id="channel-details-frame"
+        >
+            <img [src]="frame.url" alt="" decoding="async" />
+            <span class="channel-details__frame-age">{{
+                'WORKSPACE.DASHBOARD.FRAME_CAPTURED'
+                    | translate: { when: frame.capturedLabel }
+            }}</span>
+        </div>
+    }
     <dl class="channel-details">
         @for (row of rows; track row.labelKey) {
             <div class="channel-details__row">

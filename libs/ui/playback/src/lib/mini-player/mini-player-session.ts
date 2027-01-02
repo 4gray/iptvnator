@@ -1,13 +1,27 @@
 import { streamRenewalFor } from '@iptvnator/playback/data-access';
 import {
+    type PlayerContentInfo,
     type ResolvedPortalPlayback,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import type { MiniPlayerReturnTarget } from './mini-player-return';
 
+/** A return address for episodes without a persistent numeric position key. */
+export type MiniPlayerPlayback = ResolvedPortalPlayback & {
+    readonly returnInfo?: PlayerContentInfo;
+};
+
+/** Only navigation and Next see returnInfo. The position writer reads the original playback. */
+export function playbackForReturn(session: MiniPlayerSession | null) {
+    const playback = session?.playback;
+    return playback?.returnInfo
+        ? { ...playback, contentInfo: playback.returnInfo }
+        : playback;
+}
+
 /** What a page player hands over when its page is left while it plays. */
 export interface MiniPlayerOffer {
-    readonly playback: ResolvedPortalPlayback;
+    readonly playback: MiniPlayerPlayback;
     readonly isLive: boolean;
     /** Seconds reached on the page; where the mini player resumes a title. */
     readonly position: number;
@@ -41,7 +55,7 @@ export interface MiniPlayerNextEpisode {
     next(
         session: MiniPlayerSession,
         signal: AbortSignal
-    ): Promise<ResolvedPortalPlayback | null>;
+    ): Promise<MiniPlayerPlayback | null>;
 }
 
 /** The old stream's address and credentials are valid only for its first connection. */

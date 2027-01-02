@@ -1,4 +1,4 @@
-import { Injector, signal } from '@angular/core';
+import { computed, Injector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import {
@@ -8,16 +8,27 @@ import {
     applyCategorySelectionChanges,
 } from '@iptvnator/shared/interfaces/category-selection';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
-import { globalCategorySearchPolicy } from './category-selection-electron';
+import {
+    getLinkedCategoryHead,
+    globalCategorySearchPolicy,
+} from './category-selection-electron';
 import { setActivePersonalScope } from '../profiles/active-scope';
 import { requestSourceServer } from '../source-sync/source-api';
 import {
     invalidateSourceVerification,
     sourceConnection,
+    sourceVerificationEpoch,
 } from '../source-sync/source-connection';
+import {
+    rejectSourceInstance,
+    rememberLocalCategories,
+    verifySourceInstance,
+} from '../source-sync/source-authorization';
+import { sourceProfileStorageKey } from '../source-sync/source-profile-storage';
 import { SourceSyncService } from '../source-sync/source-sync.service';
 import {
     CategorySelectionService,
+    categoryHeadOwnerStamp,
     categorySelectionClientFor,
     categorySelectionSearchPolicy,
     linkedCategorySelection,
@@ -345,6 +356,171 @@ describe('linked category selection', () => {
         expect(request).not.toHaveBeenCalled();
     });
 
+    it('reactively retires owner stamps upon verification revocation and profile changes', () => {
+        const injector = TestBed.inject(Injector);
+        const stamp = computed(() => categoryHeadOwnerStamp(injector));
+        const initial = stamp();
+        try {
+            rejectSourceInstance(403, source.connection);
+            expect(stamp()).not.toBe(initial);
+            expect(client.mayRequireSelection(target.sourceId)).toBe(true);
+            expect(client.supports(target.sourceId)).toBe(false);
+            const next = stamp();
+            setActivePersonalScope(scope);
+            expect(stamp()).not.toBe(next);
+            setActivePersonalScope('shared');
+            expect(stamp()).not.toBe(next);
+        } finally {
+            verifySourceInstance(
+                {
+                    service: 'iptvnator',
+                    apiVersion: 1,
+                    instanceId: 'server-a',
+                    storage: 'server',
+                    capabilities: ['sources-v1', CATEGORY_SELECTION_CAPABILITY],
+                },
+                source.connection
+            );
+        }
+    });
+
+    it('cannot issue a provisional IPC while discovery is unknown, but accepts the verified offline local hint', async () => {
+        const injector = TestBed.inject(Injector);
+        const original = Object.getOwnPropertyDescriptor(window, 'electron');
+        const head = jest.fn().mockResolvedValue([{ id: 37 }]);
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: { dbGetContentHead: head },
+        });
+        try {
+            source.lastSync.set(null);
+            source.capabilities.set(new Set());
+            source.state.set('offline');
+            await expect(
+                getLinkedCategoryHead(
+                    injector,
+                    target.sourceId,
+                    'movie',
+                    40,
+                    () => undefined
+                )
+            ).rejects.toThrow('support unknown');
+            expect(head).not.toHaveBeenCalled();
+            rememberLocalCategories(
+                source.connection,
+                new Set(),
+                sourceVerificationEpoch()
+            );
+            expect(
+                await getLinkedCategoryHead(
+                    injector,
+                    target.sourceId,
+                    'movie',
+                    40,
+                    () => undefined
+                )
+            ).toEqual([{ id: 37 }]);
+            expect(head).toHaveBeenCalledTimes(1);
+            expect(head).toHaveBeenCalledWith(target.sourceId, 'movie', 40);
+        } finally {
+            localStorage.removeItem(
+                sourceProfileStorageKey('local-categories-v1')
+            );
+            if (original) Object.defineProperty(window, 'electron', original);
+            else Reflect.deleteProperty(window, 'electron');
+        }
+    });
+
+    it('rejects a provisional IPC result when the verified category policy changes during the read', async () => {
+        const injector = TestBed.inject(Injector);
+        const original = Object.getOwnPropertyDescriptor(window, 'electron');
+        const snapshot = await prime();
+        const head = jest.fn().mockImplementation(async () => {
+            source.lastSync.set(2);
+            return [{ id: 38 }];
+        });
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: { dbGetContentHead: head },
+        });
+        try {
+            expect(
+                await getLinkedCategoryHead(
+                    injector,
+                    target.sourceId,
+                    'movie',
+                    40,
+                    () => undefined
+                )
+            ).toEqual([]);
+            expect(head).toHaveBeenCalledTimes(1);
+            expect(head).toHaveBeenCalledWith(
+                target.sourceId,
+                'movie',
+                40,
+                snapshot
+            );
+        } finally {
+            if (original) Object.defineProperty(window, 'electron', original);
+            else Reflect.deleteProperty(window, 'electron');
+        }
+    });
+
+    it('keeps a completed edit but rechecks it for a new inventory before previewing', async () => {
+        const snapshot = await prime();
+        request.mockResolvedValueOnce(reply(initial));
+        const saving = client.save(snapshot, patch);
+        source.lastSync.set(1);
+        await expect(saving).resolves.toEqual(initial);
+        expect(client.catalogHeadStamp(target)).toBeNull();
+        await prime();
+        expect(client.catalogHeadStamp(target)).not.toBeNull();
+        expect(request).toHaveBeenCalledTimes(5);
+    });
+
+    it('does not authorize a first page with a selection read across an inventory refresh', async () => {
+        const original = Object.getOwnPropertyDescriptor(window, 'electron');
+        const head = jest.fn().mockResolvedValue([{ id: 39 }]);
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: { dbGetContentHead: head },
+        });
+        try {
+            request
+                .mockResolvedValueOnce(context)
+                .mockImplementationOnce(() => {
+                    // A 304 advances lastSync without emitting changes.
+                    source.lastSync.set(1);
+                    return Promise.resolve(reply(initial));
+                });
+            const rows = await getLinkedCategoryHead(
+                TestBed.inject(Injector),
+                target.sourceId,
+                'movie',
+                40,
+                () => undefined
+            );
+            expect(head).not.toHaveBeenCalled();
+            expect(rows).toEqual([]);
+            expect(client.catalogHeadStamp(target)).toBeNull();
+
+            const updated = {
+                ...initial,
+                etag: '"updated"',
+                baseline: {
+                    ...initial.baseline,
+                    revision: 2,
+                    defaultEnabled: false,
+                },
+            };
+            await expect(prime(updated)).resolves.toEqual(updated);
+            expect(client.catalogHeadStamp(target)).not.toBeNull();
+        } finally {
+            if (original) Object.defineProperty(window, 'electron', original);
+            else Reflect.deleteProperty(window, 'electron');
+        }
+    });
+
     it('waits for the initial inventory before classifying a cached source', async () => {
         source.lastSync.set(null);
         source.sourceIds.set(new Set());
@@ -492,6 +668,36 @@ describe('linked category selection', () => {
             }
         );
         expect(request).toHaveBeenCalledTimes(2);
+    });
+
+    it('retires provisional catalogue stamps on inventory, revision and profile changes', async () => {
+        expect(client.catalogHeadStamp(target)).toBeNull();
+        request
+            .mockResolvedValueOnce(context)
+            .mockResolvedValueOnce(reply(fresh));
+        await client.read(target);
+        const first = client.catalogHeadStamp(target);
+        expect(first).not.toBeNull();
+        source.lastSync.set(1);
+        expect(client.catalogHeadStamp(target)).toBeNull();
+        const updated = {
+            ...fresh,
+            baseline: { ...fresh.baseline, revision: 1 },
+            etag: '"updated"',
+        };
+        request
+            .mockResolvedValueOnce(context)
+            .mockResolvedValueOnce(reply(updated));
+        await client.read(target);
+        expect(client.catalogHeadStamp(target)).not.toBeNull();
+        expect(client.catalogHeadStamp(target)).not.toBe(first);
+        source.state.set('offline');
+        expect(client.catalogHeadStamp(target)).toBeNull();
+        source.state.set('connected');
+        setActivePersonalScope('profile:00000000-0000-4000-8000-000000000001');
+        expect(client.catalogHeadStamp(target)).toBeNull();
+        setActivePersonalScope('shared');
+        expect(client.catalogHeadStamp(target)).toBeNull();
     });
 
     it('rejects a category response from a replaced source', async () => {

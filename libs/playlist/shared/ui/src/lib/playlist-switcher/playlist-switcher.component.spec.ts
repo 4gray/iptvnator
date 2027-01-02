@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    input,
     output,
     signal,
 } from '@angular/core';
@@ -24,6 +25,7 @@ import { PlaylistSwitcherComponent } from './playlist-switcher.component';
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubPanelComponent {
+    readonly libraryActive = input(false);
     readonly closeRequested = output<void>();
     readonly playlistSelected = output<string>();
     readonly addPlaylistRequested = output<void>();
@@ -89,6 +91,15 @@ describe('PlaylistSwitcherComponent', () => {
 
     afterEach(() => fixture.destroy());
 
+    it('names the Library instead of the last source while it is open', () => {
+        fixture.componentRef.setInput('libraryActive', true);
+        fixture.detectChanges();
+        expect(trigger().querySelector('.name')?.textContent?.trim()).toBe(
+            'SETTINGS.LABS.LIBRARY'
+        );
+        expect(trigger().querySelector('app-source-tile')).toBeNull();
+    });
+
     it('names the active source by its host, never by a credential URL', () => {
         expect(trigger().querySelector('.name')?.textContent?.trim()).toBe(
             'biggie.test:8080'
@@ -123,6 +134,14 @@ describe('PlaylistSwitcherComponent', () => {
         expect(subtitle()).toContain('M3U');
         active.set(account);
         expect(subtitle()).toContain('SOURCE_HEALTH.PLAYBACK_FAILED');
+        fixture.componentRef.setInput('libraryActive', true);
+        expect(subtitle()).toContain('LIBRARY.SWITCHER_NOTE');
+        expect(
+            trigger()
+                .querySelector('.channels-count')
+                ?.getAttribute('data-playback')
+        ).toBeNull();
+        fixture.componentRef.setInput('libraryActive', false);
         active.set({ ...account, _id: 'other' });
         expect(subtitle()).toContain('Xtream');
         active.set(account);

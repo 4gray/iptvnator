@@ -647,7 +647,7 @@ describe('WebPlayerViewComponent', () => {
         fixture.detectChanges();
         component.playbackDiagnostic.set(createUnsupportedCodecDiagnostic());
         fixture.detectChanges();
-        component.requestRecommendedPlayer('mpv');
+        component.recoveryActions.requestRecommendedPlayer('mpv');
 
         expect(component.visiblePlaybackDiagnostic()).toBeNull();
         expect(

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { WritableSignal } from '@angular/core';
 import type { VodSourceDescriptor } from '@iptvnator/shared/interfaces';
+import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
 import {
     configureVodDetailsRouteTestBed,
@@ -30,7 +31,7 @@ const copy = (
     probe: { status: 'idle' },
 });
 
-/** The button beside Play that opens the versions of the playlist in use. */
+/** The button beside Play and the copy the page speaks of. */
 describe('VodDetailsRouteComponent, version button', () => {
     let fixture: ComponentFixture<VodDetailsRouteComponent>;
     let restoreLogging: (() => void) | undefined;
@@ -71,5 +72,30 @@ describe('VodDetailsRouteComponent, version button', () => {
             count: 2,
             quality: { value: '2160p', provenance: 'parsed' },
         });
+    });
+
+    it('speaks of the copy Play starts, and of the one in the player', () => {
+        const route = copy('playlist-1', 650020, 'HD');
+        const other = copy('playlist-2', 1, '2160p');
+        const { currentSource } = fixture.componentInstance;
+
+        // Selected earlier, but its player is closed: Play starts the route.
+        publish([route, other]);
+        expect(currentSource()?.id).toBe(route.id);
+
+        publish([route, { ...other, isActive: false, isPinned: true }]);
+        expect(currentSource()?.id).toBe(other.id);
+
+        fixture.debugElement.injector
+            .get(VodDetailsPlaybackService)
+            .inlinePlayback.set({
+                streamUrl: 'http://example.com/movie.mkv',
+                title: 'Example',
+            });
+        publish([
+            { ...route, isActive: true },
+            { ...other, isActive: false, isPinned: true },
+        ]);
+        expect(currentSource()?.id).toBe(route.id);
     });
 });

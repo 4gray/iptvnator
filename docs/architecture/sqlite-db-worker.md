@@ -850,9 +850,12 @@ flag in 0.29.0.
 first rows of a saved movie or series list, at most 200, in the order the
 catalog screen shows by default: `catalog_added`, or `added` in milliseconds
 for a row from before that column, newest first, then
-`coalesce(provider_order, id)`. It leaves out hidden and locked categories
-and turned-off content types, as the screen does, and answers with no rows
-for live channels and for a list whose import status is not `completed`.
+`coalesce(provider_order, id)`. The optional fourth argument carries the
+verified category selection for this source and profile. The query applies
+that selection in place of local category visibility before limiting rows.
+The three-argument call retains local visibility. Both paths exclude locked
+categories and disabled content types. Live channels and imports without
+`completed` status return no rows.
 The Xtream store shows these rows while `DB_GET_CONTENT` reads the list
 ([first page before the list](xtream-portal-compatibility.md#store-composition-and-catalog-windowing)).
 The query is the list query with a limit: SQLite still sorts the source's
@@ -1247,6 +1250,13 @@ Do not infer it from numeric keys on upgrade. Until refresh, rows without
 that evidence are omitted from selected results. Other sources remain
 searchable. M3U compares the original group key in both indexed and fallback
 reads. Independent locks and channel visibility still apply.
+
+One- and two-character Xtream title prefixes are shorter than a trigram.
+For Latin letters with common accents, generate disjoint GLOB variants
+including composed and decomposed forms. Each arm uses `idx_content_title`.
+Apply visibility rules and any remaining tokens once to the combined candidates
+before ordering and pagination. Other scripts keep the existing prefix path.
+This read uses the existing schema and worker messages.
 
 Xtream search now guards against stale async responses:
 

@@ -6,6 +6,7 @@ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { XtreamRefreshFlowService } from '@iptvnator/playlist/shared/ui';
 import {
+    ChannelFramesService,
     PlaybackPositionRuntimeBridgeService,
     RuntimeCapabilitiesService,
     SourceActivityService,
@@ -74,6 +75,11 @@ describe('SettingsStorageFacade', () => {
     let positions: { getAllPlaybackPositions: Mock };
     let deleteDownloadWithFile: Mock;
     let supported: boolean;
+    let frames: {
+        usage: ReturnType<typeof signal<{ count: number; bytes: number }>>;
+        load: Mock;
+        clear: Mock;
+    };
 
     const row = (kind: StorageRow['kind']) => {
         const found = facade.view()?.rows.find((item) => item.kind === kind);
@@ -94,6 +100,11 @@ describe('SettingsStorageFacade', () => {
     beforeEach(() => {
         supported = true;
         confirmed = undefined;
+        frames = {
+            usage: signal({ count: 0, bytes: 0 }),
+            load: vi.fn().mockResolvedValue(undefined),
+            clear: vi.fn(),
+        };
         bridge = {
             storageGetUsage: vi.fn(),
             storageCompactDatabase: vi.fn().mockResolvedValue(compacted),
@@ -144,6 +155,7 @@ describe('SettingsStorageFacade', () => {
                     ],
                 }),
                 { provide: NotificationService, useValue: notifications },
+                { provide: ChannelFramesService, useValue: frames },
                 { provide: DialogService, useValue: dialog },
                 { provide: EpgRuntimeBridgeService, useValue: epg },
                 { provide: TmdbCacheService, useValue: tmdb },
@@ -464,6 +476,42 @@ describe('SettingsStorageFacade', () => {
             'SETTINGS.STORAGE.FREED',
             { size: '30 MB' }
         );
+    });
+
+    it('clears channel frames and reports the space they took', async () => {
+        bridge.storageGetUsage.mockResolvedValue(usageOf({}));
+        frames.usage.set({ count: 3, bytes: 12 * MB });
+        frames.clear.mockImplementation(async () =>
+            frames.usage.set({ count: 0, bytes: 0 })
+        );
+        await facade.load();
+
+        facade.runAction(row('channel-frames'));
+        await settle();
+
+        expect(frames.clear).toHaveBeenCalledTimes(1);
+        expect(bridge.storageCompactDatabase).not.toHaveBeenCalled();
+        expect(notifications.success).toHaveBeenCalledWith(
+            'SETTINGS.STORAGE.FREED',
+            { size: '12 MB' }
+        );
+        expect(facade.busy()).toBeNull();
+    });
+
+    it('reports channel frames that could not be cleared', async () => {
+        bridge.storageGetUsage.mockResolvedValue(usageOf({}));
+        frames.usage.set({ count: 3, bytes: 12 * MB });
+        frames.clear.mockRejectedValue(new Error('blocked'));
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        await facade.load();
+
+        facade.runAction(row('channel-frames'));
+        await settle();
+
+        expect(notifications.error).toHaveBeenCalledWith(
+            'SETTINGS.STORAGE.CLEAR_FAILED'
+        );
+        expect(facade.busy()).toBeNull();
     });
 
     it('sends downloads to their own manager', async () => {

@@ -3,6 +3,7 @@ import type { ExternalPlayerSession } from '@iptvnator/shared/interfaces';
 import { MpvHttpOverrides, type MpvHttpOptions } from './mpv-http-options';
 import { externalPlayerProcessTeardownGate } from './external-player-process';
 import { externalPlayerSessions } from './external-player-runtime';
+import { getPlayerProxyUrl } from '../services/proxy-bridge.service';
 import {
     allowExternalPlayerMediaDispatch,
     markExternalPlayerOpened,
@@ -94,6 +95,7 @@ export function prepareFreshMpvPlayback(
             referer: startupOptions.referrer,
             headerArgument: startupOptions['http-header-fields'],
             playerPath,
+            proxyUrl: getPlayerProxyUrl() ?? undefined,
         },
     };
 }
