@@ -12,7 +12,7 @@ import {
     XTREAM_DATA_SOURCE,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
-import { SettingsStore } from '@iptvnator/services';
+import { ParentalLockService, SettingsStore } from '@iptvnator/services';
 import type {
     LiveChannelCopy,
     PlaybackSourceSearchOffer,
@@ -63,6 +63,7 @@ export class XtreamLiveBackup {
         optional: true,
     });
     private readonly urls = inject(XtreamUrlService);
+    private readonly lock = inject(ParentalLockService, { optional: true });
     private readonly base = signal<Signal<Playback> | null>(null);
     private readonly active = signal<ActiveCopy | null>(null);
     private readonly found = signal<{
@@ -82,7 +83,11 @@ export class XtreamLiveBackup {
     });
     private readonly channelKey = computed(() => {
         const channel = this.channel();
-        return channel ? `${channel.playlistId}:${channel.xtreamId}` : '';
+        // The lock's version is part of the key: copies found while the
+        // parental lock was open are looked up again once it closes.
+        return channel
+            ? `${channel.playlistId}:${channel.xtreamId}:${this.lock?.version() ?? 0}`
+            : '';
     });
 
     readonly copies = computed(() => {
@@ -110,6 +115,9 @@ export class XtreamLiveBackup {
     /** Copies the running search has tried. */
     private tried = new Set<string>();
     private autoSearchedFor = '';
+    private tunedUrl: string | undefined;
+    /** Stream that failed before its copies were found. */
+    private failedEarly = '';
     /** Sources that played or failed since the layout opened. */
     private readonly health = new Map<string, boolean>();
     private watchdog: ReturnType<typeof setTimeout> | null = null;
@@ -151,6 +159,12 @@ export class XtreamLiveBackup {
                 if (this.active() && this.active()?.baseUrl !== url) {
                     this.active.set(null);
                 }
+                if (this.tunedUrl !== url) {
+                    this.tunedUrl = url;
+                    this.autoSearchedFor = '';
+                    this.exhaustedFor.set('');
+                    this.endSearch();
+                }
             });
         });
         inject(DestroyRef).onDestroy(() => this.clearWatchdog());
@@ -159,9 +173,13 @@ export class XtreamLiveBackup {
     setAutoSwitch(autoSwitch: boolean): void {
         const labs = this.settings.resolvedLabs?.();
         if (!labs) return;
-        void this.settings.updateSettings({
-            labs: { ...labs, liveBackupStreamOptions: { autoSwitch } },
-        });
+        // A save that fails must not leave the switch on an unsaved choice.
+        void this.settings
+            .updateSettings({
+                labs: { ...labs, liveBackupStreamOptions: { autoSwitch } },
+            })
+            .catch(() => this.settings.updateSettings({ labs }))
+            .catch(() => undefined);
     }
 
     /** The viewer picked a source in the menu: that ends a running search. */
@@ -190,7 +208,9 @@ export class XtreamLiveBackup {
         const active = this.activeCopy();
         if (active) this.health.set(active.copy.playlistId, false);
         const search = this.searching();
-        if (search?.baseUrl === baseUrl) {
+        if (this.found()?.key !== this.channelKey()) {
+            this.failedEarly = baseUrl;
+        } else if (search?.baseUrl === baseUrl) {
             void this.tryNext(baseUrl, search.reliableOnly);
         } else if (
             this.autoSwitch() &&
@@ -332,5 +352,24 @@ export class XtreamLiveBackup {
             })),
             ownName: liveSourceLabel(own?.name ?? own?.title ?? ''),
         });
+        const active = this.active();
+        if (
+            active &&
+            !this.copies().some(
+                (copy) => liveCopyKey(copy) === liveCopyKey(active.copy)
+            )
+        ) {
+            this.endSearch();
+            this.active.set(null);
+        }
+        if (
+            this.failedEarly &&
+            this.failedEarly === this.base()?.()?.streamUrl
+        ) {
+            this.failedEarly = '';
+            this.onPlaybackFailed();
+        } else {
+            this.failedEarly = '';
+        }
     }
 }

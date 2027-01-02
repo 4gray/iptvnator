@@ -4,7 +4,7 @@ import {
     XTREAM_DATA_SOURCE,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
-import { SettingsStore } from '@iptvnator/services';
+import { ParentalLockService, SettingsStore } from '@iptvnator/services';
 import type {
     LiveChannelCopy,
     ResolvedPortalPlayback,
@@ -37,6 +37,7 @@ describe('XtreamLiveBackup', () => {
     const options = signal({ autoSwitch: true });
     const find = jest.fn();
     const base = signal<ResolvedPortalPlayback | null>(null);
+    const lockVersion = signal(0);
     let backup: XtreamLiveBackup;
     let playback: ReturnType<XtreamLiveBackup['connect']>;
 
@@ -65,6 +66,10 @@ describe('XtreamLiveBackup', () => {
                             liveBackupStreamOptions: options(),
                         }),
                     },
+                },
+                {
+                    provide: ParentalLockService,
+                    useValue: { version: lockVersion },
                 },
                 {
                     provide: XTREAM_DATA_SOURCE,
@@ -150,6 +155,31 @@ describe('XtreamLiveBackup', () => {
         await settle();
         expect(backup.activeCopy()).toBeNull();
         expect(playback()?.streamUrl).toBe('http://harbor.test/live/1.m3u8');
+    });
+
+    it('stops a copy that a closed parental lock no longer allows', async () => {
+        base.set(live(1, 'http://harbor.test/live/1.m3u8'));
+        await settle();
+        await backup.choose(copy);
+        expect(backup.activeCopy()).not.toBeNull();
+
+        find.mockResolvedValue([]);
+        lockVersion.update((version) => version + 1);
+        await settle();
+
+        expect(backup.copies()).toEqual([]);
+        expect(backup.activeCopy()).toBeNull();
+        expect(playback()?.streamUrl).toBe('http://harbor.test/live/1.m3u8');
+    });
+
+    it('starts the search for a stream that failed before its copies were found', async () => {
+        base.set(live(1, 'http://harbor.test/live/1.m3u8'));
+        backup.onPlaybackFailed();
+        expect(backup.searchProgress()).toBeNull();
+        await settle();
+        await settle();
+
+        expect(backup.activeCopy()?.copy.playlistId).toBe(copy.playlistId);
     });
 
     it('looks for nothing while the lab is off or the runtime has no catalog', async () => {

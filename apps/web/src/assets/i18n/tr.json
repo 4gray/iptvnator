@@ -2222,7 +2222,7 @@
             "HISTORY": "Tarih",
             "WAR": "Savaş",
             "MUSIC": "Müzik",
-            "WESTERN": "Western"
+            "WESTERN": "Kovboy filmi"
         },
         "LIVE_BACKUP": {
             "OPEN": "Bu kanalın kaynakları",
@@ -2238,8 +2238,7 @@
             "NONE_PLAYED": "Başka hiçbir kaynak oynamadı. Denenen kaynak sayısı: {{count}}",
             "AUTO": "Çalışan kaynağı otomatik bul",
             "AUTO_HINT": "Yayın kesildiğinde kesinlikle aynı kanal olan kopyaları dener.",
-            "SEARCHING": "Kaynak {{index}}/{{total}} deneniyor",
-            "WESTERN": "Kovboy filmi"
+            "SEARCHING": "Kaynak {{index}}/{{total}} deneniyor"
         }
     },
     "INFORMATION": "Bilgi",
