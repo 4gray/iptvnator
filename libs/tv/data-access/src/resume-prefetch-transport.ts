@@ -22,7 +22,7 @@ import { validResumePrefetchGrant } from './resume-prefetch-grant';
 import { warmResumePrefetchArtwork } from './resume-prefetch-artwork';
 import type { ServerCatalogueLibrary } from './server-catalogue-library';
 
-const RESUME_PREFETCH_CAPABILITY = 'activity-resume-prefetch-v1';
+import { supportsResumePrefetch } from './prefetch-profile-list';
 
 export interface ResumePrefetchContext {
     readonly eligibility: ResumePrefetchEligibility;
@@ -82,11 +82,11 @@ function equalContext(
 
 class ResumePrefetchLibrary extends ActivityResumeLibrary {
     async supportsPrefetch(signal: AbortSignal) {
-        return (
-            this.canUseNativeTransport() ||
-            ((await this.supports(RESUME_PREFETCH_CAPABILITY, signal)) &&
-                (await this.supports('profiles-v1', signal)))
-        );
+        if (this.canUseNativeTransport()) return true;
+        this.requireProfileRequest(signal);
+        const info = await this.inspect(signal);
+        this.requireProfileRequest(signal);
+        return supportsResumePrefetch(info.capabilities);
     }
 
     async prefetch(
@@ -135,7 +135,7 @@ export class ResumePrefetch {
         private readonly started: ResumePrefetchContext,
         private readonly current: () => ResumePrefetchContext | undefined,
         limit: number,
-        client: PrefetchClient = new ResumePrefetchLibrary(
+        private readonly client: PrefetchClient = new ResumePrefetchLibrary(
             started.library.url,
             started.library.token,
             started.library.instanceId,
@@ -269,9 +269,20 @@ export class ResumePrefetch {
         signal.addEventListener('abort', cancel);
         try {
             const page = await this.pending;
-            return owns() && page
+            if (!page || !owns()) return;
+            // The account can change on the server while the picker is open.
+            // A request from before selection cannot prove the source is current.
+            const etag = await readResumeSourceEtag(
+                this.client,
+                this.started.source,
+                this.controller.signal,
+                false
+            );
+            return owns() && page.etag === etag
                 ? { ...page, artwork: new Map(this.posters) }
                 : undefined;
+        } catch {
+            return undefined;
         } finally {
             signal.removeEventListener('abort', cancel);
         }

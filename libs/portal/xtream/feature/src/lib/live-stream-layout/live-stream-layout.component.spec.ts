@@ -792,6 +792,7 @@ describe('LiveStreamLayoutComponent', () => {
         expect(component.activePlayback()).toEqual(
             expect.objectContaining({
                 streamUrl: 'https://example.com/timeshift.ts',
+                sourcePlaylistId: 'playlist-1',
                 archiveTsUrl: 'a.ts',
                 isLive: false,
             })

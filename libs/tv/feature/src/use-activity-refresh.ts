@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { activitySourceSetKey, libraryCredentialKey } from '@iptvnator/tv/data-access';
+import {
+    activitySourceSetKey,
+    libraryCredentialKey,
+} from '@iptvnator/tv/data-access';
 import type { LatestRequest } from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
 

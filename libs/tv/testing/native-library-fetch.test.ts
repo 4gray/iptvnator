@@ -8,55 +8,13 @@ import {
     TvActivityWriter,
 } from '@iptvnator/tv/data-access';
 import { initialData } from '@iptvnator/tv/util';
-
-type Call = { uri: string; payload: Record<string, unknown> };
-const backend = 'https://library.example.test/api';
-const instanceId = 'synthetic-instance';
-const requestUri = 'luna://com.iptvnator.tv.synthetic.service/libraryRequest';
-const replyUri = 'luna://com.iptvnator.tv.synthetic.service/libraryReply';
-
-function mockNative(respond: (call: Call) => Record<string, unknown>) {
-    const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
-    const originalFetch = globalThis.fetch;
-    const calls: Call[] = [];
-    class Bridge {
-        onservicecallback?: (text: string) => void;
-        call(uri: string, text: string) {
-            const call = { uri, payload: JSON.parse(text) };
-            calls.push(call);
-            const reply = respond(call);
-            queueMicrotask(() =>
-                this.onservicecallback?.(JSON.stringify(reply))
-            );
-        }
-        cancel() {
-            // The synthetic one-shot bridge has no pending OS operation.
-        }
-    }
-    const host = {
-        __IPTVNATOR_LEGACY_FETCH__: true,
-        location: { protocol: 'file:' },
-        PalmServiceBridge: Bridge,
-        PalmSystem: { identifier: 'com.iptvnator.tv.synthetic' },
-    };
-    Object.defineProperty(globalThis, 'window', {
-        value: host,
-        configurable: true,
-    });
-    globalThis.fetch = async () => {
-        throw new Error('Unexpected browser fetch');
-    };
-    return {
-        calls,
-        host,
-        restore() {
-            globalThis.fetch = originalFetch;
-            if (descriptor)
-                Object.defineProperty(globalThis, 'window', descriptor);
-            else Reflect.deleteProperty(globalThis, 'window');
-        },
-    };
-}
+import {
+    backend,
+    instanceId,
+    requestUri,
+    replyUri,
+    mockNative,
+} from './native-library-fetch-fixture';
 
 test('native library request forwards only typed inputs and modern fetch is unchanged', async () => {
     const fixture = mockNative(() => ({

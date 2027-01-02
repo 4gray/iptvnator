@@ -32,6 +32,36 @@ The previous `smol-toml` exception for Nx's exact 1.6.1 pin is retired: Nx
 
 ## January 2027 maintenance
 
+The workspace `node-gyp` 13.2.0 accepts `tar ^8.0.2` for native build
+headers. Its lockfile resolution moves from 8.2.3 to
+[8.2.5](https://github.com/isaacs/node-tar/releases/tag/v8.2.5) for stricter
+archive parsing and directory tracking. No override is needed.
+
+On January 2 all 38 open Dependabot alerts were development dependencies.
+The [three archive consumers](#archive-tooling-reviewed-on-2026-12-30)
+account for 29 alerts on the same tar 7.5.24 copy, including 17 high severity.
+The workspace update does not close those alerts. The packaging test
+checks the lockfile for additional tar 7 consumers, including optional tools,
+and still resolves tar from each installed tool. Remove a consumer from the
+allowlist as soon as its dependency moves to the fixed branch.
+
+Check two behaviors before migrating those consumers to
+[tar 8](https://github.com/isaacs/node-tar#migration-from-version-7).
+Node-gyp 12 pipes headers into a writable extractor. Version 13 passes
+the stream as `input` and drains it for checksum verification. The webOS
+CLI changes file permissions in a creation filter. On Windows tar 8 gives
+that filter a copy of the metadata. Verify the modes in the resulting IPK.
+
+The other nine alerts are in the following build and test paths.
+
+- Five affect `glob` and `minimatch`. Electron Builder reads repository
+  patterns, the ASAR verifier reads archive entries and webOS uses rimraf
+  on temporary directories without globbing. Jest and test-exclude also
+  keep older versions in the graph.
+- Four affect `domutils` and `css-what`. The TV build leaves the Preact
+  prerender plugin disabled. The website does not enable Astro's experimental
+  SVG optimizer. Recheck both before enabling either feature.
+
 The optional desktop Cloudflare setup CLI has a separate npm lockfile under
 `tools/packaging/cloudflare-cli`. Its one approved exception to the parent
 range rule replaces Miniflare 5.20261217.1's exact `ws` 8.23.1 pin with
@@ -65,11 +95,11 @@ fixed version for all seven consumers without it.
 
 ### Archive tooling reviewed on 2026-12-30
 
-The lockfile updates the webOS CLI from tar 7.5.22 to 7.5.24
+The December lockfile update moved the webOS CLI from tar 7.5.22 to 7.5.24
 ([7.x fix](https://github.com/advisories/GHSA-ph3c-p786-j4rp)) and the
 workspace node-gyp from 8.1.7 to 8.2.3
 ([8.x fix](https://github.com/advisories/GHSA-q375-c72j-q2hj)).
-The 7.x update leaves 33 tar advisories open, including 21 high severity.
+The 7.x update left 33 tar advisories in the pnpm audit, including 21 high severity.
 These paths handle build inputs. The player does not use them to read sources.
 
 | Consumer | Archive input | Declared tar range | Resolution |
@@ -77,7 +107,7 @@ These paths handle build inputs. The player does not use them to read sources.
 | `@webos-tools/cli` 3.2.6 | Local webOS package contents and IPK archives passed to the analysis command | `^7.5.22` | 7.5.24 |
 | electron-builder 26.15.7 via app-builder-lib 26.15.7 | Downloaded tool bundles and release archives | `^7.5.7` | 7.5.24 |
 | `@electron/rebuild` 4.2.0 via node-gyp 12.4.0 | Native module build headers | `^7.5.4` | 7.5.24 |
-| Workspace node-gyp 13.2.0 | Native module build headers | `^8.0.2` | 8.2.3 |
+| Workspace node-gyp 13.2.0 | Native module build headers | `^8.0.2` | 8.2.5 |
 
 Use locally built IPKs and verified upstream tool and header archives.
 Review the 7.x paths at the next parent update or before the next release,

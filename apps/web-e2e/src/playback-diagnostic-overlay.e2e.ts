@@ -97,6 +97,32 @@ function readToken(
         );
 }
 
+test('@web @m3u @playback explains an HTTP 511 response without displaying the server body', async ({
+    page,
+}) => {
+    await page.route(`${FIXTURE_HOST}/**`, (route) =>
+        route.fulfill({
+            status: 511,
+            contentType: 'text/plain',
+            body: 'Synthetic response body',
+            headers: { 'access-control-allow-origin': '*' },
+        })
+    );
+    await page.goto('/');
+    await importFatalHlsPlaylist(page);
+    await page.getByText('1. Overlay HLS', { exact: true }).click();
+    const banner = page.locator('[data-test-id="playback-diagnostic-banner"]');
+    await expect(banner).toContainText('HTTP 511', { timeout: 15_000 });
+    await expect(banner).toContainText('Network sign-in may be required');
+    await expect(banner).not.toContainText('Synthetic response body');
+    await page.mouse.move(0, 0);
+    await page.screenshot({
+        path: test.info().outputPath('http-error-511.png'),
+        scale: 'css',
+        animations: 'disabled',
+    });
+});
+
 test('@web @m3u @playback diagnostic overlay replaces the Video.js error and uses app type and tokens', async ({
     page,
 }) => {

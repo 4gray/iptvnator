@@ -32,9 +32,17 @@ export class CategorySelectionLibrary extends ServerCatalogueLibrary {
     }
 
     /** Never readdress saved preferences to a replaced provider account. */
-    async verifySource(source: Source, signal: AbortSignal) {
+    async verifySource(
+        source: Source,
+        signal: AbortSignal,
+        coalesceRead = false
+    ) {
         if (!source.libraryId) throw new Error('Source is not linked.');
-        const remote = await this.catalogueSource(source.libraryId, signal);
+        const remote = await this.catalogueSource(
+            source.libraryId,
+            signal,
+            coalesceRead && source.provider === 'xtream'
+        );
         const sameFile =
             source.provider === 'm3u' &&
             !source.url &&

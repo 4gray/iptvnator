@@ -12,20 +12,8 @@ export function ResumePrefetchSettings({ tv }: { tv: TvModel }) {
     const [error, setError] = useState('');
     const sync = validProfileSyncGrant(tv.data.library);
     const enabled = !!validResumePrefetchGrant(tv.data.library);
-    const active = tv.repo.current?.activeProfile;
-    if (tv.namedProfile && (!active || active.kids)) return null;
-    const available = sync?.choice === 'all' && sync.verified;
-    if (!available)
-        return (
-            <section aria-label="Home startup prefetch">
-                <h3>Prepare Continue Watching before profile selection</h3>
-                <p class="muted">
-                    Requires a verified server connection with all-profile
-                    synchronization. Return to Default to set up library
-                    synchronization.
-                </p>
-            </section>
-        );
+    if (tv.namedProfile || sync?.choice !== 'all' || !sync.verified)
+        return null;
     async function toggle() {
         setBusy(true);
         setError('');
@@ -34,7 +22,8 @@ export function ResumePrefetchSettings({ tv }: { tv: TvModel }) {
                 if (
                     !data.library ||
                     validProfileSyncGrant(data.library)?.generation !==
-                        sync?.generation
+                        sync?.generation ||
+                    !!validResumePrefetchGrant(data.library) !== enabled
                 )
                     throw new Error('Server pairing changed.');
                 return {

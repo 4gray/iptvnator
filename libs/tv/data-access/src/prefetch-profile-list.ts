@@ -1,10 +1,23 @@
-import type {
-    ServerProfile,
-    ServerProfileList,
+import {
+    PROFILES_CAPABILITY,
+    type ServerProfile,
+    type ServerProfileList,
 } from '@iptvnator/shared/interfaces/profiles';
+import { ACTIVITY_RESUME_PREFETCH_CAPABILITY } from '@iptvnator/shared/interfaces/activity-sync';
 import type { LibrarySettings } from '@iptvnator/tv/util';
 import { backendUrl } from './backend';
 import { libraryCredentialKey } from './cloudflare-access-session';
+import { personalSyncCapabilities } from './server-profile-sync-capabilities';
+
+/** Recheck the grant's capabilities before consulting any personal record. */
+export function supportsResumePrefetch(capabilities: unknown) {
+    return (
+        Array.isArray(capabilities) &&
+        capabilities.includes(PROFILES_CAPABILITY) &&
+        capabilities.includes(ACTIVITY_RESUME_PREFETCH_CAPABILITY) &&
+        personalSyncCapabilities(capabilities)
+    );
+}
 
 type Connection = Pick<
     LibrarySettings,
@@ -52,9 +65,11 @@ export function takeAuthenticatedPrefetchList(
 const selections = new WeakMap<ServerProfile, number>();
 export function rememberPrefetchSelection(
     profile: ServerProfile,
-    revision: number
+    list: ServerProfileList
 ) {
-    selections.set(profile, revision);
+    // Selection must still advertise every capability required at discovery.
+    const receipt = receipts.get(list);
+    if (receipt) selections.set(profile, receipt.list.revision);
     return profile;
 }
 export function takePrefetchSelection(profile: ServerProfile) {

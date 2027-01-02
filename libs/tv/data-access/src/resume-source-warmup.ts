@@ -1,9 +1,7 @@
 import type { Source, UserData } from '@iptvnator/tv/util';
 import { activityReadEnabled, sameActivitySource } from './activity-projection';
-import {
-    sameVerifiedSyncConnection,
-    validProfileSyncGrant,
-} from './server-profile-sync';
+import { sameVerifiedSyncConnection } from './server-profile-sync';
+import { validResumePrefetchGrant } from './resume-prefetch-grant';
 import {
     readResumeSourceEtag,
     type ResumeSourceReader,
@@ -12,8 +10,7 @@ import {
 /** Only the current active linked source, under an explicit verified all-profile
  * grant. Never inspect inactive personal state or request its activity. */
 export function warmableResumeSource(data: UserData) {
-    const grant = validProfileSyncGrant(data.library);
-    return grant?.choice === 'all' && grant.verified
+    return validResumePrefetchGrant(data.library)
         ? data.sources.find(
               (source) =>
                   source.id === data.activeId &&
@@ -43,13 +40,12 @@ export class ResumeSourceWarmup {
         this.controller.abort();
     }
     private matches(data: UserData, source: Source) {
-        const current = validProfileSyncGrant(data.library);
+        const current = validResumePrefetchGrant(data.library);
         return (
             !this.controller.signal.aborted &&
-            current?.choice === 'all' &&
-            current.verified &&
+            !!current &&
             current.generation ===
-                validProfileSyncGrant(this.started.library)?.generation &&
+                validResumePrefetchGrant(this.started.library)?.generation &&
             sameVerifiedSyncConnection(this.started.library, data.library) &&
             sameActivitySource(this.started, source) &&
             sameActivitySource(data, this.source)

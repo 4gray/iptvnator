@@ -3,4 +3,4 @@ type: perf
 area: tv
 ---
 
-Server Client can prepare the active linked source while the profile picker loads, reducing a later Continue Watching request for profiles that enable server progress synchronization.
+When early loading is on, TV Server Client can check the active source while you choose a profile. Covers download only after you select a profile.

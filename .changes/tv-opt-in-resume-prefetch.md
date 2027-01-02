@@ -3,4 +3,4 @@ type: feature
 area: tv
 ---
 
-An optional device setting prepares Continue Watching for eligible unprotected adult profiles before the profile picker appears.
+In TV Server Client, the Default profile can turn on early loading of Continue Watching for adult profiles that share progress and have no PIN. It is off by default. You can choose a profile immediately while the first page loads in the background.

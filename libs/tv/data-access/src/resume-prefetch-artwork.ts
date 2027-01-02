@@ -7,37 +7,12 @@ import {
     safeCataloguePoster,
 } from './catalogue-artwork';
 import type { ServerCatalogueLibrary } from './server-catalogue-library';
-import { validPage } from './server-catalog-provider';
+import { validPage } from './server-catalog-page';
 
 type WarmClient = Pick<
     ServerCatalogueLibrary,
     'supportsWarmArtwork' | 'catalogue'
 >;
-type WarmImage = (url: string, signal: AbortSignal) => Promise<void>;
-
-/** Warm only browser-safe URLs returned for the exact bounded page. No UI is
- * mounted, and the caller owns the volatile URL map until normal selection. */
-function warmImage(url: string, signal: AbortSignal): Promise<void> {
-    if (signal.aborted || typeof Image === 'undefined')
-        return Promise.resolve();
-    return new Promise<void>((resolve) => {
-        const image = new Image();
-        const finish = () => {
-            signal.removeEventListener('abort', cancel);
-            image.onload = image.onerror = null;
-            resolve();
-        };
-        const cancel = () => {
-            finish();
-            image.removeAttribute('src');
-        };
-        image.onload = image.onerror = finish;
-        image.referrerPolicy = 'no-referrer';
-        signal.addEventListener('abort', cancel);
-        if (signal.aborted) cancel();
-        else image.src = url;
-    });
-}
 
 function eligibleArtworkPage(page: ResumePreviewPage, source: Source): boolean {
     return (
@@ -113,7 +88,9 @@ function verifiedPosters(
  * aborts this operation on retirement. The provided page was already verified
  * by resume transport; no source/episode title guessing or provider refresh.
  * If the warm artwork capability or exact cache entry is absent, normal
- * selected-view artwork loading remains the fallback.
+ * selected-view artwork loading remains the fallback. Only retain references
+ * here. Downloading posters before selection would disclose viewing activity
+ * to image hosts even for profiles never chosen on this TV.
  */
 export async function warmResumePrefetchArtwork(
     page: ResumePreviewPage,
@@ -121,8 +98,7 @@ export async function warmResumePrefetchArtwork(
     library: WarmClient,
     signal: AbortSignal,
     owns: () => boolean,
-    publish: (posters: ReadonlyMap<string, string>) => void,
-    loadImage: WarmImage = warmImage
+    publish: (posters: ReadonlyMap<string, string>) => void
 ) {
     const current = () =>
         !signal.aborted && catalogueArtworkEnabled() && owns();
@@ -133,7 +109,6 @@ export async function warmResumePrefetchArtwork(
         if (!(await library.supportsWarmArtwork(signal)) || !current()) return;
         // Never ask a provider to populate its catalogue at startup. The
         // source ETag from the verified activity page stays on the wire.
-        const images = new Map<string, Promise<void>>();
         for (const [kind, ids] of groups) {
             if (!current()) return;
             const result = await library.catalogue(
@@ -162,16 +137,7 @@ export async function warmResumePrefetchArtwork(
             );
             if (!posters) continue;
             if (posters.size && current()) publish(posters);
-            for (const url of posters.values()) {
-                if (!current()) return;
-                if (!images.has(url))
-                    images.set(
-                        url,
-                        loadImage(url, signal).catch(() => undefined)
-                    );
-            }
         }
-        await Promise.all([...images.values()]);
     } catch {
         // Warm-only optimization: a stale source, unsupported cache or
         // unavailable image must not block selecting the normal profile.

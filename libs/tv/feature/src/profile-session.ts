@@ -52,8 +52,20 @@ function createView(runtime: ProfileRuntime, key: number) {
 
 function useSessionEffects(
     data: UserData,
-    repo: { current?: UserDataRepository }
+    repo: { current?: UserDataRepository },
+    retryFailedDiscovery: boolean,
+    refreshProfiles: () => void
 ) {
+    // A successful catalogue refresh after offline startup is an opportunity
+    // to retry discovery, never permission to resume sharing on its own.
+    useEffect(() => {
+        if (
+            retryFailedDiscovery &&
+            data.library?.profileSync?.choice === 'all' &&
+            !repo.current?.isNamedProfile
+        )
+            refreshProfiles();
+    }, [data.library?.lastSync]);
     useEffect(() => {
         applyTvTheme(data.theme, document.documentElement.style);
     }, [data.theme]);
@@ -85,6 +97,21 @@ function createRepository(
     serverClientOwner?: string
 ) {
     return new UserDataRepository(storage, changed, !!serverClientOwner);
+}
+
+function profilePlayer(view: { current?: View }) {
+    return {
+        stop: () => {
+            const current = view.current;
+            if (!current) return;
+            // Retire playback requests only. The previous owner must still
+            // be able to commit its checkpoint or retry a failed write.
+            current.playbackGate.blocked = true;
+            if (current.playbackGate.stop) current.playbackGate.stop();
+            else current.player.current?.stop();
+        },
+        clearDiagnostic: () => view.current?.player.current?.clearDiagnostic(),
+    };
 }
 
 /**
@@ -123,19 +150,7 @@ export function useProfileSession(serverClientOwner?: string) {
     if (!runtime.current)
         runtime.current = new ProfileRuntime(
             repo.current,
-            {
-                stop: () => {
-                    const current = view.current;
-                    if (!current) return;
-                    // Retire only playback requests now. The old profile must
-                    // still own its checkpoint and any progress retry.
-                    current.playbackGate.blocked = true;
-                    if (current.playbackGate.stop) current.playbackGate.stop();
-                    else current.player.current?.stop();
-                },
-                clearDiagnostic: () =>
-                    view.current?.player.current?.clearDiagnostic(),
-            },
+            profilePlayer(view),
             () => {
                 view.current?.abort.abort();
                 retiredRef.current = true;
@@ -155,8 +170,21 @@ export function useProfileSession(serverClientOwner?: string) {
         storage,
         view
     );
-    useSessionEffects(data, repo);
     const renderView = storageReady && checked && !startupLocked && !retired;
+    const resumePrefetch = useProfileResumePrefetch({
+        storage: storage.current,
+        list: profiles,
+        current: () => repo.current!.data,
+        pickerOpen,
+        ready: !!serverClientOwner && storageReady,
+    });
+    const picker = pickerActions(resumePrefetch, setPickerOpen, setRefresh);
+    useSessionEffects(
+        data,
+        repo,
+        !!serverClientOwner && listFailed,
+        picker.refreshProfiles
+    );
     useProfileDiscovery({
         storageReady,
         library: data.library,
@@ -182,20 +210,11 @@ export function useProfileSession(serverClientOwner?: string) {
 
     const resumeSourceWarmup = useResumeSourceWarmup(
         data,
-        storageReady,
+        !!serverClientOwner && storageReady,
         !checked,
         renderView
     );
 
-    const { pool: resumePrefetch, preparing: prefetchPreparing } =
-        useProfileResumePrefetch({
-            storage: storage.current,
-            list: profiles,
-            current: () => repo.current!.data,
-            startup: startupLocked && pickerOpen,
-            pickerOpen,
-            ready: storageReady,
-        });
     const select = profileSelector({
         runtime,
         repo,
@@ -220,7 +239,6 @@ export function useProfileSession(serverClientOwner?: string) {
         renderView,
         resumeSourceWarmup,
         resumePrefetch,
-        prefetchPreparing,
         startupLocked,
         pickerOpen,
         profiles,
@@ -236,12 +254,12 @@ export function useProfileSession(serverClientOwner?: string) {
             restoreCloudflare(repo.current!, previous, next, signal, () => {
                 setReauthorizationRequired(false);
                 setListError('');
-                setRefresh((n) => n + 1);
+                picker.refreshProfiles();
             }),
         named,
         profileName: viewerName(repo.current, profiles),
         canChoose: knownEnabled || named,
-        ...pickerActions(resumePrefetch, setPickerOpen, setRefresh),
+        ...picker,
         select,
     };
 }

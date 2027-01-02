@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import {
     ResumePrefetch,
     tvLibraryReadOptimizations,
@@ -116,7 +116,7 @@ export class ProfileResumePrefetch {
         );
     }
     accept(selected?: VerifiedResumeSelection) {
-        if (!selected) {
+        if (!selected || !this.pages.get(selected.id)?.handle.settled()) {
             this.discard();
             return;
         }
@@ -148,63 +148,29 @@ export class ProfileResumePrefetch {
     }
 }
 
-const STARTUP_MAX_MS = 5000;
+/** Only the authenticated list may start work. The picker is ready immediately.
+ * A fast selection discards unfinished work and uses the selected-profile read. */
 export function useProfileResumePrefetch(options: {
     storage: UserDataStorage;
     list?: ServerProfileList;
     current: () => UserData;
-    startup: boolean;
     pickerOpen: boolean;
     ready: boolean;
 }) {
     const pool = useRef(new ProfileResumePrefetch());
     const latest = useRef(options);
     latest.current = options;
-    const mounted = useRef(Date.now());
-    const [settled, setSettled] = useState<ServerProfileList>();
     const list = options.list;
-    const data = options.current();
-    const canPrepare = !!(
-        tvLibraryReadOptimizations() &&
-        list &&
-        options.pickerOpen &&
-        options.ready &&
-        validResumePrefetchGrant(data.library) &&
-        warmableResumeSource(data)
-    );
-    const preparing = !!(
-        canPrepare &&
-        list !== settled &&
-        options.startup &&
-        Date.now() - mounted.current < STARTUP_MAX_MS
-    );
     useEffect(() => {
-        if (!list || !canPrepare || (options.startup && !preparing)) return;
+        if (!list || !options.ready || !options.pickerOpen) return;
         const owner = pool.current;
-        let cancelled = false;
-        const finish = () => {
-            if (!cancelled) setSettled(list);
-        };
-        const timer = setTimeout(
-            finish,
-            Math.max(0, STARTUP_MAX_MS - (Date.now() - mounted.current))
+        void owner.prepare(
+            options.storage,
+            list,
+            () => latest.current.current(),
+            () => latest.current.list === list
         );
-        void owner
-            .prepare(
-                options.storage,
-                list,
-                () => latest.current.current(),
-                () => latest.current.list === list
-            )
-            .finally(() => {
-                clearTimeout(timer);
-                finish();
-            });
-        return () => {
-            cancelled = true;
-            clearTimeout(timer);
-            owner.discard();
-        };
+        return () => owner.discard();
     }, [list, options.ready]);
-    return { pool: pool.current, preparing };
+    return pool.current;
 }

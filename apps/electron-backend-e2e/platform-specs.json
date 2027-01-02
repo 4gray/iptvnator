@@ -13,6 +13,7 @@
     "electron-app-readiness.e2e.ts",
     "embedded-mpv-chapters.e2e.ts",
     "embedded-mpv-frame-copy-packaged.e2e.ts",
+    "embedded-mpv-http-error.e2e.ts",
     "embedded-mpv-live-subtitles.e2e.ts",
     "embedded-mpv-native-hidden-render.e2e.ts",
     "embedded-mpv-native-view-packaged.e2e.ts",

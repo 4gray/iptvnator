@@ -86,6 +86,9 @@ type VideoJsTech = {
             codecs?: { audio?: unknown; video?: unknown };
         }[];
         playlists?: {
+            src?: string;
+            state?: string;
+            error?: { status?: number };
             main?: { mediaGroups?: { AUDIO?: Record<string, unknown> } };
             master?: { mediaGroups?: { AUDIO?: Record<string, unknown> } };
         };

@@ -1401,6 +1401,13 @@
             "TITLE": "Odtwarzacz przeglądarkowy nie mógł zdekodować tego strumienia",
             "DESCRIPTION": "Odtwarzanie rozpoczęło się, ale potok multimediów zakończył się błędem podczas dekodowania. Zewnętrzny odtwarzacz może lepiej obsłużyć ten strumień."
         },
+        "HTTP_RESOURCE_UNAVAILABLE": "Nie udało się wczytać części strumienia. Wybierz inne źródło lub spróbuj ponownie później.",
+        "HTTP_NOT_FOUND": "Serwer nie znalazł tego strumienia. Wybierz inne źródło lub spróbuj ponownie później.",
+        "HTTP_DENIED": "Serwer odmówił dostępu do tego strumienia. Sprawdź u dostawcy, czy masz do niego dostęp.",
+        "HTTP_NETWORK_AUTH": "Sieć może wymagać zalogowania. Sprawdź połączenie lub skontaktuj się z dostawcą.",
+        "HTTP_RATE_LIMIT": "Zbyt wiele żądań. Poczekaj chwilę i spróbuj ponownie.",
+        "HTTP_SERVER": "Na serwerze transmisji wystąpił błąd. Spróbuj ponownie później.",
+        "HTTP_REJECTED": "Serwer odrzucił żądanie odtworzenia strumienia. Skontaktuj się z dostawcą.",
         "NETWORK_ERROR": {
             "TITLE": "Nie można załadować strumienia",
             "DESCRIPTION": "Odtwarzacz zgłosił błąd ładowania sieci lub dostawcy. Sprawdź URL strumienia, nagłówki albo dostępność dostawcy."
@@ -2953,6 +2960,9 @@
     },
     "SOURCE_HEALTH": {
         "RECHECK": "Sprawdź ponownie",
+        "XTREAM_ACCOUNT_ACTIVE": "Konto aktywne. Dostępność strumieni jest sprawdzana osobno.",
+        "PLAYBACK_FAILED": "Błąd odtwarzania",
+        "PLAYING": "Rozpoczęto odtwarzanie",
         "M3U_SCOPE": "URL listy odtwarzania, nie poszczególne kanały",
         "REASON": {
             "available": "Dostępne",

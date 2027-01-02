@@ -242,6 +242,38 @@ describe('EmbeddedMpvSessionController (lifecycle & support edges)', () => {
             );
         });
 
+        it('preserves an HTTP refusal already reported before a failed frame attach', async () => {
+            const support = createSupport('frame-copy');
+            electron.getEmbeddedMpvSupport.mockResolvedValueOnce(support);
+            electron.prepareEmbeddedMpv.mockResolvedValueOnce(support);
+            const controller = TestBed.inject(EmbeddedMpvSessionController);
+            await waitFor(
+                () => controller.support() === support,
+                'frame-copy support'
+            );
+            electron.attachEmbeddedMpvFrameView.mockImplementationOnce(
+                async (id: string) => {
+                    controller.session.set(
+                        createSession({
+                            id,
+                            status: 'error',
+                            error: 'HTTP 404',
+                        })
+                    );
+                    return false;
+                }
+            );
+            controller.startSession(createHost(), createPlayback(), 0.5);
+            await waitFor(
+                () => controller.session()?.id === 'embedded-mpv-error',
+                'failed frame attach'
+            );
+            expect(controller.session()?.error).toBe('HTTP 404');
+            expect(electron.disposeEmbeddedMpvSession).toHaveBeenCalledWith(
+                'mpv-1'
+            );
+        });
+
         it('are translated when the frame view fails to attach', async () => {
             const frameCopySupport = createSupport('frame-copy');
             electron.getEmbeddedMpvSupport.mockResolvedValueOnce(

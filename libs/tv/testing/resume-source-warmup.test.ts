@@ -10,6 +10,7 @@ import {
     ResumeSourceWarmup,
     warmableResumeSource,
     chooseProfileSync,
+    chooseResumePrefetch,
     LibraryError,
     readResumePage,
     type ActivityEntry,
@@ -87,13 +88,23 @@ function warmData() {
     const base = {
         ...data,
         activeId: source.id,
-        library: chooseProfileSync(data.library!, 'all', true),
+        library: chooseResumePrefetch(
+            chooseProfileSync(data.library!, 'all', true),
+            true
+        ),
     };
     return base;
 }
 test('nonpersonal source warmup is one ordinary GET before selection; exact selected page does not repeat it', async () => {
     const started = warmData();
     assert.equal(warmableResumeSource(started), source);
+    assert.equal(
+        warmableResumeSource({
+            ...started,
+            library: chooseProfileSync(data.library!, 'all', true),
+        }),
+        undefined
+    );
     assert.equal(
         warmableResumeSource({
             ...started,
@@ -137,6 +148,7 @@ test('opt out, changed connection/source and cancellation discard warm metadata 
     const signal = new AbortController().signal;
     for (const current of [
         { ...started, activityReadConsent: undefined },
+        { ...started, library: chooseResumePrefetch(started.library, false) },
         { ...started, library: { ...started.library, token: 'different' } },
         { ...started, sources: [{ ...source, password: 'changed' }] },
     ]) {

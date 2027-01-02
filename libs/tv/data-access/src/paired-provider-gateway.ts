@@ -182,7 +182,12 @@ export class PairedProviderGateway implements ProviderGateway {
     ) {
         const etag =
             this.fencedRevision ??
-            (await verifyAccount(library, this.source, signal));
+            (await verifyAccount(
+                library,
+                this.source,
+                signal,
+                library.canReuseNativeMetadata()
+            ));
         try {
             const payload = await library.providerMetadata(
                 this.source.libraryId!,

@@ -5,7 +5,8 @@ import { xtreamMockServer } from '../electron-test-fixtures';
 
 /** A real HTTP portal: Electron's main-process API bypasses page.route(). */
 export async function createSparseVodPortal(
-    mode: 'catalog' | 'missing' | 'direct' | 'mkv'
+    mode: 'catalog' | 'missing' | 'direct' | 'mkv',
+    movieAvailable = () => true
 ) {
     const clip = readFileSync(
         join(
@@ -21,6 +22,10 @@ export async function createSparseVodPortal(
         const incoming = new URL(request.url ?? '/', xtreamMockServer);
         if (incoming.pathname.startsWith('/movie/')) {
             mediaRequests.push(incoming.pathname);
+            if (!movieAvailable()) {
+                response.writeHead(404, 'Synthetic missing movie').end();
+                return;
+            }
             const range = /^bytes=(\d+)-(\d*)$/.exec(
                 request.headers.range ?? ''
             );

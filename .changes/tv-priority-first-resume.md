@@ -3,4 +3,4 @@ type: fix
 area: tv
 ---
 
-Give the initial Continue Watching page priority during the selected profile transition.
+After you choose a profile, the TV loads the first Continue Watching page ahead of the full viewing history.

@@ -41,7 +41,6 @@ const page: ResumePreviewPage = {
 
 function fixture() {
     const calls: XtreamCatalogueQuery[] = [];
-    const images: string[] = [];
     const published = new Map<string, string>();
     const client = {
         supportsWarmArtwork: async () => true,
@@ -74,19 +73,30 @@ function fixture() {
     };
     return {
         calls,
-        images,
         published,
         client,
-        load: async (url: string) => {
-            images.push(url);
-        },
         publish: (map: ReadonlyMap<string, string>) => {
             for (const [id, url] of map) published.set(id, url);
         },
     };
 }
 
-test('warm only exact visible series/movie IDs and safe image URLs from fenced cached lookups', async () => {
+test('prepare only verified references from fenced cache reads without contacting image hosts', async (t) => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'Image');
+    let images = 0;
+    Object.defineProperty(globalThis, 'Image', {
+        configurable: true,
+        value: class {
+            constructor() {
+                images++;
+                throw new Error('Image fetch before profile selection.');
+            }
+        },
+    });
+    t.after(() => {
+        if (original) Object.defineProperty(globalThis, 'Image', original);
+        else Reflect.deleteProperty(globalThis, 'Image');
+    });
     const f = fixture();
     await warmResumePrefetchArtwork(
         page,
@@ -94,8 +104,7 @@ test('warm only exact visible series/movie IDs and safe image URLs from fenced c
         f.client,
         new AbortController().signal,
         () => true,
-        f.publish,
-        f.load
+        f.publish
     );
     assert.deepEqual(
         f.calls.map((q) => ({
@@ -115,10 +124,7 @@ test('warm only exact visible series/movie IDs and safe image URLs from fenced c
             [identity(source, 'movie', '99'), 'https://art.test/99.jpg'],
         ]
     );
-    assert.deepEqual(f.images, [
-        'https://art.test/101.jpg',
-        'https://art.test/99.jpg',
-    ]);
+    assert.equal(images, 0);
 });
 
 test('no cache request on unsupported/retired grant, or oversized/foreign source page', async () => {
@@ -142,8 +148,7 @@ test('no cache request on unsupported/retired grant, or oversized/foreign source
             f.client,
             signal,
             () => true,
-            f.publish,
-            f.load
+            f.publish
         );
     }
     await warmResumePrefetchArtwork(
@@ -152,8 +157,7 @@ test('no cache request on unsupported/retired grant, or oversized/foreign source
         { ...f.client, supportsWarmArtwork: async () => false },
         signal,
         () => true,
-        f.publish,
-        f.load
+        f.publish
     );
     let current = true;
     await warmResumePrefetchArtwork(
@@ -168,11 +172,10 @@ test('no cache request on unsupported/retired grant, or oversized/foreign source
         },
         signal,
         () => current,
-        f.publish,
-        f.load
+        f.publish
     );
     assert.equal(f.calls.length, 0);
-    assert.equal(f.images.length, 0);
+    assert.equal(f.published.size, 0);
 });
 
 test('stale ETag, foreign rows or retired owner never publish or download art', async () => {
@@ -195,8 +198,7 @@ test('stale ETag, foreign rows or retired owner never publish or download art', 
         client,
         signal,
         () => true,
-        f.publish,
-        f.load
+        f.publish
     );
     let current = true;
     await warmResumePrefetchArtwork(
@@ -216,9 +218,7 @@ test('stale ETag, foreign rows or retired owner never publish or download art', 
         },
         signal,
         () => current,
-        f.publish,
-        f.load
+        f.publish
     );
     assert.equal(f.published.size, 0);
-    assert.equal(f.images.length, 0);
 });
