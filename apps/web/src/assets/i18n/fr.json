@@ -2071,6 +2071,7 @@
             "GLOBAL_SEARCH_LOAD_SOURCES": "Rechercher dans les autres sources ({{count}})",
             "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "Leurs catalogues sont d’abord téléchargés.",
             "ALL_TYPES": "Tous les types",
+            "TYPES": "Types de contenu",
             "OPTIONS": "Options de recherche",
             "GLOBAL_INITIAL_DESCRIPTION": "Saisissez un titre ou un nom de chaîne pour rechercher dans vos sources.",
             "STALKER_INITIAL_DESCRIPTION": "Saisissez le titre d’un film ou d’une série pour rechercher dans ce portail.",

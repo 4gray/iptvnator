@@ -2071,6 +2071,7 @@
             "GLOBAL_SEARCH_LOAD_SOURCES": "Kalan kaynaklarda ara ({{count}})",
             "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "Önce katalogları indirilir.",
             "ALL_TYPES": "Tüm türler",
+            "TYPES": "İçerik türleri",
             "OPTIONS": "Arama seçenekleri",
             "GLOBAL_INITIAL_DESCRIPTION": "Kaynaklarınızda aramak için bir başlık veya kanal adı girin.",
             "STALKER_INITIAL_DESCRIPTION": "Bu portalda aramak için bir film veya dizi adı girin.",

@@ -2071,6 +2071,7 @@
             "GLOBAL_SEARCH_LOAD_SOURCES": "나머지 소스도 검색({{count}})",
             "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "먼저 카탈로그를 내려받습니다.",
             "ALL_TYPES": "모든 유형",
+            "TYPES": "콘텐츠 유형",
             "OPTIONS": "검색 옵션",
             "GLOBAL_INITIAL_DESCRIPTION": "제목이나 채널 이름을 입력해 소스를 검색하세요.",
             "STALKER_INITIAL_DESCRIPTION": "영화나 시리즈 제목을 입력해 이 포털을 검색하세요.",

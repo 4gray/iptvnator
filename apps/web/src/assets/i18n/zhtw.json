@@ -2071,6 +2071,7 @@
             "GLOBAL_SEARCH_LOAD_SOURCES": "搜尋其餘來源（{{count}}）",
             "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "將先下載其目錄。",
             "ALL_TYPES": "所有類型",
+            "TYPES": "內容類型",
             "OPTIONS": "搜尋選項",
             "GLOBAL_INITIAL_DESCRIPTION": "輸入標題或頻道名稱以搜尋您的來源。",
             "STALKER_INITIAL_DESCRIPTION": "輸入電影或影集名稱以搜尋此入口網站。",

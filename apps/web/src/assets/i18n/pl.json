@@ -2071,6 +2071,7 @@
             "GLOBAL_SEARCH_LOAD_SOURCES": "Szukaj w pozostałych źródłach ({{count}})",
             "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "Najpierw zostaną pobrane ich katalogi.",
             "ALL_TYPES": "Wszystkie typy",
+            "TYPES": "Typy treści",
             "OPTIONS": "Opcje wyszukiwania",
             "GLOBAL_INITIAL_DESCRIPTION": "Wpisz tytuł lub nazwę kanału, aby przeszukać swoje źródła.",
             "STALKER_INITIAL_DESCRIPTION": "Wpisz tytuł filmu lub serialu, aby przeszukać ten portal.",

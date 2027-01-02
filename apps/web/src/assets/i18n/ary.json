@@ -2071,6 +2071,7 @@
             "GLOBAL_SEARCH_LOAD_SOURCES": "قلّب ف باقي المصادر ({{count}})",
             "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "الكاتالوغات ديالهم غادي يتنزلو هوما الأولين.",
             "ALL_TYPES": "كل الأنواع",
+            "TYPES": "أنواع المحتوى",
             "OPTIONS": "خيارات البحث",
             "GLOBAL_INITIAL_DESCRIPTION": "دخل عنوان ولا سمية قناة باش تقلب فالمصادر ديالك.",
             "STALKER_INITIAL_DESCRIPTION": "دخل عنوان فيلم ولا مسلسل باش تقلب فهاد البوابة.",

@@ -2071,6 +2071,7 @@
             "GLOBAL_SEARCH_LOAD_SOURCES": "Шукаць у астатніх крыніцах ({{count}})",
             "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "Спачатку будуць спампаваны іх каталогі.",
             "ALL_TYPES": "Усе тыпы",
+            "TYPES": "Тыпы кантэнту",
             "OPTIONS": "Параметры пошуку",
             "GLOBAL_INITIAL_DESCRIPTION": "Увядзіце назву твора або канала, каб шукаць у сваіх крыніцах.",
             "STALKER_INITIAL_DESCRIPTION": "Увядзіце назву фільма або серыяла, каб шукаць на гэтым партале.",

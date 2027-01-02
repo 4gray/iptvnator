@@ -1,10 +1,13 @@
 <button
     type="button"
     class="search-filter-menus__types"
-    mat-stroked-button
+    mat-flat-button
     data-test-id="search-filter-types"
     [matMenuTriggerFor]="typesMenu"
 >
+    <span class="cdk-visually-hidden"
+        >{{ 'PORTALS.SEARCH_VIEW.TYPES' | translate }}:</span
+    >
     @if (allTypes()) {
         {{ 'PORTALS.SEARCH_VIEW.ALL_TYPES' | translate }}
     } @else {
@@ -12,7 +15,9 @@
             {{ type.labelKey | translate }}{{ last ? '' : ',' }}
         }
     }
-    <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+    <mat-icon class="search-filter-menus__chevron" iconPositionEnd>
+        expand_more
+    </mat-icon>
 </button>
 <button
     type="button"

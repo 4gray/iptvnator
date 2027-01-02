@@ -2071,6 +2071,7 @@
             "GLOBAL_SEARCH_LOAD_SOURCES": "البحث في بقية المصادر ({{count}})",
             "GLOBAL_SEARCH_LOAD_SOURCES_HINT": "سيتم تنزيل فهارسها أولاً.",
             "ALL_TYPES": "كل الأنواع",
+            "TYPES": "أنواع المحتوى",
             "OPTIONS": "خيارات البحث",
             "GLOBAL_INITIAL_DESCRIPTION": "أدخل عنوانًا أو اسم قناة للبحث في مصادرك.",
             "STALKER_INITIAL_DESCRIPTION": "أدخل عنوان فيلم أو مسلسل للبحث في هذه البوابة.",
