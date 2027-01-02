@@ -114,7 +114,11 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
                 new URL(r.url()).searchParams.get('kind') === kind
         )
     );
-    await nav(page, 'Home');
+    // The usual nav helper waits for all three sections to settle.
+    await page
+        .getByRole('navigation')
+        .getByRole('button', { name: 'Home', exact: true })
+        .click();
     try {
         // The slow section must not delay the first usable row.
         await expect(
@@ -151,6 +155,7 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
         }
     }
     expect(peak).toBe(2);
+    await expect(page.locator('.loading')).toBeHidden();
     expect(localLists).toEqual([]);
     await page.unroute(homeRoute);
 

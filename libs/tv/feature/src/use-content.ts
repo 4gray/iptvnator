@@ -3,26 +3,19 @@ import {
     CatalogSortPreferences,
     type CategoryProjections,
     LatestRequest,
-    loadHomeCatalogues,
     Media,
     ProviderClient,
-    type Kind,
 } from '@iptvnator/tv/util';
-import {
-    exceedsSizeLimit,
-    isTransientLibraryError,
-    ProviderRequestError,
-    tvLibraryReadOptimizations,
-} from '@iptvnator/tv/data-access';
+import { exceedsSizeLimit } from '@iptvnator/tv/data-access';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import type { Route } from './navigation';
 import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
+import { loadHome, type SetHome, useHomeSnapshot } from './use-home-snapshot';
 import { useProgrammeGuide } from './use-programme-guide';
 import {
     movieDescriptionOptimizationEnabled,
     useMovieDescription,
 } from './use-movie-description';
-const EMPTY_HOME: Media[] = [];
 
 // The viewer may have moved down to an old result while a search was pending.
 function restoreReplacedResultFocus() {
@@ -48,128 +41,6 @@ function finishCatalogueFocus(pending: string, finish: () => void) {
     finish();
 }
 
-function transientHomeFailure(error: unknown) {
-    if (isTransientLibraryError(error)) return true;
-    // The gateway also uses 502 for a complete but malformed JSON response.
-    return (
-        error instanceof ProviderRequestError &&
-        !error.tokenRejected &&
-        !error.missingTarget &&
-        !exceedsSizeLimit(error) &&
-        error.code !== 'INVALID_REPLY' &&
-        [502, 503, 504].includes(error.status)
-    );
-}
-
-async function homeTitles(
-    client: ProviderClient,
-    signal: AbortSignal,
-    selections: CategoryProjections,
-    publish: (kind: Kind, items: Media[]) => void
-) {
-    const failures: unknown[] = [];
-    const lists = await loadHomeCatalogues(client, signal, (kind) =>
-        client
-            .catalog(kind, '', 0, '', signal, undefined, selections[kind])
-            .then((c) => {
-                const items = c.items.slice(0, 12);
-                publish(kind, items);
-                return items;
-            })
-            .catch((error) => {
-                failures.push(error);
-                if (!transientHomeFailure(error)) publish(kind, []);
-                return [];
-            })
-    );
-    if (failures.length === 3)
-        throw failures.every(exceedsSizeLimit)
-            ? failures[0]
-            : new Error('Catalog unavailable');
-    return [...lists[0], ...lists[1], ...lists[2]];
-}
-/** The home backdrop is optional and cannot block the rail or movie detail. */
-async function enrichHomeHero(
-    client: ProviderClient,
-    items: Media[],
-    signal: AbortSignal,
-    owns: () => boolean,
-    setHome: (update: (items: Media[]) => Media[]) => void
-) {
-    const hero = items.find((item) => item.kind === 'movie');
-    if (!hero) return;
-    try {
-        const detail = await client.details(hero, signal);
-        if (
-            owns() &&
-            detail.id === hero.id &&
-            detail.sourceId === hero.sourceId &&
-            detail.providerId === hero.providerId &&
-            detail.kind === hero.kind
-        )
-            setHome((current) =>
-                current.map((item) =>
-                    item.id === detail.id
-                        ? {
-                              ...item,
-                              ...detail,
-                              poster: detail.poster || item.poster,
-                              backdrop: detail.backdrop || item.backdrop,
-                          }
-                        : item
-                )
-            );
-    } catch {
-        /* Optional home enhancement. */
-    }
-}
-
-// Retain Home across detail/back only while the original library read
-// optimization is enabled; both paths require the current profile/category key.
-function useHomeSnapshot(
-    sourceId: string,
-    ready: number,
-    view: Route['view'],
-    selectionKey: string,
-    selectionReady: boolean,
-    owner?: AbortSignal
-) {
-    const [retainHome] = useState(tvLibraryReadOptimizations);
-    const key = JSON.stringify([
-        sourceId,
-        ready,
-        retainHome ? null : view,
-        selectionKey,
-        selectionReady,
-    ]);
-    const [state, setState] = useState<{
-        key: string;
-        value: Media[];
-        owner?: AbortSignal;
-    }>({ key: '', value: [] });
-    return {
-        key,
-        retainHome,
-        home:
-            state.key === key &&
-            state.owner === owner &&
-            !owner?.aborted &&
-            selectionReady
-                ? state.value
-                : EMPTY_HOME,
-        setHome: (update: (items: Media[]) => Media[]) =>
-            setState((previous) => ({
-                key,
-                owner,
-                value: update(
-                    previous.key === key && previous.owner === owner
-                        ? previous.value
-                        : EMPTY_HOME
-                ),
-            })),
-    };
-}
-
 async function loadBrowse(
     route: Route,
     client: ProviderClient,
@@ -177,26 +48,12 @@ async function loadBrowse(
     selections: CategoryProjections,
     owns: () => boolean,
     progressive: boolean,
-    setHome: (update: (items: Media[]) => Media[]) => void,
+    setHome: SetHome,
     setSelected: (item: Media) => void,
     setEpisodes: (items: Media[]) => void
 ) {
     if (route.view === 'home') {
-        const items = await homeTitles(
-            client,
-            signal,
-            selections,
-            (kind, section) => {
-                if (progressive && owns())
-                    setHome((old) =>
-                        old.filter((item) => item.kind !== kind).concat(section)
-                    );
-            }
-        );
-        if (owns()) {
-            if (!progressive) setHome(() => items);
-            void enrichHomeHero(client, items, signal, owns, setHome);
-        }
+        await loadHome(client, signal, selections, owns, progressive, setHome);
     } else if (route.view === 'detail' && route.item) {
         const detail = await client.details(route.item, signal);
         if (!owns()) return;
