@@ -37,7 +37,7 @@ test('@tablet @pwa @xtream a touch tablet names the rail icons', async ({
         'Dashboard',
         'Sources',
         'Favorites',
-        'Recently viewed',
+        'Recent',
         'Settings',
     ]);
 
