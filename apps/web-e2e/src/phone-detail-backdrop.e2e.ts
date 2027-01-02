@@ -1,0 +1,59 @@
+import { expect, test } from './pwa-mock.fixture';
+import {
+    addXtreamPortal,
+    interceptPwaProviderRequests,
+} from './sources-pwa.helpers';
+
+/**
+ * On a phone a title with a wide backdrop shows it as a band above the
+ * title instead of behind the whole text column, and the kind eyebrow gives
+ * its line to the title.
+ */
+
+// Declared here, not in the test: `isMobile` fails context creation in
+// Firefox before a skip inside the test body could run.
+test.skip(
+    ({ browserName }) => browserName !== 'chromium',
+    'Touch emulation (isMobile) is Chromium-only.'
+);
+test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+});
+
+test('@mobile @xtream a phone shows the backdrop above the movie title', async ({
+    page,
+    pwaMocks,
+}) => {
+    await interceptPwaProviderRequests(page);
+    await page.goto('/');
+    await addXtreamPortal(page, 'Synthetic Phone Detail', pwaMocks);
+
+    const cards = page.locator('mat-card[data-catalog-focus-key]');
+    await expect(cards.first()).toBeVisible();
+    await cards.first().tap();
+
+    const hero = page.locator('app-portal-detail-shell section.hero');
+    const title = hero.locator('h1.details__title');
+    await expect(title).toBeVisible();
+    await expect(hero).not.toHaveClass(/hero--compact/);
+    await expect(hero.locator('[data-test-id="detail-kind"]')).toBeHidden();
+
+    // The artwork keeps a band of its own: the title starts well below the
+    // hero's top edge, and the band ends before the actions.
+    const top = (selector: string) =>
+        hero
+            .locator(selector)
+            .first()
+            .evaluate((element) => element.getBoundingClientRect());
+    await expect
+        .poll(async () => (await top('h1.details__title')).top)
+        .toBeGreaterThan((await top(':scope')).top + 150);
+    const backdrop = await top('.hero__backdrop');
+    const actions = await top('.action-buttons');
+    expect(backdrop.bottom).toBeLessThan(actions.top);
+
+    // The title, the chips and the primary action fit the first screen.
+    expect(actions.bottom).toBeLessThan(844 - 56);
+});
